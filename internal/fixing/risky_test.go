@@ -62,6 +62,14 @@ func TestFixNeverChangesPrintedText(t *testing.T) {
 	if !KeepsOutput("a.php", []byte("<?php $a = 1;"), parsed, syntax.Options{}) {
 		t.Fatal("code-only change rejected")
 	}
+	lead := syntax.ParseBest("a.php", []byte("hello<?php $a = 2;"), syntax.Options{})
+	if KeepsOutput("a.php", []byte("hi<?php $a = 1;"), lead, syntax.Options{}) {
+		t.Fatal("leading text change accepted")
+	}
+	json := syntax.ParseBest("composer.json", []byte(`{"a": 2}`), syntax.Options{})
+	if !KeepsOutput("composer.json", []byte(`{"a": 1}`), json, syntax.Options{}) {
+		t.Fatal("non-PHP rewrite rejected")
+	}
 	changed := syntax.ParseBest("a.php", []byte("<?php 1 ?>x"), syntax.Options{})
 	if KeepsOutput("a.php", []byte("<?php 1;"), changed, syntax.Options{}) {
 		t.Fatal("printed text accepted")

@@ -233,19 +233,27 @@ func tooNewFor(target phpversion.Version, after *syntax.File, had func() phpvers
 
 // KeepsOutput reports whether after, the parsed result of fixing before,
 // prints the same inline text: a fix must not insert code after a close tag,
-// where it becomes output. before is only parsed when either has one.
+// where it becomes output. before is only parsed when either may print.
 func KeepsOutput(path string, before []byte, after *syntax.File, opt syntax.Options) bool {
-	if !bytes.Contains(before, closeTag) && !bytes.Contains(after.Src, closeTag) {
+	if !mayPrint(before) && !mayPrint(after.Src) {
 		return true
 	}
 	return !changesOutput(syntax.ParseBest(path, before, opt), after)
 }
 
-var closeTag = []byte("?>")
+var openTag, closeTag = []byte("<?"), []byte("?>")
+
+// mayPrint reports whether PHP source can hold inline text: after a close
+// tag, or before its first open tag. A file without any open tag is not PHP
+// (composer.json): rules requesting it rewrite its text on purpose.
+func mayPrint(src []byte) bool {
+	open := bytes.Index(src, openTag)
+	return open >= 0 && (open > 0 || bytes.Contains(src, closeTag))
+}
 
 // changesOutput reports whether after prints other inline text than before.
 func changesOutput(before, after *syntax.File) bool {
-	if !bytes.Contains(before.Src, closeTag) && !bytes.Contains(after.Src, closeTag) {
+	if !mayPrint(before.Src) && !mayPrint(after.Src) {
 		return false
 	}
 	return inlineOutput(before) != inlineOutput(after)
