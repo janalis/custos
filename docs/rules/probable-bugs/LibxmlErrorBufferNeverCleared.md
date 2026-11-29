@@ -14,15 +14,20 @@ Repeated XML parsing can accumulate internally collected errors. Retrieve and cl
 
 ## Example
 
-```php{2}
+```php{5,6,7}
 <?php
-libxml_use_internal_errors(true); $d=new DOMDocument(); foreach($docs as $xml){$d->loadXML($xml);}
+
+libxml_use_internal_errors(true);
+$d = new DOMDocument();
+foreach ($docs as $xml) {
+    $d->loadXML($xml);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Clear collected XML errors during repeated parsing.</li>
+<li>line 5: Clear collected XML errors during repeated parsing.</li>
 </ul>
 
 ## Detection

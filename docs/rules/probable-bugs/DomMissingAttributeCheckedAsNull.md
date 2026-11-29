@@ -14,15 +14,19 @@ Use hasAttribute to test whether an attribute exists.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f(DOMElement $e) { if ($e->getAttribute('key') === null) {} }
+
+function f(DOMElement $e)
+{
+    if ($e->getAttribute('key') === null) {}
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use hasAttribute to test whether an attribute exists.</li>
+<li>line 5: Use hasAttribute to test whether an attribute exists.</li>
 </ul>
 
 ## Detection

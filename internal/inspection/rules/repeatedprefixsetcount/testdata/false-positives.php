@@ -1,0 +1,1 @@
+<?php function prefix_count(array $strings,array $suffixes){$out=[];foreach($strings as $string){$found=0;foreach($suffixes as $suffix){if(str_starts_with($string,$suffix)){$found--;}}$out[]=$found;}return $out;}

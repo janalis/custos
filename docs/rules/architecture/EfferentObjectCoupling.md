@@ -19,35 +19,58 @@ limit.
 
 With `optionCouplingLimit = 2`:
 
-```php{12}
+```php{18}
 <?php
+
 namespace Shop;
 
 use Psr\Log\LoggerInterface;
 
-class Money {}
-
-class Wallet {
-    public function add(Money $m): void {}
+class Money
+{
 }
 
-class Checkout extends Wallet {
+class Wallet
+{
+    public function add(Money $m): void
+    {
+    }
+}
+
+class Checkout extends Wallet
+{
     /** @var \Some\DocOnly */
     private $log;
-    public function __construct(LoggerInterface $log, int $tries) { $this->log = $log; }
-    public function pay(Money $m): self { return $this; }
+
+    public function __construct(LoggerInterface $log, int $tries)
+    {
+        $this->log = $log;
+    }
+
+    public function pay(Money $m): self
+    {
+        return $this;
+    }
 }
 
-class Basket {
-    public function total(int $cents): string { return (string) $cents; }
+class Basket
+{
+    public function total(int $cents): string
+    {
+        return (string) $cents;
+    }
 }
 ```
 
 Reported:
 
 <ul>
-<li>line 12: Depends on 3 distinct classes; consider splitting it up.</li>
+<li>line 18: Depends on 3 distinct classes; consider splitting it up.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

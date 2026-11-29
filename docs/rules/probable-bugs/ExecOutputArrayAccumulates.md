@@ -14,15 +14,19 @@ exec appends lines to an existing output array. Reset the array when collecting 
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$out=[];exec("printf a",$out);exec("printf b",$out);echo count($out);
+
+$out = [];
+exec("printf a", $out);
+exec("printf b", $out);
+echo count($out);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Reset the output array before collecting a separate command result.</li>
+<li>line 5: Reset the output array before collecting a separate command result.</li>
 </ul>
 
 ## Detection

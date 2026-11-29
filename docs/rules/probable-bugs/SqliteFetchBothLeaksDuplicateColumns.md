@@ -14,15 +14,20 @@ Fetch named SQLite columns before JSON serialization. This inspection is disable
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f(SQLite3Result $r) { $row=$r->fetchArray(SQLITE3_BOTH); echo json_encode($row); }
+
+function f(SQLite3Result $r)
+{
+    $row = $r->fetchArray(SQLITE3_BOTH);
+    echo json_encode($row);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Fetch named SQLite columns before JSON serialization.</li>
+<li>line 5: Fetch named SQLite columns before JSON serialization.</li>
 </ul>
 
 ## Detection

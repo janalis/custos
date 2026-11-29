@@ -22,8 +22,9 @@ Two loop anti-patterns:
 
 ::: code-group
 
-```php{7,8,10,27,28,29,30} [Before]
+```php{8,9,11,28,29,30,31} [Before]
 <?php
+
 function collect(array $batches, $repo)
 {
     $all = [];
@@ -55,13 +56,15 @@ function collect(array $batches, $repo)
     for (; count($batches) > $n; $n++) {}
     for ($n = 0, $total = count($batches); $n < $total; $n++) {}
     for ($n = 0; $n < count($batches) - 1; $n++) {}
-    for ($n = 0; ; $n++) {}
+    for ($n = 0;; $n++) {}
+
     return [$all, $map];
 }
 ```
 
 ```php [After fix]
 <?php
+
 function collect(array $batches, $repo)
 {
     $all = [];
@@ -93,7 +96,8 @@ function collect(array $batches, $repo)
     for ($nMax = count($batches); $nMax > $n; $n++) {}
     for ($n = 0, $total = count($batches); $n < $total; $n++) {}
     for ($n = 0; $n < count($batches) - 1; $n++) {}
-    for ($n = 0; ; $n++) {}
+    for ($n = 0;; $n++) {}
+
     return [$all, $map];
 }
 ```
@@ -103,14 +107,18 @@ function collect(array $batches, $repo)
 Reported:
 
 <ul>
-<li>line 7: &#39;array_merge(...)&#39; inside a loop re-copies the accumulator each time; merge once after the loop.</li>
-<li>line 8: &#39;array_replace(...)&#39; inside a loop re-copies the accumulator each time; merge once after the loop.</li>
-<li>line 10: &#39;array_merge_recursive(...)&#39; inside a loop re-copies the accumulator each time; merge once after the loop.</li>
-<li>line 27: &#39;count(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
-<li>line 28: &#39;strlen(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
-<li>line 29: &#39;mb_strlen(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
-<li>line 30: &#39;count(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
+<li>line 8: &#39;array_merge(...)&#39; inside a loop re-copies the accumulator each time; merge once after the loop.</li>
+<li>line 9: &#39;array_replace(...)&#39; inside a loop re-copies the accumulator each time; merge once after the loop.</li>
+<li>line 11: &#39;array_merge_recursive(...)&#39; inside a loop re-copies the accumulator each time; merge once after the loop.</li>
+<li>line 28: &#39;count(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
+<li>line 29: &#39;strlen(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
+<li>line 30: &#39;mb_strlen(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
+<li>line 31: &#39;count(...)&#39; is re-evaluated on every iteration; compute it once before the loop.</li>
 </ul>
+
+## PHP versions
+
+No gating. The EA tests run at the PhpStorm default level (between 5.6 and 7.0).
 
 ## Configure
 

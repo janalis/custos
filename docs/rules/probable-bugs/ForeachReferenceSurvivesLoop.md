@@ -14,15 +14,18 @@ A by-reference foreach leaves its value variable attached to the last array elem
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$xs=[1,2]; foreach($xs as &$x) {} $x=9;
+
+$xs = [1, 2];
+foreach ($xs as &$x) {}
+$x = 9;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Unset the foreach reference before reusing the variable.</li>
+<li>line 5: Unset the foreach reference before reusing the variable.</li>
 </ul>
 
 ## Detection

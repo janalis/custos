@@ -20,11 +20,14 @@ writes exactly the default value.
 
 ::: code-group
 
-```php{12,17,20,23,34,35} [Before]
+```php{15,20,23,26,37,38} [Before]
 <?php
+
 namespace Shop;
 
-class Tag {}
+class Tag
+{
+}
 
 class BaseCart
 {
@@ -73,9 +76,12 @@ class Cart extends BaseCart
 
 ```php [After fix]
 <?php
+
 namespace Shop;
 
-class Tag {}
+class Tag
+{
+}
 
 class BaseCart
 {
@@ -127,13 +133,19 @@ class Cart extends BaseCart
 Reported:
 
 <ul>
-<li>line 12: Explicit null default is redundant; remove it.</li>
-<li>line 17: Default repeats the inherited value; drop the re-declaration.</li>
+<li>line 15: Explicit null default is redundant; remove it.</li>
 <li>line 20: Default repeats the inherited value; drop the re-declaration.</li>
-<li>line 23: Default is always replaced by the constructor; remove it.</li>
-<li>line 34: Assignment writes the property&#39;s default value; remove it.</li>
-<li>line 35: Assignment writes the property&#39;s default value; remove it.</li>
+<li>line 23: Default repeats the inherited value; drop the re-declaration.</li>
+<li>line 26: Default is always replaced by the constructor; remove it.</li>
+<li>line 37: Assignment writes the property&#39;s default value; remove it.</li>
+<li>line 38: Assignment writes the property&#39;s default value; remove it.</li>
 </ul>
+
+## PHP versions
+
+- E1 only applies at language level ≥ 7.4. Upstream cases without an explicit
+  level run at the IDE test default (5.6–7.0), the typed-property case runs
+  at 7.4. Typed properties are parsed at any level.
 
 ## Options
 

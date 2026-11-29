@@ -18,8 +18,9 @@ disagree. Mismatches the code alone proves are InvalidPropertyAssignment's.
 
 ## Example
 
-```php{9}
+```php{10}
 <?php
+
 final class Session
 {
     /** @var string */
@@ -35,7 +36,7 @@ final class Session
 Reported:
 
 <ul>
-<li>line 9: Assign string to Session::$token, not null.</li>
+<li>line 10: Assign string to Session::$token, not null.</li>
 </ul>
 
 ## Detection

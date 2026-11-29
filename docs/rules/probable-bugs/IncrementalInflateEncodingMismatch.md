@@ -14,15 +14,17 @@ Match the inflate encoding to the input.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$c=inflate_init(ZLIB_ENCODING_RAW); inflate_add($c,gzencode("sample"));
+
+$c = inflate_init(ZLIB_ENCODING_RAW);
+inflate_add($c, gzencode("sample"));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match the inflate encoding to the input.</li>
+<li>line 4: Match the inflate encoding to the input.</li>
 </ul>
 
 ## Detection

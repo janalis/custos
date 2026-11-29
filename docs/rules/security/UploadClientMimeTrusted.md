@@ -14,16 +14,27 @@ Detect acceptance of an upload based solely on $_FILES entry type compared to an
 
 ## Example
 
-```php{2,5}
+```php{4,11}
 <?php
-if ($_FILES['file']['type'] === 'image/png') { move_uploaded_file($_FILES['file']['tmp_name'], '/srv/uploads/image.png'); }
-function storeAvatar() {
-    if (!in_array($_FILES['avatar']['type'], ['image/png', 'image/jpeg'], true)) { return; }
+
+if ($_FILES['file']['type'] === 'image/png') {
+    move_uploaded_file($_FILES['file']['tmp_name'], '/srv/uploads/image.png');
+}
+function storeAvatar()
+{
+    if (!in_array($_FILES['avatar']['type'], ['image/png', 'image/jpeg'], true)) {
+        return;
+    }
     move_uploaded_file($_FILES['avatar']['tmp_name'], '/srv/avatars/new');
 }
-function storeScan() {
-    if ($_FILES['scan']['type'] !== 'image/png') { return; }
-    if (getimagesize($_FILES['scan']['tmp_name']) === false) { return; } // content inspected: no report
+function storeScan()
+{
+    if ($_FILES['scan']['type'] !== 'image/png') {
+        return;
+    }
+    if (getimagesize($_FILES['scan']['tmp_name']) === false) {
+        return;
+    } // content inspected: no report
     move_uploaded_file($_FILES['scan']['tmp_name'], '/srv/scans/new');
 }
 ```
@@ -31,8 +42,8 @@ function storeScan() {
 Reported:
 
 <ul>
-<li>line 2: Inspect uploaded content instead of trusting its client MIME label.</li>
-<li>line 5: Inspect uploaded content instead of trusting its client MIME label.</li>
+<li>line 4: Inspect uploaded content instead of trusting its client MIME label.</li>
+<li>line 11: Inspect uploaded content instead of trusting its client MIME label.</li>
 </ul>
 
 ## Detection

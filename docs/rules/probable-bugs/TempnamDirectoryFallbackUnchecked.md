@@ -14,15 +14,23 @@ Detect tempnam result used for sensitive content under an explicitly enabled req
 
 ## Example
 
-```php{2}
+```php{9}
 <?php
-function bad($privateDir, $secret) { $path = tempnam($privateDir, 'job'); if ($path === false) { return; } file_put_contents($path, $secret); }
+
+function bad($privateDir, $secret)
+{
+    $path = tempnam($privateDir, 'job');
+    if ($path === false) {
+        return;
+    }
+    file_put_contents($path, $secret);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Verify the temporary file remains in the required directory.</li>
+<li>line 9: Verify the temporary file remains in the required directory.</li>
 </ul>
 
 ## Detection

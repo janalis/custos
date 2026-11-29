@@ -14,15 +14,16 @@ Supply decimal strings before BCMath arithmetic. This inspection is disabled by 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $x = bcadd(0.15 + 0.25, '0', 8);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Supply decimal strings before BCMath arithmetic.</li>
+<li>line 3: Supply decimal strings before BCMath arithmetic.</li>
 </ul>
 
 ## Detection

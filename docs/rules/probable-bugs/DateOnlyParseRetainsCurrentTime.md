@@ -16,14 +16,16 @@ Detect DateTime or DateTimeImmutable createFromFormat with a format containing c
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-$day=DateTimeImmutable::createFromFormat('Y-m-d',$input);
+
+$day = DateTimeImmutable::createFromFormat('Y-m-d', $input);
 ```
 
 ```php [After fix]
 <?php
-$day=DateTimeImmutable::createFromFormat('!Y-m-d',$input);
+
+$day = DateTimeImmutable::createFromFormat('!Y-m-d', $input);
 ```
 
 :::
@@ -31,7 +33,7 @@ $day=DateTimeImmutable::createFromFormat('!Y-m-d',$input);
 Reported:
 
 <ul>
-<li>line 2: Reset omitted time fields when parsing a date-only value.</li>
+<li>line 3: Reset omitted time fields when parsing a date-only value.</li>
 </ul>
 
 ## Detection

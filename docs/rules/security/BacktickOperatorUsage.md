@@ -18,11 +18,13 @@ Calling `shell_exec()` explicitly makes command execution visible.
 
 ::: code-group
 
-```php{2,3,5} [Before]
+```php{3,4,7} [Before]
 <?php
-$load  = `cat /proc/loadavg`;
+
+$load = `cat /proc/loadavg`;
 $found = `grep -c "ERROR" app.log`;
-function stamp() {
+function stamp()
+{
     return `date +%s`;
 }
 $nothing = ``;
@@ -31,9 +33,11 @@ $text = 'uses `backticks` in a plain string';
 
 ```php [After fix]
 <?php
-$load  = shell_exec("cat /proc/loadavg");
+
+$load = shell_exec("cat /proc/loadavg");
 $found = shell_exec("grep -c \"ERROR\" app.log");
-function stamp() {
+function stamp()
+{
     return shell_exec("date +%s");
 }
 $nothing = ``;
@@ -45,10 +49,14 @@ $text = 'uses `backticks` in a plain string';
 Reported:
 
 <ul>
-<li>line 2: Run the command through shell_exec() instead of backticks.</li>
 <li>line 3: Run the command through shell_exec() instead of backticks.</li>
-<li>line 5: Run the command through shell_exec() instead of backticks.</li>
+<li>line 4: Run the command through shell_exec() instead of backticks.</li>
+<li>line 7: Run the command through shell_exec() instead of backticks.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

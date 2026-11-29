@@ -1,0 +1,1 @@
+<?php function ranks(array $values,array $queries) { $result=[]; <warning descr="Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.">foreach($queries as $query) { $rank=0; foreach($values as $value) { if($value===$query) { $rank++; } } $result[]=$rank; }</warning> return $result; }

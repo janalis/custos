@@ -18,9 +18,11 @@ scan the whole haystack.
 
 ::: code-group
 
-```php{4,6} [Before]
+```php{6,8} [Before]
 <?php
-function route(string $uri, string $prefix): array {
+
+function route(string $uri, string $prefix): array
+{
     return [
         strpos($uri, $prefix) === 0,
         0 === mb_strpos($uri, '/api'),
@@ -31,7 +33,9 @@ function route(string $uri, string $prefix): array {
 
 ```php [After fix]
 <?php
-function route(string $uri, string $prefix): array {
+
+function route(string $uri, string $prefix): array
+{
     return [
         str_starts_with($uri, $prefix),
         0 === mb_strpos($uri, '/api'),
@@ -45,9 +49,13 @@ function route(string $uri, string $prefix): array {
 Reported:
 
 <ul>
-<li>line 4: Replace with &#39;str_starts_with($uri, $prefix)&#39;.</li>
-<li>line 6: Replace with &#39;!\str_starts_with(strtolower($uri), $prefix)&#39;.</li>
+<li>line 6: Replace with &#39;str_starts_with($uri, $prefix)&#39;.</li>
+<li>line 8: Replace with &#39;!\str_starts_with(strtolower($uri), $prefix)&#39;.</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 8.0. The upstream fixture runs at 8.0.
 
 ## Configure
 

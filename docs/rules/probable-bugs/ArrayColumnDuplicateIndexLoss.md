@@ -14,15 +14,16 @@ Using duplicate index values in array_column overwrites earlier rows. Use unique
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$a=array_column([["id"=>7,"v"=>"a"],["id"=>7,"v"=>"b"]],"v","id");
+
+$a = array_column([["id" => 7, "v" => "a"], ["id" => 7, "v" => "b"]], "v", "id");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use unique index values or group the duplicate rows.</li>
+<li>line 3: Use unique index values or group the duplicate rows.</li>
 </ul>
 
 ## Detection

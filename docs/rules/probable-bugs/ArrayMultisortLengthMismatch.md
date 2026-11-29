@@ -14,15 +14,18 @@ Parallel arrays passed to array_multisort must have equal lengths. Align the rec
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$a=[1,2]; $b=[3]; array_multisort($a,$b);
+
+$a = [1, 2];
+$b = [3];
+array_multisort($a, $b);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Provide parallel arrays of equal length.</li>
+<li>line 5: Provide parallel arrays of equal length.</li>
 </ul>
 
 ## Detection

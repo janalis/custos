@@ -16,15 +16,19 @@ Reverse priorities for smallest-first extraction. This opt-in inspection applies
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{6}
 <?php
-$q = new SplPriorityQueue(); $q->insert("first", 2); $q->insert("second", 8); $q->extract();
+
+$q = new SplPriorityQueue();
+$q->insert("first", 2);
+$q->insert("second", 8);
+$q->extract();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Reverse priorities for smallest-first extraction.</li>
+<li>line 6: Reverse priorities for smallest-first extraction.</li>
 </ul>
 
 ## Detection

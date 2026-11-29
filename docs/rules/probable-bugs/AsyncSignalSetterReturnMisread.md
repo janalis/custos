@@ -14,15 +14,18 @@ Query the signal state after changing it.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-if (!pcntl_async_signals(true)) { throw new RuntimeException(); }
+
+if (!pcntl_async_signals(true)) {
+    throw new RuntimeException();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Query the signal state after changing it.</li>
+<li>line 3: Query the signal state after changing it.</li>
 </ul>
 
 ## Detection

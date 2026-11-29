@@ -14,15 +14,18 @@ Internationalization formatting can fail and return false. Check success before 
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$f=new NumberFormatter("en",NumberFormatter::DECIMAL); $s=$f->format($value); echo strtoupper($s);
+
+$f = new NumberFormatter("en", NumberFormatter::DECIMAL);
+$s = $f->format($value);
+echo strtoupper($s);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check formatting success before consuming the formatted text.</li>
+<li>line 5: Check formatting success before consuming the formatted text.</li>
 </ul>
 
 ## Detection

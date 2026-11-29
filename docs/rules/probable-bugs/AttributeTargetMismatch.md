@@ -16,15 +16,21 @@ Use the attribute on a permitted target.
 
 Finding:
 
-```php{2}
+```php{6}
 <?php
-#[Attribute(Attribute::TARGET_METHOD)] class Marker {} #[Marker] class Product {}
+
+#[Attribute(Attribute::TARGET_METHOD)] class Marker
+{
+}
+#[Marker] class Product
+{
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use the attribute on a permitted target.</li>
+<li>line 6: Use the attribute on a permitted target.</li>
 </ul>
 
 ## Detection

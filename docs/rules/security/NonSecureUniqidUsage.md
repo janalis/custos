@@ -18,13 +18,14 @@ also when `uniqid` is used as a callback.
 
 ::: code-group
 
-```php{3,4,5,6} [Before]
+```php{4,5,6,7} [Before]
 <?php
+
 namespace Shop {
-    $id   = uniqid();
-    $ref  = \uniqid('ord_');
+    $id = uniqid();
+    $ref = \uniqid('ord_');
     $tags = array_map("uniqid", ['a', 'b']);
-    $one  = call_user_func_array('\\uniqid', ['x']);
+    $one = call_user_func_array('\\uniqid', ['x']);
 
     $ok1 = uniqid('', true);
     $ok2 = uniqid(more_entropy: true, prefix: 'z');
@@ -35,11 +36,12 @@ namespace Shop {
 
 ```php [After fix]
 <?php
+
 namespace Shop {
-    $id   = uniqid('', true);
-    $ref  = \uniqid('ord_', true);
+    $id = uniqid('', true);
+    $ref = \uniqid('ord_', true);
     $tags = array_map(function ($value = '') { return uniqid((string) $value, true); }, ['a', 'b']);
-    $one  = call_user_func_array(function ($value = '') { return uniqid((string) $value, true); }, ['x']);
+    $one = call_user_func_array(function ($value = '') { return uniqid((string) $value, true); }, ['x']);
 
     $ok1 = uniqid('', true);
     $ok2 = uniqid(more_entropy: true, prefix: 'z');
@@ -53,11 +55,15 @@ namespace Shop {
 Reported:
 
 <ul>
-<li>line 3: Pass more_entropy = true to uniqid() to reduce collisions.</li>
 <li>line 4: Pass more_entropy = true to uniqid() to reduce collisions.</li>
 <li>line 5: Pass more_entropy = true to uniqid() to reduce collisions.</li>
 <li>line 6: Pass more_entropy = true to uniqid() to reduce collisions.</li>
+<li>line 7: Pass more_entropy = true to uniqid() to reduce collisions.</li>
 </ul>
+
+## PHP versions
+
+No gating. (Named arguments are parsed regardless of the configured level.)
 
 ## Configure
 

@@ -16,9 +16,11 @@ is shorter and makes the intent obvious.
 
 ## Example
 
-```php{3,4,5}
+```php{5,6,7}
 <?php
-function walkAll($bag, $other) {
+
+function walkAll($bag, $other)
+{
     $a = is_array($bag) || $bag instanceof \Traversable;
     $b = ($bag instanceof Traversable) || is_array($bag->items) || $bag->items instanceof Traversable;
     $c = $other === null || (is_array($other) || ($other instanceof \Traversable));
@@ -35,10 +37,15 @@ function walkAll($bag, $other) {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;is_iterable($bag)&#39; instead of the is_array()/instanceof Traversable pair.</li>
-<li>line 4: Use &#39;is_iterable($bag-&gt;items)&#39; instead of the is_array()/instanceof Traversable pair.</li>
-<li>line 5: Use &#39;is_iterable($other)&#39; instead of the is_array()/instanceof Traversable pair.</li>
+<li>line 5: Use &#39;is_iterable($bag)&#39; instead of the is_array()/instanceof Traversable pair.</li>
+<li>line 6: Use &#39;is_iterable($bag-&gt;items)&#39; instead of the is_array()/instanceof Traversable pair.</li>
+<li>line 7: Use &#39;is_iterable($other)&#39; instead of the is_array()/instanceof Traversable pair.</li>
 </ul>
+
+## PHP versions
+
+Reported only when the configured language level is ≥ 7.1 (`is_iterable()`
+exists since 7.1). The upstream fixture runs at 7.1.
 
 ## Configure
 

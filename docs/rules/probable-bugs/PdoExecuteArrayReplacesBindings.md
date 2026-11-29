@@ -16,14 +16,26 @@ Detect execute with a literal empty parameter array on a statement with previous
 
 ::: code-group
 
-```php{2} [Before]
+```php{7} [Before]
 <?php
-function bad(PDO $pdo) { $s = $pdo->prepare('SELECT :id'); $s->bindValue(':id', 7); $s->execute([]); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->prepare('SELECT :id');
+    $s->bindValue(':id', 7);
+    $s->execute([]);
+}
 ```
 
 ```php [After fix]
 <?php
-function bad(PDO $pdo) { $s = $pdo->prepare('SELECT :id'); $s->bindValue(':id', 7); $s->execute(); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->prepare('SELECT :id');
+    $s->bindValue(':id', 7);
+    $s->execute();
+}
 ```
 
 :::
@@ -31,7 +43,7 @@ function bad(PDO $pdo) { $s = $pdo->prepare('SELECT :id'); $s->bindValue(':id', 
 Reported:
 
 <ul>
-<li>line 2: Omit the empty parameter array to retain existing bindings.</li>
+<li>line 7: Omit the empty parameter array to retain existing bindings.</li>
 </ul>
 
 ## Detection

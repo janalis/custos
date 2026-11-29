@@ -21,11 +21,13 @@ Options: REPORT_INLINES = true, REPORT_TO_STRING_METHOD_CALLS = true.
 
 ::: code-group
 
-```php{5,6,7,8,10,12,13,18,19,22} [Before]
+```php{7,8,9,10,12,14,15,20,21,24} [Before]
 <?php
+
 namespace Store;
 
-function normalize($qty, $ratio, $label, $item, $price) {
+function normalize($qty, $ratio, $label, $item, $price)
+{
     $a = intval($qty);
     $b = floatval($ratio * 2);
     $c = \boolval($qty ?: $ratio);
@@ -44,47 +46,53 @@ function normalize($qty, $ratio, $label, $item, $price) {
     $i = "#$label";
     $j = "{$label}{$qty}";
     $k = $price->__toString();
+
     return compact('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'ok');
 }
 
-class Tag extends Base {
+class Tag extends Base
+{
     public function __toString()
     {
-        return 'tag:' . parent::__toString();
+        return 'tag:'.parent::__toString();
     }
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Store;
 
-function normalize($qty, $ratio, $label, $item, $price) {
-    $a = (int)$qty;
-    $b = (float)($ratio * 2);
-    $c = (bool)($qty ?: $ratio);
-    $d = (int)$label;
+function normalize($qty, $ratio, $label, $item, $price)
+{
+    $a = (int) $qty;
+    $b = (float) ($ratio * 2);
+    $c = (bool) ($qty ?: $ratio);
+    $d = (int) $label;
     $e = intval($label, 8);
-    $f = (string)$price;
+    $f = (string) $price;
 
-    $qty = (int)$qty;
+    $qty = (int) $qty;
     settype($item['tags'], "array");
     settype($item['ids'][], 'int');
     settype($ratio, 'null');
     $ok = settype($ratio, 'int');
 
-    $g = (string)$label;
-    $h = (string)($item->name);
+    $g = (string) $label;
+    $h = (string) ($item->name);
     $i = "#$label";
     $j = "{$label}{$qty}";
-    $k = (string)$price;
+    $k = (string) $price;
+
     return compact('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'ok');
 }
 
-class Tag extends Base {
+class Tag extends Base
+{
     public function __toString()
     {
-        return 'tag:' . parent::__toString();
+        return 'tag:'.parent::__toString();
     }
 }
 ```
@@ -94,17 +102,23 @@ class Tag extends Base {
 Reported:
 
 <ul>
-<li>line 5: Use &#39;(int)$qty&#39; instead (a cast is clearer and faster).</li>
-<li>line 6: Use &#39;(float)($ratio * 2)&#39; instead (a cast is clearer and faster).</li>
-<li>line 7: Use &#39;(bool)($qty ?: $ratio)&#39; instead (a cast is clearer and faster).</li>
-<li>line 8: Use &#39;(int)$label&#39; instead (a cast is clearer and faster).</li>
-<li>line 10: Use &#39;(string)$price&#39; instead (a cast is clearer and faster).</li>
-<li>line 12: Use &#39;$qty = (int)$qty&#39; instead (a cast is clearer and faster).</li>
-<li>line 13: Use &#39;$item[&#39;tags&#39;] = (array)$item[&#39;tags&#39;]&#39; instead (a cast is clearer and faster).</li>
-<li>line 18: Use &#39;(string)$label&#39; to make the string conversion explicit.</li>
-<li>line 19: Use &#39;(string)($item-&gt;name)&#39; to make the string conversion explicit.</li>
-<li>line 22: Use &#39;(string)$price&#39; instead of calling __toString() directly.</li>
+<li>line 7: Use &#39;(int)$qty&#39; instead (a cast is clearer and faster).</li>
+<li>line 8: Use &#39;(float)($ratio * 2)&#39; instead (a cast is clearer and faster).</li>
+<li>line 9: Use &#39;(bool)($qty ?: $ratio)&#39; instead (a cast is clearer and faster).</li>
+<li>line 10: Use &#39;(int)$label&#39; instead (a cast is clearer and faster).</li>
+<li>line 12: Use &#39;(string)$price&#39; instead (a cast is clearer and faster).</li>
+<li>line 14: Use &#39;$qty = (int)$qty&#39; instead (a cast is clearer and faster).</li>
+<li>line 15: Use &#39;$item[&#39;tags&#39;] = (array)$item[&#39;tags&#39;]&#39; instead (a cast is clearer and faster).</li>
+<li>line 20: Use &#39;(string)$label&#39; to make the string conversion explicit.</li>
+<li>line 21: Use &#39;(string)($item-&gt;name)&#39; to make the string conversion explicit.</li>
+<li>line 24: Use &#39;(string)$price&#39; instead of calling __toString() directly.</li>
 </ul>
+
+## PHP versions
+
+Only F3: below 7.0, a call or string whose cast would need parentheses to
+be dereferenced, called or used before `::` is not reported. The upstream
+fixture declares no level (test default, below 7.1).
 
 ## Options
 

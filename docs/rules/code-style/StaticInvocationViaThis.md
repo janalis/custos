@@ -16,18 +16,33 @@ call reads as what it is.
 
 ## Example
 
-```php{12,22,23}
+```php{27,38,39}
 <?php
-class Palette {
-    public static function shade($level) { return $level; }
-    public static function staticTone() { return 0; }
-    public function tint() { return 1; }
 
-    public static function fromStatic() {
+class Palette
+{
+    public static function shade($level)
+    {
+        return $level;
+    }
+
+    public static function staticTone()
+    {
+        return 0;
+    }
+
+    public function tint()
+    {
+        return 1;
+    }
+
+    public static function fromStatic()
+    {
         return self::shade(1);
     }
 
-    public function render() {
+    public function render()
+    {
         $a = $this->shade(2);
         $b = $this->tint();
         $c = $this->staticTone();
@@ -36,12 +51,14 @@ class Palette {
     }
 }
 
-function paint(Palette $given) {
+function paint(Palette $given)
+{
     $local = new Palette();
     $x = $local->shade(5);
     $y = (new Palette())->shade(6);
     $z = $given->shade(7);
     $w = makePalette()->shade(8);
+
     return function () use ($local) { return $local->shade(9); };
 }
 ```
@@ -49,10 +66,14 @@ function paint(Palette $given) {
 Reported:
 
 <ul>
-<li>line 12: Static method shade() called through $this; use static::shade().</li>
-<li>line 22: Static method shade() called on an instance; call it with ::.</li>
-<li>line 23: Static method shade() called on an instance; call it with ::.</li>
+<li>line 27: Static method shade() called through $this; use static::shade().</li>
+<li>line 38: Static method shade() called on an instance; call it with ::.</li>
+<li>line 39: Static method shade() called on an instance; call it with ::.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

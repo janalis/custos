@@ -14,17 +14,18 @@ A decimal permission literal can represent a different bitmask from the intended
 
 ## Example
 
-```php{2,3}
+```php{3,4}
 <?php
-chmod($path,755);
-mkdir($path,1777);
+
+chmod($path, 755);
+mkdir($path, 1777);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Write the permission mask in octal notation.</li>
 <li>line 3: Write the permission mask in octal notation.</li>
+<li>line 4: Write the permission mask in octal notation.</li>
 </ul>
 
 ## Detection

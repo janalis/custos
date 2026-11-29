@@ -14,15 +14,21 @@ Keep ZIP source files until the archive closes.
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$z=new ZipArchive(); $z->open("bundle.zip",ZipArchive::CREATE); if ($z->addFile("source.txt","note.txt")) { unlink("source.txt"); $z->close(); }
+
+$z = new ZipArchive();
+$z->open("bundle.zip", ZipArchive::CREATE);
+if ($z->addFile("source.txt", "note.txt")) {
+    unlink("source.txt");
+    $z->close();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep ZIP source files until the archive closes.</li>
+<li>line 6: Keep ZIP source files until the archive closes.</li>
 </ul>
 
 ## Detection

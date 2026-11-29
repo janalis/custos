@@ -1,0 +1,1 @@
+<?php $suffix_set=function(array $strings,array $suffixes){$out=[];<warning descr="Index suffix bytes once: repeated suffix-set scans can become O(B+T) expected time with O(B) auxiliary space.">foreach($strings as $string){$found=false;foreach($suffixes as $suffix){if(str_ends_with($string,$suffix)){$found=true;break;}}$out[]=$found;}</warning>return $out;};

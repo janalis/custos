@@ -16,16 +16,17 @@ and then silently breaks. Use `include`/`require` when the result matters.
 
 ## Example
 
-```php{2,3,4,6,24,29,34}
+```php{3,4,5,7,26,31,36}
 <?php
-$routes = require_once __DIR__ . '/routes.php';
-$ok = include_once $first ||
-    include_once $second;
-while (include_once($plugin)) {
+
+$routes = require_once __DIR__.'/routes.php';
+$ok = include_once $first
+    || include_once $second;
+while (include_once ($plugin)) {
     register((require_once $plugin));
 }
-require_once __DIR__ . '/bootstrap.php';
-include_once('helpers.php');
+require_once __DIR__.'/bootstrap.php';
+include_once ('helpers.php');
 $cfg = (require 'config.php');
 
 function loadTranslations(string $file)
@@ -34,6 +35,7 @@ function loadTranslations(string $file)
     if (!$loaded) {
         return false;
     }
+
     return true;
 }
 
@@ -51,20 +53,24 @@ function loadSettingsInto(string $file, array &$settings)
 function renderPage(string $file)
 {
     $page = include_once $file;
-    include __DIR__ . '/layout.php';
+    include __DIR__.'/layout.php';
 }
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
 <li>line 3: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 6: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 24: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 29: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 34: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 4: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 7: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 26: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 31: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 36: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

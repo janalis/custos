@@ -14,15 +14,17 @@ Use the 24-hour calendar field.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$c = IntlCalendar::createInstance(); $c->set(IntlCalendar::FIELD_HOUR, 19);
+
+$c = IntlCalendar::createInstance();
+$c->set(IntlCalendar::FIELD_HOUR, 19);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use the 24-hour calendar field.</li>
+<li>line 4: Use the 24-hour calendar field.</li>
 </ul>
 
 ## Detection

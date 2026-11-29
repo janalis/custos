@@ -16,15 +16,17 @@ Check that the collection contains an element.
 
 Finding:
 
-```php{2}
+```php{4}
 <?php
-$q = new SplQueue(); $q->dequeue();
+
+$q = new SplQueue();
+$q->dequeue();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check that the collection contains an element.</li>
+<li>line 4: Check that the collection contains an element.</li>
 </ul>
 
 ## Detection

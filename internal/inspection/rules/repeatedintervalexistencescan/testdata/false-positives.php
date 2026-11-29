@@ -1,0 +1,1 @@
+<?php function without_early_break(array $values,array $queries){$result=[];foreach($queries as $query){$count=false;foreach($values as $value){if($value>=$query[0]&&$value<=$query[1]){$count=true;}}$result[]=$count;}return $result;}

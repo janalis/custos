@@ -16,14 +16,22 @@ ZIP opening returns true for success and integer codes for errors. Check for tru
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-$z=new ZipArchive(); if($z->open($path)){echo "ready";}
+
+$z = new ZipArchive();
+if ($z->open($path)) {
+    echo "ready";
+}
 ```
 
 ```php [After fix]
 <?php
-$z=new ZipArchive(); if(($z->open($path)===true)){echo "ready";}
+
+$z = new ZipArchive();
+if (($z->open($path) === true)) {
+    echo "ready";
+}
 ```
 
 :::
@@ -31,7 +39,7 @@ $z=new ZipArchive(); if(($z->open($path)===true)){echo "ready";}
 Reported:
 
 <ul>
-<li>line 2: Accept only true from ZipArchive::open.</li>
+<li>line 4: Accept only true from ZipArchive::open.</li>
 </ul>
 
 ## Detection

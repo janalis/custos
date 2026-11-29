@@ -18,28 +18,30 @@ odd number is one `!`.
 
 ::: code-group
 
-```php{2,3,4,5,6,7,8} [Before]
+```php{3,4,5,6,7,8,9} [Before]
 <?php
-$ok   = !!$token;
-$off  = !!!$token;
-$six  = !!!!!!$token;
+
+$ok = !!$token;
+$off = !!!$token;
+$six = !!!!!!$token;
 $both = !!($m > $n);
-$neg  = !!! ($p instanceof Item);
-$wrap = !( !(count($list)) );
+$neg = !!!($p instanceof Item);
+$wrap = !(!(count($list)));
 $deep = !(!(!(($flag))));
-$one  = !$token;
+$one = !$token;
 ```
 
 ```php [After fix]
 <?php
-$ok   = (bool)$token;
-$off  = !$token;
-$six  = (bool)$token;
-$both = (bool)($m > $n);
-$neg  = !($p instanceof Item);
-$wrap = (bool)count($list);
+
+$ok = (bool) $token;
+$off = !$token;
+$six = (bool) $token;
+$both = (bool) ($m > $n);
+$neg = !($p instanceof Item);
+$wrap = (bool) count($list);
 $deep = !$flag;
-$one  = !$token;
+$one = !$token;
 ```
 
 :::
@@ -47,14 +49,18 @@ $one  = !$token;
 Reported:
 
 <ul>
-<li>line 2: Simplify the stacked negations to &#39;(bool)$token&#39;.</li>
-<li>line 3: Simplify the stacked negations to &#39;!$token&#39;.</li>
-<li>line 4: Simplify the stacked negations to &#39;(bool)$token&#39;.</li>
-<li>line 5: Simplify the stacked negations to &#39;(bool)($m &gt; $n)&#39;.</li>
-<li>line 6: Simplify the stacked negations to &#39;!($p instanceof Item)&#39;.</li>
-<li>line 7: Simplify the stacked negations to &#39;(bool)count($list)&#39;.</li>
-<li>line 8: Simplify the stacked negations to &#39;!$flag&#39;.</li>
+<li>line 3: Simplify the stacked negations to &#39;(bool)$token&#39;.</li>
+<li>line 4: Simplify the stacked negations to &#39;!$token&#39;.</li>
+<li>line 5: Simplify the stacked negations to &#39;(bool)$token&#39;.</li>
+<li>line 6: Simplify the stacked negations to &#39;(bool)($m &gt; $n)&#39;.</li>
+<li>line 7: Simplify the stacked negations to &#39;!($p instanceof Item)&#39;.</li>
+<li>line 8: Simplify the stacked negations to &#39;(bool)count($list)&#39;.</li>
+<li>line 9: Simplify the stacked negations to &#39;!$flag&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

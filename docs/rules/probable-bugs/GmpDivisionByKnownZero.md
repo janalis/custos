@@ -14,15 +14,16 @@ Use a nonzero GMP divisor.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $n = gmp_div_q('23', '0');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a nonzero GMP divisor.</li>
+<li>line 3: Use a nonzero GMP divisor.</li>
 </ul>
 
 ## Detection

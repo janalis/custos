@@ -19,20 +19,26 @@ or `count(array_unique($a))`.
 
 ::: code-group
 
-```php{3,4} [Before]
+```php{5,6} [Before]
 <?php
-function tally(array $votes, $batch) {
+
+function tally(array $votes, $batch)
+{
     $names = array_keys(array_count_values(['alpha', 'beta']));
     $total = \count(\array_count_values([1, 2, 1]));
+
     return [$names, $total];
 }
 ```
 
 ```php [After fix]
 <?php
-function tally(array $votes, $batch) {
+
+function tally(array $votes, $batch)
+{
     $names = array_values(array_unique(['alpha', 'beta']));
     $total = \count(\array_unique([1, 2, 1]));
+
     return [$names, $total];
 }
 ```
@@ -42,9 +48,13 @@ function tally(array $votes, $batch) {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;array_values(array_unique([&#39;alpha&#39;, &#39;beta&#39;]))&#39; instead (array_unique() is fast since PHP 7.2).</li>
-<li>line 4: Use &#39;count(array_unique([1, 2, 1]))&#39; instead (array_unique() is fast since PHP 7.2).</li>
+<li>line 5: Use &#39;array_values(array_unique([&#39;alpha&#39;, &#39;beta&#39;]))&#39; instead (array_unique() is fast since PHP 7.2).</li>
+<li>line 6: Use &#39;count(array_unique([1, 2, 1]))&#39; instead (array_unique() is fast since PHP 7.2).</li>
 </ul>
+
+## PHP versions
+
+Requires language level ≥ 7.2. EA's fixture runs at 7.2.
 
 ## Configure
 

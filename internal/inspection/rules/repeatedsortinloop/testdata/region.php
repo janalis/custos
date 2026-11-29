@@ -1,0 +1,1 @@
+<?php class Worker {public function ordered(array $xs,array $ys){$trace=[];foreach($xs as $x){if($x<0){continue;}$ok=<warning descr="Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.">sort($ys)</warning>;$trace[]=$x;}return [$ys,$trace,$ok??null];}}

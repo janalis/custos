@@ -14,15 +14,17 @@ Check decompression before consuming data.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$s=gzdecode($bytes); strlen($s);
+
+$s = gzdecode($bytes);
+strlen($s);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check decompression before consuming data.</li>
+<li>line 4: Check decompression before consuming data.</li>
 </ul>
 
 ## Detection

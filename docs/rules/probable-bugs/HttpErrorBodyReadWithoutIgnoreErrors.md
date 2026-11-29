@@ -16,15 +16,17 @@ Enable reading HTTP error response bodies. This opt-in inspection applies the po
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{4}
 <?php
-$ctx = stream_context_create(["http" => ["ignore_errors" => false]]); file_get_contents("https://service.test/data", false, $ctx);
+
+$ctx = stream_context_create(["http" => ["ignore_errors" => false]]);
+file_get_contents("https://service.test/data", false, $ctx);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Enable reading HTTP error response bodies.</li>
+<li>line 4: Enable reading HTTP error response bodies.</li>
 </ul>
 
 ## Detection

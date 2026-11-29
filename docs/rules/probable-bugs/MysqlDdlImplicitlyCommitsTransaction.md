@@ -14,15 +14,19 @@ Some MySQL DDL statements implicitly commit an active transaction. Keep them out
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$p=new PDO("mysql:host=localhost");$p->beginTransaction();$p->exec("CREATE TABLE t (id INT)");$p->rollBack();
+
+$p = new PDO("mysql:host=localhost");
+$p->beginTransaction();
+$p->exec("CREATE TABLE t (id INT)");
+$p->rollBack();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep implicitly committing DDL outside rollback-dependent transactions.</li>
+<li>line 5: Keep implicitly committing DDL outside rollback-dependent transactions.</li>
 </ul>
 
 ## Detection

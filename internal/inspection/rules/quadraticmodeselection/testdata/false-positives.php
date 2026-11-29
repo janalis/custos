@@ -1,0 +1,1 @@
+<?php function loose_mode(array $values) { $maximum=0; $winner=null; foreach($values as $query) { $rank=0; foreach($values as $value) { if($value==$query) { $rank++; } } if($rank>$maximum){$maximum=$rank;$winner=$query;} } return $winner; }

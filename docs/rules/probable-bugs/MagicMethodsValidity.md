@@ -18,77 +18,148 @@ are not magic, and catches magic names typed with a single underscore.
 
 ## Example
 
-```php{11,12,13,14,15,21,29,33,35,36,37,38,45,46}
+```php{21,26,30,34,38,49,64,69,72,76,81,85,101,105}
 <?php
+
 class Base
 {
-    public function __construct($id = 0) {}
-    public function __clone() {}
+    public function __construct($id = 0)
+    {
+    }
+
+    public function __clone()
+    {
+    }
 }
 
 class Point extends Base
 {
-    public function __construct($id = 0) { parent::__construct($id); }
-    static public function __clone() { parent::__clone(); }
-    public function __get() {}
-    protected function __call($verb, $args) {}
-    public function __callStatic($verb, $args) {}
-    public function __fetchAll() {}
-    public function __soapCall() {}
+    public function __construct($id = 0)
+    {
+        parent::__construct($id);
+    }
+
+    static public function __clone()
+    {
+        parent::__clone();
+    }
+
+    public function __get()
+    {
+    }
+
+    protected function __call($verb, $args)
+    {
+    }
+
+    public function __callStatic($verb, $args)
+    {
+    }
+
+    public function __fetchAll()
+    {
+    }
+
+    public function __soapCall()
+    {
+    }
 }
 
 class Line extends Base
 {
-    public function __construct($id = 0) {}
+    public function __construct($id = 0)
+    {
+    }
+
     #[\Override]
-    public function __clone() {}
+    public function __clone()
+    {
+    }
+
     public function __toString()
     {
         if (rand(0, 1)) {
             return $this->label;
         }
+
         return 42;
     }
+
     public function __wakeup()
     {
         return true;
     }
-    public function __sleep() {}
-    public function __debugInfo(): string { return ''; }
-    public function __isset(&$key) {}
-    public function __set($key, $value) {}
-    public function __unset($key) {}
+
+    public function __sleep()
+    {
+    }
+
+    public function __debugInfo(): string
+    {
+        return '';
+    }
+
+    public function __isset(&$key)
+    {
+    }
+
+    public function __set($key, $value)
+    {
+    }
+
+    public function __unset($key)
+    {
+    }
 }
 
 class Shape
 {
-    public static function __set_state($props) { return new static(); }
-    public function _invoke() {}
-    public function __autoload($cls) {}
+    public static function __set_state($props)
+    {
+        return new static();
+    }
+
+    public function _invoke()
+    {
+    }
+
+    public function __autoload($cls)
+    {
+    }
 }
 
-interface Printable { public function __toString(); }
+interface Printable
+{
+    public function __toString();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 11: __clone must not be static.</li>
-<li>line 12: __get must declare exactly 1 parameter(s).</li>
-<li>line 12: __get needs a companion __set method.</li>
-<li>line 13: __call must be declared public.</li>
-<li>line 14: __callStatic must be declared static.</li>
-<li>line 15: The &#39;__&#39; prefix is reserved for magic methods.</li>
-<li>line 21: __construct does not call Base::__construct().</li>
-<li>line 29: __toString must return string; got &#39;int&#39;.</li>
-<li>line 33: __wakeup must not return a value.</li>
-<li>line 35: __sleep must return array; got &#39;&#39;.</li>
-<li>line 36: __debugInfo must return array|null; got &#39;string&#39;.</li>
-<li>line 37: __isset must not take parameters by reference.</li>
-<li>line 38: __set needs a companion __get method.</li>
-<li>line 45: &#39;_invoke&#39; is not magic; did you mean &#39;__invoke&#39;?</li>
-<li>line 46: __autoload is deprecated since PHP 7.2; use spl_autoload_register().</li>
+<li>line 21: __clone must not be static.</li>
+<li>line 26: __get must declare exactly 1 parameter(s).</li>
+<li>line 26: __get needs a companion __set method.</li>
+<li>line 30: __call must be declared public.</li>
+<li>line 34: __callStatic must be declared static.</li>
+<li>line 38: The &#39;__&#39; prefix is reserved for magic methods.</li>
+<li>line 49: __construct does not call Base::__construct().</li>
+<li>line 64: __toString must return string; got &#39;int&#39;.</li>
+<li>line 69: __wakeup must not return a value.</li>
+<li>line 72: __sleep must return array; got &#39;&#39;.</li>
+<li>line 76: __debugInfo must return array|null; got &#39;string&#39;.</li>
+<li>line 81: __isset must not take parameters by reference.</li>
+<li>line 85: __set needs a companion __get method.</li>
+<li>line 101: &#39;_invoke&#39; is not magic; did you mean &#39;__invoke&#39;?</li>
+<li>line 105: __autoload is deprecated since PHP 7.2; use spl_autoload_register().</li>
 </ul>
+
+## PHP versions
+
+- C-version for `__debugInfo` fires only when the configured level is below
+  5.6. EA cases without explicit level run at PhpStorm's test default, which
+  is ≥ 5.6 and < 7.1: a valid `__debugInfo` is **not** reported there.
+- D14 is reported regardless of level.
 
 ## Configure
 

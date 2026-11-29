@@ -16,15 +16,21 @@ Terminate every path in the never function.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
-function halt(bool $stop): never { if ($stop) { exit; } }
+
+function halt(bool $stop): never
+{
+    if ($stop) {
+        exit;
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Terminate every path in the never function.</li>
+<li>line 3: Terminate every path in the never function.</li>
 </ul>
 
 ## Detection

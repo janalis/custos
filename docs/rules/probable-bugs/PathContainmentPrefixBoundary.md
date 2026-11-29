@@ -14,18 +14,40 @@ Detect canonical-path containment accepted through str_starts_with or equivalent
 
 ## Example
 
-```php{2,3}
+```php{9,19}
 <?php
-function bad($path) { $resolved = realpath($path); if ($resolved === false) { return false; } if (str_starts_with($resolved, '/srv/files')) { return true; } return false; }
-function alsoBad($path) { $resolved = realpath($path); return strncmp($resolved, '/srv/files', 10) === 0; }
-function fine($path) { $resolved = realpath($path); return $resolved === '/srv/files' || strpos($resolved, '/srv/files/') === 0; }
+
+function bad($path)
+{
+    $resolved = realpath($path);
+    if ($resolved === false) {
+        return false;
+    }
+    if (str_starts_with($resolved, '/srv/files')) {
+        return true;
+    }
+
+    return false;
+}
+function alsoBad($path)
+{
+    $resolved = realpath($path);
+
+    return strncmp($resolved, '/srv/files', 10) === 0;
+}
+function fine($path)
+{
+    $resolved = realpath($path);
+
+    return $resolved === '/srv/files' || strpos($resolved, '/srv/files/') === 0;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Require a directory boundary in the containment check.</li>
-<li>line 3: Require a directory boundary in the containment check.</li>
+<li>line 9: Require a directory boundary in the containment check.</li>
+<li>line 19: Require a directory boundary in the containment check.</li>
 </ul>
 
 ## Detection

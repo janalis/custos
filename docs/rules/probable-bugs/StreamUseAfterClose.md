@@ -14,15 +14,24 @@ Detect a stream operation requiring an open resource on an identity closed by a 
 
 ## Example
 
-```php{2}
+```php{10}
 <?php
-function bad($path) { $h = fopen($path, 'wb'); if ($h === false) { return; } fclose($h); fwrite($h, 'next'); }
+
+function bad($path)
+{
+    $h = fopen($path, 'wb');
+    if ($h === false) {
+        return;
+    }
+    fclose($h);
+    fwrite($h, 'next');
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an open stream for this operation.</li>
+<li>line 10: Use an open stream for this operation.</li>
 </ul>
 
 ## Detection

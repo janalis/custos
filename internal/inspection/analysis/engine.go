@@ -11,6 +11,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/meta"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/semantic/complexity"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
 )
@@ -32,12 +33,13 @@ type Engine struct {
 	// ids maps the ID of each enabled rule to its index in rules.
 	ids map[string]int
 	// custom holds the IDs of the registered rules outside the catalogue.
-	custom map[string]bool
-	byKind [syntax.NumNodeKinds][]int32
-	files  []int32 // indices of FileRule implementations
-	walk   bool    // an enabled rule subscribes to a node kind
-	index  *index.Index
-	flow   *flow.Snapshot
+	custom     map[string]bool
+	byKind     [syntax.NumNodeKinds][]int32
+	files      []int32 // indices of FileRule implementations
+	walk       bool    // an enabled rule subscribes to a node kind
+	index      *index.Index
+	flow       *flow.Snapshot
+	complexity *complexity.ScanSnapshot
 	// recorded tells which findings a baseline hides (see WithRecorded).
 	recorded Recorded
 	// labels holds, per rule, the profiler labels its checks run under

@@ -20,21 +20,39 @@ output is intentional.
 Effective list = defaults + `audit_dump` + `\Acme\Tracer::dump` +
 `\Acme\Probe::dump` (`migratedIntoUserSpace = false`).
 
-```php{15,16,19,20,21,23,24,25,34}
+```php{33,34,37,38,39,41,42,43,52}
 <?php
+
 namespace Acme;
 
 use function var_dump;
 
-class Tracer { public static function dump($v) {} }
-class Probe  { public function dump($v) {} }
-class Quiet  { public function dump($v) {} }
+class Tracer
+{
+    public static function dump($v)
+    {
+    }
+}
+class Probe
+{
+    public function dump($v)
+    {
+    }
+}
+class Quiet
+{
+    public function dump($v)
+    {
+    }
+}
 
-function audit_dump($v) {
+function audit_dump($v)
+{
     print_r($v);
 }
 
-function work($order, Probe $probe, Quiet $quiet) {
+function work($order, Probe $probe, Quiet $quiet)
+{
     var_dump($order, $probe);
     \print_r($order);
     $text = print_r($order, true);
@@ -61,16 +79,20 @@ function work($order, Probe $probe, Quiet $quiet) {
 Reported:
 
 <ul>
-<li>line 15: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 16: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 19: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 20: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 21: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 23: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 24: Debug output call; remove it if it was left over from debugging.</li>
-<li>line 25: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 33: Debug output call; remove it if it was left over from debugging.</li>
 <li>line 34: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 37: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 38: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 39: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 41: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 42: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 43: Debug output call; remove it if it was left over from debugging.</li>
+<li>line 52: Debug output call; remove it if it was left over from debugging.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

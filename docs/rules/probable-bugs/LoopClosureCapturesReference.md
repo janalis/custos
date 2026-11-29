@@ -14,15 +14,22 @@ Deferred closures that capture a loop counter by reference observe its later val
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$jobs=[]; for($i=0;$i<3;$i++){ $jobs[]=function() use (&$i){return $i;}; } foreach($jobs as $job){echo $job();}
+
+$jobs = [];
+for ($i = 0; $i < 3; $i++) {
+    $jobs[] = function () use (&$i) { return $i; };
+}
+foreach ($jobs as $job) {
+    echo $job();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Capture the iteration counter by value for deferred callbacks.</li>
+<li>line 5: Capture the iteration counter by value for deferred callbacks.</li>
 </ul>
 
 ## Detection

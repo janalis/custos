@@ -14,15 +14,16 @@ Detect trim, ltrim or rtrim using a literal extension-like mask beginning with a
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$base=trim('report.php','.php');
+
+$base = trim('report.php', '.php');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Remove the suffix explicitly instead of using a trim mask.</li>
+<li>line 3: Remove the suffix explicitly instead of using a trim mask.</li>
 </ul>
 
 ## Detection

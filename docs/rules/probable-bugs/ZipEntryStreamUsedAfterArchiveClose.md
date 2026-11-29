@@ -14,15 +14,20 @@ An entry stream depends on its containing ZIP archive remaining open. Consume th
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-$z=new ZipArchive(); $z->open($p); $h=$z->getStream("a.txt"); $z->close(); echo stream_get_contents($h);
+
+$z = new ZipArchive();
+$z->open($p);
+$h = $z->getStream("a.txt");
+$z->close();
+echo stream_get_contents($h);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Read the entry stream before closing its archive.</li>
+<li>line 7: Read the entry stream before closing its archive.</li>
 </ul>
 
 ## Detection

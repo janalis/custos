@@ -19,20 +19,26 @@ the diagnostic message.
 
 ::: code-group
 
-```php{15,18,21,24} [Before]
+```php{21,24,27,30} [Before]
 <?php
-class QuietFailure extends \LogicException {
+
+class QuietFailure extends \LogicException
+{
     function __construct()
     {
         parent::__construct("quiet", 7);
     }
 }
-class PresetFailure extends \DomainException {
+class PresetFailure extends \DomainException
+{
     protected $message = 'preset text';
 }
-class PlainFailure extends \UnderflowException {}
+class PlainFailure extends \UnderflowException
+{
+}
 
-function guard($n) {
+function guard($n)
+{
     if ($n < 0) {
         throw new \Exception("negative $n");
     }
@@ -57,18 +63,24 @@ function guard($n) {
 
 ```php [After fix]
 <?php
-class QuietFailure extends \LogicException {
-    function __construct()
+
+class QuietFailure extends \LogicException
+{
+    public function __construct()
     {
         parent::__construct("quiet", 7);
     }
 }
-class PresetFailure extends \DomainException {
+class PresetFailure extends \DomainException
+{
     protected $message = 'preset text';
 }
-class PlainFailure extends \UnderflowException {}
+class PlainFailure extends \UnderflowException
+{
+}
 
-function guard($n) {
+function guard($n)
+{
     if ($n < 0) {
         throw new \RuntimeException("negative $n");
     }
@@ -76,7 +88,7 @@ function guard($n) {
         throw new \RuntimeException();
     }
     if ($n === 1) {
-        throw new OutOfRangeException;
+        throw new OutOfRangeException();
     }
     if ($n === 2) {
         throw new PlainFailure();
@@ -96,11 +108,16 @@ function guard($n) {
 Reported:
 
 <ul>
-<li>line 15: Throw a more specific exception class than \Exception.</li>
-<li>line 18: Throw a more specific exception class than \Exception.</li>
-<li>line 21: Pass a message when throwing this exception.</li>
-<li>line 24: Pass a message when throwing this exception.</li>
+<li>line 21: Throw a more specific exception class than \Exception.</li>
+<li>line 24: Throw a more specific exception class than \Exception.</li>
+<li>line 27: Pass a message when throwing this exception.</li>
+<li>line 30: Pass a message when throwing this exception.</li>
 </ul>
+
+## PHP versions
+
+No gating. Throw-as-expression (PHP 8: `$x ?? throw new …`, `fn() => throw …`)
+is handled the same way as the statement form.
 
 ## Options
 

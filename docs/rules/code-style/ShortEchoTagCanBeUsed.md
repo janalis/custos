@@ -55,6 +55,11 @@ Reported:
 <li>line 6: Use the short echo tag &#39;&lt;?= … ?&gt;&#39; here.</li>
 </ul>
 
+## PHP versions
+
+No gating (the rule is disabled by default). `<?=` is always available from
+PHP 5.4.
+
 ## Configure
 
 In [`custos.json`](/guide/configuration):

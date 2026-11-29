@@ -14,26 +14,27 @@ Detect request-derived data reaching a response-header value without a dominatin
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-header('X-Label: ' . $_GET['label']);
+
+header('X-Label: '.$_GET['label']);
 
 $label = $_GET['label'];
 if (preg_match('/[\r\n]/', $label)) {
     exit;
 }
-header('X-Label: ' . $label); // not reported: line breaks were rejected
+header('X-Label: '.$label); // not reported: line breaks were rejected
 
-header('Content-Length: ' . strlen($_POST['body'])); // not reported: integer result
+header('Content-Length: '.strlen($_POST['body'])); // not reported: integer result
 
 $direction = match ($_GET['sort']) { 'desc' => 'DESC', default => 'ASC' };
-header('X-Sort: ' . $direction); // not reported: only literals can be selected
+header('X-Sort: '.$direction); // not reported: only literals can be selected
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Reject line breaks and validate this header value.</li>
+<li>line 3: Reject line breaks and validate this header value.</li>
 </ul>
 
 ## Detection

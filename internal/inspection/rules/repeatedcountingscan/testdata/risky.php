@@ -1,0 +1,1 @@
+<?php function counted(array $keys,array $rows) { $counts=[]; <warning descr="Count rows once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero counts and native result keys.">foreach($keys as $key) { $count=0; foreach($rows as $row) { if($row['kind']===$key) { $count++; } } $counts[$key]=$count; }</warning> return $counts; }

@@ -40,14 +40,16 @@ function wrapped(array $cfg): bool
 
 ```php [After fix]
 <?php
-function inspect(array $cfg, array $other) {
+
+function inspect(array $cfg, array $other)
+{
     return [
         array_is_list($cfg),
         !array_is_list($cfg),
         !\array_is_list($cfg),
         $cfg !== [] && array_is_list($cfg),
         $cfg === [] || !array_is_list($cfg),
-        array_values($this->rows['a']) === $this->rows[ 'a' ],
+        array_values($this->rows['a']) === $this->rows['a'],
     ];
 }
 
@@ -71,6 +73,11 @@ Reported:
 <li>line 15: Replace with &#39;$cfg !== [] &amp;&amp; array_is_list($cfg)&#39;.</li>
 <li>line 16: Replace with &#39;$cfg === [] || !array_is_list($cfg)&#39;.</li>
 </ul>
+
+## PHP versions
+
+- Gated at ≥ 8.1, the first version providing `array_is_list()`. Upstream
+  gates at ≥ 8.0; its fixture runs at 8.1.
 
 ## Configure
 

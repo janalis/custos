@@ -14,15 +14,19 @@ The mysqli binding type string must have one character per bound variable. Match
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad(mysqli_stmt $s){$s->bind_param("ii",$id);}
+
+function bad(mysqli_stmt $s)
+{
+    $s->bind_param("ii", $id);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match the binding type count to the supplied variables.</li>
+<li>line 5: Match the binding type count to the supplied variables.</li>
 </ul>
 
 ## Detection

@@ -17,15 +17,21 @@ Flag calls whose bounds are known numbers in the wrong order.
 
 ## Example
 
-```php{10,12,14,15,16,18,20,21}
+```php{16,18,20,21,22,24,26,27}
 <?php
+
 define('DICE_FACES', 6);
 
-class Lottery { const LOW = 1; const HIGH = 49; }
+class Lottery
+{
+    const LOW = 1;
+    const HIGH = 49;
+}
 
 function roll($bonus = 10)
 {
     $floor = 100;
+
     return [
         mt_rand(9, 3),
         mt_rand(3, 9),
@@ -47,15 +53,19 @@ function roll($bonus = 10)
 Reported:
 
 <ul>
-<li>line 10: Minimum is greater than maximum in this random range.</li>
-<li>line 12: Minimum is greater than maximum in this random range.</li>
-<li>line 14: Minimum is greater than maximum in this random range.</li>
-<li>line 15: Minimum is greater than maximum in this random range.</li>
 <li>line 16: Minimum is greater than maximum in this random range.</li>
 <li>line 18: Minimum is greater than maximum in this random range.</li>
 <li>line 20: Minimum is greater than maximum in this random range.</li>
 <li>line 21: Minimum is greater than maximum in this random range.</li>
+<li>line 22: Minimum is greater than maximum in this random range.</li>
+<li>line 24: Minimum is greater than maximum in this random range.</li>
+<li>line 26: Minimum is greater than maximum in this random range.</li>
+<li>line 27: Minimum is greater than maximum in this random range.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

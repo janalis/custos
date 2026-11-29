@@ -14,15 +14,19 @@ Detect request-derived data reaching a resolved SQL execution sink as SQL syntax
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad(PDO $pdo) { $pdo->query('SELECT * FROM people WHERE id = ' . $_GET['id']); }
+
+function bad(PDO $pdo)
+{
+    $pdo->query('SELECT * FROM people WHERE id = '.$_GET['id']);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Bind untrusted values as SQL parameters.</li>
+<li>line 5: Bind untrusted values as SQL parameters.</li>
 </ul>
 
 ## Detection

@@ -16,15 +16,17 @@ Send one consistent Content-Length value.
 
 Finding:
 
-```php{2}
+```php{4}
 <?php
-header("Content-Length: 4"); header("Content-Length: 8", false);
+
+header("Content-Length: 4");
+header("Content-Length: 8", false);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Send one consistent Content-Length value.</li>
+<li>line 4: Send one consistent Content-Length value.</li>
 </ul>
 
 ## Detection

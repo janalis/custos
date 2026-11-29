@@ -14,15 +14,18 @@ Non-strict base64 decoding can discard invalid characters. Enable strict mode wh
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-if(base64_decode($token)===false){return false;}
+
+if (base64_decode($token) === false) {
+    return false;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Enable strict base64 decoding when validating input.</li>
+<li>line 3: Enable strict base64 decoding when validating input.</li>
 </ul>
 
 ## Detection

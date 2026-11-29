@@ -14,15 +14,18 @@ An earlier broad catch can intercept every exception a later catch would handle.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-try { work(); } catch(Throwable $e) {} catch(RuntimeException $e) {}
+
+try {
+    work();
+} catch (Throwable $e) {} catch (RuntimeException $e) {}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Move the specific catch before the broader catch.</li>
+<li>line 5: Move the specific catch before the broader catch.</li>
 </ul>
 
 ## Detection

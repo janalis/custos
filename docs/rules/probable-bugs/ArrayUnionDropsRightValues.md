@@ -14,15 +14,19 @@ Array union keeps left-hand values when keys collide. Use merging when both list
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$all=[10,20]+[30,40]; foreach($all as $v){echo $v;}
+
+$all = [10, 20] + [30, 40];
+foreach ($all as $v) {
+    echo $v;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use array merging to preserve the right-hand list values.</li>
+<li>line 3: Use array merging to preserve the right-hand list values.</li>
 </ul>
 
 ## Detection

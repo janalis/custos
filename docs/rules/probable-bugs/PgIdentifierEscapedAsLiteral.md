@@ -14,15 +14,20 @@ Escape PostgreSQL identifiers with the identifier API.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f($c) { $t=pg_escape_literal($c,'inventory'); pg_query($c,"SELECT * FROM $t"); }
+
+function f($c)
+{
+    $t = pg_escape_literal($c, 'inventory');
+    pg_query($c, "SELECT * FROM $t");
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Escape PostgreSQL identifiers with the identifier API.</li>
+<li>line 5: Escape PostgreSQL identifiers with the identifier API.</li>
 </ul>
 
 ## Detection

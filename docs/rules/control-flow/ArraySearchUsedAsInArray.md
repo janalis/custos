@@ -19,44 +19,58 @@ with `true` is always pointless, since the function never returns `true`.
 
 ::: code-group
 
-```php{3,4,5,6,8,9,10} [Before]
+```php{5,8,11,12,14,15,16} [Before]
 <?php
-function audit(array $roles, $who, $flag) {
-    if (array_search($who, $roles)) { log_hit(); }
-    while (!\array_search($who, $roles, true)) { $who = next_user(); }
+
+function audit(array $roles, $who, $flag)
+{
+    if (array_search($who, $roles)) {
+        log_hit();
+    }
+    while (!\array_search($who, $roles, true)) {
+        $who = next_user();
+    }
     $ok = ((array_search('root', $roles))) && $flag;
     $tag = array_search($who, $roles) ? 'known' : 'stranger';
 
     $miss = array_search($who, $roles) === FALSE;
-    $hit  = false !== array_search($who, $roles);
-    $odd  = array_search($who, $roles) === true;
+    $hit = false !== array_search($who, $roles);
+    $odd = array_search($who, $roles) === true;
 
-    $key   = array_search($who, $roles) ?: 'none';
+    $key = array_search($who, $roles) ?: 'none';
     $other = $flag ?? array_search($who, $roles);
     $loose = array_search($who, $roles) == false;
-    $wrap  = (array_search($who, $roles)) !== false;
-    $one   = array_search($who);
+    $wrap = (array_search($who, $roles)) !== false;
+    $one = array_search($who);
+
     return $flag xor array_search($who, $roles);
 }
 ```
 
 ```php [After fix]
 <?php
-function audit(array $roles, $who, $flag) {
-    if (in_array($who, $roles)) { log_hit(); }
-    while (!\in_array($who, $roles, true)) { $who = next_user(); }
+
+function audit(array $roles, $who, $flag)
+{
+    if (in_array($who, $roles)) {
+        log_hit();
+    }
+    while (!\in_array($who, $roles, true)) {
+        $who = next_user();
+    }
     $ok = ((in_array('root', $roles))) && $flag;
     $tag = in_array($who, $roles) ? 'known' : 'stranger';
 
     $miss = !in_array($who, $roles);
-    $hit  = in_array($who, $roles);
-    $odd  = array_search($who, $roles) === true;
+    $hit = in_array($who, $roles);
+    $odd = array_search($who, $roles) === true;
 
-    $key   = array_search($who, $roles) ?: 'none';
+    $key = array_search($who, $roles) ?: 'none';
     $other = $flag ?? array_search($who, $roles);
     $loose = array_search($who, $roles) == false;
-    $wrap  = (array_search($who, $roles)) !== false;
-    $one   = array_search($who);
+    $wrap = (array_search($who, $roles)) !== false;
+    $one = array_search($who);
+
     return $flag xor array_search($who, $roles);
 }
 ```
@@ -66,14 +80,18 @@ function audit(array $roles, $who, $flag) {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;in_array(...)&#39; to test membership.</li>
-<li>line 4: Use &#39;in_array(...)&#39; to test membership.</li>
 <li>line 5: Use &#39;in_array(...)&#39; to test membership.</li>
-<li>line 6: Use &#39;in_array(...)&#39; to test membership.</li>
 <li>line 8: Use &#39;in_array(...)&#39; to test membership.</li>
-<li>line 9: Use &#39;in_array(...)&#39; to test membership.</li>
-<li>line 10: array_search() cannot return true; this comparison never changes.</li>
+<li>line 11: Use &#39;in_array(...)&#39; to test membership.</li>
+<li>line 12: Use &#39;in_array(...)&#39; to test membership.</li>
+<li>line 14: Use &#39;in_array(...)&#39; to test membership.</li>
+<li>line 15: Use &#39;in_array(...)&#39; to test membership.</li>
+<li>line 16: array_search() cannot return true; this comparison never changes.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

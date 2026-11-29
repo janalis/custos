@@ -14,15 +14,17 @@ Use an existing ZIP entry index.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$z=new ZipArchive(); $z->getNameIndex($z->numFiles);
+
+$z = new ZipArchive();
+$z->getNameIndex($z->numFiles);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an existing ZIP entry index.</li>
+<li>line 4: Use an existing ZIP entry index.</li>
 </ul>
 
 ## Detection

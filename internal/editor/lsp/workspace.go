@@ -280,7 +280,12 @@ func addSource(ix *index.Index, cfg *config.Config, path string, src []byte) *in
 // and the flow summaries; it reports whether other documents may need
 // analyzing again (false when only the document's own findings can have
 // changed).
-func (s *Server) reindexDoc(uri string) bool {
+func (s *Server) reindexDoc(uri string) (changed bool) {
+	defer func() {
+		if s.refreshComplexity() {
+			changed = true
+		}
+	}()
 	s.mu.Lock()
 	d, ok := s.docs[uri]
 	ix, cfg, build := s.index, s.cfg, s.flowBuild

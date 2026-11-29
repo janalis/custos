@@ -16,14 +16,20 @@ Detect FILTER_VALIDATE_INT result tested for falsiness when zero is permitted by
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-if (!filter_var($input, FILTER_VALIDATE_INT)) { return false; }
+
+if (!filter_var($input, FILTER_VALIDATE_INT)) {
+    return false;
+}
 ```
 
 ```php [After fix]
 <?php
-if ((filter_var($input, FILTER_VALIDATE_INT) === false)) { return false; }
+
+if ((filter_var($input, FILTER_VALIDATE_INT) === false)) {
+    return false;
+}
 ```
 
 :::
@@ -31,7 +37,7 @@ if ((filter_var($input, FILTER_VALIDATE_INT) === false)) { return false; }
 Reported:
 
 <ul>
-<li>line 2: Compare integer validation failure strictly with false.</li>
+<li>line 3: Compare integer validation failure strictly with false.</li>
 </ul>
 
 ## Detection

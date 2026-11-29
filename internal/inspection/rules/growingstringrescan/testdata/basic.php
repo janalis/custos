@@ -1,0 +1,1 @@
+<?php function growingWork(array $items){$s='';$a=[];foreach($items as$v){$s.='x';$a[]=$v;<warning descr="Avoid repeatedly searching retained growing strings; work follows the sum of inspected bytes.">strpos($s,'needle')</warning>;count(array_keys($a));}}

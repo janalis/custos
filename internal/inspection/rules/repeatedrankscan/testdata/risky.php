@@ -1,0 +1,1 @@
+<?php function ranks(array $values,array $queries) { $result=[]; <warning descr="Sort once and binary-search ranks: O(n*q) counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space; count every strictly smaller value.">foreach($queries as $query) { $rank=0; foreach($values as $value) { if($value<$query) { $rank++; } } $result[]=$rank; }</warning> return $result; }

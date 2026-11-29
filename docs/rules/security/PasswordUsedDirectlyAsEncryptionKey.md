@@ -14,15 +14,16 @@ Encryption APIs do not derive a cryptographic key from a password. Apply an appr
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-openssl_encrypt($data,"aes-256-gcm",$_POST["password"],OPENSSL_RAW_DATA,$iv,$tag);
+
+openssl_encrypt($data, "aes-256-gcm", $_POST["password"], OPENSSL_RAW_DATA, $iv, $tag);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Derive an encryption key from the password.</li>
+<li>line 3: Derive an encryption key from the password.</li>
 </ul>
 
 ## Detection

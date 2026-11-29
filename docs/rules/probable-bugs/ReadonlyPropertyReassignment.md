@@ -14,15 +14,25 @@ Detect assignment to a resolved readonly instance property already initialized o
 
 ## Example
 
-```php{2}
+```php{10}
 <?php
-class Item { public readonly int $id; public function __construct() {$this->id=1; $this->id=2;} }
+
+class Item
+{
+    public readonly int $id;
+
+    public function __construct()
+    {
+        $this->id = 1;
+        $this->id = 2;
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Initialize this readonly property only once.</li>
+<li>line 10: Initialize this readonly property only once.</li>
 </ul>
 
 ## Detection

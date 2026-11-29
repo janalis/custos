@@ -1,0 +1,1 @@
+<?php function uniqueValues(array $values) { $result=[]; <warning descr="Track seen values: O(n²) strict deduplication becomes expected O(n) with O(n) auxiliary space; preserve first occurrence order and strict types.">foreach($values as $value) { if(!in_array($value,$result,true)) { $result[]=$value; } }</warning> return $result; }

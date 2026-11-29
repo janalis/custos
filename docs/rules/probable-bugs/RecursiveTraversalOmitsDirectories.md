@@ -16,15 +16,17 @@ Include parent nodes when traversing directories. This opt-in inspection applies
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{4}
 <?php
-$dir = new RecursiveDirectoryIterator("."); $it = new RecursiveIteratorIterator($dir);
+
+$dir = new RecursiveDirectoryIterator(".");
+$it = new RecursiveIteratorIterator($dir);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Include parent nodes when traversing directories.</li>
+<li>line 4: Include parent nodes when traversing directories.</li>
 </ul>
 
 ## Detection

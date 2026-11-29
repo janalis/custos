@@ -21,12 +21,18 @@ and mixed `&&`/`||`/assignment precedence.
 
 ::: code-group
 
-```php{6,8,9,10,11,13,14,17,19,20,21,22,24,29,36,37,38,39} [Before]
+```php{12,14,15,16,17,19,20,23,25,26,27,28,30,37,49,50,51,52} [Before]
 <?php
-trait Loggable {}
-interface Shape {}
 
-function checks($obj, $p, $q, array $tags, ?int $limit) {
+trait Loggable
+{
+}
+interface Shape
+{
+}
+
+function checks($obj, $p, $q, array $tags, ?int $limit)
+{
     $t1 = $obj instanceof Loggable;
     $t2 = $obj instanceof Shape;
     $s1 = $p->id === ($p->id);
@@ -34,11 +40,11 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
     $p == $q;
     $map = ['enabled' >= true, $p >= 'x'];
     $out = [
-        (bool)$p ?? 0,
+        (bool) $p ?? 0,
         (!$q) ?? 1,
         $p ?? $q,
     ];
-    $msg = 'tags: ' . ['a'];
+    $msg = 'tags: '.['a'];
     $ok = [
         $p and FALSE,
         $p || true,
@@ -48,19 +54,26 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
     if (!($limit < 10)) {}
 }
 
-class Quota {
-    public function fits(string $who): bool {
+class Quota
+{
+    public function fits(string $who): bool
+    {
         if (strlen($who >= 3)) {}
         if ($this->allow($who === 'root')) {}
+
         return true;
     }
-    private function allow(bool $flag) { return $flag; }
+
+    private function allow(bool $flag)
+    {
+        return $flag;
+    }
 }
 
 if ($found = $left != $right) {}
 if ($x || $y && $z) {}
 if ($row = fetch() || $fallback) {}
-if (!  $x >= $limit) {}
+if (!$x >= $limit) {}
 if (($x && $y) || $z) {}
 $both = $x && $y;
 if ((!$x) < $y) {}
@@ -68,10 +81,16 @@ if ((!$x) < $y) {}
 
 ```php [After fix]
 <?php
-trait Loggable {}
-interface Shape {}
 
-function checks($obj, $p, $q, array $tags, ?int $limit) {
+trait Loggable
+{
+}
+interface Shape
+{
+}
+
+function checks($obj, $p, $q, array $tags, ?int $limit)
+{
     $t1 = $obj instanceof Loggable;
     $t2 = $obj instanceof Shape;
     $s1 = $p->id === ($p->id);
@@ -79,13 +98,13 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
     $p == $q;
     $map = ['enabled' >= true, $p >= 'x'];
     $out = [
-        (bool)$p ?? 0,
+        (bool) $p ?? 0,
         (!$q) ?? 1,
         $p ?? $q,
     ];
-    $msg = 'tags: ' . ['a'];
+    $msg = 'tags: '.['a'];
     $ok = [
-        $p and FALSE,
+        $p and false,
         $p || true,
         $p && \true,
         $p or null,
@@ -93,13 +112,20 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
     if ($limit >= 10) {}
 }
 
-class Quota {
-    public function fits(string $who): bool {
+class Quota
+{
+    public function fits(string $who): bool
+    {
         if (strlen($who) >= 3) {}
         if ($this->allow($who === 'root')) {}
+
         return true;
     }
-    private function allow(bool $flag) { return $flag; }
+
+    private function allow(bool $flag)
+    {
+        return $flag;
+    }
 }
 
 if ($found = ($left != $right)) {}
@@ -116,25 +142,30 @@ if ((!$x) < $y) {}
 Reported:
 
 <ul>
-<li>line 6: A trait is never an instanceof target; this is always false.</li>
-<li>line 8: Both operands are the same.</li>
-<li>line 9: Both operands are the same.</li>
-<li>line 10: Comparison result is discarded; did you mean &#39;=&#39;?</li>
-<li>line 11: Did you mean &#39;=&gt;&#39; for an array key?</li>
-<li>line 13: &#39;(bool)$p&#39; is never null, so &#39;??&#39; is useless; add parentheses.</li>
-<li>line 14: &#39;!$q&#39; is never null, so &#39;??&#39; is useless; add parentheses.</li>
-<li>line 17: Concatenating an array literal makes no sense.</li>
-<li>line 19: This constant decides the whole condition.</li>
-<li>line 20: This constant decides the whole condition.</li>
-<li>line 21: This constant has no effect in the condition.</li>
-<li>line 22: This constant has no effect in the condition.</li>
-<li>line 24: Null or false operands make this negated comparison misleading; use &#39;$limit &gt;= 10&#39;.</li>
-<li>line 29: This comparison probably belongs outside the call parentheses.</li>
-<li>line 36: Operator precedence is unclear here; add parentheses.</li>
-<li>line 37: Operator precedence is unclear here; add parentheses.</li>
-<li>line 38: Operator precedence is unclear here; add parentheses.</li>
-<li>line 39: Operator precedence is unclear here; add parentheses.</li>
+<li>line 12: A trait is never an instanceof target; this is always false.</li>
+<li>line 14: Both operands are the same.</li>
+<li>line 15: Both operands are the same.</li>
+<li>line 16: Comparison result is discarded; did you mean &#39;=&#39;?</li>
+<li>line 17: Did you mean &#39;=&gt;&#39; for an array key?</li>
+<li>line 19: &#39;(bool)$p&#39; is never null, so &#39;??&#39; is useless; add parentheses.</li>
+<li>line 20: &#39;!$q&#39; is never null, so &#39;??&#39; is useless; add parentheses.</li>
+<li>line 23: Concatenating an array literal makes no sense.</li>
+<li>line 25: This constant decides the whole condition.</li>
+<li>line 26: This constant decides the whole condition.</li>
+<li>line 27: This constant has no effect in the condition.</li>
+<li>line 28: This constant has no effect in the condition.</li>
+<li>line 30: Null or false operands make this negated comparison misleading; use &#39;$limit &gt;= 10&#39;.</li>
+<li>line 37: This comparison probably belongs outside the call parentheses.</li>
+<li>line 49: Operator precedence is unclear here; add parentheses.</li>
+<li>line 50: Operator precedence is unclear here; add parentheses.</li>
+<li>line 51: Operator precedence is unclear here; add parentheses.</li>
+<li>line 52: Operator precedence is unclear here; add parentheses.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixtures run at the test-default level (below 7.1) but use
+`??` and scalar type hints; parse them regardless of the configured level.
 
 ## Options
 

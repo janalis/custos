@@ -18,9 +18,12 @@ and extra arguments.
 
 ## Example
 
-```php{3,4}
+```php{6,7}
 <?php
-function greet($name, $greeting) {}
+
+function greet($name, $greeting)
+{
+}
 greet('Ada');
 strlen('a', 'b');
 ```
@@ -28,8 +31,8 @@ strlen('a', 'b');
 Reported:
 
 <ul>
-<li>line 3: Pass the required argument $greeting.</li>
-<li>line 4: Remove the extra argument: strlen() accepts at most 1.</li>
+<li>line 6: Pass the required argument $greeting.</li>
+<li>line 7: Remove the extra argument: strlen() accepts at most 1.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,16 @@ bcrypt supports only a limited password byte length. Apply an explicit supported
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-password_hash(str_repeat("p",80),PASSWORD_BCRYPT);
+
+password_hash(str_repeat("p", 80), PASSWORD_BCRYPT);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep bcrypt input within its supported byte length.</li>
+<li>line 3: Keep bcrypt input within its supported byte length.</li>
 </ul>
 
 ## Detection

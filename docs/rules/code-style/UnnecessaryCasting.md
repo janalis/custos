@@ -16,11 +16,12 @@ Dropping it simplifies the expression.
 
 ## Example
 
-```php{9,10,11,12,13,14,16,23,37,39,48,50,55}
+```php{10,11,12,13,14,15,17,25,49,51,61,64,70}
 <?php
-$text  = 'abc';
-$list  = [1];
-$flag  = false;
+
+$text = 'abc';
+$list = [1];
+$flag = false;
 $ratio = 1.5;
 $count = 4;
 
@@ -32,26 +33,37 @@ return [
     (integer) ($count * 3),
     (float) ($count - 0.5),
     (int) ($count / 2),
-    (float)-2.25,
+    (float) -2.25,
     (int) ($count * 0.5),
     (int) ($count + $missing),
     (string) $missing,
 ];
 
-function strictArg(int $n, $loose) {
+function strictArg(int $n, $loose)
+{
     return [(int) $n, (int) $loose];
 }
 
-class Meter {
+class Meter
+{
     /** @var int */
     private $hidden;
     /** @var int */
     public $shown;
-    public function size(): int { return 1; }
-    /** @return int */
-    public function legacy() { return 1; }
 
-    public function read(?Meter $other) {
+    public function size(): int
+    {
+        return 1;
+    }
+
+    /** @return int */
+    public function legacy()
+    {
+        return 1;
+    }
+
+    public function read(?Meter $other)
+    {
         return [
             (int) $this->hidden,
             (int) $this->shown,
@@ -63,13 +75,16 @@ class Meter {
     }
 }
 
-function joins(string $a, int $b, ?string $c, $d, \Stringable $e, string|false $f) {
+function joins(string $a, int $b, ?string $c, $d, \Stringable $e, string|false $f)
+{
     $a .= (string) $b;
-    $a .= (string) $c . (string) $d . (string) $e . (string) $f . (string) true;
-    return 'n=' . (string)$b . (string) 2.5;
+    $a .= (string) $c.(string) $d.(string) $e.(string) $f.(string) true;
+
+    return 'n='.(string) $b.(string) 2.5;
 }
 
-function stamps() {
+function stamps()
+{
     return [
         (int) (microtime() * 10),
         (int) (microtime(true) * 10),
@@ -81,20 +96,24 @@ function stamps() {
 Reported:
 
 <ul>
-<li>line 9: Operand already has the target type; remove the cast.</li>
 <li>line 10: Operand already has the target type; remove the cast.</li>
 <li>line 11: Operand already has the target type; remove the cast.</li>
 <li>line 12: Operand already has the target type; remove the cast.</li>
 <li>line 13: Operand already has the target type; remove the cast.</li>
 <li>line 14: Operand already has the target type; remove the cast.</li>
-<li>line 16: Operand already has the target type; remove the cast.</li>
-<li>line 23: Operand already has the target type; remove the cast.</li>
-<li>line 37: Operand already has the target type; remove the cast.</li>
-<li>line 39: Operand already has the target type; remove the cast.</li>
-<li>line 48: Concatenation converts to string anyway; remove the cast.</li>
-<li>line 50: Concatenation converts to string anyway; remove the cast.</li>
-<li>line 55: Operand already has the target type; remove the cast.</li>
+<li>line 15: Operand already has the target type; remove the cast.</li>
+<li>line 17: Operand already has the target type; remove the cast.</li>
+<li>line 25: Operand already has the target type; remove the cast.</li>
+<li>line 49: Operand already has the target type; remove the cast.</li>
+<li>line 51: Operand already has the target type; remove the cast.</li>
+<li>line 61: Concatenation converts to string anyway; remove the cast.</li>
+<li>line 64: Concatenation converts to string anyway; remove the cast.</li>
+<li>line 70: Operand already has the target type; remove the cast.</li>
 </ul>
+
+## PHP versions
+
+None beyond syntax availability (`?->` from PHP 8.0).
 
 ## Configure
 

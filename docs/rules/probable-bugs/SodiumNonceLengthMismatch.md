@@ -16,14 +16,16 @@ Secretbox requires its defined nonce byte length. Construct the nonce using the 
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-$c=sodium_crypto_secretbox($message,random_bytes(12),$key);
+
+$c = sodium_crypto_secretbox($message, random_bytes(12), $key);
 ```
 
 ```php [After fix]
 <?php
-$c=sodium_crypto_secretbox($message,random_bytes(\SODIUM_CRYPTO_SECRETBOX_NONCEBYTES),$key);
+
+$c = sodium_crypto_secretbox($message, random_bytes(\SODIUM_CRYPTO_SECRETBOX_NONCEBYTES), $key);
 ```
 
 :::
@@ -31,7 +33,7 @@ $c=sodium_crypto_secretbox($message,random_bytes(\SODIUM_CRYPTO_SECRETBOX_NONCEB
 Reported:
 
 <ul>
-<li>line 2: Use the required secretbox nonce length.</li>
+<li>line 3: Use the required secretbox nonce length.</li>
 </ul>
 
 ## Detection

@@ -1,0 +1,1 @@
+<?php function positions(array $needles,array $haystack) { $result=[]; <warning descr="Index first matching keys: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space; preserve original keys and false for missing values.">foreach($needles as $needle) { $result[]=array_search($needle,$haystack,true); }</warning> return $result; }

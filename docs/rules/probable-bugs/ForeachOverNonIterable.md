@@ -15,8 +15,9 @@ array nor an object. PHP raises a warning and skips the loop.
 
 ## Example
 
-```php{4}
+```php{5}
 <?php
+
 function total(int $count): void
 {
     foreach ($count as $item) {
@@ -27,7 +28,7 @@ function total(int $count): void
 Reported:
 
 <ul>
-<li>line 4: Iterate over an array or an object, not int.</li>
+<li>line 5: Iterate over an array or an object, not int.</li>
 </ul>
 
 ## Detection

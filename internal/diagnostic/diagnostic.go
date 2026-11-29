@@ -21,6 +21,8 @@ type TextEdit struct {
 // Fix is a lazily built quick-fix.
 type Fix struct {
 	Title string
+	// Risky requires explicit opt-in before automatic application.
+	Risky bool
 	Edits func() []TextEdit
 }
 

@@ -17,8 +17,9 @@ PHP 8.0 on, and the language deprecations of PHP 8.6.
 
 ## Example
 
-```php{2,9}
+```php{3,10}
 <?php
+
 $id = spl_object_hash($order);
 
 function total(array $lines): int
@@ -34,8 +35,8 @@ function total(array $lines): int
 Reported:
 
 <ul>
-<li>line 2: Replace spl_object_hash(), deprecated as of PHP 8.6: use spl_object_id().</li>
-<li>line 9: Move this return out of the finally block: returning there is deprecated as of PHP 8.6.</li>
+<li>line 3: Replace spl_object_hash(), deprecated as of PHP 8.6: use spl_object_id().</li>
+<li>line 10: Move this return out of the finally block: returning there is deprecated as of PHP 8.6.</li>
 </ul>
 
 ## Detection

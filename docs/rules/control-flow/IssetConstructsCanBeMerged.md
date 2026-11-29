@@ -19,9 +19,11 @@ Merging keeps conditions short.
 
 ::: code-group
 
-```php{3,4,5,6,7} [Before]
+```php{5,6,7,8,9} [Before]
 <?php
-function probe(array $cfg, $row, $extra) {
+
+function probe(array $cfg, $row, $extra)
+{
     $r1 = isset($cfg['host']) && isset($cfg['port']);
     $r2 = isset($row->id, $row->name) && isset($extra);
     $r3 = $extra > 2 && isset($cfg['a']) && (isset($cfg['b']) && isset($cfg['c']));
@@ -32,13 +34,16 @@ function probe(array $cfg, $row, $extra) {
     $n2 = isset($cfg['host']) || isset($cfg['port']);
     $n3 = !isset($cfg['host']) && !isset($cfg['port']);
     $n4 = isset($cfg['host']) and isset($cfg['port']);
+
     return [$r1, $r2, $r3, $r4, $r5, $n1, $n2, $n3, $n4];
 }
 ```
 
 ```php [After fix]
 <?php
-function probe(array $cfg, $row, $extra) {
+
+function probe(array $cfg, $row, $extra)
+{
     $r1 = isset($cfg['host'], $cfg['port']);
     $r2 = isset($row->id, $row->name, $extra);
     $r3 = $extra > 2 && isset($cfg['a'], $cfg['b']) && isset($cfg['c']);
@@ -49,6 +54,7 @@ function probe(array $cfg, $row, $extra) {
     $n2 = isset($cfg['host']) || isset($cfg['port']);
     $n3 = !isset($cfg['host']) && !isset($cfg['port']);
     $n4 = isset($cfg['host']) and isset($cfg['port']);
+
     return [$r1, $r2, $r3, $r4, $r5, $n1, $n2, $n3, $n4];
 }
 ```
@@ -58,12 +64,16 @@ function probe(array $cfg, $row, $extra) {
 Reported:
 
 <ul>
-<li>line 3: Merge this check into the preceding isset() call.</li>
-<li>line 4: Merge this check into the preceding isset() call.</li>
 <li>line 5: Merge this check into the preceding isset() call.</li>
 <li>line 6: Merge this check into the preceding isset() call.</li>
-<li>line 7: Merge this check into the preceding !isset() call.</li>
+<li>line 7: Merge this check into the preceding isset() call.</li>
+<li>line 8: Merge this check into the preceding isset() call.</li>
+<li>line 9: Merge this check into the preceding !isset() call.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

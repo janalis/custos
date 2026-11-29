@@ -17,8 +17,9 @@ empty, never actually iterates. It is either a bug or a disguised `if` /
 
 ## Example
 
-```php{2,6,9,12,15,18}
+```php{3,7,10,13,16,19}
 <?php
+
 foreach ($queue as $job) {
     process($job);
     break;
@@ -51,7 +52,9 @@ foreach ($grid as $line) {
     break;
 }
 foreach ($grid as $line) {
-    if (!$line) { continue; }
+    if (!$line) {
+        continue;
+    }
     break;
 }
 while ($ok) {
@@ -61,12 +64,20 @@ while ($ok) {
 foreach ($cursor as $first) {
     break;
 }
-class Ledger {
-    public function entries() { yield 1; yield 2; }
-    public function firstEntry() {
+class Ledger
+{
+    public function entries()
+    {
+        yield 1;
+        yield 2;
+    }
+
+    public function firstEntry()
+    {
         foreach ($this->entries() as $entry) {   // generator method, no return type
             return $entry;
         }
+
         return null;
     }
 }
@@ -76,13 +87,17 @@ while ($ok) break;
 Reported:
 
 <ul>
-<li>line 2: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 6: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 9: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 12: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 15: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 18: Loop body exits on the first iteration; the loop never repeats.</li>
+<li>line 3: Loop body exits on the first iteration; the loop never repeats.</li>
+<li>line 7: Loop body exits on the first iteration; the loop never repeats.</li>
+<li>line 10: Loop body exits on the first iteration; the loop never repeats.</li>
+<li>line 13: Loop body exits on the first iteration; the loop never repeats.</li>
+<li>line 16: Loop body exits on the first iteration; the loop never repeats.</li>
+<li>line 19: Loop body exits on the first iteration; the loop never repeats.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

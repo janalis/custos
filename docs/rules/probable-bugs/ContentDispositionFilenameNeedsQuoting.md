@@ -16,15 +16,16 @@ Quote the Content-Disposition filename.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
+
 header("Content-Disposition: attachment; filename=monthly notes.pdf");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Quote the Content-Disposition filename.</li>
+<li>line 3: Quote the Content-Disposition filename.</li>
 </ul>
 
 ## Detection

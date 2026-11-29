@@ -15,8 +15,10 @@ import (
 
 // Options contains resolved configuration; adapters own flags and settings.
 type Options struct {
-	Root           string
-	Paths, Exclude []string
+	// AllowRiskyFixes explicitly enables risky automatic quick-fixes.
+	AllowRiskyFixes bool
+	Root            string
+	Paths, Exclude  []string
 	// Scope lists the project paths whose PHP files are indexed for symbols
 	// besides the analyzed ones, so cross-file facts do not depend on which
 	// files a run names. Empty means Paths.
@@ -79,7 +81,7 @@ func (p *Project) AnalyzeReport() []diagnostic.FileResult {
 func (p *Project) PrepareFixes() []PreparedFix {
 	engine, sources, _, _, saved := p.prepare(false, false)
 	defer saved()
-	return PrepareFixes(engine, p.Files, sources, p.Options.Parse)
+	return prepareFixes(engine, p.Files, sources, p.Options.Parse, p.Options.AllowRiskyFixes)
 }
 
 // prepare attaches the project index and flow snapshot the engine needs. It
@@ -120,6 +122,16 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 	ix.SetWorld(ComposerWorld(p.Options.Root, scope, indexed, skipped, ix))
 	ix.Freeze()
 	engine = engine.WithIndex(ix)
+	if engine.NeedsComplexity() {
+		captured := map[string][]byte{}
+		for i, path := range php {
+			if read[i] != nil {
+				captured[path] = read[i]
+			}
+		}
+		engine = engine.WithComplexity(BuildScanCosts(scope, p.Options.Exclude, captured, p.Options.Parse, ix, p.Options.Analysis.PHP))
+	}
+
 	var snapshot *flow.Snapshot
 	var options flow.Options
 	if engine.NeedsFlow() {

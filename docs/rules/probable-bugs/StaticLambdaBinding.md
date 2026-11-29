@@ -18,23 +18,34 @@ runtime. Either drop `static` or stop relying on the object.
 
 ::: code-group
 
-```php{13,14,17,18,19} [Before]
+```php{22,23,28,29,30} [Before]
 <?php
-class Base {
-    public function render() {}
-    public static function make() {}
+
+class Base
+{
+    public function render()
+    {
+    }
+
+    public static function make()
+    {
+    }
 }
 
-class Widget extends Base {
+class Widget extends Base
+{
     private $label = 'w';
 
-    public function handlers() {
+    public function handlers()
+    {
         return [
             function () { return $this->label; },
             static function () { return strtoupper($this->label); },
-            static fn ($s) => $s . $this->label,
+            static fn ($s) => $s.$this->label,
             static function () { return fn () => 1; },
-            static function () { return function () { return $this->label; }; },
+            static function () {
+                return function () { return $this->label; };
+            },
             static function () { return fn () => $this->label; },
             static function ($x) { parent::render($x); },
             static fn () => parent::render(),
@@ -46,21 +57,32 @@ class Widget extends Base {
 
 ```php [After fix]
 <?php
-class Base {
-    public function render() {}
-    public static function make() {}
+
+class Base
+{
+    public function render()
+    {
+    }
+
+    public static function make()
+    {
+    }
 }
 
-class Widget extends Base {
+class Widget extends Base
+{
     private $label = 'w';
 
-    public function handlers() {
+    public function handlers()
+    {
         return [
             function () { return $this->label; },
             function () { return strtoupper($this->label); },
-            fn ($s) => $s . $this->label,
+            fn ($s) => $s.$this->label,
             static function () { return fn () => 1; },
-            static function () { return function () { return $this->label; }; },
+            static function () {
+                return function () { return $this->label; };
+            },
             function () { return fn () => $this->label; },
             function ($x) { parent::render($x); },
             fn () => parent::render(),
@@ -75,12 +97,19 @@ class Widget extends Base {
 Reported:
 
 <ul>
-<li>line 13: Static closures have no $this; remove &#39;static&#39; or avoid $this.</li>
-<li>line 14: Static closures have no $this; remove &#39;static&#39; or avoid $this.</li>
-<li>line 17: Static closures have no $this; remove &#39;static&#39; or avoid $this.</li>
-<li>line 18: Calling an instance method of the parent class requires an object; this closure is static.</li>
-<li>line 19: Calling an instance method of the parent class requires an object; this closure is static.</li>
+<li>line 22: Static closures have no $this; remove &#39;static&#39; or avoid $this.</li>
+<li>line 23: Static closures have no $this; remove &#39;static&#39; or avoid $this.</li>
+<li>line 28: Static closures have no $this; remove &#39;static&#39; or avoid $this.</li>
+<li>line 29: Calling an instance method of the parent class requires an object; this closure is static.</li>
+<li>line 30: Calling an instance method of the parent class requires an object; this closure is static.</li>
 </ul>
+
+## PHP versions
+
+Requires PHP ≥ 5.4 (static closures). Arrow functions naturally require 7.4
+syntax but are inspected whenever they parse; upstream fixtures run at the
+test-default level (below 7.1) and still expect arrow functions to be reported,
+so do not gate arrow functions on 7.4.
 
 ## Configure
 

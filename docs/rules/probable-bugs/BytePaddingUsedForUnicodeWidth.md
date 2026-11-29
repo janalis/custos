@@ -14,15 +14,16 @@ Detect str_pad with literal non-ASCII valid UTF-8 input under an explicitly enab
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$padded=str_pad('ñ',2,'.');
+
+$padded = str_pad('ñ', 2, '.');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Pad Unicode text using the intended width model.</li>
+<li>line 3: Pad Unicode text using the intended width model.</li>
 </ul>
 
 ## Detection

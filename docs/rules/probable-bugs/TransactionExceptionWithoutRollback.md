@@ -14,15 +14,26 @@ Detect a caught exceptional path after an owned PDO transaction begins when the 
 
 ## Example
 
-```php{2}
+```php{11}
 <?php
-function bad(PDO $pdo) { if (!$pdo->beginTransaction()) { return; } try { throw new RuntimeException(); } catch (Throwable $e) { return false; } }
+
+function bad(PDO $pdo)
+{
+    if (!$pdo->beginTransaction()) {
+        return;
+    }
+    try {
+        throw new RuntimeException();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Roll back the active transaction on the caught failure path.</li>
+<li>line 11: Roll back the active transaction on the caught failure path.</li>
 </ul>
 
 ## Detection

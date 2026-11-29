@@ -18,38 +18,43 @@ braced block that contains nothing is usually leftover or unfinished code.
 
 ::: code-group
 
-```php{3,4,5,8,10,11,12,13} [Before]
+```php{5,6,7,11,13,14,15,16} [Before]
 <?php
-function demo($flag, $rows, $n) {
+
+function demo($flag, $rows, $n)
+{
     if ($flag) log_it();
     elseif ($n > 3) $n--;
     else $n = 0;
 
-    if ($flag) { tick(); }
-    else if ($n) tock();
+    if ($flag) {
+        tick();
+    } else if ($n) tock();
 
     foreach ($rows as $row) emit($row);
-    for ($i = 0; $i < $n; $i++) ;
+    for ($i = 0; $i < $n; $i++);
     while (more()) step();
-    do pull(); while (pending());
+    do pull();
+    while (pending());
 }
 ```
 
 ```php [After fix]
 <?php
-function demo($flag, $rows, $n) {
+
+function demo($flag, $rows, $n)
+{
     if ($flag) {
         log_it();
-    }
-    elseif ($n > 3) {
+    } elseif ($n > 3) {
         $n--;
-    }
-    else {
+    } else {
         $n = 0;
     }
 
-    if ($flag) { tick(); }
-    else if ($n) {
+    if ($flag) {
+        tick();
+    } elseif ($n) {
         tock();
     }
 
@@ -73,15 +78,19 @@ function demo($flag, $rows, $n) {
 Reported:
 
 <ul>
-<li>line 3: Use a braced block for the body of this construct.</li>
-<li>line 4: Use a braced block for the body of this construct.</li>
 <li>line 5: Use a braced block for the body of this construct.</li>
-<li>line 8: Use a braced block for the body of this construct.</li>
-<li>line 10: Use a braced block for the body of this construct.</li>
+<li>line 6: Use a braced block for the body of this construct.</li>
+<li>line 7: Use a braced block for the body of this construct.</li>
 <li>line 11: Use a braced block for the body of this construct.</li>
-<li>line 12: Use a braced block for the body of this construct.</li>
 <li>line 13: Use a braced block for the body of this construct.</li>
+<li>line 14: Use a braced block for the body of this construct.</li>
+<li>line 15: Use a braced block for the body of this construct.</li>
+<li>line 16: Use a braced block for the body of this construct.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

@@ -14,15 +14,20 @@ Detect a resolved backed enum from call with a request-derived backing value not
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-enum Phase:string {case Ready='ready';} $p=Phase::from($_GET['phase']);
+
+enum Phase: string
+{
+    case Ready = 'ready';
+}
+$p = Phase::from($_GET['phase']);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle unknown enum backing values explicitly.</li>
+<li>line 7: Handle unknown enum backing values explicitly.</li>
 </ul>
 
 ## Detection

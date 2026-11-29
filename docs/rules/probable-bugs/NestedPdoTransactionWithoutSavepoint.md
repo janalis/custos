@@ -14,15 +14,18 @@ PDO does not start nested transactions by calling beginTransaction again. Finish
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$pdo=new PDO("sqlite::memory:");$pdo->beginTransaction();$pdo->beginTransaction();
+
+$pdo = new PDO("sqlite::memory:");
+$pdo->beginTransaction();
+$pdo->beginTransaction();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Finish the transaction before beginning another one.</li>
+<li>line 5: Finish the transaction before beginning another one.</li>
 </ul>
 
 ## Detection

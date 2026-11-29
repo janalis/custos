@@ -16,18 +16,26 @@ the call runs with null. Null that comes only from PHPDoc is not reported.
 
 ## Example
 
-```php{5}
+```php{13}
 <?php
-class Order {}
-function ship(Order $order) {}
-function find(): ?Order { return null; }
+
+class Order
+{
+}
+function ship(Order $order)
+{
+}
+function find(): ?Order
+{
+    return null;
+}
 ship(find());
 ```
 
 Reported:
 
 <ul>
-<li>line 5: Check this value for null before passing it to $order of ship(): it is Order|null.</li>
+<li>line 13: Check this value for null before passing it to $order of ship(): it is Order|null.</li>
 </ul>
 
 ## Detection

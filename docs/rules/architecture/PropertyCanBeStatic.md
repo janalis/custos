@@ -19,13 +19,16 @@ PHP 5.6+, as a class constant.
 
 At PHP 8.x:
 
-```php{7,8,9}
+```php{10,11,12}
 <?php
-class Base {
+
+class Base
+{
     protected $routes = [];
 }
 
-class Router extends Base {
+class Router extends Base
+{
     private $verbs = ['GET', 'POST', 'PUT', 'DELETE'];
     protected $matrix = array('a' => [1], 'b' => [2], 7, 'c' => "x");
     private array $mixed = [1, 'one', 2, <<<TXT
@@ -46,10 +49,18 @@ TXT, 3, ['three']];
 Reported:
 
 <ul>
-<li>line 7: Large array default on an instance property; consider a static property or a class constant.</li>
-<li>line 8: Large array default on an instance property; consider a static property or a class constant.</li>
-<li>line 9: Large array default on an instance property; consider a static property or a class constant.</li>
+<li>line 10: Large array default on an instance property; consider a static property or a class constant.</li>
+<li>line 11: Large array default on an instance property; consider a static property or a class constant.</li>
+<li>line 12: Large array default on an instance property; consider a static property or a class constant.</li>
 </ul>
+
+## PHP versions
+
+- No gating of the detection itself.
+- Only the message depends on the configured level: the "class constant"
+  suggestion appears from PHP 5.6 (array constants). The upstream positive
+  fixture runs at PHP 5.5; the false-positive fixture runs at the test default
+  (between 5.6 and 7.0) — messages are not compared.
 
 ## Configure
 

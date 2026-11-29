@@ -14,15 +14,19 @@ Pass null when using the SQLite null binding type.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f(SQLite3Stmt $s) { $s->bindValue(1, 'ready', SQLITE3_NULL); }
+
+function f(SQLite3Stmt $s)
+{
+    $s->bindValue(1, 'ready', SQLITE3_NULL);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Pass null when using the SQLite null binding type.</li>
+<li>line 5: Pass null when using the SQLite null binding type.</li>
 </ul>
 
 ## Detection

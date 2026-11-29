@@ -16,14 +16,16 @@ Detect a later match arm condition statically strictly identical to an earlier c
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-$v=match($input) {4=>'first',4=>'second',default=>'other'};
+
+$v = match ($input) { 4 => 'first', 4 => 'second', default => 'other' };
 ```
 
 ```php [After fix]
 <?php
-$v=match($input) {4=>'first',default=>'other'};
+
+$v = match ($input) { 4 => 'first', default => 'other' };
 ```
 
 :::
@@ -31,7 +33,7 @@ $v=match($input) {4=>'first',default=>'other'};
 Reported:
 
 <ul>
-<li>line 2: Remove the repeated match condition.</li>
+<li>line 3: Remove the repeated match condition.</li>
 </ul>
 
 ## Detection

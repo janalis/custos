@@ -21,12 +21,12 @@ short echo tag — add nothing and are usually typos. Remove them.
 <?php
 declare(ticks=1);
 
-for ($i = 0; $i < 3; $i++) ;
-while (next($items)) ;
-do ; while (false);
-if ($ready) ;
-elseif ($late) ;
-else ;
+for ($i = 0; $i < 3; $i++);
+while (next($items));
+do; while (false);
+if ($ready);
+elseif ($late);
+else;
 
 function tidy() {
     prepare();;
@@ -44,12 +44,12 @@ class Box {};
 <?php
 declare(ticks=1);
 
-for ($i = 0; $i < 3; $i++) ;
-while (next($items)) ;
-do ; while (false);
-if ($ready) ;
-elseif ($late) ;
-else ;
+for ($i = 0; $i < 3; $i++);
+while (next($items));
+do; while (false);
+if ($ready);
+elseif ($late);
+else;
 
 function tidy() {
     prepare();
@@ -72,6 +72,10 @@ Reported:
 <li>line 16: Stray semicolon; remove it.</li>
 <li>line 18: Stray semicolon; remove it.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

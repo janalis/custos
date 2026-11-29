@@ -14,15 +14,19 @@ Detect cloning an object followed by mutation of a nested object member where th
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$a=new stdClass(); $a->child=new stdClass(); $b=clone $a; $b->child->label='changed';
+
+$a = new stdClass();
+$a->child = new stdClass();
+$b = clone $a;
+$b->child->label = 'changed';
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Clone the nested object before mutating independent state.</li>
+<li>line 6: Clone the nested object before mutating independent state.</li>
 </ul>
 
 ## Detection

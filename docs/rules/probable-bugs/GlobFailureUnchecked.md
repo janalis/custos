@@ -14,18 +14,28 @@ Detect glob result directly or through a proven alias consumed by foreach or arr
 
 ## Example
 
-```php{2,5}
+```php{5,13}
 <?php
-function bad($pattern) { foreach (glob($pattern) as $path) { echo $path; } }
-function names($pattern) {
+
+function bad($pattern)
+{
+    foreach (glob($pattern) as $path) {
+        echo $path;
+    }
+}
+function names($pattern)
+{
     $paths = glob($pattern);
+
     return array_map('basename', $paths);
 }
-function guarded($pattern) {
+function guarded($pattern)
+{
     $paths = glob($pattern);
     if (!$paths) {
         return 0;
     }
+
     return count($paths);
 }
 ```
@@ -33,8 +43,8 @@ function guarded($pattern) {
 Reported:
 
 <ul>
-<li>line 2: Handle glob failure before iterating its result.</li>
-<li>line 5: Handle glob failure before using its result as an array.</li>
+<li>line 5: Handle glob failure before iterating its result.</li>
+<li>line 13: Handle glob failure before using its result as an array.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,17 @@ Detect session_set_cookie_params after a successfully active session_start with 
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-session_start(); session_set_cookie_params(['secure' => true]);
+
+session_start();
+session_set_cookie_params(['secure' => true]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Configure session cookie parameters before starting the session.</li>
+<li>line 4: Configure session cookie parameters before starting the session.</li>
 </ul>
 
 ## Detection

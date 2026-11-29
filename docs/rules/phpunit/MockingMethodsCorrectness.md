@@ -21,13 +21,18 @@ the generated double.
 
 ::: code-group
 
-```php{17,18,22,23,24,29} [Before]
+```php{22,23,27,28,29,34} [Before]
 <?php
 
 class Ledger
 {
-    public function balance() {}
-    final public function seal() {}
+    public function balance()
+    {
+    }
+
+    final public function seal()
+    {
+    }
 }
 
 class LedgerTest
@@ -61,8 +66,13 @@ class LedgerTest
 
 class Ledger
 {
-    public function balance() {}
-    final public function seal() {}
+    public function balance()
+    {
+    }
+
+    final public function seal()
+    {
+    }
 }
 
 class LedgerTest
@@ -96,13 +106,17 @@ class LedgerTest
 Reported:
 
 <ul>
-<li>line 17: The stub object is returned as-is here; use &#39;-&gt;will(...)&#39;.</li>
-<li>line 18: The stub object is returned as-is here; use &#39;-&gt;will(...)&#39;.</li>
-<li>line 22: Final methods cannot be mocked.</li>
-<li>line 23: The mocked class has no such method.</li>
-<li>line 24: The mocked class has no such method.</li>
-<li>line 29: Final methods cannot be mocked.</li>
+<li>line 22: The stub object is returned as-is here; use &#39;-&gt;will(...)&#39;.</li>
+<li>line 23: The stub object is returned as-is here; use &#39;-&gt;will(...)&#39;.</li>
+<li>line 27: Final methods cannot be mocked.</li>
+<li>line 28: The mocked class has no such method.</li>
+<li>line 29: The mocked class has no such method.</li>
+<li>line 34: Final methods cannot be mocked.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

@@ -14,15 +14,17 @@ Convert seconds to calendar milliseconds.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$c = IntlCalendar::createInstance(); $c->setTime(time());
+
+$c = IntlCalendar::createInstance();
+$c->setTime(time());
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Convert seconds to calendar milliseconds.</li>
+<li>line 4: Convert seconds to calendar milliseconds.</li>
 </ul>
 
 ## Detection

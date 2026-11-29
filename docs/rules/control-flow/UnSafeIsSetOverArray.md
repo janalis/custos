@@ -22,21 +22,25 @@ Options: all three `true`, regular comparison style.
 
 ::: code-group
 
-```php{3,7,8,19,20} [Before]
+```php{4,8,9,23,24} [Before]
 <?php
+
 $grid = [];
-if (isset($grid['r' . $row])) {
+if (isset($grid['r'.$row])) {
     $both = isset($grid['a'], $grid['b']);
     $cell = isset($grid['k']) ? $grid['k'] : NULL;
     $cell = !isset($grid['k']) ? null : $grid['k'];
     print isset($grid[$col]);
-    $seen = !isset($grid['r' . $row]);
+    $seen = !isset($grid['r'.$row]);
 }
 $top = isset($grid);
 
-class Ledger {
+class Ledger
+{
     public $total;
-    public function check(\ArrayAccess $bag, $field) {
+
+    public function check(\ArrayAccess $bag, $field)
+    {
         $tmp = new stdClass();
         $u = isset($bag['x']);
         $v = isset($tmp->anything);
@@ -54,19 +58,23 @@ class Ledger {
 
 ```php [After fix]
 <?php
+
 $grid = [];
-if (isset($grid['r' . $row])) {
+if (isset($grid['r'.$row])) {
     $both = isset($grid['a'], $grid['b']);
-    $cell = isset($grid['k']) ? $grid['k'] : NULL;
+    $cell = isset($grid['k']) ? $grid['k'] : null;
     $cell = !isset($grid['k']) ? null : $grid['k'];
     print isset($grid[$col]);
-    $seen = !isset($grid['r' . $row]);
+    $seen = !isset($grid['r'.$row]);
 }
 $top = isset($grid);
 
-class Ledger {
+class Ledger
+{
     public $total;
-    public function check(\ArrayAccess $bag, $field) {
+
+    public function check(\ArrayAccess $bag, $field)
+    {
         $tmp = new stdClass();
         $u = isset($bag['x']);
         $v = isset($tmp->anything);
@@ -87,12 +95,16 @@ class Ledger {
 Reported:
 
 <ul>
-<li>line 3: Compute the concatenated key in a variable before using it.</li>
-<li>line 7: Use array_key_exists() to check for the key itself.</li>
+<li>line 4: Compute the concatenated key in a variable before using it.</li>
 <li>line 8: Use array_key_exists() to check for the key itself.</li>
-<li>line 19: Compare with null instead: &#39;$this-&gt;total !== null&#39;.</li>
-<li>line 20: Compare with null instead: &#39;$tmp === null&#39;.</li>
+<li>line 9: Use array_key_exists() to check for the key itself.</li>
+<li>line 23: Compare with null instead: &#39;$this-&gt;total !== null&#39;.</li>
+<li>line 24: Compare with null instead: &#39;$tmp === null&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating. Fixtures run at the IDE test default (PHP below 7.1).
 
 ## Options
 

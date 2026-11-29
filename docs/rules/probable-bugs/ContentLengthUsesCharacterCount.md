@@ -16,14 +16,24 @@ Detect Content-Length built from mb_strlen/grapheme_strlen of the exact response
 
 ::: code-group
 
-```php{2} [Before]
+```php{5} [Before]
 <?php
-function bad($body) { header('Content-Length: ' . mb_strlen($body, 'UTF-8')); echo $body; }
+
+function bad($body)
+{
+    header('Content-Length: '.mb_strlen($body, 'UTF-8'));
+    echo $body;
+}
 ```
 
 ```php [After fix]
 <?php
-function bad($body) { header('Content-Length: ' . strlen($body)); echo $body; }
+
+function bad($body)
+{
+    header('Content-Length: '.strlen($body));
+    echo $body;
+}
 ```
 
 :::
@@ -31,7 +41,7 @@ function bad($body) { header('Content-Length: ' . strlen($body)); echo $body; }
 Reported:
 
 <ul>
-<li>line 2: Measure response content length in bytes.</li>
+<li>line 5: Measure response content length in bytes.</li>
 </ul>
 
 ## Detection

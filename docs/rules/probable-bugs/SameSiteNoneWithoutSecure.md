@@ -14,15 +14,16 @@ Detect setcookie with literal options selecting SameSite None and secure absent 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 setcookie('sid', 'abc', ['samesite' => 'None', 'secure' => false]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a Secure cookie with SameSite None.</li>
+<li>line 3: Use a Secure cookie with SameSite None.</li>
 </ul>
 
 ## Detection

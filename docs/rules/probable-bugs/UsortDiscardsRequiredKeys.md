@@ -16,14 +16,20 @@ Detect usort on a statically keyed array followed by access through an original 
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-$users = [31 => 'Mia', 52 => 'Noor']; usort($users, fn($a, $b) => $a <=> $b); echo $users[31];
+
+$users = [31 => 'Mia', 52 => 'Noor'];
+usort($users, fn ($a, $b) => $a <=> $b);
+echo $users[31];
 ```
 
 ```php [After fix]
 <?php
-$users = [31 => 'Mia', 52 => 'Noor']; \uasort($users, fn($a, $b) => $a <=> $b); echo $users[31];
+
+$users = [31 => 'Mia', 52 => 'Noor'];
+\uasort($users, fn ($a, $b) => $a <=> $b);
+echo $users[31];
 ```
 
 :::
@@ -31,7 +37,7 @@ $users = [31 => 'Mia', 52 => 'Noor']; \uasort($users, fn($a, $b) => $a <=> $b); 
 Reported:
 
 <ul>
-<li>line 2: Preserve record keys with uasort.</li>
+<li>line 4: Preserve record keys with uasort.</li>
 </ul>
 
 ## Detection

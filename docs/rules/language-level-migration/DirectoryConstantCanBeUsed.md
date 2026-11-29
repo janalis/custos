@@ -17,33 +17,35 @@ Group: [Language level migration](/rules/#language-level-migration) · PhpStorm 
 
 ::: code-group
 
-```php{4,5} [Before]
+```php{5,6} [Before]
 <?php
+
 function bootstrap()
 {
     $root = dirname(__FILE__);
-    require \dirname(__FILE__) . '/config.php';
+    require \dirname(__FILE__).'/config.php';
 
-    $up    = dirname(__FILE__, 2);
-    $other = dirname(__FILE__ . '/../lib');
+    $up = dirname(__FILE__, 2);
+    $other = dirname(__FILE__.'/../lib');
     $paren = dirname((__FILE__));
-    $none  = dirname();
-    $dyn   = $resolver->dirname(__FILE__);
+    $none = dirname();
+    $dyn = $resolver->dirname(__FILE__);
 }
 ```
 
 ```php [After fix]
 <?php
+
 function bootstrap()
 {
     $root = __DIR__;
-    require __DIR__ . '/config.php';
+    require __DIR__.'/config.php';
 
-    $up    = dirname(__FILE__, 2);
-    $other = dirname(__FILE__ . '/../lib');
+    $up = dirname(__FILE__, 2);
+    $other = dirname(__FILE__.'/../lib');
     $paren = dirname((__FILE__));
-    $none  = dirname();
-    $dyn   = $resolver->dirname(__FILE__);
+    $none = dirname();
+    $dyn = $resolver->dirname(__FILE__);
 }
 ```
 
@@ -52,9 +54,14 @@ function bootstrap()
 Reported:
 
 <ul>
-<li>line 4: Replace dirname(__FILE__) with __DIR__.</li>
 <li>line 5: Replace dirname(__FILE__) with __DIR__.</li>
+<li>line 6: Replace dirname(__FILE__) with __DIR__.</li>
 </ul>
+
+## PHP versions
+
+Upstream applies no gating (`__DIR__` exists since 5.3, the minimum custos
+supports).
 
 ## Configure
 

@@ -23,8 +23,9 @@ it lies in the analyzed paths.
 
 ## Example
 
-```php{4,5}
+```php{5,6}
 <?php
+
 namespace App;
 
 if (str_contains($haystack, 'needle')) {
@@ -35,8 +36,8 @@ if (str_contains($haystack, 'needle')) {
 Reported:
 
 <ul>
-<li>line 4: str_contains() needs PHP 8.0; the project targets PHP 5.6.</li>
-<li>line 5: array_key_last() needs PHP 7.3; the project targets PHP 5.6.</li>
+<li>line 5: str_contains() needs PHP 8.0; the project targets PHP 5.6.</li>
+<li>line 6: array_key_last() needs PHP 7.3; the project targets PHP 5.6.</li>
 </ul>
 
 ## Detection

@@ -1,0 +1,1 @@
+<?php function rangeAnds(array $values,array $queries){$result=[];<warning descr="Index range bitwise AND: repeated slice scans can become O(n log n + q) time with O(n log n) auxiliary space.">foreach($queries as $query){$count=PHP_INT_MAX;foreach(array_slice($values,$query[0],$query[1]) as $value){$count&=$value;}$result[]=$count;}</warning>return $result;}

@@ -18,9 +18,11 @@ Reading the output buffer with `ob_get_contents()` and then discarding it with
 
 ::: code-group
 
-```php{5,10} [Before]
+```php{7,12} [Before]
 <?php
-function renderPanel($tpl) {
+
+function renderPanel($tpl)
+{
     ob_start();
     include $tpl;
     $markup = ob_get_contents();
@@ -51,7 +53,9 @@ function renderPanel($tpl) {
 
 ```php [After fix]
 <?php
-function renderPanel($tpl) {
+
+function renderPanel($tpl)
+{
     ob_start();
     include $tpl;
     $markup = ob_get_clean();
@@ -83,9 +87,14 @@ function renderPanel($tpl) {
 Reported:
 
 <ul>
-<li>line 5: Use ob_get_clean() instead of ob_get_contents() + ob_end_clean().</li>
-<li>line 10: Use ob_get_clean() instead of ob_get_contents() + ob_end_clean().</li>
+<li>line 7: Use ob_get_clean() instead of ob_get_contents() + ob_end_clean().</li>
+<li>line 12: Use ob_get_clean() instead of ob_get_contents() + ob_end_clean().</li>
 </ul>
+
+## PHP versions
+
+None (`ob_get_clean()` exists since PHP 4.3). The upstream fixture runs at the
+IDE test default level (below 7.1); nothing in it is version-sensitive.
 
 ## Configure
 

@@ -19,43 +19,80 @@ cases and well-known framework base classes.
 
 Default threshold 3:
 
-```php{6,27}
+```php{13,58}
 <?php
+
 namespace App {
-    class Node {}
-    class Branch extends Node {}
-    class Twig extends Branch {}
-    class Leaf extends Twig {}
+    class Node
+    {
+    }
+    class Branch extends Node
+    {
+    }
+    class Twig extends Branch
+    {
+    }
+    class Leaf extends Twig
+    {
+    }
 
     /** @deprecated */
-    class OldLeaf extends Twig {}
-    class TwigException extends Twig {}
+    class OldLeaf extends Twig
+    {
+    }
+    class TwigException extends Twig
+    {
+    }
 
-    abstract class Base extends Branch {}
-    class Concrete extends Base {}
+    abstract class Base extends Branch
+    {
+    }
+    class Concrete extends Base
+    {
+    }
 
-    class Err1 extends \RuntimeException {}
-    class Err2Exception extends Err1 {}
-    class Err3 extends Err2Exception {}
-    class Err4 extends Err3 {}
+    class Err1 extends \RuntimeException
+    {
+    }
+    class Err2Exception extends Err1
+    {
+    }
+    class Err3 extends Err2Exception
+    {
+    }
+    class Err4 extends Err3
+    {
+    }
 }
 
 namespace yii\base {
-    class Component {}
+    class Component
+    {
+    }
 }
 namespace App\Widgets {
-    class Panel extends \yii\base\Component {}
-    class FancyPanel extends Panel {}
-    class MegaPanel extends FancyPanel {}
+    class Panel extends \yii\base\Component
+    {
+    }
+    class FancyPanel extends Panel
+    {
+    }
+    class MegaPanel extends FancyPanel
+    {
+    }
 }
 ```
 
 Reported:
 
 <ul>
-<li>line 6: 3 levels of parent classes; prefer composition over deep inheritance.</li>
-<li>line 27: 3 levels of parent classes; prefer composition over deep inheritance.</li>
+<li>line 13: 3 levels of parent classes; prefer composition over deep inheritance.</li>
+<li>line 58: 3 levels of parent classes; prefer composition over deep inheritance.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

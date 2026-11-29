@@ -18,11 +18,12 @@ nothing is evaluated inside.
 
 ::: code-group
 
-```php{2,3,4,5} [Before]
+```php{3,4,5,6} [Before]
 <?php
-$label  = "ready";
-$price  = "\$9 \"net\"";
-$none   = "";
+
+$label = "ready";
+$price = "\$9 \"net\"";
+$none = "";
 $dollar = "cost: $";
 
 $kept1 = 'already single';
@@ -37,9 +38,10 @@ TXT;
 
 ```php [After fix]
 <?php
-$label  = 'ready';
-$price  = '$9 "net"';
-$none   = '';
+
+$label = 'ready';
+$price = '$9 "net"';
+$none = '';
 $dollar = 'cost: $';
 ```
 
@@ -48,11 +50,15 @@ $dollar = 'cost: $';
 Reported:
 
 <ul>
-<li>line 2: No interpolation or escapes here; use single quotes.</li>
 <li>line 3: No interpolation or escapes here; use single quotes.</li>
 <li>line 4: No interpolation or escapes here; use single quotes.</li>
 <li>line 5: No interpolation or escapes here; use single quotes.</li>
+<li>line 6: No interpolation or escapes here; use single quotes.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

@@ -14,15 +14,16 @@ Partial JSON output takes precedence over throwing on encoding errors. Choose th
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-json_encode($data,JSON_PARTIAL_OUTPUT_ON_ERROR|JSON_THROW_ON_ERROR);
+
+json_encode($data, JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_THROW_ON_ERROR);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Choose either partial JSON output or throwing on errors.</li>
+<li>line 3: Choose either partial JSON output or throwing on errors.</li>
 </ul>
 
 ## Detection

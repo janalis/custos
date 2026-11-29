@@ -14,15 +14,22 @@ Detect a resolved Generator identity traversed again after a proven complete ite
 
 ## Example
 
-```php{2}
+```php{9}
 <?php
-function values() { yield 1; } $g = values(); iterator_to_array($g); foreach ($g as $v) {}
+
+function values()
+{
+    yield 1;
+}
+$g = values();
+iterator_to_array($g);
+foreach ($g as $v) {}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Create a fresh generator before traversing again.</li>
+<li>line 9: Create a fresh generator before traversing again.</li>
 </ul>
 
 ## Detection

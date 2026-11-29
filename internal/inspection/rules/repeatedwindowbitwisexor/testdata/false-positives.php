@@ -1,0 +1,1 @@
+<?php function windows(array $values,int $width){$result=[];for($i=0;$i<=count($values)-$width;$i++){$mask=0;foreach(array_slice($values,$i,$width) as $value){$mask|=$value;}$result[]=$mask;}return $result;}

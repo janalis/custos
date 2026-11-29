@@ -14,15 +14,18 @@ An unbuffered mysqli result can block further queries on the same connection. Co
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$db=new mysqli();$r=$db->query("SELECT id FROM users",MYSQLI_USE_RESULT);$db->query("SELECT 1");
+
+$db = new mysqli();
+$r = $db->query("SELECT id FROM users", MYSQLI_USE_RESULT);
+$db->query("SELECT 1");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Consume or free the unbuffered result before another query.</li>
+<li>line 5: Consume or free the unbuffered result before another query.</li>
 </ul>
 
 ## Detection

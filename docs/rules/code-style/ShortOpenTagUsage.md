@@ -52,6 +52,10 @@ Reported:
 <li>line 6: Replace the short open tag &#39;&lt;?&#39; with &#39;&lt;?php&#39;.</li>
 </ul>
 
+## PHP versions
+
+No gating.
+
 ## Configure
 
 In [`custos.json`](/guide/configuration):

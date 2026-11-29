@@ -14,15 +14,19 @@ Distinguish a missing ZIP entry from index zero.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$z=new ZipArchive(); if (!$z->locateName("settings.json")) { echo "missing"; }
+
+$z = new ZipArchive();
+if (!$z->locateName("settings.json")) {
+    echo "missing";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Distinguish a missing ZIP entry from index zero.</li>
+<li>line 4: Distinguish a missing ZIP entry from index zero.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,16 @@ Select a quotient or remainder before using the GMP result.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 echo gmp_strval(gmp_div_qr('23', '4'));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Select a quotient or remainder before using the GMP result.</li>
+<li>line 3: Select a quotient or remainder before using the GMP result.</li>
 </ul>
 
 ## Detection

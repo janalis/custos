@@ -19,32 +19,56 @@ behavior. Remove it.
 
 ::: code-group
 
-```php{36,41,63} [Before]
+```php{60,65,87} [Before]
 <?php
+
 class Store
 {
-    protected function __construct($cfg = []) {}
+    protected function __construct($cfg = [])
+    {
+    }
 
-    public function put($key, $value = 0) { return true; }
+    public function put($key, $value = 0)
+    {
+        return true;
+    }
 
-    public function get($key) {}
+    public function get($key)
+    {
+    }
 
-    public function drop($key) {}
+    public function drop($key)
+    {
+    }
 
-    public function tag($key) {}
+    public function tag($key)
+    {
+    }
 
     /**
      * @api
      */
-    public function flush($all) {}
+    public function flush($all)
+    {
+    }
 
-    public function label($text = __CLASS__) {}
+    public function label($text = __CLASS__)
+    {
+    }
 
-    public function size(): int { return 0; }
+    public function size(): int
+    {
+        return 0;
+    }
 
-    public function keys(array $filter) { return []; }
+    public function keys(array $filter)
+    {
+        return [];
+    }
 
-    public static function make() {}
+    public static function make()
+    {
+    }
 }
 
 class DiskStore extends Store
@@ -112,30 +136,54 @@ class DiskStore extends Store
 
 ```php [After fix]
 <?php
+
 class Store
 {
-    protected function __construct($cfg = []) {}
+    protected function __construct($cfg = [])
+    {
+    }
 
-    public function put($key, $value = 0) { return true; }
+    public function put($key, $value = 0)
+    {
+        return true;
+    }
 
-    public function get($key) {}
+    public function get($key)
+    {
+    }
 
-    public function drop($key) {}
+    public function drop($key)
+    {
+    }
 
-    public function tag($key) {}
+    public function tag($key)
+    {
+    }
 
     /**
      * @api
      */
-    public function flush($all) {}
+    public function flush($all)
+    {
+    }
 
-    public function label($text = __CLASS__) {}
+    public function label($text = __CLASS__)
+    {
+    }
 
-    public function size(): int { return 0; }
+    public function size(): int
+    {
+        return 0;
+    }
 
-    public function keys(array $filter) { return []; }
+    public function keys(array $filter)
+    {
+        return [];
+    }
 
-    public static function make() {}
+    public static function make()
+    {
+    }
 }
 
 class DiskStore extends Store
@@ -186,10 +234,15 @@ class DiskStore extends Store
 Reported:
 
 <ul>
-<li>line 36: Method &#39;put&#39; only forwards to its parent; remove it.</li>
-<li>line 41: Method &#39;get&#39; only forwards to its parent; remove it.</li>
-<li>line 63: Method &#39;flush&#39; only forwards to its parent; remove it.</li>
+<li>line 60: Method &#39;put&#39; only forwards to its parent; remove it.</li>
+<li>line 65: Method &#39;get&#39; only forwards to its parent; remove it.</li>
+<li>line 87: Method &#39;flush&#39; only forwards to its parent; remove it.</li>
 </ul>
+
+## PHP versions
+
+None (attributes, promoted parameters and return types are simply parsed at
+any level).
 
 ## Configure
 

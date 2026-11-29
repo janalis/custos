@@ -14,15 +14,19 @@ Detect an explicit or unpacked argument binding a parameter already certainly bo
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function send($id) {} send(...['id'=>7],id:8);
+
+function send($id)
+{
+}
+send(...['id' => 7], id: 8);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Bind each argument only once.</li>
+<li>line 6: Bind each argument only once.</li>
 </ul>
 
 ## Detection

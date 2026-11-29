@@ -17,19 +17,21 @@ an attacker inject their own domain.
 
 ## Example
 
-```php{2,3,4,12,37}
+```php{3,4,5,14,41}
 <?php
-$sender  = 'noreply@' . $_SERVER['HTTP_HOST'];
-$bounce  = 'x' . 'bounce@' . trim($_SERVER["SERVER_NAME"]) . '.local';
+
+$sender = 'noreply@'.$_SERVER['HTTP_HOST'];
+$bounce = 'x'.'bounce@'.trim($_SERVER["SERVER_NAME"]).'.local';
 $siteHost = $_SERVER['SERVER_NAME'];
-$label   = 'Served by ' . $_SERVER['SERVER_NAME'];
+$label = 'Served by '.$_SERVER['SERVER_NAME'];
 $current = $_SERVER['HTTP_HOST'];
 
 function contact()
 {
     $base = strtolower($_SERVER['HTTP_HOST']);
     $base = str_replace('www.', '', $base);
-    return 'help@' . $base;
+
+    return 'help@'.$base;
 }
 
 function checked(array $allowed)
@@ -38,7 +40,8 @@ function checked(array $allowed)
     if (!in_array($base, $allowed, true)) {
         return null;
     }
-    return 'help@' . $base;
+
+    return 'help@'.$base;
 }
 
 $isLocalHost = $_SERVER['HTTP_HOST'] === 'localhost';
@@ -47,7 +50,8 @@ function fallback()
 {
     $base = $_SERVER['HTTP_HOST'];
     $base = 'example.org';
-    return 'help@' . $base;
+
+    return 'help@'.$base;
 }
 
 class Mailer
@@ -69,12 +73,16 @@ class Mailer
 Reported:
 
 <ul>
-<li>line 2: E-mail address built from client-controlled $_SERVER[&#39;HTTP_HOST&#39;]; validate it against a whitelist.</li>
-<li>line 3: E-mail address built from client-controlled $_SERVER[&#39;SERVER_NAME&#39;]; validate it against a whitelist.</li>
-<li>line 4: Client-controlled host name stored here; validate it against a whitelist.</li>
-<li>line 12: E-mail address built from client-controlled $_SERVER[&#39;HTTP_HOST&#39;]; validate it against a whitelist.</li>
-<li>line 37: Client-controlled host name stored here; validate it against a whitelist.</li>
+<li>line 3: E-mail address built from client-controlled $_SERVER[&#39;HTTP_HOST&#39;]; validate it against a whitelist.</li>
+<li>line 4: E-mail address built from client-controlled $_SERVER[&#39;SERVER_NAME&#39;]; validate it against a whitelist.</li>
+<li>line 5: Client-controlled host name stored here; validate it against a whitelist.</li>
+<li>line 14: E-mail address built from client-controlled $_SERVER[&#39;HTTP_HOST&#39;]; validate it against a whitelist.</li>
+<li>line 41: Client-controlled host name stored here; validate it against a whitelist.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

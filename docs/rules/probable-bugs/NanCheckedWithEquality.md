@@ -16,14 +16,26 @@ NaN does not equal itself, so equality comparisons cannot recognize it. Use is_n
 
 ::: code-group
 
-```php{2} [Before]
+```php{5} [Before]
 <?php
-function f(float $value) { if($value===NAN) { echo "bad"; } }
+
+function f(float $value)
+{
+    if ($value === NAN) {
+        echo "bad";
+    }
+}
 ```
 
 ```php [After fix]
 <?php
-function f(float $value) { if(\is_nan($value)) { echo "bad"; } }
+
+function f(float $value)
+{
+    if (\is_nan($value)) {
+        echo "bad";
+    }
+}
 ```
 
 :::
@@ -31,7 +43,7 @@ function f(float $value) { if(\is_nan($value)) { echo "bad"; } }
 Reported:
 
 <ul>
-<li>line 2: Use is_nan to test for NaN.</li>
+<li>line 5: Use is_nan to test for NaN.</li>
 </ul>
 
 ## Detection

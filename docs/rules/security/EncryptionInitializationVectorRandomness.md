@@ -16,8 +16,9 @@ than a cryptographic random generator (a literal, `mt_rand()`, …), report it.
 
 ## Example
 
-```php{11,12,15}
+```php{12,13,16}
 <?php
+
 class Box
 {
     const SALT = 'static-iv';
@@ -51,10 +52,14 @@ class Box
 Reported:
 
 <ul>
-<li>line 11: Generate the IV with openssl_random_pseudo_bytes(); it may come from: &#39;0000&#39;, uniqid().</li>
-<li>line 12: Generate the IV with mcrypt_create_iv(); it may come from: &#39;static-iv&#39;.</li>
-<li>line 15: Generate the IV with openssl_random_pseudo_bytes(); it may come from: &#39;fixed&#39;, rand().</li>
+<li>line 12: Generate the IV with openssl_random_pseudo_bytes(); it may come from: &#39;0000&#39;, uniqid().</li>
+<li>line 13: Generate the IV with mcrypt_create_iv(); it may come from: &#39;static-iv&#39;.</li>
+<li>line 16: Generate the IV with openssl_random_pseudo_bytes(); it may come from: &#39;fixed&#39;, rand().</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

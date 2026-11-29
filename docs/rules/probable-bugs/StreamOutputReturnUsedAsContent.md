@@ -16,15 +16,16 @@ Output the stream without printing its byte count.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
+
 echo readfile("ledger.txt");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Output the stream without printing its byte count.</li>
+<li>line 3: Output the stream without printing its byte count.</li>
 </ul>
 
 ## Detection

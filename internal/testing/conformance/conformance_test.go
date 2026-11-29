@@ -133,6 +133,7 @@ func TestEA(t *testing.T) {
 
 // fixtureConfig is the optional sidecar `<fixture>.json` of an own fixture.
 type fixtureConfig struct {
+	AllowRisky      bool           `json:"allowRisky"`
 	PHP             string         `json:"php"`
 	ComparisonStyle string         `json:"comparisonStyle"`
 	Options         map[string]any `json:"options"` // OPTION -> value (rule prefix implied); bool/number/string
@@ -249,7 +250,7 @@ func ownCase(t *testing.T, rule, dir, f, cfgSuffix string) (req Request, marked,
 	}
 	fixed, _ = os.ReadFile(base + ".fixed" + ext)
 	req = Request{
-		Path: f, Rules: append([]string{rule}, cfg.With...), PHP: cfg.PHP, ComparisonStyle: cfg.ComparisonStyle, Options: opts, Calls: calls, CompleteWorld: cfg.CompleteWorld,
+		AllowRisky: cfg.AllowRisky, Path: f, Rules: append([]string{rule}, cfg.With...), PHP: cfg.PHP, ComparisonStyle: cfg.ComparisonStyle, Options: opts, Calls: calls, CompleteWorld: cfg.CompleteWorld,
 		Vendor: filepath.Join(dir, cmp.Or(cfg.VendorDir, "vendor")), Assertions: cfg.Assertions, Extensions: cfg.Extensions,
 	}
 	for _, comp := range cfg.Companions {

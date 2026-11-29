@@ -18,50 +18,114 @@ code can simply follow the `if`. Removing it flattens nesting.
 
 ::: code-group
 
-```php{3,5,7,10} [Before]
+```php{7,12,18,24} [Before]
 <?php
-function route($req, $list) {
-    if ($req === null) { exit(3); } else { ; }
-    if (!$list) { throw new LogicException('none'); }
-    else { ; }
-    foreach ($list as $item) {
-        if ($item < 0) { continue; } else if ($item > 9) { break; }
+
+function route($req, $list)
+{
+    if ($req === null) {
+        exit(3);
+    } else {
+        ;
     }
-    if ($req === 'a') { return 1; }
-    elseif ($req === 'b') { $list = []; } else { $list = [1]; }
-    if ($req === 'c') { $list[] = 2; } else { ; }
-    if ($req === 'd') return 4; else ;
-    if ($req === 'e') { return 5; } else $list = [];
-    if ($req === 'f') { ; } else if ($req === 'g') { return 6; } else { ; }
+    if (!$list) {
+        throw new LogicException('none');
+    } else {
+        ;
+    }
+    foreach ($list as $item) {
+        if ($item < 0) {
+            continue;
+        } else if ($item > 9) {
+            break;
+        }
+    }
+    if ($req === 'a') {
+        return 1;
+    } elseif ($req === 'b') {
+        $list = [];
+    } else {
+        $list = [1];
+    }
+    if ($req === 'c') {
+        $list[] = 2;
+    } else {
+        ;
+    }
+    if ($req === 'd') return 4;
+    else;
+    if ($req === 'e') {
+        return 5;
+    } else $list = [];
+    if ($req === 'f') {
+        ;
+    } else if ($req === 'g') {
+        return 6;
+    } else {
+        ;
+    }
     if ($req === 'h'):
         return 7;
     else:
         $list = null;
     endif;
+
     return $list;
 }
 ```
 
 ```php [After fix]
 <?php
-function route($req, $list) {
-    if ($req === null) { exit(3); };
-    if (!$list) { throw new LogicException('none'); };
-    foreach ($list as $item) {
-        if ($item < 0) { continue; }
-        if ($item > 9) { break; }
+
+function route($req, $list)
+{
+    if ($req === null) {
+        exit(3);
     }
-    if ($req === 'a') { return 1; }
-    if ($req === 'b') { $list = []; } else { $list = [1]; }
-    if ($req === 'c') { $list[] = 2; } else { ; }
-    if ($req === 'd') return 4; else ;
-    if ($req === 'e') { return 5; } else $list = [];
-    if ($req === 'f') { ; } else if ($req === 'g') { return 6; } else { ; }
+    ;
+    if (!$list) {
+        throw new LogicException('none');
+    }
+    ;
+    foreach ($list as $item) {
+        if ($item < 0) {
+            continue;
+        }
+        if ($item > 9) {
+            break;
+        }
+    }
+    if ($req === 'a') {
+        return 1;
+    }
+    if ($req === 'b') {
+        $list = [];
+    } else {
+        $list = [1];
+    }
+    if ($req === 'c') {
+        $list[] = 2;
+    } else {
+        ;
+    }
+    if ($req === 'd') return 4;
+    else;
+    if ($req === 'e') {
+        return 5;
+    } else $list = [];
+    if ($req === 'f') {
+        ;
+    } elseif ($req === 'g') {
+        return 6;
+    } else {
+        ;
+    }
     if ($req === 'h'):
         return 7;
     else:
         $list = null;
     endif;
+
     return $list;
 }
 ```
@@ -71,11 +135,15 @@ function route($req, $list) {
 Reported:
 
 <ul>
-<li>line 3: Drop the &#39;else&#39; and move its code after the &#39;if&#39;.</li>
-<li>line 5: Drop the &#39;else&#39; and move its code after the &#39;if&#39;.</li>
 <li>line 7: Drop the &#39;else&#39; and move its code after the &#39;if&#39;.</li>
-<li>line 10: Turn this &#39;elseif&#39; into a separate &#39;if&#39;.</li>
+<li>line 12: Drop the &#39;else&#39; and move its code after the &#39;if&#39;.</li>
+<li>line 18: Drop the &#39;else&#39; and move its code after the &#39;if&#39;.</li>
+<li>line 24: Turn this &#39;elseif&#39; into a separate &#39;if&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

@@ -19,12 +19,18 @@ property it creates a second, unrelated property with the same name.
 
 Default options:
 
-```php{19,20,21,22,23}
+```php{27,28,29,30,31}
 <?php
-trait Tracks { private $trail; }
 
-class Model {
+trait Tracks
+{
+    private $trail;
+}
+
+class Model
+{
     use Tracks;
+
     private $secret;
     protected $table;
     protected $visible;
@@ -32,12 +38,14 @@ class Model {
     protected static $registry;
     const KIND = 'model';
 }
-class Record extends Model {
+class Record extends Model
+{
     protected $dirty;
 }
 
 /** @property string $virtual */
-class Invoice extends Record {
+class Invoice extends Record
+{
     protected $table = 'invoices';
     protected $dirty;
     public $id;
@@ -49,21 +57,31 @@ class Invoice extends Record {
     const KIND = 'invoice';
 }
 
-class InvoiceTest extends Record {
+class InvoiceTest extends Record
+{
     protected $table;
 }
 
-class Entity { protected $uuid; }
-class Order extends Entity {
+class Entity
+{
+    protected $uuid;
+}
+class Order extends Entity
+{
     /** @Column(type="guid") */
     protected $uuid;
 }
 
-class Locked {
+class Locked
+{
     protected $state;
-    final protected function __construct($seed = 1) {}
+
+    final protected function __construct($seed = 1)
+    {
+    }
 }
-class Door extends Locked {
+class Door extends Locked
+{
     protected $state;
 }
 ```
@@ -71,12 +89,16 @@ class Door extends Locked {
 Reported:
 
 <ul>
-<li>line 19: Property &#39;table&#39; is already declared in \Model; drop this re-declaration.</li>
-<li>line 20: Property &#39;dirty&#39; is already declared in \Record; drop this re-declaration.</li>
-<li>line 21: Property &#39;id&#39; is already declared in \Model; drop this re-declaration.</li>
-<li>line 22: \Model already has a private property with this name; consider a different name.</li>
-<li>line 23: \Tracks already has a private property with this name; consider a different name.</li>
+<li>line 27: Property &#39;table&#39; is already declared in \Model; drop this re-declaration.</li>
+<li>line 28: Property &#39;dirty&#39; is already declared in \Record; drop this re-declaration.</li>
+<li>line 29: Property &#39;id&#39; is already declared in \Model; drop this re-declaration.</li>
+<li>line 30: \Model already has a private property with this name; consider a different name.</li>
+<li>line 31: \Tracks already has a private property with this name; consider a different name.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

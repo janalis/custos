@@ -14,15 +14,16 @@ Detect array_column on a literal array of literal rows when at least one row has
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-array_column([["id"=>1],["name"=>"Ada"]],"id");
+
+array_column([["id" => 1], ["name" => "Ada"]], "id");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle rows missing the selected field explicitly.</li>
+<li>line 3: Handle rows missing the selected field explicitly.</li>
 </ul>
 
 ## Detection

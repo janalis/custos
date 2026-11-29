@@ -1,0 +1,1 @@
+<?php function regexWork($parts,$s){preg_replace(<warning descr="Review overlapping greedy repetition before a rejecting suffix; failed unanchored searches may repeat work.">'/([A-Z]+)([A-Z][a-z])/'</warning>,'x',$s);$p='/';foreach($parts as$x){$p.='.*';}$p.='/';return preg_match($p,$s);}

@@ -18,11 +18,14 @@ Mismatches the code alone proves are InvalidReturnType's.
 
 ## Example
 
-```php{8,14}
+```php{11,17}
 <?php
+
 declare(strict_types=1);
 
-class Order {}
+class Order
+{
+}
 /** @return Order */
 function latest()
 {
@@ -39,8 +42,8 @@ function cents($amount): int
 Reported:
 
 <ul>
-<li>line 8: Return Order from latest(), not string.</li>
-<li>line 14: Return int from cents(), not string.</li>
+<li>line 11: Return Order from latest(), not string.</li>
+<li>line 17: Return int from cents(), not string.</li>
 </ul>
 
 ## Detection

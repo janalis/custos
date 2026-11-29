@@ -14,15 +14,16 @@ Use a supported compression level. Enabled by default; require positive semantic
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-gzencode("sample",14);
+
+gzencode("sample", 14);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a supported compression level.</li>
+<li>line 3: Use a supported compression level.</li>
 </ul>
 
 ## Detection

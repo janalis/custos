@@ -108,7 +108,7 @@ func TestRun(t *testing.T) {
 	contains(t, "Kettle", kettle,
 		"# Kettle\n\n<Badge type=\"warning\" text=\"warning\" /> <Badge type=\"tip\" text=\"on by default\" /> <Badge type=\"tip\" text=\"quick-fix\" /> <Badge type=\"info\" text=\"PHP ≥ 7.1\" />",
 		"Group: [Hot Drinks](/rules/#hot-drinks) · PhpStorm name: `KettleInspection`\n\nKettles should whistle once.\n",
-		"::: code-group\n\n```php{2,3,4} [Before]\n<?php\nwhistle();\nwhistle();\nwhistle();x\nboil();\n```\n\n```php [After fix]\n<?php\nwhistle();\nboil();\n```\n\n:::\n",
+		"::: code-group\n\n```php{2,3,4} [Before]\n<?php\nwhistle();\nwhistle();\nwhistle();x\nboil();\n```\n\n```php [After fix]\n<?php\n\nwhistle();\nboil();\n```\n\n:::\n",
 		"Reported:\n\n<ul>\n<li>line 2: Whistle once.</li>\n<li>line 4: Whistle once.</li>\n</ul>\n\n## Options\n\n- `PITCH` (int, default 3)\n",
 		"\"Kettle\": {\n      \"enabled\": false,\n      \"options\": {\n        \"PITCH\": 3,\n        \"TUNES\": []\n      }\n    }",
 		"// @custos-ignore Kettle\n\n/**\n * @noinspection KettleInspection\n */",

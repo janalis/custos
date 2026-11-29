@@ -20,15 +20,26 @@ overrides).
 
 ::: code-group
 
-```php{16,17} [Before]
+```php{27,28} [Before]
 <?php
 
 class Widget
 {
-    public function paint($color) {}
-    public static function registry() {}
-    public function resize() {}
-    public function layout() {}
+    public function paint($color)
+    {
+    }
+
+    public static function registry()
+    {
+    }
+
+    public function resize()
+    {
+    }
+
+    public function layout()
+    {
+    }
 }
 
 class Button extends Widget
@@ -51,7 +62,9 @@ class Button extends Widget
 
 class IconButton extends Button
 {
-    public function resize() {}
+    public function resize()
+    {
+    }
 }
 ```
 
@@ -60,10 +73,21 @@ class IconButton extends Button
 
 class Widget
 {
-    public function paint($color) {}
-    public static function registry() {}
-    public function resize() {}
-    public function layout() {}
+    public function paint($color)
+    {
+    }
+
+    public static function registry()
+    {
+    }
+
+    public function resize()
+    {
+    }
+
+    public function layout()
+    {
+    }
 }
 
 class Button extends Widget
@@ -86,7 +110,9 @@ class Button extends Widget
 
 class IconButton extends Button
 {
-    public function resize() {}
+    public function resize()
+    {
+    }
 }
 ```
 
@@ -95,9 +121,13 @@ class IconButton extends Button
 Reported:
 
 <ul>
-<li>line 16: Call it as &#39;$this-&gt;paint(&#34;red&#34;, 2)&#39; instead of through &#39;parent::&#39;.</li>
-<li>line 17: Call it as &#39;self::registry()&#39; instead of through &#39;parent::&#39;.</li>
+<li>line 27: Call it as &#39;$this-&gt;paint(&#34;red&#34;, 2)&#39; instead of through &#39;parent::&#39;.</li>
+<li>line 28: Call it as &#39;self::registry()&#39; instead of through &#39;parent::&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

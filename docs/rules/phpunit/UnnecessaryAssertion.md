@@ -21,18 +21,23 @@ At PHP 7.4:
 
 ::: code-group
 
-```php{16,17,18,19,28,37,39} [Before]
+```php{21,22,23,24,33,42,44} [Before]
 <?php
 
 namespace Shop;
 
-class Cart {}
+class Cart
+{
+}
 
 abstract class CartTest
 {
     abstract protected function flush(): void;
+
     abstract protected function cart(): Cart;
+
     abstract protected function maybeCart(): ?Cart;
+
     abstract protected function anything();
 
     public function testTyped(bool $flag)
@@ -72,13 +77,18 @@ abstract class CartTest
 
 namespace Shop;
 
-class Cart {}
+class Cart
+{
+}
 
 abstract class CartTest
 {
     abstract protected function flush(): void;
+
     abstract protected function cart(): Cart;
+
     abstract protected function maybeCart(): ?Cart;
+
     abstract protected function anything();
 
     public function testTyped(bool $flag)
@@ -116,14 +126,22 @@ abstract class CartTest
 Reported:
 
 <ul>
-<li>line 16: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 17: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 18: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 19: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 28: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 37: expects(any()) verifies nothing; drop the expects() call.</li>
-<li>line 39: expects(any()) verifies nothing; drop the expects() call.</li>
+<li>line 21: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 22: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 23: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 24: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 33: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 42: expects(any()) verifies nothing; drop the expects() call.</li>
+<li>line 44: expects(any()) verifies nothing; drop the expects() call.</li>
 </ul>
+
+## PHP versions
+
+- Part A requires PHP language level ≥ 7.0 (return type declarations).
+  The EA fixture runs at 7.1 and uses `void` (7.1) and `object` (7.2)
+  return types; custos parses them regardless of level, only the 7.0 gate
+  applies.
+- Part B: no gating.
 
 ## Configure
 

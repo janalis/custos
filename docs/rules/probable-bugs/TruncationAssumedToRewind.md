@@ -16,15 +16,25 @@ Rewind after truncating the stream.
 
 Finding:
 
-```php{2}
+```php{11}
 <?php
-$fp = fopen($path, "w+"); if ($fp === false) { return; } if (fseek($fp, 10) !== 0) { return; } if (ftruncate($fp, 0)) { fwrite($fp, "new"); }
+
+$fp = fopen($path, "w+");
+if ($fp === false) {
+    return;
+}
+if (fseek($fp, 10) !== 0) {
+    return;
+}
+if (ftruncate($fp, 0)) {
+    fwrite($fp, "new");
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Rewind after truncating the stream.</li>
+<li>line 11: Rewind after truncating the stream.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,16 @@ Detect file_get_contents or stream_get_contents result consumed as a string with
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $text = trim(file_get_contents($path));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle file reading failure before using its result.</li>
+<li>line 3: Handle file reading failure before using its result.</li>
 </ul>
 
 ## Detection

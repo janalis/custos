@@ -17,8 +17,9 @@ are left to DocumentedPropertyAssignment.
 
 ## Example
 
-```php{10}
+```php{11}
 <?php
+
 declare(strict_types=1);
 
 final class Cart
@@ -35,7 +36,7 @@ final class Cart
 Reported:
 
 <ul>
-<li>line 10: Assign int to Cart::$count, not string.</li>
+<li>line 11: Assign int to Cart::$count, not string.</li>
 </ul>
 
 ## Detection

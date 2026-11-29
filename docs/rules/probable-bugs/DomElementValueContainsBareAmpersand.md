@@ -14,15 +14,17 @@ Append a text node for literal ampersand text.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$d=new DOMDocument(); $n=$d->createElement('label', 'Salt & pepper');
+
+$d = new DOMDocument();
+$n = $d->createElement('label', 'Salt & pepper');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Append a text node for literal ampersand text.</li>
+<li>line 4: Append a text node for literal ampersand text.</li>
 </ul>
 
 ## Detection

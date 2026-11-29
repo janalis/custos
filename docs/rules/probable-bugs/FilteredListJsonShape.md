@@ -16,13 +16,15 @@ Detect builtin json_encode consuming array_filter on a literal sequential array 
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
+
 json_encode(array_filter([1, 0, 2]));
 ```
 
 ```php [After fix]
 <?php
+
 json_encode(\array_values(array_filter([1, 0, 2])));
 ```
 
@@ -31,7 +33,7 @@ json_encode(\array_values(array_filter([1, 0, 2])));
 Reported:
 
 <ul>
-<li>line 2: Reindex the filtered array before encoding a JSON list.</li>
+<li>line 3: Reindex the filtered array before encoding a JSON list.</li>
 </ul>
 
 ## Detection

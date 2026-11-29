@@ -14,15 +14,20 @@ An empty nonblocking read can mean that no data is currently available. Check EO
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$h=tmpfile();stream_set_blocking($h,false);if(fread($h,4096)===""){fclose($h);}
+
+$h = tmpfile();
+stream_set_blocking($h, false);
+if (fread($h, 4096) === "") {
+    fclose($h);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check EOF separately from an empty nonblocking read.</li>
+<li>line 5: Check EOF separately from an empty nonblocking read.</li>
 </ul>
 
 ## Detection

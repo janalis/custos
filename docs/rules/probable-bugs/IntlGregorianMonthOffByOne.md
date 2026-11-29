@@ -14,15 +14,17 @@ Use zero-based Gregorian month numbers. This opt-in rule applies the policy desc
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$c = new IntlGregorianCalendar(); $c->set(2026, 12, 18);
+
+$c = new IntlGregorianCalendar();
+$c->set(2026, 12, 18);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use zero-based Gregorian month numbers.</li>
+<li>line 4: Use zero-based Gregorian month numbers.</li>
 </ul>
 
 ## Detection

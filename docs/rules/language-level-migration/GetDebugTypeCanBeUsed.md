@@ -18,14 +18,16 @@ written as a ternary over `is_object()`, is what PHP 8.0's
 
 Language level 8.1:
 
-```php{6,7}
+```php{8,9}
 <?php
+
 namespace Shop;
 
-function label(object|string $payload, array $rows): array {
+function label(object|string $payload, array $rows): array
+{
     return [
         is_object($rows[0]) ? get_class($rows[0]) : gettype($rows[0]),
-        'kind: ' . (\is_object($payload) ? \get_class($payload) : gettype($payload)),
+        'kind: '.(\is_object($payload) ? \get_class($payload) : gettype($payload)),
         is_object($payload) ? get_class($payload) : gettype($rows),
         is_object($payload) ? gettype($payload) : get_class($payload),
         is_object($payload) ? get_class($payload) : 'scalar',
@@ -38,9 +40,14 @@ function label(object|string $payload, array $rows): array {
 Reported:
 
 <ul>
-<li>line 6: Use &#39;get_debug_type($rows[0])&#39; instead (scalar type names differ from gettype()).</li>
-<li>line 7: Use &#39;\get_debug_type($payload)&#39; instead (scalar type names differ from gettype()).</li>
+<li>line 8: Use &#39;get_debug_type($rows[0])&#39; instead (scalar type names differ from gettype()).</li>
+<li>line 9: Use &#39;\get_debug_type($payload)&#39; instead (scalar type names differ from gettype()).</li>
 </ul>
+
+## PHP versions
+
+Active only at language level >= 8.0. The upstream fixture runs at 8.0;
+tests without an explicit level would run below 7.1 and see no report.
 
 ## Configure
 

@@ -17,14 +17,16 @@ be collapsed into one call.
 
 ::: code-group
 
-```php{4,7,11} [Before]
+```php{6,9,13} [Before]
 <?php
-function release(array $cache, $tmp, $lock) {
+
+function release(array $cache, $tmp, $lock)
+{
     unset($cache['k1']);
     unset($tmp);
     // the lock goes too
     /** trailing note */
-    unset ( $lock );
+    unset($lock);
 
     $tmp = 1;
     unset($tmp, $cache);
@@ -39,7 +41,9 @@ function release(array $cache, $tmp, $lock) {
 
 ```php [After fix]
 <?php
-function release(array $cache, $tmp, $lock) {
+
+function release(array $cache, $tmp, $lock)
+{
     unset($cache['k1'], $tmp, $lock);
     // the lock goes too
     /** trailing note */
@@ -59,10 +63,14 @@ function release(array $cache, $tmp, $lock) {
 Reported:
 
 <ul>
-<li>line 4: Consecutive unset() calls; merge them into one.</li>
-<li>line 7: Consecutive unset() calls; merge them into one.</li>
-<li>line 11: Consecutive unset() calls; merge them into one.</li>
+<li>line 6: Consecutive unset() calls; merge them into one.</li>
+<li>line 9: Consecutive unset() calls; merge them into one.</li>
+<li>line 13: Consecutive unset() calls; merge them into one.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

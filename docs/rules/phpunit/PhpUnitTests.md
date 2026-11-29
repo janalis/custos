@@ -32,76 +32,129 @@ of every class-like and every matching method call is examined.
 
 Docblock checks (`SUGGEST_TO_USE_NAMED_DATASETS` on):
 
-```php{22,25,39,49,52,58,64}
+```php{31,36,60,76,81,91,101}
 <?php
+
 namespace Shop\Billing {
-    class Ledger extends \SplObjectStorage {
-        public function settle() {}
+    class Ledger extends \SplObjectStorage
+    {
+        public function settle()
+        {
+        }
     }
 }
 
 namespace {
     use Shop\Billing\Ledger as Book;
 
-    class LedgerTest {
+    class LedgerTest
+    {
         /** @covers Book::settle */
-        public function testSettles() {}
+        public function testSettles()
+        {
+        }
 
         /** @covers Book::attach() */
-        public function testAttachesInherited() {}
+        public function testAttachesInherited()
+        {
+        }
 
         /**
          * Rolls back.
          * @covers Book::rollback
          */
-        public function testRollback() {}
+        public function testRollback()
+        {
+        }
 
         /** @covers \Shop\Billing\Journal */
-        public function testJournal() {}
+        public function testJournal()
+        {
+        }
 
         /** @covers ::strlen */
-        public function testMeasures() {}
+        public function testMeasures()
+        {
+        }
 
         /** @covers Book::<protected> */
-        public function testInternals() {}
+        public function testInternals()
+        {
+        }
 
         /** Unlike @covers Nowhere, this is prose. */
-        public function audit_notes() {}
+        public function audit_notes()
+        {
+        }
 
         /** @test */
-        public function seedsLedger() {}
+        public function seedsLedger()
+        {
+        }
 
         /** @test */
-        public function testBalances() {}
+        public function testBalances()
+        {
+        }
 
         /** @depends seedsLedger */
-        public function testAfterSeed() {}
+        public function testAfterSeed()
+        {
+        }
 
         /** @depends testBalances */
-        public function testAfterBalance() {}
+        public function testAfterBalance()
+        {
+        }
 
         /** @depends helper */
-        public function testNeedsHelper() {}
+        public function testNeedsHelper()
+        {
+        }
 
         /** @depends \LedgerTest::vanished */
-        public function testNeedsVanished() {}
+        public function testNeedsVanished()
+        {
+        }
 
         /** @dataProvider amounts */
-        public function testAmounts($v) {}
+        public function testAmounts($v)
+        {
+        }
 
         /** @dataProvider plainAmounts */
-        public function testPlainAmounts($v) {}
+        public function testPlainAmounts($v)
+        {
+        }
 
         /** @dataProvider noAmounts */
-        public function testNoAmounts($v) {}
+        public function testNoAmounts($v)
+        {
+        }
 
         /** @dataProvider phantom */
-        public function testPhantom($v) {}
+        public function testPhantom($v)
+        {
+        }
 
-        public function helper() {}
-        public static function amounts() { return ['ten' => [10], 'zero' => [0]]; }
-        public static function plainAmounts() { return [[10], [0]]; }
-        public static function noAmounts() { return array(); }
+        public function helper()
+        {
+        }
+
+        public static function amounts()
+        {
+            return ['ten' => [10], 'zero' => [0]];
+        }
+
+        public static function plainAmounts()
+        {
+            return [[10], [0]];
+        }
+
+        public static function noAmounts()
+        {
+            return array();
+        }
     }
 }
 ```
@@ -109,14 +162,21 @@ namespace {
 Reported:
 
 <ul>
-<li>line 22: The @covers target &#39;Book::rollback&#39; cannot be resolved.</li>
-<li>line 25: The @covers target &#39;\Shop\Billing\Journal&#39; cannot be resolved.</li>
-<li>line 39: Remove &#39;@test&#39;: the method name already marks it as a test.</li>
-<li>line 49: The @depends target is missing or is not a test.</li>
-<li>line 52: The @depends target is missing or is not a test.</li>
-<li>line 58: Give the provider&#39;s datasets string keys.</li>
-<li>line 64: The @dataProvider target cannot be resolved to a method.</li>
+<li>line 31: The @covers target &#39;Book::rollback&#39; cannot be resolved.</li>
+<li>line 36: The @covers target &#39;\Shop\Billing\Journal&#39; cannot be resolved.</li>
+<li>line 60: Remove &#39;@test&#39;: the method name already marks it as a test.</li>
+<li>line 76: The @depends target is missing or is not a test.</li>
+<li>line 81: The @depends target is missing or is not a test.</li>
+<li>line 91: Give the provider&#39;s datasets string keys.</li>
+<li>line 101: The @dataProvider target cannot be resolved to a method.</li>
 </ul>
+
+## PHP versions
+
+- No rule-level gating; PHPUnit version handled by `PHP_UNIT_VERSION`.
+- D21/D22 fix output depends on the language level: ≥ 5.5 uses `::class`,
+  below uses a quoted FQN with doubled backslashes. Upstream fixtures run at
+  the IDE test default (between 5.6 and 7.0) → `::class` form.
 
 ## Options
 

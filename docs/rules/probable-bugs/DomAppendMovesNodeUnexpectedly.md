@@ -14,15 +14,21 @@ Clone the node when preserving its existing parent. This inspection is disabled 
 
 ## Example
 
-```php{2}
+```php{8}
 <?php
-$d=new DOMDocument(); $a=$d->createElement('a'); $b=$d->createElement('b'); $n=$d->createElement('n'); $a->appendChild($n); $b->appendChild($n);
+
+$d = new DOMDocument();
+$a = $d->createElement('a');
+$b = $d->createElement('b');
+$n = $d->createElement('n');
+$a->appendChild($n);
+$b->appendChild($n);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Clone the node when preserving its existing parent.</li>
+<li>line 8: Clone the node when preserving its existing parent.</li>
 </ul>
 
 ## Detection

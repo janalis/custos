@@ -19,21 +19,24 @@ unless every Composer dependency is installed.
 
 ## Example
 
-```php{6,7}
+```php{7,8}
 <?php
+
 namespace App;
 
 use App\Model\User;
 
 $user = new Model\Usr();
-class Admin extends BaseUser {}
+class Admin extends BaseUser
+{
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 6: Fix the name or install the package declaring App\Model\Usr.</li>
-<li>line 7: Fix the name or install the package declaring App\BaseUser.</li>
+<li>line 7: Fix the name or install the package declaring App\Model\Usr.</li>
+<li>line 8: Fix the name or install the package declaring App\BaseUser.</li>
 </ul>
 
 ## Detection

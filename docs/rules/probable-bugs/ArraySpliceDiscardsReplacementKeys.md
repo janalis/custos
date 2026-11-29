@@ -14,15 +14,18 @@ Array splicing discards the keys supplied by its replacement array. Insert map e
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$a=[]; array_splice($a,0,0,["name"=>"Ada"]); echo $a["name"];
+
+$a = [];
+array_splice($a, 0, 0, ["name" => "Ada"]);
+echo $a["name"];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve replacement keys before reading the inserted key.</li>
+<li>line 4: Preserve replacement keys before reading the inserted key.</li>
 </ul>
 
 ## Detection

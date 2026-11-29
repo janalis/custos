@@ -16,15 +16,18 @@ Encode the body using the declared content coding.
 
 Finding:
 
-```php{2}
+```php{4}
 <?php
-header("Content-Encoding: gzip"); echo gzcompress("payload"); exit;
+
+header("Content-Encoding: gzip");
+echo gzcompress("payload");
+exit;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Encode the body using the declared content coding.</li>
+<li>line 4: Encode the body using the declared content coding.</li>
 </ul>
 
 ## Detection

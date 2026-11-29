@@ -16,14 +16,20 @@ Detect a DateInterval produced by diff whose format consists solely of %d when t
 
 ::: code-group
 
-```php{2} [Before]
+```php{5} [Before]
 <?php
-$start=new DateTimeImmutable(); $end=new DateTimeImmutable(); $days=$start->diff($end)->format('%d');
+
+$start = new DateTimeImmutable();
+$end = new DateTimeImmutable();
+$days = $start->diff($end)->format('%d');
 ```
 
 ```php [After fix]
 <?php
-$start=new DateTimeImmutable(); $end=new DateTimeImmutable(); $days=$start->diff($end)->format('%a');
+
+$start = new DateTimeImmutable();
+$end = new DateTimeImmutable();
+$days = $start->diff($end)->format('%a');
 ```
 
 :::
@@ -31,7 +37,7 @@ $start=new DateTimeImmutable(); $end=new DateTimeImmutable(); $days=$start->diff
 Reported:
 
 <ul>
-<li>line 2: Use total days instead of the day component.</li>
+<li>line 5: Use total days instead of the day component.</li>
 </ul>
 
 ## Detection

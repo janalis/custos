@@ -14,15 +14,18 @@ A false unserialize result can represent the valid serialized boolean false. Do 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-if(unserialize($bytes,["allowed_classes"=>false])===false){throw new RuntimeException();}
+
+if (unserialize($bytes, ["allowed_classes" => false]) === false) {
+    throw new RuntimeException();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Distinguish valid serialized false from decoding failure.</li>
+<li>line 3: Distinguish valid serialized false from decoding failure.</li>
 </ul>
 
 ## Detection

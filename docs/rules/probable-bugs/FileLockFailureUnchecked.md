@@ -14,15 +14,25 @@ Detect a write following flock requiring an exclusive lock where acquisition suc
 
 ## Example
 
-```php{2}
+```php{10}
 <?php
-function bad($path) { $h = fopen($path, 'cb'); if ($h === false) { return; } flock($h, LOCK_EX); fwrite($h, 'next'); fclose($h); }
+
+function bad($path)
+{
+    $h = fopen($path, 'cb');
+    if ($h === false) {
+        return;
+    }
+    flock($h, LOCK_EX);
+    fwrite($h, 'next');
+    fclose($h);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Acquire the lock successfully before writing.</li>
+<li>line 10: Acquire the lock successfully before writing.</li>
 </ul>
 
 ## Detection

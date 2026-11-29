@@ -18,54 +18,101 @@ entry.
 
 ::: code-group
 
-```php{12,14,16} [Before]
+```php{19,23,27} [Before]
 <?php
+
 namespace Store {
     use Countable as Sized;
 
-    interface Readable {}
-    interface Seekable extends Readable {}
-    abstract class Stream implements Readable {}
-    abstract class FileStream implements Seekable, \Countable {}
-
-    class Socket extends Stream
-        implements
-            Readable {}
-
-    class Disk extends FileStream implements Readable, Sized {}
-
-    class Tape extends FileStream implements \JsonSerializable, Seekable {
-        public function jsonSerialize(): mixed { return null; }
-        public function count(): int { return 0; }
+    interface Readable
+    {
+    }
+    interface Seekable extends Readable
+    {
+    }
+    abstract class Stream implements Readable
+    {
+    }
+    abstract class FileStream implements Seekable, \Countable
+    {
     }
 
-    class Pipe extends Stream implements Seekable {}
-    class Loose implements Readable, Seekable {}
+    class Socket extends Stream implements Readable
+    {
+    }
+
+    class Disk extends FileStream implements Readable, Sized
+    {
+    }
+
+    class Tape extends FileStream implements \JsonSerializable, Seekable
+    {
+        public function jsonSerialize(): mixed
+        {
+            return null;
+        }
+
+        public function count(): int
+        {
+            return 0;
+        }
+    }
+
+    class Pipe extends Stream implements Seekable
+    {
+    }
+    class Loose implements Readable, Seekable
+    {
+    }
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Store {
     use Countable as Sized;
 
-    interface Readable {}
-    interface Seekable extends Readable {}
-    abstract class Stream implements Readable {}
-    abstract class FileStream implements Seekable, \Countable {}
-
-    class Socket extends Stream
-        {}
-
-    class Disk extends FileStream {}
-
-    class Tape extends FileStream implements \JsonSerializable {
-        public function jsonSerialize(): mixed { return null; }
-        public function count(): int { return 0; }
+    interface Readable
+    {
+    }
+    interface Seekable extends Readable
+    {
+    }
+    abstract class Stream implements Readable
+    {
+    }
+    abstract class FileStream implements Seekable, \Countable
+    {
     }
 
-    class Pipe extends Stream implements Seekable {}
-    class Loose implements Readable, Seekable {}
+    class Socket extends Stream
+    {
+    }
+
+    class Disk extends FileStream
+    {
+    }
+
+    class Tape extends FileStream implements \JsonSerializable
+    {
+        public function jsonSerialize(): mixed
+        {
+            return null;
+        }
+
+        public function count(): int
+        {
+            return 0;
+        }
+    }
+
+    class Pipe extends Stream implements Seekable
+    {
+    }
+    class Loose implements Readable, Seekable
+    {
+    }
 }
 ```
 
@@ -74,11 +121,16 @@ namespace Store {
 Reported:
 
 <ul>
-<li>line 12: &#39;\Store\Readable&#39; is already implemented by &#39;\Store\Stream&#39;; remove it here.</li>
-<li>line 14: &#39;\Store\Readable&#39; is already implemented by &#39;\Store\FileStream&#39;; remove it here.</li>
-<li>line 14: &#39;\Countable&#39; is already implemented by &#39;\Store\FileStream&#39;; remove it here.</li>
-<li>line 16: &#39;\Store\Seekable&#39; is already implemented by &#39;\Store\FileStream&#39;; remove it here.</li>
+<li>line 19: &#39;\Store\Readable&#39; is already implemented by &#39;\Store\Stream&#39;; remove it here.</li>
+<li>line 23: &#39;\Store\Readable&#39; is already implemented by &#39;\Store\FileStream&#39;; remove it here.</li>
+<li>line 23: &#39;\Countable&#39; is already implemented by &#39;\Store\FileStream&#39;; remove it here.</li>
+<li>line 27: &#39;\Store\Seekable&#39; is already implemented by &#39;\Store\FileStream&#39;; remove it here.</li>
 </ul>
+
+## PHP versions
+
+The rule runs at every version. The target version only decides which
+built-in interface links count.
 
 ## Configure
 

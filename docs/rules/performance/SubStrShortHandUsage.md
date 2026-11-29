@@ -19,9 +19,11 @@ constant, or entirely unnecessary.
 
 ::: code-group
 
-```php{3,4,5,6,10} [Before]
+```php{5,6,7,8,12} [Before]
 <?php
-function cut($name, $head, $k) {
+
+function cut($name, $head, $k)
+{
     $a = substr($name, 0, strlen($name) - 4);
     $b = mb_substr($name, 3, mb_strlen($name) - 5, 'UTF-8');
     $c = \substr($name, 7, strlen($name) - 2);
@@ -39,19 +41,25 @@ function cut($name, $head, $k) {
     $i = substr($name, 0x1, strlen($name) - 2);
     $j = substr($name, 0, mb_strlen($name, 'UTF-8') - 1);
     $m = mb_substr($name, 0, strlen($name) - 2);
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $m];
 }
 ```
 
 ```php [After fix]
 <?php
-function cut($name, $head, $k) {
+
+function cut($name, $head, $k)
+{
     $a = substr($name, 0, -4);
     $b = mb_substr($name, 3, -2, 'UTF-8');
     $c = \substr($name, 7);
     $d = mb_substr($name, $k);
     $e = mb_substr(
-        $name, strlen($head), null, 'UTF-8'
+        $name,
+        strlen($head),
+        null,
+        'UTF-8'
     );
 
     $f = substr($name, $k, strlen($name) - 1);
@@ -60,6 +68,7 @@ function cut($name, $head, $k) {
     $i = substr($name, 0x1, strlen($name) - 2);
     $j = substr($name, 0, mb_strlen($name, 'UTF-8') - 1);
     $m = mb_substr($name, 0, strlen($name) - 2);
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $m];
 }
 ```
@@ -69,12 +78,18 @@ function cut($name, $head, $k) {
 Reported:
 
 <ul>
-<li>line 3: Pass &#39;-4&#39; as the length instead.</li>
-<li>line 4: Pass &#39;-2&#39; as the length instead.</li>
-<li>line 5: The length &#39;strlen($name) - 2&#39; is unnecessary; remove it.</li>
-<li>line 6: The length &#39;mb_strlen($name) - $k&#39; is unnecessary; remove it.</li>
-<li>line 10: The length &#39;mb_strlen($name) - strlen($head)&#39; is unnecessary; remove it.</li>
+<li>line 5: Pass &#39;-4&#39; as the length instead.</li>
+<li>line 6: Pass &#39;-2&#39; as the length instead.</li>
+<li>line 7: The length &#39;strlen($name) - 2&#39; is unnecessary; remove it.</li>
+<li>line 8: The length &#39;mb_strlen($name) - $k&#39; is unnecessary; remove it.</li>
+<li>line 12: The length &#39;mb_strlen($name) - strlen($head)&#39; is unnecessary; remove it.</li>
 </ul>
+
+## PHP versions
+
+No gating (passing `null` as length to `mb_substr` is valid on every version
+that has it; for plain `substr` the 4-argument form does not exist, but the
+rule does not care). Upstream fixture runs at the test default level.
 
 ## Configure
 

@@ -14,16 +14,24 @@ Detect a conditional unauthorized branch emitting a Location header and falling 
 
 ## Example
 
-```php{3}
+```php{10}
 <?php
-/** @custos-protected */ function deleteRecord() {}
-function bad(bool $allowed) { if (!$allowed) { header('Location: /signin'); } deleteRecord(); }
+/** @custos-protected */ function deleteRecord()
+{
+}
+function bad(bool $allowed)
+{
+    if (!$allowed) {
+        header('Location: /signin');
+    }
+    deleteRecord();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 3: Terminate the unauthorized branch after redirecting.</li>
+<li>line 10: Terminate the unauthorized branch after redirecting.</li>
 </ul>
 
 ## Detection

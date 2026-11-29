@@ -20,6 +20,7 @@ import (
 	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project/baseline"
 	"github.com/janalis/custos/internal/project/config"
+	"github.com/janalis/custos/internal/semantic/complexity"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
 	"github.com/janalis/custos/internal/semantic/stubs"
@@ -466,6 +467,13 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 	s.Index.SetWorld(s.world())
 	s.Index.Freeze()
 	s.Engine = s.Engine.WithIndex(s.Index)
+	if s.Engine.NeedsComplexity() {
+		files := make([]*syntax.File, 0, len(semantic))
+		for _, name := range semantic {
+			files = append(files, syntax.ParseBest(name, s.Sources[name], opt))
+		}
+		s.Engine = s.Engine.WithComplexity(complexity.BuildScanSnapshot(files, s.Index, s.Config.PHP))
+	}
 
 	if s.Engine.NeedsFlow() {
 		var srcs [][]byte

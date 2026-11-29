@@ -14,15 +14,18 @@ Validate ZIP extraction against configured limits. This opt-in rule applies the 
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$z=new ZipArchive(); $z->open("bundle.zip"); $z->extractTo("output");
+
+$z = new ZipArchive();
+$z->open("bundle.zip");
+$z->extractTo("output");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Validate ZIP extraction against configured limits.</li>
+<li>line 5: Validate ZIP extraction against configured limits.</li>
 </ul>
 
 ## Detection

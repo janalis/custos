@@ -56,7 +56,9 @@ func Apply(src []byte, edits []diagnostic.TextEdit) ([]byte, int) {
 
 // Options control FixSource.
 type Options struct {
-	Parse syntax.Options
+	// AllowRisky enables fixes with explicitly documented behavioral assumptions.
+	AllowRisky bool
+	Parse      syntax.Options
 	// Filter selects which findings to fix (nil = all fixable findings).
 	Filter func(diagnostic.Finding) bool
 	// SinglePass applies the fixes of the first analysis only (IDE
@@ -95,7 +97,7 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 		var edits []diagnostic.TextEdit
 		var groups []fixGroup
 		for _, fd := range e.Analyze(f) {
-			if len(fd.Fixes) == 0 || (opt.Filter != nil && !opt.Filter(fd)) {
+			if len(fd.Fixes) == 0 || (!opt.AllowRisky && fd.Fixes[0].Risky) || (opt.Filter != nil && !opt.Filter(fd)) {
 				continue
 			}
 			key := keyOf(fd, res.Source)

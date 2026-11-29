@@ -14,15 +14,18 @@ Detect preg_match or preg_match_all tested with boolean negation or a falsy bran
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-if (!preg_match($pattern, $text)) { return false; }
+
+if (!preg_match($pattern, $text)) {
+    return false;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Distinguish regex failure from a successful non-match.</li>
+<li>line 3: Distinguish regex failure from a successful non-match.</li>
 </ul>
 
 ## Detection

@@ -16,15 +16,16 @@ Send one allowed origin in the CORS header.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
+
 header("Access-Control-Allow-Origin: https://one.test, https://two.test");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Send one allowed origin in the CORS header.</li>
+<li>line 3: Send one allowed origin in the CORS header.</li>
 </ul>
 
 ## Detection

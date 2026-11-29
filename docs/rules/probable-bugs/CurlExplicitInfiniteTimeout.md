@@ -14,17 +14,22 @@ An explicitly unlimited cURL timeout can keep workers occupied indefinitely. Set
 
 ## Example
 
-```php{2,3}
+```php{5,8}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_TIMEOUT,0);curl_exec($h);
-$g=curl_init();curl_setopt($g,CURLOPT_TIMEOUT_MS,0);curl_exec($g);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_TIMEOUT, 0);
+curl_exec($h);
+$g = curl_init();
+curl_setopt($g, CURLOPT_TIMEOUT_MS, 0);
+curl_exec($g);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Set a finite transfer timeout.</li>
-<li>line 3: Set a finite transfer timeout.</li>
+<li>line 5: Set a finite transfer timeout.</li>
+<li>line 8: Set a finite transfer timeout.</li>
 </ul>
 
 ## Detection

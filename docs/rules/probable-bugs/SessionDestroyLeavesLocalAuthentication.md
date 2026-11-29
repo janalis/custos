@@ -14,15 +14,19 @@ Destroying stored session data does not clear the current session array. Clear l
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-session_destroy(); if($_SESSION["admin"]){echo "admin";}
+
+session_destroy();
+if ($_SESSION["admin"]) {
+    echo "admin";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Clear local session data after destroying the session.</li>
+<li>line 4: Clear local session data after destroying the session.</li>
 </ul>
 
 ## Detection

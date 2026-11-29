@@ -1,0 +1,1 @@
+<?php function rangeXors(array $values,array $queries){$result=[];<warning descr="Index range bitwise XOR: repeated slice scans can become O(n + q) time with O(n) auxiliary space.">foreach($queries as $query){$count=0;foreach(array_slice($values,$query[0],$query[1]) as $value){$count^=$value;}$result[]=$count;}</warning>return $result;}

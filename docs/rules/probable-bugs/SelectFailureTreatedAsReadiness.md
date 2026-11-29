@@ -14,15 +14,19 @@ Handle selection failure before processing ready streams.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$r=stream_select($read,$write,$except,1); if ($r!==0) { echo "ready"; }
+
+$r = stream_select($read, $write, $except, 1);
+if ($r !== 0) {
+    echo "ready";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle selection failure before processing ready streams.</li>
+<li>line 4: Handle selection failure before processing ready streams.</li>
 </ul>
 
 ## Detection

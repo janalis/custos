@@ -1,0 +1,1 @@
+<?php function suffix_set(array $strings,array $suffixes){$out=[];foreach($strings as $string){$found=false;foreach($suffixes as $suffix){if(str_starts_with($string,$suffix)){$found=true;break;}}$out[]=$found;}return $out;}

@@ -16,15 +16,18 @@ Iterate a clone to preserve the heap. This opt-in inspection applies the policy 
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{5}
 <?php
-$h = new SplMinHeap(); $h->insert(4); foreach ($h as $item) {}
+
+$h = new SplMinHeap();
+$h->insert(4);
+foreach ($h as $item) {}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Iterate a clone to preserve the heap.</li>
+<li>line 5: Iterate a clone to preserve the heap.</li>
 </ul>
 
 ## Detection

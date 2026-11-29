@@ -133,6 +133,10 @@ Reported:
 <li>line 42: Prefer a type-specific check over empty().</li>
 </ul>
 
+## PHP versions
+
+No gating.
+
 ## Options
 
 | Option | Type | Default | Effect |

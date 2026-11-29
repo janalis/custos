@@ -14,15 +14,16 @@ Hexadecimal decoding requires complete pairs of digits. Supply an even number of
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 hex2bin("abc");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Provide an even number of hexadecimal digits.</li>
+<li>line 3: Provide an even number of hexadecimal digits.</li>
 </ul>
 
 ## Detection

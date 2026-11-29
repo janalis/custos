@@ -14,15 +14,16 @@ Default array_unique comparison needs string representations. Use an explicit id
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-array_unique([new stdClass(),new stdClass()]);
+
+array_unique([new stdClass(), new stdClass()]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Choose an explicit comparison for object deduplication.</li>
+<li>line 3: Choose an explicit comparison for object deduplication.</li>
 </ul>
 
 ## Detection

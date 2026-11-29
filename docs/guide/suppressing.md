@@ -9,7 +9,9 @@ Put a comment right before the statement or declaration:
 $total = compute();
 
 /** @noinspection OneTimeUseVariablesInspection */
-function legacy() { /* … */ }
+function legacy()
+{ /* … */
+}
 ```
 
 - `@custos-ignore` and `@noinspection` work the same way and accept a rule ID

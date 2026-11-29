@@ -17,8 +17,9 @@ false/empty, which is a silent logic bug.
 
 ## Example
 
-```php{28,29}
+```php{40,41}
 <?php
+
 class Profile
 {
     public $nick;
@@ -27,13 +28,23 @@ class Profile
 
 class Lazy
 {
-    public function __get($k) { return 1; }
-    public function __isset($k) { return true; }
+    public function __get($k)
+    {
+        return 1;
+    }
+
+    public function __isset($k)
+    {
+        return true;
+    }
 }
 
 class Bag
 {
-    public function __get($k) { return null; }
+    public function __get($k)
+    {
+        return null;
+    }
 
     public function probe(): array
     {
@@ -42,6 +53,7 @@ class Bag
         $b = new Bag();
         $o = new \STDCLASS();
         $k = 'x';
+
         return [
             isset($p->nick),
             isset($l->anything),
@@ -59,9 +71,13 @@ class Bag
 Reported:
 
 <ul>
-<li>line 28: \Bag has no __isset(); this isset/empty check is always false.</li>
-<li>line 29: \Bag has no __isset(); this isset/empty check is always false.</li>
+<li>line 40: \Bag has no __isset(); this isset/empty check is always false.</li>
+<li>line 41: \Bag has no __isset(); this isset/empty check is always false.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

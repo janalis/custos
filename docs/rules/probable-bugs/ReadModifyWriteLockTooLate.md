@@ -14,15 +14,20 @@ Detect file_get_contents of a path feeding a transformed value into file_put_con
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad($path) { $n = (int) file_get_contents($path); file_put_contents($path, $n + 1, LOCK_EX); }
+
+function bad($path)
+{
+    $n = (int) file_get_contents($path);
+    file_put_contents($path, $n + 1, LOCK_EX);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Hold the lock across the complete read-modify-write operation.</li>
+<li>line 6: Hold the lock across the complete read-modify-write operation.</li>
 </ul>
 
 ## Detection

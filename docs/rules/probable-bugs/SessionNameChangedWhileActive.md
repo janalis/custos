@@ -14,15 +14,17 @@ A session name must be configured before the session becomes active. Set the nam
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-session_start(); session_name("CUSTOM");
+
+session_start();
+session_name("CUSTOM");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Set the session name before starting the session.</li>
+<li>line 4: Set the session name before starting the session.</li>
 </ul>
 
 ## Detection

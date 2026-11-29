@@ -14,15 +14,18 @@ Finish the compressed stream before publishing it. This opt-in rule applies the 
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$c=deflate_init(ZLIB_ENCODING_GZIP); $out=deflate_add($c,"sample",ZLIB_SYNC_FLUSH); file_put_contents("result.gz",$out);
+
+$c = deflate_init(ZLIB_ENCODING_GZIP);
+$out = deflate_add($c, "sample", ZLIB_SYNC_FLUSH);
+file_put_contents("result.gz", $out);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Finish the compressed stream before publishing it.</li>
+<li>line 5: Finish the compressed stream before publishing it.</li>
 </ul>
 
 ## Detection

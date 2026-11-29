@@ -16,14 +16,16 @@ Detect array_map with a locally defined callback whose reachable normal exits al
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-array_map(function($v){trim($v);}, $names);
+
+array_map(function ($v) { trim($v); }, $names);
 ```
 
 ```php [After fix]
 <?php
-array_map(function($v){return trim($v);}, $names);
+
+array_map(function ($v) { return trim($v); }, $names);
 ```
 
 :::
@@ -31,7 +33,7 @@ array_map(function($v){return trim($v);}, $names);
 Reported:
 
 <ul>
-<li>line 2: Return the mapped value from this callback.</li>
+<li>line 3: Return the mapped value from this callback.</li>
 </ul>
 
 ## Detection

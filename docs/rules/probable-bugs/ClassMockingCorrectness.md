@@ -18,36 +18,72 @@ collaborator type hints) that will fail at runtime.
 
 ## Example
 
-```php{35,36,38,39,41,43,46,47,49,50,57,62}
+```php{71,72,74,75,77,79,82,83,85,86,93,98}
 <?php
 
 namespace PhpSpec {
-    class ObjectBehavior {}
+    class ObjectBehavior
+    {
+    }
 }
 
 namespace PHPUnit\Framework {
     class TestCase
     {
-        public function getMockBuilder($c)          {}
-        public function getMockForTrait($c)         {}
-        public function getMockForAbstractClass($c) {}
-        public function getMockClass($c)            {}
-        public function createMock($c)              {}
+        public function getMockBuilder($c)
+        {
+        }
+
+        public function getMockForTrait($c)
+        {
+        }
+
+        public function getMockForAbstractClass($c)
+        {
+        }
+
+        public function getMockClass($c)
+        {
+        }
+
+        public function createMock($c)
+        {
+        }
     }
 }
 
 namespace {
     class PHPUnit_Framework_MockObject_Generator
     {
-        public function getMock($c) {}
+        public function getMock($c)
+        {
+        }
     }
 
-    final class Sealed {}
-    abstract class Blueprint {}
-    trait Mixin {}
-    interface Contract {}
-    class Gateway { public function __construct($dsn, $retries = 3) {} }
-    class Relaxed { public function __construct($dsn = '') {} }
+    final class Sealed
+    {
+    }
+    abstract class Blueprint
+    {
+    }
+    trait Mixin
+    {
+    }
+    interface Contract
+    {
+    }
+    class Gateway
+    {
+        public function __construct($dsn, $retries = 3)
+        {
+        }
+    }
+    class Relaxed
+    {
+        public function __construct($dsn = '')
+        {
+        }
+    }
 
     class OrderTest extends \PHPUnit\Framework\TestCase
     {
@@ -80,7 +116,9 @@ namespace {
 
     class GatewaySpec extends \PhpSpec\ObjectBehavior
     {
-        function it_charges(Sealed $card, Relaxed $log) {}
+        function it_charges(Sealed $card, Relaxed $log)
+        {
+        }
     }
 }
 ```
@@ -88,19 +126,23 @@ namespace {
 Reported:
 
 <ul>
-<li>line 35: Final classes cannot be mocked.</li>
-<li>line 36: Traits cannot be mocked this way.</li>
-<li>line 38: Final classes cannot be mocked.</li>
-<li>line 39: Final classes cannot be mocked.</li>
-<li>line 41: Abstract class: build the double with getMockForAbstractClass().</li>
-<li>line 43: Trait: build the double with getMockForTrait().</li>
-<li>line 46: This factory expects a trait.</li>
-<li>line 47: This factory expects an abstract class.</li>
-<li>line 49: Final classes cannot be mocked.</li>
-<li>line 50: Mocked constructor needs arguments; pass them or disable the constructor.</li>
-<li>line 57: Final classes cannot be mocked.</li>
-<li>line 62: Final classes cannot be mocked.</li>
+<li>line 71: Final classes cannot be mocked.</li>
+<li>line 72: Traits cannot be mocked this way.</li>
+<li>line 74: Final classes cannot be mocked.</li>
+<li>line 75: Final classes cannot be mocked.</li>
+<li>line 77: Abstract class: build the double with getMockForAbstractClass().</li>
+<li>line 79: Trait: build the double with getMockForTrait().</li>
+<li>line 82: This factory expects a trait.</li>
+<li>line 83: This factory expects an abstract class.</li>
+<li>line 85: Final classes cannot be mocked.</li>
+<li>line 86: Mocked constructor needs arguments; pass them or disable the constructor.</li>
+<li>line 93: Final classes cannot be mocked.</li>
+<li>line 98: Final classes cannot be mocked.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

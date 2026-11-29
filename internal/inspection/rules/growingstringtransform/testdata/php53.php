@@ -1,0 +1,1 @@
+<?php function reversedPrefixes(array $items){$text='';foreach($items as$item){if(is_string($item)&&$item!==''){$text.=$item;echo <warning descr="Avoid repeatedly transforming a growing string; defer full-string work when possible.">strrev($text)</warning>;}}}

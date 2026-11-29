@@ -21,8 +21,9 @@ Two wasteful `in_array()` shapes:
 
 ::: code-group
 
-```php{5,6,7,8,9,10,11,12,13,14,15,16,17,18} [Before]
+```php{6,7,8,9,10,11,12,13,14,15,16,17,18,19} [Before]
 <?php
+
 function checks($role, $list, $map, $a, $b)
 {
     $r = [];
@@ -34,18 +35,20 @@ function checks($role, $list, $map, $a, $b)
     $r[] = false !== in_array($role, ['admin']);
     $r[] = true != in_array($role, ['admin']);
     $r[] = $b || in_array($role, ['admin']);
-    $r[] = in_array($a . $b, ['ab']);
+    $r[] = in_array($a.$b, ['ab']);
     $r[] = in_array($a ? $b : 0, [3], true);
     $r[] = in_array($a ?? 0, [7]) !== true;
-    $r[] = in_array($a, [1]) . 'x';
+    $r[] = in_array($a, [1]).'x';
     $r[] = !in_array($role, array_keys($map), true);
     $r[] = \in_array('id', array_keys($map));
+
     return $r;
 }
 ```
 
 ```php [After fix]
 <?php
+
 function checks($role, $list, $map, $a, $b)
 {
     $r = [];
@@ -57,12 +60,13 @@ function checks($role, $list, $map, $a, $b)
     $r[] = $role == 'admin';
     $r[] = $role != 'admin';
     $r[] = $b || $role == 'admin';
-    $r[] = ($a . $b) == 'ab';
+    $r[] = ($a.$b) == 'ab';
     $r[] = ($a ? $b : 0) === 3;
     $r[] = ($a ?? 0) != 7;
-    $r[] = ($a == 1) . 'x';
+    $r[] = ($a == 1).'x';
     $r[] = !in_array($role, array_keys($map), true);
     $r[] = array_key_exists('id', $map);
+
     return $r;
 }
 ```
@@ -72,21 +76,25 @@ function checks($role, $list, $map, $a, $b)
 Reported:
 
 <ul>
-<li>line 5: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
-<li>line 6: Compare directly: &#39;$role === &#39;admin&#39;&#39;.</li>
-<li>line 7: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
-<li>line 8: Compare directly: &#39;$role != &#39;admin&#39;&#39;.</li>
-<li>line 9: Compare directly: &#39;$role !== &#39;admin&#39;&#39;.</li>
-<li>line 10: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
-<li>line 11: Compare directly: &#39;$role != &#39;admin&#39;&#39;.</li>
-<li>line 12: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
-<li>line 13: Compare directly: &#39;($a . $b) == &#39;ab&#39;&#39;.</li>
-<li>line 14: Compare directly: &#39;($a ? $b : 0) === 3&#39;.</li>
-<li>line 15: Compare directly: &#39;($a ?? 0) != 7&#39;.</li>
-<li>line 16: Compare directly: &#39;$a == 1&#39;.</li>
-<li>line 17: Look the key up directly with &#39;array_key_exists($role, $map)&#39;.</li>
-<li>line 18: Look the key up directly with &#39;array_key_exists(&#39;id&#39;, $map)&#39;.</li>
+<li>line 6: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
+<li>line 7: Compare directly: &#39;$role === &#39;admin&#39;&#39;.</li>
+<li>line 8: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
+<li>line 9: Compare directly: &#39;$role != &#39;admin&#39;&#39;.</li>
+<li>line 10: Compare directly: &#39;$role !== &#39;admin&#39;&#39;.</li>
+<li>line 11: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
+<li>line 12: Compare directly: &#39;$role != &#39;admin&#39;&#39;.</li>
+<li>line 13: Compare directly: &#39;$role == &#39;admin&#39;&#39;.</li>
+<li>line 14: Compare directly: &#39;($a . $b) == &#39;ab&#39;&#39;.</li>
+<li>line 15: Compare directly: &#39;($a ? $b : 0) === 3&#39;.</li>
+<li>line 16: Compare directly: &#39;($a ?? 0) != 7&#39;.</li>
+<li>line 17: Compare directly: &#39;$a == 1&#39;.</li>
+<li>line 18: Look the key up directly with &#39;array_key_exists($role, $map)&#39;.</li>
+<li>line 19: Look the key up directly with &#39;array_key_exists(&#39;id&#39;, $map)&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating. The EA test runs at the PhpStorm default level (between 5.6 and 7.0).
 
 ## Options
 

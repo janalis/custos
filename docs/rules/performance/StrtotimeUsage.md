@@ -18,40 +18,46 @@ base timestamp, which is already the default.
 
 ::: code-group
 
-```php{5,6,7,8} [Before]
+```php{7,8,9,10} [Before]
 <?php
+
 namespace Billing;
 
-function due($spec) {
-    $now   = strtotime("Now");
+function due($spec)
+{
+    $now = strtotime("Now");
     $other = \strtotime('NOW');
-    $next  = strtotime($spec, \time());
-    $last  = strtotime('last monday', time());
+    $next = strtotime($spec, \time());
+    $last = strtotime('last monday', time());
 
     $a = strtotime('now ');
     $b = strtotime($spec, $now);
     $c = strtotime($spec, microtime(true));
     $d = strtotime('now', time());
     $e = strtotime();
+
     return [$now, $other, $next, $last, $a, $b, $c, $d, $e];
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Billing;
 
-function due($spec) {
-    $now   = time();
+function due($spec)
+{
+    $now = time();
     $other = \time();
-    $next  = strtotime($spec);
-    $last  = strtotime('last monday');
+    $next = strtotime($spec);
+    $last = strtotime('last monday');
 
     $a = strtotime('now ');
     $b = strtotime($spec, $now);
     $c = strtotime($spec, microtime(true));
     $d = strtotime('now');
     $e = strtotime();
+
     return [$now, $other, $next, $last, $a, $b, $c, $d, $e];
 }
 ```
@@ -61,11 +67,15 @@ function due($spec) {
 Reported:
 
 <ul>
-<li>line 5: Call time() instead of parsing &#39;now&#39;.</li>
-<li>line 6: Call time() instead of parsing &#39;now&#39;.</li>
-<li>line 7: The base timestamp already defaults to the current time; drop the time() argument.</li>
-<li>line 8: The base timestamp already defaults to the current time; drop the time() argument.</li>
+<li>line 7: Call time() instead of parsing &#39;now&#39;.</li>
+<li>line 8: Call time() instead of parsing &#39;now&#39;.</li>
+<li>line 9: The base timestamp already defaults to the current time; drop the time() argument.</li>
+<li>line 10: The base timestamp already defaults to the current time; drop the time() argument.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixture runs at the test default level.
 
 ## Configure
 

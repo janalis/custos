@@ -16,14 +16,18 @@ Detect a second header call with a Set-Cookie literal and default/true replace f
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-header('Set-Cookie: a=1'); header('Set-Cookie: b=2');
+
+header('Set-Cookie: a=1');
+header('Set-Cookie: b=2');
 ```
 
 ```php [After fix]
 <?php
-header('Set-Cookie: a=1'); header('Set-Cookie: b=2', false);
+
+header('Set-Cookie: a=1');
+header('Set-Cookie: b=2', false);
 ```
 
 :::
@@ -31,7 +35,7 @@ header('Set-Cookie: a=1'); header('Set-Cookie: b=2', false);
 Reported:
 
 <ul>
-<li>line 2: Append distinct cookie headers instead of replacing them.</li>
+<li>line 4: Append distinct cookie headers instead of replacing them.</li>
 </ul>
 
 ## Detection

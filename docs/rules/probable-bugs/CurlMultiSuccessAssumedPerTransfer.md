@@ -14,15 +14,23 @@ Successful multi-transfer execution does not establish that each request succeed
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-function bad(){$h=curl_multi_init();curl_multi_add_handle($h,curl_init());if(curl_multi_exec($h,$running)===CURLM_OK && !$running){return true;}}
+
+function bad()
+{
+    $h = curl_multi_init();
+    curl_multi_add_handle($h, curl_init());
+    if (curl_multi_exec($h, $running) === CURLM_OK && !$running) {
+        return true;
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Inspect each completed transfer result.</li>
+<li>line 7: Inspect each completed transfer result.</li>
 </ul>
 
 ## Detection

@@ -14,18 +14,19 @@ Detect request-derived text emitted into proven HTML text nodes, script or style
 
 ## Example
 
-```php{2,3,4,5,11,12}
+```php{3,4,5,6,12,13}
 <?php
-echo '<p>' . $_GET['label'] . '</p>';
+
+echo '<p>'.$_GET['label'].'</p>';
 echo "<li>{$_POST['title']}</li>";
 echo '<td>', $_GET['cell'], '</td>';
-print '<p>' . $_COOKIE['theme'];
+print '<p>'.$_COOKIE['theme'];
 
 function row()
 {
     $name = $_GET['name'];
     $page = (int) $_GET['page'];
-    echo '<i>' . htmlspecialchars($name) . '</i><b>' . $name . '</b>';
+    echo '<i>'.htmlspecialchars($name).'</i><b>'.$name.'</b>';
     echo "<a href=\"?page=$page\">$name</a>";
 }
 ```
@@ -33,12 +34,12 @@ function row()
 Reported:
 
 <ul>
-<li>line 2: Escape untrusted text for its HTML output context.</li>
 <li>line 3: Escape untrusted text for its HTML output context.</li>
 <li>line 4: Escape untrusted text for its HTML output context.</li>
 <li>line 5: Escape untrusted text for its HTML output context.</li>
-<li>line 11: Escape untrusted text for its HTML output context.</li>
+<li>line 6: Escape untrusted text for its HTML output context.</li>
 <li>line 12: Escape untrusted text for its HTML output context.</li>
+<li>line 13: Escape untrusted text for its HTML output context.</li>
 </ul>
 
 ## Detection

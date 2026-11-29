@@ -14,15 +14,17 @@ Waiting for a child process while its owned pipes remain open can deadlock. Clos
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$p=proc_open("worker",[1=>["pipe","w"]],$pipes);proc_close($p);
+
+$p = proc_open("worker", [1 => ["pipe", "w"]], $pipes);
+proc_close($p);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Close owned process pipes before waiting for process exit.</li>
+<li>line 4: Close owned process pipes before waiting for process exit.</li>
 </ul>
 
 ## Detection

@@ -14,18 +14,28 @@ Detect array_map with N supplied input arrays and a resolved callback requiring 
 
 ## Example
 
-```php{2,5}
+```php{3,9}
 <?php
-array_map(fn($value, $key) => $key . $value, $items);
 
-function join_pair($left, $right) { return $left . $right; }
+array_map(fn ($value, $key) => $key.$value, $items);
+
+function join_pair($left, $right)
+{
+    return $left.$right;
+}
 array_map('join_pair', $items);
 
 // Not reported: which declaration runs depends on the branch taken.
 if (PHP_VERSION_ID < 80000) {
-    function label($item, $prefix) { return $prefix . $item; }
+    function label($item, $prefix)
+    {
+        return $prefix.$item;
+    }
 } else {
-    function label($item) { return (string) $item; }
+    function label($item)
+    {
+        return (string) $item;
+    }
 }
 array_map('label', $items);
 ```
@@ -33,8 +43,8 @@ array_map('label', $items);
 Reported:
 
 <ul>
-<li>line 2: Match the callback parameters to the supplied arrays.</li>
-<li>line 5: Match the callback parameters to the supplied arrays.</li>
+<li>line 3: Match the callback parameters to the supplied arrays.</li>
+<li>line 9: Match the callback parameters to the supplied arrays.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,16 @@ Literal credentials embedded in connection setup are difficult to rotate and pro
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-new PDO($dsn,"service","permanent-password");
+
+new PDO($dsn, "service", "permanent-password");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Load credentials from external configuration.</li>
+<li>line 3: Load credentials from external configuration.</li>
 </ul>
 
 ## Detection

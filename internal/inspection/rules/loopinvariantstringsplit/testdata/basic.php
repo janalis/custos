@@ -1,0 +1,1 @@
+<?php function parsedRows(array $items){$text='a,b';foreach($items as$item){$parts=<warning descr="Avoid repeatedly splitting unchanged input; reuse the split result when valid.">explode(',',$text)</warning>;echo count($parts);}}

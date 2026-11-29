@@ -14,15 +14,16 @@ Use ordinary decimal notation for BCMath operands.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $x = bcadd('2e4', '3', 0);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use ordinary decimal notation for BCMath operands.</li>
+<li>line 3: Use ordinary decimal notation for BCMath operands.</li>
 </ul>
 
 ## Detection

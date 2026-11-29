@@ -16,13 +16,14 @@ it once into a local variable.
 
 ## Example
 
-```php{3,4,5,6,7,18}
+```php{4,5,6,7,8,19}
 <?php
+
 foreach ($users as $user) {
     $byEmail[$user->email()] = $user->email();
     $byName[strtolower($user)] = strtolower($user);
-    $byName[(strtolower($user))] .= strtolower( $user );
-    $tagged['u:' . md5($user)] = $cache[md5($user)];
+    $byName[(strtolower($user))] .= strtolower($user);
+    $tagged['u:'.md5($user)] = $cache[md5($user)];
     $groups[Role::of($user)][] = Role::of($user);
 
     $byName[strtolower($user)] = true;
@@ -50,13 +51,17 @@ foreach ($streams as $h) {
 Reported:
 
 <ul>
-<li>line 3: This call is repeated in the key; store its result in a local variable.</li>
 <li>line 4: This call is repeated in the key; store its result in a local variable.</li>
 <li>line 5: This call is repeated in the key; store its result in a local variable.</li>
 <li>line 6: This call is repeated in the key; store its result in a local variable.</li>
 <li>line 7: This call is repeated in the key; store its result in a local variable.</li>
-<li>line 18: This call is repeated in the key; store its result in a local variable.</li>
+<li>line 8: This call is repeated in the key; store its result in a local variable.</li>
+<li>line 19: This call is repeated in the key; store its result in a local variable.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

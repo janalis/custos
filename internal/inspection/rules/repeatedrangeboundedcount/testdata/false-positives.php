@@ -1,0 +1,1 @@
+<?php function altered(array $values,array $queries){$out=[];foreach($queries as $query){$count=0;foreach(array_slice($values,$query[0],$query[1])as$value){if($value>=$query[2]&&$value<$query[3]){$count++;}}$out[]=$count;}return $out;}

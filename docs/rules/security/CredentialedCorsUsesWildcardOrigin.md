@@ -14,15 +14,17 @@ Browsers reject a wildcard CORS origin for credentialed requests. Return an expl
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-header("Access-Control-Allow-Origin: *"); header("Access-Control-Allow-Credentials: true");
+
+header("Access-Control-Allow-Origin: *");
+header("Access-Control-Allow-Credentials: true");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an explicit origin for credentialed CORS.</li>
+<li>line 4: Use an explicit origin for credentialed CORS.</li>
 </ul>
 
 ## Detection

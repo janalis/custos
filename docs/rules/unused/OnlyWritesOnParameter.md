@@ -20,8 +20,9 @@ inline assignment whose target is never read afterwards, is unused.
 
 `IGNORE_INCLUDES = false`:
 
-```php{6,7,9,15,16,17,24,28,37,39,64,69}
+```php{7,8,10,16,17,18,25,29,39,41,66,71}
 <?php
+
 class Report
 {
     public function collect(array $rows, array &$sink, $tally, Closure $done, Iterator $it)
@@ -50,7 +51,8 @@ class Report
         $map = [];
         $map[$key = 'k'] = 1;
         $map[$slot = 'z'] = 2;
-        return $slot . count($map);
+
+        return $slot.count($map);
     }
 
     public function locals($flag)
@@ -87,7 +89,7 @@ function makeHandlers(ArrayObject $registry, array $plain, string $template)
         $plain[$name] = true;
     };
     $render = function () use ($template, $registry) {
-        require __DIR__ . '/view.php';    // the view may read $template and $registry
+        require __DIR__.'/view.php';    // the view may read $template and $registry
     };
     $noop = function () use ($template) {
         $inner = function () { include 'x.php'; };   // nested closure: its include does not count
@@ -105,19 +107,24 @@ function silenced(array $out)
 Reported:
 
 <ul>
-<li>line 6: Variable is never used.</li>
-<li>line 7: Value is only written here and never read; the write is lost.</li>
-<li>line 9: Value is only written here and never read; the write is lost.</li>
-<li>line 15: Value is only written here and never read; the write is lost.</li>
+<li>line 7: Variable is never used.</li>
+<li>line 8: Value is only written here and never read; the write is lost.</li>
+<li>line 10: Value is only written here and never read; the write is lost.</li>
 <li>line 16: Value is only written here and never read; the write is lost.</li>
 <li>line 17: Value is only written here and never read; the write is lost.</li>
-<li>line 24: Variable is never used.</li>
-<li>line 28: Variable is never used.</li>
-<li>line 37: Value is only written here and never read; the write is lost.</li>
+<li>line 18: Value is only written here and never read; the write is lost.</li>
+<li>line 25: Variable is never used.</li>
+<li>line 29: Variable is never used.</li>
 <li>line 39: Value is only written here and never read; the write is lost.</li>
-<li>line 64: Value is only written here and never read; the write is lost.</li>
-<li>line 69: Variable is never used.</li>
+<li>line 41: Value is only written here and never read; the write is lost.</li>
+<li>line 66: Value is only written here and never read; the write is lost.</li>
+<li>line 71: Variable is never used.</li>
 </ul>
+
+## PHP versions
+
+- PHP 7.0+: `func_get_args()` / `func_get_arg()` return the current values
+  of the parameters and therefore read them.
 
 ## Options
 

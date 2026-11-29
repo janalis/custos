@@ -14,15 +14,21 @@ Restore stream watch arrays before each selection. This opt-in rule applies the 
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-$read=[$a,$b]; $write=null; $except=null; while ($running) { stream_select($read,$write,$except,1); }
+
+$read = [$a, $b];
+$write = null;
+$except = null;
+while ($running) {
+    stream_select($read, $write, $except, 1);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Restore stream watch arrays before each selection.</li>
+<li>line 7: Restore stream watch arrays before each selection.</li>
 </ul>
 
 ## Detection

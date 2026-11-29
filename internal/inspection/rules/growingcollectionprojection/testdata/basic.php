@@ -1,0 +1,1 @@
+<?php function growingWork(array $items){$s='';$a=[];foreach($items as$v){$s.='x';$a[]=$v;strpos($s,'needle');<warning descr="Avoid rebuilding growing collection projections for a count or one element.">count(array_keys($a))</warning>;}}

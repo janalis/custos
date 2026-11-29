@@ -18,13 +18,16 @@ any name (magic `__call`, `@method` and `@mixin` tags) are left alone.
 
 ## Example
 
-```php{11}
+```php{14}
 <?php
+
 namespace Shop;
 
 final class Cart
 {
-    public function add(int $n): void {}
+    public function add(int $n): void
+    {
+    }
 }
 
 function fill(Cart $cart): void
@@ -36,7 +39,7 @@ function fill(Cart $cart): void
 Reported:
 
 <ul>
-<li>line 11: Fix the method name: Shop\Cart declares no ad().</li>
+<li>line 14: Fix the method name: Shop\Cart declares no ad().</li>
 </ul>
 
 ## Detection

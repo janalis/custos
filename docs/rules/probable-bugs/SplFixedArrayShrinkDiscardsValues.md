@@ -16,15 +16,17 @@ Preserve populated entries before shrinking. This opt-in inspection applies the 
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{4}
 <?php
-$a = SplFixedArray::fromArray(["east", "west"]); $a->setSize(1);
+
+$a = SplFixedArray::fromArray(["east", "west"]);
+$a->setSize(1);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve populated entries before shrinking.</li>
+<li>line 4: Preserve populated entries before shrinking.</li>
 </ul>
 
 ## Detection

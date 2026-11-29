@@ -1,0 +1,1 @@
+<?php function regexWork($parts,$s){preg_replace('/([A-Z]+)([A-Z][a-z])/','x',$s);$p='/';foreach($parts as$x){<warning descr="Prevent adjacent greedy wildcards in generated regex patterns; failing matches may repeat work.">$p.='.*'</warning>;}$p.='/';return preg_match($p,$s);}

@@ -14,15 +14,19 @@ Convert timezone offsets to seconds.
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$z=IntlTimeZone::createTimeZone("Europe/Paris"); $z->getOffset($instant,false,$raw,$dst); $d=new DateTime(); $d->modify(($raw+$dst)." seconds");
+
+$z = IntlTimeZone::createTimeZone("Europe/Paris");
+$z->getOffset($instant, false, $raw, $dst);
+$d = new DateTime();
+$d->modify(($raw + $dst)." seconds");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Convert timezone offsets to seconds.</li>
+<li>line 6: Convert timezone offsets to seconds.</li>
 </ul>
 
 ## Detection

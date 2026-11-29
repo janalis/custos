@@ -14,15 +14,24 @@ Reset the SQLite statement before rebinding cleared parameters.
 
 ## Example
 
-```php{2}
+```php{9}
 <?php
-function f(SQLite3Stmt $s) { $r=$s->execute(); if($r->fetchArray()){ $s->clear(); $s->bindValue(1,'later'); $s->execute(); } }
+
+function f(SQLite3Stmt $s)
+{
+    $r = $s->execute();
+    if ($r->fetchArray()) {
+        $s->clear();
+        $s->bindValue(1, 'later');
+        $s->execute();
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Reset the SQLite statement before rebinding cleared parameters.</li>
+<li>line 9: Reset the SQLite statement before rebinding cleared parameters.</li>
 </ul>
 
 ## Detection

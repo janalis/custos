@@ -1,0 +1,1 @@
+<?php function alteredSuccessors(array $values,array $queries){$result=[];foreach($queries as $query){$count=null;foreach(array_slice($values,$query[0],$query[1]) as $value){if($value>$query[2]&&($count===null||$value<$count)){$count=$value;}}$result[]=$count;}return $result;}

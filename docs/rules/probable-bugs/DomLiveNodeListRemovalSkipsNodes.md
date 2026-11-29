@@ -14,15 +14,23 @@ Remove live DOM matches without skipping shifted nodes.
 
 ## Example
 
-```php{2}
+```php{8}
 <?php
-function f(DOMDocument $d) { $nodes=$d->getElementsByTagName('part'); for($i=0;$i<$nodes->length;$i++){ $n=$nodes->item($i); $n->parentNode->removeChild($n); } }
+
+function f(DOMDocument $d)
+{
+    $nodes = $d->getElementsByTagName('part');
+    for ($i = 0; $i < $nodes->length; $i++) {
+        $n = $nodes->item($i);
+        $n->parentNode->removeChild($n);
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Remove live DOM matches without skipping shifted nodes.</li>
+<li>line 8: Remove live DOM matches without skipping shifted nodes.</li>
 </ul>
 
 ## Detection

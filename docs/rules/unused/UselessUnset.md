@@ -17,8 +17,9 @@ almost always pointless.
 
 ## Example
 
-```php{9,10,12,13,33}
+```php{10,11,13,14,34}
 <?php
+
 function consume(array &$queue, $item, ...$rest)
 {
     static $seen;
@@ -58,12 +59,17 @@ class Pool
 Reported:
 
 <ul>
-<li>line 9: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 <li>line 10: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
-<li>line 12: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
+<li>line 11: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 <li>line 13: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
-<li>line 33: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
+<li>line 14: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
+<li>line 34: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 </ul>
+
+## PHP versions
+
+No threshold for the rule itself. `func_get_args()` / `func_get_arg()` only
+count as exposing the scope from PHP 7.0 (see Divergences).
 
 ## Configure
 

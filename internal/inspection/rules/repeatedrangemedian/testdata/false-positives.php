@@ -1,0 +1,1 @@
+<?php function rangeMedians(array $values,array $queries){$result=[];foreach($queries as $query){$window=array_slice($values,$query[0],$query[1]);rsort($window,SORT_NUMERIC);$result[]=$window[intdiv(count($window),2)];}return $result;}

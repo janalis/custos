@@ -14,15 +14,17 @@ Decoding image bytes can fail and return false. Check the result before using it
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$im=imagecreatefromstring($bytes); imagepng($im);
+
+$im = imagecreatefromstring($bytes);
+imagepng($im);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check image decoding success before using the image.</li>
+<li>line 4: Check image decoding success before using the image.</li>
 </ul>
 
 ## Detection

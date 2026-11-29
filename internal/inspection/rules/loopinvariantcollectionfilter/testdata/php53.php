@@ -1,0 +1,1 @@
+<?php function filtered(array $items){$values=array(0,'alpha',2);foreach($items as$item){$selected=<warning descr="Avoid repeatedly filtering an unchanged collection; reuse the filtered result when valid.">array_filter($values)</warning>;}}

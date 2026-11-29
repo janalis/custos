@@ -14,15 +14,16 @@ Detect strlen of a literal non-ASCII valid UTF-8 string under an explicitly enab
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$count=strlen('ñ');
+
+$count = strlen('ñ');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Count Unicode characters with the intended counting model.</li>
+<li>line 3: Count Unicode characters with the intended counting model.</li>
 </ul>
 
 ## Detection

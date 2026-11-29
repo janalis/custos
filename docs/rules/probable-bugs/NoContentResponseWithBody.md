@@ -14,15 +14,17 @@ Detect nonempty output after response status is proven 204 and before any status
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-http_response_code(204); echo '{"done":true}';
+
+http_response_code(204);
+echo '{"done":true}';
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Omit response content for status 204.</li>
+<li>line 4: Omit response content for status 204.</li>
 </ul>
 
 ## Detection

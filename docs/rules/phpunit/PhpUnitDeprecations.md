@@ -20,7 +20,7 @@ in 9.1 in favor of their `...DoesNotExist()` counterparts).
 
 With `PHP_UNIT_VERSION = PHPUNIT80`:
 
-```php{7,10,11,12,13}
+```php{7,12,13,14,15}
 <?php
 
 final class InvoiceTest
@@ -29,7 +29,9 @@ final class InvoiceTest
     {
         $this->assertEquals(10.5, $sum, 'sum differs', 0.01);
         self::assertNotEquals(
-            [1, 2], $ids, '',
+            [1, 2],
+            $ids,
+            '',
             0,
             $depth,
             true,
@@ -45,11 +47,15 @@ Reported:
 
 <ul>
 <li>line 7: PHPUnit 8.0 deprecated the delta argument; call assertEqualsWithDelta() instead.</li>
-<li>line 10: PHPUnit 8.0 deprecated the delta argument; call assertNotEqualsWithDelta() instead.</li>
-<li>line 11: PHPUnit 8.0 deprecated the maxDepth argument; drop it.</li>
-<li>line 12: PHPUnit 8.0 deprecated the canonicalize argument; call assertNotEqualsCanonicalizing() instead.</li>
-<li>line 13: PHPUnit 8.0 deprecated the ignoreCase argument; call assertNotEqualsIgnoringCase() instead.</li>
+<li>line 12: PHPUnit 8.0 deprecated the delta argument; call assertNotEqualsWithDelta() instead.</li>
+<li>line 13: PHPUnit 8.0 deprecated the maxDepth argument; drop it.</li>
+<li>line 14: PHPUnit 8.0 deprecated the canonicalize argument; call assertNotEqualsCanonicalizing() instead.</li>
+<li>line 15: PHPUnit 8.0 deprecated the ignoreCase argument; call assertNotEqualsIgnoringCase() instead.</li>
 </ul>
+
+## PHP versions
+
+No PHP-level gating; only the PHPUnit version option matters.
 
 ## Options
 

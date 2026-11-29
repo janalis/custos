@@ -88,6 +88,13 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 		d, _ := analysis.Describe(own, m.ID)
 		docs = append(docs, report.RuleDoc{ID: m.ID, Group: m.Group, Summary: d.Summary})
 	}
+	exit := exitCode(items, *failOn)
+	if c.complexity {
+		estimates, issues := s.project.Complexity(results)
+		items = append(items, estimates...)
+		status.Issues = append(status.Issues, issues...)
+		status.Complete = len(status.Issues) == 0
+	}
 	if err := report.WriteWithAnalysis(stdout, *format, items, len(s.project.Files), status, docs...); err != nil {
 		return 2, err
 	}
@@ -108,7 +115,7 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	if *stats {
 		fmt.Fprintf(stderr, "custos: %d files, %d rules, PHP %s (%s), %v\n", len(s.project.Files), len(s.project.Engine.Rules()), s.cfg.PHP, s.cfg.PHPSource, time.Since(start).Round(time.Millisecond))
 	}
-	return exitCode(items, *failOn), nil
+	return exit, nil
 }
 
 var failRank = map[string]int{"info": 1, "warning": 2, "error": 3}

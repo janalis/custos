@@ -14,15 +14,16 @@ Match the decoder to the compression format.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 gzuncompress(gzencode("sample payload"));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match the decoder to the compression format.</li>
+<li>line 3: Match the decoder to the compression format.</li>
 </ul>
 
 ## Detection

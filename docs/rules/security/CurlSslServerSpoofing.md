@@ -17,8 +17,9 @@ disabling value.
 
 ## Example
 
-```php{4,5,6,13,18}
+```php{5,6,7,14,19}
 <?php
+
 function fetch($handle, $insecure)
 {
     curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, 1);
@@ -37,6 +38,7 @@ function fetch($handle, $insecure)
     $conf = [];
     $conf['tls'][CURLOPT_SSL_VERIFYHOST] = true;
     $conf[CURLOPT_SSL_VERIFYPEER] = true;
+
     return $conf;
 }
 ```
@@ -44,12 +46,16 @@ function fetch($handle, $insecure)
 Reported:
 
 <ul>
-<li>line 4: Host name verification is disabled; keep CURLOPT_SSL_VERIFYHOST at 2.</li>
-<li>line 5: Peer certificate verification is disabled; keep CURLOPT_SSL_VERIFYPEER enabled.</li>
-<li>line 6: Host name verification is disabled; keep CURLOPT_SSL_VERIFYHOST at 2.</li>
-<li>line 13: Peer certificate verification is disabled; keep CURLOPT_SSL_VERIFYPEER enabled.</li>
-<li>line 18: Host name verification is disabled; keep CURLOPT_SSL_VERIFYHOST at 2.</li>
+<li>line 5: Host name verification is disabled; keep CURLOPT_SSL_VERIFYHOST at 2.</li>
+<li>line 6: Peer certificate verification is disabled; keep CURLOPT_SSL_VERIFYPEER enabled.</li>
+<li>line 7: Host name verification is disabled; keep CURLOPT_SSL_VERIFYHOST at 2.</li>
+<li>line 14: Peer certificate verification is disabled; keep CURLOPT_SSL_VERIFYPEER enabled.</li>
+<li>line 19: Host name verification is disabled; keep CURLOPT_SSL_VERIFYHOST at 2.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

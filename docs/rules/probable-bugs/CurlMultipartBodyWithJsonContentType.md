@@ -14,15 +14,19 @@ An array supplied as cURL post fields generates multipart content. Encode the bo
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_POSTFIELDS,["id"=>1]);curl_setopt($h,CURLOPT_HTTPHEADER,["Content-Type: application/json"]);curl_exec($h);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_POSTFIELDS, ["id" => 1]);
+curl_setopt($h, CURLOPT_HTTPHEADER, ["Content-Type: application/json"]);
+curl_exec($h);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Encode the request body as JSON before declaring JSON content.</li>
+<li>line 5: Encode the request body as JSON before declaring JSON content.</li>
 </ul>
 
 ## Detection

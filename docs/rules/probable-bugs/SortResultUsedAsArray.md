@@ -14,15 +14,17 @@ Detect the boolean result of sort, rsort, asort, arsort, ksort, krsort, usort, u
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$sorted = sort($items); foreach ($sorted as $item) {}
+
+$sorted = sort($items);
+foreach ($sorted as $item) {}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use the sorted input array instead of the success flag.</li>
+<li>line 4: Use the sorted input array instead of the success flag.</li>
 </ul>
 
 ## Detection

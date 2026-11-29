@@ -19,9 +19,11 @@ level.
 
 ::: code-group
 
-```php{4,11,17,21,45} [Before]
+```php{6,13,19,25,57} [Before]
 <?php
-function merge_cases($u, $v, $w) {
+
+function merge_cases($u, $v, $w)
+{
     if ($u) {
         if ($v) {
             go();
@@ -36,12 +38,20 @@ function merge_cases($u, $v, $w) {
     }
 
     if ($u ?? $v) {
-        if ($w) { run(); }
+        if ($w) {
+            run();
+        }
     }
 
     if ($u) {
-        if ($v) { run(); } else { stop(); }
-    } else { stop(); }
+        if ($v) {
+            run();
+        } else {
+            stop();
+        }
+    } else {
+        stop();
+    }
 
     if ($u) {
         if ($v) {}
@@ -54,12 +64,14 @@ function merge_cases($u, $v, $w) {
     }
 
     if ($u) {
-        if ($v) {}
-        else { stop(); }
+        if ($v) {} else {
+            stop();
+        }
     }
 }
 
-function else_cases($u, $v) {
+function else_cases($u, $v)
+{
     if ($u) {
         run();
     } else {
@@ -75,19 +87,27 @@ function else_cases($u, $v) {
 
 ```php [After fix]
 <?php
-function merge_cases($u, $v, $w) {
+
+function merge_cases($u, $v, $w)
+{
     if ($u && $v) {
-            go();
-        }
+        go();
+    }
 
     if ($u && $v && $w > 2) {
         // explain
-            run();
-        }
+        run();
+    }
 
-    if (($u ?? $v) && $w) { run(); }
+    if (($u ?? $v) && $w) {
+        run();
+    }
 
-    if ($u && $v) { run(); } else { stop(); }
+    if ($u && $v) {
+        run();
+    } else {
+        stop();
+    }
 
     if ($u) {
         if ($v) {}
@@ -100,20 +120,22 @@ function merge_cases($u, $v, $w) {
     }
 
     if ($u) {
-        if ($v) {}
-        else { stop(); }
+        if ($v) {} else {
+            stop();
+        }
     }
 }
 
-function else_cases($u, $v) {
+function else_cases($u, $v)
+{
     if ($u) {
         run();
-    } else if ($v) {
+    } elseif ($v) {
         // fallback
-            stop();
-        } else {
-            halt();
-        }
+        stop();
+    } else {
+        halt();
+    }
 }
 ```
 
@@ -122,12 +144,16 @@ function else_cases($u, $v) {
 Reported:
 
 <ul>
-<li>line 4: Merge this if statement into its parent construct.</li>
-<li>line 11: Merge this if statement into its parent construct.</li>
-<li>line 17: Merge this if statement into its parent construct.</li>
-<li>line 21: Merge this if statement into its parent construct.</li>
-<li>line 45: Merge this if statement into its parent construct.</li>
+<li>line 6: Merge this if statement into its parent construct.</li>
+<li>line 13: Merge this if statement into its parent construct.</li>
+<li>line 19: Merge this if statement into its parent construct.</li>
+<li>line 25: Merge this if statement into its parent construct.</li>
+<li>line 57: Merge this if statement into its parent construct.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

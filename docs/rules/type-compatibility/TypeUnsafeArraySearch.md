@@ -17,9 +17,11 @@ wanted.
 
 ## Example
 
-```php{4,5,6,7,8,9,13}
+```php{6,7,8,9,10,11,15}
 <?php
-function pick($code, array $allowed) {
+
+function pick($code, array $allowed)
+{
     $r = [];
     $r[] = in_array($code, $allowed);
     $r[] = \array_search(7, []);
@@ -41,6 +43,7 @@ function pick($code, array $allowed) {
     $r[] = in_array($code, $allowed, false);
     $r[] = array_search($code, $allowed, true);
     $r[] = in_array($code);
+
     return $r;
 }
 ```
@@ -48,14 +51,18 @@ function pick($code, array $allowed) {
 Reported:
 
 <ul>
-<li>line 4: Pass a third argument to say whether this search must be type-strict.</li>
-<li>line 5: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 6: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 7: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 8: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 9: Pass a third argument to say whether this search must be type-strict.</li>
-<li>line 13: Pass a third argument to say whether this search must be type-strict.</li>
+<li>line 10: Pass a third argument to say whether this search must be type-strict.</li>
+<li>line 11: Pass a third argument to say whether this search must be type-strict.</li>
+<li>line 15: Pass a third argument to say whether this search must be type-strict.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixture runs at the PhpStorm test default level (5.6–7.0).
 
 ## Configure
 

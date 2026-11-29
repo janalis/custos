@@ -16,8 +16,9 @@ is a redundant copy (same value).
 
 ## Example
 
-```php{4,6,8,10,11,13}
+```php{5,7,9,11,12,14}
 <?php
+
 $settings = [
     7 => 'a',
     '7' => 'a',
@@ -28,7 +29,7 @@ $settings = [
     'timeout' => 10,
     'timeout' => 20,
     'timeout' => 10,
-    'label' => $prefix . 'x',
+    'label' => $prefix.'x',
     'label' => $prefix.'x',
     "slot-$n" => 1,
     "slot-$n" => 1,
@@ -40,13 +41,18 @@ $settings = [
 Reported:
 
 <ul>
-<li>line 4: Same key and value already present; remove this entry.</li>
-<li>line 6: Same key and value already present; remove this entry.</li>
-<li>line 8: Key already used earlier; the earlier entry is overwritten.</li>
-<li>line 10: Key already used earlier; the earlier entry is overwritten.</li>
+<li>line 5: Same key and value already present; remove this entry.</li>
+<li>line 7: Same key and value already present; remove this entry.</li>
+<li>line 9: Key already used earlier; the earlier entry is overwritten.</li>
 <li>line 11: Key already used earlier; the earlier entry is overwritten.</li>
-<li>line 13: Same key and value already present; remove this entry.</li>
+<li>line 12: Key already used earlier; the earlier entry is overwritten.</li>
+<li>line 14: Same key and value already present; remove this entry.</li>
 </ul>
+
+## PHP versions
+
+The rule runs on every version. Only key decoding depends on the target
+(D1): `\u{...}` is an escape from PHP 7.0 and `\e` from PHP 5.4.
 
 ## Configure
 

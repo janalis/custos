@@ -17,26 +17,28 @@ written `$a ** $b`, which is shorter and avoids a function call.
 
 ::: code-group
 
-```php{2,3,4,5,6} [Before]
+```php{3,4,5,6,7} [Before]
 <?php
-$area   = pow($side, 2);
+
+$area = pow($side, 2);
 $growth = pow($rate * 0.01 + 1, $years);
 $scaled = \pow(2, $bits - 1);
-$total  = $offset - pow($k, $m);
-$safe   = pow($q ?? 0, $flag ? 2 : 3);
-$keep   = pow($side);
-$meth   = $calc->pow($side, 2);
+$total = $offset - pow($k, $m);
+$safe = pow($q ?? 0, $flag ? 2 : 3);
+$keep = pow($side);
+$meth = $calc->pow($side, 2);
 ```
 
 ```php [After fix]
 <?php
-$area   = $side ** 2;
+
+$area = $side ** 2;
 $growth = ($rate * 0.01 + 1) ** $years;
 $scaled = 2 ** ($bits - 1);
-$total  = $offset - ($k ** $m);
-$safe   = ($q ?? 0) ** ($flag ? 2 : 3);
-$keep   = pow($side);
-$meth   = $calc->pow($side, 2);
+$total = $offset - ($k ** $m);
+$safe = ($q ?? 0) ** ($flag ? 2 : 3);
+$keep = pow($side);
+$meth = $calc->pow($side, 2);
 ```
 
 :::
@@ -44,12 +46,18 @@ $meth   = $calc->pow($side, 2);
 Reported:
 
 <ul>
-<li>line 2: Use &#39;$side ** 2&#39; (exponentiation operator) instead.</li>
-<li>line 3: Use &#39;($rate * 0.01 + 1) ** $years&#39; (exponentiation operator) instead.</li>
-<li>line 4: Use &#39;2 ** ($bits - 1)&#39; (exponentiation operator) instead.</li>
-<li>line 5: Use &#39;($k ** $m)&#39; (exponentiation operator) instead.</li>
-<li>line 6: Use &#39;($q ?? 0) ** ($flag ? 2 : 3)&#39; (exponentiation operator) instead.</li>
+<li>line 3: Use &#39;$side ** 2&#39; (exponentiation operator) instead.</li>
+<li>line 4: Use &#39;($rate * 0.01 + 1) ** $years&#39; (exponentiation operator) instead.</li>
+<li>line 5: Use &#39;2 ** ($bits - 1)&#39; (exponentiation operator) instead.</li>
+<li>line 6: Use &#39;($k ** $m)&#39; (exponentiation operator) instead.</li>
+<li>line 7: Use &#39;($q ?? 0) ** ($flag ? 2 : 3)&#39; (exponentiation operator) instead.</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 5.6. The upstream fixture declares no level
+and runs at the test default (below 7.1 but at least 5.6); the conformance
+harness default level must therefore be ≥ 5.6 for this rule.
 
 ## Configure
 

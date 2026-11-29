@@ -14,15 +14,17 @@ parse_str already URL-decodes query values. Avoid a second decoding that changes
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-parse_str("next=a%252Fb",$q);$v=urldecode($q["next"]);
+
+parse_str("next=a%252Fb", $q);
+$v = urldecode($q["next"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use the query value without decoding it a second time.</li>
+<li>line 4: Use the query value without decoding it a second time.</li>
 </ul>
 
 ## Detection

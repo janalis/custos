@@ -14,15 +14,17 @@ Detect fread with a fixed positive byte count whose result reaches unpack requir
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$header = fread($stream, 4); unpack('Nsize', $header);
+
+$header = fread($stream, 4);
+unpack('Nsize', $header);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Read the complete record before decoding it.</li>
+<li>line 4: Read the complete record before decoding it.</li>
 </ul>
 
 ## Detection

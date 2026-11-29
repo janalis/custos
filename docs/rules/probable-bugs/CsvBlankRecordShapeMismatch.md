@@ -16,16 +16,20 @@ Recognize a blank CSV record as a null field.
 
 Finding:
 
-```php{3}
+```php{7}
 <?php
-$fp = fopen("php://memory", "r+"); fwrite($fp, "
-"); rewind($fp); if (fgetcsv($fp) === []) {}
+
+$fp = fopen("php://memory", "r+");
+fwrite($fp, "
+");
+rewind($fp);
+if (fgetcsv($fp) === []) {}
 ```
 
 Reported:
 
 <ul>
-<li>line 3: Recognize a blank CSV record as a null field.</li>
+<li>line 7: Recognize a blank CSV record as a null field.</li>
 </ul>
 
 ## Detection

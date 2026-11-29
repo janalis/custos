@@ -21,9 +21,11 @@ Three related `foreach` value-variable pitfalls:
 
 ## Example
 
-```php{4,6,8,13}
+```php{6,8,10,15}
 <?php
-function adjust(array $prices, array $tags) {
+
+function adjust(array $prices, array $tags)
+{
     foreach ($prices as $sku => $amount) {
         $prices[$sku] = $amount * 2;
     }
@@ -36,29 +38,41 @@ function adjust(array $prices, array $tags) {
     }
     unset($p);
 
-    foreach ($tags as &$t) { $t = trim($t); }
+    foreach ($tags as &$t) {
+        $t = trim($t);
+    }
     /** trimmed */
     unset($t);
 
     if ($tags) {
-        foreach ($tags as & $u) { $u .= '!'; }
+        foreach ($tags as &$u) {
+            $u .= '!';
+        }
     }
+
     return $tags;
 }
 
-function tail(array $list) {
-    foreach ($list as &$entry) { $entry++; }
+function tail(array $list)
+{
+    foreach ($list as &$entry) {
+        $entry++;
+    }
 }
 ```
 
 Reported:
 
 <ul>
-<li>line 4: Iterate &#39;$amount&#39; by reference and assign to it directly instead of writing through the key.</li>
-<li>line 6: &#39;$amount&#39; is not a reference here; unsetting it is unnecessary.</li>
-<li>line 8: Unset &#39;$tag&#39; right after the loop: it is still a reference to the last element.</li>
-<li>line 13: &#39;$p&#39; is not a reference here; unsetting it is unnecessary.</li>
+<li>line 6: Iterate &#39;$amount&#39; by reference and assign to it directly instead of writing through the key.</li>
+<li>line 8: &#39;$amount&#39; is not a reference here; unsetting it is unnecessary.</li>
+<li>line 10: Unset &#39;$tag&#39; right after the loop: it is still a reference to the last element.</li>
+<li>line 15: &#39;$p&#39; is not a reference here; unsetting it is unnecessary.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixtures run at the test default level.
 
 ## Options
 

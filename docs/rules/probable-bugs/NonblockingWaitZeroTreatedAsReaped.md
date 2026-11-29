@@ -14,15 +14,19 @@ Require a positive PID from nonblocking wait.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$r=pcntl_waitpid($pid,$status,WNOHANG); if ($r!==-1) { echo pcntl_wexitstatus($status); }
+
+$r = pcntl_waitpid($pid, $status, WNOHANG);
+if ($r !== -1) {
+    echo pcntl_wexitstatus($status);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Require a positive PID from nonblocking wait.</li>
+<li>line 4: Require a positive PID from nonblocking wait.</li>
 </ul>
 
 ## Detection

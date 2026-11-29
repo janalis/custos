@@ -21,9 +21,11 @@ Both are clearer (and faster) as `foreach`.
 
 ::: code-group
 
-```php{4,11,15} [Before]
+```php{6,13,17} [Before]
 <?php
-function render(array $rows, $cap) {
+
+function render(array $rows, $cap)
+{
     $total = count($rows);
     for ($n = 0; $n < $total; $n++) {
         print $rows[$n];
@@ -39,15 +41,23 @@ function render(array $rows, $cap) {
     while (list($slot, $entry) = each($rows)) {
         echo $entry;
     }
-    for ($n = 0; $n < $cap; $n++) { echo $rows[$n]; }               // parameter
-    for ($n = 1; $n < count($rows); $n++) { echo $rows[$n]; }       // counter does not start at 0
-    while (list($slot, $entry) = each($rows)) { unset($rows[$slot]); } // body uses the iterated container
+    for ($n = 0; $n < $cap; $n++) {
+        echo $rows[$n];
+    }               // parameter
+    for ($n = 1; $n < count($rows); $n++) {
+        echo $rows[$n];
+    }       // counter does not start at 0
+    while (list($slot, $entry) = each($rows)) {
+        unset($rows[$slot]);
+    } // body uses the iterated container
 }
 ```
 
 ```php [After fix]
 <?php
-function render(array $rows, $cap) {
+
+function render(array $rows, $cap)
+{
     foreach ($rows as $n => $nValue) {
         print $rows[$n];
         echo $nValue->title, " ($nValue) ";
@@ -62,9 +72,15 @@ function render(array $rows, $cap) {
     foreach ($rows as $entry) {
         echo $entry;
     }
-    for ($n = 0; $n < $cap; $n++) { echo $rows[$n]; }               // parameter
-    for ($n = 1; $n < count($rows); $n++) { echo $rows[$n]; }       // counter does not start at 0
-    while (list($slot, $entry) = each($rows)) { unset($rows[$slot]); } // body uses the iterated container
+    for ($n = 0; $n < $cap; $n++) {
+        echo $rows[$n];
+    }               // parameter
+    for ($n = 1; $n < count($rows); $n++) {
+        echo $rows[$n];
+    }       // counter does not start at 0
+    while ([$slot, $entry] = each($rows)) {
+        unset($rows[$slot]);
+    } // body uses the iterated container
 }
 ```
 
@@ -73,10 +89,15 @@ function render(array $rows, $cap) {
 Reported:
 
 <ul>
-<li>line 4: Iterate with foreach instead of a counter loop.</li>
-<li>line 11: Iterate with foreach instead of a counter loop.</li>
-<li>line 15: Replace the each() loop with foreach.</li>
+<li>line 6: Iterate with foreach instead of a counter loop.</li>
+<li>line 13: Iterate with foreach instead of a counter loop.</li>
+<li>line 17: Replace the each() loop with foreach.</li>
 </ul>
+
+## PHP versions
+
+No gating (Part B is reported on every level, even where `each()` no longer
+exists).
 
 ## Configure
 

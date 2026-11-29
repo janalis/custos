@@ -14,15 +14,18 @@ Basic authentication credentials sent over plain HTTP are exposed in transit. Us
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$ch=curl_init("http://api.example.test"); curl_setopt($ch,CURLOPT_USERPWD,"user:secret"); curl_exec($ch);
+
+$ch = curl_init("http://api.example.test");
+curl_setopt($ch, CURLOPT_USERPWD, "user:secret");
+curl_exec($ch);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Protect basic authentication with HTTPS.</li>
+<li>line 4: Protect basic authentication with HTTPS.</li>
 </ul>
 
 ## Detection

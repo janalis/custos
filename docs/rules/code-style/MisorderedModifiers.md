@@ -18,28 +18,48 @@ are written in another order are flagged and re-sorted.
 
 ::: code-group
 
-```php{5,18,19,20,21,22} [Before]
+```php{5,31,33,34,38,42} [Before]
 <?php
 
 interface Registry
 {
     static public function instance();
+
     public static function reset();
 }
 
 abstract class Repository
 {
-    public static function boot() {}
+    public static function boot()
+    {
+    }
+
     abstract protected function table();
-    final static function hash() {}
+
+    final static function hash()
+    {
+    }
+
     protected
-        static function cache() {}
-    PRIVATE STATIC function lower() {}
+        static function cache()
+    {
+    }
+
+    PRIVATE STATIC function lower()
+    {
+    }
 
     protected abstract function columns();
+
     static
-        protected final function guard() {}
-    Static Private Final function seal() {}
+        protected final function guard()
+    {
+    }
+
+    Static Private Final function seal()
+    {
+    }
+
     public static abstract function make();
 }
 ```
@@ -50,21 +70,41 @@ abstract class Repository
 interface Registry
 {
     public static function instance();
+
     public static function reset();
 }
 
 abstract class Repository
 {
-    public static function boot() {}
+    public static function boot()
+    {
+    }
+
     abstract protected function table();
-    final static function hash() {}
+
+    final public static function hash()
+    {
+    }
+
     protected
-        static function cache() {}
-    PRIVATE STATIC function lower() {}
+        static function cache()
+    {
+    }
+
+    private static function lower()
+    {
+    }
 
     abstract protected function columns();
-    final protected static function guard() {}
-    final private static function seal() {}
+
+    final protected static function guard()
+    {
+    }
+
+    final private static function seal()
+    {
+    }
+
     abstract public static function make();
 }
 ```
@@ -75,11 +115,15 @@ Reported:
 
 <ul>
 <li>line 5: Reorder modifiers as: public static.</li>
-<li>line 18: Reorder modifiers as: abstract protected.</li>
-<li>line 19: Reorder modifiers as: final protected static.</li>
-<li>line 21: Reorder modifiers as: final private static.</li>
-<li>line 22: Reorder modifiers as: abstract public static.</li>
+<li>line 31: Reorder modifiers as: abstract protected.</li>
+<li>line 33: Reorder modifiers as: final protected static.</li>
+<li>line 38: Reorder modifiers as: final private static.</li>
+<li>line 42: Reorder modifiers as: abstract public static.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

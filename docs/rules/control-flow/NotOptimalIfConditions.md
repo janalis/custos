@@ -20,7 +20,7 @@ subject against a related type.
 
 ## Example
 
-```php{3,4,5,6,7,8,28,41,42,50,51,55,62,63}
+```php{3,4,5,6,7,8,28,50,51,59,60,64,77,78}
 <?php
 // ordering
 if (strlen($name) > 3 && $enabled) {}
@@ -51,16 +51,25 @@ if (abs($step) > 0 && $total % $step === 0) {}  // S6: guarded divisor
 if (fetch($a) and $b) {} // one operand for ordering
 
 // property fetches
-final class Folder {
+final class Folder
+{
     public bool $open = false;
     public array $files = [];
     public bool $isEmpty { get => $this->files === []; }
-    public function __construct(public ?string $label = null) {}
+
+    public function __construct(public ?string $label = null)
+    {
+    }
 }
-final class Lazy {
-    public function __get(string $n) { return load($n); }
+final class Lazy
+{
+    public function __get(string $n)
+    {
+        return load($n);
+    }
 }
-function scan(Folder $f, Lazy $l, $any, string $p) {
+function scan(Folder $f, Lazy $l, $any, string $p)
+{
     if (strlen($p) > 3 && $f->open) {}
     if (trim($p) || $f->label) {}
     if (strlen($p) > 3 && !$f->isEmpty) {}      // get hook: computed, impure
@@ -79,9 +88,15 @@ if ($node != null && $node instanceof Leaf && $node->ok) {}
 if ($node instanceof Leaf || $node === null) {}
 
 // redundant instanceof
-interface Shape {}
-class Circle implements Shape {}
-class Ring extends Circle {}
+interface Shape
+{
+}
+class Circle implements Shape
+{
+}
+class Ring extends Circle
+{
+}
 if ($s instanceof Shape || $s instanceof Ring) {}
 if ($s instanceof Circle && $s instanceof Shape) {}
 if ($s instanceof Circle || $t instanceof Shape) {}
@@ -97,14 +112,20 @@ Reported:
 <li>line 7: Cheaper check placed after a costlier one; evaluate it first.</li>
 <li>line 8: Cheaper check placed after a costlier one; evaluate it first.</li>
 <li>line 28: Use &#39;&amp;&amp;&#39; instead of &#39;and&#39;.</li>
-<li>line 41: Cheaper check placed after a costlier one; evaluate it first.</li>
-<li>line 42: Cheaper check placed after a costlier one; evaluate it first.</li>
-<li>line 50: Use &#39;&amp;&amp;&#39; instead of &#39;and&#39;.</li>
-<li>line 51: Use &#39;||&#39; instead of &#39;or&#39;.</li>
-<li>line 55: Equality check on a value also tested with instanceof; verify the logic.</li>
-<li>line 62: Redundant instanceof: another check on the same value already covers this type.</li>
-<li>line 63: Redundant instanceof: another check on the same value already covers this type.</li>
+<li>line 50: Cheaper check placed after a costlier one; evaluate it first.</li>
+<li>line 51: Cheaper check placed after a costlier one; evaluate it first.</li>
+<li>line 59: Use &#39;&amp;&amp;&#39; instead of &#39;and&#39;.</li>
+<li>line 60: Use &#39;||&#39; instead of &#39;or&#39;.</li>
+<li>line 64: Equality check on a value also tested with instanceof; verify the logic.</li>
+<li>line 77: Redundant instanceof: another check on the same value already covers this type.</li>
+<li>line 78: Redundant instanceof: another check on the same value already covers this type.</li>
 </ul>
+
+## PHP versions
+
+- D4: `\DateTimeInterface` as ancestor is ignored below PHP 5.5. Upstream
+  tests run at the PhpStorm test default (7.x) except one fixture at 5.4.
+- Otherwise no gating.
 
 ## Options
 

@@ -17,8 +17,9 @@ invalid.
 
 ## Example
 
-```php{11,12,13,14,15,16,20}
+```php{12,13,14,15,16,17,21}
 <?php
+
 class Report
 {
     const ROW = '%s: %d%%';
@@ -52,6 +53,7 @@ class Report
     {
         $tpl = 'id=%d';
         $tpl .= ' name=%s';
+
         return sprintf($tpl, 1, 'x');
     }
 }
@@ -60,14 +62,20 @@ class Report
 Reported:
 
 <ul>
-<li>line 11: This call needs 3 argument(s) in total.</li>
-<li>line 12: This call needs 4 argument(s) in total.</li>
-<li>line 13: This call needs 3 argument(s) in total.</li>
-<li>line 14: This call needs 2 argument(s) in total.</li>
-<li>line 15: Malformed format string.</li>
-<li>line 16: This call needs 4 argument(s) in total.</li>
-<li>line 20: This call needs 3 argument(s) in total.</li>
+<li>line 12: This call needs 3 argument(s) in total.</li>
+<li>line 13: This call needs 4 argument(s) in total.</li>
+<li>line 14: This call needs 3 argument(s) in total.</li>
+<li>line 15: This call needs 2 argument(s) in total.</li>
+<li>line 16: Malformed format string.</li>
+<li>line 17: This call needs 4 argument(s) in total.</li>
+<li>line 21: This call needs 3 argument(s) in total.</li>
 </ul>
+
+## PHP versions
+
+The rule runs on every version. The printf conversions `h`/`H` and the `*`
+width and precision are accepted only when the target is PHP 8.0 or later;
+on older targets they are reported as malformed.
 
 ## Configure
 

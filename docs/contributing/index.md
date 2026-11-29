@@ -39,7 +39,8 @@ code compiles.
 | Target | What it does |
 |---|---|
 | `make examples` | Vet and build the example programs that use the public Go API (`examples/`, their own modules). |
-| `make verify` | **Definition of done**, run by CI: `architecture`, `lint`, `test`, `examples`, `fixtures`, `coverage` and `cleanroom`. |
+| `make verify` | **Definition of done**, run by CI: `architecture`, `lint`, `test`, `examples`, `fixtures`, `coverage`, `cleanroom` and `doc-examples`. |
+| `make doc-examples` | Check handwritten PHP examples against the Symfony presentation style. |
 | `make architecture` | Check production dependencies, inspection catalogue completeness, rule package comments and fixture names. |
 | `make build` | Build `bin/custos`. |
 | `make test` | `go test ./...` |
@@ -111,6 +112,34 @@ a tool's variable empty to skip it offline (`make lint MDLINT=`).
   texts) are fixed in their generator or their spec, then `make rules-doc`.
 - Editors: enable EditorConfig support, and gofumpt in gopls
   (`"gopls": {"formatting.gofumpt": true}`).
+
+## Documented PHP examples
+
+PHP extracts use the Symfony coding standard. Rule pages apply custos's
+`symfony` formatter preset when rendering their examples, without risky
+rewrites; diagnostic highlights and reported line numbers follow the formatted
+code. Before-examples retain their syntax, token spellings, imports and
+visibility so formatting cannot remove the finding they demonstrate. The rule's PHP-version range keeps older syntax valid. Update the source
+spec and run `make rules-doc`; do not edit generated rule pages.
+
+For handwritten guides, contributor pages and README files, run:
+
+```sh
+go run ./tools/docphp -write
+make doc-examples
+```
+
+The checker is also part of `make verify`. Its default roots are `README.md`,
+`docs/` and `examples/`; nested checkouts and local worktrees are skipped. It
+leaves behavioral specs, test
+fixtures, generated rule pages and changelog history to their owning tools.
+Malformed snippets and context-dependent fragments stay as written. Examples
+whose purpose is a formatting defect must also retain that defect: put
+`<!-- custos-example: preserve -->` immediately before an intentional bad-code
+fence in its source spec or handwritten page. Use this exception only when
+changing the example would hide its lesson.
+A preceding `<!-- custos-example: php=5.3 -->` selects an older target for one
+fence. These comments do not appear in the rendered page.
 
 ## Adding a format setting
 

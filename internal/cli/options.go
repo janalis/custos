@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/meta"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -18,18 +19,20 @@ import (
 
 // common holds flags shared by analyse and fixing.
 type common struct {
-	fs        *flag.FlagSet
-	php       string
-	style     string
-	configDir string
-	only      string
-	all       bool
-	exclude   string
-	profile   string
-	memProf   string
-	noCache   bool
-	flowOrder bool
-	parseOnce bool
+	fs         *flag.FlagSet
+	php        string
+	style      string
+	configDir  string
+	only       string
+	all        bool
+	exclude    string
+	profile    string
+	memProf    string
+	noCache    bool
+	flowOrder  bool
+	parseOnce  bool
+	complexity bool
+	allowRisky bool
 	// rules narrows the registered rules (custom ones included) to those
 	// the command may run; nil runs every one.
 	rules func([]analysis.Rule) []analysis.Rule
@@ -64,6 +67,7 @@ func newCommon(name string, stderr io.Writer) *common {
 	c.fs.BoolVar(&c.noCache, "no-cache", false, "do not reuse or save declarations of dependencies and cross-file summaries between runs")
 	c.fs.BoolVar(&c.flowOrder, "flow-order", false, "use the last saved cross-file summary order as a scheduling hint")
 	c.fs.BoolVar(&c.parseOnce, "parse-once", false, "keep each analyzed file's syntax tree between phases: faster, more memory")
+	c.fs.BoolVar(&c.complexity, "complexity", false, "report callable costs and algorithm optimization opportunities")
 	return c
 }
 
@@ -115,10 +119,14 @@ func (c *common) prepare(args []string) (*setup, error) {
 		exclude = append(exclude, strings.Split(c.exclude, ",")...)
 	}
 	rules := cfg.Registry(rulesWithExtra())
+	if c.complexity {
+		rules = complexityRules(rules, acfg.Rules)
+		acfg.EnableAll = true
+	}
 	if c.rules != nil {
 		rules = c.rules(rules)
 	}
-	p, err := project.Open(rules, project.Options{Root: cfg.Root, Paths: paths, Exclude: exclude, Scope: scope, Cache: c.cacheDir(), FlowOrder: c.flowOrder || cfg.FlowOrder, ParseOnce: c.parseOnce || cfg.ParseOnce, Analysis: acfg, Parse: cfg.Parse()})
+	p, err := project.Open(rules, project.Options{Root: cfg.Root, Paths: paths, Exclude: exclude, Scope: scope, Cache: c.cacheDir(), FlowOrder: c.flowOrder || cfg.FlowOrder, ParseOnce: c.parseOnce || cfg.ParseOnce, AllowRiskyFixes: c.allowRisky, Analysis: acfg, Parse: cfg.Parse()})
 	if err != nil {
 		return nil, err
 	}
@@ -196,4 +204,17 @@ func (c *common) startCPUProfile() (func(), error) {
 		return nil, err
 	}
 	return func() { pprof.StopCPUProfile(); f.Close() }, nil
+}
+
+// complexityRules selects the Complexity group, respecting explicit disables.
+func complexityRules(rules []analysis.Rule, config map[string]analysis.RuleConfig) []analysis.Rule {
+	var out []analysis.Rule
+	for _, r := range rules {
+		rc := config[r.ID()]
+		fact, known := meta.Lookup(r.ID())
+		if known && fact.Group == "Complexity" && (rc.Enabled == nil || *rc.Enabled) {
+			out = append(out, r)
+		}
+	}
+	return out
 }

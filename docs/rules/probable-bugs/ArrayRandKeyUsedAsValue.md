@@ -14,15 +14,26 @@ array_rand returns a key rather than the selected element. Read the element at t
 
 ## Example
 
-```php{2}
+```php{13}
 <?php
-function color($v){switch($v){case "red":break;case "blue":break;}} $a=["red","blue"]; color(array_rand($a));
+
+function color($v)
+{
+    switch ($v) {
+        case "red":
+            break;
+        case "blue":
+            break;
+    }
+}
+$a = ["red", "blue"];
+color(array_rand($a));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Read the array element at the returned random key.</li>
+<li>line 13: Read the array element at the returned random key.</li>
 </ul>
 
 ## Detection

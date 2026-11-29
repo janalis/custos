@@ -77,6 +77,11 @@ Reported:
 <li>line 18: Statement does not depend on the loop; move it out.</li>
 </ul>
 
+## PHP versions
+
+No gating. Short list syntax `[$a, $b] = …` (7.1+) follows D5 the same way as
+`list(…)`.
+
 ## Options
 
 | Option | Type | Default | Effect |

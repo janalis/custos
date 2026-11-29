@@ -16,14 +16,20 @@ Detect discarded return from modify, add, sub, setDate, setTime, setTimestamp or
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-$day=new DateTimeImmutable('2025-03-10'); $day->modify('+1 day'); echo $day->format('c');
+
+$day = new DateTimeImmutable('2025-03-10');
+$day->modify('+1 day');
+echo $day->format('c');
 ```
 
 ```php [After fix]
 <?php
-$day=new DateTimeImmutable('2025-03-10'); $day = $day->modify('+1 day'); echo $day->format('c');
+
+$day = new DateTimeImmutable('2025-03-10');
+$day = $day->modify('+1 day');
+echo $day->format('c');
 ```
 
 :::
@@ -31,7 +37,7 @@ $day=new DateTimeImmutable('2025-03-10'); $day = $day->modify('+1 day'); echo $d
 Reported:
 
 <ul>
-<li>line 2: Assign the returned immutable date.</li>
+<li>line 4: Assign the returned immutable date.</li>
 </ul>
 
 ## Detection

@@ -16,15 +16,18 @@ Match Content-Length to the emitted bytes.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
-header("Content-Length: 2"); echo "hello"; exit;
+
+header("Content-Length: 2");
+echo "hello";
+exit;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match Content-Length to the emitted bytes.</li>
+<li>line 3: Match Content-Length to the emitted bytes.</li>
 </ul>
 
 ## Detection

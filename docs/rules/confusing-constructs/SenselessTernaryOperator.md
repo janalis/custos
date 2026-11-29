@@ -21,8 +21,9 @@ literals are left alone.
 
 ::: code-group
 
-```php{2,3,4,5,6,7} [Before]
+```php{3,4,5,6,7,8} [Before]
 <?php
+
 $a = $left === $right ? $left : $right;
 $b = $left !== $right ? $left : $right;
 $c = $size === -1 ? -1 : $size;
@@ -39,6 +40,7 @@ $l = $ratio === 0.0 ? 0.0 : $ratio;
 
 ```php [After fix]
 <?php
+
 $a = $right;
 $b = $left;
 $c = $size;
@@ -58,13 +60,17 @@ $l = $ratio === 0.0 ? 0.0 : $ratio;
 Reported:
 
 <ul>
-<li>line 2: This ternary always yields &#39;$right&#39;; use it directly.</li>
-<li>line 3: This ternary always yields &#39;$left&#39;; use it directly.</li>
-<li>line 4: This ternary always yields &#39;$size&#39;; use it directly.</li>
-<li>line 5: This ternary always yields &#39;null&#39;; use it directly.</li>
-<li>line 6: This ternary always yields &#39;$t&#39;; use it directly.</li>
-<li>line 7: This ternary always yields &#39;1.5&#39;; use it directly.</li>
+<li>line 3: This ternary always yields &#39;$right&#39;; use it directly.</li>
+<li>line 4: This ternary always yields &#39;$left&#39;; use it directly.</li>
+<li>line 5: This ternary always yields &#39;$size&#39;; use it directly.</li>
+<li>line 6: This ternary always yields &#39;null&#39;; use it directly.</li>
+<li>line 7: This ternary always yields &#39;$t&#39;; use it directly.</li>
+<li>line 8: This ternary always yields &#39;1.5&#39;; use it directly.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

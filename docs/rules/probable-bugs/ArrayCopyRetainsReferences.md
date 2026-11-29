@@ -14,15 +14,20 @@ Copying an array does not detach reference-valued elements. Changing a reference
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$a=[1]; $r=&$a[0]; $b=$a; $b[0]=9; echo $a[0];
+
+$a = [1];
+$r = &$a[0];
+$b = $a;
+$b[0] = 9;
+echo $a[0];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Detach referenced array elements before modifying the copy.</li>
+<li>line 6: Detach referenced array elements before modifying the copy.</li>
 </ul>
 
 ## Detection

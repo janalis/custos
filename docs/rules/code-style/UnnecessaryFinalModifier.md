@@ -18,21 +18,41 @@ constructors and other magic methods aside).
 
 ::: code-group
 
-```php{5,6,12,13} [Before]
+```php{9,13,24,28} [Before]
 <?php
+
 class Engine
 {
-    final protected function start() {}
-    final private function ignite() {}
-    private static final function spark() {}
-    final private function __clone() {}
+    final protected function start()
+    {
+    }
+
+    final private function ignite()
+    {
+    }
+
+    private static final function spark()
+    {
+    }
+
+    final private function __clone()
+    {
+    }
 }
 
 final class Turbine
 {
-    final public function spin() {}
-    final protected function __wakeup() {}
-    public function idle() {}
+    final public function spin()
+    {
+    }
+
+    final protected function __wakeup()
+    {
+    }
+
+    public function idle()
+    {
+    }
 }
 
 class Gauge
@@ -45,19 +65,39 @@ class Gauge
 
 ```php [After fix]
 <?php
+
 class Engine
 {
-    final protected function start() {}
-    private function ignite() {}
-    private static function spark() {}
-    final private function __clone() {}
+    final protected function start()
+    {
+    }
+
+    private function ignite()
+    {
+    }
+
+    private static function spark()
+    {
+    }
+
+    final private function __clone()
+    {
+    }
 }
 
 final class Turbine
 {
-    public function spin() {}
-    protected function __wakeup() {}
-    public function idle() {}
+    public function spin()
+    {
+    }
+
+    protected function __wakeup()
+    {
+    }
+
+    public function idle()
+    {
+    }
 }
 ```
 
@@ -66,11 +106,16 @@ final class Turbine
 Reported:
 
 <ul>
-<li>line 5: Redundant final: the method cannot be overridden anyway.</li>
-<li>line 6: Redundant final: the method cannot be overridden anyway.</li>
-<li>line 12: Redundant final: the method cannot be overridden anyway.</li>
+<li>line 9: Redundant final: the method cannot be overridden anyway.</li>
 <li>line 13: Redundant final: the method cannot be overridden anyway.</li>
+<li>line 24: Redundant final: the method cannot be overridden anyway.</li>
+<li>line 28: Redundant final: the method cannot be overridden anyway.</li>
 </ul>
+
+## PHP versions
+
+None (property hooks exist from PHP 8.4; the EA fixture for them is run at 8.4
+and expects no report).
 
 ## Configure
 

@@ -14,19 +14,20 @@ An authentication cookie without HttpOnly is available to scripts. Enable HttpOn
 
 ## Example
 
-```php{2,3,4}
+```php{3,4,5}
 <?php
-setcookie("auth_token",$token,["secure"=>true,"httponly"=>false]);
-setcookie("auth_token",$token,["secure"=>true,"HttpOnly"=>false]);
-setcookie("auth_token",$token,time()+3600,"/","",true,false);
+
+setcookie("auth_token", $token, ["secure" => true, "httponly" => false]);
+setcookie("auth_token", $token, ["secure" => true, "HttpOnly" => false]);
+setcookie("auth_token", $token, time() + 3600, "/", "", true, false);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Enable HttpOnly for the authentication cookie.</li>
 <li>line 3: Enable HttpOnly for the authentication cookie.</li>
 <li>line 4: Enable HttpOnly for the authentication cookie.</li>
+<li>line 5: Enable HttpOnly for the authentication cookie.</li>
 </ul>
 
 ## Detection

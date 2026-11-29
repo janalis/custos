@@ -17,19 +17,32 @@ argument so the method's visibility/static-ness gets fixed.
 
 ## Example
 
-```php{15,16,17,22,23}
+```php{28,29,30,35,36}
 <?php
+
 class Shop
 {
-    public function open() {}
-    protected function audit() {}
-    public static function hours() {}
-    private static function vault() {}
+    public function open()
+    {
+    }
+
+    protected function audit()
+    {
+    }
+
+    public static function hours()
+    {
+    }
+
+    private static function vault()
+    {
+    }
 }
 
 function probe(Shop $shop)
 {
     $handler = ['Shop', 'open'];
+
     return [
         is_callable('ucfirst'),
         is_callable([Shop::class, 'open']),
@@ -50,12 +63,16 @@ function probe(Shop $shop)
 Reported:
 
 <ul>
-<li>line 15: Method &#39;open&#39; is not static but is referenced without an object.</li>
-<li>line 16: Method &#39;open&#39; is not static but is referenced without an object.</li>
-<li>line 17: Method &#39;open&#39; is not static but is referenced without an object.</li>
-<li>line 22: Method &#39;audit&#39; is not public, so the callback cannot be invoked from outside.</li>
-<li>line 23: Method &#39;vault&#39; is not public, so the callback cannot be invoked from outside.</li>
+<li>line 28: Method &#39;open&#39; is not static but is referenced without an object.</li>
+<li>line 29: Method &#39;open&#39; is not static but is referenced without an object.</li>
+<li>line 30: Method &#39;open&#39; is not static but is referenced without an object.</li>
+<li>line 35: Method &#39;audit&#39; is not public, so the callback cannot be invoked from outside.</li>
+<li>line 36: Method &#39;vault&#39; is not public, so the callback cannot be invoked from outside.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

@@ -14,15 +14,17 @@ A cacheable response whose CORS origin varies by request needs Vary: Origin. Inc
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-header("Access-Control-Allow-Origin: ".$_SERVER["HTTP_ORIGIN"]); header("Cache-Control: public, max-age=60");
+
+header("Access-Control-Allow-Origin: ".$_SERVER["HTTP_ORIGIN"]);
+header("Cache-Control: public, max-age=60");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Include Vary: Origin for cacheable origin-dependent responses.</li>
+<li>line 3: Include Vary: Origin for cacheable origin-dependent responses.</li>
 </ul>
 
 ## Detection

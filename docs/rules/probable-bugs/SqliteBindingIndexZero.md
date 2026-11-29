@@ -14,15 +14,19 @@ Start SQLite binding positions at one.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f(SQLite3Stmt $s) { $s->bindValue(0, 'ready'); }
+
+function f(SQLite3Stmt $s)
+{
+    $s->bindValue(0, 'ready');
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Start SQLite binding positions at one.</li>
+<li>line 5: Start SQLite binding positions at one.</li>
 </ul>
 
 ## Detection

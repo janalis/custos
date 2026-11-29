@@ -14,15 +14,19 @@ Compare collation results explicitly.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$c=new Collator("en_US"); if ($c->compare("cobalt","cobalt") === true) { echo "equal"; }
+
+$c = new Collator("en_US");
+if ($c->compare("cobalt", "cobalt") === true) {
+    echo "equal";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Compare collation results explicitly.</li>
+<li>line 4: Compare collation results explicitly.</li>
 </ul>
 
 ## Detection

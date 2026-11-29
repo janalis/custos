@@ -14,15 +14,18 @@ Detect starting a second two-argument strtok sequence between an initial sequenc
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$first=strtok($a,','); strtok($b,':'); $next=strtok(',');
+
+$first = strtok($a, ',');
+strtok($b, ':');
+$next = strtok(',');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep strtok sequences separate.</li>
+<li>line 5: Keep strtok sequences separate.</li>
 </ul>
 
 ## Detection

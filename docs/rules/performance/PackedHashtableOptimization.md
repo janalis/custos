@@ -17,13 +17,19 @@ them as) misses that layout. Sorting the keys lets the engine use it.
 
 ## Example
 
-```php{2,5,8}
+```php{3,8,14}
 <?php
+
 $grid = [
-    5 => 'e', 3 => 'c', 9 => 'i'
+    5 => 'e',
+    3 => 'c',
+    9 => 'i'
 ];
 $cells = array(
-    -1 => 'a', -4 => 'b', 0 => 'c', 2 => 'd'
+    -1 => 'a',
+    -4 => 'b',
+    0 => 'c',
+    2 => 'd'
 );
 $mixed = array('7' => 1, '2' => 2, 9 => 3);
 
@@ -40,10 +46,14 @@ $float = [3.5 => 'a', 2 => 'b', 1 => 'c'];
 Reported:
 
 <ul>
-<li>line 2: Sort the integer keys ascending so the array can be stored packed.</li>
-<li>line 5: Sort the integer keys ascending so the array can be stored packed.</li>
+<li>line 3: Sort the integer keys ascending so the array can be stored packed.</li>
 <li>line 8: Sort the integer keys ascending so the array can be stored packed.</li>
+<li>line 14: Sort the integer keys ascending so the array can be stored packed.</li>
 </ul>
+
+## PHP versions
+
+Reported only at PHP ≥ 7.0. The EA fixture runs at 7.1.
 
 ## Configure
 

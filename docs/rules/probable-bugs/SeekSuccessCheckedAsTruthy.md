@@ -16,15 +16,18 @@ Compare the seek result with zero.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
-if (fseek($fp, 0)) { echo "seeked"; }
+
+if (fseek($fp, 0)) {
+    echo "seeked";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Compare the seek result with zero.</li>
+<li>line 3: Compare the seek result with zero.</li>
 </ul>
 
 ## Detection

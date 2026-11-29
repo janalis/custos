@@ -16,15 +16,19 @@ Match the body to the inclusive byte range.
 
 Finding:
 
-```php{2}
+```php{4}
 <?php
-http_response_code(206); header("Content-Range: bytes 0-4/20"); echo "four"; exit;
+
+http_response_code(206);
+header("Content-Range: bytes 0-4/20");
+echo "four";
+exit;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match the body to the inclusive byte range.</li>
+<li>line 4: Match the body to the inclusive byte range.</li>
 </ul>
 
 ## Detection

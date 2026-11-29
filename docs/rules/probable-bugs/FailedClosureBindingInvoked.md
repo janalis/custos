@@ -16,15 +16,18 @@ Check closure binding before invoking it.
 
 Finding:
 
-```php{2}
+```php{5}
 <?php
-$f = static function () {}; $bound = $f->bindTo(new stdClass()); $bound();
+
+$f = static function () {};
+$bound = $f->bindTo(new stdClass());
+$bound();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check closure binding before invoking it.</li>
+<li>line 5: Check closure binding before invoking it.</li>
 </ul>
 
 ## Detection

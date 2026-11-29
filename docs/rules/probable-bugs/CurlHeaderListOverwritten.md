@@ -14,15 +14,19 @@ Setting cURL's HTTP header list again replaces the earlier list. Combine require
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_HTTPHEADER,["Authorization: Bearer x"]);curl_setopt($h,CURLOPT_HTTPHEADER,["Accept: application/json"]);curl_exec($h);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_HTTPHEADER, ["Authorization: Bearer x"]);
+curl_setopt($h, CURLOPT_HTTPHEADER, ["Accept: application/json"]);
+curl_exec($h);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Combine HTTP headers before setting the final list.</li>
+<li>line 5: Combine HTTP headers before setting the final list.</li>
 </ul>
 
 ## Detection

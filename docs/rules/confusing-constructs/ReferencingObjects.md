@@ -20,27 +20,36 @@ caller's variable.
 
 ::: code-group
 
-```php{2,3,6,7,11} [Before]
+```php{3,4,7,10,17} [Before]
 <?php
-$cache = & new ArrayObject([]);
-$queue =&new SplQueue;
+
+$cache = &new ArrayObject([]);
+$queue = &new SplQueue;
 $plain = new SplStack();
 
-function attach(DOMNode &$node, array &$list, &$any, int &$n) {}
-function detach(?DOMNode& $node, ?string &$label, iterable &$it) {}
+function attach(DOMNode &$node, array &$list, &$any, int &$n)
+{
+}
+function detach(?DOMNode&$node, ?string &$label, iterable &$it)
+{
+}
 
-interface Visitor {
+interface Visitor
+{
     public function visit(
-        Tree & $tree,
+        Tree &$tree,
         mixed &$extra
     );
 }
 
-function replace(DOMNode &$node) {
+function replace(DOMNode &$node)
+{
     $node = new DOMText('x');
 }
-function check(DOMNode &$a, DOMNode &$b, DOMNode &$c, DOMNode &$d = null) {
+function check(DOMNode &$a, DOMNode &$b, DOMNode &$c, DOMNode &$d = null)
+{
     if (($a)) {}
+
     return !$b || ($c ? 1 : 0);
 }
 $fn = function (DOMNode &$node) {};
@@ -48,25 +57,34 @@ $fn = function (DOMNode &$node) {};
 
 ```php [After fix]
 <?php
+
 $cache = new ArrayObject([]);
-$queue = new SplQueue;
+$queue = new SplQueue();
 $plain = new SplStack();
 
-function attach(DOMNode $node, array &$list, &$any, int &$n) {}
-function detach(?DOMNode $node, ?string &$label, iterable &$it) {}
+function attach(DOMNode $node, array &$list, &$any, int &$n)
+{
+}
+function detach(?DOMNode $node, ?string &$label, iterable &$it)
+{
+}
 
-interface Visitor {
+interface Visitor
+{
     public function visit(
         Tree $tree,
-        mixed &$extra
+        mixed &$extra,
     );
 }
 
-function replace(DOMNode &$node) {
+function replace(DOMNode &$node)
+{
     $node = new DOMText('x');
 }
-function check(DOMNode &$a, DOMNode &$b, DOMNode &$c, DOMNode &$d = null) {
+function check(DOMNode &$a, DOMNode &$b, DOMNode &$c, DOMNode &$d = null)
+{
     if (($a)) {}
+
     return !$b || ($c ? 1 : 0);
 }
 $fn = function (DOMNode &$node) {};
@@ -77,12 +95,18 @@ $fn = function (DOMNode &$node) {};
 Reported:
 
 <ul>
-<li>line 2: Objects are handed over by handle already; assign the new instance without &#39;&amp;&#39;.</li>
 <li>line 3: Objects are handed over by handle already; assign the new instance without &#39;&amp;&#39;.</li>
-<li>line 6: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$node&#39;.</li>
+<li>line 4: Objects are handed over by handle already; assign the new instance without &#39;&amp;&#39;.</li>
 <li>line 7: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$node&#39;.</li>
-<li>line 11: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$tree&#39;.</li>
+<li>line 10: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$node&#39;.</li>
+<li>line 17: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$tree&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating. `= &new` is a parse error since PHP 7.0, but it is parsed and
+reported at every level (upstream fixtures run at the test default, between
+5.6 and 7.0).
 
 ## Configure
 

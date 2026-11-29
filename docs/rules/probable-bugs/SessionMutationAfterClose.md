@@ -14,15 +14,18 @@ Detect a write to $_SESSION after successful session_write_close and before a pr
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-session_start(); session_write_close(); $_SESSION['visits']++;
+
+session_start();
+session_write_close();
+$_SESSION['visits']++;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Persist session changes before closing the session.</li>
+<li>line 5: Persist session changes before closing the session.</li>
 </ul>
 
 ## Detection

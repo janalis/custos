@@ -14,15 +14,20 @@ Detect json_encode receiving a resolved unit enum value without a JsonSerializab
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-enum Mode {case Quick;} echo json_encode(Mode::Quick);
+
+enum Mode
+{
+    case Quick;
+}
+echo json_encode(Mode::Quick);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Serialize this unit enum through an explicit representation.</li>
+<li>line 7: Serialize this unit enum through an explicit representation.</li>
 </ul>
 
 ## Detection

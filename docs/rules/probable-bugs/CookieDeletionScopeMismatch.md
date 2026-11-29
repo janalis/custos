@@ -14,15 +14,17 @@ Cookie deletion must target the same path and domain as creation. Use the origin
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-setcookie("auth","token",["path"=>"/app"]); setcookie("auth","",["expires"=>1,"path"=>"/"]);
+
+setcookie("auth", "token", ["path" => "/app"]);
+setcookie("auth", "", ["expires" => 1, "path" => "/"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Delete the cookie using its original path and domain.</li>
+<li>line 4: Delete the cookie using its original path and domain.</li>
 </ul>
 
 ## Detection

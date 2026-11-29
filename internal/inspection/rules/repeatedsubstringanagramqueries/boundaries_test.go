@@ -1,0 +1,120 @@
+package repeatedsubstringanagramqueries
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+)
+
+func TestRejectedShapes(t *testing.T) {
+	for _, c := range [][2]string{
+		{`function anagramQueries`, `function &anagramQueries`},
+		{`string $values`, `string &$values`},
+		{`string $values`, `$values`},
+		{`string $values`, `array $values`},
+		{`string $values`, `string $values=""`},
+		{`array $queries`, `array &$queries`},
+		{`array $queries`, `...$queries`},
+		{`array $queries`, `$queries`},
+		{`$values`, `$_GET`},
+		{`$queries`, `$values`},
+		{`$result=[];`, `echo 1;`},
+		{`$result=[];`, `$result=&$values;`},
+		{`$result=[];`, `$result+=[];`},
+		{`$result=[];`, `$result[0]=[];`},
+		{`$result=[];`, `$result=[1];`},
+		{`$result=[];`, `$queries=[];`},
+		{`$result=[];`, `$_POST=[];`},
+		{`foreach($queries as $query)`, `while(true)`},
+		{`foreach($queries as $query)`, `foreach($queries as &$query)`},
+		{`foreach($queries as $query)`, `foreach($queries as $key=>$query)`},
+		{`foreach($queries as $query)`, `foreach($values as $query)`},
+		{`foreach($queries as $query)`, `foreach($queries as $result)`},
+		{`foreach($queries as $query)`, `foreach($queries as $values)`},
+		{`foreach($queries as $query)`, `foreach($queries as $queries)`},
+		{`foreach($queries as $query)`, `foreach($queries as $_GET)`},
+		{`$result[]=count_chars`, `echo count_chars`},
+		{`$result[]=count_chars`, `$result=count_chars`},
+		{`$result[]=count_chars`, `$result[0]=count_chars`},
+		{`$result[]=count_chars`, `$other[]=count_chars`},
+		{`===`, `==`},
+		{`count_chars(substr($values,$query[0],$query[2]),1)`, `1`},
+		{`count_chars(substr($values,$query[0],$query[2]),1)`, `other(substr($values,$query[0],$query[2]),1)`},
+		{`,1)===`, `,0)===`},
+		{`,1)===`, `,true)===`},
+		{`,1)===`, `)===`},
+		{`count_chars(substr($values,$query[0],$query[2]),1)`, `count_chars(string:substr($values,$query[0],$query[2]),mode:1)`},
+		{`substr($values,$query[0],$query[2])`, `substr(...$values)`},
+		{`substr($values,$query[0],$query[2])`, `substr(string:$values,offset:$query[0],length:$query[2])`},
+		{`$query[0]`, `$query[1]`},
+		{`$query[2]`, `$query[0]`},
+		{`$query[0]`, `0`},
+		{`return $result;`, `return $values;`},
+		{`return $result;`, `echo $result;`},
+		{`$result=[];`, `$result=[];echo 1;`},
+	} {
+		src := strings.Replace(original, c[0], c[1], 1)
+		f := syntax.ParseBest("bad.php", []byte(src), syntax.Options{})
+		if len(f.Errors) > 0 {
+			t.Fatal(src, f.Errors)
+		}
+		if got := engine(t).Analyze(f); len(got) > 0 {
+			t.Fatalf("%s %+v", src, got)
+		}
+	}
+}
+
+func TestFixBarriers(t *testing.T) {
+	for _, src := range []string{original + "function line(){return __LINE__;}", strings.Replace(original, "<?php ", "<?php declare(ticks=1); ", 1), strings.Replace(original, "$result=[];", "/*keep*/$result=[];", 1)} {
+		got := engine(t).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
+		if len(got) != 1 || len(got[0].Fixes) > 0 {
+			t.Fatal(got)
+		}
+	}
+	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP74, Only: []string{New().ID()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := e.Analyze(syntax.ParseBest("old.php", []byte(original), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) > 0 {
+		t.Fatal(got)
+	}
+	for _, capture := range []string{"&$other", "$query"} {
+		src := strings.Replace(original, "function anagramQueries", "$f=function", 1) + ";"
+		src = strings.Replace(src, "){", ")use("+capture+"){", 1)
+		if got := engine(t).Analyze(syntax.ParseBest("closure.php", []byte(src), syntax.Options{})); len(got) > 0 {
+			t.Fatal(got)
+		}
+	}
+	src := strings.Replace(original, "function anagramQueries", "$f=function", 1) + ";"
+	rewritten(t, strings.Replace(src, "){", ")use($other){", 1))
+	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosAnagramQueriesCount"))
+	for _, src := range []string{"<?php function f(){}", strings.ReplaceAll(original, "$queries", "$values")} {
+		if got := engine(t).Analyze(syntax.ParseBest("skip.php", []byte(src), syntax.Options{Permissive: true})); len(got) > 0 {
+			t.Fatal(got)
+		}
+	}
+	f := syntax.ParseBest("plain.php", []byte("<?php 1;"), syntax.Options{})
+	callable(f)
+}
+
+func TestBareIfAndMemo(t *testing.T) {
+	src := strings.Replace(original, `foreach($queries as $query){$result[]=count_chars(substr($values,$query[0],$query[2]),1)===count_chars(substr($values,$query[1],$query[2]),1);}`, `foreach($queries as $query)$result[]=count_chars(substr($values,$query[0],$query[2]),1)===count_chars(substr($values,$query[1],$query[2]),1);`, 1)
+	rewritten(t, src)
+	f := syntax.ParseBest("memo.php", []byte(original), syntax.Options{})
+	engine(t).Analyze(f)
+	if value := f.Memo(ticksMemo{}, func() any { t.Fatal("source scan repeated"); return true }); value != false {
+		t.Fatal(value)
+	}
+	name := "$__custosAnagramQueries" + strings.Repeat("_", 1<<17) + "Result"
+	rewritten(t, strings.ReplaceAll(original, "$result", name))
+}
+
+func TestEmptyInnerBlock(t *testing.T) {
+	if only(&syntax.Block{}) != nil {
+		t.Fatal("empty block")
+	}
+}

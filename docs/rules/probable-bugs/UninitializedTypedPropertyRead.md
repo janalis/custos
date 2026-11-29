@@ -14,15 +14,20 @@ Detect reading a resolved typed instance property when every incoming path prove
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-class Meter {public int $value;} echo (new Meter())->value;
+
+class Meter
+{
+    public int $value;
+}
+echo (new Meter())->value;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Initialize this typed property before reading it.</li>
+<li>line 7: Initialize this typed property before reading it.</li>
 </ul>
 
 ## Detection

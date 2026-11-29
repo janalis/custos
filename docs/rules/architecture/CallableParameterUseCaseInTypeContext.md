@@ -17,15 +17,17 @@ contract for every later reader of the variable.
 
 ## Example
 
-```php{5,6,7,8,28,30,34,35}
+```php{6,7,8,9,40,42,46,47}
 <?php
 /** @param int[] $ids */
-function pick(array $rows, iterable $feed, $ids, callable $cb, float ...$nums) {
+function pick(array $rows, iterable $feed, $ids, callable $cb, float ...$nums)
+{
     $ok = is_array($rows) && is_array($feed) && is_callable($cb) && is_object($cb);
     $bad = is_string($rows)
         || is_bool($feed)
         || !is_float($ids)
         || is_float($nums);
+
     return [$ok, $bad];
 }
 
@@ -33,16 +35,26 @@ function pick(array $rows, iterable $feed, $ids, callable $cb, float ...$nums) {
  * @param mixed  $any
  * @param number $qty
  */
-function loose($any, $qty, string $code) {
+function loose($any, $qty, string $code)
+{
     return [is_int($any), is_float($qty), is_numeric($code), is_long($code)];
 }
 
-interface Shape {}
-class Circle implements Shape {}
-class Ring extends Circle {}
-class Label {}
+interface Shape
+{
+}
+class Circle implements Shape
+{
+}
+class Ring extends Circle
+{
+}
+class Label
+{
+}
 
-function redraw(Shape $s, Ring $r = null, int $n = 0, string $txt = '', array $list = []) {
+function redraw(Shape $s, Ring $r = null, int $n = 0, string $txt = '', array $list = [])
+{
     $s = $s ?? new Circle();
     $r = $r ?? new Circle();
     $r = new Label();
@@ -56,7 +68,8 @@ function redraw(Shape $s, Ring $r = null, int $n = 0, string $txt = '', array $l
     $txt .= 5;
 }
 
-function untyped($flag = null) {
+function untyped($flag = null)
+{
     $flag = 'on';
 }
 ```
@@ -64,15 +77,20 @@ function untyped($flag = null) {
 Reported:
 
 <ul>
-<li>line 5: This check is always false for the declared parameter type; is the parameter being reused?</li>
 <li>line 6: This check is always false for the declared parameter type; is the parameter being reused?</li>
-<li>line 7: This check is always true for the declared parameter type; is the parameter being reused?</li>
-<li>line 8: This check is always false for the declared parameter type; is the parameter being reused?</li>
-<li>line 28: Assigning a value of type \Label does not match the parameter&#39;s declared type.</li>
-<li>line 30: Assigning a value of type float does not match the parameter&#39;s declared type.</li>
-<li>line 34: Assigning a value of type string does not match the parameter&#39;s declared type.</li>
-<li>line 35: Assigning a value of type null does not match the parameter&#39;s declared type.</li>
+<li>line 7: This check is always false for the declared parameter type; is the parameter being reused?</li>
+<li>line 8: This check is always true for the declared parameter type; is the parameter being reused?</li>
+<li>line 9: This check is always false for the declared parameter type; is the parameter being reused?</li>
+<li>line 40: Assigning a value of type \Label does not match the parameter&#39;s declared type.</li>
+<li>line 42: Assigning a value of type float does not match the parameter&#39;s declared type.</li>
+<li>line 46: Assigning a value of type string does not match the parameter&#39;s declared type.</li>
+<li>line 47: Assigning a value of type null does not match the parameter&#39;s declared type.</li>
 </ul>
+
+## PHP versions
+
+No gating. All syntax (nullable/union types, `??`, variadics) is parsed at
+every level; upstream fixtures run at the test default (between 5.6 and 7.0).
 
 ## Configure
 

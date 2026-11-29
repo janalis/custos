@@ -14,15 +14,21 @@ Detect discarded file_put_contents followed on the same path by a resolved succe
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad($path, $payload) { file_put_contents($path, $payload); return true; }
+
+function bad($path, $payload)
+{
+    file_put_contents($path, $payload);
+
+    return true;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Verify the write before reporting success.</li>
+<li>line 5: Verify the write before reporting success.</li>
 </ul>
 
 ## Detection

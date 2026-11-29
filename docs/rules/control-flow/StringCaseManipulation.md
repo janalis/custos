@@ -17,9 +17,11 @@ case-insensitive variants of the position functions (`stripos`, `strripos`,
 
 ## Example
 
-```php{3,4,5,6}
+```php{5,6,7,8}
 <?php
-function lookup(string $text, string $term, array $row) {
+
+function lookup(string $text, string $term, array $row)
+{
     $a = strpos(strtoupper($text), strtoupper($term));
     $b = strrpos(strtolower($row['k']), 'abc');
     $c = strpos(strtoupper($text), $term);
@@ -30,6 +32,7 @@ function lookup(string $text, string $term, array $row) {
     $g = strpos(ucfirst($text), $term);
     $h = $row->strpos(strtolower($text), $term);
     $i = strpos($text, $row->strtolower($term));
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i];
 }
 ```
@@ -37,11 +40,16 @@ function lookup(string $text, string $term, array $row) {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;stripos($text, $term)&#39; instead of changing the case.</li>
-<li>line 4: Use &#39;strripos($row[&#39;k&#39;], &#39;abc&#39;)&#39; instead of changing the case.</li>
 <li>line 5: Use &#39;stripos($text, $term)&#39; instead of changing the case.</li>
-<li>line 6: Use &#39;mb_stripos($text, $term)&#39; instead of changing the case.</li>
+<li>line 6: Use &#39;strripos($row[&#39;k&#39;], &#39;abc&#39;)&#39; instead of changing the case.</li>
+<li>line 7: Use &#39;stripos($text, $term)&#39; instead of changing the case.</li>
+<li>line 8: Use &#39;mb_stripos($text, $term)&#39; instead of changing the case.</li>
 </ul>
+
+## PHP versions
+
+Detection is not gated. Below PHP 8.0 the fix additionally requires a needle
+of type `string` (F2).
 
 ## Configure
 

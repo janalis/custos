@@ -16,15 +16,21 @@ Inspect the composite reflection type members.
 
 Finding:
 
-```php{2}
+```php{8}
 <?php
-function consume(int|string $x) {} $r = new ReflectionFunction("consume"); $t = $r->getParameters()[0]->getType(); $t->getName();
+
+function consume(int|string $x)
+{
+}
+$r = new ReflectionFunction("consume");
+$t = $r->getParameters()[0]->getType();
+$t->getName();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Inspect the composite reflection type members.</li>
+<li>line 8: Inspect the composite reflection type members.</li>
 </ul>
 
 ## Detection

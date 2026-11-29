@@ -5,6 +5,60 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `analyse --complexity` reports modeled callable time and auxiliary space,
+  with independent input sizes, bounded project context, and explicit unknown
+  costs when a complete estimate cannot be proved.
+- Algorithm diagnostics cover repeated membership, deduplication, grouping,
+  counting, joins, sorting and selection, plus prefix, window, range, interval,
+  matrix, and byte-string queries.
+- Canonical sequence and subarray scans, histogram rectangles, trapped
+  rainwater, stock profits, and array rotations have dedicated diagnostics.
+  Distinct-byte substring analysis describes repeated work within the fixed
+  byte alphabet without claiming a quadratic asymptotic improvement.
+- Diagnostics identify repeated processing of growing collections and strings,
+  including searches, sorting, aggregation, joining, filtering, deduplication,
+  transforms, splitting, replacement, set operations, partial projections,
+  and retained serialization work.
+- Invariant-operation diagnostics cover stable aggregates, keys, collection
+  joins and filters, and string transforms, splits, searches, digests, and
+  replacement, with mutation and reference uncertainty kept explicit.
+- Project-scoped source-region and helper summaries support diagnostics for
+  unbounded suffix processing, repeated cursor and Unicode-prefix scans,
+  growing-state serialization, potential regex restart backtracking, and
+  overlapping generated wildcards.
+- `fix --complexity` applies supported safe quick-fixes. Selected patterns also
+  offer guarded risky rewrites through `fix --allow-risky`, retaining the
+  original algorithm for unsupported inputs. Other findings are diagnostic-only.
+
+### Changed
+
+- Move the opt-in algorithm analysis rules into a dedicated Complexity category.
+  `--complexity` selects that category from rule metadata; rule IDs, defaults,
+  severity, and quick-fix availability are unchanged. Their reference pages move
+  from `/rules/performance/` to `/rules/complexity/`.
+
+- Format documented PHP examples with the Symfony preset, preserving samples
+  whose original form demonstrates a finding and keeping example highlights
+  aligned with the formatted code.
+
+- Show canonical PHP-version notes consistently on rule pages, including
+  maximum bounds and separate reporting and quick-fix restrictions where
+  applicable.
+
+### Fixed
+
+- Grouped membership quick-fixes respect disabled rules, source suppressions,
+  and baselines; undefined callback captures no longer cause eager reads.
+- Loop caching and region rewrites reject reference-returning scopes and
+  key writes whose evaluation order or loop-carried mutation invalidates
+  the existing-key proof. Reference-taking consumers remain excluded from
+  lazy-cache rewrites.
+- Region and cache fixes preserve explicit line-number constants by withholding
+  line-changing rewrites in files using them. Callback indexing rejects
+  scope-mutating needles and retains the original callback stack depth.
+
 ## [0.2.7] - 2026-11-24
 
 ### Fixed

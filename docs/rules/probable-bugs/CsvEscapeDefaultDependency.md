@@ -16,15 +16,16 @@ Pass the CSV escape character explicitly.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
+
 fputcsv($fp, ["north", "south"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Pass the CSV escape character explicitly.</li>
+<li>line 3: Pass the CSV escape character explicitly.</li>
 </ul>
 
 ## Detection

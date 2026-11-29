@@ -14,15 +14,16 @@ Detect request-derived path components reaching file read/write/delete or includ
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-readfile('/srv/downloads/' . $_GET['file']);
+
+readfile('/srv/downloads/'.$_GET['file']);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Validate filesystem containment before using this path.</li>
+<li>line 3: Validate filesystem containment before using this path.</li>
 </ul>
 
 ## Detection

@@ -16,9 +16,11 @@ reads better rewritten that way.
 
 ## Example
 
-```php{3,7,15}
+```php{5,9,17}
 <?php
-function route($verb) {
+
+function route($verb)
+{
     switch ($verb) {
         case 'GET':
             serve();
@@ -48,10 +50,14 @@ function route($verb) {
 Reported:
 
 <ul>
-<li>line 3: This switch has a single case; an &#39;if&#39; is clearer.</li>
-<li>line 7: This switch has a single case and a default; an &#39;if&#39;/&#39;else&#39; is clearer.</li>
-<li>line 15: This switch only has a default branch; keep just its body.</li>
+<li>line 5: This switch has a single case; an &#39;if&#39; is clearer.</li>
+<li>line 9: This switch has a single case and a default; an &#39;if&#39;/&#39;else&#39; is clearer.</li>
+<li>line 17: This switch only has a default branch; keep just its body.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

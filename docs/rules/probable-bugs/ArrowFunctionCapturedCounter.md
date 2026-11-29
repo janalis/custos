@@ -14,15 +14,18 @@ Detect an arrow function updating a captured scalar counter when the same callab
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$n = 0; $next = fn() => ++$n; echo $next(), $next();
+
+$n = 0;
+$next = fn () => ++$n;
+echo $next(), $next();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use persistent shared state for this counter.</li>
+<li>line 4: Use persistent shared state for this counter.</li>
 </ul>
 
 ## Detection

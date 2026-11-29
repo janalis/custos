@@ -1,0 +1,1 @@
+<?php function windows(array $values,int $width){$result=[];for($i=0;$i<=count($values)-$width;$i++){$result[]=array_sum(array_slice($values,$i,$width));}return $result;}

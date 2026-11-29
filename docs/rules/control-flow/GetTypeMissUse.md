@@ -18,9 +18,11 @@ suggests the predicate, and flags strings that `gettype()` can never return.
 
 ::: code-group
 
-```php{3,4,5,6,7,8,9} [Before]
+```php{5,6,7,8,9,10,11} [Before]
 <?php
-function kinds($item, $mode = 'array') {
+
+function kinds($item, $mode = 'array')
+{
     $a = gettype($item->qty) === 'integer';
     $b = 'boolean' !== gettype($item);
     $c = gettype($item) == 'NULL';
@@ -33,13 +35,16 @@ function kinds($item, $mode = 'array') {
     $i = gettype($item) !== 'resource (closed)';
     $j = (gettype($item)) === 'string';
     $k = gettype($item) === ($item ? 'string' : 'object');
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $k];
 }
 ```
 
 ```php [After fix]
 <?php
-function kinds($item, $mode = 'array') {
+
+function kinds($item, $mode = 'array')
+{
     $a = is_int($item->qty);
     $b = !is_bool($item);
     $c = is_null($item);
@@ -52,6 +57,7 @@ function kinds($item, $mode = 'array') {
     $i = gettype($item) !== 'resource (closed)';
     $j = (gettype($item)) === 'string';
     $k = gettype($item) === ($item ? 'string' : 'object');
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $k];
 }
 ```
@@ -61,14 +67,18 @@ function kinds($item, $mode = 'array') {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;is_int($item-&gt;qty)&#39; instead.</li>
-<li>line 4: Use &#39;!is_bool($item)&#39; instead.</li>
-<li>line 5: Use &#39;is_null($item)&#39; instead.</li>
-<li>line 6: Use &#39;!is_float($item)&#39; instead.</li>
-<li>line 7: Use &#39;is_array($item)&#39; instead.</li>
-<li>line 8: gettype() never returns &#39;int&#39;.</li>
-<li>line 9: gettype() never returns &#39;null&#39;.</li>
+<li>line 5: Use &#39;is_int($item-&gt;qty)&#39; instead.</li>
+<li>line 6: Use &#39;!is_bool($item)&#39; instead.</li>
+<li>line 7: Use &#39;is_null($item)&#39; instead.</li>
+<li>line 8: Use &#39;!is_float($item)&#39; instead.</li>
+<li>line 9: Use &#39;is_array($item)&#39; instead.</li>
+<li>line 10: gettype() never returns &#39;int&#39;.</li>
+<li>line 11: gettype() never returns &#39;null&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

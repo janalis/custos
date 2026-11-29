@@ -14,17 +14,23 @@ Setting a custom HEAD method does not configure all of cURL's transfer behavior.
 
 ## Example
 
-```php{2,3}
+```php{5,9}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_CUSTOMREQUEST,"HEAD");curl_exec($h);
-$other=curl_init();curl_setopt($other,CURLOPT_CUSTOMREQUEST,"HEAD");curl_setopt($other,CURLOPT_NOBODY,false);curl_exec($other);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_CUSTOMREQUEST, "HEAD");
+curl_exec($h);
+$other = curl_init();
+curl_setopt($other, CURLOPT_CUSTOMREQUEST, "HEAD");
+curl_setopt($other, CURLOPT_NOBODY, false);
+curl_exec($other);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use CURLOPT_NOBODY for a HEAD transfer.</li>
-<li>line 3: Use CURLOPT_NOBODY for a HEAD transfer.</li>
+<li>line 5: Use CURLOPT_NOBODY for a HEAD transfer.</li>
+<li>line 9: Use CURLOPT_NOBODY for a HEAD transfer.</li>
 </ul>
 
 ## Detection

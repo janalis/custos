@@ -16,9 +16,11 @@ is shorter and makes the intent obvious.
 
 ## Example
 
-```php{3,4,5}
+```php{5,6,7}
 <?php
-function sizeOf($bag, $other) {
+
+function sizeOf($bag, $other)
+{
     $a = is_array($bag) || $bag instanceof \Countable;
     $b = ($bag instanceof Countable) || is_array($bag->items) || $bag->items instanceof Countable;
     $c = $other === null || (is_array($other) || ($other instanceof \Countable));
@@ -35,10 +37,15 @@ function sizeOf($bag, $other) {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;is_countable($bag)&#39; instead of the is_array()/instanceof Countable pair.</li>
-<li>line 4: Use &#39;is_countable($bag-&gt;items)&#39; instead of the is_array()/instanceof Countable pair.</li>
-<li>line 5: Use &#39;is_countable($other)&#39; instead of the is_array()/instanceof Countable pair.</li>
+<li>line 5: Use &#39;is_countable($bag)&#39; instead of the is_array()/instanceof Countable pair.</li>
+<li>line 6: Use &#39;is_countable($bag-&gt;items)&#39; instead of the is_array()/instanceof Countable pair.</li>
+<li>line 7: Use &#39;is_countable($other)&#39; instead of the is_array()/instanceof Countable pair.</li>
 </ul>
+
+## PHP versions
+
+Reported only when the configured language level is ≥ 7.4 (upstream gate,
+although `is_countable()` exists since 7.3). The upstream fixture runs at 7.4.
 
 ## Configure
 

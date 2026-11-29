@@ -16,14 +16,16 @@ Detect preg_split with PREG_SPLIT_DELIM_CAPTURE on a parsed literal regex contai
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-$parts=preg_split('/,/',$text,-1,PREG_SPLIT_DELIM_CAPTURE);
+
+$parts = preg_split('/,/', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
 ```
 
 ```php [After fix]
 <?php
-$parts=preg_split('/,/',$text,-1,0);
+
+$parts = preg_split('/,/', $text, -1, 0);
 ```
 
 :::
@@ -31,7 +33,7 @@ $parts=preg_split('/,/',$text,-1,0);
 Reported:
 
 <ul>
-<li>line 2: Remove the capture flag or add a capturing group.</li>
+<li>line 3: Remove the capture flag or add a capturing group.</li>
 </ul>
 
 ## Detection

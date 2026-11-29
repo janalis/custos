@@ -14,15 +14,24 @@ Detect match over a resolved enum when reachable enum cases are missing and ther
 
 ## Example
 
-```php{2}
+```php{10}
 <?php
-enum Choice {case Left;case Right;} function label(Choice $c) {return match($c) {Choice::Left=>'L'};}
+
+enum Choice
+{
+    case Left;
+    case Right;
+}
+function label(Choice $c)
+{
+    return match ($c) { Choice::Left => 'L' };
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle every reachable enum case.</li>
+<li>line 10: Handle every reachable enum case.</li>
 </ul>
 
 ## Detection

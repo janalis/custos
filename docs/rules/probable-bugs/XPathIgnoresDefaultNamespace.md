@@ -14,15 +14,19 @@ Unprefixed XPath names do not select elements in a nonempty default namespace. R
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$d=new DOMDocument();$d->loadXML('<root xmlns="urn:demo"><item/></root>');$x=new DOMXPath($d);$x->query("//item");
+
+$d = new DOMDocument();
+$d->loadXML('<root xmlns="urn:demo"><item/></root>');
+$x = new DOMXPath($d);
+$x->query("//item");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Register a namespace prefix for the XPath query.</li>
+<li>line 6: Register a namespace prefix for the XPath query.</li>
 </ul>
 
 ## Detection

@@ -16,9 +16,11 @@ corrected or deleted.
 
 ## Example
 
-```php{3,4,5}
+```php{5,6,7}
 <?php
-function audit() {
+
+function audit()
+{
     /** @noinspection PhpLegacyCheckInspector */
     /* @noinspection TypoNameInspection */
     /** @noinspection PhpUnused, PhpGoneAway -- kept for BC */
@@ -35,10 +37,14 @@ function audit() {
 Reported:
 
 <ul>
-<li>line 3: Suppressed inspection not recognized: PhpLegacyCheckInspector.</li>
-<li>line 4: Suppressed inspection not recognized: TypoNameInspection.</li>
-<li>line 5: Suppressed inspection not recognized: PhpGoneAway.</li>
+<li>line 5: Suppressed inspection not recognized: PhpLegacyCheckInspector.</li>
+<li>line 6: Suppressed inspection not recognized: TypoNameInspection.</li>
+<li>line 7: Suppressed inspection not recognized: PhpGoneAway.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

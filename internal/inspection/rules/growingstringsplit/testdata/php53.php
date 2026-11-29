@@ -1,0 +1,1 @@
+<?php function pieces(array $items){$text='';foreach($items as$piece){if(is_string($piece)&&$piece!==''){$text.=$piece;$parts=<warning descr="Avoid repeatedly splitting a growing string; defer full-string work when possible.">explode(',',$text)</warning>;}}}

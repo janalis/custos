@@ -20,7 +20,7 @@ Options `PREFER_PREFIX_STYLE = false`, `PREFER_SUFFIX_STYLE = true`:
 
 ::: code-group
 
-```php{3,4,5,6,7,12,14} [Before]
+```php{3,4,5,6,7,12,15} [Before]
 <?php
 
 $page += 1;
@@ -34,7 +34,9 @@ $total = $total + 1.0;
 $slots = [0, 0];
 $slots[1] += 1;
 
-while (true) { $n = $n - 1; }
+while (true) {
+    $n = $n - 1;
+}
 ```
 
 ```php [After fix]
@@ -51,7 +53,9 @@ $total = $total + 1.0;
 $slots = [0, 0];
 $slots[1]++;
 
-while (true) { $n--; }
+while (true) {
+    $n--;
+}
 ```
 
 :::
@@ -65,8 +69,12 @@ Reported:
 <li>line 6: Use &#39;$total++&#39; instead.</li>
 <li>line 7: Use &#39;self::$depth--&#39; instead.</li>
 <li>line 12: Use &#39;$slots[1]++&#39; instead.</li>
-<li>line 14: Use &#39;$n--&#39; instead.</li>
+<li>line 15: Use &#39;$n--&#39; instead.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

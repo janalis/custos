@@ -14,15 +14,20 @@ Detect assigning a missing instance property on a resolved PHP 8.2+ class with a
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-class Person {} $p=new Person(); $p->label='Mia';
+
+class Person
+{
+}
+$p = new Person();
+$p->label = 'Mia';
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Declare this property before assigning it.</li>
+<li>line 7: Declare this property before assigning it.</li>
 </ul>
 
 ## Detection

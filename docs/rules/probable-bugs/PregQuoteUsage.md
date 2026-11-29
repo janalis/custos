@@ -16,20 +16,25 @@ text breaks the surrounding pattern.
 
 ## Example
 
-```php{2,3}
+```php{3,4}
 <?php
-$re1 = '~' . preg_quote($needle) . '~i';
-$re2 = preg_quote ( $host );
-$re3 = '@^' . preg_quote($path, '@') . '$@';
+
+$re1 = '~'.preg_quote($needle).'~i';
+$re2 = preg_quote($host);
+$re3 = '@^'.preg_quote($path, '@').'$@';
 $re4 = $quoter->preg_quote($needle);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Pass the pattern delimiter to preg_quote() as its second argument.</li>
 <li>line 3: Pass the pattern delimiter to preg_quote() as its second argument.</li>
+<li>line 4: Pass the pattern delimiter to preg_quote() as its second argument.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

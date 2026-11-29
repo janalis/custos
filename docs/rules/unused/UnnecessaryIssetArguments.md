@@ -18,8 +18,9 @@ access is redundant. Drop them.
 
 ::: code-group
 
-```php{4,5,7} [Before]
+```php{5,6,8} [Before]
 <?php
+
 function has_city(array $order, $customer)
 {
     $a = isset($order, $order['ship']['city']);
@@ -32,12 +33,14 @@ function has_city(array $order, $customer)
     $d = isset($order['ship'], $order['ship']);
     $e = isset($order['bill']['zip'], $order['ship']);
     $f = isset($order);
+
     return [$a, $b, $c, $d, $e, $f];
 }
 ```
 
 ```php [After fix]
 <?php
+
 function has_city(array $order, $customer)
 {
     $a = isset($order['ship']['city']);
@@ -49,6 +52,7 @@ function has_city(array $order, $customer)
     $d = isset($order['ship'], $order['ship']);
     $e = isset($order['bill']['zip'], $order['ship']);
     $f = isset($order);
+
     return [$a, $b, $c, $d, $e, $f];
 }
 ```
@@ -58,10 +62,14 @@ function has_city(array $order, $customer)
 Reported:
 
 <ul>
-<li>line 4: Redundant isset() argument: a deeper array access already covers it.</li>
 <li>line 5: Redundant isset() argument: a deeper array access already covers it.</li>
-<li>line 7: Redundant isset() argument: a deeper array access already covers it.</li>
+<li>line 6: Redundant isset() argument: a deeper array access already covers it.</li>
+<li>line 8: Redundant isset() argument: a deeper array access already covers it.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

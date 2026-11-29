@@ -14,15 +14,16 @@ Detect array_flip of a literal array containing a value proven neither string no
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 array_flip([true]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Supply only string or integer values to array_flip.</li>
+<li>line 3: Supply only string or integer values to array_flip.</li>
 </ul>
 
 ## Detection

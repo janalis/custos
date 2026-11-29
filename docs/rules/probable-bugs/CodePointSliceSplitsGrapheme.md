@@ -14,15 +14,16 @@ A visible character can contain several Unicode code points. Slice display text 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$s=mb_substr("e\u{0301}",0,1,"UTF-8");
+
+$s = mb_substr("e\u{0301}", 0, 1, "UTF-8");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Slice display text at grapheme boundaries.</li>
+<li>line 3: Slice display text at grapheme boundaries.</li>
 </ul>
 
 ## Detection

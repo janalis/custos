@@ -22,7 +22,7 @@ func TestRegistryConsistency(t *testing.T) {
 
 // Catalogue order also determines which conflicting fixes get considered first.
 func TestStableExecutionOrder(t *testing.T) {
-	groups := []string{"Architecture", "Code style", "Compatibility", "Confusing constructs", "Control flow", "Language level migration", "Performance", "PHPUnit", "Probable bugs", "Security", "Type compatibility", "Unused"}
+	groups := []string{"Architecture", "Code style", "Compatibility", "Complexity", "Confusing constructs", "Control flow", "Language level migration", "Performance", "PHPUnit", "Probable bugs", "Security", "Type compatibility", "Unused"}
 	ranks := make(map[string]int, len(groups))
 	for rank, group := range groups {
 		ranks[group] = rank

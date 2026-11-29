@@ -1,0 +1,1 @@
+<?php function range_products(array $values,array $queries){$out=[];<warning descr="Index range products: repeated slice multiplication can become O(n + q) time with O(n) auxiliary space.">foreach($queries as $query){$slice=array_slice($values,$query[0],$query[1]);$out[]=array_product($slice);}</warning>return $out;}

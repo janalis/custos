@@ -18,58 +18,144 @@ main path positive and easier to follow.
 
 ::: code-group
 
-```php{6,9,13,16} [Before]
+```php{14,20,28,34} [Before]
 <?php
-function ready(): bool { return true; }
-function maybe(): ?bool { return null; }
 
-if (!ready()) { wait(); }
-else { go(); }
+function ready(): bool
+{
+    return true;
+}
+function maybe(): ?bool
+{
+    return null;
+}
 
-if ( ! ($left === $right) ) { differ(); }
-else { same(); }
+if (!ready()) {
+    wait();
+} else {
+    go();
+}
 
-if ($mode === 1) { one(); }
-elseif (!isset($cfg['x'])) { fallback(); }
-else { useCfg(); }
+if (!($left === $right)) {
+    differ();
+} else {
+    same();
+}
 
-if (FALSE === ready()) { wait(); }
-else { go(); }
+if ($mode === 1) {
+    one();
+} elseif (!isset($cfg['x'])) {
+    fallback();
+} else {
+    useCfg();
+}
 
-if (false === maybe()) { a(); } else { b(); }
-if (!empty($list)) { a(); } else { b(); }
-if ((!ready())) { a(); } else { b(); }
-if (!ready()) { a(); } else b();
-if (!ready()) a(); else { b(); }
-if (!$p || !$q) { a(); } else { b(); }
-if (!ready()) { a(); }
+if (FALSE === ready()) {
+    wait();
+} else {
+    go();
+}
+
+if (false === maybe()) {
+    a();
+} else {
+    b();
+}
+if (!empty($list)) {
+    a();
+} else {
+    b();
+}
+if ((!ready())) {
+    a();
+} else {
+    b();
+}
+if (!ready()) {
+    a();
+} else b();
+if (!ready()) a();
+else {
+    b();
+}
+if (!$p || !$q) {
+    a();
+} else {
+    b();
+}
+if (!ready()) {
+    a();
+}
 ```
 
 ```php [After fix]
 <?php
-function ready(): bool { return true; }
-function maybe(): ?bool { return null; }
 
-if (ready()) { go(); }
-else { wait(); }
+function ready(): bool
+{
+    return true;
+}
+function maybe(): ?bool
+{
+    return null;
+}
 
-if ($left === $right) { same(); }
-else { differ(); }
+if (ready()) {
+    go();
+} else {
+    wait();
+}
 
-if ($mode === 1) { one(); }
-elseif (isset($cfg['x'])) { useCfg(); }
-else { fallback(); }
+if ($left === $right) {
+    same();
+} else {
+    differ();
+}
 
-if (ready()) { go(); }
-else { wait(); }
+if ($mode === 1) {
+    one();
+} elseif (isset($cfg['x'])) {
+    useCfg();
+} else {
+    fallback();
+}
 
-if (false === maybe()) { a(); } else { b(); }
-if (!empty($list)) { a(); } else { b(); }
-if ((!ready())) { a(); } else { b(); }
-if (!ready()) { a(); } else b();
-if (!ready()) a(); else { b(); }
-if (!$p || !$q) { a(); } else { b(); }
-if (!ready()) { a(); }
+if (ready()) {
+    go();
+} else {
+    wait();
+}
+
+if (false === maybe()) {
+    a();
+} else {
+    b();
+}
+if (!empty($list)) {
+    a();
+} else {
+    b();
+}
+if ((!ready())) {
+    a();
+} else {
+    b();
+}
+if (!ready()) {
+    a();
+} else b();
+if (!ready()) a();
+else {
+    b();
+}
+if (!$p || !$q) {
+    a();
+} else {
+    b();
+}
+if (!ready()) {
+    a();
+}
 ```
 
 :::
@@ -77,11 +163,17 @@ if (!ready()) { a(); }
 Reported:
 
 <ul>
-<li>line 6: Negated condition with an else branch; swap the branches and drop the negation.</li>
-<li>line 9: Negated condition with an else branch; swap the branches and drop the negation.</li>
-<li>line 13: Negated condition with an else branch; swap the branches and drop the negation.</li>
-<li>line 16: Negated condition with an else branch; swap the branches and drop the negation.</li>
+<li>line 14: Negated condition with an else branch; swap the branches and drop the negation.</li>
+<li>line 20: Negated condition with an else branch; swap the branches and drop the negation.</li>
+<li>line 28: Negated condition with an else branch; swap the branches and drop the negation.</li>
+<li>line 34: Negated condition with an else branch; swap the branches and drop the negation.</li>
 </ul>
+
+## PHP versions
+
+No gating. The D4b type check relies on declared return types (PHP 7.0+
+syntax) or literal types; upstream fixtures use `: bool` / `: ?bool`
+functions.
 
 ## Configure
 
