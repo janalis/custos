@@ -98,7 +98,16 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	exit := exitCode(items, *failOn)
 	if c.complexity {
 		items = append(items, estimates...)
-		status.Issues = append(status.Issues, estimateIssues...)
+		// Rules already report an incomplete scope per file: list it once.
+		reported := map[[2]string]bool{}
+		for _, issue := range status.Issues {
+			reported[[2]string{issue.Path, issue.Reason}] = true
+		}
+		for _, issue := range estimateIssues {
+			if !reported[[2]string{issue.Path, issue.Reason}] {
+				status.Issues = append(status.Issues, issue)
+			}
+		}
 		status.Complete = len(status.Issues) == 0
 	}
 	if err := report.WriteWithAnalysis(stdout, *format, items, len(s.project.Files), status, docs...); err != nil {

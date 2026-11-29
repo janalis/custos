@@ -66,3 +66,36 @@ func TestAdditionalComplexityRuleSelection(t *testing.T) {
 		}
 	}
 }
+
+// An incomplete scope is reported by the rules and the estimates alike:
+// each file lists it once.
+func TestComplexityScopeIssueListedOncePerFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sample.php")
+	if err := os.WriteFile(path, []byte("<?php function walk(array $items) { foreach ($items as $item) { echo $item; } }"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "broken.php"), []byte("<?php function"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// All complexity rules report the gap with the estimates; a rule without
+	// scan facts leaves it to the estimates alone.
+	for _, args := range [][]string{nil, {"--rule", "RepeatedMembershipScan"}} {
+		_, out, _ := runCLI(t, append(append([]string{"analyse", "--complexity", "--no-cache", "--format", "json"}, args...), path)...)
+		var result struct {
+			Analysis struct {
+				Incomplete []struct{ Path, Reason string }
+			}
+		}
+		if err := json.Unmarshal([]byte(out), &result); err != nil {
+			t.Fatal(err, out)
+		}
+		seen := map[[2]string]int{}
+		for _, issue := range result.Analysis.Incomplete {
+			seen[[2]string{issue.Path, issue.Reason}]++
+		}
+		if seen[[2]string{path, "complexity-scope"}] != 1 {
+			t.Fatalf("%v: %v %s", args, seen, out)
+		}
+	}
+}
