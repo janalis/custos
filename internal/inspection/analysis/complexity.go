@@ -40,6 +40,9 @@ func (c *Context) ScanFacts() []complexity.ScanFact {
 	for range known.unknown {
 		c.Gap("complexity-budget", c.File.Span())
 	}
+	if snapshot.IncompleteScope() {
+		c.Gap("complexity-scope", c.File.Span())
+	}
 	out := append([]complexity.ScanFact(nil), known.facts...)
 	for i := range out {
 		out[i].Unknown = append([]string(nil), out[i].Unknown...)

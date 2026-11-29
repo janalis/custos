@@ -1,7 +1,9 @@
 package project
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -12,34 +14,41 @@ import (
 
 // Complexity returns informational callable estimates using the exact sources
 // just analyzed. Adapters append these after baseline and exit-code selection.
+// The scope and snapshot the rules used are reused when they cover those
+// sources; otherwise they are loaded once here.
 func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item, []diagnostic.AnalysisLocation) {
-	var files []*syntax.File
 	sources := map[string][]byte{}
 	for _, r := range results {
-		if r.Err != nil {
-			continue
+		if r.Err == nil {
+			sources[r.Path] = r.Src
 		}
-		files = append(files, syntax.ParseBest(r.Path, r.Src, p.Options.Parse))
-		sources[r.Path] = r.Src
 	}
-	scope := p.Options.Scope
-	if len(scope) == 0 {
-		scope = p.Options.Paths
+	loaded := p.complexityScope
+	if loaded == nil || !loaded.covers(sources) {
+		scope := p.Options.Scope
+		if len(scope) == 0 {
+			scope = p.Options.Paths
+		}
+		// Unreadable requested files are already reported: never load them
+		// again as dependencies.
+		known := make(map[string][]byte, len(results))
+		for _, r := range results {
+			known[r.Path] = r.Src
+		}
+		loaded = LoadComplexityScope(scope, p.Options.Exclude, known, p.Options.Parse, nil, p.Options.Analysis.PHP)
 	}
-	dependencies, incomplete := complexityScope(scope, p.Options.Exclude, sources, p.Options.Parse, 4096, 64<<20)
-	files = append(files, dependencies...)
 	var issues []diagnostic.AnalysisLocation
-	if incomplete {
+	if loaded.incomplete {
 		for _, result := range results {
 			issues = append(issues, diagnostic.AnalysisLocation{Path: result.Path, Reason: "complexity-scope", Line: 1, Column: 1, EndLine: 1, EndColumn: 1})
 		}
 	}
 	out := []diagnostic.Item{}
-	for _, r := range complexity.Analyze(files) {
+	for _, r := range complexity.AnalyzeSnapshot(loaded.files, loaded.snapshot) {
 		if _, requested := sources[r.Path]; !requested {
 			continue
 		}
-		if incomplete {
+		if loaded.incomplete {
 			r.Time = "unknown (incomplete project scope)"
 			r.Space = "unknown"
 			r.Unknown = append(r.Unknown, "project scope unavailable or exceeds complexity budget")
@@ -62,7 +71,9 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 	return out, issues
 }
 
-// complexityScope bounds extra scope sources independently of requested files.
+// complexityScope bounds extra scope sources independently of requested
+// files, reading and parsing them in parallel. Files are kept in discovery
+// order; a file over the size limit is skipped, and the scope is incomplete.
 func complexityScope(scope, exclude []string, requested map[string][]byte, parse syntax.Options, maxFiles, maxBytes int) ([]*syntax.File, bool) {
 	if len(scope) == 0 {
 		return nil, false
@@ -76,34 +87,63 @@ func complexityScope(scope, exclude []string, requested map[string][]byte, parse
 		absolute, _ := filepath.Abs(path)
 		seen[absolute] = true
 	}
-	var files []*syntax.File
-	total := 0
-	incomplete := false
+	var pending []string
 	for _, path := range paths {
 		absolute, _ := filepath.Abs(path)
-		if seen[absolute] {
-			continue
+		if !seen[absolute] {
+			pending = append(pending, path)
 		}
-		if len(files) >= maxFiles {
-			return files, true
-		}
-		src, err := complexityReadSource(path)
-		if err != nil {
+	}
+	incomplete := false
+	if len(pending) > maxFiles {
+		pending, incomplete = pending[:maxFiles], true
+	}
+	// Select by size in discovery order before reading, so the byte budget
+	// keeps the same files on every run; a file over the size limit is
+	// skipped rather than ending the scope.
+	accepted := pending[:0:0]
+	total := 0
+	for _, path := range pending {
+		size := complexityStatSize(path)
+		if size > syntax.MaxFileSize {
 			incomplete = true
 			continue
 		}
-		total += len(src)
-		if total > maxBytes || len(src) > syntax.MaxFileSize {
-			return files, true
+		if total += size; total > maxBytes {
+			incomplete = true
+			break
 		}
-		tree := syntax.ParseBest(path, src, parse)
-		if len(tree.Errors) > 0 {
+		accepted = append(accepted, path)
+	}
+	trees := make([]*syntax.File, len(accepted))
+	_ = Each(context.Background(), len(accepted), func(i int) {
+		src, err := complexityReadSource(accepted[i])
+		if err != nil || len(src) > syntax.MaxFileSize {
+			return
+		}
+		if tree := syntax.ParseBest(accepted[i], src, parse); len(tree.Errors) == 0 {
+			trees[i] = tree
+		}
+	})
+	var files []*syntax.File
+	for _, tree := range trees {
+		if tree == nil {
 			incomplete = true
 			continue
 		}
 		files = append(files, tree)
 	}
 	return files, incomplete
+}
+
+// complexityStatSize is a file's size for budgeting; unreadable files count
+// as empty and fail when read.
+var complexityStatSize = func(path string) int {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return int(info.Size())
 }
 
 // complexityReadSource uses the standard bounded reader; tests simulate read races.

@@ -58,8 +58,9 @@ function s(array $a){ return [...$a]; }
 function o($x){ return (array)$x; }
 function c(array $a){ return (string)$a === ''; }
 function l(array $a){ return $a === null; }
-function i(int $a, int $b){ return $a + $b < $a; }`)
-	for name, want := range map[string]string{"e": "O(n1 + n2)", "u": "O(n1 + n2)", "s": "O(n1)", "l": "O(1)", "i": "O(1)"} {
+function i(int $a, int $b){ return $a + $b < $a; }
+function k(array $a){ $b = 1; return $a == $b; }`)
+	for name, want := range map[string]string{"e": "O(n1 + n2)", "u": "O(n1 + n2)", "s": "O(n1)", "l": "O(1)", "i": "O(1)", "k": "O(n1)"} {
 		if r := got["f0.php:"+name]; r.Time != want {
 			t.Errorf("%s: %+v, want %s", name, r, want)
 		}

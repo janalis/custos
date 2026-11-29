@@ -50,6 +50,10 @@ type Project struct {
 	Engine  *analysis.Engine
 	Files   []string
 	Options Options
+
+	// complexityScope is the scope the last analysis published to rules,
+	// reused by Complexity estimates.
+	complexityScope *ComplexityScope
 }
 
 // Open configures inspections and discovers their requested file patterns.
@@ -129,7 +133,8 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 				captured[path] = read[i]
 			}
 		}
-		engine = engine.WithComplexity(BuildScanCosts(scope, p.Options.Exclude, captured, p.Options.Parse, ix, p.Options.Analysis.PHP))
+		p.complexityScope = LoadComplexityScope(scope, p.Options.Exclude, captured, p.Options.Parse, ix, p.Options.Analysis.PHP)
+		engine = engine.WithComplexity(p.complexityScope.Snapshot())
 	}
 
 	var snapshot *flow.Snapshot

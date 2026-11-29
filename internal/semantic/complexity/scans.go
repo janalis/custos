@@ -41,7 +41,21 @@ type scanFile struct {
 }
 
 // ScanSnapshot is immutable and belongs to the complete supplied source revision.
-type ScanSnapshot struct{ files map[string]scanFile }
+type ScanSnapshot struct {
+	files      map[string]scanFile
+	incomplete bool
+}
+
+// WithIncompleteScope returns a copy recording that the project scope it was
+// built from was truncated or partly unreadable: facts may be missing.
+func (s *ScanSnapshot) WithIncompleteScope() *ScanSnapshot {
+	c := *s
+	c.incomplete = true
+	return &c
+}
+
+// IncompleteScope reports whether facts may be missing from a truncated scope.
+func (s *ScanSnapshot) IncompleteScope() bool { return s != nil && s.incomplete }
 
 // Digest identifies the complete immutable source set in a cache key.
 func (s *ScanSnapshot) Digest() string {

@@ -129,3 +129,92 @@ func TestComplexityMixedMembershipFamiliesPreserveProjectFixPipeline(t *testing.
 		t.Fatalf("original %s fixed %s %v", before, after, err)
 	}
 }
+
+func TestComplexityScopeSkipsOversizedFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.php"), `<?php function a() {}`)
+	writeFile(t, filepath.Join(dir, "b.php"), `<?php function b() {}`)
+	writeFile(t, filepath.Join(dir, "c.php"), `<?php function c() {}`)
+	old := complexityStatSize
+	t.Cleanup(func() { complexityStatSize = old })
+	complexityStatSize = func(path string) int {
+		if filepath.Base(path) == "b.php" {
+			return syntax.MaxFileSize + 1
+		}
+		return old(path)
+	}
+	got, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, 10, 1000)
+	if !incomplete || len(got) != 2 || filepath.Base(got[0].Path) != "a.php" || filepath.Base(got[1].Path) != "c.php" {
+		t.Fatalf("incomplete=%v %d files", incomplete, len(got))
+	}
+	if complexityStatSize(filepath.Join(dir, "missing.php")) != 0 {
+		t.Fatal("missing file sized")
+	}
+}
+
+func TestComplexityScopeByteBudgetIsDeterministic(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.php", "b.php", "c.php"} {
+		writeFile(t, filepath.Join(dir, name), `<?php function `+strings.TrimSuffix(name, ".php")+`() {}`)
+	}
+	for range 20 {
+		got, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, 10, 45)
+		if !incomplete || len(got) != 2 || filepath.Base(got[1].Path) != "b.php" {
+			t.Fatalf("incomplete=%v %d files", incomplete, len(got))
+		}
+	}
+}
+
+func TestComplexityScopeIncompleteReachesRules(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "broken.php"), `<?php function`)
+	src := []byte(`<?php function f(array $a) {}`)
+	loaded := LoadComplexityScope([]string{dir}, nil, map[string][]byte{filepath.Join(dir, "f.php"): src}, syntax.Options{}, nil, phpversion.PHP84)
+	if !loaded.Snapshot().IncompleteScope() || !loaded.incomplete {
+		t.Fatal("truncated scope published as complete")
+	}
+	if complete := LoadComplexityScope(nil, nil, map[string][]byte{"f.php": src}, syntax.Options{}, nil, phpversion.PHP84); complete.Snapshot().IncompleteScope() {
+		t.Fatal("complete scope marked incomplete")
+	}
+}
+
+func TestComplexityReusesAnalyzedScope(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "helper.php")
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $item) { echo $item; } }`)
+	caller := filepath.Join(dir, "caller.php")
+	src := `<?php function caller(array $items) { helper($items); }`
+	writeFile(t, caller, src)
+	p, err := Open(catalogue.All(), Options{Root: dir, Paths: []string{caller}, Scope: []string{dir}, Analysis: analysis.Config{PHP: phpversion.PHP84, Only: []string{"GrowingCollectionSearch"}, EnableAll: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := p.AnalyzeReport()
+	if p.complexityScope == nil || !p.complexityScope.covers(map[string][]byte{caller: []byte(src)}) {
+		t.Fatal("analysis did not publish its scope")
+	}
+	// The dependency changes on disk after analysis: estimates keep the bytes
+	// the rules saw.
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $a) { foreach($items as $b) {} } }`)
+	got, issues := p.Complexity(results)
+	if len(got) != 1 || len(issues) != 0 || !strings.Contains(got[0].Message, "time O(n1);") {
+		t.Fatalf("%+v %+v", got, issues)
+	}
+	if p.complexityScope.covers(map[string][]byte{caller: []byte("<?php changed")}) || p.complexityScope.covers(map[string][]byte{"other.php": nil}) {
+		t.Fatal("covers accepted different bytes")
+	}
+}
+
+func TestComplexityDoesNotReloadUnreadableRequestedFile(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.php")
+	writeFile(t, bad, `<?php function`)
+	p := &Project{Options: Options{Scope: []string{dir}}}
+	_, issues := p.Complexity([]diagnostic.FileResult{
+		{Path: bad, Err: errors.New("unreadable")},
+		{Path: filepath.Join(dir, "a.php"), Src: []byte(`<?php function f() {}`)},
+	})
+	if len(issues) != 0 {
+		t.Fatalf("unreadable requested file voided the scope: %+v", issues)
+	}
+}

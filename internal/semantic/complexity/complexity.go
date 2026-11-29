@@ -122,7 +122,13 @@ func join(cs []cost) string {
 // without modifying its syntax tree.
 // Unresolved operations and recursion remain explicit unknowns.
 func Analyze(files []*syntax.File) []Result {
-	scanSnapshot := BuildScanSnapshot(files, nil, phpversion.Max)
+	return AnalyzeSnapshot(files, BuildScanSnapshot(files, nil, phpversion.Max))
+}
+
+// AnalyzeSnapshot estimates each declared callable against the scan facts
+// published to rules, so estimates and rule findings agree on index, PHP
+// version and source bytes.
+func AnalyzeSnapshot(files []*syntax.File, scanSnapshot *ScanSnapshot) []Result {
 	var all []callable
 	var inventory func(*syntax.File, syntax.Node)
 	inventory = func(f *syntax.File, n syntax.Node) {
@@ -554,11 +560,9 @@ func Analyze(files []*syntax.File) []Result {
 		// the callable instead of every fact of the file.
 		first := sort.Search(len(known.facts), func(i int) bool { return known.facts[i].Span.Start >= c.node.Span().Start })
 		for _, fact := range known.facts[first:] {
+			// Facts nest in the syntax tree: one starting inside ends inside.
 			if fact.Span.Start > c.node.Span().End {
 				break
-			}
-			if fact.Span.End > c.node.Span().End {
-				continue
 			}
 			if fact.Kind == GrowingStateSerialization || fact.Kind == GrowingCollectionSort || fact.Kind == GrowingCollectionProjection || collectionKind(fact.Kind) || stringGrowthConsumer(fact.Kind) || fact.Kind == LoopInvariantStringSplit || fact.Kind == LoopInvariantStringSearch || fact.Kind == LoopInvariantStringDigest || fact.Kind == LoopInvariantCollectionJoin || fact.Kind == LoopInvariantCollectionFilter || fact.Kind == LoopInvariantStringReplacement {
 				scanOrdinal++

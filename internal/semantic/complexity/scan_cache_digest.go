@@ -48,6 +48,9 @@ func (s *ScanSnapshot) DiagnosticDigest() string {
 		}
 		return a.Fact.Kind < b.Fact.Kind
 	})
-	data, _ := json.Marshal(entries)
+	data, _ := json.Marshal(struct {
+		Incomplete bool
+		Entries    []entry
+	}{s.incomplete, entries})
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
