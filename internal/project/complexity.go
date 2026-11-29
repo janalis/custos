@@ -44,6 +44,7 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 		}
 	}
 	out := []diagnostic.Item{}
+	lines := map[string]*syntax.LineIndex{}
 	for _, r := range complexity.AnalyzeSnapshot(loaded.files, loaded.snapshot) {
 		if _, requested := sources[r.Path]; !requested {
 			continue
@@ -53,7 +54,11 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 			r.Space = "unknown"
 			r.Unknown = append(r.Unknown, "project scope unavailable or exceeds complexity budget")
 		}
-		li := syntax.NewLineIndex(sources[r.Path])
+		li := lines[r.Path] // one index per file, not per callable
+		if li == nil {
+			li = syntax.NewLineIndex(sources[r.Path])
+			lines[r.Path] = li
+		}
 		l, c := li.RuneColumn(r.Span.Start)
 		el, ec := li.RuneColumn(r.Span.End)
 		msg := fmt.Sprintf("%s: time %s; auxiliary space %s", r.Name, r.Time, r.Space)
