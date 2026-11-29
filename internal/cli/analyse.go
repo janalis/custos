@@ -63,7 +63,14 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 	start := time.Now()
 	results := s.project.AnalyzeReport()
+	// Estimates belong to the measured run: profile and time them too.
+	var estimates []diagnostic.Item
+	var estimateIssues []diagnostic.AnalysisLocation
+	if c.complexity {
+		estimates, estimateIssues = s.project.Complexity(results)
+	}
 	stop()
+	elapsed := time.Since(start)
 	items := diagnostic.Items(results)
 	if *genBaseline != "" {
 		n, err := baseline.Write(*genBaseline, items)
@@ -90,9 +97,8 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 	exit := exitCode(items, *failOn)
 	if c.complexity {
-		estimates, issues := s.project.Complexity(results)
 		items = append(items, estimates...)
-		status.Issues = append(status.Issues, issues...)
+		status.Issues = append(status.Issues, estimateIssues...)
 		status.Complete = len(status.Issues) == 0
 	}
 	if err := report.WriteWithAnalysis(stdout, *format, items, len(s.project.Files), status, docs...); err != nil {
@@ -113,7 +119,7 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 
 	if *stats {
-		fmt.Fprintf(stderr, "custos: %d files, %d rules, PHP %s (%s), %v\n", len(s.project.Files), len(s.project.Engine.Rules()), s.cfg.PHP, s.cfg.PHPSource, time.Since(start).Round(time.Millisecond))
+		fmt.Fprintf(stderr, "custos: %d files, %d rules, PHP %s (%s), %v\n", len(s.project.Files), len(s.project.Engine.Rules()), s.cfg.PHP, s.cfg.PHPSource, elapsed.Round(time.Millisecond))
 	}
 	return exit, nil
 }
