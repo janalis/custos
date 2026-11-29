@@ -20,7 +20,13 @@ func (s *ScanSnapshot) DiagnosticDigest() string {
 		Unknown []string
 	}
 	var entries []entry
-	for path, file := range s.files {
+	paths := make([]string, 0, len(s.files))
+	for path := range s.files {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	for _, path := range paths {
+		file := s.files[path]
 		if len(file.unknown) > 0 {
 			entries = append(entries, entry{Path: path, Unknown: file.unknown})
 		}
@@ -28,7 +34,8 @@ func (s *ScanSnapshot) DiagnosticDigest() string {
 			entries = append(entries, entry{Path: path, Fact: fact})
 		}
 	}
-	sort.Slice(entries, func(i, j int) bool {
+	// Stable: entries tied on path, span and kind keep their snapshot order.
+	sort.SliceStable(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
 		if a.Path != b.Path {
 			return a.Path < b.Path

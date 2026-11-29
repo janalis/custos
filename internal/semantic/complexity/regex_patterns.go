@@ -23,7 +23,15 @@ type regexScope struct {
 	sinks   []syntax.Expr
 }
 
-func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) map[string][]ScanFact {
+// regexFacts returns restart-backtracking facts and, per file, the reasons an
+// exhausted inspection budget left facts unproven.
+func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) (map[string][]ScanFact, map[string][]string) {
+	unknown := map[string][]string{}
+	exhausted := func(path string) {
+		if len(unknown[path]) == 0 {
+			unknown[path] = []string{"regex declaration budget"}
+		}
+	}
 	if ix == nil {
 		ix = index.New(nil)
 		for _, f := range files {
@@ -39,6 +47,7 @@ func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) m
 		syntax.Inspect(f, func(n syntax.Node) bool {
 			budget--
 			if budget < 0 {
+				exhausted(f.Path)
 				return false
 			}
 			switch x := n.(type) {
@@ -71,6 +80,7 @@ func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) m
 		syntax.Inspect(scope.node, func(n syntax.Node) bool {
 			budget--
 			if budget < 0 {
+				exhausted(scope.call.file.Path)
 				return false
 			}
 			if n != scope.node {
@@ -158,7 +168,7 @@ func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) m
 			}
 		}
 	}
-	return out
+	return out, unknown
 }
 
 func regexPatternArg(m *scanModel, c *scanCallable, call *syntax.FuncCall) (syntax.Expr, bool, bool) {

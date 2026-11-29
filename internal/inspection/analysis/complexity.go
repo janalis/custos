@@ -32,13 +32,29 @@ func (c *Context) ScanFacts() []complexity.ScanFact {
 	if snapshot == nil {
 		snapshot = c.Shared(scanFactsKey{}, func() any { return complexity.BuildScanSnapshot([]*syntax.File{c.File}, c.Index(), c.PHP) }).(*complexity.ScanSnapshot)
 	}
-	for range snapshot.Unknown(c.File) {
+	// Verify the source digest once per file, not once per consuming rule.
+	known := c.Shared(scanFileFactsKey{}, func() any {
+		facts, unknown := snapshot.FileFacts(c.File)
+		return scanFileFacts{facts, unknown}
+	}).(scanFileFacts)
+	for range known.unknown {
 		c.Gap("complexity-budget", c.File.Span())
 	}
-	return snapshot.Facts(c.File)
+	out := append([]complexity.ScanFact(nil), known.facts...)
+	for i := range out {
+		out[i].Unknown = append([]string(nil), out[i].Unknown...)
+	}
+	return out
 }
 
-type scanFactsKey struct{}
+type (
+	scanFactsKey     struct{}
+	scanFileFactsKey struct{}
+	scanFileFacts    struct {
+		facts   []complexity.ScanFact
+		unknown []string
+	}
+)
 
 // ComplexityDigest identifies published diagnostics so dependent body changes
 // that change scan facts invalidate cached findings.

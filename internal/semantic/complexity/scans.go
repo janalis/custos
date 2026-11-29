@@ -64,30 +64,31 @@ func (s *ScanSnapshot) Digest() string {
 
 // Unknown returns bounded-analysis limitations for this exact source revision.
 func (s *ScanSnapshot) Unknown(file *syntax.File) []string {
-	if s == nil || file == nil {
-		return nil
-	}
-	f, ok := s.files[file.Path]
-	if !ok || f.digest != sha256.Sum256(file.Src) {
-		return nil
-	}
-	return append([]string(nil), f.unknown...)
+	_, unknown := s.FileFacts(file)
+	return unknown
 }
 
 // Facts returns owned copies only for exactly the source used to build the snapshot.
 func (s *ScanSnapshot) Facts(file *syntax.File) []ScanFact {
+	facts, _ := s.FileFacts(file)
+	return facts
+}
+
+// FileFacts returns owned copies of a file's facts and unknown reasons,
+// verifying the source digest once for both.
+func (s *ScanSnapshot) FileFacts(file *syntax.File) ([]ScanFact, []string) {
 	if s == nil || file == nil {
-		return nil
+		return nil, nil
 	}
 	f, ok := s.files[file.Path]
 	if !ok || f.digest != sha256.Sum256(file.Src) {
-		return nil
+		return nil, nil
 	}
 	out := append([]ScanFact(nil), f.facts...)
 	for i := range out {
 		out[i].Unknown = append([]string(nil), out[i].Unknown...)
 	}
-	return out
+	return out, append([]string(nil), f.unknown...)
 }
 
 type scanCallable struct {
@@ -189,7 +190,10 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 	}
 	split := stringSplitFacts(&m, files)
 	growth := growthFacts(&m)
-	regex := regexFacts(files, ix, php)
+	regex, regexUnknown := regexFacts(files, ix, php)
+	for path, reasons := range regexUnknown {
+		m.unknown[path] = append(m.unknown[path], reasons...)
+	}
 	for path, f := range s.files {
 		f.facts = append(f.facts, m.facts[path]...)
 		f.facts = append(f.facts, growth[path]...)

@@ -201,17 +201,49 @@ func Analyze(files []*syntax.File) []Result {
 		}
 		globals[key] = i
 	}
+	type knownFacts struct {
+		facts   []ScanFact
+		unknown []string
+	}
+	perFile := map[*syntax.File]knownFacts{}
+	// fileFacts verifies each source digest once rather than once per callable.
+	fileFacts := func(f *syntax.File) knownFacts {
+		v, ok := perFile[f]
+		if !ok {
+			v.facts, v.unknown = scanSnapshot.FileFacts(f)
+			perFile[f] = v
+		}
+		return v
+	}
+	scoped := map[*syntax.File]bool{}
+	// namespaced memoizes whether unqualified calls in a file may resolve
+	// through a namespace or import, once per file instead of once per call.
+	namespaced := func(f *syntax.File) bool {
+		v, ok := scoped[f]
+		if !ok {
+			for _, stmt := range f.Stmts {
+				switch stmt.(type) {
+				case *syntax.Namespace, *syntax.Use:
+					v = true
+				}
+			}
+			scoped[f] = v
+		}
+		return v
+	}
 	var summarize func(int, int) summary
-	summarize = func(ci, depth int) summary {
+	// chain counts nested callee summaries, so a long acyclic call chain ends
+	// in an explicit unknown instead of unbounded recursion.
+	summarize = func(ci, chain int) summary {
 		if v, ok := cache[ci]; ok {
 			return v
 		}
 		c := all[ci]
-		if active[ci] || depth > 64 {
+		if active[ci] || chain > maxCallChain {
 			return summary{unknown: true}
 		}
 		if recurrenceTime, recurrenceSpace, ok := recurrence(c); ok && !ambiguous[strings.ToLower(c.name)] {
-			if _, global := globals[strings.ToLower(c.name)]; global {
+			if target, global := globals[strings.ToLower(c.name)]; global && target == ci {
 				r := Result{Path: c.file.Path, Name: c.name, Span: c.node.Span(), Time: text(recurrenceTime), Space: text(recurrenceSpace), Dimensions: []Dimension{{"n1", "max(0, numeric magnitude of $" + c.params[0].Var.Name + ")"}}, Assumptions: []string{"unit-cost scalar operations; recursive calls consume stack space"}}
 				v := summary{r, []cost{recurrenceTime}, false}
 				cache[ci] = v
@@ -225,10 +257,12 @@ func Analyze(files []*syntax.File) []Result {
 		dims := map[string]string{}
 		sized := map[string]bool{}
 		meanings := map[string]string{}
+		kinds := map[string]string{}
 		for _, p := range c.params {
 			if p.Var != nil {
 				dims[p.Var.Name] = "n" + fmt.Sprint(len(dims)+1)
 				if typ, ok := p.Type.(*syntax.Name); ok {
+					kinds[p.Var.Name] = strings.ToLower(typ.Value)
 					sized[p.Var.Name] = strings.EqualFold(typ.Value, "array") || strings.EqualFold(typ.Value, "string")
 					switch strings.ToLower(typ.Value) {
 					case "int":
@@ -257,6 +291,38 @@ func Analyze(files []*syntax.File) []Result {
 			}
 			reasons["unresolved input size"] = true
 			return nil
+		}
+		// operands charges value comparison, array union and copies by the
+		// sized parameters they read; untyped parameters stay unknown.
+		operands := func(m cost, space bool, ops ...syntax.Expr) {
+			for _, op := range ops {
+				switch op.(type) {
+				case *syntax.Literal, *syntax.ConstFetch, *syntax.ClassConstFetch:
+					if len(ops) > 1 {
+						return
+					}
+				}
+			}
+			for _, op := range ops {
+				v, ok := op.(*syntax.Variable)
+				if !ok {
+					continue
+				}
+				d, ok := dims[v.Name]
+				if !ok {
+					continue
+				}
+				switch kinds[v.Name] {
+				case "int", "float", "bool":
+				case "array", "string":
+					terms = append(terms, product(m, cost{d: 1}))
+					if space {
+						spaceTerms = append(spaceTerms, product(m, cost{d: 1}))
+					}
+				default:
+					reasons["unresolved operand cost"] = true
+				}
+			}
 		}
 		visit = func(n syntax.Node, m cost, depth int) {
 			if depth > 256 || len(terms) > 128 {
@@ -289,6 +355,15 @@ func Analyze(files []*syntax.File) []Result {
 				if _, returned := x.Parent().(*syntax.Return); !returned {
 					spaceTerms = append(spaceTerms, m)
 				}
+				for _, item := range x.Items {
+					if item != nil && item.Unpack {
+						operands(m, true, item.Value)
+					}
+				}
+			case *syntax.Unary:
+				if x.Op.Kind == syntax.TArrayCast || x.Op.Kind == syntax.TStringCast {
+					operands(m, true, x.Expr)
+				}
 			case *syntax.For:
 				if bound, ok := multiplicativeLoop(x); ok {
 					for _, param := range c.params {
@@ -316,8 +391,14 @@ func Analyze(files []*syntax.File) []Result {
 			case *syntax.Eval, *syntax.Include, *syntax.Clone, *syntax.Yield, *syntax.YieldFrom, *syntax.Goto, *syntax.BadExpr, *syntax.BadStmt, *syntax.InterpolatedString, *syntax.Unset:
 				reasons["unsupported operation"] = true
 			case *syntax.Binary:
-				if x.Op.Kind == syntax.TDot {
+				switch x.Op.Kind {
+				case syntax.TDot:
 					reasons["unresolved string growth"] = true
+				case syntax.TPlus:
+					operands(m, true, x.Left, x.Right)
+				case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical, syntax.TSpaceship,
+					syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
+					operands(m, false, x.Left, x.Right)
 				}
 			case *syntax.New:
 				reasons["unresolved allocation or constructor"] = true
@@ -329,17 +410,12 @@ func Analyze(files []*syntax.File) []Result {
 					break
 				}
 				key := strings.ToLower(strings.TrimPrefix(name.Value, "\\"))
-				if !strings.HasPrefix(name.Value, "\\") {
-					for _, stmt := range c.file.Stmts {
-						switch stmt.(type) {
-						case *syntax.Namespace, *syntax.Use:
-							reasons["unresolved namespaced call"] = true
-							return
-						}
-					}
+				if !strings.HasPrefix(name.Value, "\\") && namespaced(c.file) {
+					reasons["unresolved namespaced call"] = true
+					return
 				}
 				if target, exists := globals[key]; exists && !ambiguous[key] {
-					callee := summarize(target, depth+1)
+					callee := summarize(target, chain+1)
 					if callee.result.Space != "O(1)" {
 						spaceUnknown = true
 					}
@@ -359,6 +435,10 @@ func Analyze(files []*syntax.File) []Result {
 									arg, ok := x.Args.Args[pi].(*syntax.Arg)
 									if !ok || arg.Name != nil || arg.Unpack || arg.ByRef {
 										reasons["unresolved argument binding"] = true
+										continue
+									}
+									if !sameSizeKind(kinds, arg.Value, all[target].params[pi]) {
+										reasons["argument size kind differs from parameter"] = true
 										continue
 									}
 									for k, v := range size(arg.Value) {
@@ -466,11 +546,18 @@ func Analyze(files []*syntax.File) []Result {
 		}
 		scanOrdinal := 0
 		sourceOrdinal := 0
-		for _, reason := range scanSnapshot.Unknown(c.file) {
+		known := fileFacts(c.file)
+		for _, reason := range known.unknown {
 			reasons[reason] = true
 		}
-		for _, fact := range scanSnapshot.Facts(c.file) {
-			if fact.Span.Start < c.node.Span().Start || fact.Span.End > c.node.Span().End {
+		// Facts are ordered by start offset: visit only those starting inside
+		// the callable instead of every fact of the file.
+		first := sort.Search(len(known.facts), func(i int) bool { return known.facts[i].Span.Start >= c.node.Span().Start })
+		for _, fact := range known.facts[first:] {
+			if fact.Span.Start > c.node.Span().End {
+				break
+			}
+			if fact.Span.End > c.node.Span().End {
 				continue
 			}
 			if fact.Kind == GrowingStateSerialization || fact.Kind == GrowingCollectionSort || fact.Kind == GrowingCollectionProjection || collectionKind(fact.Kind) || stringGrowthConsumer(fact.Kind) || fact.Kind == LoopInvariantStringSplit || fact.Kind == LoopInvariantStringSearch || fact.Kind == LoopInvariantStringDigest || fact.Kind == LoopInvariantCollectionJoin || fact.Kind == LoopInvariantCollectionFilter || fact.Kind == LoopInvariantStringReplacement {
@@ -670,6 +757,21 @@ func countedLoop(f *syntax.File, loop *syntax.For) (syntax.Node, bool) {
 	}
 	inspect(loop.Body)
 	return arg.Value, immutable
+}
+
+// maxCallChain bounds nested callee summaries.
+const maxCallChain = 64
+
+// sameSizeKind reports whether an argument variable measures the same input
+// size as the callee parameter it binds: numeric magnitude, byte length or
+// cardinality only transfer between declarations of the same kind.
+func sameSizeKind(kinds map[string]string, arg syntax.Expr, param *syntax.Param) bool {
+	v, ok := arg.(*syntax.Variable)
+	if !ok {
+		return true // size() reports the unresolved argument itself
+	}
+	typ, ok := param.Type.(*syntax.Name)
+	return ok && kinds[v.Name] == strings.ToLower(typ.Value)
 }
 
 // linearRecurrence recognizes a closed scalar tail recurrence with a guard

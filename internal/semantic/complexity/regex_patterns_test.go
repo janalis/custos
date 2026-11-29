@@ -14,7 +14,8 @@ func regexCheck(t *testing.T, src string, kind ScanKind, want int) {
 	if len(f.Errors) > 0 {
 		t.Fatal(src, f.Errors)
 	}
-	facts := regexFacts([]*syntax.File{f}, nil, phpversion.PHP84)[f.Path]
+	all, _ := regexFacts([]*syntax.File{f}, nil, phpversion.PHP84)
+	facts := all[f.Path]
 	count := 0
 	for _, fact := range facts {
 		if fact.Kind == kind {
