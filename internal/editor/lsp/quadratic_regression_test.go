@@ -110,3 +110,35 @@ func TestQuadraticRegressionWatchedDependencyBodyRefreshesCaller(t *testing.T) {
 	}
 	cl.diagsAt(uri, 1, 0)
 }
+
+// A flow publication landing while costs are built must not discard them,
+// nor the costs discard it: both layer onto the same index and config.
+func TestQuadraticRegressionCostsSurviveConcurrentFlowPublication(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	s.cfg.Rules = map[string]analysis.RuleConfig{"RepeatedUnicodePrefixScan": {Enabled: func() *bool { v := true; return &v }()}}
+	e, err := analysis.NewEngine([]analysis.Rule{repeatedunicodeprefixscan.New()}, analysis.Config{Only: []string{"RepeatedUnicodePrefixScan"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.engine = e
+	path := filepath.Join(root, "caller.php")
+	s.docs["file://"+path] = &document{path: path, text: []byte("<?php function f(){}")}
+	original := buildScanCosts
+	t.Cleanup(func() { buildScanCosts = original })
+	var flowed *analysis.Engine
+	buildScanCosts = func(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
+		snapshot := original(scope, exclude, sources, opt, ix, php)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		flowed = s.engine.WithFlow(nil)
+		s.engine = flowed
+		return snapshot
+	}
+	if !s.refreshComplexity() {
+		t.Fatal("costs discarded by a concurrent flow publication")
+	}
+	if s.engine == flowed || s.engine.ComplexityDigest() == "" {
+		t.Fatal("costs not layered onto the current engine")
+	}
+}

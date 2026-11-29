@@ -31,7 +31,9 @@ func (s *Server) refreshComplexity() bool {
 	snapshot := buildScanCosts(scope, cfg.Exclude, sources, cfg.Parse(), ix, cfg.PHP)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.engine != e || s.cfg != cfg || len(s.docs) != len(sources) {
+	// Layer onto the current engine: a flow publication meanwhile shares the
+	// index and config the costs were built against.
+	if s.engine == nil || s.index != ix || s.cfg != cfg || len(s.docs) != len(sources) {
 		return false
 	}
 	for _, d := range s.docs {
@@ -39,6 +41,6 @@ func (s *Server) refreshComplexity() bool {
 			return false
 		}
 	}
-	s.engine = e.WithComplexity(snapshot)
+	s.engine = s.engine.WithComplexity(snapshot)
 	return true
 }

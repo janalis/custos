@@ -434,9 +434,11 @@ func (s *Server) refreshFlow() {
 		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
 	}
 	s.mu.Lock()
-	if s.engine == e {
+	// Layer onto the current engine: a cost publication meanwhile shares the
+	// index and config this build summarized against.
+	if s.engine != nil && s.index == ix && s.cfg == cfg {
 		s.flow, s.flowBuild, s.flowSymbols = build.Snapshot, build, built
-		s.engine = e.WithFlow(build.Snapshot)
+		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()
 }
