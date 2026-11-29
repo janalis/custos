@@ -59,8 +59,14 @@ function o($x){ return (array)$x; }
 function c(array $a){ return (string)$a === ''; }
 function l(array $a){ return $a === null; }
 function i(int $a, int $b){ return $a + $b < $a; }
-function k(array $a){ $b = 1; return $a == $b; }`)
-	for name, want := range map[string]string{"e": "O(n1 + n2)", "u": "O(n1 + n2)", "s": "O(n1)", "l": "O(1)", "i": "O(1)", "k": "O(n1)"} {
+function n(array $a){ return $a == \NULL || $a === A::class; }
+function i2(int $a){ return $a + 1 < 2; }
+function k(array $a){ $b = $a; $c = $a; return $b == $c; }
+function p(array $a){ return $this->x + $a; }
+function q(array $a){ $l = $a; return [...$l]; }
+function r(array $a){ return $a + self::DEFAULTS; }
+function t(array $a){ return $a + A_CONSTANT; }`)
+	for name, want := range map[string]string{"e": "O(n1 + n2)", "u": "O(n1 + n2)", "s": "O(n1)", "l": "O(1)", "i": "O(1)", "n": "O(1)", "i2": "O(1)"} {
 		if r := got["f0.php:"+name]; r.Time != want {
 			t.Errorf("%s: %+v, want %s", name, r, want)
 		}
@@ -68,8 +74,11 @@ function k(array $a){ $b = 1; return $a == $b; }`)
 	if r := got["f0.php:u"]; r.Space != "O(n1 + n2)" {
 		t.Error(r)
 	}
-	if r := got["f0.php:o"]; !strings.HasPrefix(r.Time, "unknown") {
-		t.Error(r)
+	// Locals, properties and constants may hold arrays: never O(1).
+	for _, name := range []string{"o", "k", "p", "q", "r", "t"} {
+		if r := got["f0.php:"+name]; !strings.HasPrefix(r.Time, "unknown") || !strings.Contains(strings.Join(r.Unknown, ","), "operand cost") {
+			t.Errorf("%s: %+v", name, r)
+		}
 	}
 	if r := got["f0.php:c"]; r.Time != "O(n1)" {
 		t.Error(r)
@@ -131,5 +140,16 @@ func BenchmarkAnalyzeManyCallables(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		Analyze(files)
+	}
+}
+
+func TestFactsAfterACallableStayOutOfIt(t *testing.T) {
+	// g ends exactly where f begins: f's growth fact is never g's.
+	got := estimates(t, `function g(int $a, int $b){ return $a * 2 < $b; }function f($items){$a=[];foreach($items as$v){$a[]=1;in_array('x',$a,true);}}`)
+	if r := got["f0.php:g"]; r.Time != "O(1)" {
+		t.Fatal(r)
+	}
+	if r := got["f0.php:f"]; !strings.Contains(strings.Join(r.Unknown, ","), "aggregate processing") {
+		t.Fatal(r)
 	}
 }

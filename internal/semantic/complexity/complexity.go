@@ -300,26 +300,51 @@ func AnalyzeSnapshot(files []*syntax.File, scanSnapshot *ScanSnapshot) []Result 
 		}
 		// operands charges value comparison, array union and copies by the
 		// sized parameters they read; untyped parameters stay unknown.
-		operands := func(m cost, space bool, ops ...syntax.Expr) {
-			for _, op := range ops {
-				switch op.(type) {
-				case *syntax.Literal, *syntax.ConstFetch, *syntax.ClassConstFetch:
-					if len(ops) > 1 {
+		// scalar proves an operand holds no array or string: scalar literals,
+		// numeric parameters and arithmetic over them.
+		var scalar func(syntax.Expr) bool
+		scalar = func(op syntax.Expr) bool {
+			switch x := op.(type) {
+			case *syntax.Variable:
+				switch kinds[x.Name] {
+				case "int", "float", "bool":
+					_, parameter := dims[x.Name]
+					return parameter
+				}
+			case *syntax.Binary:
+				switch x.Op.Kind {
+				case syntax.TMinus, syntax.TMul, syntax.TDiv, syntax.TMod, syntax.TPow, syntax.TPlus:
+					return scalar(x.Left) && scalar(x.Right)
+				}
+			case *syntax.Literal:
+				return x.LitKind == syntax.LitInt || x.LitKind == syntax.LitFloat
+			}
+			return false
+		}
+		operands := func(m cost, compare, space bool, ops ...syntax.Expr) {
+			// Comparing with a scalar literal is constant work for any value.
+			if compare && len(ops) > 1 {
+				for _, op := range ops {
+					if scalarLiteral(op) {
 						return
 					}
 				}
 			}
 			for _, op := range ops {
+				if scalarLiteral(op) || scalar(op) {
+					continue
+				}
 				v, ok := op.(*syntax.Variable)
 				if !ok {
+					reasons["unresolved operand cost"] = true
 					continue
 				}
 				d, ok := dims[v.Name]
 				if !ok {
+					reasons["unresolved operand cost"] = true
 					continue
 				}
-				switch kinds[v.Name] {
-				case "int", "float", "bool":
+				switch kinds[v.Name] { // numeric parameters are scalar above
 				case "array", "string":
 					terms = append(terms, product(m, cost{d: 1}))
 					if space {
@@ -363,12 +388,12 @@ func AnalyzeSnapshot(files []*syntax.File, scanSnapshot *ScanSnapshot) []Result 
 				}
 				for _, item := range x.Items {
 					if item != nil && item.Unpack {
-						operands(m, true, item.Value)
+						operands(m, false, true, item.Value)
 					}
 				}
 			case *syntax.Unary:
 				if x.Op.Kind == syntax.TArrayCast || x.Op.Kind == syntax.TStringCast {
-					operands(m, true, x.Expr)
+					operands(m, false, true, x.Expr)
 				}
 			case *syntax.For:
 				if bound, ok := multiplicativeLoop(x); ok {
@@ -401,10 +426,10 @@ func AnalyzeSnapshot(files []*syntax.File, scanSnapshot *ScanSnapshot) []Result 
 				case syntax.TDot:
 					reasons["unresolved string growth"] = true
 				case syntax.TPlus:
-					operands(m, true, x.Left, x.Right)
+					operands(m, false, true, x.Left, x.Right)
 				case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical, syntax.TSpaceship,
 					syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
-					operands(m, false, x.Left, x.Right)
+					operands(m, true, false, x.Left, x.Right)
 				}
 			case *syntax.New:
 				reasons["unresolved allocation or constructor"] = true
@@ -561,7 +586,7 @@ func AnalyzeSnapshot(files []*syntax.File, scanSnapshot *ScanSnapshot) []Result 
 		first := sort.Search(len(known.facts), func(i int) bool { return known.facts[i].Span.Start >= c.node.Span().Start })
 		for _, fact := range known.facts[first:] {
 			// Facts nest in the syntax tree: one starting inside ends inside.
-			if fact.Span.Start > c.node.Span().End {
+			if fact.Span.Start >= c.node.Span().End {
 				break
 			}
 			if fact.Kind == GrowingStateSerialization || fact.Kind == GrowingCollectionSort || fact.Kind == GrowingCollectionProjection || collectionKind(fact.Kind) || stringGrowthConsumer(fact.Kind) || fact.Kind == LoopInvariantStringSplit || fact.Kind == LoopInvariantStringSearch || fact.Kind == LoopInvariantStringDigest || fact.Kind == LoopInvariantCollectionJoin || fact.Kind == LoopInvariantCollectionFilter || fact.Kind == LoopInvariantStringReplacement {
@@ -761,6 +786,26 @@ func countedLoop(f *syntax.File, loop *syntax.For) (syntax.Node, bool) {
 	}
 	inspect(loop.Body)
 	return arg.Value, immutable
+}
+
+// scalarLiteral reports a literal whose value is a scalar or null,
+// including a class-name string (X::class).
+func scalarLiteral(n syntax.Expr) bool {
+	switch x := n.(type) {
+	case *syntax.Literal:
+		return true
+	case *syntax.ClassConstFetch:
+		id, ok := x.Name.(*syntax.Identifier)
+		return ok && strings.EqualFold(id.Value, "class")
+	case *syntax.ConstFetch:
+		if x.Name != nil {
+			switch strings.ToLower(strings.TrimPrefix(x.Name.Value, "\\")) {
+			case "null", "true", "false":
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // maxCallChain bounds nested callee summaries.
