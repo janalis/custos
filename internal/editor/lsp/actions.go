@@ -156,7 +156,8 @@ func (s *Server) buildEdit(data actionData) *workspaceEdit {
 		if edits == nil {
 			return nil
 		}
-		if out, _ := fixing.Apply(text, edits); !fixing.WithinVersion(path, text, syntax.ParseBest(path, out, cfg.Parse()), cfg.Parse()) {
+		out, _ := fixing.Apply(text, edits)
+		if tree := syntax.ParseBest(path, out, cfg.Parse()); !fixing.WithinVersion(path, text, tree, cfg.Parse()) || !fixing.KeepsOutput(path, text, tree, cfg.Parse()) {
 			return nil
 		}
 	}

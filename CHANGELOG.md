@@ -49,6 +49,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Quick-fixes are never applied, in `fix`, the editor or MCP, when they would
+  change the text a file prints, such as inserting code after a `?>` that ends
+  a statement.
 - Grouped membership quick-fixes respect disabled rules, source suppressions,
   and baselines; undefined callback captures no longer cause eager reads.
 - Loop caching and region rewrites reject reference-returning scopes and
