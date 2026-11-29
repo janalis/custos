@@ -75,3 +75,31 @@ func TestFlowOrderSavedBetweenBuilds(t *testing.T) {
 		t.Fatalf("orders without a cache directory: %v", orders)
 	}
 }
+
+// TestFullFlowBuildYieldsToNewerPublication: a full build finishing after an
+// incremental update of newer text published meanwhile is discarded.
+func TestFullFlowBuildYieldsToNewerPublication(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "source.php"), []byte("<?php function f($x) { return $x; }"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, unescapedhtmloutput.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	old := project.BuildFlowOrdered
+	defer s.setFlowBuilder(nil)
+	newer := &project.FlowBuild{}
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		build := old(ctx, files, srcs, opt, ix, options, order)
+		s.mu.Lock()
+		s.flowBuild = newer // an incremental update landed meanwhile
+		s.mu.Unlock()
+		return build
+	})
+	s.refreshFlow()
+	if s.flowBuild != newer {
+		t.Fatal("older full build overwrote a newer flow publication")
+	}
+}
