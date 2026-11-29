@@ -14,15 +14,20 @@ An exception thrown during final cleanup can replace the exception already being
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-try { throw new RuntimeException("a"); } finally { throw new LogicException("b"); }
+
+try {
+    throw new RuntimeException("a");
+} finally {
+    throw new LogicException("b");
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve the original exception during cleanup.</li>
+<li>line 6: Preserve the original exception during cleanup.</li>
 </ul>
 
 ## Detection

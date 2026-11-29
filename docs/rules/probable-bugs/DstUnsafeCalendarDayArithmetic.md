@@ -14,15 +14,17 @@ Detect addition of literal 86400 to a timestamp derived from local midnight in a
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$day=new DateTimeImmutable('2025-03-30 00:00:00',new DateTimeZone('Europe/Paris')); $next=$day->getTimestamp()+86400;
+
+$day = new DateTimeImmutable('2025-03-30 00:00:00', new DateTimeZone('Europe/Paris'));
+$next = $day->getTimestamp() + 86400;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use calendar arithmetic for the next local day.</li>
+<li>line 4: Use calendar arithmetic for the next local day.</li>
 </ul>
 
 ## Detection

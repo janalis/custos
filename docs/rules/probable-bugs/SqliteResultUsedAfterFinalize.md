@@ -14,17 +14,29 @@ Read the SQLite result before finalizing it.
 
 ## Example
 
-```php{2,3}
+```php{6,14}
 <?php
-function f(SQLite3Result $r) { if($r->finalize()){ $r->fetchArray(); } }
-function g(SQLite3 $db) { $r = $db->query('select 1'); $r->finalize(); return $r->fetchArray(); }
+
+function f(SQLite3Result $r)
+{
+    if ($r->finalize()) {
+        $r->fetchArray();
+    }
+}
+function g(SQLite3 $db)
+{
+    $r = $db->query('select 1');
+    $r->finalize();
+
+    return $r->fetchArray();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Read the SQLite result before finalizing it.</li>
-<li>line 3: Read the SQLite result before finalizing it.</li>
+<li>line 6: Read the SQLite result before finalizing it.</li>
+<li>line 14: Read the SQLite result before finalizing it.</li>
 </ul>
 
 ## Detection

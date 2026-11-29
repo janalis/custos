@@ -14,15 +14,21 @@ Renaming a file can fail. Check the result before returning success from the pub
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad($a,$b){rename($a,$b);return true;}
+
+function bad($a, $b)
+{
+    rename($a, $b);
+
+    return true;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check rename success before returning success.</li>
+<li>line 5: Check rename success before returning success.</li>
 </ul>
 
 ## Detection

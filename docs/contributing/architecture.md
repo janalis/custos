@@ -204,6 +204,13 @@ inspection needs it, then choose its owner by behavior:
   possible predecessors; their doc comments define when a history proves
   absence.
 
+Loop-effect queries in `semanticquery` distinguish stable contents from stable
+keys and insertion order. Their bounded, analysis-local summaries include
+plain writes, reference exposures, captures and unresolved effects; unknown
+answers never justify caching. First-use caches preserve the original expression
+position and reset on loop entry. Region fixes retain surrounding statements
+and live loop variables; fallback must not replay an entire callable.
+
 ### Guards are narrowing questions
 
 A rule that needs "this value was tested on the way here" asks the native
@@ -617,6 +624,8 @@ Analysis gaps are reported as status reasons instead of findings:
   `unsupported-control-flow`, `flow-budget`, and `status-limit` when the
   per-file gap list is bounded;
 - `semanticquery` helpers: `query-budget` (`ctx.Gap`);
+- complexity project scope: `complexity-scope` when configured scope cannot be
+  fully read or exceeds its bounded analysis allowance;
 - engine: `syntax-recovery`, `finding-limit`, `rule-failure`, and
   `internal-failure` when building data rules share (names, symbols, types,
   flow) crashed; `io-error` from `diagnostic.Status`; `project.AnalyzeBuffer`

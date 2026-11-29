@@ -19,9 +19,11 @@ function has returned.
 
 ::: code-group
 
-```php{11,16,22} [Before]
+```php{14,20,30} [Before]
 <?php
-function build(array $parts, &$out) {
+
+function build(array $parts, &$out)
+{
     $memo = null;
     $join = function ($sep, &$acc) use (&$memo, $parts) {
         if ($memo !== null) {
@@ -30,26 +32,35 @@ function build(array $parts, &$out) {
         if ($acc === []) {
             return $acc = $parts;
         }
+
         return $sep = strtoupper($sep);
     };
     if ($out) {
         return $out = $join;
     }
+
     return $parts = $join;
 }
 
-function clear(array &$rows) {
-    if (!$rows) { return; }
+function clear(array &$rows)
+{
+    if (!$rows) {
+        return;
+    }
     $rows = [];
+
     return;
 }
 
-function counter() {
+function counter()
+{
     static $n = 0;
+
     return $n = $n + 1;
 }
 
-function guarded() {
+function guarded()
+{
     try {
         return $res = compute();
     } finally {
@@ -57,14 +68,17 @@ function guarded() {
     }
 }
 
-function wrapped() {
+function wrapped()
+{
     return ($tmp = compute());
 }
 ```
 
 ```php [After fix]
 <?php
-function build(array $parts, &$out) {
+
+function build(array $parts, &$out)
+{
     $memo = null;
     $join = function ($sep, &$acc) use (&$memo, $parts) {
         if ($memo !== null) {
@@ -73,26 +87,35 @@ function build(array $parts, &$out) {
         if ($acc === []) {
             return $acc = $parts;
         }
+
         return strtoupper($sep);
     };
     if ($out) {
         return $out = $join;
     }
+
     return $join;
 }
 
-function clear(array &$rows) {
-    if (!$rows) { return; }
+function clear(array &$rows)
+{
+    if (!$rows) {
+        return;
+    }
     $rows = [];
+
     return;
 }
 
-function counter() {
+function counter()
+{
     static $n = 0;
+
     return $n = $n + 1;
 }
 
-function guarded() {
+function guarded()
+{
     try {
         return $res = compute();
     } finally {
@@ -100,7 +123,8 @@ function guarded() {
     }
 }
 
-function wrapped() {
+function wrapped()
+{
     return ($tmp = compute());
 }
 ```
@@ -110,10 +134,14 @@ function wrapped() {
 Reported:
 
 <ul>
-<li>line 11: The assigned variable is never used after returning; return the value directly.</li>
-<li>line 16: The assigned variable is never used after returning; return the value directly.</li>
-<li>line 22: Redundant &#39;return;&#39; at the end of the body; remove it.</li>
+<li>line 14: The assigned variable is never used after returning; return the value directly.</li>
+<li>line 20: The assigned variable is never used after returning; return the value directly.</li>
+<li>line 30: Redundant &#39;return;&#39; at the end of the body; remove it.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

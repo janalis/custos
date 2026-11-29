@@ -16,15 +16,19 @@ Instantiate a concrete class.
 
 Finding:
 
-```php{2}
+```php{6}
 <?php
-abstract class Work {} new Work();
+
+abstract class Work
+{
+}
+new Work();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Instantiate a concrete class.</li>
+<li>line 6: Instantiate a concrete class.</li>
 </ul>
 
 ## Detection

@@ -19,13 +19,15 @@ deleted; if only the visibility differs, the override should delegate to
 
 ::: code-group
 
-```php{43,52} [Before]
+```php{47,56} [Before]
 <?php
+
 class Repo
 {
     protected function load($id)
     {
         $row = ['id' => $id];
+
         return strtoupper(json_encode($row));
     }
 
@@ -55,7 +57,9 @@ class Repo
     }
 }
 
-class MiddleRepo extends Repo {}
+class MiddleRepo extends Repo
+{
+}
 
 class UserRepo extends MiddleRepo
 {
@@ -68,7 +72,7 @@ class UserRepo extends MiddleRepo
         $row = ['id' => $id];
 
         /** stray doc block */
-        return strtoupper(json_encode( $row ));
+        return strtoupper(json_encode($row));
     }
 
     public function save($row, $flag)
@@ -90,11 +94,13 @@ class UserRepo extends MiddleRepo
 
 ```php [After fix]
 <?php
+
 class Repo
 {
     protected function load($id)
     {
         $row = ['id' => $id];
+
         return strtoupper(json_encode($row));
     }
 
@@ -124,7 +130,9 @@ class Repo
     }
 }
 
-class MiddleRepo extends Repo {}
+class MiddleRepo extends Repo
+{
+}
 
 class UserRepo extends MiddleRepo
 {
@@ -150,9 +158,13 @@ class UserRepo extends MiddleRepo
 Reported:
 
 <ul>
-<li>line 43: Method &#39;load&#39; duplicates the inherited implementation; remove it.</li>
-<li>line 52: Method &#39;save&#39; duplicates the inherited implementation; delegate to parent::save() instead.</li>
+<li>line 47: Method &#39;load&#39; duplicates the inherited implementation; remove it.</li>
+<li>line 56: Method &#39;save&#39; duplicates the inherited implementation; delegate to parent::save() instead.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

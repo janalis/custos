@@ -18,8 +18,9 @@ such directives, naming the version and the replacement when there is one.
 
 Target PHP 5.6:
 
-```php{2,3,4,5}
+```php{3,4,5,6}
 <?php
+
 $enc = ini_get('mbstring.http_output');
 ini_set("SAFE_MODE", '0');
 ini_alter('mbstring.script_encoding', 'UTF-8');
@@ -34,11 +35,18 @@ ini_get($key);
 Reported:
 
 <ul>
-<li>line 2: Ini directive &#39;mbstring.http_output&#39; is deprecated since PHP 5.6.0; use default_charset.</li>
-<li>line 3: Ini directive &#39;safe_mode&#39; no longer exists since PHP 5.4.0.</li>
-<li>line 4: Ini directive &#39;mbstring.script_encoding&#39; no longer exists since PHP 5.4.0; use zend.script_encoding.</li>
-<li>line 5: Ini directive &#39;always_populate_raw_post_data&#39; is deprecated since PHP 5.6.0.</li>
+<li>line 3: Ini directive &#39;mbstring.http_output&#39; is deprecated since PHP 5.6.0; use default_charset.</li>
+<li>line 4: Ini directive &#39;safe_mode&#39; no longer exists since PHP 5.4.0.</li>
+<li>line 5: Ini directive &#39;mbstring.script_encoding&#39; no longer exists since PHP 5.4.0; use zend.script_encoding.</li>
+<li>line 6: Ini directive &#39;always_populate_raw_post_data&#39; is deprecated since PHP 5.6.0.</li>
 </ul>
+
+## PHP versions
+
+Fully level-dependent. Upstream's only fixture runs at the IDE test
+default level, which (as that fixture proves: `always_populate_raw_post_data`
+reported as *deprecated*, not removed) is at least 5.6 and below 7.0 —
+custos conformance should run it at 5.6.
 
 ## Configure
 

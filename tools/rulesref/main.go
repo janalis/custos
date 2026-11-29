@@ -5,7 +5,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -17,7 +16,9 @@ import (
 
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/meta"
+	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/conformance"
+	"github.com/janalis/custos/tools/internal/phpexample"
 	"github.com/janalis/custos/tools/internal/specmd"
 )
 
@@ -213,6 +214,8 @@ func page(r meta.Rule, slug string, d meta.Description, md string) string {
 				b.WriteString("\n## " + title + "\n\n" + section + "\n")
 			}
 		}
+	} else if section := specmd.Readable(specmd.Section(md, "PHP versions"), nil); section != "" {
+		b.WriteString("\n## PHP versions\n\n" + section + "\n")
 	}
 	if d.Options != "" {
 		b.WriteString("\n## Options\n\n" + d.Options + "\n")
@@ -223,7 +226,8 @@ func page(r meta.Rule, slug string, d meta.Description, md string) string {
 	} else {
 		fmt.Fprintf(&b, "\n## Suppress\n\nBefore the statement or declaration (or the first statement of the file), either of:\n\n```php\n// @custos-ignore %s\n\n/**\n * @noinspection %s\n */\n```\n", r.ID, r.LegacyID)
 	}
-	return b.String()
+	min, max := specmd.PHP(md)
+	return string(phpexample.Markdown([]byte(b.String()), phpexample.Version(min, max)))
 }
 
 // example renders the spec's first example with the flagged lines
@@ -238,12 +242,26 @@ func example(b *strings.Builder, md string, fix bool) {
 	if err != nil || len(exps) == 0 {
 		return
 	}
+
+	min, max := specmd.PHP(md)
+	target := phpexample.Version(min, max)
+	if !strings.Contains(blocks[0].Prose, "<!-- custos-example: preserve -->") {
+		ranges := make([]syntax.Span, len(exps))
+		for i, e := range exps {
+			ranges[i] = syntax.Span{Start: uint32(e.Start), End: uint32(e.End)}
+		}
+		var mapped []syntax.Span
+		clean, mapped = phpexample.Source(clean, target, ranges)
+		for i, span := range mapped {
+			exps[i].Start = int(span.Start)
+			exps[i].End = int(span.End)
+		}
+	}
 	var lines []string
 	seen := map[int]bool{}
 	var msgs []string
 	for _, e := range exps {
-		first := bytes.Count(clean[:e.Start], []byte("\n")) + 1
-		last := bytes.Count(clean[:e.End], []byte("\n")) + 1
+		first, last := phpexample.Lines(clean, syntax.Span{Start: uint32(e.Start), End: uint32(e.End)})
 		for l := first; l <= last; l++ {
 			if !seen[l] {
 				seen[l] = true
@@ -261,7 +279,8 @@ func example(b *strings.Builder, md string, fix bool) {
 	}
 	after := ""
 	if fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == "php" && !strings.Contains(blocks[1].Body, "descr=\"") && blocks[1].Body != string(clean) {
-		after = blocks[1].Body
+		formatted, _ := phpexample.Source([]byte(blocks[1].Body), target, nil)
+		after = string(formatted)
 	}
 	if after == "" {
 		fmt.Fprintf(b, "```php%s\n%s```\n", marks, clean)

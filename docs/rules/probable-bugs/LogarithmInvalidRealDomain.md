@@ -14,15 +14,16 @@ Use a positive logarithm argument.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $n = log(-7);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a positive logarithm argument.</li>
+<li>line 3: Use a positive logarithm argument.</li>
 </ul>
 
 ## Detection

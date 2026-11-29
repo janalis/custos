@@ -16,15 +16,17 @@ Retain the earlier Vary dimensions. This opt-in inspection applies the policy st
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{4}
 <?php
-header("Vary: Accept-Encoding"); header("Vary: Accept-Language");
+
+header("Vary: Accept-Encoding");
+header("Vary: Accept-Language");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Retain the earlier Vary dimensions.</li>
+<li>line 4: Retain the earlier Vary dimensions.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,20 @@ Detect a standalone discarded call to a resolved project callable containing yie
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-function deliver() { yield sendPacket(); } deliver();
+
+function deliver()
+{
+    yield sendPacket();
+}
+deliver();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Consume the generator to execute its body.</li>
+<li>line 7: Consume the generator to execute its body.</li>
 </ul>
 
 ## Detection

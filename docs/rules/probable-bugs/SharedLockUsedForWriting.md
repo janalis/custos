@@ -14,17 +14,22 @@ A shared lock does not provide exclusive access for a write. Acquire an exclusiv
 
 ## Example
 
-```php{2,3}
+```php{5,8}
 <?php
-$h=tmpfile();flock($h,LOCK_SH);fwrite($h,$data);
-$g=tmpfile();flock($g,LOCK_NB|LOCK_SH);ftruncate($g,0);
+
+$h = tmpfile();
+flock($h, LOCK_SH);
+fwrite($h, $data);
+$g = tmpfile();
+flock($g, LOCK_NB | LOCK_SH);
+ftruncate($g, 0);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Acquire an exclusive lock before writing.</li>
-<li>line 3: Acquire an exclusive lock before writing.</li>
+<li>line 5: Acquire an exclusive lock before writing.</li>
+<li>line 8: Acquire an exclusive lock before writing.</li>
 </ul>
 
 ## Detection

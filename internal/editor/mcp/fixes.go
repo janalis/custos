@@ -126,6 +126,9 @@ func (s *Server) prepare(ctx context.Context, w *workspace, cp *checkpoint, snap
 		if !fixing.WithinVersion(name, src, tree, parse) {
 			return nil, errors.New("fix output needs a newer PHP version than the project targets")
 		}
+		if !fixing.KeepsOutput(name, src, tree, parse) {
+			return nil, errors.New("fix output changes the text the file prints")
+		}
 		perm := os.FileMode(0o600)
 		if !cp.Buffer {
 			st, err := w.root.Lstat(name)

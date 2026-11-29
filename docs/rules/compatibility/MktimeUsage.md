@@ -20,39 +20,41 @@ and removed in PHP 7.0.
 
 ::: code-group
 
-```php{8,9,10,11,12} [Before]
+```php{9,10,11,12,13} [Before]
 <?php
+
 namespace Billing;
 
 use function gmmktime;
 
 function epoch_values($flag)
 {
-    $now   = mktime();
-    $utc   = gmmktime();
-    $root  = \mktime();
-    $dst   = mktime(12, 0, 0, 6, 1, 2010, $flag);
-    $dst2  = gmmktime(1, 2, 3, 4, 5, 2001, 0);
-    $noon  = mktime(12);
-    $full  = gmmktime(1, 2, 3, 4, 5, 2001);
+    $now = mktime();
+    $utc = gmmktime();
+    $root = \mktime();
+    $dst = mktime(12, 0, 0, 6, 1, 2010, $flag);
+    $dst2 = gmmktime(1, 2, 3, 4, 5, 2001, 0);
+    $noon = mktime(12);
+    $full = gmmktime(1, 2, 3, 4, 5, 2001);
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Billing;
 
 use function gmmktime;
 
 function epoch_values($flag)
 {
-    $now   = time();
-    $utc   = time();
-    $root  = time();
-    $dst   = mktime(12, 0, 0, 6, 1, 2010, $flag);
-    $dst2  = gmmktime(1, 2, 3, 4, 5, 2001, 0);
-    $noon  = mktime(12);
-    $full  = gmmktime(1, 2, 3, 4, 5, 2001);
+    $now = time();
+    $utc = time();
+    $root = time();
+    $dst = mktime(12, 0, 0, 6, 1, 2010, $flag);
+    $dst2 = gmmktime(1, 2, 3, 4, 5, 2001, 0);
+    $noon = mktime(12);
+    $full = gmmktime(1, 2, 3, 4, 5, 2001);
 }
 ```
 
@@ -61,12 +63,18 @@ function epoch_values($flag)
 Reported:
 
 <ul>
-<li>line 8: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
 <li>line 9: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
 <li>line 10: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
-<li>line 11: The is_dst argument is deprecated and was removed in PHP 7.0.</li>
+<li>line 11: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
 <li>line 12: The is_dst argument is deprecated and was removed in PHP 7.0.</li>
+<li>line 13: The is_dst argument is deprecated and was removed in PHP 7.0.</li>
 </ul>
+
+## PHP versions
+
+No gating: both patterns are reported at every language level (upstream
+does not check the configured version; the `is_dst` report applies
+regardless of whether the target is below 7.0).
 
 ## Configure
 

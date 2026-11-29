@@ -14,15 +14,16 @@ JSON encoding flags do not describe the intended decoding policy. Use the consta
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-json_decode($json,true,512,JSON_PRETTY_PRINT);
+
+json_decode($json, true, 512, JSON_PRETTY_PRINT);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use decoding flags in json_decode.</li>
+<li>line 3: Use decoding flags in json_decode.</li>
 </ul>
 
 ## Detection

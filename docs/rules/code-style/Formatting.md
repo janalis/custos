@@ -18,6 +18,8 @@ offered as a quick-fix.
 
 ## Example
 
+<!-- custos-example: preserve -->
+
 ::: code-group
 
 ```php{3,4} [Before]

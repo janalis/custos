@@ -14,15 +14,17 @@ Decryption can fail and return false. Check success before treating the result a
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$plain=openssl_decrypt($cipher,"aes-256-gcm",$key,OPENSSL_RAW_DATA,$iv,$tag); file_put_contents($path,$plain);
+
+$plain = openssl_decrypt($cipher, "aes-256-gcm", $key, OPENSSL_RAW_DATA, $iv, $tag);
+file_put_contents($path, $plain);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check decryption success before using the plaintext.</li>
+<li>line 4: Check decryption success before using the plaintext.</li>
 </ul>
 
 ## Detection

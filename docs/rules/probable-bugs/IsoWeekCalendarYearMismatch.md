@@ -16,14 +16,18 @@ Detect a date format literal containing unescaped Y and W in the same year-week 
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-$day=new DateTimeImmutable(); $label=$day->format('Y-W');
+
+$day = new DateTimeImmutable();
+$label = $day->format('Y-W');
 ```
 
 ```php [After fix]
 <?php
-$day=new DateTimeImmutable(); $label=$day->format('o-W');
+
+$day = new DateTimeImmutable();
+$label = $day->format('o-W');
 ```
 
 :::
@@ -31,7 +35,7 @@ $day=new DateTimeImmutable(); $label=$day->format('o-W');
 Reported:
 
 <ul>
-<li>line 2: Use the ISO week year with the ISO week number.</li>
+<li>line 4: Use the ISO week year with the ISO week number.</li>
 </ul>
 
 ## Detection

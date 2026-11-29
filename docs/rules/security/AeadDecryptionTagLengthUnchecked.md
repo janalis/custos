@@ -14,15 +14,16 @@ Authenticated decryption needs a tag of the expected length. Validate request-su
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-openssl_decrypt($cipher,"aes-256-gcm",$key,OPENSSL_RAW_DATA,$iv,$_POST["tag"]);
+
+openssl_decrypt($cipher, "aes-256-gcm", $key, OPENSSL_RAW_DATA, $iv, $_POST["tag"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Validate the authentication tag length before decrypting.</li>
+<li>line 3: Validate the authentication tag length before decrypting.</li>
 </ul>
 
 ## Detection

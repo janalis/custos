@@ -17,9 +17,11 @@ reset. The array should be initialized explicitly at the right place.
 
 ## Example
 
-```php{5,6}
+```php{7,8}
 <?php
-function collect(array $groups, $limit) {
+
+function collect(array $groups, $limit)
+{
     for ($n = 0; $n < $limit; ++$n) {
         do {
             $bucket[] = $n;
@@ -61,9 +63,13 @@ foreach ($a as $x) {
 Reported:
 
 <ul>
-<li>line 5: Array &#39;$bucket&#39; is never initialized; initialize it before the loops.</li>
-<li>line 6: Array &#39;$bucket&#39; is never initialized; initialize it before the loops.</li>
+<li>line 7: Array &#39;$bucket&#39; is never initialized; initialize it before the loops.</li>
+<li>line 8: Array &#39;$bucket&#39; is never initialized; initialize it before the loops.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

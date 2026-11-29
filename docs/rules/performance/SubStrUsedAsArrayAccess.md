@@ -18,26 +18,30 @@ position `-1` is translated to `strlen($str) - 1`.
 
 ::: code-group
 
-```php{5,6,7} [Before]
+```php{6,7,8} [Before]
 <?php
+
 function peek(string $buf, ?string $maybe, string|int $mixed, array $rows, int $at)
 {
     $a = substr($buf, $at, 1);
     $b = substr($buf, -1, 1);
     $c = substr($maybe, 0, 1);
     $d = substr($mixed, 2, 1);
+
     return [$a, $b, $c, $d];
 }
 ```
 
 ```php [After fix]
 <?php
+
 function peek(string $buf, ?string $maybe, string|int $mixed, array $rows, int $at)
 {
     $a = substr($buf, $at, 1);
     $b = ($buf[strlen($buf) - 1] ?? '');
     $c = ($maybe[0] ?? '');
     $d = substr($mixed, 2, 1);
+
     return [$a, $b, $c, $d];
 }
 ```
@@ -47,10 +51,15 @@ function peek(string $buf, ?string $maybe, string|int $mixed, array $rows, int $
 Reported:
 
 <ul>
-<li>line 5: Use &#39;($buf[strlen($buf) - 1] ?? &#39;&#39;)&#39; (string offset access) instead.</li>
-<li>line 6: Use &#39;($maybe[0] ?? &#39;&#39;)&#39; (string offset access) instead.</li>
-<li>line 7: Use &#39;$mixed[2]&#39; (string offset access) instead.</li>
+<li>line 6: Use &#39;($buf[strlen($buf) - 1] ?? &#39;&#39;)&#39; (string offset access) instead.</li>
+<li>line 7: Use &#39;($maybe[0] ?? &#39;&#39;)&#39; (string offset access) instead.</li>
+<li>line 8: Use &#39;$mixed[2]&#39; (string offset access) instead.</li>
 </ul>
+
+## PHP versions
+
+- The fix exists from PHP 8.0 (R3); below that the rule reports without a
+  fix.
 
 ## Configure
 

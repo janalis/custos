@@ -14,15 +14,20 @@ Make ZIP entry replacement explicit. This opt-in rule applies the policy describ
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$z=new ZipArchive(); $z->open("bundle.zip",ZipArchive::CREATE); if ($z->addFromString("note.txt","one")) { $z->addFromString("note.txt","two"); }
+
+$z = new ZipArchive();
+$z->open("bundle.zip", ZipArchive::CREATE);
+if ($z->addFromString("note.txt", "one")) {
+    $z->addFromString("note.txt", "two");
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Make ZIP entry replacement explicit.</li>
+<li>line 6: Make ZIP entry replacement explicit.</li>
 </ul>
 
 ## Detection

@@ -18,12 +18,16 @@ on case-sensitive file systems.
 
 ## Example
 
-```php{13,14,16,28,43,44}
+```php{17,18,20,34,49,50}
 <?php
 
 namespace Catalog {
-    class Product {}
-    class Variant {}
+    class Product
+    {
+    }
+    class Variant
+    {
+    }
 }
 
 namespace Storefront {
@@ -42,7 +46,9 @@ namespace Storefront {
 namespace Storefront\Widgets {
     use Catalog\Product;
 
-    class Banner {}
+    class Banner
+    {
+    }
 
     return [
         Product::class,
@@ -76,13 +82,17 @@ namespace Checkout {
 Reported:
 
 <ul>
-<li>line 13: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 14: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 16: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 28: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 43: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 44: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 17: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 18: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 20: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 34: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 49: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 50: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
 </ul>
+
+## PHP versions
+
+None (`::class` itself exists since 5.5; no gating).
 
 ## Configure
 

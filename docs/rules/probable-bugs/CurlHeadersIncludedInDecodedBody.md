@@ -14,15 +14,19 @@ Including response headers in a cURL return value makes the combined data unsuit
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_HEADER,true);curl_setopt($h,CURLOPT_RETURNTRANSFER,true);json_decode(curl_exec($h));
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_HEADER, true);
+curl_setopt($h, CURLOPT_RETURNTRANSFER, true);
+json_decode(curl_exec($h));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep HTTP headers separate from the decoded JSON body.</li>
+<li>line 6: Keep HTTP headers separate from the decoded JSON body.</li>
 </ul>
 
 ## Detection

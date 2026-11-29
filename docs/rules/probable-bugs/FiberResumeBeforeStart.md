@@ -14,15 +14,17 @@ A newly created fiber must be started before it can be resumed. Resume only a su
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$f=new Fiber(fn()=>1); $f->resume();
+
+$f = new Fiber(fn () => 1);
+$f->resume();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Start the fiber before resuming it.</li>
+<li>line 4: Start the fiber before resuming it.</li>
 </ul>
 
 ## Detection

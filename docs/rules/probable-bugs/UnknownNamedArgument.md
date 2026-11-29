@@ -14,15 +14,19 @@ Detect a named argument absent from every resolved target parameter list where n
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function pause($timeout) {} pause(timeot:3);
+
+function pause($timeout)
+{
+}
+pause(timeot: 3);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a declared parameter name.</li>
+<li>line 6: Use a declared parameter name.</li>
 </ul>
 
 ## Detection

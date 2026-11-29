@@ -18,9 +18,11 @@ more clearly.
 
 ::: code-group
 
-```php{3,4,5,6,7} [Before]
+```php{5,6,7,8,9} [Before]
 <?php
-function slug($title, $glue = '+') {
+
+function slug($title, $glue = '+')
+{
     $a = strtr($title, '-', '_');
     $b = \strtr($title, "\t", ';');
     $c = strtr($title, '\'', '`');
@@ -34,13 +36,16 @@ function slug($title, $glue = '+') {
     $h = strtr($title, "\0", '_');
     $i = strtr($title, ['-' => '_']);
     $j = strtr($title, '', '_');
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $k, $l];
 }
 ```
 
 ```php [After fix]
 <?php
-function slug($title, $glue = '+') {
+
+function slug($title, $glue = '+')
+{
     $a = str_replace('-', '_', $title);
     $b = \str_replace("\t", ';', $title);
     $c = str_replace('\'', '`', $title);
@@ -54,6 +59,7 @@ function slug($title, $glue = '+') {
     $h = strtr($title, "\0", '_');
     $i = strtr($title, ['-' => '_']);
     $j = strtr($title, '', '_');
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $k, $l];
 }
 ```
@@ -63,12 +69,16 @@ function slug($title, $glue = '+') {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;str_replace(&#39;-&#39;, &#39;_&#39;, $title)&#39; instead.</li>
-<li>line 4: Use &#39;\str_replace(&#34;\t&#34;, &#39;;&#39;, $title)&#39; instead.</li>
-<li>line 5: Use &#39;str_replace(&#39;\&#39;&#39;, &#39;`&#39;, $title)&#39; instead.</li>
-<li>line 6: Use &#39;str_replace(&#34;\$&#34;, &#39;S&#39;, $title)&#39; instead.</li>
-<li>line 7: Use &#39;str_replace($glue, &#39; &#39;, $title)&#39; instead.</li>
+<li>line 5: Use &#39;str_replace(&#39;-&#39;, &#39;_&#39;, $title)&#39; instead.</li>
+<li>line 6: Use &#39;\str_replace(&#34;\t&#34;, &#39;;&#39;, $title)&#39; instead.</li>
+<li>line 7: Use &#39;str_replace(&#39;\&#39;&#39;, &#39;`&#39;, $title)&#39; instead.</li>
+<li>line 8: Use &#39;str_replace(&#34;\$&#34;, &#39;S&#39;, $title)&#39; instead.</li>
+<li>line 9: Use &#39;str_replace($glue, &#39; &#39;, $title)&#39; instead.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

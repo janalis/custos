@@ -19,12 +19,14 @@ treated as an error, and its result must not be ignored.
 
 ::: code-group
 
-```php{3,7,8,9,10,11} [Before]
+```php{5,9,10,11,12,13} [Before]
 <?php
-function prepare($root, $cfg) {
+
+function prepare($root, $cfg)
+{
     @mkdir($root, 0750);
     $made = mkdir("$root/cache");
-    mkdir($root . '/tmp') or exit(1);
+    mkdir($root.'/tmp') or exit(1);
 
     if ((false === mkdir($root))) {}
     if ((mkdir("$root/log", 0700, true))) {}
@@ -33,16 +35,21 @@ function prepare($root, $cfg) {
     if ($cfg->ok && !mkdir(strtolower($root))) {}
 
     if (!is_dir($root) && !mkdir($root) && !is_dir($root)) {}
+
     return mkdir($root);
 }
 ```
 
 ```php [After fix]
 <?php
-function prepare($root, $cfg) {
-    if (!mkdir($root, 0750) && !is_dir($root)) { throw new \RuntimeException(sprintf('Directory "%s" was not created', $root)); }
+
+function prepare($root, $cfg)
+{
+    if (!mkdir($root, 0750) && !is_dir($root)) {
+        throw new \RuntimeException(sprintf('Directory "%s" was not created', $root));
+    }
     $made = mkdir("$root/cache");
-    mkdir($root . '/tmp') or exit(1);
+    mkdir($root.'/tmp') or exit(1);
 
     if (!mkdir($root) && !is_dir($root)) {}
     if (mkdir("$root/log", 0700, true) || is_dir("$root/log")) {}
@@ -51,6 +58,7 @@ function prepare($root, $cfg) {
     if ($cfg->ok && !mkdir($concurrentDirectory = strtolower($root)) && !is_dir($concurrentDirectory)) {}
 
     if (!is_dir($root) && !mkdir($root) && !is_dir($root)) {}
+
     return mkdir($root);
 }
 ```
@@ -60,13 +68,18 @@ function prepare($root, $cfg) {
 Reported:
 
 <ul>
-<li>line 3: mkdir() outcome is ignored; use &#39;if (!mkdir($root, 0750) &amp;&amp; !is_dir(...)) &#123; ... &#125;&#39;.</li>
-<li>line 7: Re-check with is_dir() after a failed mkdir: &#39;!mkdir($root) &amp;&amp; !is_dir(...)&#39;.</li>
-<li>line 8: Re-check with is_dir() after a failed mkdir: &#39;mkdir(&#34;$root/log&#34;, 0700, true) || is_dir(...)&#39;.</li>
-<li>line 9: Re-check with is_dir() after a failed mkdir: &#39;mkdir(dirname($root)) || is_dir(...)&#39;.</li>
-<li>line 10: Re-check with is_dir() after a failed mkdir: &#39;mkdir($root, permissions: 0700) || is_dir(...)&#39;.</li>
-<li>line 11: Re-check with is_dir() after a failed mkdir: &#39;!mkdir(strtolower($root)) &amp;&amp; !is_dir(...)&#39;.</li>
+<li>line 5: mkdir() outcome is ignored; use &#39;if (!mkdir($root, 0750) &amp;&amp; !is_dir(...)) &#123; ... &#125;&#39;.</li>
+<li>line 9: Re-check with is_dir() after a failed mkdir: &#39;!mkdir($root) &amp;&amp; !is_dir(...)&#39;.</li>
+<li>line 10: Re-check with is_dir() after a failed mkdir: &#39;mkdir(&#34;$root/log&#34;, 0700, true) || is_dir(...)&#39;.</li>
+<li>line 11: Re-check with is_dir() after a failed mkdir: &#39;mkdir(dirname($root)) || is_dir(...)&#39;.</li>
+<li>line 12: Re-check with is_dir() after a failed mkdir: &#39;mkdir($root, permissions: 0700) || is_dir(...)&#39;.</li>
+<li>line 13: Re-check with is_dir() after a failed mkdir: &#39;!mkdir(strtolower($root)) &amp;&amp; !is_dir(...)&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating. Named arguments (PHP 8.0) appear in the upstream fixture, which runs at
+the test default level; parse them regardless of level.
 
 ## Configure
 

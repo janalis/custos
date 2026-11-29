@@ -14,15 +14,20 @@ Detect execution supplying a named binding occurring only as a quoted SQL string
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad(PDO $pdo) { $s = $pdo->prepare("SELECT * FROM items WHERE label = ':label'"); $s->execute(['label' => 'new']); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->prepare("SELECT * FROM items WHERE label = ':label'");
+    $s->execute(['label' => 'new']);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Remove SQL quotes around this parameter marker.</li>
+<li>line 6: Remove SQL quotes around this parameter marker.</li>
 </ul>
 
 ## Detection

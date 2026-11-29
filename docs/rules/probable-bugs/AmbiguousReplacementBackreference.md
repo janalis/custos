@@ -16,14 +16,16 @@ Detect preg_replace with a literal replacement containing a numeric backreferenc
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-$result=preg_replace('/(r)/','$11','r');
+
+$result = preg_replace('/(r)/', '$11', 'r');
 ```
 
 ```php [After fix]
 <?php
-$result=preg_replace('/(r)/','${1}1','r');
+
+$result = preg_replace('/(r)/', '${1}1', 'r');
 ```
 
 :::
@@ -31,7 +33,7 @@ $result=preg_replace('/(r)/','${1}1','r');
 Reported:
 
 <ul>
-<li>line 2: Brace the replacement backreference before a literal digit.</li>
+<li>line 3: Brace the replacement backreference before a literal digit.</li>
 </ul>
 
 ## Detection

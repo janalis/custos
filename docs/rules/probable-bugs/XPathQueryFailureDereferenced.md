@@ -14,15 +14,20 @@ Check the XPath query result before accessing its nodes.
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function f(DOMXPath $x, $expr) { $nodes=$x->query($expr); echo $nodes->length; }
+
+function f(DOMXPath $x, $expr)
+{
+    $nodes = $x->query($expr);
+    echo $nodes->length;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check the XPath query result before accessing its nodes.</li>
+<li>line 6: Check the XPath query result before accessing its nodes.</li>
 </ul>
 
 ## Detection

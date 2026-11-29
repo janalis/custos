@@ -19,17 +19,20 @@ would produce anyway (for list-shaped arrays).
 
 ::: code-group
 
-```php{3,11,12,13} [Before]
+```php{4,14,15,16} [Before]
 <?php
+
 $queue = [];
 array_push($queue, $job);
 
-class Log {
+class Log
+{
     /** @var string[] */
     private $lines = [];
     private array $rows = [];
 
-    public function add(array $items, string $line) {
+    public function add(array $items, string $line)
+    {
         \array_push($this->lines, $line);
         array_push($this->rows, [1, 2]);
         array_push($items, $line);
@@ -43,15 +46,18 @@ $queue[\count($queue)] = &$job;
 
 ```php [After fix]
 <?php
+
 $queue = [];
 $queue[] = $job;
 
-class Log {
+class Log
+{
     /** @var string[] */
     private $lines = [];
     private array $rows = [];
 
-    public function add(array $items, string $line) {
+    public function add(array $items, string $line)
+    {
         $this->lines[] = $line;
         $this->rows[] = [1, 2];
         $items[] = $line;
@@ -68,11 +74,16 @@ $queue[\count($queue)] = &$job;
 Reported:
 
 <ul>
-<li>line 3: Use &#39;$queue[] = $job&#39; instead; it avoids a function call.</li>
-<li>line 11: Use &#39;$this-&gt;lines[] = $line&#39; instead; it avoids a function call.</li>
-<li>line 12: Use &#39;$this-&gt;rows[] = [1, 2]&#39; instead; it avoids a function call.</li>
-<li>line 13: Use &#39;$items[] = $line&#39; instead; it avoids a function call.</li>
+<li>line 4: Use &#39;$queue[] = $job&#39; instead; it avoids a function call.</li>
+<li>line 14: Use &#39;$this-&gt;lines[] = $line&#39; instead; it avoids a function call.</li>
+<li>line 15: Use &#39;$this-&gt;rows[] = [1, 2]&#39; instead; it avoids a function call.</li>
+<li>line 16: Use &#39;$items[] = $line&#39; instead; it avoids a function call.</li>
 </ul>
+
+## PHP versions
+
+No gating. (Unpacking `...` requires 5.6 at runtime; it is merely recognized
+as an exclusion.)
 
 ## Options
 

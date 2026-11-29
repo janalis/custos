@@ -16,15 +16,16 @@ Use a one-byte CSV separator.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
+
 fgetcsv($fp, 0, "::");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a one-byte CSV separator.</li>
+<li>line 3: Use a one-byte CSV separator.</li>
 </ul>
 
 ## Detection

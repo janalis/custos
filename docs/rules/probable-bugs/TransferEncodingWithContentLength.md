@@ -16,15 +16,17 @@ Choose a single HTTP message framing mechanism.
 
 Finding:
 
-```php{2}
+```php{4}
 <?php
-header("Transfer-Encoding: chunked"); header("Content-Length: 12");
+
+header("Transfer-Encoding: chunked");
+header("Content-Length: 12");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Choose a single HTTP message framing mechanism.</li>
+<li>line 4: Choose a single HTTP message framing mechanism.</li>
 </ul>
 
 ## Detection

@@ -14,9 +14,10 @@ Detect array_merge with a literal input whose integer key is renumbered by the m
 
 ## Example
 
-```php{2,3}
+```php{3,4}
 <?php
-array_merge([42=>"a"],[87=>"b"]);
+
+array_merge([42 => "a"], [87 => "b"]);
 array_merge(['label' => 'x', 1 => 'y'], $more);
 array_merge(['label' => 'x', 0 => 'y'], $more);
 array_merge(['a', 'k' => 'b', 1 => 'c'], $more);
@@ -25,8 +26,8 @@ array_merge(['a', 'k' => 'b', 1 => 'c'], $more);
 Reported:
 
 <ul>
-<li>line 2: Preserve numeric identifier keys when combining arrays.</li>
 <li>line 3: Preserve numeric identifier keys when combining arrays.</li>
+<li>line 4: Preserve numeric identifier keys when combining arrays.</li>
 </ul>
 
 ## Detection

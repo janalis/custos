@@ -14,15 +14,19 @@ Detect a known blocking sleep/usleep or network operation while an active sessio
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-ini_set('session.save_handler', 'files'); session_start(); sleep(8); session_write_close();
+
+ini_set('session.save_handler', 'files');
+session_start();
+sleep(8);
+session_write_close();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Release the session lock before blocking when safe.</li>
+<li>line 5: Release the session lock before blocking when safe.</li>
 </ul>
 
 ## Detection

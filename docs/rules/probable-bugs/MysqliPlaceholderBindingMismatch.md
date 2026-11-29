@@ -14,15 +14,18 @@ Every SQL parameter placeholder needs a corresponding bound value. Match the bin
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$db=new mysqli();$s=$db->prepare("SELECT ? + ?");$s->bind_param("i",$id);
+
+$db = new mysqli();
+$s = $db->prepare("SELECT ? + ?");
+$s->bind_param("i", $id);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Bind one value for each SQL placeholder.</li>
+<li>line 5: Bind one value for each SQL placeholder.</li>
 </ul>
 
 ## Detection

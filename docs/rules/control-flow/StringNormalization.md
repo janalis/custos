@@ -23,9 +23,11 @@ Two smells when chaining string normalization calls:
 
 ::: code-group
 
-```php{4,5,6,17,18,19,20} [Before]
+```php{6,7,8,19,20,21,22} [Before]
 <?php
-function tidy($code, $mask, $o) {
+
+function tidy($code, $mask, $o)
+{
     $r = [];
     $r[] = ltrim(strtoupper($code));
     $r[] = substr(mb_strtolower($code), 0, 3);
@@ -50,13 +52,16 @@ function tidy($code, $mask, $o) {
     $r[] = lcfirst(mb_strtolower($code));
     $r[] = strtolower(mb_strtoupper($code));
     $r[] = strtoupper(ucwords($code, '-'));
+
     return $r;
 }
 ```
 
 ```php [After fix]
 <?php
-function tidy($code, $mask, $o) {
+
+function tidy($code, $mask, $o)
+{
     $r = [];
     $r[] = strtoupper(ltrim($code));
     $r[] = substr(mb_strtolower($code), 0, 3);
@@ -81,6 +86,7 @@ function tidy($code, $mask, $o) {
     $r[] = lcfirst(mb_strtolower($code));
     $r[] = strtolower(mb_strtoupper($code));
     $r[] = strtoupper(ucwords($code, '-'));
+
     return $r;
 }
 ```
@@ -90,14 +96,19 @@ function tidy($code, $mask, $o) {
 Reported:
 
 <ul>
-<li>line 4: Cut first, then change the case: &#39;strtoupper(ltrim($code))&#39;.</li>
-<li>line 5: Cut first, then change the case (check multibyte input by hand).</li>
-<li>line 6: Cut first, then change the case: &#39;mb_convert_case(rtrim($code, &#39;-&#39;), MB_CASE_TITLE)&#39;.</li>
-<li>line 17: The inner &#39;mb_strtoupper(...)&#39; call has no effect here.</li>
-<li>line 18: The inner &#39;lcfirst(...)&#39; call has no effect here.</li>
-<li>line 19: The inner &#39;ucfirst(...)&#39; call has no effect here.</li>
-<li>line 20: The inner &#39;ucwords(...)&#39; call has no effect here.</li>
+<li>line 6: Cut first, then change the case: &#39;strtoupper(ltrim($code))&#39;.</li>
+<li>line 7: Cut first, then change the case (check multibyte input by hand).</li>
+<li>line 8: Cut first, then change the case: &#39;mb_convert_case(rtrim($code, &#39;-&#39;), MB_CASE_TITLE)&#39;.</li>
+<li>line 19: The inner &#39;mb_strtoupper(...)&#39; call has no effect here.</li>
+<li>line 20: The inner &#39;lcfirst(...)&#39; call has no effect here.</li>
+<li>line 21: The inner &#39;ucfirst(...)&#39; call has no effect here.</li>
+<li>line 22: The inner &#39;ucwords(...)&#39; call has no effect here.</li>
 </ul>
+
+## PHP versions
+
+No gating. (Upstream fixture runs at the IDE test default level, below 7.1;
+nothing in the rule is version-dependent.)
 
 ## Configure
 

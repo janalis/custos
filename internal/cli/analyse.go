@@ -63,7 +63,14 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 	start := time.Now()
 	results := s.project.AnalyzeReport()
+	// Estimates belong to the measured run: profile and time them too.
+	var estimates []diagnostic.Item
+	var estimateIssues []diagnostic.AnalysisLocation
+	if c.complexity {
+		estimates, estimateIssues = s.project.Complexity(results)
+	}
 	stop()
+	elapsed := time.Since(start)
 	items := diagnostic.Items(results)
 	if *genBaseline != "" {
 		n, err := baseline.Write(*genBaseline, items)
@@ -88,6 +95,21 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 		d, _ := analysis.Describe(own, m.ID)
 		docs = append(docs, report.RuleDoc{ID: m.ID, Group: m.Group, Summary: d.Summary})
 	}
+	exit := exitCode(items, *failOn)
+	if c.complexity {
+		items = append(items, estimates...)
+		// Rules already report an incomplete scope per file: list it once.
+		reported := map[[2]string]bool{}
+		for _, issue := range status.Issues {
+			reported[[2]string{issue.Path, issue.Reason}] = true
+		}
+		for _, issue := range estimateIssues {
+			if !reported[[2]string{issue.Path, issue.Reason}] {
+				status.Issues = append(status.Issues, issue)
+			}
+		}
+		status.Complete = len(status.Issues) == 0
+	}
 	if err := report.WriteWithAnalysis(stdout, *format, items, len(s.project.Files), status, docs...); err != nil {
 		return 2, err
 	}
@@ -106,9 +128,9 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	}
 
 	if *stats {
-		fmt.Fprintf(stderr, "custos: %d files, %d rules, PHP %s (%s), %v\n", len(s.project.Files), len(s.project.Engine.Rules()), s.cfg.PHP, s.cfg.PHPSource, time.Since(start).Round(time.Millisecond))
+		fmt.Fprintf(stderr, "custos: %d files, %d rules, PHP %s (%s), %v\n", len(s.project.Files), len(s.project.Engine.Rules()), s.cfg.PHP, s.cfg.PHPSource, elapsed.Round(time.Millisecond))
 	}
-	return exitCode(items, *failOn), nil
+	return exit, nil
 }
 
 var failRank = map[string]int{"info": 1, "warning": 2, "error": 3}

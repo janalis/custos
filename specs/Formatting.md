@@ -61,6 +61,8 @@ No gating. The formatter parses the file at the target PHP version.
 
 ## Examples
 
+<!-- custos-example: preserve -->
+
 ```php
 <?php
 

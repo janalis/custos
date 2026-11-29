@@ -19,9 +19,11 @@ shorter and easier to read.
 
 ::: code-group
 
-```php{11,12,13,14,15,16,17,26,31,40,45,53} [Before]
+```php{13,14,15,16,17,18,19,29,36,47,52,60} [Before]
 <?php
-class Box {
+
+class Box
+{
     /** @var int */
     public $size;
     /** @var Box|null */
@@ -32,7 +34,7 @@ class Box {
 
 $a = isset($opts['k']) ? $opts['k'] : 5;
 $b = !isset($opts['k']) ? null : $opts['k'];
-$c = null === $row->id ? $fallback . 'x' : $row->id;
+$c = null === $row->id ? $fallback.'x' : $row->id;
 $d = (array_key_exists($k, $map)) ? $map[$k] : NULL;
 $e = $box ? $box->size : 0;
 $f = !$box ? null : $box->inner;
@@ -43,20 +45,25 @@ $j = array_key_exists($k, $map) ? $map[$k] : 0;
 $k2 = isset($opts['k'], $opts['j']) ? $opts['k'] : 5;
 $l = isset($opts['k']) ?: 5;
 
-function pickA($in) {
+function pickA($in)
+{
     $out = 'none';
     if (isset($in['v'])) {
         $out = $in['v'];
     }
     $n = abs($n);
-    if (isset($in[$n])) { $n = $in[$n]; }      // previous value reads the target
+    if (isset($in[$n])) {
+        $n = $in[$n];
+    }      // previous value reads the target
     if ($in['w'] !== null) {
         return $in['w'];
     }
+
     return 'none';
 }
 
-function pickB($in) {
+function pickB($in)
+{
     if ($in) {
         $res = 1;
     } else if (isset($in)) {
@@ -80,7 +87,9 @@ $cb = function ($q) {
 
 ```php [After fix]
 <?php
-class Box {
+
+class Box
+{
     /** @var int */
     public $size;
     /** @var Box|null */
@@ -91,8 +100,8 @@ class Box {
 
 $a = $opts['k'] ?? 5;
 $b = $opts['k'] ?? null;
-$c = $row->id ?? ($fallback . 'x');
-$d = $map[$k] ?? NULL;
+$c = $row->id ?? ($fallback.'x');
+$d = $map[$k] ?? null;
 $e = $box->size ?? 0;
 $f = $box->inner ?? null;
 $g = $boxes[1]->size ?? null;
@@ -102,17 +111,25 @@ $j = array_key_exists($k, $map) ? $map[$k] : 0;
 $k2 = isset($opts['k'], $opts['j']) ? $opts['k'] : 5;
 $l = isset($opts['k']) ?: 5;
 
-function pickA($in) {
+function pickA($in)
+{
     $out = $in['v'] ?? 'none';
     $n = abs($n);
-    if (isset($in[$n])) { $n = $in[$n]; }      // previous value reads the target
+    if (isset($in[$n])) {
+        $n = $in[$n];
+    }      // previous value reads the target
+
     return $in['w'] ?? 'none';
 }
 
-function pickB($in) {
+function pickB($in)
+{
     if ($in) {
         $res = 1;
-    } else { $res = $in ?? 2; }
+    } else {
+        $res = $in ?? 2;
+    }
+
     return $in ?? null;
 }
 
@@ -126,19 +143,23 @@ $cb = function ($q) {
 Reported:
 
 <ul>
-<li>line 11: Simplify to &#39;$opts[&#39;k&#39;] ?? 5&#39; using the null coalescing operator.</li>
-<li>line 12: Simplify to &#39;$opts[&#39;k&#39;] ?? null&#39; using the null coalescing operator.</li>
-<li>line 13: Simplify to &#39;$row-&gt;id ?? ($fallback . &#39;x&#39;)&#39; using the null coalescing operator.</li>
-<li>line 14: Simplify to &#39;$map[$k] ?? null&#39; using the null coalescing operator.</li>
-<li>line 15: Simplify to &#39;$box-&gt;size ?? 0&#39; using the null coalescing operator.</li>
-<li>line 16: Simplify to &#39;$box-&gt;inner ?? null&#39; using the null coalescing operator.</li>
-<li>line 17: Simplify to &#39;$boxes[1]-&gt;size ?? null&#39; using the null coalescing operator.</li>
-<li>line 26: Simplify to &#39;$out = $in[&#39;v&#39;] ?? &#39;none&#39;&#39; using the null coalescing operator.</li>
-<li>line 31: Simplify to &#39;return $in[&#39;w&#39;] ?? &#39;none&#39;&#39; using the null coalescing operator.</li>
-<li>line 40: Simplify to &#39;$res = $in ?? 2&#39; using the null coalescing operator.</li>
-<li>line 45: Simplify to &#39;return $in ?? null&#39; using the null coalescing operator.</li>
-<li>line 53: Simplify to &#39;return $q ?? null&#39; using the null coalescing operator.</li>
+<li>line 13: Simplify to &#39;$opts[&#39;k&#39;] ?? 5&#39; using the null coalescing operator.</li>
+<li>line 14: Simplify to &#39;$opts[&#39;k&#39;] ?? null&#39; using the null coalescing operator.</li>
+<li>line 15: Simplify to &#39;$row-&gt;id ?? ($fallback . &#39;x&#39;)&#39; using the null coalescing operator.</li>
+<li>line 16: Simplify to &#39;$map[$k] ?? null&#39; using the null coalescing operator.</li>
+<li>line 17: Simplify to &#39;$box-&gt;size ?? 0&#39; using the null coalescing operator.</li>
+<li>line 18: Simplify to &#39;$box-&gt;inner ?? null&#39; using the null coalescing operator.</li>
+<li>line 19: Simplify to &#39;$boxes[1]-&gt;size ?? null&#39; using the null coalescing operator.</li>
+<li>line 29: Simplify to &#39;$out = $in[&#39;v&#39;] ?? &#39;none&#39;&#39; using the null coalescing operator.</li>
+<li>line 36: Simplify to &#39;return $in[&#39;w&#39;] ?? &#39;none&#39;&#39; using the null coalescing operator.</li>
+<li>line 47: Simplify to &#39;$res = $in ?? 2&#39; using the null coalescing operator.</li>
+<li>line 52: Simplify to &#39;return $in ?? null&#39; using the null coalescing operator.</li>
+<li>line 60: Simplify to &#39;return $q ?? null&#39; using the null coalescing operator.</li>
 </ul>
+
+## PHP versions
+
+Nothing is reported below PHP 7.0. Upstream fixtures run at 7.1.
 
 ## Options
 

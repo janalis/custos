@@ -14,15 +14,16 @@ PHP converts float array keys to integers and loses their fractional part. Use a
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$a=[4.8=>1,-2.5=>2];
+
+$a = [4.8 => 1, -2.5 => 2];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a string key to preserve the fractional value.</li>
+<li>line 3: Use a string key to preserve the fractional value.</li>
 </ul>
 
 ## Detection

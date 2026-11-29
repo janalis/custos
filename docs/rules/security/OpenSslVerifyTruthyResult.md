@@ -16,14 +16,20 @@ OpenSSL signature verification returns 1 for success, while an error result can 
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-if(openssl_verify($s,$sig,$key,OPENSSL_ALGO_SHA256)){echo "accepted";}
+
+if (openssl_verify($s, $sig, $key, OPENSSL_ALGO_SHA256)) {
+    echo "accepted";
+}
 ```
 
 ```php [After fix]
 <?php
-if(openssl_verify($s,$sig,$key,OPENSSL_ALGO_SHA256) === 1){echo "accepted";}
+
+if (openssl_verify($s, $sig, $key, OPENSSL_ALGO_SHA256) === 1) {
+    echo "accepted";
+}
 ```
 
 :::
@@ -31,7 +37,7 @@ if(openssl_verify($s,$sig,$key,OPENSSL_ALGO_SHA256) === 1){echo "accepted";}
 Reported:
 
 <ul>
-<li>line 2: Accept only verification result 1.</li>
+<li>line 3: Accept only verification result 1.</li>
 </ul>
 
 ## Detection

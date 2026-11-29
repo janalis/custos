@@ -17,9 +17,11 @@ almost always a bug.
 
 ## Example
 
-```php{9,19}
+```php{11,25}
 <?php
-function load($path) {
+
+function load($path)
+{
     try {
         if (!is_file($path)) {
             throw new InvalidArgumentException($path);
@@ -30,17 +32,22 @@ function load($path) {
     }
 }
 
-function fetch($id) {
+function fetch($id)
+{
     try {
-        foreach ([$id] as $k) { return $k; }
+        foreach ([$id] as $k) {
+            return $k;
+        }
     } catch (Exception $e) {
     } finally {
         $cleanup = function () { return true; };
+
         return;
     }
 }
 
-function quiet() {
+function quiet()
+{
     try {
         work();
     } catch (Exception $e) {
@@ -54,9 +61,13 @@ function quiet() {
 Reported:
 
 <ul>
-<li>line 9: Returning from &#39;finally&#39; discards the try block&#39;s return value or exception.</li>
-<li>line 19: Returning from &#39;finally&#39; discards the try block&#39;s return value or exception.</li>
+<li>line 11: Returning from &#39;finally&#39; discards the try block&#39;s return value or exception.</li>
+<li>line 25: Returning from &#39;finally&#39; discards the try block&#39;s return value or exception.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

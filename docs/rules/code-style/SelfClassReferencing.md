@@ -21,8 +21,9 @@ Default mode:
 
 ::: code-group
 
-```php{6,8,9,10,11} [Before]
+```php{7,9,10,11,12} [Before]
 <?php
+
 namespace Shop;
 
 class Basket
@@ -30,24 +31,29 @@ class Basket
     public function merge(Basket $other): ?Basket
     {
         $copy = new \Shop\Basket();
-        $max  = Basket::LIMIT;
+        $max = Basket::LIMIT;
         if ($other instanceof Basket) {}
         log_event(Basket::class);
 
-        $make = fn() => new Basket();          // inside arrow function: skipped
+        $make = fn () => new Basket();          // inside arrow function: skipped
         $anon = new class() extends Basket {}; // extends clause: skipped
+
         return self::empty();
     }
 }
 
 trait Countable2
 {
-    public function who() { return Countable2::class; }   // trait: skipped
+    public function who()
+    {
+        return Countable2::class;
+    }   // trait: skipped
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Shop;
 
 class Basket
@@ -55,19 +61,23 @@ class Basket
     public function merge(self $other): ?self
     {
         $copy = new self();
-        $max  = self::LIMIT;
+        $max = self::LIMIT;
         if ($other instanceof self) {}
         log_event(__CLASS__);
 
-        $make = fn() => new Basket();          // inside arrow function: skipped
+        $make = fn () => new Basket();          // inside arrow function: skipped
         $anon = new class() extends Basket {}; // extends clause: skipped
+
         return self::empty();
     }
 }
 
 trait Countable2
 {
-    public function who() { return Countable2::class; }   // trait: skipped
+    public function who()
+    {
+        return Countable2::class;
+    }   // trait: skipped
 }
 ```
 
@@ -76,12 +86,16 @@ trait Countable2
 Reported:
 
 <ul>
-<li>line 6: Refer to the class as &#39;self&#39; instead of &#39;Basket&#39;.</li>
-<li>line 8: Refer to the class as &#39;self&#39; instead of &#39;Basket&#39;.</li>
+<li>line 7: Refer to the class as &#39;self&#39; instead of &#39;Basket&#39;.</li>
 <li>line 9: Refer to the class as &#39;self&#39; instead of &#39;Basket&#39;.</li>
 <li>line 10: Refer to the class as &#39;self&#39; instead of &#39;Basket&#39;.</li>
-<li>line 11: Refer to the class as &#39;__CLASS__&#39; instead of &#39;Basket::class&#39;.</li>
+<li>line 11: Refer to the class as &#39;self&#39; instead of &#39;Basket&#39;.</li>
+<li>line 12: Refer to the class as &#39;__CLASS__&#39; instead of &#39;Basket::class&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating upstream (see Divergences for `::class` on PHP < 5.5).
 
 ## Options
 

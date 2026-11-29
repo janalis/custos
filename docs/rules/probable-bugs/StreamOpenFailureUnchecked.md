@@ -14,15 +14,20 @@ Detect fopen result passed to a stream-only operation without excluding false.
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad($path) { $h = fopen($path, 'rb'); fread($h, 12); }
+
+function bad($path)
+{
+    $h = fopen($path, 'rb');
+    fread($h, 12);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check that the stream opened successfully.</li>
+<li>line 6: Check that the stream opened successfully.</li>
 </ul>
 
 ## Detection

@@ -18,9 +18,11 @@ the next iteration of the surrounding loop. `continue 2` is what was meant.
 
 ::: code-group
 
-```php{6,9} [Before]
+```php{8,11} [Before]
 <?php
-function dispatch(array $events) {
+
+function dispatch(array $events)
+{
     while ($e = array_shift($events)) {
         switch ($e->type) {
             case 'skip':
@@ -45,7 +47,9 @@ function dispatch(array $events) {
 
 ```php [After fix]
 <?php
-function dispatch(array $events) {
+
+function dispatch(array $events)
+{
     while ($e = array_shift($events)) {
         switch ($e->type) {
             case 'skip':
@@ -73,9 +77,13 @@ function dispatch(array $events) {
 Reported:
 
 <ul>
-<li>line 6: Inside &#39;switch&#39;, &#39;continue&#39; acts like &#39;break&#39;; use &#39;continue 2&#39; to reach the loop.</li>
-<li>line 9: Inside &#39;switch&#39;, &#39;continue&#39; acts like &#39;break&#39;; use &#39;continue 2&#39; to reach the loop.</li>
+<li>line 8: Inside &#39;switch&#39;, &#39;continue&#39; acts like &#39;break&#39;; use &#39;continue 2&#39; to reach the loop.</li>
+<li>line 11: Inside &#39;switch&#39;, &#39;continue&#39; acts like &#39;break&#39;; use &#39;continue 2&#39; to reach the loop.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

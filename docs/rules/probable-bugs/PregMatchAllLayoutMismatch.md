@@ -14,15 +14,17 @@ Regex result indices depend on whether output is grouped by capture or by match.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-preg_match_all("/(\d+)/","12 34",$m,PREG_PATTERN_ORDER);echo $m[2][0];
+
+preg_match_all("/(\d+)/", "12 34", $m, PREG_PATTERN_ORDER);
+echo $m[2][0];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use indices matching the selected regex result layout.</li>
+<li>line 4: Use indices matching the selected regex result layout.</li>
 </ul>
 
 ## Detection

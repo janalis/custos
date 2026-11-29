@@ -14,15 +14,19 @@ Raw ciphertext and base64-encoded ciphertext require different OpenSSL options. 
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$key="0123456789012345"; $iv="0123456789012345"; $c=openssl_encrypt($data,"aes-128-cbc",$key,OPENSSL_RAW_DATA,$iv); openssl_decrypt($c,"aes-128-cbc",$key,0,$iv);
+
+$key = "0123456789012345";
+$iv = "0123456789012345";
+$c = openssl_encrypt($data, "aes-128-cbc", $key, OPENSSL_RAW_DATA, $iv);
+openssl_decrypt($c, "aes-128-cbc", $key, 0, $iv);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match raw-ciphertext options when decrypting.</li>
+<li>line 6: Match raw-ciphertext options when decrypting.</li>
 </ul>
 
 ## Detection

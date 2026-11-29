@@ -1,0 +1,1 @@
+<?php function replaced(array $items){$text='';foreach($items as$item){$text.='x';$result=<warning descr="Avoid repeatedly replacing text in a growing string; defer full-string work when possible.">str_replace('x','y',$text)</warning>;}}

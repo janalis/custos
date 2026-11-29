@@ -18,9 +18,11 @@ characters — usually a leftover after editing the literal.
 
 ::: code-group
 
-```php{3,4,5,6} [Before]
+```php{5,6,7,8} [Before]
 <?php
-function route(string $uri) {
+
+function route(string $uri)
+{
     if (strncmp($uri, '/api/', 4) === 0) {}
     if (strncmp('/admin', $uri, 9) === 0) {}
     if (\strncasecmp($uri, "HTTP\t", 6) === 0) {}
@@ -36,7 +38,9 @@ function route(string $uri) {
 
 ```php [After fix]
 <?php
-function route(string $uri) {
+
+function route(string $uri)
+{
     if (strncmp($uri, '/api/', 5) === 0) {}
     if (strncmp('/admin', $uri, 6) === 0) {}
     if (\strncasecmp($uri, "HTTP\t", 5) === 0) {}
@@ -55,11 +59,15 @@ function route(string $uri) {
 Reported:
 
 <ul>
-<li>line 3: Length 4 does not match the 5-character literal.</li>
-<li>line 4: Length 9 does not match the 6-character literal.</li>
-<li>line 5: Length 6 does not match the 5-character literal.</li>
-<li>line 6: Length -1 does not match the 4-character literal.</li>
+<li>line 5: Length 4 does not match the 5-character literal.</li>
+<li>line 6: Length 9 does not match the 6-character literal.</li>
+<li>line 7: Length 6 does not match the 5-character literal.</li>
+<li>line 8: Length -1 does not match the 4-character literal.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

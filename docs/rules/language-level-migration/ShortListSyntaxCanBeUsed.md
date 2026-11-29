@@ -17,15 +17,16 @@ From PHP 7.1 destructuring can use the short `[...]` form instead of
 
 ::: code-group
 
-```php{2,3,5,8,12} [Before]
+```php{3,4,6,9,13} [Before]
 <?php
+
 list($host, $port) = explode(':', $addr);
-list ('w' => $w, 'h' => $h) = $size;
+list('w' => $w, 'h' => $h) = $size;
 
 foreach ($pairs as list($left, $right)) {
     swap($left, $right);
 }
-foreach ($grid as $row => list (, $cell)) {
+foreach ($grid as $row => list(, $cell)) {
     show($row, $cell);
 }
 
@@ -37,6 +38,7 @@ while (list($key, $item) = each($legacy)) {
 
 ```php [After fix]
 <?php
+
 [$host, $port] = explode(':', $addr);
 ['w' => $w, 'h' => $h] = $size;
 
@@ -58,12 +60,17 @@ while ([$key, $item] = each($legacy)) {
 Reported:
 
 <ul>
-<li>line 2: Use short destructuring syntax &#39;[...] = ...&#39;.</li>
 <li>line 3: Use short destructuring syntax &#39;[...] = ...&#39;.</li>
-<li>line 5: Use short destructuring syntax in foreach (&#39;as [...]&#39;).</li>
-<li>line 8: Use short destructuring syntax in foreach (&#39;as [...]&#39;).</li>
-<li>line 12: Use short destructuring syntax &#39;[...] = ...&#39;.</li>
+<li>line 4: Use short destructuring syntax &#39;[...] = ...&#39;.</li>
+<li>line 6: Use short destructuring syntax in foreach (&#39;as [...]&#39;).</li>
+<li>line 9: Use short destructuring syntax in foreach (&#39;as [...]&#39;).</li>
+<li>line 13: Use short destructuring syntax &#39;[...] = ...&#39;.</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 7.1 (short destructuring exists since
+7.1). The upstream fixture runs at 7.1.
 
 ## Configure
 

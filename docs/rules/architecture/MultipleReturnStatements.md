@@ -18,52 +18,82 @@ above two configurable thresholds (a normal one and a severe one).
 
 Defaults (3 / 5):
 
-```php{3,13,34}
+```php{5,17,52}
 <?php
-class Grader {
-    public function letter(int $score) {
+
+class Grader
+{
+    public function letter(int $score)
+    {
         if ($score > 90) {
             return 'A';
         }
         if ($score > 75) {
             return 'B';
         }
+
         return 'C';
     }
 
-    public function bucket(int $n) {
+    public function bucket(int $n)
+    {
         switch ($n) {
-            case 1: return 'one';
-            case 2: return 'two';
-            case 3: return 'three';
-            case 4: return 'four';
-            case 5: return 'five';
+            case 1:
+                return 'one';
+            case 2:
+                return 'two';
+            case 3:
+                return 'three';
+            case 4:
+                return 'four';
+            case 5:
+                return 'five';
         }
+
         return 'many';
     }
 
-    public function sorter() {
+    public function sorter()
+    {
         return function ($a, $b) {
-            if ($a < $b) { return -1; }
-            if ($a > $b) { return 1; }
+            if ($a < $b) {
+                return -1;
+            }
+            if ($a > $b) {
+                return 1;
+            }
+
             return 0;
         };
     }
 
-    public function widget() {
+    public function widget()
+    {
         return new class {
-            public function kind($v) {
-                if (is_int($v)) { return 'int'; }
-                if (is_string($v)) { return 'string'; }
+            public function kind($v)
+            {
+                if (is_int($v)) {
+                    return 'int';
+                }
+                if (is_string($v)) {
+                    return 'string';
+                }
+
                 return 'other';
             }
         };
     }
 }
 
-function plain($x) {
-    if ($x) { return 1; }
-    if (!$x) { return 2; }
+function plain($x)
+{
+    if ($x) {
+        return 1;
+    }
+    if (!$x) {
+        return 2;
+    }
+
     return 3;
 }
 ```
@@ -71,10 +101,14 @@ function plain($x) {
 Reported:
 
 <ul>
-<li>line 3: 3 return statements in this method; try to funnel them into a single exit.</li>
-<li>line 13: 6 return statements in this method; try to funnel them into a single exit.</li>
-<li>line 34: 3 return statements in this method; try to funnel them into a single exit.</li>
+<li>line 5: 3 return statements in this method; try to funnel them into a single exit.</li>
+<li>line 17: 6 return statements in this method; try to funnel them into a single exit.</li>
+<li>line 52: 3 return statements in this method; try to funnel them into a single exit.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

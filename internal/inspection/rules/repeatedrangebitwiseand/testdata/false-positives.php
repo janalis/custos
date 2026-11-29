@@ -1,0 +1,1 @@
+<?php function rangeAnds(array $values,array $queries){$result=[];foreach($queries as $query){$count=PHP_INT_MAX;foreach(array_slice($values,$query[0],$query[1]) as $value){$count|=$value;}$result[]=$count;}return $result;}

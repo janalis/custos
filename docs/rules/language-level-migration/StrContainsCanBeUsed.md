@@ -18,22 +18,28 @@ pre-PHP 8 idiom for "does the string contain this substring". PHP 8 has
 
 ::: code-group
 
-```php{3,5} [Before]
+```php{5,7} [Before]
 <?php
-function scan(string $line, string $tag) {
-    $hit  = strpos($line, $tag) !== false;
+
+function scan(string $line, string $tag)
+{
+    $hit = strpos($line, $tag) !== false;
     $hit2 = FALSE !== mb_strpos($line, '#');
     $miss = \strpos(trim($line), $tag) === false;
+
     return [$hit, $hit2, $miss];
 }
 ```
 
 ```php [After fix]
 <?php
-function scan(string $line, string $tag) {
-    $hit  = str_contains($line, $tag);
-    $hit2 = FALSE !== mb_strpos($line, '#');
+
+function scan(string $line, string $tag)
+{
+    $hit = str_contains($line, $tag);
+    $hit2 = false !== mb_strpos($line, '#');
     $miss = !\str_contains(trim($line), $tag);
+
     return [$hit, $hit2, $miss];
 }
 ```
@@ -43,9 +49,13 @@ function scan(string $line, string $tag) {
 Reported:
 
 <ul>
-<li>line 3: Replace with &#39;str_contains($line, $tag)&#39;.</li>
-<li>line 5: Replace with &#39;!\str_contains(trim($line), $tag)&#39;.</li>
+<li>line 5: Replace with &#39;str_contains($line, $tag)&#39;.</li>
+<li>line 7: Replace with &#39;!\str_contains(trim($line), $tag)&#39;.</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 8.0. The upstream fixture runs at 8.0.
 
 ## Configure
 

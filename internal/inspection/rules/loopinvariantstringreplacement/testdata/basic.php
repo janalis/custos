@@ -1,0 +1,1 @@
+<?php function replaced(array $items){$text='alpha';foreach($items as$item){$result=<warning descr="Avoid repeatedly replacing text in unchanged input; reuse the result when valid.">str_replace('a','b',$text)</warning>;}}

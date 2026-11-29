@@ -14,17 +14,24 @@ cURL method options can override previously selected request modes. Configure on
 
 ## Example
 
-```php{2,3}
+```php{5,9}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_POST,true);curl_setopt($h,CURLOPT_HTTPGET,true);curl_exec($h);
-$g=curl_init();curl_setopt($g,CURLOPT_HTTPGET,true);curl_setopt($g,CURLOPT_POST,true);curl_exec($g);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_POST, true);
+curl_setopt($h, CURLOPT_HTTPGET, true);
+curl_exec($h);
+$g = curl_init();
+curl_setopt($g, CURLOPT_HTTPGET, true);
+curl_setopt($g, CURLOPT_POST, true);
+curl_exec($g);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Configure a consistent final HTTP request method.</li>
-<li>line 3: Configure a consistent final HTTP request method.</li>
+<li>line 5: Configure a consistent final HTTP request method.</li>
+<li>line 9: Configure a consistent final HTTP request method.</li>
 </ul>
 
 ## Detection

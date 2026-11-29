@@ -14,15 +14,16 @@ Detect modify with literal +1 month or -1 month on a resolved literal date when 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$next=(new DateTimeImmutable('2025-01-31'))->modify('+1 month');
+
+$next = (new DateTimeImmutable('2025-01-31'))->modify('+1 month');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Choose an explicit month-end overflow policy.</li>
+<li>line 3: Choose an explicit month-end overflow policy.</li>
 </ul>
 
 ## Detection

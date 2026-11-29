@@ -14,15 +14,25 @@ Detect a reachable normal return from a scope owning a successfully begun PDO tr
 
 ## Example
 
-```php{2}
+```php{9}
 <?php
-function bad(PDO $pdo, bool $skip) { if (!$pdo->beginTransaction()) { return; } if ($skip) { return; } $pdo->commit(); }
+
+function bad(PDO $pdo, bool $skip)
+{
+    if (!$pdo->beginTransaction()) {
+        return;
+    }
+    if ($skip) {
+        return;
+    }
+    $pdo->commit();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Close the owned transaction before returning.</li>
+<li>line 9: Close the owned transaction before returning.</li>
 </ul>
 
 ## Detection

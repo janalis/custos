@@ -14,17 +14,19 @@ A cURL write callback must return the number of bytes it handled. Return the han
 
 ## Example
 
-```php{2,3}
+```php{4,5}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_WRITEFUNCTION,function($h,$data){echo $data;});
-curl_setopt($h,CURLOPT_WRITEFUNCTION,function($h,$data){return null;});
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_WRITEFUNCTION, function ($h, $data) { echo $data; });
+curl_setopt($h, CURLOPT_WRITEFUNCTION, function ($h, $data) { return null; });
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Return the number of bytes handled by the write callback.</li>
-<li>line 3: Return the number of bytes handled by the write callback.</li>
+<li>line 4: Return the number of bytes handled by the write callback.</li>
+<li>line 5: Return the number of bytes handled by the write callback.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,21 @@ mysqli parameter bindings retain references to the originally bound array elemen
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-$db=new mysqli();$s=$db->prepare("SELECT ?");$row=["id"=>1];$s->bind_param("i",$row["id"]);$row=["id"=>2];$s->execute();
+
+$db = new mysqli();
+$s = $db->prepare("SELECT ?");
+$row = ["id" => 1];
+$s->bind_param("i", $row["id"]);
+$row = ["id" => 2];
+$s->execute();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Update the bound array element without replacing its array.</li>
+<li>line 7: Update the bound array element without replacing its array.</li>
 </ul>
 
 ## Detection

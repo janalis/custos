@@ -16,14 +16,18 @@ Detect a date format literal with unescaped hour token H, G, h or g followed by 
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-$day=new DateTimeImmutable(); $clock=$day->format('H:m:s');
+
+$day = new DateTimeImmutable();
+$clock = $day->format('H:m:s');
 ```
 
 ```php [After fix]
 <?php
-$day=new DateTimeImmutable(); $clock=$day->format('H:i:s');
+
+$day = new DateTimeImmutable();
+$clock = $day->format('H:i:s');
 ```
 
 :::
@@ -31,7 +35,7 @@ $day=new DateTimeImmutable(); $clock=$day->format('H:i:s');
 Reported:
 
 <ul>
-<li>line 2: Use the minute token in this clock format.</li>
+<li>line 4: Use the minute token in this clock format.</li>
 </ul>
 
 ## Detection

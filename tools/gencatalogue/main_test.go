@@ -140,3 +140,16 @@ func TestRunErrors(t *testing.T) {
 		t.Fatalf("bad flag: exit %d", code)
 	}
 }
+
+func TestComplexityGroupOrder(t *testing.T) {
+	root := fixture(t, `[{"id":"Teapot","group":"Performance"}]`, `[{"id":"Mug","group":"Complexity"}]`)
+	generated, n, err := generate(root)
+	if err != nil || n != 2 {
+		t.Fatal(n, err)
+	}
+	complexity := strings.Index(string(generated), "cup.New()")
+	performance := strings.Index(string(generated), "teapot.New()")
+	if complexity < 0 || performance < 0 || complexity >= performance {
+		t.Fatal("Complexity must have its own stable group position", string(generated))
+	}
+}

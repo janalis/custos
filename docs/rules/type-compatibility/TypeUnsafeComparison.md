@@ -20,17 +20,39 @@ string literal, and flags objects compared to strings that have no
 
 ::: code-group
 
-```php{13,15,17,19,20,21,23,24,26,27,28,29,30} [Before]
+```php{35,37,39,41,42,43,45,46,48,49,50,51,52} [Before]
 <?php
-interface Labeled             { public function __toString(); }
-interface Plain               {}
-abstract class BaseTag        { abstract public function __toString(); }
-class Tag extends BaseTag     { function __toString(): string { return "t"; } }
-class ChildTag extends Tag    {}
-class Invoice                 {}
-class Stamp extends DateTimeImmutable {}
 
-function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, string $v, $w) {
+interface Labeled
+{
+    public function __toString();
+}
+interface Plain
+{
+}
+abstract class BaseTag
+{
+    abstract public function __toString();
+}
+class Tag extends BaseTag
+{
+    function __toString(): string
+    {
+        return "t";
+    }
+}
+class ChildTag extends Tag
+{
+}
+class Invoice
+{
+}
+class Stamp extends DateTimeImmutable
+{
+}
+
+function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, string $v, $w)
+{
     return [
         $l == 'x',
         $p != 'x',
@@ -41,7 +63,7 @@ function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, str
 
         $v == 'ready',
         "done" != $v,
-        $v<>'1x3',
+        $v <> '1x3',
 
         $v == '1e3',
         $v == "{$w}",
@@ -61,26 +83,48 @@ function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, str
 
 ```php [After fix]
 <?php
-interface Labeled             { public function __toString(); }
-interface Plain               {}
-abstract class BaseTag        { abstract public function __toString(); }
-class Tag extends BaseTag     { function __toString(): string { return "t"; } }
-class ChildTag extends Tag    {}
-class Invoice                 {}
-class Stamp extends DateTimeImmutable {}
 
-function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, string $v, $w) {
+interface Labeled
+{
+    public function __toString();
+}
+interface Plain
+{
+}
+abstract class BaseTag
+{
+    abstract public function __toString();
+}
+class Tag extends BaseTag
+{
+    public function __toString(): string
+    {
+        return "t";
+    }
+}
+class ChildTag extends Tag
+{
+}
+class Invoice
+{
+}
+class Stamp extends DateTimeImmutable
+{
+}
+
+function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, string $v, $w)
+{
     return [
         $l == 'x',
         $p != 'x',
         'name' == $t,
         '0' == $i,
-        ($n) <> '',
+        ($n) != '',
         $n == 'paid',
 
         $v === 'ready',
         "done" !== $v,
-        $v!=='1x3',
+        $v !== '1x3',
 
         $v == '1e3',
         $v == "{$w}",
@@ -88,7 +132,7 @@ function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, str
         $v == '12',
         $v != '-.5',
         $v == "",
-        $v <> $w,
+        $v != $w,
         $v == ('text'),
 
         new Stamp() == new DateTime(),
@@ -103,20 +147,24 @@ function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, str
 Reported:
 
 <ul>
-<li>line 13: \Plain has no __toString(), so it cannot be compared to a string.</li>
-<li>line 15: \Invoice has no __toString(), so it cannot be compared to a string.</li>
-<li>line 17: \Invoice has no __toString(), so it cannot be compared to a string.</li>
-<li>line 19: Use &#39;===&#39; here; the string is not numeric, so strict comparison is safe.</li>
-<li>line 20: Use &#39;!==&#39; here; the string is not numeric, so strict comparison is safe.</li>
-<li>line 21: Use &#39;!==&#39; here; the string is not numeric, so strict comparison is safe.</li>
-<li>line 23: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
-<li>line 24: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
-<li>line 26: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
-<li>line 27: Prefer &#39;!==&#39; to avoid implicit type juggling.</li>
-<li>line 28: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
-<li>line 29: Prefer &#39;!==&#39; to avoid implicit type juggling.</li>
-<li>line 30: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
+<li>line 35: \Plain has no __toString(), so it cannot be compared to a string.</li>
+<li>line 37: \Invoice has no __toString(), so it cannot be compared to a string.</li>
+<li>line 39: \Invoice has no __toString(), so it cannot be compared to a string.</li>
+<li>line 41: Use &#39;===&#39; here; the string is not numeric, so strict comparison is safe.</li>
+<li>line 42: Use &#39;!==&#39; here; the string is not numeric, so strict comparison is safe.</li>
+<li>line 43: Use &#39;!==&#39; here; the string is not numeric, so strict comparison is safe.</li>
+<li>line 45: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
+<li>line 46: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
+<li>line 48: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
+<li>line 49: Prefer &#39;!==&#39; to avoid implicit type juggling.</li>
+<li>line 50: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
+<li>line 51: Prefer &#39;!==&#39; to avoid implicit type juggling.</li>
+<li>line 52: Prefer &#39;===&#39; to avoid implicit type juggling.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixtures run at the PhpStorm test default level (5.6–7.0).
 
 ## Configure
 

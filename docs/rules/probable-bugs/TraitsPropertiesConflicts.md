@@ -18,13 +18,16 @@ the class), it is a real conflict.
 
 ## Example
 
-```php{31,36,37}
+```php{37,42,43}
 <?php
-trait HasColor {
+
+trait HasColor
+{
     public $color = 'red';
     protected $shade = 1;
 }
-trait HasSize {
+trait HasSize
+{
     public $size = 10;
     private $unit = 'px';
 }
@@ -32,14 +35,16 @@ trait HasSize {
 /**
  * @property $note
  */
-trait HasMeta {
+trait HasMeta
+{
     /** @Column */
     public $tag = 'x';
     public $label = 'L';
     protected $weight = 2;
 }
 
-class Shape {
+class Shape
+{
     public $color = 'red';
     protected $size = 12;
     private $unit = 'em';
@@ -48,7 +53,8 @@ class Shape {
 /**
  * @property $weight
  */
-class Box extends Shape {
+class Box extends Shape
+{
     use HasColor, HasSize;
     use HasMeta;
 
@@ -63,11 +69,15 @@ class Box extends Shape {
 Reported:
 
 <ul>
-<li>line 31: Shape and trait HasColor both declare property $color.</li>
-<li>line 31: Shape and trait HasSize both declare property $size.</li>
-<li>line 36: Box and trait HasMeta both declare property $label.</li>
-<li>line 37: Box and trait HasMeta both declare property $weight.</li>
+<li>line 37: Shape and trait HasColor both declare property $color.</li>
+<li>line 37: Shape and trait HasSize both declare property $size.</li>
+<li>line 42: Box and trait HasMeta both declare property $label.</li>
+<li>line 43: Box and trait HasMeta both declare property $weight.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

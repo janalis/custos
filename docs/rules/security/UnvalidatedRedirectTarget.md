@@ -14,22 +14,23 @@ Detect request-derived data reaching a Location header without a proven permitte
 
 ## Example
 
-```php{2,3}
+```php{3,4}
 <?php
-header('Location: ' . $_GET['next']);
+
+header('Location: '.$_GET['next']);
 header("Location: {$_GET['next']}#top");
 
 // Not reported: finite selection, and encoded query data on a fixed local path.
 $page = match ($_GET['tab']) { 'billing' => '/account/billing', default => '/account' };
-header('Location: ' . $page);
-header('Location: /find?term=' . rawurlencode($_GET['term']));
+header('Location: '.$page);
+header('Location: /find?term='.rawurlencode($_GET['term']));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Validate the redirect target against the permitted destination policy.</li>
 <li>line 3: Validate the redirect target against the permitted destination policy.</li>
+<li>line 4: Validate the redirect target against the permitted destination policy.</li>
 </ul>
 
 ## Detection

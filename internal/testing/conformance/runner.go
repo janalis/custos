@@ -26,6 +26,8 @@ var (
 
 // Request is one analysis run over a fixture.
 type Request struct {
+	// AllowRisky explicitly enables risky fixes for this fixture.
+	AllowRisky      bool
 	Path            string
 	Source          []byte
 	Rules           []string          // rule IDs to enable (all others off)

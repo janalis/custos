@@ -19,8 +19,9 @@ bounded by the needle length.
 
 ::: code-group
 
-```php{5,6,7,8} [Before]
+```php{6,7,8,9} [Before]
 <?php
+
 function prefixes($url, $head, $part)
 {
     return [
@@ -42,6 +43,7 @@ function prefixes($url, $head, $part)
 
 ```php [After fix]
 <?php
+
 function prefixes($url, $head, $part)
 {
     return [
@@ -66,11 +68,15 @@ function prefixes($url, $head, $part)
 Reported:
 
 <ul>
-<li>line 5: Use &#39;strncmp($url, &#39;https&#39;, 5)&#39; for a length-independent prefix check.</li>
-<li>line 6: Use &#39;strncasecmp($head, &#39;Accept:&#39;, 7)&#39; for a length-independent prefix check.</li>
-<li>line 7: Use &#39;\strncmp($url, &#39;C:\\&#39;, 3)&#39; for a length-independent prefix check.</li>
-<li>line 8: Use &#39;strncmp($url, &#39;it\&#39;s&#39;, 4)&#39; for a length-independent prefix check.</li>
+<li>line 6: Use &#39;strncmp($url, &#39;https&#39;, 5)&#39; for a length-independent prefix check.</li>
+<li>line 7: Use &#39;strncasecmp($head, &#39;Accept:&#39;, 7)&#39; for a length-independent prefix check.</li>
+<li>line 8: Use &#39;\strncmp($url, &#39;C:\\&#39;, 3)&#39; for a length-independent prefix check.</li>
+<li>line 9: Use &#39;strncmp($url, &#39;it\&#39;s&#39;, 4)&#39; for a length-independent prefix check.</li>
 </ul>
+
+## PHP versions
+
+No gating. The EA test runs at the PhpStorm default level (between 5.6 and 7.0).
 
 ## Configure
 

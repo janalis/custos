@@ -75,11 +75,11 @@ func (s *Server) close(uri string) {
 	}
 }
 
-// flowEnabled reads the enabled rule contract under the server lock.
+// flowEnabled reads the project-summary contracts under the server lock.
 func (s *Server) flowEnabled() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.engine != nil && s.engine.NeedsFlow()
+	return s.engine != nil && (s.engine.NeedsFlow() || s.engine.NeedsComplexity())
 }
 
 // analyzeChanged publishes the diagnostics of a changed document against the
@@ -92,6 +92,7 @@ func (s *Server) analyzeChanged(uri string) {
 		return
 	}
 	s.indexDoc(uri)
+	s.refreshComplexity()
 	s.analyzeNow(uri)
 	s.reflowLater(uri)
 }

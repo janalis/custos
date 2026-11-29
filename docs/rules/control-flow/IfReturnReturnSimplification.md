@@ -18,27 +18,39 @@ negation). Return the expression directly.
 
 ::: code-group
 
-```php{3,10,16,21,36} [Before]
+```php{5,14,24,33,59} [Before]
 <?php
-function isAdult(int $age): bool {
+
+function isAdult(int $age): bool
+{
     if ($age >= 18) {
         return true;
     }
+
     return false;
 }
 
-function isBlank(string $s): bool {
-    if (($s === '')) { return FALSE; }
+function isBlank(string $s): bool
+{
+    if (($s === '')) {
+        return FALSE;
+    }
+
     // fallthrough
     return TRUE;
 }
 
-function hasBoth($m, $n) {
-    if ($m && $n) { return false; }
-    else { return true; }
+function hasBoth($m, $n)
+{
+    if ($m && $n) {
+        return false;
+    } else {
+        return true;
+    }
 }
 
-function notWidget($w) {
+function notWidget($w)
+{
     if ($w instanceof Widget) {
         return false;
     } else {
@@ -46,88 +58,149 @@ function notWidget($w) {
     }
 }
 
-function guarded($q) {
-    if ($q === null) { log_it(); return true; }
-    if ($q > 9) { return true; }
+function guarded($q)
+{
+    if ($q === null) {
+        log_it();
+
+        return true;
+    }
+    if ($q > 9) {
+        return true;
+    }
+
     return false;
 }
 
-function guardedElse($q) {
-    if ($q === null) { return true; }
-    if ($q < 3) { return true; }
-    else { return false; }
+function guardedElse($q)
+{
+    if ($q === null) {
+        return true;
+    }
+    if ($q < 3) {
+        return true;
+    } else {
+        return false;
+    }
 }
 
-function notBinary($q) {
-    if (is_int($q)) { return true; }
+function notBinary($q)
+{
+    if (is_int($q)) {
+        return true;
+    }
+
     return false;
 }
 
-function unbraced($q) {
+function unbraced($q)
+{
     if ($q > 1) return true;
+
     return false;
 }
 
-function sameValue($q) {
-    if ($q > 1) { return false; }
+function sameValue($q)
+{
+    if ($q > 1) {
+        return false;
+    }
+
     return false;
 }
 
-function hasElseif($q) {
-    if ($q > 1) { return true; }
-    elseif ($q < 0) { return true; }
-    else { return false; }
+function hasElseif($q)
+{
+    if ($q > 1) {
+        return true;
+    } elseif ($q < 0) {
+        return true;
+    } else {
+        return false;
+    }
 }
 ```
 
 ```php [After fix]
 <?php
-function isAdult(int $age): bool {
+
+function isAdult(int $age): bool
+{
     return $age >= 18;
 }
 
-function isBlank(string $s): bool {
+function isBlank(string $s): bool
+{
     return $s !== '';
 }
 
-function hasBoth($m, $n) {
+function hasBoth($m, $n)
+{
     return !($m && $n);
 }
 
-function notWidget($w) {
+function notWidget($w)
+{
     return !($w instanceof Widget);
 }
 
-function guarded($q) {
-    if ($q === null) { log_it(); return true; }
-    if ($q > 9) { return true; }
+function guarded($q)
+{
+    if ($q === null) {
+        log_it();
+
+        return true;
+    }
+    if ($q > 9) {
+        return true;
+    }
+
     return false;
 }
 
-function guardedElse($q) {
-    if ($q === null) { return true; }
+function guardedElse($q)
+{
+    if ($q === null) {
+        return true;
+    }
+
     return $q < 3;
 }
 
-function notBinary($q) {
-    if (is_int($q)) { return true; }
+function notBinary($q)
+{
+    if (is_int($q)) {
+        return true;
+    }
+
     return false;
 }
 
-function unbraced($q) {
+function unbraced($q)
+{
     if ($q > 1) return true;
+
     return false;
 }
 
-function sameValue($q) {
-    if ($q > 1) { return false; }
+function sameValue($q)
+{
+    if ($q > 1) {
+        return false;
+    }
+
     return false;
 }
 
-function hasElseif($q) {
-    if ($q > 1) { return true; }
-    elseif ($q < 0) { return true; }
-    else { return false; }
+function hasElseif($q)
+{
+    if ($q > 1) {
+        return true;
+    } elseif ($q < 0) {
+        return true;
+    } else {
+        return false;
+    }
 }
 ```
 
@@ -136,12 +209,16 @@ function hasElseif($q) {
 Reported:
 
 <ul>
-<li>line 3: Return the condition directly: &#39;return $age &gt;= 18&#39;.</li>
-<li>line 10: Return the condition directly: &#39;return $s !== &#39;&#39;&#39;.</li>
-<li>line 16: Return the condition directly: &#39;return !($m &amp;&amp; $n)&#39;.</li>
-<li>line 21: Return the condition directly: &#39;return !($w instanceof Widget)&#39;.</li>
-<li>line 36: Return the condition directly: &#39;return $q &lt; 3&#39;.</li>
+<li>line 5: Return the condition directly: &#39;return $age &gt;= 18&#39;.</li>
+<li>line 14: Return the condition directly: &#39;return $s !== &#39;&#39;&#39;.</li>
+<li>line 24: Return the condition directly: &#39;return !($m &amp;&amp; $n)&#39;.</li>
+<li>line 33: Return the condition directly: &#39;return !($w instanceof Widget)&#39;.</li>
+<li>line 59: Return the condition directly: &#39;return $q &lt; 3&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

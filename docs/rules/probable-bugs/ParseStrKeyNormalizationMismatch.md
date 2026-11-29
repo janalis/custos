@@ -16,14 +16,18 @@ parse_str normalizes dots and spaces in parameter names to underscores. Read the
 
 ::: code-group
 
-```php{2} [Before]
+```php{4} [Before]
 <?php
-parse_str("user.name=Ada",$q);echo $q["user.name"];
+
+parse_str("user.name=Ada", $q);
+echo $q["user.name"];
 ```
 
 ```php [After fix]
 <?php
-parse_str("user.name=Ada",$q);echo $q['user_name'];
+
+parse_str("user.name=Ada", $q);
+echo $q['user_name'];
 ```
 
 :::
@@ -31,7 +35,7 @@ parse_str("user.name=Ada",$q);echo $q['user_name'];
 Reported:
 
 <ul>
-<li>line 2: Read the normalized query parameter key.</li>
+<li>line 4: Read the normalized query parameter key.</li>
 </ul>
 
 ## Detection

@@ -18,9 +18,11 @@ same name (`['id' => $id, 'tag' => $tag]`) can be written as
 
 ::: code-group
 
-```php{3,4,5} [Before]
+```php{5,6,7} [Before]
 <?php
-function payload($id, $tag, $note) {
+
+function payload($id, $tag, $note)
+{
     $a = ['id' => $id, 'tag' => $tag];
     $b = array("id" => $id, 'note' => $note, 'tag' => $tag,);
     send(['note' => $note, 'id' => $id]);
@@ -31,13 +33,16 @@ function payload($id, $tag, $note) {
     $f = ['id' => $id, 'tag' => $tag, $note];
     $g = ['ID' => $id, 'tag' => $tag];
     ['id' => $id, 'tag' => $tag] = load();
+
     return [$a, $b, $c, $d, $e, $f, $g];
 }
 ```
 
 ```php [After fix]
 <?php
-function payload($id, $tag, $note) {
+
+function payload($id, $tag, $note)
+{
     $a = compact('id', 'tag');
     $b = compact("id", 'note', 'tag');
     send(compact('note', 'id'));
@@ -48,6 +53,7 @@ function payload($id, $tag, $note) {
     $f = ['id' => $id, 'tag' => $tag, $note];
     $g = ['ID' => $id, 'tag' => $tag];
     ['id' => $id, 'tag' => $tag] = load();
+
     return [$a, $b, $c, $d, $e, $f, $g];
 }
 ```
@@ -57,10 +63,15 @@ function payload($id, $tag, $note) {
 Reported:
 
 <ul>
-<li>line 3: Replace with &#39;compact(&#39;id&#39;, &#39;tag&#39;)&#39;.</li>
-<li>line 4: Replace with &#39;compact(&#34;id&#34;, &#39;note&#39;, &#39;tag&#39;)&#39;.</li>
-<li>line 5: Replace with &#39;compact(&#39;note&#39;, &#39;id&#39;)&#39;.</li>
+<li>line 5: Replace with &#39;compact(&#39;id&#39;, &#39;tag&#39;)&#39;.</li>
+<li>line 6: Replace with &#39;compact(&#34;id&#34;, &#39;note&#39;, &#39;tag&#39;)&#39;.</li>
+<li>line 7: Replace with &#39;compact(&#39;note&#39;, &#39;id&#39;)&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating (`compact()` and both array syntaxes exist in all supported
+versions; short syntax requires 5.4 only for parsing).
 
 ## Configure
 

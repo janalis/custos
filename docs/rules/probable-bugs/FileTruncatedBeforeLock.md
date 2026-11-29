@@ -14,17 +14,36 @@ Detect fopen in w/w+ variants followed by exclusive flock on the same identity.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad($path) { $h = fopen($path, 'wb'); if ($h !== false) { flock($h, LOCK_EX); fclose($h); } }
-function unlockOnly($path) { $h = fopen($path, 'w'); fwrite($h, 'x'); flock($h, LOCK_UN); fclose($h); }
-function sharedOnly($path) { $h = fopen($path, 'w'); flock($h, LOCK_SH); fclose($h); }
+
+function bad($path)
+{
+    $h = fopen($path, 'wb');
+    if ($h !== false) {
+        flock($h, LOCK_EX);
+        fclose($h);
+    }
+}
+function unlockOnly($path)
+{
+    $h = fopen($path, 'w');
+    fwrite($h, 'x');
+    flock($h, LOCK_UN);
+    fclose($h);
+}
+function sharedOnly($path)
+{
+    $h = fopen($path, 'w');
+    flock($h, LOCK_SH);
+    fclose($h);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Acquire the lock before truncating the file.</li>
+<li>line 5: Acquire the lock before truncating the file.</li>
 </ul>
 
 ## Detection

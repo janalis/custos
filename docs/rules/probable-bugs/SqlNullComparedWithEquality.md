@@ -14,15 +14,21 @@ SQL equality comparisons do not test whether a value is null. Use IS NULL or IS 
 
 ## Example
 
-```php{2}
+```php{5,6}
 <?php
-function bad(PDO $p){$p->query("SELECT * FROM t WHERE x = NULL");$p->exec("UPDATE t SET x=1 WHERE NULL = y");}
+
+function bad(PDO $p)
+{
+    $p->query("SELECT * FROM t WHERE x = NULL");
+    $p->exec("UPDATE t SET x=1 WHERE NULL = y");
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use IS NULL or IS NOT NULL for SQL null checks.</li>
+<li>line 5: Use IS NULL or IS NOT NULL for SQL null checks.</li>
+<li>line 6: Use IS NULL or IS NOT NULL for SQL null checks.</li>
 </ul>
 
 ## Detection

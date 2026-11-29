@@ -21,21 +21,37 @@ With `ALLOW_OVERLAPPING_TYPES` = false:
 
 ::: code-group
 
-```php{16,17,18} [Before]
+```php{32,33,34} [Before]
 <?php
-interface Shape {}
-class Square implements Shape {}
-class Disc implements Shape {}
-class Engine {}
-class Turbo extends Engine {}
 
-class Garage {
+interface Shape
+{
+}
+class Square implements Shape
+{
+}
+class Disc implements Shape
+{
+}
+class Engine
+{
+}
+class Turbo extends Engine
+{
+}
+
+class Garage
+{
     /** @var Engine|null */
     private $engine;
 
-    public function lookup(): ?Engine { return null; }
+    public function lookup(): ?Engine
+    {
+        return null;
+    }
 
-    public function demo(Engine $e, Turbo $t, Square $s, Disc $d, ?int $n = null, string $label = null) {
+    public function demo(Engine $e, Turbo $t, Square $s, Disc $d, ?int $n = null, string $label = null)
+    {
         return [
             $this->lookup() ?? null,
             strrev($label) ?? NULL,
@@ -55,19 +71,35 @@ class Garage {
 
 ```php [After fix]
 <?php
-interface Shape {}
-class Square implements Shape {}
-class Disc implements Shape {}
-class Engine {}
-class Turbo extends Engine {}
 
-class Garage {
+interface Shape
+{
+}
+class Square implements Shape
+{
+}
+class Disc implements Shape
+{
+}
+class Engine
+{
+}
+class Turbo extends Engine
+{
+}
+
+class Garage
+{
     /** @var Engine|null */
     private $engine;
 
-    public function lookup(): ?Engine { return null; }
+    public function lookup(): ?Engine
+    {
+        return null;
+    }
 
-    public function demo(Engine $e, Turbo $t, Square $s, Disc $d, ?int $n = null, string $label = null) {
+    public function demo(Engine $e, Turbo $t, Square $s, Disc $d, ?int $n = null, string $label = null)
+    {
         return [
             $this->lookup(),
             strrev($label),
@@ -90,10 +122,14 @@ class Garage {
 Reported:
 
 <ul>
-<li>line 16: &#39;$this-&gt;lookup()&#39; alone is equivalent; drop the &#39;?? null&#39; fallback.</li>
-<li>line 17: &#39;strrev($label)&#39; alone is equivalent; drop the &#39;?? null&#39; fallback.</li>
-<li>line 18: Operand types of &#39;??&#39; do not match ([\Engine] vs [string]).</li>
+<li>line 32: &#39;$this-&gt;lookup()&#39; alone is equivalent; drop the &#39;?? null&#39; fallback.</li>
+<li>line 33: &#39;strrev($label)&#39; alone is equivalent; drop the &#39;?? null&#39; fallback.</li>
+<li>line 34: Operand types of &#39;??&#39; do not match ([\Engine] vs [string]).</li>
 </ul>
+
+## PHP versions
+
+The `??` operator exists since PHP 7.0; nothing to report before.
 
 ## Options
 

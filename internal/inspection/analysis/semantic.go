@@ -94,7 +94,7 @@ func (c *Context) build(what string, make func()) {
 
 // NeedsIndex reports whether an enabled rule requires the project index.
 func (e *Engine) NeedsIndex() bool {
-	if e.NeedsFlow() {
+	if e.NeedsFlow() || e.NeedsComplexity() {
 		return true
 	}
 	for _, r := range e.rules {
@@ -110,6 +110,7 @@ func (e *Engine) NeedsIndex() bool {
 func (e *Engine) WithIndex(ix *index.Index) *Engine {
 	configured := *e
 	configured.index = ix
+	configured.complexity = nil
 	return &configured
 }
 

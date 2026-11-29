@@ -14,15 +14,16 @@ Match pack values to the format.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $bytes = pack('N2', 11);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match pack values to the format.</li>
+<li>line 3: Match pack values to the format.</li>
 </ul>
 
 ## Detection

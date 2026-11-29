@@ -14,15 +14,20 @@ Detect rowCount on a PDOStatement prepared from a SELECT and used as a total res
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad(PDO $pdo) { $s = $pdo->query('SELECT * FROM items'); $count = $s->rowCount(); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->query('SELECT * FROM items');
+    $count = $s->rowCount();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an explicit count query for portable row counts.</li>
+<li>line 6: Use an explicit count query for portable row counts.</li>
 </ul>
 
 ## Detection

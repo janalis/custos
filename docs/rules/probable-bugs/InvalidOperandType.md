@@ -15,8 +15,9 @@ code itself shows cannot take part in it. PHP throws a `TypeError`.
 
 ## Example
 
-```php{4}
+```php{5}
 <?php
+
 function bump(array $counts): int
 {
     return $counts * 2;
@@ -26,7 +27,7 @@ function bump(array $counts): int
 Reported:
 
 <ul>
-<li>line 4: Use a number here, not array.</li>
+<li>line 5: Use a number here, not array.</li>
 </ul>
 
 ## Detection

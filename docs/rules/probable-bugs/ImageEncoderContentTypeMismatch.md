@@ -14,15 +14,17 @@ The response content type must describe the image bytes being written. Match it 
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-header("Content-Type: image/jpeg"); imagepng($im);
+
+header("Content-Type: image/jpeg");
+imagepng($im);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match the response content type to the image encoder.</li>
+<li>line 4: Match the response content type to the image encoder.</li>
 </ul>
 
 ## Detection

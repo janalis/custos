@@ -75,6 +75,10 @@ Reported:
 <li>line 43: Modify this static property only from the class that declares it.</li>
 </ul>
 
+## PHP versions
+
+No gating.
+
 ## Options
 
 | Option | Type | Default | Effect |

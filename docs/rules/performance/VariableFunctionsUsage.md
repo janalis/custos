@@ -22,10 +22,15 @@ Level 8.0+:
 
 ::: code-group
 
-```php{7,8,9,10,11,12,13} [Before]
+```php{12,13,14,15,16,17,18} [Before]
 <?php
-class Mailer {
-    public static function send($to, $body) { return true; }
+
+class Mailer
+{
+    public static function send($to, $body)
+    {
+        return true;
+    }
 }
 $m = new Mailer();
 
@@ -55,8 +60,13 @@ call_user_func('sort', $pool);
 
 ```php [After fix]
 <?php
-class Mailer {
-    public static function send($to, $body) { return true; }
+
+class Mailer
+{
+    public static function send($to, $body)
+    {
+        return true;
+    }
 }
 $m = new Mailer();
 
@@ -89,14 +99,21 @@ call_user_func('sort', $pool);
 Reported:
 
 <ul>
-<li>line 7: Call it directly: &#39;$hook($to, $log)&#39;.</li>
-<li>line 8: Call it directly: &#39;Mailer::send($to, $body)&#39;.</li>
-<li>line 9: Call it directly: &#39;$m-&gt;send($to, $body)&#39;.</li>
-<li>line 10: Call it directly: &#39;$m-&gt;$verb()&#39;.</li>
-<li>line 11: Call it directly: &#39;App\Mailer::send($to)&#39;.</li>
-<li>line 12: Pass the arguments inline: &#39;call_user_func($hook, $to, $body)&#39;.</li>
-<li>line 13: Pass the arguments inline: &#39;forward_static_call(&#39;Mailer::send&#39;, 1, 2)&#39;.</li>
+<li>line 12: Call it directly: &#39;$hook($to, $log)&#39;.</li>
+<li>line 13: Call it directly: &#39;Mailer::send($to, $body)&#39;.</li>
+<li>line 14: Call it directly: &#39;$m-&gt;send($to, $body)&#39;.</li>
+<li>line 15: Call it directly: &#39;$m-&gt;$verb()&#39;.</li>
+<li>line 16: Call it directly: &#39;App\Mailer::send($to)&#39;.</li>
+<li>line 17: Pass the arguments inline: &#39;call_user_func($hook, $to, $body)&#39;.</li>
+<li>line 18: Pass the arguments inline: &#39;forward_static_call(&#39;Mailer::send&#39;, 1, 2)&#39;.</li>
 </ul>
+
+## PHP versions
+
+- Part B with a plain variable callable requires level ≥ 5.4, and
+  below 7.0 a variable known not to hold a string.
+- Part A skips arrays with non-integer keys from level 8.0.
+  Everything else is ungated. Upstream fixtures run at 5.3 and 5.4.
 
 ## Configure
 

@@ -14,15 +14,16 @@ Detect array_combine when both input arrays have statically known, unequal eleme
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-array_combine(["a","b"],[1]);
+
+array_combine(["a", "b"], [1]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Supply arrays with matching lengths.</li>
+<li>line 3: Supply arrays with matching lengths.</li>
 </ul>
 
 ## Detection

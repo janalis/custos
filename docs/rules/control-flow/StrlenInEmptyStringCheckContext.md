@@ -20,8 +20,9 @@ string.
 
 ::: code-group
 
-```php{6,8,9,10,11} [Before]
+```php{7,9,10,11,12} [Before]
 <?php
+
 class Form
 {
     public function check(string $name, $id, int $n)
@@ -31,7 +32,8 @@ class Form
         $c = strlen($n) != 0;
         $d = $a || \strlen($name);
         do {} while (strlen($name) == 0);
-        $f = fn($s) => strlen($s) !== 0;
+        $f = fn ($s) => strlen($s) !== 0;
+
         return [$a, $b, $c, $d, $f];
     }
 }
@@ -39,16 +41,18 @@ class Form
 
 ```php [After fix]
 <?php
+
 class Form
 {
     public function check(string $name, $id, int $n)
     {
         $a = $name !== '';
         $b = !mb_strlen($id);
-        $c = (string)$n !== '';
+        $c = (string) $n !== '';
         $d = $a || $name !== '';
         do {} while ($name === '');
-        $f = fn($s) => (string)$s !== '';
+        $f = fn ($s) => (string) $s !== '';
+
         return [$a, $b, $c, $d, $f];
     }
 }
@@ -59,12 +63,19 @@ class Form
 Reported:
 
 <ul>
-<li>line 6: Compare with an empty string instead: &#39;$name !== &#39;&#39;&#39;.</li>
-<li>line 8: Compare with an empty string instead: &#39;(string)$n !== &#39;&#39;&#39;.</li>
-<li>line 9: Compare with an empty string instead: &#39;$name !== &#39;&#39;&#39;.</li>
-<li>line 10: Compare with an empty string instead: &#39;$name === &#39;&#39;&#39;.</li>
-<li>line 11: Compare with an empty string instead: &#39;(string)$s !== &#39;&#39;&#39;.</li>
+<li>line 7: Compare with an empty string instead: &#39;$name !== &#39;&#39;&#39;.</li>
+<li>line 9: Compare with an empty string instead: &#39;(string)$n !== &#39;&#39;&#39;.</li>
+<li>line 10: Compare with an empty string instead: &#39;$name !== &#39;&#39;&#39;.</li>
+<li>line 11: Compare with an empty string instead: &#39;$name === &#39;&#39;&#39;.</li>
+<li>line 12: Compare with an empty string instead: &#39;(string)$s !== &#39;&#39;&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating. The upstream fixture has no explicit language level (IDE test
+default, below 7.1) yet uses nullable parameter types (`?string`); the parser
+must accept them and the type inference must treat `?T` as `T|null`
+regardless of the configured version.
 
 ## Options
 

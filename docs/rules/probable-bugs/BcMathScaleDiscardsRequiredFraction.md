@@ -14,15 +14,16 @@ Retain fractional digits in decimal arithmetic. This inspection is disabled by d
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $x = bcadd('2.125', '0.50', 1);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Retain fractional digits in decimal arithmetic.</li>
+<li>line 3: Retain fractional digits in decimal arithmetic.</li>
 </ul>
 
 ## Detection

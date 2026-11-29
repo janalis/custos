@@ -14,15 +14,18 @@ Detect curl_exec result used as a string or JSON document when a locally created
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$ch = curl_init('https://example.invalid/'); $body = curl_exec($ch); json_decode($body, true);
+
+$ch = curl_init('https://example.invalid/');
+$body = curl_exec($ch);
+json_decode($body, true);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Enable response-body return before decoding curl output.</li>
+<li>line 5: Enable response-body return before decoding curl output.</li>
 </ul>
 
 ## Detection

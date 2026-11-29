@@ -14,17 +14,24 @@ A custom GET method does not clear an already configured request body. Remove th
 
 ## Example
 
-```php{2,3}
+```php{6,10}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_POSTFIELDS,"x=1");curl_setopt($h,CURLOPT_CUSTOMREQUEST,"GET");curl_exec($h);
-$g=curl_init();curl_setopt($g,CURLOPT_POSTFIELDS,["x"=>1]);curl_setopt($g,CURLOPT_CUSTOMREQUEST,"GET");curl_exec($g);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_POSTFIELDS, "x=1");
+curl_setopt($h, CURLOPT_CUSTOMREQUEST, "GET");
+curl_exec($h);
+$g = curl_init();
+curl_setopt($g, CURLOPT_POSTFIELDS, ["x" => 1]);
+curl_setopt($g, CURLOPT_CUSTOMREQUEST, "GET");
+curl_exec($g);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Clear the request body before switching to GET.</li>
-<li>line 3: Clear the request body before switching to GET.</li>
+<li>line 6: Clear the request body before switching to GET.</li>
+<li>line 10: Clear the request body before switching to GET.</li>
 </ul>
 
 ## Detection

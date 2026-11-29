@@ -14,11 +14,12 @@ World-write permission lets other users modify a configured sensitive file. Remo
 
 ## Example
 
-```php{2,4,6}
+```php{3,5,7}
 <?php
-chmod("/srv/app/config.php",0777);
 
-mkdir(directory:"/srv/app/.env", permissions:0777);
+chmod("/srv/app/config.php", 0777);
+
+mkdir(directory: "/srv/app/.env", permissions: 0777);
 
 chmod("/srv/app/server.pem", 0644 | 0002);
 ```
@@ -26,9 +27,9 @@ chmod("/srv/app/server.pem", 0644 | 0002);
 Reported:
 
 <ul>
-<li>line 2: Remove world-write permission from sensitive files.</li>
-<li>line 4: Remove world-write permission from sensitive files.</li>
-<li>line 6: Remove world-write permission from sensitive files.</li>
+<li>line 3: Remove world-write permission from sensitive files.</li>
+<li>line 5: Remove world-write permission from sensitive files.</li>
+<li>line 7: Remove world-write permission from sensitive files.</li>
 </ul>
 
 ## Detection

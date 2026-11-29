@@ -14,25 +14,26 @@ Detect request-derived data reaching a shell-command sink in syntax-capable posi
 
 ## Example
 
-```php{2,3,4}
+```php{3,4,5}
 <?php
-system('viewer ' . $_GET['path']);
+
+system('viewer '.$_GET['path']);
 $listing = `ls {$_GET['dir']}`;
-proc_open('convert ' . $_GET['file'], [], $pipes);
+proc_open('convert '.$_GET['file'], [], $pipes);
 
 // Not reported: the request only selects a constant, or contributes a number.
 $mode = match ($_GET['mode']) { 'full' => '--full', default => '--quick' };
-system('backup ' . $mode);
-system('head -c ' . strlen($_POST['body']) . ' /dev/zero');
+system('backup '.$mode);
+system('head -c '.strlen($_POST['body']).' /dev/zero');
 proc_open(['convert', $_GET['file']], [], $pipes);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep untrusted input out of shell command syntax.</li>
 <li>line 3: Keep untrusted input out of shell command syntax.</li>
 <li>line 4: Keep untrusted input out of shell command syntax.</li>
+<li>line 5: Keep untrusted input out of shell command syntax.</li>
 </ul>
 
 ## Detection

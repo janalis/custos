@@ -14,15 +14,21 @@ Detect fwrite whose result is ignored or checked only against false when the com
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad($socket, $payload) { fwrite($socket, $payload); return true; }
+
+function bad($socket, $payload)
+{
+    fwrite($socket, $payload);
+
+    return true;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Verify that every payload byte was written.</li>
+<li>line 5: Verify that every payload byte was written.</li>
 </ul>
 
 ## Detection

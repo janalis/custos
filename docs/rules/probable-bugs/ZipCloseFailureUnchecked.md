@@ -14,15 +14,26 @@ Writing an archive is not complete until finalization succeeds. Check the close 
 
 ## Example
 
-```php{2}
+```php{10}
 <?php
-function archive($p){$z=new ZipArchive();if($z->open($p,ZipArchive::CREATE)!==true){return false;}$z->addFromString("a.txt","a");$z->close();return true;}
+
+function archive($p)
+{
+    $z = new ZipArchive();
+    if ($z->open($p, ZipArchive::CREATE) !== true) {
+        return false;
+    }
+    $z->addFromString("a.txt", "a");
+    $z->close();
+
+    return true;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check archive finalization before returning success.</li>
+<li>line 10: Check archive finalization before returning success.</li>
 </ul>
 
 ## Detection

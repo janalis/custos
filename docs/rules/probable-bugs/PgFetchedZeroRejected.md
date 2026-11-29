@@ -14,15 +14,21 @@ Distinguish PostgreSQL fetch failure from a zero value.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f($r) { if($v=pg_fetch_result($r,0,0)){echo $v;} }
+
+function f($r)
+{
+    if ($v = pg_fetch_result($r, 0, 0)) {
+        echo $v;
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Distinguish PostgreSQL fetch failure from a zero value.</li>
+<li>line 5: Distinguish PostgreSQL fetch failure from a zero value.</li>
 </ul>
 
 ## Detection

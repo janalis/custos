@@ -16,15 +16,20 @@ Use an enum case instead of instantiation.
 
 Finding:
 
-```php{2}
+```php{7}
 <?php
-enum Phase { case Fresh; } new Phase();
+
+enum Phase
+{
+    case Fresh;
+}
+new Phase();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an enum case instead of instantiation.</li>
+<li>line 7: Use an enum case instead of instantiation.</li>
 </ul>
 
 ## Detection

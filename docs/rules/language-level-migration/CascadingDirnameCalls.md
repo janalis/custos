@@ -18,43 +18,45 @@ level count: fewer calls, easier to read.
 
 ::: code-group
 
-```php{2,3,4,5,6,7} [Before]
+```php{3,4,5,6,7,8} [Before]
 <?php
+
 $base = dirname(dirname(dirname($root)));
-$app  = dirname(dirname(dirname(dirname(getcwd()))));
-$var  = dirname(dirname($root, $up));
-$sum  = dirname(dirname($root, 2), 3);
-$two  = dirname(dirname($root, $a), $b);
-$fq   = \dirname(\dirname($root));
+$app = dirname(dirname(dirname(dirname(getcwd()))));
+$var = dirname(dirname($root, $up));
+$sum = dirname(dirname($root, 2), 3);
+$two = dirname(dirname($root, $a), $b);
+$fq = \dirname(\dirname($root));
 
 // not reported
-$one  = dirname($root);
-$lvl  = dirname($root, 1);
-$far  = dirname($root, 4);
+$one = dirname($root);
+$lvl = dirname($root, 1);
+$far = dirname($root, 4);
 $wrap = dirname(getcwd());
 $real = dirname(realpath($root), 2);
 $zero = dirname(dirname($root, 0));
-$bad  = dirname(dirname());
+$bad = dirname(dirname());
 $none = dirname();
 ```
 
 ```php [After fix]
 <?php
+
 $base = dirname($root, 3);
-$app  = dirname(getcwd(), 4);
-$var  = dirname($root, 1 + $up);
-$sum  = dirname($root, 5);
-$two  = dirname($root, 0 + $a + $b);
-$fq   = dirname($root, 2);
+$app = dirname(getcwd(), 4);
+$var = dirname($root, 1 + $up);
+$sum = dirname($root, 5);
+$two = dirname($root, 0 + $a + $b);
+$fq = dirname($root, 2);
 
 // not reported
-$one  = dirname($root);
-$lvl  = dirname($root, 1);
-$far  = dirname($root, 4);
+$one = dirname($root);
+$lvl = dirname($root, 1);
+$far = dirname($root, 4);
 $wrap = dirname(getcwd());
 $real = dirname(realpath($root), 2);
 $zero = dirname(dirname($root, 0));
-$bad  = dirname(dirname());
+$bad = dirname(dirname());
 $none = dirname();
 ```
 
@@ -63,13 +65,18 @@ $none = dirname();
 Reported:
 
 <ul>
-<li>line 2: Collapse the nested dirname() calls into &#39;dirname($root, 3)&#39;.</li>
-<li>line 3: Collapse the nested dirname() calls into &#39;dirname(getcwd(), 4)&#39;.</li>
-<li>line 4: Collapse the nested dirname() calls into &#39;dirname($root, 1 + $up)&#39;.</li>
-<li>line 5: Collapse the nested dirname() calls into &#39;dirname($root, 5)&#39;.</li>
-<li>line 6: Collapse the nested dirname() calls into &#39;dirname($root, 0 + $a + $b)&#39;.</li>
-<li>line 7: Collapse the nested dirname() calls into &#39;dirname($root, 2)&#39;.</li>
+<li>line 3: Collapse the nested dirname() calls into &#39;dirname($root, 3)&#39;.</li>
+<li>line 4: Collapse the nested dirname() calls into &#39;dirname(getcwd(), 4)&#39;.</li>
+<li>line 5: Collapse the nested dirname() calls into &#39;dirname($root, 1 + $up)&#39;.</li>
+<li>line 6: Collapse the nested dirname() calls into &#39;dirname($root, 5)&#39;.</li>
+<li>line 7: Collapse the nested dirname() calls into &#39;dirname($root, 0 + $a + $b)&#39;.</li>
+<li>line 8: Collapse the nested dirname() calls into &#39;dirname($root, 2)&#39;.</li>
 </ul>
+
+## PHP versions
+
+- Reported only when the configured PHP level is ≥ 7.0 (the version that
+  introduced the `levels` parameter). The upstream fixture runs at 7.1.
 
 ## Configure
 

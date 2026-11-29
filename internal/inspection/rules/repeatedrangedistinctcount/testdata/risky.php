@@ -1,0 +1,1 @@
+<?php function distinctRanges(array $values,array $queries){$result=[];<warning descr="Index latest occurrences: repeated slice deduplication can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space; retain query order and empty-range zeros.">foreach($queries as $query){$result[]=count(array_unique(array_slice($values,$query[0],$query[1])));}</warning>return $result;}

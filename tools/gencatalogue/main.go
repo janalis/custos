@@ -27,6 +27,7 @@ var groups = []string{
 	"Architecture",
 	"Code style",
 	"Compatibility",
+	"Complexity",
 	"Confusing constructs",
 	"Control flow",
 	"Language level migration",

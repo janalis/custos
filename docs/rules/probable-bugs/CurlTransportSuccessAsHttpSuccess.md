@@ -14,15 +14,24 @@ Detect curl_exec success used as the sole condition for a literal successful ret
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad($url) { $ch = curl_init('https://example.invalid/api'); if (curl_exec($ch) !== false) { return true; } return false; }
+
+function bad($url)
+{
+    $ch = curl_init('https://example.invalid/api');
+    if (curl_exec($ch) !== false) {
+        return true;
+    }
+
+    return false;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check the HTTP response status before reporting success.</li>
+<li>line 6: Check the HTTP response status before reporting success.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,16 @@ Detect array_chunk with a size proven an integer less than one.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-array_chunk($items,0);
+
+array_chunk($items, 0);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Supply a positive chunk size.</li>
+<li>line 3: Supply a positive chunk size.</li>
 </ul>
 
 ## Detection

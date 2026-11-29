@@ -316,3 +316,25 @@ func TestActionNeedingNewerPHPIsRefused(t *testing.T) {
 		t.Fatal("lazy fix needing PHP 7.0 applies at 5.6")
 	}
 }
+
+// printRule offers a fix that moves text into the file's output.
+type printRule struct{}
+
+func (printRule) ID() string               { return "UnnecessarySemicolon" }
+func (printRule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KNop} }
+func (printRule) Check(ctx *analysis.Context, n syntax.Node) {
+	sp := n.Span()
+	ctx.Report(sp, "empty statement", diagnostic.Fix{Title: "Print", Edits: func() []diagnostic.TextEdit {
+		return []diagnostic.TextEdit{{Span: sp, NewText: "?>printed<?php ;"}}
+	}})
+}
+
+func TestActionChangingOutputIsRefused(t *testing.T) {
+	s := whiteBox(t, t.TempDir(), io.Discard, printRule{})
+	uri := "file:///tmp/output.php"
+	openFresh(s, uri, "<?php ;")
+	s.resolve = true
+	if data := firstFreshAction(t, s, uri); data.Suppress || s.buildEdit(data) != nil {
+		t.Fatal("fix changing the printed text applies")
+	}
+}

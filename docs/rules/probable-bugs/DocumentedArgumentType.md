@@ -18,30 +18,42 @@ code alone proves are InvalidArgumentType's.
 
 ## Example
 
-```php{7,11,15}
+```php{12,20,27}
 <?php
+
 declare(strict_types=1);
 
-class Order {}
+class Order
+{
+}
 /** @param Order $order */
-function archive($order) {}
+function archive($order)
+{
+}
 archive('order-1');
 
-function charge(int $cents) {}
+function charge(int $cents)
+{
+}
 /** @param string $amount */
-function bill($amount) { charge($amount); }
+function bill($amount)
+{
+    charge($amount);
+}
 
 /** @param positive-int $quantity */
-function restock(int $quantity) {}
+function restock(int $quantity)
+{
+}
 restock(0);
 ```
 
 Reported:
 
 <ul>
-<li>line 7: Pass Order to $order of archive(), not string.</li>
-<li>line 11: Pass int to $cents of charge(), not string.</li>
-<li>line 15: Pass positive-int to $quantity of restock(), not 0.</li>
+<li>line 12: Pass Order to $order of archive(), not string.</li>
+<li>line 20: Pass int to $cents of charge(), not string.</li>
+<li>line 27: Pass positive-int to $quantity of restock(), not 0.</li>
 </ul>
 
 ## Detection

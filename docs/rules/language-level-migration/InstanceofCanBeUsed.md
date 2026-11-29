@@ -21,15 +21,24 @@ the named class exists.
 
 ::: code-group
 
-```php{10,11,12,13,14,15} [Before]
+```php{19,20,21,22,23,24} [Before]
 <?php
 
-final class Invoice        {}
-class Document             {}
-class Receipt extends Document {}
-interface Printable        {}
+final class Invoice
+{
+}
+class Document
+{
+}
+class Receipt extends Document
+{
+}
+interface Printable
+{
+}
 
-function check(Invoice $doc, Document $base, string $name, $loose) {
+function check(Invoice $doc, Document $base, string $name, $loose)
+{
     return [
         'Invoice' === get_class($doc),
         get_class($doc) <> 'Receipt',
@@ -54,15 +63,24 @@ function check(Invoice $doc, Document $base, string $name, $loose) {
 ```php [After fix]
 <?php
 
-final class Invoice        {}
-class Document             {}
-class Receipt extends Document {}
-interface Printable        {}
+final class Invoice
+{
+}
+class Document
+{
+}
+class Receipt extends Document
+{
+}
+interface Printable
+{
+}
 
-function check(Invoice $doc, Document $base, string $name, $loose) {
+function check(Invoice $doc, Document $base, string $name, $loose)
+{
     return [
         $doc instanceof \Invoice,
-        get_class($doc) <> 'Receipt',
+        get_class($doc) != 'Receipt',
         get_parent_class($base) == "Document",
         $doc instanceof \Invoice,
         is_subclass_of($base, 'Receipt'),
@@ -86,13 +104,17 @@ function check(Invoice $doc, Document $base, string $name, $loose) {
 Reported:
 
 <ul>
-<li>line 10: Prefer &#39;$doc instanceof \Invoice&#39;.</li>
-<li>line 11: Consider &#39;!$doc instanceof \Receipt&#39; (not an exact equivalent).</li>
-<li>line 12: Consider &#39;$base instanceof \Document&#39; (not an exact equivalent).</li>
-<li>line 13: Prefer &#39;$doc instanceof \Invoice&#39;.</li>
-<li>line 14: Consider &#39;$base instanceof \Receipt&#39; (not an exact equivalent).</li>
-<li>line 15: Consider &#39;$base instanceof \Document&#39; (not an exact equivalent).</li>
+<li>line 19: Prefer &#39;$doc instanceof \Invoice&#39;.</li>
+<li>line 20: Consider &#39;!$doc instanceof \Receipt&#39; (not an exact equivalent).</li>
+<li>line 21: Consider &#39;$base instanceof \Document&#39; (not an exact equivalent).</li>
+<li>line 22: Prefer &#39;$doc instanceof \Invoice&#39;.</li>
+<li>line 23: Consider &#39;$base instanceof \Receipt&#39; (not an exact equivalent).</li>
+<li>line 24: Consider &#39;$base instanceof \Document&#39; (not an exact equivalent).</li>
 </ul>
+
+## PHP versions
+
+No gating (upstream fixture runs at the harness default, below 7.1).
 
 ## Configure
 

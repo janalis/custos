@@ -14,28 +14,30 @@ Detect request-derived destination reaching curl, URL stream reads or equivalent
 
 ## Example
 
-```php{2,6,8}
+```php{4,8,10}
 <?php
-$ch = curl_init($_GET['url']); curl_exec($ch);
+
+$ch = curl_init($_GET['url']);
+curl_exec($ch);
 
 $h = curl_init();
 curl_setopt_array($h, [\CURLOPT_URL => $_GET['feed']]);
 curl_exec($h);
 
-$page = file_get_contents('http://' . $_GET['mirror'] . '/index.json');
+$page = file_get_contents('http://'.$_GET['mirror'].'/index.json');
 
 // Not reported: the origin is written in the source.
-$fixed = curl_init('https://api.example.test/search?q=' . urlencode($_GET['q']));
+$fixed = curl_init('https://api.example.test/search?q='.urlencode($_GET['q']));
 curl_exec($fixed);
-readfile('/srv/exports/' . $_GET['name']);
+readfile('/srv/exports/'.$_GET['name']);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Validate the outbound network destination and redirects.</li>
-<li>line 6: Validate the outbound network destination and redirects.</li>
+<li>line 4: Validate the outbound network destination and redirects.</li>
 <li>line 8: Validate the outbound network destination and redirects.</li>
+<li>line 10: Validate the outbound network destination and redirects.</li>
 </ul>
 
 ## Detection

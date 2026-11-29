@@ -16,37 +16,47 @@ after the loop). This is nearly always an accidental semicolon.
 
 ## Example
 
-```php{3,4,5,10,11,12,13}
+```php{5,6,7,12,13,15,16}
 <?php
-function poll($queue, $ready, $late) {
-    if ($ready) ;
-    elseif ($late) ;
-    else ;
+
+function poll($queue, $ready, $late)
+{
+    if ($ready);
+    elseif ($late);
+    else;
     {
         notify();
     }
 
-    while ($queue->next()) ;
-    do ; while ($queue->busy());
-    for ($i = 3; $i > 0; $i--) ;
-    foreach ($queue as $job) ;
-    if ($late) { ; }
+    while ($queue->next());
+    do;
+    while ($queue->busy());
+    for ($i = 3; $i > 0; $i--);
+    foreach ($queue as $job);
+    if ($late) {
+        ;
+    }
     declare(ticks=1);
-    notify();;
+    notify();
+    ;
 }
 ```
 
 Reported:
 
 <ul>
-<li>line 3: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 4: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
 <li>line 5: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 10: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 11: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
+<li>line 6: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
+<li>line 7: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
 <li>line 12: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
 <li>line 13: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
+<li>line 15: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
+<li>line 16: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

@@ -16,14 +16,30 @@ Detect password_hash result compared for equality with a stored string hash to d
 
 ::: code-group
 
-```php{2} [Before]
+```php{5} [Before]
 <?php
-function bad($password, $stored) { if (password_hash($password, PASSWORD_DEFAULT) === $stored) { return true; } return false; }
+
+function bad($password, $stored)
+{
+    if (password_hash($password, PASSWORD_DEFAULT) === $stored) {
+        return true;
+    }
+
+    return false;
+}
 ```
 
 ```php [After fix]
 <?php
-function bad($password, $stored) { if (password_verify($password, $stored)) { return true; } return false; }
+
+function bad($password, $stored)
+{
+    if (password_verify($password, $stored)) {
+        return true;
+    }
+
+    return false;
+}
 ```
 
 :::
@@ -31,7 +47,7 @@ function bad($password, $stored) { if (password_verify($password, $stored)) { re
 Reported:
 
 <ul>
-<li>line 2: Verify the password against the stored hash.</li>
+<li>line 5: Verify the password against the stored hash.</li>
 </ul>
 
 ## Detection

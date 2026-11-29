@@ -14,15 +14,19 @@ Set a separate timeout for stream reads. This opt-in rule applies the policy des
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$s=fsockopen("example.test",443,$errno,$errstr,2); if ($s!==false) { fgets($s); }
+
+$s = fsockopen("example.test", 443, $errno, $errstr, 2);
+if ($s !== false) {
+    fgets($s);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Set a separate timeout for stream reads.</li>
+<li>line 5: Set a separate timeout for stream reads.</li>
 </ul>
 
 ## Detection

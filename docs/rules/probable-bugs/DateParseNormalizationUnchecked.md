@@ -14,15 +14,16 @@ Detect createFromFormat on a literal calendar date whose fields require normaliz
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$day=DateTimeImmutable::createFromFormat('!Y-m-d','2025-02-31');
+
+$day = DateTimeImmutable::createFromFormat('!Y-m-d', '2025-02-31');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Reject or explicitly accept normalized calendar dates.</li>
+<li>line 3: Reject or explicitly accept normalized calendar dates.</li>
 </ul>
 
 ## Detection

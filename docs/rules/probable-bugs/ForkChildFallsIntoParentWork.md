@@ -14,15 +14,20 @@ Terminate or separate the fork child branch. This opt-in rule applies the policy
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$pid=pcntl_fork(); if ($pid===0) { echo "child"; } echo "continuation";
+
+$pid = pcntl_fork();
+if ($pid === 0) {
+    echo "child";
+}
+echo "continuation";
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Terminate or separate the fork child branch.</li>
+<li>line 4: Terminate or separate the fork child branch.</li>
 </ul>
 
 ## Detection

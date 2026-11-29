@@ -14,15 +14,17 @@ Detect a PREG_OFFSET_CAPTURE byte offset flowing into the start argument of mb_s
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-preg_match('/x/u','ñx',$m,PREG_OFFSET_CAPTURE); echo mb_substr('ñx',$m[0][1],1);
+
+preg_match('/x/u', 'ñx', $m, PREG_OFFSET_CAPTURE);
+echo mb_substr('ñx', $m[0][1], 1);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Convert byte offsets before using character-based slicing.</li>
+<li>line 4: Convert byte offsets before using character-based slicing.</li>
 </ul>
 
 ## Detection

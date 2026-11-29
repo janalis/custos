@@ -21,103 +21,173 @@ All examples assume L = 7.1 (or later, below 8.0) with default options.
 
 ::: code-group
 
-```php{7,18,20,22,28,30,33} [Before]
+```php{9,22,27,32,39,44,50} [Before]
 <?php
+
 namespace Shop {
     use Shop\Billing\Invoice as Bill;
 
-    interface Pricing {
+    interface Pricing
+    {
         /** @return int|null */
         function discount();
+
         function undocumented();
     }
 
-    final class Cart {
+    final class Cart
+    {
         public function __toString()
         {
             return 'cart';
         }
 
         /** @param float $p */
-        public function price($p) { return $p; }
+        public function price($p)
+        {
+            return $p;
+        }
 
-        public function clear() { $this->n = 0; }
+        public function clear()
+        {
+            $this->n = 0;
+        }
 
-        public function maybe($f) {
+        public function maybe($f)
+        {
             if ($f) {
                 return new \ArrayObject();
             }
         }
 
-        public function bill() { return new \Shop\Billing\Invoice(); }
+        public function bill()
+        {
+            return new \Shop\Billing\Invoice();
+        }
 
-        public function receipt() { return new \Shop\Billing\Receipt(); }
+        public function receipt()
+        {
+            return new \Shop\Billing\Receipt();
+        }
 
         /** @return $this */
-        public function touch() { return $this; }
+        public function touch()
+        {
+            return $this;
+        }
 
         /** @param mixed $v */
-        public function raw($v) { return $v; }
+        public function raw($v)
+        {
+            return $v;
+        }
 
-        public function both($f) { return $f ? 1 : 'one'; }
+        public function both($f)
+        {
+            return $f ? 1 : 'one';
+        }
 
-        public function chars($s) { yield $s; return 1; }
+        public function chars($s)
+        {
+            yield $s;
+
+            return 1;
+        }
     }
 }
 
 namespace Shop\Billing {
-    class Invoice {}
-    class Receipt {}
+    class Invoice
+    {
+    }
+    class Receipt
+    {
+    }
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Shop {
     use Shop\Billing\Invoice as Bill;
 
-    interface Pricing {
+    interface Pricing
+    {
         /** @return int|null */
-        function discount(): ?int;
-        function undocumented();
+        public function discount(): ?int;
+
+        public function undocumented();
     }
 
-    final class Cart {
+    final class Cart
+    {
         public function __toString()
         {
             return 'cart';
         }
 
         /** @param float $p */
-        public function price($p): float { return $p; }
+        public function price($p): float
+        {
+            return $p;
+        }
 
-        public function clear(): void { $this->n = 0; }
+        public function clear(): void
+        {
+            $this->n = 0;
+        }
 
-        public function maybe($f) {
+        public function maybe($f)
+        {
             if ($f) {
                 return new \ArrayObject();
             }
         }
 
-        public function bill(): Bill { return new \Shop\Billing\Invoice(); }
+        public function bill(): Bill
+        {
+            return new \Shop\Billing\Invoice();
+        }
 
-        public function receipt(): Billing\Receipt { return new \Shop\Billing\Receipt(); }
+        public function receipt(): Billing\Receipt
+        {
+            return new \Shop\Billing\Receipt();
+        }
 
         /** @return $this */
-        public function touch(): self { return $this; }
+        public function touch(): self
+        {
+            return $this;
+        }
 
         /** @param mixed $v */
-        public function raw($v) { return $v; }
+        public function raw($v)
+        {
+            return $v;
+        }
 
-        public function both($f) { return $f ? 1 : 'one'; }
+        public function both($f)
+        {
+            return $f ? 1 : 'one';
+        }
 
-        public function chars($s) { yield $s; return 1; }
+        public function chars($s)
+        {
+            yield $s;
+
+            return 1;
+        }
     }
 }
 
 namespace Shop\Billing {
-    class Invoice {}
-    class Receipt {}
+    class Invoice
+    {
+    }
+    class Receipt
+    {
+    }
 }
 ```
 
@@ -126,14 +196,22 @@ namespace Shop\Billing {
 Reported:
 
 <ul>
-<li>line 7: Declare &#39;: ?int&#39; as the return type.</li>
-<li>line 18: Declare &#39;: float&#39; as the return type.</li>
-<li>line 20: Declare &#39;: void&#39; as the return type.</li>
-<li>line 22: Declare &#39;: ?\ArrayObject&#39; as the return type.</li>
-<li>line 28: Declare &#39;: Bill&#39; as the return type.</li>
-<li>line 30: Declare &#39;: Billing\Receipt&#39; as the return type.</li>
-<li>line 33: Declare &#39;: self&#39; as the return type.</li>
+<li>line 9: Declare &#39;: ?int&#39; as the return type.</li>
+<li>line 22: Declare &#39;: float&#39; as the return type.</li>
+<li>line 27: Declare &#39;: void&#39; as the return type.</li>
+<li>line 32: Declare &#39;: ?\ArrayObject&#39; as the return type.</li>
+<li>line 39: Declare &#39;: Bill&#39; as the return type.</li>
+<li>line 44: Declare &#39;: Billing\Receipt&#39; as the return type.</li>
+<li>line 50: Declare &#39;: self&#39; as the return type.</li>
 </ul>
+
+## PHP versions
+
+- Nothing below 7.0.
+- `void` and nullable `?T` suggestions (D10, D11-void, D12) need ≥ 7.1.
+- `static` from an `@return static`-only tag needs ≥ 8.0.
+- Upstream fixtures run at 7.1, one at 8.0 (static) and one at 8.4 (property
+  hooks).
 
 ## Options
 

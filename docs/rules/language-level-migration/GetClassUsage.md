@@ -19,10 +19,11 @@ preceded by any null check of that same expression in the enclosing function.
 
 Language level 7.4:
 
-```php{4,5,6,24,29}
+```php{5,6,7,26,31}
 <?php
 
-function describe($entity = null, $label = 'x', ?Order $order = null, Invoice $invoice = NULL) {
+function describe($entity = null, $label = 'x', ?Order $order = null, Invoice $invoice = NULL)
+{
     \get_class(NULL);
     get_class($entity);
     get_class($order);
@@ -40,7 +41,8 @@ function describe($entity = null, $label = 'x', ?Order $order = null, Invoice $i
     }
 }
 
-function report(?Order $first, ?Order $second) {
+function report(?Order $first, ?Order $second)
+{
     $tag = $first ? 'a' : 'b';
     echo get_class($first);
     echo get_class($second);
@@ -54,12 +56,19 @@ get_class($loose);
 Reported:
 
 <ul>
-<li>line 4: get_class() rejects null on PHP 7.2+; guard the argument.</li>
 <li>line 5: get_class() rejects null on PHP 7.2+; guard the argument.</li>
 <li>line 6: get_class() rejects null on PHP 7.2+; guard the argument.</li>
-<li>line 24: get_class() rejects null on PHP 7.2+; guard the argument.</li>
-<li>line 29: get_class() rejects null on PHP 7.2+; guard the argument.</li>
+<li>line 7: get_class() rejects null on PHP 7.2+; guard the argument.</li>
+<li>line 26: get_class() rejects null on PHP 7.2+; guard the argument.</li>
+<li>line 31: get_class() rejects null on PHP 7.2+; guard the argument.</li>
 </ul>
+
+## PHP versions
+
+- Active only when the language level is >= 7.1 (the upstream threshold;
+  the PHP behavior change itself is in 7.2).
+- Upstream fixture is run at level 7.1. Tests with no explicit level run below
+  7.1 in upstream's harness and would produce no reports.
 
 ## Configure
 

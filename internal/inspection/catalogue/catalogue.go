@@ -58,6 +58,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/bufferedwriteflushedafterunlock"
 	"github.com/janalis/custos/internal/inspection/rules/bytelengthusedascharactercount"
 	"github.com/janalis/custos/internal/inspection/rules/bytepaddingusedforunicodewidth"
+	"github.com/janalis/custos/internal/inspection/rules/bytereversebyprepending"
 	"github.com/janalis/custos/internal/inspection/rules/callablemethodvalidity"
 	"github.com/janalis/custos/internal/inspection/rules/callableparameterusecaseintypecontext"
 	"github.com/janalis/custos/internal/inspection/rules/callbackrequiredargumentmismatch"
@@ -207,6 +208,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/gdpaletteindexdecodedasrgb"
 	"github.com/janalis/custos/internal/inspection/rules/gdpngcompressionoutsidesupportedrange"
 	"github.com/janalis/custos/internal/inspection/rules/gdtransformationresultignored"
+	"github.com/janalis/custos/internal/inspection/rules/generatedregexwildcardoverlap"
 	"github.com/janalis/custos/internal/inspection/rules/generatorcallneverconsumed"
 	"github.com/janalis/custos/internal/inspection/rules/generatorreturnbeforecompletion"
 	"github.com/janalis/custos/internal/inspection/rules/generatorrewindafteradvance"
@@ -218,6 +220,21 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/gmpautomaticbasechangesdecimalinput"
 	"github.com/janalis/custos/internal/inspection/rules/gmpdivisionbyknownzero"
 	"github.com/janalis/custos/internal/inspection/rules/gmpdivisionpairusedasnumber"
+	"github.com/janalis/custos/internal/inspection/rules/growingarraymerge"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionaggregate"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectiondeduplication"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionfilter"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionjoin"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionprojection"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionsearch"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionsetoperation"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionsort"
+	"github.com/janalis/custos/internal/inspection/rules/growingstateserialization"
+	"github.com/janalis/custos/internal/inspection/rules/growingstringreplacement"
+	"github.com/janalis/custos/internal/inspection/rules/growingstringrescan"
+	"github.com/janalis/custos/internal/inspection/rules/growingstringsplit"
+	"github.com/janalis/custos/internal/inspection/rules/growingstringtransform"
+	"github.com/janalis/custos/internal/inspection/rules/handwrittenquadraticsort"
 	"github.com/janalis/custos/internal/inspection/rules/hardcodedcredentialatknownsink"
 	"github.com/janalis/custos/internal/inspection/rules/hashcontextusedafterfinalization"
 	"github.com/janalis/custos/internal/inspection/rules/hashfilefailureusedasdigest"
@@ -283,6 +300,15 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/logarithminvalidrealdomain"
 	"github.com/janalis/custos/internal/inspection/rules/longinheritancechain"
 	"github.com/janalis/custos/internal/inspection/rules/loopclosurecapturesreference"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantaggregate"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantarraykeys"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantcollectionfilter"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantcollectionjoin"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantstringdigest"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantstringreplacement"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantstringsearch"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantstringsplit"
+	"github.com/janalis/custos/internal/inspection/rules/loopinvariantstringtransform"
 	"github.com/janalis/custos/internal/inspection/rules/loopwhichdoesnotloop"
 	"github.com/janalis/custos/internal/inspection/rules/magicmethodsvalidity"
 	"github.com/janalis/custos/internal/inspection/rules/memberaccessonnonobject"
@@ -310,6 +336,8 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/nancheckedwithequality"
 	"github.com/janalis/custos/internal/inspection/rules/negativebitshiftcount"
 	"github.com/janalis/custos/internal/inspection/rules/nestedassignmentsusage"
+	"github.com/janalis/custos/internal/inspection/rules/nestedequalpaircount"
+	"github.com/janalis/custos/internal/inspection/rules/nestedloopjoin"
 	"github.com/janalis/custos/internal/inspection/rules/nestednotoperators"
 	"github.com/janalis/custos/internal/inspection/rules/nestedpdotransactionwithoutsavepoint"
 	"github.com/janalis/custos/internal/inspection/rules/nestedpositiveifstatements"
@@ -402,6 +430,25 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/propernullcoalescingoperatorusage"
 	"github.com/janalis/custos/internal/inspection/rules/propertycanbestatic"
 	"github.com/janalis/custos/internal/inspection/rules/propertyinitializationflaws"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticduplicatesearch"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticequalpaircount"
+	"github.com/janalis/custos/internal/inspection/rules/quadratichistogramrectangle"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticincreasingsubsequence"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticinversioncount"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticlongestdistinctsubstring"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticlongesttargetsumsubarray"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticlongestzerosumsubarray"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticmaximumsubarray"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticmodeselection"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticnextgreaterelement"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticstockprofit"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticsubarraymaximumsum"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticsubarrayminimumsum"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticsubarrayrangesum"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticsubarraysumcount"
+	"github.com/janalis/custos/internal/inspection/rules/quadraticsubarrayxorcount"
+	"github.com/janalis/custos/internal/inspection/rules/quadratictrappedrainwater"
+	"github.com/janalis/custos/internal/inspection/rules/quadratictwosumsearch"
 	"github.com/janalis/custos/internal/inspection/rules/randomapimigration"
 	"github.com/janalis/custos/internal/inspection/rules/rangezerostep"
 	"github.com/janalis/custos/internal/inspection/rules/readdirfalsyfilenameloss"
@@ -423,11 +470,73 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/regexbyteoffsetascharacteroffset"
 	"github.com/janalis/custos/internal/inspection/rules/regexreplacementcallbackfallsthrough"
 	"github.com/janalis/custos/internal/inspection/rules/regexreplacementreferencesmissinggroup"
+	"github.com/janalis/custos/internal/inspection/rules/regexrestartbacktracking"
 	"github.com/janalis/custos/internal/inspection/rules/regexutf8subjectknowninvalid"
 	"github.com/janalis/custos/internal/inspection/rules/relativesymlinktargetuseswrongbase"
 	"github.com/janalis/custos/internal/inspection/rules/renamefailureunchecked"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedarraykeymembership"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedarrayrotation"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedarraysearch"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedarrayshiftdrain"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedarrayunshift"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedbytecount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedbytesearch"
 	"github.com/janalis/custos/internal/inspection/rules/repeatedcookieheaderreplacement"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedcountingscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedcursorhelperscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeateddeduplicationscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedfirstmatchscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedgroupeddistinctcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedgroupedextremum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedgroupedsum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedgroupingscan"
 	"github.com/janalis/custos/internal/inspection/rules/repeatedhtmlentityencoding"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedintervalcontainmentcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedintervalcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedintervalexistencescan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedintervaloverlapcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedintervalsum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedmembershipfilter"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedmembershipscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatednearestvaluescan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedprefixsetcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedprefixsetscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedprefixsum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangebitwiseand"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangebitwiseor"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangebitwisexor"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangeboundedcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangedistinctcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangeextremum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangekthselection"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangemedian"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangepredecessorscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangeproduct"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangerank"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangesuccessorscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangesum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrangevaluefrequency"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrankscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedrectanglesum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsetcontainmentscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsortinloop"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedstringprepend"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedstringslicedrain"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsubstringanagramqueries"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsubstringbytefrequency"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsubstringpalindrome"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsubstringsetscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsuffixsearch"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsuffixsetcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedsuffixsetscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedvaluefrequencyscan"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedwindowbitwisexor"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedwindowdistinctcount"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedwindowextremum"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedwindowmedian"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedwindowproduct"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedwindowsum"
 	"github.com/janalis/custos/internal/inspection/rules/requestcontrolledsessionid"
 	"github.com/janalis/custos/internal/inspection/rules/returntypecanbedeclared"
 	"github.com/janalis/custos/internal/inspection/rules/samesitenonewithoutsecure"
@@ -455,6 +564,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/shortlistsyntaxcanbeused"
 	"github.com/janalis/custos/internal/inspection/rules/shortopentagusage"
 	"github.com/janalis/custos/internal/inspection/rules/shortstreamreadunchecked"
+	"github.com/janalis/custos/internal/inspection/rules/shrinkingcommonprefixscan"
 	"github.com/janalis/custos/internal/inspection/rules/signalhandlerhasnodispatchmechanism"
 	"github.com/janalis/custos/internal/inspection/rules/signalregistrationfailurereportedassuccess"
 	"github.com/janalis/custos/internal/inspection/rules/signalwaitfailureacceptedassignal"
@@ -473,6 +583,13 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/sortcomparatorreturnsboolean"
 	"github.com/janalis/custos/internal/inspection/rules/sortcomparatorreturnsfloat"
 	"github.com/janalis/custos/internal/inspection/rules/sortresultusedasarray"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedforbyteanagramcheck"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedforduplicatecheck"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedforextremum"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedformedian"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedformultisetcomparison"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedforordercheck"
+	"github.com/janalis/custos/internal/inspection/rules/sortusedfortopk"
 	"github.com/janalis/custos/internal/inspection/rules/splfixedarrayindexoutofbounds"
 	"github.com/janalis/custos/internal/inspection/rules/splfixedarrayshrinkdiscardsvalues"
 	"github.com/janalis/custos/internal/inspection/rules/splobjectstorageindirectarraymutation"
@@ -533,6 +650,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/typeunsafecomparison"
 	"github.com/janalis/custos/internal/inspection/rules/umasksetterreturnmisread"
 	"github.com/janalis/custos/internal/inspection/rules/unavailablefunction"
+	"github.com/janalis/custos/internal/inspection/rules/unboundedsuffixprocessing"
 	"github.com/janalis/custos/internal/inspection/rules/undeclareddynamicproperty"
 	"github.com/janalis/custos/internal/inspection/rules/undefinedclass"
 	"github.com/janalis/custos/internal/inspection/rules/undefinedfunction"
@@ -655,6 +773,124 @@ func All() []analysis.Rule {
 		fopenbinaryunsafeusage.New(),
 		mktimeusage.New(),
 		randomapimigration.New(),
+		bytereversebyprepending.New(),
+		generatedregexwildcardoverlap.New(),
+		growingarraymerge.New(),
+		growingcollectionaggregate.New(),
+		growingcollectiondeduplication.New(),
+		growingcollectionfilter.New(),
+		growingcollectionjoin.New(),
+		growingcollectionprojection.New(),
+		growingcollectionsearch.New(),
+		growingcollectionsetoperation.New(),
+		growingcollectionsort.New(),
+		growingstateserialization.New(),
+		growingstringreplacement.New(),
+		growingstringrescan.New(),
+		growingstringsplit.New(),
+		growingstringtransform.New(),
+		handwrittenquadraticsort.New(),
+		loopinvariantaggregate.New(),
+		loopinvariantarraykeys.New(),
+		loopinvariantcollectionfilter.New(),
+		loopinvariantcollectionjoin.New(),
+		loopinvariantstringdigest.New(),
+		loopinvariantstringreplacement.New(),
+		loopinvariantstringsearch.New(),
+		loopinvariantstringsplit.New(),
+		loopinvariantstringtransform.New(),
+		nestedequalpaircount.New(),
+		nestedloopjoin.New(),
+		quadraticduplicatesearch.New(),
+		quadraticequalpaircount.New(),
+		quadratichistogramrectangle.New(),
+		quadraticincreasingsubsequence.New(),
+		quadraticinversioncount.New(),
+		quadraticlongestdistinctsubstring.New(),
+		quadraticlongesttargetsumsubarray.New(),
+		quadraticlongestzerosumsubarray.New(),
+		quadraticmaximumsubarray.New(),
+		quadraticmodeselection.New(),
+		quadraticnextgreaterelement.New(),
+		quadraticstockprofit.New(),
+		quadraticsubarraymaximumsum.New(),
+		quadraticsubarrayminimumsum.New(),
+		quadraticsubarrayrangesum.New(),
+		quadraticsubarraysumcount.New(),
+		quadraticsubarrayxorcount.New(),
+		quadratictrappedrainwater.New(),
+		quadratictwosumsearch.New(),
+		regexrestartbacktracking.New(),
+		repeatedarraykeymembership.New(),
+		repeatedarrayrotation.New(),
+		repeatedarraysearch.New(),
+		repeatedarrayshiftdrain.New(),
+		repeatedarrayunshift.New(),
+		repeatedbytecount.New(),
+		repeatedbytesearch.New(),
+		repeatedcountingscan.New(),
+		repeatedcursorhelperscan.New(),
+		repeateddeduplicationscan.New(),
+		repeatedfirstmatchscan.New(),
+		repeatedgroupeddistinctcount.New(),
+		repeatedgroupedextremum.New(),
+		repeatedgroupedsum.New(),
+		repeatedgroupingscan.New(),
+		repeatedintervalcontainmentcount.New(),
+		repeatedintervalcount.New(),
+		repeatedintervalexistencescan.New(),
+		repeatedintervaloverlapcount.New(),
+		repeatedintervalsum.New(),
+		repeatedmembershipfilter.New(),
+		repeatedmembershipscan.New(),
+		repeatednearestvaluescan.New(),
+		repeatedprefixsetcount.New(),
+		repeatedprefixsetscan.New(),
+		repeatedprefixsum.New(),
+		repeatedrangebitwiseand.New(),
+		repeatedrangebitwiseor.New(),
+		repeatedrangebitwisexor.New(),
+		repeatedrangeboundedcount.New(),
+		repeatedrangedistinctcount.New(),
+		repeatedrangeextremum.New(),
+		repeatedrangekthselection.New(),
+		repeatedrangemedian.New(),
+		repeatedrangepredecessorscan.New(),
+		repeatedrangeproduct.New(),
+		repeatedrangerank.New(),
+		repeatedrangesuccessorscan.New(),
+		repeatedrangesum.New(),
+		repeatedrangevaluefrequency.New(),
+		repeatedrankscan.New(),
+		repeatedrectanglesum.New(),
+		repeatedsetcontainmentscan.New(),
+		repeatedsortinloop.New(),
+		repeatedstringprepend.New(),
+		repeatedstringslicedrain.New(),
+		repeatedsubstringanagramqueries.New(),
+		repeatedsubstringbytefrequency.New(),
+		repeatedsubstringpalindrome.New(),
+		repeatedsubstringsetscan.New(),
+		repeatedsuffixsearch.New(),
+		repeatedsuffixsetcount.New(),
+		repeatedsuffixsetscan.New(),
+		repeatedunicodeprefixscan.New(),
+		repeatedvaluefrequencyscan.New(),
+		repeatedwindowbitwisexor.New(),
+		repeatedwindowdistinctcount.New(),
+		repeatedwindowextremum.New(),
+		repeatedwindowmedian.New(),
+		repeatedwindowproduct.New(),
+		repeatedwindowsum.New(),
+		shrinkingcommonprefixscan.New(),
+		sortusedforbyteanagramcheck.New(),
+		sortusedforduplicatecheck.New(),
+		sortusedforextremum.New(),
+		sortusedformedian.New(),
+		sortusedformultisetcomparison.New(),
+		sortusedforordercheck.New(),
+		sortusedfortopk.New(),
+		unboundedsuffixprocessing.New(),
 		classmethodnamematchesfieldname.New(),
 		nestedternaryoperator.New(),
 		referencingobjects.New(),

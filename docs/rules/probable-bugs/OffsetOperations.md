@@ -20,17 +20,26 @@ Disabled by default.
 
 ## Example
 
-```php{13,17,21,24,27}
+```php{22,26,30,33,36}
 <?php
-class Registry {
+
+class Registry
+{
     /** @param string $name */
-    public function offsetGet($name) { return null; }
+    public function offsetGet($name)
+    {
+        return null;
+    }
 }
-class Dyn {
-    public function __set($k, $v) {}
+class Dyn
+{
+    public function __set($k, $v)
+    {
+    }
 }
 
-function demo(array $rows, int $limit) {
+function demo(array $rows, int $limit)
+{
     $title = 'abc';
     echo $title[1];
     $title[array_keys($rows)] = 'z';
@@ -61,7 +70,8 @@ function demo(array $rows, int $limit) {
  * @param \Countable|array $c
  * @param null|array $n
  */
-function ok($m, $c, $n) {
+function ok($m, $c, $n)
+{
     return [$m['a'], $c['a'], $n['a']];
 }
 ```
@@ -69,12 +79,18 @@ function ok($m, $c, $n) {
 Reported:
 
 <ul>
-<li>line 13: Index of type array does not fit the accepted string|int.</li>
-<li>line 17: &#39;$count&#39; does not support offset access (types: int).</li>
-<li>line 21: Index of type int does not fit the accepted string.</li>
-<li>line 24: Index of type \ArrayObject does not fit the accepted string|int.</li>
-<li>line 27: &#39;$plain&#39; does not support offset access (types: \DateTime).</li>
+<li>line 22: Index of type array does not fit the accepted string|int.</li>
+<li>line 26: &#39;$count&#39; does not support offset access (types: int).</li>
+<li>line 30: Index of type int does not fit the accepted string.</li>
+<li>line 33: Index of type \ArrayObject does not fit the accepted string|int.</li>
+<li>line 36: &#39;$plain&#39; does not support offset access (types: \DateTime).</li>
 </ul>
+
+## PHP versions
+
+The legacy `$s{0}` syntax is accepted and treated like `$s[0]` (it appears in
+the upstream fixture, which runs at the test default level < 7.1; it was
+removed in PHP 8.0).
 
 ## Configure
 

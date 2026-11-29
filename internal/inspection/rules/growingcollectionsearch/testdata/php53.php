@@ -1,0 +1,1 @@
+<?php function matchingPrefixes(array $items){$values=array();foreach($items as$item){if(is_int($item)||is_string($item)){$values[]=$item;echo <warning descr="Avoid repeatedly searching a growing collection; maintain a suitable index when valid.">in_array('wanted',$values,true)</warning>;}}}

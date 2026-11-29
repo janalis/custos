@@ -14,15 +14,21 @@ Restore the XMLReader element cursor before element operations. This inspection 
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function f(XMLReader $r) { if($r->moveToAttribute('key')){ if($r->nodeType === XMLReader::ELEMENT){} } }
+
+function f(XMLReader $r)
+{
+    if ($r->moveToAttribute('key')) {
+        if ($r->nodeType === XMLReader::ELEMENT) {}
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Restore the XMLReader element cursor before element operations.</li>
+<li>line 6: Restore the XMLReader element cursor before element operations.</li>
 </ul>
 
 ## Detection

@@ -14,15 +14,21 @@ Detect fetchColumn result used as a truthiness condition that skips successful z
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad(PDOStatement $s) { if ($value = $s->fetchColumn()) { echo $value; } }
+
+function bad(PDOStatement $s)
+{
+    if ($value = $s->fetchColumn()) {
+        echo $value;
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Compare fetch failure strictly with false.</li>
+<li>line 5: Compare fetch failure strictly with false.</li>
 </ul>
 
 ## Detection

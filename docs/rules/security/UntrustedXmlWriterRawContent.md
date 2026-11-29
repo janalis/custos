@@ -14,15 +14,19 @@ Write untrusted XML content as escaped text.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function f(XMLWriter $w) { $w->writeRaw($_POST['caption']); }
+
+function f(XMLWriter $w)
+{
+    $w->writeRaw($_POST['caption']);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Write untrusted XML content as escaped text.</li>
+<li>line 5: Write untrusted XML content as escaped text.</li>
 </ul>
 
 ## Detection

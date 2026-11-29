@@ -14,15 +14,16 @@ Request data inserted directly into an LDAP filter can alter its syntax. Escape 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-ldap_search($ldap,$base,"(uid=".$_GET["user"].")");
+
+ldap_search($ldap, $base, "(uid=".$_GET["user"].")");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Escape request data for LDAP filter syntax.</li>
+<li>line 3: Escape request data for LDAP filter syntax.</li>
 </ul>
 
 ## Detection

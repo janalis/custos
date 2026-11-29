@@ -14,15 +14,20 @@ Dispatch signals when asynchronous handling is disabled.
 
 ## Example
 
-```php{2}
+```php{5,6,7}
 <?php
-pcntl_async_signals(false); pcntl_signal(SIGTERM,function(){echo "stop";}); while (true) { usleep(10000); }
+
+pcntl_async_signals(false);
+pcntl_signal(SIGTERM, function () { echo "stop"; });
+while (true) {
+    usleep(10000);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Dispatch signals when asynchronous handling is disabled.</li>
+<li>line 5: Dispatch signals when asynchronous handling is disabled.</li>
 </ul>
 
 ## Detection

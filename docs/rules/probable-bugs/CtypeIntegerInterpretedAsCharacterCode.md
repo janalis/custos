@@ -14,15 +14,16 @@ An integer ctype argument can be interpreted as a character code. Pass a string 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$ok=ctype_digit(48);
+
+$ok = ctype_digit(48);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Pass a string to avoid character-code interpretation.</li>
+<li>line 3: Pass a string to avoid character-code interpretation.</li>
 </ul>
 
 ## Detection

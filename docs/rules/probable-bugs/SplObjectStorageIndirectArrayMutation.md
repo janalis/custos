@@ -16,15 +16,19 @@ Assign the modified storage value back.
 
 Finding:
 
-```php{2}
+```php{6}
 <?php
-$s = new SplObjectStorage(); $o = new stdClass(); $s[$o] = ["count" => 1]; $s[$o]["count"]++;
+
+$s = new SplObjectStorage();
+$o = new stdClass();
+$s[$o] = ["count" => 1];
+$s[$o]["count"]++;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Assign the modified storage value back.</li>
+<li>line 6: Assign the modified storage value back.</li>
 </ul>
 
 ## Detection

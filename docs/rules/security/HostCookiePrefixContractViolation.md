@@ -14,15 +14,16 @@ A __Host- cookie requires Secure, path /, and no Domain attribute. Set those att
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-setcookie("__Host-auth",$token,["secure"=>true,"path"=>"/app"]);
+
+setcookie("__Host-auth", $token, ["secure" => true, "path" => "/app"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Set Secure and Path=/ and omit Domain for __Host- cookies.</li>
+<li>line 3: Set Secure and Path=/ and omit Domain for __Host- cookies.</li>
 </ul>
 
 ## Detection

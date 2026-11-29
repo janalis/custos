@@ -17,8 +17,9 @@ Such calls only produce a warning and do nothing useful.
 
 ## Example
 
-```php{4,6,7,10}
+```php{5,7,8,11}
 <?php
+
 function collect($handler = 'func_get_args')
 {
     $grab = $handler();
@@ -44,11 +45,16 @@ $top();
 Reported:
 
 <ul>
-<li>line 4: &#39;func_get_args&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
-<li>line 6: &#39;extract&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
-<li>line 7: &#39;compact&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
-<li>line 10: &#39;mb_parse_str&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 5: &#39;func_get_args&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 7: &#39;extract&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 8: &#39;compact&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 11: &#39;mb_parse_str&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
 </ul>
+
+## PHP versions
+
+Active only for PHP ≥ 7.1 (the upstream fixture runs at 7.1). Under PhpStorm's
+default test level (below 7.1) nothing is reported.
 
 ## Configure
 

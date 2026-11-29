@@ -14,15 +14,16 @@ OpenSSL keys must match the chosen cipher's required byte length. Supply a corre
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-openssl_encrypt($data,"aes-256-gcm",random_bytes(16),OPENSSL_RAW_DATA,$iv,$tag);
+
+openssl_encrypt($data, "aes-256-gcm", random_bytes(16), OPENSSL_RAW_DATA, $iv, $tag);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Provide the cipher-required key length.</li>
+<li>line 3: Provide the cipher-required key length.</li>
 </ul>
 
 ## Detection

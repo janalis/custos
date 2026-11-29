@@ -10,6 +10,7 @@ import (
 )
 
 func (s *Server) reanalyzeAll() {
+	s.refreshComplexity()
 	s.mu.Lock()
 	uris := make([]string, 0, len(s.docs))
 	for u := range s.docs {

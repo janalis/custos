@@ -14,15 +14,20 @@ A catch variable shares its surrounding local scope. Use a different name when t
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$result="ready"; try{work();}catch(Throwable $result){} echo $result;
+
+$result = "ready";
+try {
+    work();
+} catch (Throwable $result) {}
+echo $result;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a different catch variable to preserve the local value.</li>
+<li>line 6: Use a different catch variable to preserve the local value.</li>
 </ul>
 
 ## Detection

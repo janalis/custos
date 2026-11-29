@@ -16,14 +16,17 @@ should have been a different variable.
 
 ## Example
 
-```php{3,4,5}
+```php{5,6,7}
 <?php
-function verify(string $token, string $expected, array $row) {
+
+function verify(string $token, string $expected, array $row)
+{
     $a = hash_equals($token, $token);
-    $b = \strcasecmp($row['name'], $row[ 'name' ]);
+    $b = \strcasecmp($row['name'], $row['name']);
     $c = substr_compare($token, $token, 0, 4);
     $d = strncmp($token, $expected, 4);
     $e = strnatcmp($token, ($token));
+
     return [$a, $b, $c, $d, $e];
 }
 ```
@@ -31,10 +34,14 @@ function verify(string $token, string $expected, array $row) {
 Reported:
 
 <ul>
-<li>line 3: Both compared strings are the same expression; one of them is probably wrong.</li>
-<li>line 4: Both compared strings are the same expression; one of them is probably wrong.</li>
 <li>line 5: Both compared strings are the same expression; one of them is probably wrong.</li>
+<li>line 6: Both compared strings are the same expression; one of them is probably wrong.</li>
+<li>line 7: Both compared strings are the same expression; one of them is probably wrong.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

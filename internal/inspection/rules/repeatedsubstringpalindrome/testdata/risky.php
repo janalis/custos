@@ -1,0 +1,1 @@
+<?php function palindromeRanges(string $text,array $queries){$result=[];<warning descr="Index substring palindrome radii: repeated slicing and reversal can become O(n+q) time with O(n) auxiliary space.">foreach($queries as $query){$window=substr($text,$query[0],$query[1]);$result[]=$window===strrev($window);}</warning>return $result;}

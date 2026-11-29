@@ -18,9 +18,11 @@ of something that is not an array.
 
 ## Example
 
-```php{7,12,23,24,30,35,36,42,48,60,61,71,72}
+```php{9,14,26,27,34,40,41,50,60,74,75,89,90}
 <?php
-function classify($kind) {
+
+function classify($kind)
+{
     switch ($kind) {
         case 'x':
             $label = 'ex';
@@ -31,6 +33,7 @@ function classify($kind) {
             $pair = 1;
         case 'q':
             [$pair, $rest] = [2, 3];
+
             return $pair;
         case 'r':
         case 's':
@@ -42,27 +45,36 @@ function classify($kind) {
 }
 
 $total -= $total - 1;
-$path .= $path . '/';
-$path .= $path . '/' . 'x';
+$path .= $path.'/';
+$path .= $path.'/'.'x';
 $total *= ($total * 3);
 
-function normalize($name, $size, &$out) {
+function normalize($name, $size, &$out)
+{
     $name = strtolower($name);
     $size = strlen($name);
     $out = [];
+
     return [$name, $size];
 }
 
-$delta =- $step;
-$ok =! $failed;
 $delta = -$step;
-$other=+$step;
+$ok = !$failed;
+$delta = -$step;
+$other = +$step;
 
-function flow($cond, $list) {
-    if ($cond) { $mode = 'a'; }
+function flow($cond, $list)
+{
+    if ($cond) {
+        $mode = 'a';
+    }
     $mode = 'b';
 
-    if ($cond) { $cfg["k"] = 1; return; }
+    if ($cond) {
+        $cfg["k"] = 1;
+
+        return;
+    }
     $cfg["k"] = 2;
 
     $count = 0;
@@ -72,10 +84,12 @@ function flow($cond, $list) {
     $list[] = 2;
     $tmp = 'x';
     $tmp = "<{$tmp}>";
+
     return [$mode, $cfg, $count, $tmp];
 }
 
-function unpack_all(int $n, array $row, \ArrayObject $obj) {
+function unpack_all(int $n, array $row, \ArrayObject $obj)
+{
     [$a, $b] = $row;
     list($c, $d) = $obj;
     [$e, $f] = $n;
@@ -83,9 +97,13 @@ function unpack_all(int $n, array $row, \ArrayObject $obj) {
 }
 
 /** @return int[]|false */
-function sample_pair() { return [1, 2]; }
+function sample_pair()
+{
+    return [1, 2];
+}
 
-function failure_markers(array|false $found, ?array $cached, string|false $line, false $none) {
+function failure_markers(array|false $found, ?array $cached, string|false $line, false $none)
+{
     [$p, $q] = $found;                   // false ignored next to array
     [$r] = $cached;                      // null ignored next to array
     [$s, $t] = sample_pair();            // int[]|false
@@ -97,20 +115,26 @@ function failure_markers(array|false $found, ?array $cached, string|false $line,
 Reported:
 
 <ul>
-<li>line 7: This write overwrites a value set in a previous case; a &#39;break&#39; may be missing.</li>
-<li>line 12: This write overwrites a value set in a previous case; a &#39;break&#39; may be missing.</li>
-<li>line 23: The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.</li>
-<li>line 24: The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.</li>
-<li>line 30: Parameter is overwritten before its value is used.</li>
-<li>line 35: Did you mean &#39;-=&#39;? Fix the operator or the spacing.</li>
-<li>line 36: Did you mean &#39;!=&#39;? Fix the operator or the spacing.</li>
-<li>line 42: $mode is overwritten right after the &#39;if&#39;; an &#39;else&#39; may be missing.</li>
-<li>line 48: $count is overwritten right after being assigned.</li>
-<li>line 60: Destructuring a value that is not an array.</li>
-<li>line 61: Destructuring a value that is not an array.</li>
-<li>line 71: Destructuring a value that is not an array.</li>
-<li>line 72: Destructuring a value that is not an array.</li>
+<li>line 9: This write overwrites a value set in a previous case; a &#39;break&#39; may be missing.</li>
+<li>line 14: This write overwrites a value set in a previous case; a &#39;break&#39; may be missing.</li>
+<li>line 26: The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.</li>
+<li>line 27: The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.</li>
+<li>line 34: Parameter is overwritten before its value is used.</li>
+<li>line 40: Did you mean &#39;-=&#39;? Fix the operator or the spacing.</li>
+<li>line 41: Did you mean &#39;!=&#39;? Fix the operator or the spacing.</li>
+<li>line 50: $mode is overwritten right after the &#39;if&#39;; an &#39;else&#39; may be missing.</li>
+<li>line 60: $count is overwritten right after being assigned.</li>
+<li>line 74: Destructuring a value that is not an array.</li>
+<li>line 75: Destructuring a value that is not an array.</li>
+<li>line 89: Destructuring a value that is not an array.</li>
+<li>line 90: Destructuring a value that is not an array.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixtures run at the test-default level (below 7.1); the
+destructuring fixture uses `[...] =` and a `mixed` parameter type anyway, so
+parse these regardless of level.
 
 ## Configure
 

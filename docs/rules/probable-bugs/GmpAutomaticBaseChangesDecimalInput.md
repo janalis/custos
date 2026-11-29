@@ -14,15 +14,16 @@ Specify decimal base for zero-prefixed GMP input. This inspection is disabled by
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $n = gmp_init('024');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Specify decimal base for zero-prefixed GMP input.</li>
+<li>line 3: Specify decimal base for zero-prefixed GMP input.</li>
 </ul>
 
 ## Detection

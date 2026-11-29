@@ -1,0 +1,1 @@
+<?php function differences(array $items){$values=[];$excluded=['skip'];foreach($items as$value){if(is_int($value)||is_string($value)){$values[]=$value;$result=<warning descr="Avoid repeatedly comparing sets against a growing collection; maintain suitable state when valid.">array_diff($values,$excluded)</warning>;}}}

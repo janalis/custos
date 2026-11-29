@@ -19,12 +19,16 @@ against `false` answers the same question without allocating.
 
 ::: code-group
 
-```php{3,4,5,6,7,8,9} [Before]
+```php{5,6,7,10,11,12,13} [Before]
 <?php
-function scan($text, $word, $flag) {
+
+function scan($text, $word, $flag)
+{
     if (strstr($text, $word)) {}
     if (!stristr($text, '#')) {}
-    while ($flag and strstr($text, $word)) { $flag = false; }
+    while ($flag and strstr($text, $word)) {
+        $flag = false;
+    }
     $a = strstr($text, $word) ? 1 : 2;
     $b = !(strstr($text, $word));
     $c = FALSE === \strstr($text, $word, true);
@@ -35,16 +39,21 @@ function scan($text, $word, $flag) {
     $g = (strstr($text, $word)) === false;
     $h = strstr($text, $word) ?: 'none';
     $i = strstr($text);
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i];
 }
 ```
 
 ```php [After fix]
 <?php
-function scan($text, $word, $flag) {
+
+function scan($text, $word, $flag)
+{
     if (strpos($text, $word) !== false) {}
     if (stripos($text, '#') === false) {}
-    while ($flag and strpos($text, $word) !== false) { $flag = false; }
+    while ($flag and strpos($text, $word) !== false) {
+        $flag = false;
+    }
     $a = strpos($text, $word) !== false ? 1 : 2;
     $b = !(strpos($text, $word) !== false);
     $c = \strpos($text, $word) === false;
@@ -55,6 +64,7 @@ function scan($text, $word, $flag) {
     $g = (strstr($text, $word)) === false;
     $h = strstr($text, $word) ?: 'none';
     $i = strstr($text);
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i];
 }
 ```
@@ -64,14 +74,18 @@ function scan($text, $word, $flag) {
 Reported:
 
 <ul>
-<li>line 3: Use &#39;strpos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
-<li>line 4: Use &#39;stripos($text, &#39;#&#39;) === false&#39; instead; it avoids building a substring.</li>
 <li>line 5: Use &#39;strpos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
-<li>line 6: Use &#39;strpos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
+<li>line 6: Use &#39;stripos($text, &#39;#&#39;) === false&#39; instead; it avoids building a substring.</li>
 <li>line 7: Use &#39;strpos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
-<li>line 8: Use &#39;\strpos($text, $word) === false&#39; instead; it avoids building a substring.</li>
-<li>line 9: Use &#39;stripos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
+<li>line 10: Use &#39;strpos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
+<li>line 11: Use &#39;strpos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
+<li>line 12: Use &#39;\strpos($text, $word) === false&#39; instead; it avoids building a substring.</li>
+<li>line 13: Use &#39;stripos($text, $word) !== false&#39; instead; it avoids building a substring.</li>
 </ul>
+
+## PHP versions
+
+No gating. Upstream fixtures run at the test default level.
 
 ## Options
 

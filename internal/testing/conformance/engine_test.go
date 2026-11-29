@@ -166,6 +166,6 @@ func (a *adapter) Fix(req Request) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := fixing.FixSource(e, req.Path, req.Source, fixing.Options{Parse: parseOpts(), SinglePass: true})
+	res := fixing.FixSource(e, req.Path, req.Source, fixing.Options{Parse: parseOpts(), SinglePass: true, AllowRisky: req.AllowRisky})
 	return res.Source, nil
 }

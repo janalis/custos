@@ -14,15 +14,16 @@ Numeric JSON conversion can remove leading zeros or a leading plus sign from ide
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-json_encode(["phone"=>"+331234"],JSON_NUMERIC_CHECK);
+
+json_encode(["phone" => "+331234"], JSON_NUMERIC_CHECK);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve identifier strings during JSON encoding.</li>
+<li>line 3: Preserve identifier strings during JSON encoding.</li>
 </ul>
 
 ## Detection

@@ -20,13 +20,22 @@ Disabled by default (experimental upstream).
 
 ## Example
 
-```php{9,10,16,17,30,35,36,50,51,57,60,62,70}
+```php{18,19,25,26,39,44,45,59,60,66,69,71,79}
 <?php
+
 class Node
 {
     public $value;
-    public function next(): ?Node { return null; }
-    public function take(Node $n) {}
+
+    public function next(): ?Node
+    {
+        return null;
+    }
+
+    public function take(Node $n)
+    {
+    }
+
     public function walk(?Node $head, Node $tail = null, ?int $count = null, Node $plain, $loose = null)
     {
         $head->value = 1;
@@ -104,8 +113,10 @@ class Node
     }
 }
 
-function visit(?Node $item) {
+function visit(?Node $item)
+{
     \Assert\Assertion::notNull($item);
+
     return $item->value;
 }
 ```
@@ -113,20 +124,25 @@ function visit(?Node $item) {
 Reported:
 
 <ul>
-<li>line 9: Possible null dereference.</li>
-<li>line 10: Possible null dereference.</li>
-<li>line 16: Possible null dereference.</li>
-<li>line 17: Possible null dereference.</li>
-<li>line 30: Possible null dereference.</li>
-<li>line 35: Possible null dereference.</li>
-<li>line 36: Possible null dereference.</li>
-<li>line 50: Possible null dereference.</li>
-<li>line 51: Possible null dereference.</li>
-<li>line 57: Possible null dereference.</li>
+<li>line 18: Possible null dereference.</li>
+<li>line 19: Possible null dereference.</li>
+<li>line 25: Possible null dereference.</li>
+<li>line 26: Possible null dereference.</li>
+<li>line 39: Possible null dereference.</li>
+<li>line 44: Possible null dereference.</li>
+<li>line 45: Possible null dereference.</li>
+<li>line 59: Possible null dereference.</li>
 <li>line 60: Possible null dereference.</li>
-<li>line 62: Possible null dereference.</li>
-<li>line 70: Possible null dereference.</li>
+<li>line 66: Possible null dereference.</li>
+<li>line 69: Possible null dereference.</li>
+<li>line 71: Possible null dereference.</li>
+<li>line 79: Possible null dereference.</li>
 </ul>
+
+## PHP versions
+
+None as such; nullable types (`?T`) need PHP 7.1, union types PHP 8.0. The
+EA fixture runs at PHP 7.1.
 
 ## Configure
 

@@ -14,6 +14,10 @@ PSR-0/PSR-4 autoloaders locate a class by its name, so a file that declares a
 single class whose name does not match the file name will not be found by the
 autoloader. Point at the class name when file and class names disagree.
 
+## PHP versions
+
+No gating.
+
 ## Configure
 
 In [`custos.json`](/guide/configuration):

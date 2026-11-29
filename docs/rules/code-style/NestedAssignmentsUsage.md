@@ -18,9 +18,11 @@ silently becomes another assignment. Separate statements are clearer.
 
 ::: code-group
 
-```php{3,4,5,6,7,9} [Before]
+```php{5,6,7,8,9,11} [Before]
 <?php
-function setup() {
+
+function setup()
+{
     $width = $height = 64;
     $first = $last = "none";
     $p = $q = $r = make_point(1, 2);
@@ -37,7 +39,9 @@ function setup() {
 
 ```php [After fix]
 <?php
-function setup() {
+
+function setup()
+{
     $height = 64;
     $width = 64;
     $last = "none";
@@ -63,13 +67,17 @@ function setup() {
 Reported:
 
 <ul>
-<li>line 3: Split this chained assignment into separate assignments.</li>
-<li>line 4: Split this chained assignment into separate assignments.</li>
 <li>line 5: Split this chained assignment into separate assignments.</li>
 <li>line 6: Split this chained assignment into separate assignments.</li>
 <li>line 7: Split this chained assignment into separate assignments.</li>
+<li>line 8: Split this chained assignment into separate assignments.</li>
 <li>line 9: Split this chained assignment into separate assignments.</li>
+<li>line 11: Split this chained assignment into separate assignments.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

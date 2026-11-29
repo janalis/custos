@@ -14,15 +14,17 @@ Parse currency with parseCurrency. Enabled by default; require positive semantic
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$f = new NumberFormatter("en_US", NumberFormatter::CURRENCY); $f->parse("$37.20", NumberFormatter::TYPE_CURRENCY);
+
+$f = new NumberFormatter("en_US", NumberFormatter::CURRENCY);
+$f->parse("$37.20", NumberFormatter::TYPE_CURRENCY);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Parse currency with parseCurrency.</li>
+<li>line 4: Parse currency with parseCurrency.</li>
 </ul>
 
 ## Detection

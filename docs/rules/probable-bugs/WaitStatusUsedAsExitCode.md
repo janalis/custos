@@ -14,15 +14,19 @@ Decode the child wait status.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$pid=pcntl_waitpid($child,$status); if ($status===3) { echo "exit three"; }
+
+$pid = pcntl_waitpid($child, $status);
+if ($status === 3) {
+    echo "exit three";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Decode the child wait status.</li>
+<li>line 4: Decode the child wait status.</li>
 </ul>
 
 ## Detection

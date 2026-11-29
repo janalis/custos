@@ -14,15 +14,16 @@ An integer string outside the supported integer range cannot be preserved by an 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$id=(int)"999999999999999999999999";
+
+$id = (int) "999999999999999999999999";
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve integers that exceed the supported integer range.</li>
+<li>line 3: Preserve integers that exceed the supported integer range.</li>
 </ul>
 
 ## Detection

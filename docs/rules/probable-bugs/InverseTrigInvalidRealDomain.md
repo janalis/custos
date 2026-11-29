@@ -14,15 +14,16 @@ Keep the inverse trigonometric argument within minus one and one.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $n = asin(1.25);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep the inverse trigonometric argument within minus one and one.</li>
+<li>line 3: Keep the inverse trigonometric argument within minus one and one.</li>
 </ul>
 
 ## Detection

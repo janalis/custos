@@ -16,15 +16,18 @@ Compare the directory entry with false.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
-while ($entry = readdir($dir)) { echo $entry; }
+
+while ($entry = readdir($dir)) {
+    echo $entry;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Compare the directory entry with false.</li>
+<li>line 3: Compare the directory entry with false.</li>
 </ul>
 
 ## Detection

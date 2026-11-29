@@ -14,15 +14,16 @@ array_diff compares elements through string conversion and cannot distinguish ne
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$a=array_diff([[1]],[[2]]);
+
+$a = array_diff([[1]], [[2]]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Compare nested arrays structurally.</li>
+<li>line 3: Compare nested arrays structurally.</li>
 </ul>
 
 ## Detection

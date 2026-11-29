@@ -1,0 +1,1 @@
+<?php function windows(array $values,int $width){$result=[];<warning descr="Maintain a rolling window product: repeated slicing and multiplication can become O(n) time with O(n) auxiliary space.">for($i=0;$i<=count($values)-$width;$i++){$slice=array_slice($values,$i,$width);$result[]=array_product($slice);}</warning>return $result;}

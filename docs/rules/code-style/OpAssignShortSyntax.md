@@ -17,36 +17,40 @@ Group: [Code style](/rules/#code-style) · PhpStorm name: `OpAssignShortSyntaxIn
 
 ::: code-group
 
-```php{3,4,5,6,7,8,9,10,11,12} [Before]
+```php{5,6,7,8,9,10,11,12,13,14} [Before]
 <?php
-function tally(int $count, string $label, array $grid, $buf) {
+
+function tally(int $count, string $label, array $grid, $buf)
+{
     $count = $count + 5;
     $count = $count - $step;
     $count = ($count % 7);
     $count = $count << 1;
-    $label = $label . '-' . $count . '!';
+    $label = $label.'-'.$count.'!';
     $count = $count * 3 * $k;
     $count = $count + ($k * 2);
     $grid[1] = $grid[1] | 4;
-    $buf[0] = $buf[0] . 'z';
+    $buf[0] = $buf[0].'z';
     $grid[2] = $grid[2] + next_id(); // no fix
 
     $count = 5 + $count;          // reversed operands
     $count = $count - $a - $b;    // '-' cannot be regrouped
     $count = $count + $k * 2;     // fragment is a binary expression
     $count = $count ** 2;         // '**' not eligible
-    $label[0] = $label[0] . 'x';  // string offset (typed string)
+    $label[0] = $label[0].'x';  // string offset (typed string)
 }
 ```
 
 ```php [After fix]
 <?php
-function tally(int $count, string $label, array $grid, $buf) {
+
+function tally(int $count, string $label, array $grid, $buf)
+{
     $count += 5;
     $count -= $step;
     $count %= 7;
     $count <<= 1;
-    $label .= '-' . $count . '!';
+    $label .= '-'.$count.'!';
     $count = $count * 3 * $k;
     $count += ($k * 2);
     $grid[1] |= 4;
@@ -57,7 +61,7 @@ function tally(int $count, string $label, array $grid, $buf) {
     $count = $count - $a - $b;    // '-' cannot be regrouped
     $count = $count + $k * 2;     // fragment is a binary expression
     $count = $count ** 2;         // '**' not eligible
-    $label[0] = $label[0] . 'x';  // string offset (typed string)
+    $label[0] = $label[0].'x';  // string offset (typed string)
 }
 ```
 
@@ -66,17 +70,21 @@ function tally(int $count, string $label, array $grid, $buf) {
 Reported:
 
 <ul>
-<li>line 3: Use the compound form &#39;$count += 5&#39;.</li>
-<li>line 4: Use the compound form &#39;$count -= $step&#39;.</li>
-<li>line 5: Use the compound form &#39;$count %= 7&#39;.</li>
-<li>line 6: Use the compound form &#39;$count &lt;&lt;= 1&#39;.</li>
-<li>line 7: Use the compound form &#39;$label .= &#39;-&#39; . $count . &#39;!&#39;&#39;.</li>
-<li>line 8: Use the compound form &#39;$count *= 3 * $k&#39;.</li>
-<li>line 9: Use the compound form &#39;$count += ($k * 2)&#39;.</li>
-<li>line 10: Use the compound form &#39;$grid[1] |= 4&#39;.</li>
-<li>line 11: Use the compound form &#39;$buf[0] .= &#39;z&#39;&#39;.</li>
-<li>line 12: Use the compound form &#39;$grid[2] += next_id()&#39;.</li>
+<li>line 5: Use the compound form &#39;$count += 5&#39;.</li>
+<li>line 6: Use the compound form &#39;$count -= $step&#39;.</li>
+<li>line 7: Use the compound form &#39;$count %= 7&#39;.</li>
+<li>line 8: Use the compound form &#39;$count &lt;&lt;= 1&#39;.</li>
+<li>line 9: Use the compound form &#39;$label .= &#39;-&#39; . $count . &#39;!&#39;&#39;.</li>
+<li>line 10: Use the compound form &#39;$count *= 3 * $k&#39;.</li>
+<li>line 11: Use the compound form &#39;$count += ($k * 2)&#39;.</li>
+<li>line 12: Use the compound form &#39;$grid[1] |= 4&#39;.</li>
+<li>line 13: Use the compound form &#39;$buf[0] .= &#39;z&#39;&#39;.</li>
+<li>line 14: Use the compound form &#39;$grid[2] += next_id()&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

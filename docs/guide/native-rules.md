@@ -61,10 +61,13 @@ A few security rules read intent from docblock annotations:
 
 ```php
 /** @custos-credential-store */
-function saveCredential($hash) {}
+function saveCredential($hash)
+{
+}
 
 /** @param password-string $password */
-function register($password) {
+function register($password)
+{
     saveCredential(md5($password)); // reported
 }
 ```

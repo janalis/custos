@@ -17,34 +17,42 @@ An import alias identical to the last segment of the imported name
 
 ::: code-group
 
-```php{4,5,6,7} [Before]
+```php{5,6,8,10} [Before]
 <?php
+
 namespace Shop;
 
 use Psr\Log\LoggerInterface as LoggerInterface;
 use \Redis as Redis;
+
 use function Util\slugify as slugify;
+
 use Psr\Cache\{CacheItemInterface as CacheItemInterface, InvalidArgumentException};
 use Psr\Clock\ClockInterface as Clock;
 use Psr\Link\LinkInterface as linkinterface;
 
-class Cart {
+class Cart
+{
     use \Shop\Traits\Totals { total as total; }
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Shop;
 
 use Psr\Log\LoggerInterface;
-use \Redis;
+use Redis;
+
 use function Util\slugify;
+
 use Psr\Cache\{CacheItemInterface, InvalidArgumentException};
 use Psr\Clock\ClockInterface as Clock;
 use Psr\Link\LinkInterface as linkinterface;
 
-class Cart {
+class Cart
+{
     use \Shop\Traits\Totals { total as total; }
 }
 ```
@@ -54,11 +62,15 @@ class Cart {
 Reported:
 
 <ul>
-<li>line 4: Alias LoggerInterface repeats the imported name; remove it.</li>
-<li>line 5: Alias Redis repeats the imported name; remove it.</li>
-<li>line 6: Alias slugify repeats the imported name; remove it.</li>
-<li>line 7: Alias CacheItemInterface repeats the imported name; remove it.</li>
+<li>line 5: Alias LoggerInterface repeats the imported name; remove it.</li>
+<li>line 6: Alias Redis repeats the imported name; remove it.</li>
+<li>line 8: Alias slugify repeats the imported name; remove it.</li>
+<li>line 10: Alias CacheItemInterface repeats the imported name; remove it.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

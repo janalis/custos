@@ -16,9 +16,10 @@ Since PHP 7.0 destructuring into a pattern that has no target at all
 
 ## Example
 
-```php{2,5}
+```php{3,6}
 <?php
-foreach ($queue as list(, , )) {
+
+foreach ($queue as list(, ,)) {
     tick();
 }
 foreach ($queue as []) {
@@ -36,9 +37,14 @@ list(, $only) = $queue;
 Reported:
 
 <ul>
-<li>line 2: Empty destructuring pattern: PHP 7+ rejects this with a fatal error.</li>
-<li>line 5: Empty destructuring pattern: PHP 7+ rejects this with a fatal error.</li>
+<li>line 3: Empty destructuring pattern: PHP 7+ rejects this with a fatal error.</li>
+<li>line 6: Empty destructuring pattern: PHP 7+ rejects this with a fatal error.</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 7.0 (earlier versions accepted it). The
+upstream fixture runs at 7.0.
 
 ## Configure
 

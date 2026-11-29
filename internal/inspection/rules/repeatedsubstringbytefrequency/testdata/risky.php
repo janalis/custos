@@ -1,0 +1,1 @@
+<?php function byteCounts(string $text,array $queries){$result=[];<warning descr="Index substring byte positions: repeated slicing and counting can become O(n+q log n) time with O(n) auxiliary space.">foreach($queries as $query){$result[]=substr_count(substr($text,$query[0],$query[1]),$query[2]);}</warning>return $result;}

@@ -14,15 +14,18 @@ Import the node into the destination document.
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$a=new DOMDocument(); $b=new DOMDocument(); $a->appendChild($b->createElement('entry'));
+
+$a = new DOMDocument();
+$b = new DOMDocument();
+$a->appendChild($b->createElement('entry'));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Import the node into the destination document.</li>
+<li>line 5: Import the node into the destination document.</li>
 </ul>
 
 ## Detection

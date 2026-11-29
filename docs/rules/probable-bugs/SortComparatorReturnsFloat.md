@@ -16,14 +16,16 @@ Detect a builtin sort comparator returning a subtraction whose operands are prov
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-usort($xs, fn(float $a, float $b) => $a - $b);
+
+usort($xs, fn (float $a, float $b) => $a - $b);
 ```
 
 ```php [After fix]
 <?php
-usort($xs, fn(float $a, float $b) => $a <=> $b);
+
+usort($xs, fn (float $a, float $b) => $a <=> $b);
 ```
 
 :::
@@ -31,7 +33,7 @@ usort($xs, fn(float $a, float $b) => $a <=> $b);
 Reported:
 
 <ul>
-<li>line 2: Compare float values without subtracting them.</li>
+<li>line 3: Compare float values without subtracting them.</li>
 </ul>
 
 ## Detection

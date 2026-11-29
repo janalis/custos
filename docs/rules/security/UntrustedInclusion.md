@@ -16,11 +16,12 @@ Anchor paths with `__DIR__` (or rely on autoloading).
 
 ## Example
 
-```php{2,3,4,9}
+```php{3,4,5,10}
 <?php
+
 require_once 'lib/boot.php';
 include ("views/header.phtml");
-$cfg = require('settings.php');
+$cfg = require ('settings.php');
 
 function plugin()
 {
@@ -28,7 +29,7 @@ function plugin()
     include_once $entry;
 }
 
-require __DIR__ . '/lib/boot.php';
+require __DIR__.'/lib/boot.php';
 include '/srv/app/shared.php';
 require 'D:/apps/shared.php';
 include $dynamic;
@@ -40,11 +41,15 @@ include '\\\\fileserver\\shared\\boot.php';
 Reported:
 
 <ul>
-<li>line 2: Relative include depends on include_path; anchor it with __DIR__.</li>
 <li>line 3: Relative include depends on include_path; anchor it with __DIR__.</li>
 <li>line 4: Relative include depends on include_path; anchor it with __DIR__.</li>
-<li>line 9: Relative include depends on include_path; anchor it with __DIR__.</li>
+<li>line 5: Relative include depends on include_path; anchor it with __DIR__.</li>
+<li>line 10: Relative include depends on include_path; anchor it with __DIR__.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

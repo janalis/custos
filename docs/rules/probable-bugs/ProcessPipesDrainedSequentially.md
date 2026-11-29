@@ -14,15 +14,18 @@ Reading a child's stdout and stderr sequentially can deadlock when the other pip
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$p=proc_open("worker",[1=>["pipe","w"],2=>["pipe","w"]],$pipes);$stdout=stream_get_contents($pipes[1]);$stderr=stream_get_contents($pipes[2]);
+
+$p = proc_open("worker", [1 => ["pipe", "w"], 2 => ["pipe", "w"]], $pipes);
+$stdout = stream_get_contents($pipes[1]);
+$stderr = stream_get_contents($pipes[2]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Drain process output pipes concurrently.</li>
+<li>line 5: Drain process output pipes concurrently.</li>
 </ul>
 
 ## Detection

@@ -16,14 +16,16 @@ Pattern escaping can insert unwanted characters into replacement text. Keep lite
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-$s=preg_replace("/item/",preg_quote("a.b","/"),$text);
+
+$s = preg_replace("/item/", preg_quote("a.b", "/"), $text);
 ```
 
 ```php [After fix]
 <?php
-$s=preg_replace("/item/","a.b",$text);
+
+$s = preg_replace("/item/", "a.b", $text);
 ```
 
 :::
@@ -31,7 +33,7 @@ $s=preg_replace("/item/","a.b",$text);
 Reported:
 
 <ul>
-<li>line 2: Keep pattern escaping out of literal replacement text.</li>
+<li>line 3: Keep pattern escaping out of literal replacement text.</li>
 </ul>
 
 ## Detection

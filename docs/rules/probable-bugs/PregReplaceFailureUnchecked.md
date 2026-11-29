@@ -14,15 +14,16 @@ Detect a nullable result of preg_replace or preg_replace_callback flowing into a
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $text = strtoupper(preg_replace('/z/u', '', $input));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle regex replacement failure before using its result.</li>
+<li>line 3: Handle regex replacement failure before using its result.</li>
 </ul>
 
 ## Detection

@@ -1,0 +1,1 @@
+<?php function matchingPairs(array $left,array $right) { $total=0; <warning descr="Count right-side frequencies: O(n*m) strict comparisons become expected O(n+m) time with O(m) auxiliary space; retain full Cartesian duplicate multiplicities.">foreach($left as $a) { foreach($right as $b) { if($a===$b) { $total++; } } }</warning> return $total; }

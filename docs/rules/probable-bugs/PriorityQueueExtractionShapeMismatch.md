@@ -16,15 +16,18 @@ Match the priority queue extraction mode.
 
 Finding:
 
-```php{2}
+```php{5}
 <?php
-$q = new SplPriorityQueue(); $q->insert("task", 5); $q->extract()["priority"];
+
+$q = new SplPriorityQueue();
+$q->insert("task", 5);
+$q->extract()["priority"];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match the priority queue extraction mode.</li>
+<li>line 5: Match the priority queue extraction mode.</li>
 </ul>
 
 ## Detection

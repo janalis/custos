@@ -16,22 +16,45 @@ which is clearer and avoids building a temporary string.
 
 ## Example
 
-```php{4}
+::: code-group
+
+```php{6} [Before]
 <?php
-function isType(string $file, string $ext): array {
+
+function isType(string $file, string $ext): array
+{
     return [
         substr($file, -strlen($ext)) === $ext,
-        '.gz' === mb_substr($file, - mb_strlen('.gz')),
+        '.gz' === mb_substr($file, -mb_strlen('.gz')),
         substr(basename($file), -mb_strlen($ext)) !== $ext,
     ];
 }
 ```
 
+```php [After fix]
+<?php
+
+function isType(string $file, string $ext): array
+{
+    return [
+        substr($file, -strlen($ext)) === $ext,
+        '.gz' === mb_substr($file, -mb_strlen('.gz')),
+        substr(basename($file), -mb_strlen($ext)) !== $ext,
+    ];
+}
+```
+
+:::
+
 Reported:
 
 <ul>
-<li>line 4: Replace with &#39;str_ends_with($file, $ext)&#39;.</li>
+<li>line 6: Replace with &#39;str_ends_with($file, $ext)&#39;.</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 8.0. The upstream fixture runs at 8.0.
 
 ## Configure
 

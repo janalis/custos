@@ -14,15 +14,19 @@ PDO's combined fetch mode exposes numeric and named copies of each field. Select
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad(PDOStatement $s){json_encode($s->fetchAll(PDO::FETCH_BOTH));}
+
+function bad(PDOStatement $s)
+{
+    json_encode($s->fetchAll(PDO::FETCH_BOTH));
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use associative fetch mode before serializing rows.</li>
+<li>line 5: Use associative fetch mode before serializing rows.</li>
 </ul>
 
 ## Detection

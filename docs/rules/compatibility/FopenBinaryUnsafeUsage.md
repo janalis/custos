@@ -19,8 +19,9 @@ mangles line endings. Also, `b` must come after the access letter (`rb`,
 
 ::: code-group
 
-```php{5,6,7,8} [Before]
+```php{6,7,8,9} [Before]
 <?php
+
 function open_files($path)
 {
     $access = 'a';
@@ -38,6 +39,7 @@ function open_files($path)
 
 ```php [After fix]
 <?php
+
 function open_files($path)
 {
     $access = 'ab';
@@ -58,11 +60,15 @@ function open_files($path)
 Reported:
 
 <ul>
-<li>line 5: Add the &#39;b&#39; flag to the mode for binary-safe file access.</li>
 <li>line 6: Add the &#39;b&#39; flag to the mode for binary-safe file access.</li>
-<li>line 7: Use the &#39;b&#39; flag instead of &#39;t&#39; for binary-safe file access.</li>
-<li>line 8: Move the &#39;b&#39; flag to the end of the mode (e.g. &#39;rb&#39;, &#39;rb+&#39;).</li>
+<li>line 7: Add the &#39;b&#39; flag to the mode for binary-safe file access.</li>
+<li>line 8: Use the &#39;b&#39; flag instead of &#39;t&#39; for binary-safe file access.</li>
+<li>line 9: Move the &#39;b&#39; flag to the end of the mode (e.g. &#39;rb&#39;, &#39;rb+&#39;).</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Options
 

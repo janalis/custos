@@ -27,6 +27,7 @@ Identify prepare on a proven PDO mysql native-preparation connection with EMULAT
 
   ```php
   <?php
+
   $pdo = new PDO('mysql:host=localhost;dbname=sample', 'u', 'p', [PDO::ATTR_EMULATE_PREPARES => false]);
   if ($legacy) {
       $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);

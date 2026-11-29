@@ -16,15 +16,20 @@ Use a declared reflection parameter name.
 
 Finding:
 
-```php{2}
+```php{7}
 <?php
-function welcome($name) {} $r = new ReflectionFunction("welcome"); $r->invokeArgs(["nickname" => "Kai"]);
+
+function welcome($name)
+{
+}
+$r = new ReflectionFunction("welcome");
+$r->invokeArgs(["nickname" => "Kai"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use a declared reflection parameter name.</li>
+<li>line 7: Use a declared reflection parameter name.</li>
 </ul>
 
 ## Detection

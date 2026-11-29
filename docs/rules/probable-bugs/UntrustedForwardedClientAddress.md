@@ -14,16 +14,23 @@ Detect HTTP_X_FORWARDED_FOR-derived address used in an access-control comparison
 
 ## Example
 
-```php{3}
+```php{7}
 <?php
-/** @custos-protected */ function grantAccess() {}
-function bad($allowedIp) { if ($_SERVER['HTTP_X_FORWARDED_FOR'] === $allowedIp) { grantAccess(); } }
+/** @custos-protected */ function grantAccess()
+{
+}
+function bad($allowedIp)
+{
+    if ($_SERVER['HTTP_X_FORWARDED_FOR'] === $allowedIp) {
+        grantAccess();
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 3: Validate the trusted proxy boundary before trusting forwarded addresses.</li>
+<li>line 7: Validate the trusted proxy boundary before trusting forwarded addresses.</li>
 </ul>
 
 ## Detection

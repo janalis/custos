@@ -14,15 +14,17 @@ Array slicing normally renumbers numeric keys. Preserve keys when later code rea
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$p=array_slice([100=>"a",200=>"b"],0,1); echo $p[100];
+
+$p = array_slice([100 => "a", 200 => "b"], 0, 1);
+echo $p[100];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve numeric keys before reading the original key.</li>
+<li>line 3: Preserve numeric keys before reading the original key.</li>
 </ul>
 
 ## Detection

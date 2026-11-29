@@ -14,15 +14,25 @@ Detect two distinct PDO markers bound through bindParam to the same scalar local
 
 ## Example
 
-```php{2}
+```php{11}
 <?php
-function bad(PDO $pdo) { $s = $pdo->prepare('SELECT :a, :b'); $v = 0; $s->bindParam(':a', $v); $v = 1; $s->bindParam(':b', $v); $v = 2; $s->execute(); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->prepare('SELECT :a, :b');
+    $v = 0;
+    $s->bindParam(':a', $v);
+    $v = 1;
+    $s->bindParam(':b', $v);
+    $v = 2;
+    $s->execute();
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Bind distinct parameters to distinct scalar identities.</li>
+<li>line 11: Bind distinct parameters to distinct scalar identities.</li>
 </ul>
 
 ## Detection

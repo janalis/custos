@@ -318,6 +318,13 @@
     "hasFix": false
   },
   {
+    "id": "ByteReverseByPrepending",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
     "id": "CallbackRequiredArgumentMismatch",
     "group": "Probable bugs",
     "severity": "error",
@@ -728,6 +735,14 @@
     "typeCheck": "documented"
   },
   {
+    "id": "DocumentedPropertyAssignment",
+    "group": "Probable bugs",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false,
+    "typeCheck": "documented"
+  },
+  {
     "id": "DocumentedReturnType",
     "group": "Probable bugs",
     "severity": "warning",
@@ -1094,6 +1109,13 @@
     "hasFix": false
   },
   {
+    "id": "GeneratedRegexWildcardOverlap",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
     "id": "GeneratorCallNeverConsumed",
     "group": "Probable bugs",
     "severity": "warning",
@@ -1148,6 +1170,111 @@
     "severity": "error",
     "enabledByDefault": true,
     "hasFix": false
+  },
+  {
+    "id": "GrowingArrayMerge",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "GrowingCollectionAggregate",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionDeduplication",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionFilter",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionJoin",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionProjection",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionSearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionSetOperation",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingCollectionSort",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingStateSerialization",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingStringReplacement",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingStringRescan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingStringSplit",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "GrowingStringTransform",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "HandWrittenQuadraticSort",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
   },
   {
     "id": "HardcodedCredentialAtKnownSink",
@@ -1358,22 +1485,20 @@
     "typeCheck": "proven"
   },
   {
-    "id": "PossiblyNullAccess",
+    "id": "InvalidOperandType",
     "group": "Probable bugs",
-    "severity": "warning",
+    "severity": "error",
     "enabledByDefault": false,
     "hasFix": false,
-    "suppressedBy": ["NullPointerException"],
-    "typeCheck": "documented"
+    "typeCheck": "proven"
   },
   {
-    "id": "PossiblyNullArgument",
+    "id": "InvalidPropertyAssignment",
     "group": "Probable bugs",
-    "severity": "warning",
+    "severity": "error",
     "enabledByDefault": false,
     "hasFix": false,
-    "suppressedBy": ["NullPointerException"],
-    "typeCheck": "documented"
+    "typeCheck": "proven"
   },
   {
     "id": "InvalidReturnType",
@@ -1510,6 +1635,69 @@
     "hasFix": false
   },
   {
+    "id": "LoopInvariantAggregate",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "LoopInvariantArrayKeys",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "LoopInvariantCollectionFilter",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "LoopInvariantCollectionJoin",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "LoopInvariantStringDigest",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "LoopInvariantStringReplacement",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "LoopInvariantStringSearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "LoopInvariantStringSplit",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "LoopInvariantStringTransform",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
     "id": "MemberAccessOnNonObject",
     "group": "Probable bugs",
     "severity": "error",
@@ -1607,6 +1795,20 @@
     "severity": "error",
     "enabledByDefault": true,
     "hasFix": false
+  },
+  {
+    "id": "NestedEqualPairCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "NestedLoopJoin",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
   },
   {
     "id": "NestedPdoTransactionWithoutSavepoint",
@@ -1969,6 +2171,28 @@
     "hasFix": false
   },
   {
+    "id": "PossiblyNullAccess",
+    "group": "Probable bugs",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false,
+    "suppressedBy": [
+      "NullPointerException"
+    ],
+    "typeCheck": "documented"
+  },
+  {
+    "id": "PossiblyNullArgument",
+    "group": "Probable bugs",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false,
+    "suppressedBy": [
+      "NullPointerException"
+    ],
+    "typeCheck": "documented"
+  },
+  {
     "id": "PregMatchAllLayoutMismatch",
     "group": "Probable bugs",
     "severity": "warning",
@@ -2051,6 +2275,139 @@
     "severity": "warning",
     "enabledByDefault": false,
     "hasFix": false
+  },
+  {
+    "id": "QuadraticDuplicateSearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticEqualPairCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticHistogramRectangle",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticIncreasingSubsequence",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticInversionCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticLongestDistinctSubstring",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticLongestTargetSumSubarray",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticLongestZeroSumSubarray",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticMaximumSubarray",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticModeSelection",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticNextGreaterElement",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticStockProfit",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticSubarrayMaximumSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticSubarrayMinimumSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticSubarrayRangeSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticSubarraySumCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticSubarrayXorCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticTrappedRainWater",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "QuadraticTwoSumSearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
   },
   {
     "id": "RangeZeroStep",
@@ -2173,6 +2530,13 @@
     "hasFix": false
   },
   {
+    "id": "RegexRestartBacktracking",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
     "id": "RegexUtf8SubjectKnownInvalid",
     "group": "Probable bugs",
     "severity": "error",
@@ -2194,10 +2558,115 @@
     "hasFix": false
   },
   {
+    "id": "RepeatedArrayKeyMembership",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedArrayRotation",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedArraySearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedArrayShiftDrain",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedArrayUnshift",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedByteCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedByteSearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
     "id": "RepeatedCookieHeaderReplacement",
     "group": "Probable bugs",
     "severity": "warning",
     "enabledByDefault": true,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedCountingScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedCursorHelperScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "RepeatedDeduplicationScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedFirstMatchScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedGroupedDistinctCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedGroupedExtremum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedGroupedSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedGroupingScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
     "hasFix": true
   },
   {
@@ -2206,6 +2675,328 @@
     "severity": "warning",
     "enabledByDefault": false,
     "hasFix": false
+  },
+  {
+    "id": "RepeatedIntervalContainmentCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedIntervalCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedIntervalExistenceScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedIntervalOverlapCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedIntervalSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedMembershipFilter",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedMembershipScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedNearestValueScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedPrefixSetCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedPrefixSetScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedPrefixSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeBitwiseAnd",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeBitwiseOr",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeBitwiseXor",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeBoundedCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeDistinctCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeExtremum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeKthSelection",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeMedian",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangePredecessorScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeProduct",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeRank",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeSuccessorScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRangeValueFrequency",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRankScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedRectangleSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSetContainmentScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSortInLoop",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedStringPrepend",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedStringSliceDrain",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSubstringAnagramQueries",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSubstringByteFrequency",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSubstringPalindrome",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSubstringSetScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSuffixSearch",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSuffixSetCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedSuffixSetScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedUnicodePrefixScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": false
+  },
+  {
+    "id": "RepeatedValueFrequencyScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedWindowBitwiseXor",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedWindowDistinctCount",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedWindowExtremum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedWindowMedian",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedWindowProduct",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "RepeatedWindowSum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
   },
   {
     "id": "RequestControlledSessionId",
@@ -2343,6 +3134,13 @@
     "hasFix": false
   },
   {
+    "id": "ShrinkingCommonPrefixScan",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
     "id": "SignalHandlerHasNoDispatchMechanism",
     "group": "Probable bugs",
     "severity": "warning",
@@ -2453,6 +3251,55 @@
     "severity": "warning",
     "enabledByDefault": true,
     "hasFix": false
+  },
+  {
+    "id": "SortUsedForByteAnagramCheck",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "SortUsedForDuplicateCheck",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "SortUsedForExtremum",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "SortUsedForMedian",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "SortUsedForMultisetComparison",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "SortUsedForOrderCheck",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
+  },
+  {
+    "id": "SortUsedForTopK",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
+    "hasFix": true
   },
   {
     "id": "SplFixedArrayIndexOutOfBounds",
@@ -2669,6 +3516,13 @@
     "group": "Probable bugs",
     "severity": "error",
     "enabledByDefault": true,
+    "hasFix": false
+  },
+  {
+    "id": "UnboundedSuffixProcessing",
+    "group": "Complexity",
+    "severity": "warning",
+    "enabledByDefault": false,
     "hasFix": false
   },
   {
@@ -3054,29 +3908,5 @@
     "severity": "warning",
     "enabledByDefault": true,
     "hasFix": false
-  },
-  {
-    "id": "DocumentedPropertyAssignment",
-    "group": "Probable bugs",
-    "severity": "warning",
-    "enabledByDefault": false,
-    "hasFix": false,
-    "typeCheck": "documented"
-  },
-  {
-    "id": "InvalidOperandType",
-    "group": "Probable bugs",
-    "severity": "error",
-    "enabledByDefault": false,
-    "hasFix": false,
-    "typeCheck": "proven"
-  },
-  {
-    "id": "InvalidPropertyAssignment",
-    "group": "Probable bugs",
-    "severity": "error",
-    "enabledByDefault": false,
-    "hasFix": false,
-    "typeCheck": "proven"
   }
 ]

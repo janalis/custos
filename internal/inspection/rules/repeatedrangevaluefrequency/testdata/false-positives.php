@@ -1,0 +1,1 @@
+<?php function rangeCounts(array $values,array $queries){$result=[];foreach($queries as $query){$count=0;foreach(array_slice($values,$query[0],$query[1]) as $value){if($value==$query[2]){$count++;}}$result[]=$count;}return $result;}

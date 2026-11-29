@@ -14,18 +14,28 @@ Detect PDO prepare with a named or positional parameter marker in a table-name p
 
 ## Example
 
-```php{2,3}
+```php{5,9}
 <?php
-function bad(PDO $pdo) { $pdo->prepare('SELECT * FROM :table'); }
-function alsoBad(PDO $pdo) { $pdo->prepare('DELETE FROM ? WHERE id = 1'); }
-function fine(PDO $pdo) { $pdo->prepare('SELECT EXTRACT(YEAR FROM :day) WHERE :a IS DISTINCT FROM :b'); }
+
+function bad(PDO $pdo)
+{
+    $pdo->prepare('SELECT * FROM :table');
+}
+function alsoBad(PDO $pdo)
+{
+    $pdo->prepare('DELETE FROM ? WHERE id = 1');
+}
+function fine(PDO $pdo)
+{
+    $pdo->prepare('SELECT EXTRACT(YEAR FROM :day) WHERE :a IS DISTINCT FROM :b');
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Select SQL identifiers from a trusted allowlist.</li>
-<li>line 3: Select SQL identifiers from a trusted allowlist.</li>
+<li>line 5: Select SQL identifiers from a trusted allowlist.</li>
+<li>line 9: Select SQL identifiers from a trusted allowlist.</li>
 </ul>
 
 ## Detection

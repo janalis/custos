@@ -14,15 +14,18 @@ Filling an array with one object places the same object in every entry. Construc
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$a=array_fill(0,3,new stdClass()); $a[0]->id=1; echo $a[1]->id;
+
+$a = array_fill(0, 3, new stdClass());
+$a[0]->id = 1;
+echo $a[1]->id;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Construct a separate object for each array entry.</li>
+<li>line 3: Construct a separate object for each array entry.</li>
 </ul>
 
 ## Detection

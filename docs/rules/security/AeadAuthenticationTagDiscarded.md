@@ -14,15 +14,16 @@ Authenticated encryption requires the generated authentication tag for later ver
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-openssl_encrypt($data,"aes-256-gcm",$key,OPENSSL_RAW_DATA,$iv);
+
+openssl_encrypt($data, "aes-256-gcm", $key, OPENSSL_RAW_DATA, $iv);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Capture the authenticated encryption tag.</li>
+<li>line 3: Capture the authenticated encryption tag.</li>
 </ul>
 
 ## Detection

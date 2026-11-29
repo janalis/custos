@@ -14,15 +14,21 @@ Detect a filesystem mutation on DirectoryIterator entry paths inside foreach wit
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad($dir) { foreach (new DirectoryIterator($dir) as $entry) { unlink($entry->getPathname()); } }
+
+function bad($dir)
+{
+    foreach (new DirectoryIterator($dir) as $entry) {
+        unlink($entry->getPathname());
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Skip dot entries before modifying directory entries.</li>
+<li>line 6: Skip dot entries before modifying directory entries.</li>
 </ul>
 
 ## Detection

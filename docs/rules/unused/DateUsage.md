@@ -18,8 +18,9 @@ call). Drop the second argument.
 
 ::: code-group
 
-```php{4,5} [Before]
+```php{5,6} [Before]
 <?php
+
 function stamp($pattern, Clock $clock)
 {
     echo date('D, d M', time());
@@ -34,6 +35,7 @@ function stamp($pattern, Clock $clock)
 
 ```php [After fix]
 <?php
+
 function stamp($pattern, Clock $clock)
 {
     echo date('D, d M');
@@ -51,9 +53,13 @@ function stamp($pattern, Clock $clock)
 Reported:
 
 <ul>
-<li>line 4: Redundant time() argument: date() uses the current time by default.</li>
 <li>line 5: Redundant time() argument: date() uses the current time by default.</li>
+<li>line 6: Redundant time() argument: date() uses the current time by default.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

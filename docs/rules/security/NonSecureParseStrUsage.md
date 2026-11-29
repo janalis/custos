@@ -17,15 +17,17 @@ argument.
 
 ## Example
 
-```php{4,5}
+```php{5,6}
 <?php
+
 function readQuery($raw)
 {
     parse_str($raw);
-    \mb_parse_str ($raw);
+    \mb_parse_str($raw);
 
     parse_str($raw, $fields);
     mb_parse_str($raw, $more);
+
     return [$fields, $more];
 }
 ```
@@ -33,9 +35,14 @@ function readQuery($raw)
 Reported:
 
 <ul>
-<li>line 4: Pass a result array as second argument instead of creating variables.</li>
 <li>line 5: Pass a result array as second argument instead of creating variables.</li>
+<li>line 6: Pass a result array as second argument instead of creating variables.</li>
 </ul>
+
+## PHP versions
+
+No gating (the one-argument form is removed in PHP 8.0 but still reported
+at any level).
 
 ## Configure
 

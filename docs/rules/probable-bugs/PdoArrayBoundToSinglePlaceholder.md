@@ -14,15 +14,18 @@ A single PDO placeholder cannot expand an array into multiple SQL values. Create
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$pdo=new PDO("sqlite::memory:");$s=$pdo->prepare("SELECT ?");$s->execute([[1,2]]);
+
+$pdo = new PDO("sqlite::memory:");
+$s = $pdo->prepare("SELECT ?");
+$s->execute([[1, 2]]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Expand list values into separate SQL placeholders.</li>
+<li>line 5: Expand list values into separate SQL placeholders.</li>
 </ul>
 
 ## Detection

@@ -16,8 +16,9 @@ caught before runtime.
 
 ## Example
 
-```php{5,8,9,10,11,12,13}
+```php{6,9,10,11,12,13,14}
 <?php
+
 function intervals($mode)
 {
     $weekly = 'P1W';
@@ -44,14 +45,18 @@ function intervals($mode)
 Reported:
 
 <ul>
-<li>line 5: Malformed DateInterval specification.</li>
-<li>line 8: Malformed DateInterval specification.</li>
+<li>line 6: Malformed DateInterval specification.</li>
 <li>line 9: Malformed DateInterval specification.</li>
 <li>line 10: Malformed DateInterval specification.</li>
 <li>line 11: Malformed DateInterval specification.</li>
 <li>line 12: Malformed DateInterval specification.</li>
 <li>line 13: Malformed DateInterval specification.</li>
+<li>line 14: Malformed DateInterval specification.</li>
 </ul>
+
+## PHP versions
+
+- Below 8.0, a specification with both weeks and days is reported.
 
 ## Configure
 

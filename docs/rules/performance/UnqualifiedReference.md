@@ -22,17 +22,24 @@ With `REPORT_ALL_FUNCTIONS = true`, `REPORT_CONSTANTS = true`, level 7.1:
 
 ::: code-group
 
-```php{13,14,15,16,17} [Before]
+```php{20,21,22,23,24} [Before]
 <?php
+
 namespace {
-    function legacy_hook() {}
+    function legacy_hook()
+    {
+    }
 }
 
 namespace Shop\Cart {
     use function array_sum;
+
     use const E_ALL;
 
-    function money($v) { return $v; }
+    function money($v)
+    {
+        return $v;
+    }
     const SCALE = 2;
 
     $n = count([1]);
@@ -51,15 +58,22 @@ namespace Shop\Cart {
 
 ```php [After fix]
 <?php
+
 namespace {
-    function legacy_hook() {}
+    function legacy_hook()
+    {
+    }
 }
 
 namespace Shop\Cart {
     use function array_sum;
+
     use const E_ALL;
 
-    function money($v) { return $v; }
+    function money($v)
+    {
+        return $v;
+    }
     const SCALE = 2;
 
     $n = \count([1]);
@@ -81,12 +95,17 @@ namespace Shop\Cart {
 Reported:
 
 <ul>
-<li>line 13: Write &#39;\count(...)&#39; to allow compile-time binding.</li>
-<li>line 14: Write &#39;\ucfirst(...)&#39; to allow compile-time binding.</li>
-<li>line 15: Write &#39;\PHP_EOL&#39; to allow compile-time binding.</li>
-<li>line 16: Write &#39;\legacy_hook&#39; to allow compile-time binding.</li>
-<li>line 17: Write &#39;\legacy_hook&#39; to allow compile-time binding.</li>
+<li>line 20: Write &#39;\count(...)&#39; to allow compile-time binding.</li>
+<li>line 21: Write &#39;\ucfirst(...)&#39; to allow compile-time binding.</li>
+<li>line 22: Write &#39;\PHP_EOL&#39; to allow compile-time binding.</li>
+<li>line 23: Write &#39;\legacy_hook&#39; to allow compile-time binding.</li>
+<li>line 24: Write &#39;\legacy_hook&#39; to allow compile-time binding.</li>
 </ul>
+
+## PHP versions
+
+- Requires level ≥ 7.0 for everything (both parts). Upstream fixtures run at
+  7.1.
 
 ## Options
 

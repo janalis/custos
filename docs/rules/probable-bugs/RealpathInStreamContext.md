@@ -19,28 +19,30 @@ directories with `realpath(__DIR__ . '/../')` or wrapping include paths in
 
 ::: code-group
 
-```php{2,3,4,5,6,7} [Before]
+```php{3,4,5,6,7,8} [Before]
 <?php
-$root = realpath(dirname(__DIR__, 1) . '/../var');
-$cfg  = realpath($app . "/../../etc");
-$odd  = realpath($app . '/lib' . '/..');
-$rel  = realpath('../shared');
+
+$root = realpath(dirname(__DIR__, 1).'/../var');
+$cfg = realpath($app."/../../etc");
+$odd = realpath($app.'/lib'.'/..');
+$rel = realpath('../shared');
 require realpath('/opt/app/boot.php');
 include_once (realpath($entry));
-$ok   = realpath($app . '/cache');
-$two  = realpath('/tmp', 'x');
+$ok = realpath($app.'/cache');
+$two = realpath('/tmp', 'x');
 ```
 
 ```php [After fix]
 <?php
-$root = dirname(dirname(__DIR__, 1)) . '/var';
-$cfg  = dirname(dirname($app)) . "/etc";
-$odd  = realpath($app . '/lib' . '/..');
-$rel  = realpath('../shared');
+
+$root = dirname(dirname(__DIR__, 1)).'/var';
+$cfg = dirname(dirname($app))."/etc";
+$odd = realpath($app.'/lib'.'/..');
+$rel = realpath('../shared');
 require '/opt/app/boot.php';
 include_once (realpath($entry));
-$ok   = realpath($app . '/cache');
-$two  = realpath('/tmp', 'x');
+$ok = realpath($app.'/cache');
+$two = realpath('/tmp', 'x');
 ```
 
 :::
@@ -48,13 +50,17 @@ $two  = realpath('/tmp', 'x');
 Reported:
 
 <ul>
-<li>line 2: Use &#39;dirname(dirname(__DIR__, 1)) . &#39;/var&#39;&#39; instead: realpath() fails inside stream wrappers.</li>
-<li>line 3: Use &#39;dirname(dirname($app)) . &#34;/etc&#34;&#39; instead: realpath() fails inside stream wrappers.</li>
-<li>line 4: realpath() fails inside stream wrappers such as phar://; prefer dirname().</li>
+<li>line 3: Use &#39;dirname(dirname(__DIR__, 1)) . &#39;/var&#39;&#39; instead: realpath() fails inside stream wrappers.</li>
+<li>line 4: Use &#39;dirname(dirname($app)) . &#34;/etc&#34;&#39; instead: realpath() fails inside stream wrappers.</li>
 <li>line 5: realpath() fails inside stream wrappers such as phar://; prefer dirname().</li>
-<li>line 6: Use &#39;&#39;/opt/app/boot.php&#39;&#39; instead: realpath() fails inside stream wrappers.</li>
-<li>line 7: realpath() fails inside stream wrappers such as phar://; prefer dirname().</li>
+<li>line 6: realpath() fails inside stream wrappers such as phar://; prefer dirname().</li>
+<li>line 7: Use &#39;&#39;/opt/app/boot.php&#39;&#39; instead: realpath() fails inside stream wrappers.</li>
+<li>line 8: realpath() fails inside stream wrappers such as phar://; prefer dirname().</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

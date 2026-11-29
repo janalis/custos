@@ -530,6 +530,13 @@ func TestPreparedFixValidationAndBudgets(t *testing.T) {
 		t.Fatal("fix needing PHP 7.4 accepted at 5.6:", err)
 	}
 	snap.Config.PHP = target
+	// A selected fix moving text into the file's output is refused.
+	if snap.Engine, err = analysis.NewEngine([]analysis.Rule{editRule{edit: "1 ?>printed<?php "}}, snap.Config.Analysis()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.prepare(ctx, w, cp, snap, Input{Choices: []Choice{{FindingID: "0"}}}); err == nil || !strings.Contains(err.Error(), "prints") {
+		t.Fatal("fix changing output accepted:", err)
+	}
 	engine, err = analysis.NewEngine([]analysis.Rule{editRule{crash: true}}, snap.Config.Analysis())
 	if err != nil {
 		t.Fatal(err)

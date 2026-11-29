@@ -22,23 +22,23 @@ arguments are swapped.
 ```php{3,4} [Before]
 <?php
 
-$csv   = implode($cells, ';');
-$path  = \implode( $segments ,  "/" );
-$ok1   = implode(' | ', $labels);
-$ok2   = implode($labels, $sep);
-$ok3   = implode($labels);
-$ok4   = join($labels, '-');
+$csv = implode($cells, ';');
+$path = \implode($segments, "/");
+$ok1 = implode(' | ', $labels);
+$ok2 = implode($labels, $sep);
+$ok3 = implode($labels);
+$ok4 = join($labels, '-');
 ```
 
 ```php [After fix]
 <?php
 
-$csv   = implode(';', $cells);
-$path  = \implode("/", $segments);
-$ok1   = implode(' | ', $labels);
-$ok2   = implode($labels, $sep);
-$ok3   = implode($labels);
-$ok4   = join($labels, '-');
+$csv = implode(';', $cells);
+$path = \implode("/", $segments);
+$ok1 = implode(' | ', $labels);
+$ok2 = implode($labels, $sep);
+$ok3 = implode($labels);
+$ok4 = join($labels, '-');
 ```
 
 :::
@@ -49,6 +49,11 @@ Reported:
 <li>line 3: Pass the separator as the first argument of implode().</li>
 <li>line 4: Pass the separator as the first argument of implode().</li>
 </ul>
+
+## PHP versions
+
+Reported at every level. Below 7.3 the fix is withheld when an argument
+contains a heredoc/nowdoc (F2).
 
 ## Configure
 

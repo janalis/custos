@@ -14,15 +14,16 @@ Detect substr on a literal valid UTF-8 string with statically known offsets sele
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$initial=substr('ñame',0,1);
+
+$initial = substr('ñame', 0, 1);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Keep UTF-8 code points intact when truncating text.</li>
+<li>line 3: Keep UTF-8 code points intact when truncating text.</li>
 </ul>
 
 ## Detection

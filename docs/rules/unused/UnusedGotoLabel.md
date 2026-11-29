@@ -17,8 +17,9 @@ suggests control flow that does not exist. Remove it.
 
 ::: code-group
 
-```php{6,7} [Before]
+```php{7,8} [Before]
 <?php
+
 function retry_job($job)
 {
     $attempts = 0;
@@ -31,6 +32,7 @@ function retry_job($job)
 
     $cleanup = function () {
         finish:
+
         return true;
         goto finish;
     };
@@ -42,6 +44,7 @@ echo "top level";
 
 ```php [After fix]
 <?php
+
 function retry_job($job)
 {
     $attempts = 0;
@@ -52,6 +55,7 @@ function retry_job($job)
 
     $cleanup = function () {
         finish:
+
         return true;
         goto finish;
     };
@@ -66,9 +70,13 @@ echo "top level";
 Reported:
 
 <ul>
-<li>line 6: Label &#39;done&#39; is never targeted by a goto; remove it.</li>
-<li>line 7: Label &#39;Again&#39; is never targeted by a goto; remove it.</li>
+<li>line 7: Label &#39;done&#39; is never targeted by a goto; remove it.</li>
+<li>line 8: Label &#39;Again&#39; is never targeted by a goto; remove it.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

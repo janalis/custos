@@ -21,16 +21,20 @@ Short array syntax option on.
 
 ::: code-group
 
-```php{5,6,10,11,12} [Before]
+```php{7,9,14,15,16} [Before]
 <?php
-function slug($title, $raw, $line) {
+
+function slug($title, $raw, $line)
+{
     $title = str_replace('&', 'and', $title);
     /** spaces */
     $title = str_replace(' ', '-', $title);
+
     return str_replace(['.', ','], '', $title);
 }
 
-function others($raw, $line) {
+function others($raw, $line)
+{
     $code = str_replace('_', '-', str_replace(' ', '_', $raw));
     $mark = str_replace(['k'], ['!'], str_replace('j', '!', $raw));
     $clean = str_replace(array("\t", "\t"), ' ', $line);
@@ -39,18 +43,22 @@ function others($raw, $line) {
     $y = str_replace('c', 'd', $x);
     $keep = str_replace(['a', 'b'], 'c', $line);
     log_it(str_replace('q', 'r', str_replace('s', 't', $line)));
+
     return $y;
 }
 ```
 
 ```php [After fix]
 <?php
-function slug($title, $raw, $line) {
+
+function slug($title, $raw, $line)
+{
     /** spaces */
     return str_replace(['&', ' ', '.', ','], ['and', '-', '', ''], $title);
 }
 
-function others($raw, $line) {
+function others($raw, $line)
+{
     $code = str_replace([' ', '_'], ['_', '-'], $raw);
     $mark = str_replace(['j', 'k'], '!', $raw);
     $clean = str_replace("\t", ' ', $line);
@@ -59,6 +67,7 @@ function others($raw, $line) {
     $y = str_replace('c', 'd', $x);
     $keep = str_replace(['a', 'b'], 'c', $line);
     log_it(str_replace('q', 'r', str_replace('s', 't', $line)));
+
     return $y;
 }
 ```
@@ -68,12 +77,20 @@ function others($raw, $line) {
 Reported:
 
 <ul>
-<li>line 5: Fold this str_replace() into the preceding one on the same variable.</li>
-<li>line 6: Fold this str_replace() into the preceding one on the same variable.</li>
-<li>line 10: Fold this nested str_replace() into the enclosing call.</li>
-<li>line 11: Fold this nested str_replace() into the enclosing call.</li>
-<li>line 12: All searched items are identical; pass the single string.</li>
+<li>line 7: Fold this str_replace() into the preceding one on the same variable.</li>
+<li>line 9: Fold this str_replace() into the preceding one on the same variable.</li>
+<li>line 14: Fold this nested str_replace() into the enclosing call.</li>
+<li>line 15: Fold this nested str_replace() into the enclosing call.</li>
+<li>line 16: All searched items are identical; pass the single string.</li>
 </ul>
+
+## PHP versions
+
+- Merging when a non-literal search/replace argument is array-only requires
+  PHP ≥ 7.4 (array spread `...array_values($x)`); below that those cases are not
+  reported. Other cases: no gating.
+- Main upstream fixture runs at the test default level (5.6–7.0); a second
+  fixture runs at 7.4 for the spread cases.
 
 ## Options
 

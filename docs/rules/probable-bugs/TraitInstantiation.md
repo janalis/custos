@@ -16,15 +16,19 @@ Instantiate a class using the trait.
 
 Finding:
 
-```php{2}
+```php{6}
 <?php
-trait Track {} new Track();
+
+trait Track
+{
+}
+new Track();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Instantiate a class using the trait.</li>
+<li>line 6: Instantiate a class using the trait.</li>
 </ul>
 
 ## Detection

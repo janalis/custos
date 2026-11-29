@@ -14,15 +14,20 @@ Use the already quoted PostgreSQL literal directly.
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function f($c) { $v=pg_escape_literal($c,'Bex'); pg_query($c,"SELECT '$v'"); }
+
+function f($c)
+{
+    $v = pg_escape_literal($c, 'Bex');
+    pg_query($c, "SELECT '$v'");
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use the already quoted PostgreSQL literal directly.</li>
+<li>line 6: Use the already quoted PostgreSQL literal directly.</li>
 </ul>
 
 ## Detection

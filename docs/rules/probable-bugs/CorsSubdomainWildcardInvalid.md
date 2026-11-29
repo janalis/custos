@@ -16,15 +16,16 @@ Send a concrete CORS origin.
 
 Finding:
 
-```php{2}
+```php{3}
 <?php
+
 header("Access-Control-Allow-Origin: https://*.service.test");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Send a concrete CORS origin.</li>
+<li>line 3: Send a concrete CORS origin.</li>
 </ul>
 
 ## Detection

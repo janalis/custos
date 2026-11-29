@@ -20,8 +20,9 @@ which create a dynamic property (see UndeclaredDynamicProperty).
 
 ## Example
 
-```php{11}
+```php{12}
 <?php
+
 namespace Shop;
 
 final class Cart
@@ -38,7 +39,7 @@ function show(Cart $cart): int
 Reported:
 
 <ul>
-<li>line 11: Fix the property name: Shop\Cart declares no $totl.</li>
+<li>line 12: Fix the property name: Shop\Cart declares no $totl.</li>
 </ul>
 
 ## Detection

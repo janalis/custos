@@ -70,6 +70,10 @@ Reported:
 <li>line 12: Replace with &#39;(int) $raw === null&#39;.</li>
 </ul>
 
+## PHP versions
+
+No gating.
+
 ## Options
 
 None. Operand order follows the global comparison style (`regular` default / `yoda`).

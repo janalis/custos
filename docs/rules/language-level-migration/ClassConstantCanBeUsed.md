@@ -22,26 +22,40 @@ Options: `IMPORT_CLASSES_ON_QF=true`, `USE_RELATIVE_QF=true`,
 
 ::: code-group
 
-```php{21,23,24,25,26,27,28,29,30,31} [Before]
+```php{35,37,38,39,40,41,42,43,44,45} [Before]
 <?php
 
 namespace Shop\Billing\Tax;
-class Rate {}
+
+class Rate
+{
+}
 
 namespace Vendor\Kit;
-class Ledger {}
-class Meter {}
+
+class Ledger
+{
+}
+class Meter
+{
+}
 
 namespace Shop\Billing;
 
 use Shop\Billing\Invoice as Bill;
 use \ArrayObject as Bag;
 
-class Invoice {}
-class Ledger {}
+class Invoice
+{
+}
+class Ledger
+{
+}
 
-class Clerk {
-    public function names() {
+class Clerk
+{
+    public function names()
+    {
         return [
             get_called_class(),
             get_parent_class(),
@@ -49,7 +63,7 @@ class Clerk {
             'ArrayObject',
             'Shop\Billing\Invoice',
             "Shop\\Billing\\Ledger",
-            __NAMESPACE__ . '\Ledger',
+            __NAMESPACE__.'\Ledger',
             'Shop\Billing\Tax\Rate',
             'Vendor\Kit\Ledger',
             'Vendor\Kit\Meter',
@@ -57,17 +71,19 @@ class Clerk {
         ];
     }
 
-    public function untouched($suffix) {
-        $s  = '';
+    public function untouched($suffix)
+    {
+        $s = '';
         $s .= '\ArrayObject';
         class_alias($suffix, '\Shop\Billing\Ledger');
+
         return [
             get_called_class($this),
             'arrayobject',
             'Bag',
             'Invoice',
             'shop\billing\invoice',
-            '\ArrayObject' . $suffix,
+            '\ArrayObject'.$suffix,
             "\\ArrayObject{$suffix}",
             $suffix == 'Shop\Billing\Ledger',
             'Shop\Billing\Missing',
@@ -81,23 +97,37 @@ class Clerk {
 <?php
 
 namespace Shop\Billing\Tax;
-class Rate {}
+
+class Rate
+{
+}
 
 namespace Vendor\Kit;
-class Ledger {}
-class Meter {}
+
+class Ledger
+{
+}
+class Meter
+{
+}
 
 namespace Shop\Billing;
 
+use ArrayObject as Bag;
 use Shop\Billing\Invoice as Bill;
-use \ArrayObject as Bag;
 use Vendor\Kit\Meter;
 
-class Invoice {}
-class Ledger {}
+class Invoice
+{
+}
+class Ledger
+{
+}
 
-class Clerk {
-    public function names() {
+class Clerk
+{
+    public function names()
+    {
         return [
             static::class,
             get_parent_class(),
@@ -113,17 +143,19 @@ class Clerk {
         ];
     }
 
-    public function untouched($suffix) {
-        $s  = '';
+    public function untouched($suffix)
+    {
+        $s = '';
         $s .= '\ArrayObject';
         class_alias($suffix, '\Shop\Billing\Ledger');
+
         return [
             get_called_class($this),
             'arrayobject',
             'Bag',
             'Invoice',
             'shop\billing\invoice',
-            '\ArrayObject' . $suffix,
+            '\ArrayObject'.$suffix,
             "\\ArrayObject{$suffix}",
             $suffix == 'Shop\Billing\Ledger',
             'Shop\Billing\Missing',
@@ -138,17 +170,22 @@ class Clerk {
 Reported:
 
 <ul>
-<li>line 21: Use static::class instead.</li>
-<li>line 23: Use \ArrayObject::class instead of the class name string (::class has no leading backslash).</li>
-<li>line 24: Use \ArrayObject::class instead of the class name string.</li>
-<li>line 25: Use \Shop\Billing\Invoice::class instead of the class name string.</li>
-<li>line 26: Use \Shop\Billing\Ledger::class instead of the class name string.</li>
-<li>line 27: Use Ledger::class instead of the class name string.</li>
-<li>line 28: Use \Shop\Billing\Tax\Rate::class instead of the class name string.</li>
-<li>line 29: Use \Vendor\Kit\Ledger::class instead of the class name string.</li>
-<li>line 30: Use \Vendor\Kit\Meter::class instead of the class name string.</li>
-<li>line 31: Use \Vendor\Kit\Meter::class instead of the class name string (::class has no leading backslash).</li>
+<li>line 35: Use static::class instead.</li>
+<li>line 37: Use \ArrayObject::class instead of the class name string (::class has no leading backslash).</li>
+<li>line 38: Use \ArrayObject::class instead of the class name string.</li>
+<li>line 39: Use \Shop\Billing\Invoice::class instead of the class name string.</li>
+<li>line 40: Use \Shop\Billing\Ledger::class instead of the class name string.</li>
+<li>line 41: Use Ledger::class instead of the class name string.</li>
+<li>line 42: Use \Shop\Billing\Tax\Rate::class instead of the class name string.</li>
+<li>line 43: Use \Vendor\Kit\Ledger::class instead of the class name string.</li>
+<li>line 44: Use \Vendor\Kit\Meter::class instead of the class name string.</li>
+<li>line 45: Use \Vendor\Kit\Meter::class instead of the class name string (::class has no leading backslash).</li>
 </ul>
+
+## PHP versions
+
+- Whole rule requires PHP ≥ 5.5. Upstream tests run at the test default
+  level (below 7.1, ≥ 5.5).
 
 ## Options
 

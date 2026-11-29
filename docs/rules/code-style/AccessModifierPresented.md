@@ -19,7 +19,7 @@ explicitly so intent is clear to readers.
 
 ::: code-group
 
-```php{5,6,7,11,12,18,23} [Before]
+```php{5,6,7,11,15,26,31} [Before]
 <?php
 
 class Invoice
@@ -30,9 +30,17 @@ class Invoice
     protected $lines;
     private(set) string $currency;
 
-    function render() {}
-    final static function make() {}
-    public function save() {}
+    function render()
+    {
+    }
+
+    final static function make()
+    {
+    }
+
+    public function save()
+    {
+    }
 }
 
 abstract class Shape
@@ -55,11 +63,19 @@ class Invoice
     public static $registry = [];
     public readonly int $number;
     protected $lines;
-    private(set) string $currency;
+    public private(set) string $currency;
 
-    public function render() {}
-    final public static function make() {}
-    public function save() {}
+    public function render()
+    {
+    }
+
+    final public static function make()
+    {
+    }
+
+    public function save()
+    {
+    }
 }
 
 abstract class Shape
@@ -82,10 +98,20 @@ Reported:
 <li>line 6: Declare the visibility of &#39;registry&#39; explicitly.</li>
 <li>line 7: Declare the visibility of &#39;number&#39; explicitly.</li>
 <li>line 11: Declare the visibility of &#39;render&#39; explicitly.</li>
-<li>line 12: Declare the visibility of &#39;make&#39; explicitly.</li>
-<li>line 18: Declare the visibility of &#39;area&#39; explicitly.</li>
-<li>line 23: Declare the visibility of &#39;printOut&#39; explicitly.</li>
+<li>line 15: Declare the visibility of &#39;make&#39; explicitly.</li>
+<li>line 26: Declare the visibility of &#39;area&#39; explicitly.</li>
+<li>line 31: Declare the visibility of &#39;printOut&#39; explicitly.</li>
 </ul>
+
+## PHP versions
+
+- D3/F2 only when the project PHP level is ≥ 7.1.
+- Methods/properties: no gating.
+- Conformance note: the upstream fixture run without an explicit PHP level
+  expects a bare `const` **not** to be reported (upstream's test default level
+  is below 7.1), while the run at 7.1 expects it reported. The harness's
+  "default" PHP level for EA cases without a level must therefore resolve to
+  < 7.1 for this rule to pass (or the case must be treated as such).
 
 ## Options
 

@@ -16,28 +16,38 @@ scope explicit and avoids keeping the surrounding object alive.
 
 ## Example
 
-```php{11,13,15,17,22,31}
+```php{20,22,24,26,32,42}
 <?php
-abstract class Base {
-    public function work() {}
-    public static function tool() {}
-}
 
-final class Runner extends Base {
-    private $limit = 3;
-
-    public function cases() {
-        $squares = array_map(function ($n) { return $n * $n; }, [1, 2]);
-        $capped  = array_map(function ($n) { return min($n, $this->limit); }, [4]);
-        $helper  = array_map(function ($n) { return parent::tool(); }, [5]);
-        $inst    = array_map(function ($n) { return parent::work(); }, [6]);
-        $noop    = array_map(function () { ; }, []);
-        $empty   = array_map(function () {}, []);
-        $twice   = array_map(fn ($n) => $n * 2, [7]);
-        $self    = array_map(fn ($n) => $n + $this->limit, [8]);
+abstract class Base
+{
+    public function work()
+    {
     }
 
-    public function rebinding() {
+    public static function tool()
+    {
+    }
+}
+
+final class Runner extends Base
+{
+    private $limit = 3;
+
+    public function cases()
+    {
+        $squares = array_map(function ($n) { return $n * $n; }, [1, 2]);
+        $capped = array_map(function ($n) { return min($n, $this->limit); }, [4]);
+        $helper = array_map(function ($n) { return parent::tool(); }, [5]);
+        $inst = array_map(function ($n) { return parent::work(); }, [6]);
+        $noop = array_map(function () {; }, []);
+        $empty = array_map(function () {}, []);
+        $twice = array_map(fn ($n) => $n * 2, [7]);
+        $self = array_map(fn ($n) => $n + $this->limit, [8]);
+    }
+
+    public function rebinding()
+    {
         $detached = function () { return 42; };
         $copy = Closure::bind($detached, null, self::class);
         $other = $detached->bindTo(null);
@@ -46,7 +56,8 @@ final class Runner extends Base {
         $attached->bindTo($this);
     }
 
-    public function dispatching($queue) {
+    public function dispatching($queue)
+    {
         $job = function () { return 'ok'; };
         Registry::push($job);
 
@@ -56,7 +67,8 @@ final class Runner extends Base {
         new Worker(function () { return 1; });
     }
 
-    public function scopedMap() {
+    public function scopedMap()
+    {
         return ['a' => function () { return 1; }];
     }
 }
@@ -71,13 +83,18 @@ $plain = [function () { return 0; }];
 Reported:
 
 <ul>
-<li>line 11: Closure does not use $this; declare it static.</li>
-<li>line 13: Closure does not use $this; declare it static.</li>
-<li>line 15: Closure does not use $this; declare it static.</li>
-<li>line 17: Closure does not use $this; declare it static.</li>
+<li>line 20: Closure does not use $this; declare it static.</li>
 <li>line 22: Closure does not use $this; declare it static.</li>
-<li>line 31: Closure does not use $this; declare it static.</li>
+<li>line 24: Closure does not use $this; declare it static.</li>
+<li>line 26: Closure does not use $this; declare it static.</li>
+<li>line 32: Closure does not use $this; declare it static.</li>
+<li>line 42: Closure does not use $this; declare it static.</li>
 </ul>
+
+## PHP versions
+
+- Nothing reported below PHP 5.4.
+- Arrow functions exist from PHP 7.4 (parser concern only).
 
 ## Options
 

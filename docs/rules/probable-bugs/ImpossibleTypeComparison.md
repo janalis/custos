@@ -22,11 +22,17 @@ never count.
 
 ## Example
 
-```php{5,8,13,14}
+```php{11,14,19,20}
 <?php
-final class Order {}
-final class Refund {}
-function compare(int $qty, string $code, Order $order, Refund $refund, bool $bulk): void {
+
+final class Order
+{
+}
+final class Refund
+{
+}
+function compare(int $qty, string $code, Order $order, Refund $refund, bool $bulk): void
+{
     if ($qty === $code) {
         return;
     }
@@ -43,10 +49,10 @@ function compare(int $qty, string $code, Order $order, Refund $refund, bool $bul
 Reported:
 
 <ul>
-<li>line 5: This comparison is always false: int and string share no value.</li>
-<li>line 8: This comparison is always false: Order and Refund share no value.</li>
-<li>line 13: This comparison is always false: &#39;bulk&#39;|&#39;cart&#39; and &#39;sale&#39; share no value.</li>
-<li>line 14: This comparison is always false: Order and Refund never compare equal.</li>
+<li>line 11: This comparison is always false: int and string share no value.</li>
+<li>line 14: This comparison is always false: Order and Refund share no value.</li>
+<li>line 19: This comparison is always false: &#39;bulk&#39;|&#39;cart&#39; and &#39;sale&#39; share no value.</li>
+<li>line 20: This comparison is always false: Order and Refund never compare equal.</li>
 </ul>
 
 ## Detection

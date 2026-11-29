@@ -14,15 +14,18 @@ Detect a response-header write (header, setcookie, or http_response_code used as
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-echo 'started'; flush(); header('X-State: ready');
+
+echo 'started';
+flush();
+header('X-State: ready');
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Set response headers before committing output.</li>
+<li>line 5: Set response headers before committing output.</li>
 </ul>
 
 ## Detection

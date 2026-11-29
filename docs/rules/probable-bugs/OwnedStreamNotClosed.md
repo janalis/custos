@@ -14,20 +14,61 @@ Detect an owned successfully opened stream leaving its local scope without close
 
 ## Example
 
-```php{2,3}
+```php{10,19}
 <?php
-function bad($path) { $h = fopen($path, 'rb'); if ($h === false) { return false; } return fgets($h); }
-function lent($path) { $h = fopen($path, 'rb'); if ($h === false) { return 0; } return strlen(fgets($h)) + ftell($h); }
-function closed($path) { $h = fopen($path, 'rb'); if ($h === false) { return false; } return fclose($h); }
-function wrapped($path) { $h = fopen($path, 'rb'); if ($h === false) { return null; } return new Reader($h); }
-function paired($path) { $h = fopen($path, 'rb'); if ($h === false) { return null; } return [$h, filesize($path)]; }
+
+function bad($path)
+{
+    $h = fopen($path, 'rb');
+    if ($h === false) {
+        return false;
+    }
+
+    return fgets($h);
+}
+function lent($path)
+{
+    $h = fopen($path, 'rb');
+    if ($h === false) {
+        return 0;
+    }
+
+    return strlen(fgets($h)) + ftell($h);
+}
+function closed($path)
+{
+    $h = fopen($path, 'rb');
+    if ($h === false) {
+        return false;
+    }
+
+    return fclose($h);
+}
+function wrapped($path)
+{
+    $h = fopen($path, 'rb');
+    if ($h === false) {
+        return null;
+    }
+
+    return new Reader($h);
+}
+function paired($path)
+{
+    $h = fopen($path, 'rb');
+    if ($h === false) {
+        return null;
+    }
+
+    return [$h, filesize($path)];
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Close the owned stream before leaving its scope.</li>
-<li>line 3: Close the owned stream before leaving its scope.</li>
+<li>line 10: Close the owned stream before leaving its scope.</li>
+<li>line 19: Close the owned stream before leaving its scope.</li>
 </ul>
 
 ## Detection

@@ -16,14 +16,16 @@ Detect array_reduce without an initial argument when a local callback passes its
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-array_reduce($parts, fn($a,$v)=>array_merge($a,[$v]));
+
+array_reduce($parts, fn ($a, $v) => array_merge($a, [$v]));
 ```
 
 ```php [After fix]
 <?php
-array_reduce($parts, fn($a,$v)=>array_merge($a,[$v]), []);
+
+array_reduce($parts, fn ($a, $v) => array_merge($a, [$v]), []);
 ```
 
 :::
@@ -31,7 +33,7 @@ array_reduce($parts, fn($a,$v)=>array_merge($a,[$v]), []);
 Reported:
 
 <ul>
-<li>line 2: Supply an array as the initial accumulator.</li>
+<li>line 3: Supply an array as the initial accumulator.</li>
 </ul>
 
 ## Detection

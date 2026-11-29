@@ -14,15 +14,18 @@ Reject unparsed number suffixes. This opt-in rule applies the policy described i
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$f = new NumberFormatter("en_US", NumberFormatter::DECIMAL); $n = $f->parse("37tail", NumberFormatter::TYPE_DOUBLE, $end); echo $n;
+
+$f = new NumberFormatter("en_US", NumberFormatter::DECIMAL);
+$n = $f->parse("37tail", NumberFormatter::TYPE_DOUBLE, $end);
+echo $n;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Reject unparsed number suffixes.</li>
+<li>line 5: Reject unparsed number suffixes.</li>
 </ul>
 
 ## Detection

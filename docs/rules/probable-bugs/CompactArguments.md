@@ -16,11 +16,13 @@ function is usually a typo or a variable assigned too late.
 
 ## Example
 
-```php{10,11,19,30,38,52}
+```php{12,13,21,33,42,57}
 <?php
+
 function summary($net, $tax)
 {
     $gross = $net + $tax;
+
     return compact(
         'net',
         "tax",
@@ -37,6 +39,7 @@ function lateAssignment($unit)
 {
     $payload = compact('unit', 'count');
     $count = 3;
+
     return $payload;
 }
 
@@ -48,6 +51,7 @@ class Report
         $render = function () use ($title) {
             return compact('title', 'footer');
         };
+
         return compact('title', 'render');
     }
 }
@@ -56,6 +60,7 @@ function render(array $data)
 {
     $early = compact('title');
     extract($data);
+
     return $early + compact('title', 'body');
 }
 
@@ -78,13 +83,17 @@ $top = compact('nothing');
 Reported:
 
 <ul>
-<li>line 10: Variable &#39;$discount&#39; may be undefined when compact() runs.</li>
-<li>line 11: Variable &#39;$$gross&#39; may be undefined when compact() runs.</li>
-<li>line 19: Variable &#39;$count&#39; may be undefined when compact() runs.</li>
-<li>line 30: Variable &#39;$footer&#39; may be undefined when compact() runs.</li>
-<li>line 38: Variable &#39;$title&#39; may be undefined when compact() runs.</li>
-<li>line 52: Variable &#39;$this&#39; may be undefined when compact() runs.</li>
+<li>line 12: Variable &#39;$discount&#39; may be undefined when compact() runs.</li>
+<li>line 13: Variable &#39;$$gross&#39; may be undefined when compact() runs.</li>
+<li>line 21: Variable &#39;$count&#39; may be undefined when compact() runs.</li>
+<li>line 33: Variable &#39;$footer&#39; may be undefined when compact() runs.</li>
+<li>line 42: Variable &#39;$title&#39; may be undefined when compact() runs.</li>
+<li>line 57: Variable &#39;$this&#39; may be undefined when compact() runs.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

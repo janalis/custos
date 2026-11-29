@@ -17,8 +17,9 @@ never be set at that point — usually a typo or a leftover after a refactoring.
 
 ## Example
 
-```php{6,7,8}
+```php{7,8,9}
 <?php
+
 class Billing
 {
     public function total($items)
@@ -26,15 +27,17 @@ class Billing
         $sum = $sum ?? 0;
         $hit = isset($cache, $items);
         $nil = empty($nil);
-        $cb  = function ($rate) use ($items) {
+        $cb = function ($rate) use ($items) {
             return [$rate ?? 1, isset($items), $_POST ?? null, isset($this)];
         };
+
         return [$sum, $hit, $nil, $cb];
     }
 
     public function known()
     {
         echo $label;
+
         return $label ?? 'none';
     }
 
@@ -57,12 +60,13 @@ class Billing
     public function including()
     {
         include 'defaults.php';
+
         return isset($config); // reported upstream when IGNORE_INCLUDES = true; never by custos
     }
 
     public function arrow()
     {
-        return fn() => $missing ?? 0;
+        return fn () => $missing ?? 0;
     }
 }
 $top = $undefinedAtTop ?? 1;
@@ -71,10 +75,15 @@ $top = $undefinedAtTop ?? 1;
 Reported:
 
 <ul>
-<li>line 6: Variable &#39;$sum&#39; is not defined in this scope.</li>
-<li>line 7: Variable &#39;$cache&#39; is not defined in this scope.</li>
-<li>line 8: Variable &#39;$nil&#39; is not defined in this scope.</li>
+<li>line 7: Variable &#39;$sum&#39; is not defined in this scope.</li>
+<li>line 8: Variable &#39;$cache&#39; is not defined in this scope.</li>
+<li>line 9: Variable &#39;$nil&#39; is not defined in this scope.</li>
 </ul>
+
+## PHP versions
+
+`??` exists from PHP 7.0. The EA fixture runs at PHP 7.1; isset/empty
+detection has no version dependency.
 
 ## Options
 

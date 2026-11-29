@@ -14,15 +14,16 @@ Detect array_flip of a literal array with two statically equal string or integer
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-array_flip(["a"=>"red","b"=>"red"]);
+
+array_flip(["a" => "red", "b" => "red"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve every key associated with this duplicate value.</li>
+<li>line 3: Preserve every key associated with this duplicate value.</li>
 </ul>
 
 ## Detection

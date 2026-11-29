@@ -26,6 +26,10 @@ Throughout this spec:
 - **DEV** is the effective development-package list (option
   `optionConfiguration`, see Options).
 
+## PHP versions
+
+Not applicable (JSON input).
+
 ## Options
 
 | Option | Type | Default | Effect |

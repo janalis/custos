@@ -14,15 +14,19 @@ Detect PDO prepare with literal SQL containing both named and positional paramet
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad(PDO $pdo) { $s = $pdo->prepare('SELECT * FROM items WHERE a = :a AND b = ?'); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->prepare('SELECT * FROM items WHERE a = :a AND b = ?');
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use one SQL placeholder style per statement.</li>
+<li>line 5: Use one SQL placeholder style per statement.</li>
 </ul>
 
 ## Detection

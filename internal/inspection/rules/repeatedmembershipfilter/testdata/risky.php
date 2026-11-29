@@ -1,0 +1,1 @@
+<?php function filtered(array $left,array $right) { $result=[]; <warning descr="Index membership once: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space; preserve left duplicates and first-to-last order.">foreach($left as $value) { if(in_array($value,$right,true)) { $result[]=$value; } }</warning> return $result; }

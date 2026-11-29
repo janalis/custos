@@ -24,33 +24,33 @@ Style yoda:
 ```php{3,4,5,6,7} [Before]
 <?php
 
-$isZero  = $counter === 0;
-$isNeg   = $delta != -3;
-$isOn    = $flag == true;
-$isUnix  = $sep !== "/";
-$fileOk  = $path <> __FILE__;
+$isZero = $counter === 0;
+$isNeg = $delta != -3;
+$isOn = $flag == true;
+$isUnix = $sep !== "/";
+$fileOk = $path <> __FILE__;
 
 // no report
-$same    = 'a' === $label;
-$both    = PHP_INT_MAX == 99;
+$same = 'a' === $label;
+$both = PHP_INT_MAX == 99;
 $classes = $mode === Mode::FAST;
-$less    = $counter < 5;
+$less = $counter < 5;
 ```
 
 ```php [After fix]
 <?php
 
-$isZero  = 0 === $counter;
-$isNeg   = -3 != $delta;
-$isOn    = true == $flag;
-$isUnix  = "/" !== $sep;
-$fileOk  = __FILE__ <> $path;
+$isZero = 0 === $counter;
+$isNeg = -3 != $delta;
+$isOn = true == $flag;
+$isUnix = "/" !== $sep;
+$fileOk = __FILE__ != $path;
 
 // no report
-$same    = 'a' === $label;
-$both    = PHP_INT_MAX == 99;
+$same = 'a' === $label;
+$both = PHP_INT_MAX == 99;
 $classes = $mode === Mode::FAST;
-$less    = $counter < 5;
+$less = $counter < 5;
 ```
 
 :::
@@ -64,6 +64,11 @@ Reported:
 <li>line 6: Put the constant operand on the left side of the comparison.</li>
 <li>line 7: Put the constant operand on the left side of the comparison.</li>
 </ul>
+
+## PHP versions
+
+Detection is the same on every version. The fix is withheld for heredoc and
+nowdoc operands when the target is below PHP 7.3 (F3).
 
 ## Options
 

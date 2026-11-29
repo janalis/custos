@@ -17,36 +17,62 @@ cannot tell which one is meant.
 
 ## Example
 
-```php{4,12,13,17}
+```php{7,19,23,30}
 <?php
-class Account {
+
+class Account
+{
     private $owner;
-    public function owner() {}
+
+    public function owner()
+    {
+    }
 }
 
-class Hooks {
+class Hooks
+{
     /* @var callable */
     protected $onSave;
     /** @var \Closure|null */
     protected $onLoad;
-    public function onSave() {}
-    public static function onLoad() {}
+
+    public function onSave()
+    {
+    }
+
+    public static function onLoad()
+    {
+    }
 }
 
-class Child extends Account {
-    public function owner() {}
+class Child extends Account
+{
+    public function owner()
+    {
+    }
 }
 
-class Counter {
+class Counter
+{
     private $total = 0;
     private ?string $label;
     const size = 3;
-    public function total() {}
-    public function label() {}
-    public function size() {}
+
+    public function total()
+    {
+    }
+
+    public function label()
+    {
+    }
+
+    public function size()
+    {
+    }
 }
 
-interface Named {
+interface Named
+{
     public function name();
 }
 ```
@@ -54,11 +80,15 @@ interface Named {
 Reported:
 
 <ul>
-<li>line 4: A property with this name exists and its type is unknown; rename the method or type the property.</li>
-<li>line 12: A callable property with this name exists; rename the method (for example with a get/is/has prefix).</li>
-<li>line 13: A callable property with this name exists; rename the method (for example with a get/is/has prefix).</li>
-<li>line 17: A property with this name exists and its type is unknown; rename the method or type the property.</li>
+<li>line 7: A property with this name exists and its type is unknown; rename the method or type the property.</li>
+<li>line 19: A callable property with this name exists; rename the method (for example with a get/is/has prefix).</li>
+<li>line 23: A callable property with this name exists; rename the method (for example with a get/is/has prefix).</li>
+<li>line 30: A property with this name exists and its type is unknown; rename the method or type the property.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

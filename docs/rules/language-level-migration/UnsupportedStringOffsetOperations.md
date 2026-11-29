@@ -17,12 +17,13 @@ such writes are bugs.
 
 ## Example
 
-```php{8,9,10,11,12,13,15}
+```php{9,10,11,12,13,14,16}
 <?php
 /** @param string[] $words */
-function mangle(string $text, array $words, $other) {
+function mangle(string $text, array $words, $other)
+{
     $first = $text[0][0];
-    $copy  = [$text[1][0]];
+    $copy = [$text[1][0]];
     $text[2] = 'z';
 
     $text[3][1] = 'y';
@@ -46,14 +47,18 @@ $str[0][0] = 'x';
 Reported:
 
 <ul>
-<li>line 8: String offsets cannot be written as nested arrays (fatal error).</li>
 <li>line 9: String offsets cannot be written as nested arrays (fatal error).</li>
 <li>line 10: String offsets cannot be written as nested arrays (fatal error).</li>
-<li>line 11: Appending with [] is not supported on strings (fatal error).</li>
-<li>line 12: String offsets cannot be written as nested arrays (fatal error).</li>
+<li>line 11: String offsets cannot be written as nested arrays (fatal error).</li>
+<li>line 12: Appending with [] is not supported on strings (fatal error).</li>
 <li>line 13: String offsets cannot be written as nested arrays (fatal error).</li>
-<li>line 15: Appending with [] is not supported on strings (fatal error).</li>
+<li>line 14: String offsets cannot be written as nested arrays (fatal error).</li>
+<li>line 16: Appending with [] is not supported on strings (fatal error).</li>
 </ul>
+
+## PHP versions
+
+Reported only at language level ≥ 7.1. The upstream fixture runs at 7.1.
 
 ## Configure
 

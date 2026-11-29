@@ -16,13 +16,15 @@ Detect json_decode on literal JSON containing an integer outside the portable si
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
+
 $data = json_decode('{"id":9223372036854775808}', true);
 ```
 
 ```php [After fix]
 <?php
+
 $data = json_decode('{"id":9223372036854775808}', true, 512, \JSON_BIGINT_AS_STRING);
 ```
 
@@ -31,7 +33,7 @@ $data = json_decode('{"id":9223372036854775808}', true, 512, \JSON_BIGINT_AS_STR
 Reported:
 
 <ul>
-<li>line 2: Preserve large JSON integers as strings.</li>
+<li>line 3: Preserve large JSON integers as strings.</li>
 </ul>
 
 ## Detection

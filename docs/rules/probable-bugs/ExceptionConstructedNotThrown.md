@@ -14,15 +14,16 @@ Constructing an exception and discarding it does not interrupt execution. Throw 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 new RuntimeException("Invalid");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Throw the discarded exception.</li>
+<li>line 3: Throw the discarded exception.</li>
 </ul>
 
 ## Detection

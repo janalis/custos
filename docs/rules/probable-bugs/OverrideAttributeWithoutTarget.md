@@ -16,15 +16,21 @@ Apply Override to an inherited member.
 
 Finding:
 
-```php{2}
+```php{5}
 <?php
-class Worker { #[\Override] public function start() {} }
+
+class Worker
+{
+    #[\Override] public function start()
+    {
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Apply Override to an inherited member.</li>
+<li>line 5: Apply Override to an inherited member.</li>
 </ul>
 
 ## Detection

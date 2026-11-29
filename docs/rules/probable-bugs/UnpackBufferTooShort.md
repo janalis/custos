@@ -14,15 +14,16 @@ Provide enough bytes for the unpack format.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 $n = unpack('Nnumber', "\x01\x02");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Provide enough bytes for the unpack format.</li>
+<li>line 3: Provide enough bytes for the unpack format.</li>
 </ul>
 
 ## Detection

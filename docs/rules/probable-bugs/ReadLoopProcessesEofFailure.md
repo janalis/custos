@@ -14,17 +14,26 @@ An EOF-tested loop can pass a failed read to a strict string consumer. Loop on t
 
 ## Example
 
-```php{2,3}
+```php{5,9}
 <?php
-declare(strict_types=1);$h=tmpfile();while(!feof($h)){strlen(fgets($h));}
-$g=tmpfile();while(!feof($g)){$line=fgets($g);echo trim($line);}
+
+declare(strict_types=1);
+$h = tmpfile();
+while (!feof($h)) {
+    strlen(fgets($h));
+}
+$g = tmpfile();
+while (!feof($g)) {
+    $line = fgets($g);
+    echo trim($line);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Loop on successful reads before consuming line data.</li>
-<li>line 3: Loop on successful reads before consuming line data.</li>
+<li>line 5: Loop on successful reads before consuming line data.</li>
+<li>line 9: Loop on successful reads before consuming line data.</li>
 </ul>
 
 ## Detection

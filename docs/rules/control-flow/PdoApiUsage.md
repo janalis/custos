@@ -18,15 +18,19 @@ are bound. A single `PDO::query()` call does the same job.
 
 ::: code-group
 
-```php{15,18} [Before]
+```php{19,22} [Before]
 <?php
+
 class Repo
 {
     /** @var \PDO */
     private $db;
     private $stmt;
 
-    public function __construct(\PDO $db) { $this->db = $db; }
+    public function __construct(\PDO $db)
+    {
+        $this->db = $db;
+    }
 
     public function warmup(\PDO $conn)
     {
@@ -51,6 +55,7 @@ class Repo
         }
 
         $conn->query('SELECT 3');
+
         return null;
     }
 }
@@ -58,13 +63,17 @@ class Repo
 
 ```php [After fix]
 <?php
+
 class Repo
 {
     /** @var \PDO */
     private $db;
     private $stmt;
 
-    public function __construct(\PDO $db) { $this->db = $db; }
+    public function __construct(\PDO $db)
+    {
+        $this->db = $db;
+    }
 
     public function warmup(\PDO $conn)
     {
@@ -87,6 +96,7 @@ class Repo
         }
 
         $conn->query('SELECT 3');
+
         return null;
     }
 }
@@ -97,9 +107,13 @@ class Repo
 Reported:
 
 <ul>
-<li>line 15: No parameters are bound; call query() instead of prepare() + execute().</li>
-<li>line 18: No parameters are bound; call query() instead of prepare() + execute().</li>
+<li>line 19: No parameters are bound; call query() instead of prepare() + execute().</li>
+<li>line 22: No parameters are bound; call query() instead of prepare() + execute().</li>
 </ul>
+
+## PHP versions
+
+No gating. The upstream fixture runs at the IDE test default level (below 7.1).
 
 ## Configure
 

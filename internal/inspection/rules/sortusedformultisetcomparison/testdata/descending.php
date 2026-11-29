@@ -1,0 +1,1 @@
+<?php function sameValues(array $left,array $right) { <warning descr="Compare integer frequencies: sorting both arrays can become expected O(n+m) time with O(n) auxiliary space; preserve duplicate multiplicities.">rsort($left)</warning>; rsort($right); return $left===$right; }

@@ -16,15 +16,18 @@ On PHP 8.2 and earlier, cached file metadata can survive changes made by a comma
 
 With a PHP 8.2 or earlier target:
 
-```php{2}
+```php{5}
 <?php
-$before=filesize("/tmp/cache.bin");exec("touch /tmp/cache.bin");$after=filesize("/tmp/cache.bin");
+
+$before = filesize("/tmp/cache.bin");
+exec("touch /tmp/cache.bin");
+$after = filesize("/tmp/cache.bin");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Clear cached file metadata after external file changes.</li>
+<li>line 5: Clear cached file metadata after external file changes.</li>
 </ul>
 
 ## Detection

@@ -22,30 +22,36 @@ Configuration (a): T only, decode as array.
 
 ::: code-group
 
-```php{5,6} [Before]
+```php{7,8} [Before]
 <?php
+
 namespace Feed;
 
-function load(string $body, string $alt) {
+function load(string $body, string $alt)
+{
     $a = json_decode($body);
     $b = \json_decode(trim($alt));
     $c = json_decode($body, false);
     $d = json_decode($body, associative: true);
     $e = json_decode();
+
     return [$a, $b, $c, $d, $e];
 }
 ```
 
 ```php [After fix]
 <?php
+
 namespace Feed;
 
-function load(string $body, string $alt) {
+function load(string $body, string $alt)
+{
     $a = json_decode($body, true);
     $b = \json_decode(trim($alt), true);
     $c = json_decode($body, false);
     $d = json_decode($body, associative: true);
     $e = json_decode();
+
     return [$a, $b, $c, $d, $e];
 }
 ```
@@ -55,9 +61,18 @@ function load(string $body, string $alt) {
 Reported:
 
 <ul>
-<li>line 5: Pass the second argument to state whether JSON decodes to arrays or objects.</li>
-<li>line 6: Pass the second argument to state whether JSON decodes to arrays or objects.</li>
+<li>line 7: Pass the second argument to state whether JSON decodes to arrays or objects.</li>
+<li>line 8: Pass the second argument to state whether JSON decodes to arrays or objects.</li>
 </ul>
+
+## PHP versions
+
+- Kind T: no gating.
+- Kind E: project level ≥ 7.3 (`JSON_THROW_ON_ERROR` introduced in 7.3). Test
+  cases without an explicit level run below 7.3, so kind E never appears
+  there.
+- Named arguments (PHP 8.0 syntax) are parsed at any level and honored in
+  argument lookup.
 
 ## Options
 

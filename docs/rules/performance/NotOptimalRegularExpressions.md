@@ -21,9 +21,11 @@ faster. Only a few findings carry a fix (the plain-function replacements).
 
 Default level (e.g. 7.0):
 
-```php{6,7,8,11,12,13,14,17,18,19,23,24,25,30,31,32,33,35}
+```php{8,9,10,13,14,15,16,19,20,21,25,26,27,32,33,34,35,37}
 <?php
-function modifiersDemo($line, $m) {
+
+function modifiersDemo($line, $m)
+{
     preg_match('%k\d+%', $line, $m);
     preg_match('[k\d+]x', $line, $m);
     preg_match('', $line, $m);
@@ -64,23 +66,31 @@ function modifiersDemo($line, $m) {
 Reported:
 
 <ul>
-<li>line 6: Pattern has no valid delimiters.</li>
-<li>line 7: Pattern has no valid delimiters.</li>
 <li>line 8: Pattern has no valid delimiters.</li>
-<li>line 11: The /e flag was removed from PCRE; use a callback replacement.</li>
-<li>line 12: The /e flag was removed from PCRE; use a callback replacement.</li>
-<li>line 13: &#39;Q&#39; is not a valid PCRE modifier.</li>
-<li>line 14: &#39;n&#39; is not a valid PCRE modifier.</li>
-<li>line 17: The /D flag is pointless: the pattern has no &#39;$&#39;.</li>
-<li>line 18: The /D flag is pointless: the pattern has no &#39;$&#39;.</li>
-<li>line 19: The /D flag has no effect together with /m.</li>
-<li>line 23: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
-<li>line 24: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
+<li>line 9: Pattern has no valid delimiters.</li>
+<li>line 10: Pattern has no valid delimiters.</li>
+<li>line 13: The /e flag was removed from PCRE; use a callback replacement.</li>
+<li>line 14: The /e flag was removed from PCRE; use a callback replacement.</li>
+<li>line 15: &#39;Q&#39; is not a valid PCRE modifier.</li>
+<li>line 16: &#39;n&#39; is not a valid PCRE modifier.</li>
+<li>line 19: The /D flag is pointless: the pattern has no &#39;$&#39;.</li>
+<li>line 20: The /D flag is pointless: the pattern has no &#39;$&#39;.</li>
+<li>line 21: The /D flag has no effect together with /m.</li>
 <li>line 25: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
-<li>line 30: The /i flag is pointless: the pattern has no letters.</li>
-<li>line 31: The /i flag is pointless: the pattern has no letters.</li>
-<li>line 35: Pattern has no valid delimiters.</li>
+<li>line 26: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
+<li>line 27: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
+<li>line 32: The /i flag is pointless: the pattern has no letters.</li>
+<li>line 33: The /i flag is pointless: the pattern has no letters.</li>
+<li>line 37: Pattern has no valid delimiters.</li>
 </ul>
+
+## PHP versions
+
+- D8 allowed modifiers: `eimsuxADJSUX` below 8.2; `+n` from 8.2; `+n r` from
+  8.4. Upstream fixtures without an explicit level run at the IDE test
+  default (between 5.6 and 7.0), i.e. the base set; the `n`/`e`/unknown
+  modifier fixture runs at 8.2 and the `r` fixture at 8.4.
+- Everything else is level-independent (D7 and D12 included).
 
 ## Configure
 

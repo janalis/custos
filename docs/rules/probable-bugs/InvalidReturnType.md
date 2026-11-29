@@ -17,22 +17,23 @@ left to DocumentedReturnType.
 
 ## Example
 
-```php{6,8}
+```php{7,9}
 <?php
+
 declare(strict_types=1);
 
 function total(): int
 {
     return '1200';
 }
-$label = fn(): string => 42;
+$label = fn (): string => 42;
 ```
 
 Reported:
 
 <ul>
-<li>line 6: Return int from total(), not string.</li>
-<li>line 8: Return string from the arrow function, not int.</li>
+<li>line 7: Return int from total(), not string.</li>
+<li>line 9: Return string from the arrow function, not int.</li>
 </ul>
 
 ## Detection

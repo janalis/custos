@@ -14,15 +14,22 @@ Drain all pending PostgreSQL results before another asynchronous query.
 
 ## Example
 
-```php{2}
+```php{7}
 <?php
-function f($c) { if(pg_send_query($c,'SELECT 7; SELECT 8')){ pg_get_result($c); pg_send_query($c,'SELECT 9'); } }
+
+function f($c)
+{
+    if (pg_send_query($c, 'SELECT 7; SELECT 8')) {
+        pg_get_result($c);
+        pg_send_query($c, 'SELECT 9');
+    }
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Drain all pending PostgreSQL results before another asynchronous query.</li>
+<li>line 7: Drain all pending PostgreSQL results before another asynchronous query.</li>
 </ul>
 
 ## Detection

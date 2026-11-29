@@ -21,8 +21,9 @@ Two patterns where destructuring would be clearer:
 
 ## Example
 
-```php{3,17,18}
+```php{4,18,19}
 <?php
+
 foreach ($points as $idx => $point) {
     [$px, $py] = $point;
     echo $idx, $px, $py;
@@ -52,10 +53,17 @@ foreach ($pairs as $idx => $pair) {
 Reported:
 
 <ul>
-<li>line 3: Destructure directly in the foreach header.</li>
-<li>line 17: Use one destructuring assignment from &#39;$pair&#39; instead.</li>
+<li>line 4: Destructure directly in the foreach header.</li>
 <li>line 18: Use one destructuring assignment from &#39;$pair&#39; instead.</li>
+<li>line 19: Use one destructuring assignment from &#39;$pair&#39; instead.</li>
 </ul>
+
+## PHP versions
+
+- Part A requires PHP ≥ 5.5 (upstream test runs at the IDE default level,
+  which is above 5.5).
+- Part B: no gating (short `[…] =` syntax would need 7.1, but `list()` works
+  everywhere).
 
 ## Configure
 

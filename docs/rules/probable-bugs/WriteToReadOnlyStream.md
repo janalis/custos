@@ -16,15 +16,20 @@ Open the stream with write access.
 
 Finding:
 
-```php{2}
+```php{7}
 <?php
-$fp = fopen($path, "r"); if ($fp === false) { return; } fwrite($fp, "change");
+
+$fp = fopen($path, "r");
+if ($fp === false) {
+    return;
+}
+fwrite($fp, "change");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Open the stream with write access.</li>
+<li>line 7: Open the stream with write access.</li>
 </ul>
 
 ## Detection

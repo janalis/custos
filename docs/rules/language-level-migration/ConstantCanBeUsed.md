@@ -19,16 +19,17 @@ clearer constant-based equivalents (`PHP_VERSION_ID`, `PHP_OS_FAMILY`).
 
 ::: code-group
 
-```php{4,5,7,12,13,14,15,26} [Before]
+```php{5,6,8,13,14,15,16,29} [Before]
 <?php
+
 use function pi;
 
 $sapi = php_sapi_name();
-$ver  = \phpversion();
+$ver = \phpversion();
 $self = get_class();
 $area = 2 * pi() * $r;
 
-$ext  = phpversion('intl');
+$ext = phpversion('intl');
 $host = php_uname('n');
 
 $a = version_compare(PHP_VERSION, '8', 'lt');
@@ -43,8 +44,10 @@ $h = version_compare($other, '8.2', '>=');
 $i = version_compare(PHP_VERSION, '8.2', 'GE');
 $j = version_compare(PHP_VERSION, '8.2', '==');
 
-class Widget {
-    public function name() {
+class Widget
+{
+    public function name()
+    {
         return get_class();
     }
 }
@@ -52,14 +55,15 @@ class Widget {
 
 ```php [After fix]
 <?php
+
 use function pi;
 
 $sapi = PHP_SAPI;
-$ver  = PHP_VERSION;
+$ver = PHP_VERSION;
 $self = get_class();
 $area = 2 * M_PI * $r;
 
-$ext  = phpversion('intl');
+$ext = phpversion('intl');
 $host = php_uname('n');
 
 $a = PHP_VERSION_ID < 80000;
@@ -74,8 +78,10 @@ $h = version_compare($other, '8.2', '>=');
 $i = version_compare(PHP_VERSION, '8.2', 'GE');
 $j = version_compare(PHP_VERSION, '8.2', '==');
 
-class Widget {
-    public function name() {
+class Widget
+{
+    public function name()
+    {
         return __CLASS__;
     }
 }
@@ -86,15 +92,21 @@ class Widget {
 Reported:
 
 <ul>
-<li>line 4: Use the PHP_SAPI constant instead of this call.</li>
-<li>line 5: Use the PHP_VERSION constant instead of this call.</li>
-<li>line 7: Use the M_PI constant instead of this call.</li>
-<li>line 12: Replace with &#39;PHP_VERSION_ID &lt; 80000&#39;.</li>
-<li>line 13: Replace with &#39;PHP_VERSION_ID &gt;= 70433&#39;.</li>
-<li>line 14: Compare PHP_VERSION_ID instead: &#39;PHP_VERSION_ID === 80200&#39; ignores build suffixes.</li>
-<li>line 15: Compare PHP_VERSION_ID instead: &#39;PHP_VERSION_ID !== 50604&#39; ignores build suffixes.</li>
-<li>line 26: Use the __CLASS__ constant instead of this call.</li>
+<li>line 5: Use the PHP_SAPI constant instead of this call.</li>
+<li>line 6: Use the PHP_VERSION constant instead of this call.</li>
+<li>line 8: Use the M_PI constant instead of this call.</li>
+<li>line 13: Replace with &#39;PHP_VERSION_ID &lt; 80000&#39;.</li>
+<li>line 14: Replace with &#39;PHP_VERSION_ID &gt;= 70433&#39;.</li>
+<li>line 15: Compare PHP_VERSION_ID instead: &#39;PHP_VERSION_ID === 80200&#39; ignores build suffixes.</li>
+<li>line 16: Compare PHP_VERSION_ID instead: &#39;PHP_VERSION_ID !== 50604&#39; ignores build suffixes.</li>
+<li>line 29: Use the __CLASS__ constant instead of this call.</li>
 </ul>
+
+## PHP versions
+
+- D1/D2: no gating (fixture runs at the test default level, below 7.1).
+- D5–D8: only when the configured PHP level is ≥ 7.2 (`PHP_OS_FAMILY`
+  availability); fixture runs at 7.3.
 
 ## Configure
 

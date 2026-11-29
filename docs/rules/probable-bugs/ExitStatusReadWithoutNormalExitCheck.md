@@ -14,15 +14,17 @@ Check normal termination before decoding the exit code.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-pcntl_waitpid($pid,$status); pcntl_wexitstatus($status);
+
+pcntl_waitpid($pid, $status);
+pcntl_wexitstatus($status);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check normal termination before decoding the exit code.</li>
+<li>line 4: Check normal termination before decoding the exit code.</li>
 </ul>
 
 ## Detection

@@ -20,9 +20,11 @@ piece was case-folded first.
 
 ::: code-group
 
-```php{4,5,6,7,8,9} [Before]
+```php{6,7,8,9,10,11} [Before]
 <?php
-function routes($uri, string $base, $enc) {
+
+function routes($uri, string $base, $enc)
+{
     $r = [];
     $r[] = substr($uri, 0, strlen($base)) == $base;
     $r[] = '/api' !== substr($uri, 0, 4);
@@ -41,13 +43,16 @@ function routes($uri, string $base, $enc) {
     $r[] = (substr($uri, 0, strlen($base))) == $base;
     $r[] = substr($uri, 0, strlen($base)) < $base;
     $r[] = substr($uri, 0) == $base;
+
     return $r;
 }
 ```
 
 ```php [After fix]
 <?php
-function routes($uri, string $base, $enc) {
+
+function routes($uri, string $base, $enc)
+{
     $r = [];
     $r[] = substr($uri, 0, strlen($base)) == $base;
     $r[] = strpos($uri, '/api') !== 0;
@@ -66,6 +71,7 @@ function routes($uri, string $base, $enc) {
     $r[] = (substr($uri, 0, strlen($base))) == $base;
     $r[] = substr($uri, 0, strlen($base)) < $base;
     $r[] = substr($uri, 0) == $base;
+
     return $r;
 }
 ```
@@ -75,13 +81,18 @@ function routes($uri, string $base, $enc) {
 Reported:
 
 <ul>
-<li>line 4: Use &#39;strpos($uri, $base) === 0&#39; instead.</li>
-<li>line 5: Use &#39;strpos($uri, &#39;/api&#39;) !== 0&#39; instead.</li>
-<li>line 6: Use &#39;\mb_strpos($uri, $base) === 0&#39; instead.</li>
-<li>line 7: Use &#39;mb_strpos($uri, $base, 0, $enc) !== 0&#39; instead.</li>
-<li>line 8: Use &#39;stripos($uri, &#39;get:&#39;) === 0&#39; instead.</li>
-<li>line 9: Use &#39;mb_stripos($uri, &#39;POST&#39;) === 0&#39; instead.</li>
+<li>line 6: Use &#39;strpos($uri, $base) === 0&#39; instead.</li>
+<li>line 7: Use &#39;strpos($uri, &#39;/api&#39;) !== 0&#39; instead.</li>
+<li>line 8: Use &#39;\mb_strpos($uri, $base) === 0&#39; instead.</li>
+<li>line 9: Use &#39;mb_strpos($uri, $base, 0, $enc) !== 0&#39; instead.</li>
+<li>line 10: Use &#39;stripos($uri, &#39;get:&#39;) === 0&#39; instead.</li>
+<li>line 11: Use &#39;mb_stripos($uri, &#39;POST&#39;) === 0&#39; instead.</li>
 </ul>
+
+## PHP versions
+
+No gating of the report. The quick-fix is stricter below PHP 8.0 (empty
+needles) and below PHP 7.0 (hexadecimal numeric strings), see F2.
 
 ## Options
 

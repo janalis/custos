@@ -14,15 +14,17 @@ A generator exposes its return value only after it finishes. Complete iteration 
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$g=(function(){yield 1;return 2;})(); $g->getReturn();
+
+$g = (function () { yield 1;return 2; })();
+$g->getReturn();
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Finish the generator before reading its return value.</li>
+<li>line 4: Finish the generator before reading its return value.</li>
 </ul>
 
 ## Detection

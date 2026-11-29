@@ -14,15 +14,20 @@ Unrestricted authentication can forward credentials across redirected hosts. Kee
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$h=curl_init();curl_setopt($h,CURLOPT_FOLLOWLOCATION,true);curl_setopt($h,CURLOPT_UNRESTRICTED_AUTH,true);curl_setopt($h,CURLOPT_USERPWD,"user:secret");curl_exec($h);
+
+$h = curl_init();
+curl_setopt($h, CURLOPT_FOLLOWLOCATION, true);
+curl_setopt($h, CURLOPT_UNRESTRICTED_AUTH, true);
+curl_setopt($h, CURLOPT_USERPWD, "user:secret");
+curl_exec($h);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Restrict credential forwarding across redirects.</li>
+<li>line 5: Restrict credential forwarding across redirects.</li>
 </ul>
 
 ## Detection

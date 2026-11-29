@@ -20,12 +20,21 @@ guard that enforces a documented type at run time stays silent.
 
 ## Example
 
-```php{7,8,9,14}
+```php{16,17,18,23}
 <?php
-interface Priced {}
-final class Order implements Priced {}
-function make(): Order { return new Order(); }
-function checks(int $qty, Order $order, ?Order $maybe): void {
+
+interface Priced
+{
+}
+final class Order implements Priced
+{
+}
+function make(): Order
+{
+    return new Order();
+}
+function checks(int $qty, Order $order, ?Order $maybe): void
+{
     $flags = [
         is_int($qty),
         $order instanceof Priced,
@@ -43,10 +52,10 @@ function checks(int $qty, Order $order, ?Order $maybe): void {
 Reported:
 
 <ul>
-<li>line 7: This check is always true: the value is int.</li>
-<li>line 8: This check is always true: the value is Order.</li>
-<li>line 9: This check is always false: the value is Order.</li>
-<li>line 14: This check is always true: the value is Order.</li>
+<li>line 16: This check is always true: the value is int.</li>
+<li>line 17: This check is always true: the value is Order.</li>
+<li>line 18: This check is always false: the value is Order.</li>
+<li>line 23: This check is always true: the value is Order.</li>
 </ul>
 
 ## Detection

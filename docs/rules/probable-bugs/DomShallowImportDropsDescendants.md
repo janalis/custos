@@ -14,15 +14,19 @@ Import descendants when copying an element subtree. This inspection is disabled 
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-$s=new DOMDocument(); $s->loadXML('<list><entry/></list>'); $d=new DOMDocument(); $n=$d->importNode($s->documentElement);
+
+$s = new DOMDocument();
+$s->loadXML('<list><entry/></list>');
+$d = new DOMDocument();
+$n = $d->importNode($s->documentElement);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Import descendants when copying an element subtree.</li>
+<li>line 6: Import descendants when copying an element subtree.</li>
 </ul>
 
 ## Detection

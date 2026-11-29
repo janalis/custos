@@ -16,15 +16,17 @@ Use an index within the fixed array size.
 
 Finding:
 
-```php{2}
+```php{4}
 <?php
-$a = new SplFixedArray(3); $a[3] = "outside";
+
+$a = new SplFixedArray(3);
+$a[3] = "outside";
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an index within the fixed array size.</li>
+<li>line 4: Use an index within the fixed array size.</li>
 </ul>
 
 ## Detection

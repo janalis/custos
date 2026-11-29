@@ -14,15 +14,16 @@ Detect builtin array_filter with its callback omitted or explicitly null, when t
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 array_filter([0, 2]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve zero values with an explicit filter predicate.</li>
+<li>line 3: Preserve zero values with an explicit filter predicate.</li>
 </ul>
 
 ## Detection

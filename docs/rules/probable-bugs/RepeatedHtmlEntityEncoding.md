@@ -14,15 +14,16 @@ Detect htmlspecialchars or htmlentities directly nesting an equivalent encoding 
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 echo htmlspecialchars(htmlspecialchars($text));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Encode HTML entities at one intended output boundary.</li>
+<li>line 3: Encode HTML entities at one intended output boundary.</li>
 </ul>
 
 ## Detection

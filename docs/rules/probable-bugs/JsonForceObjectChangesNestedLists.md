@@ -14,15 +14,16 @@ JSON_FORCE_OBJECT changes nested lists into objects as well as the outer structu
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-json_encode(["tags"=>["a","b"]],JSON_FORCE_OBJECT);
+
+json_encode(["tags" => ["a", "b"]], JSON_FORCE_OBJECT);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve nested list representation during JSON encoding.</li>
+<li>line 3: Preserve nested list representation during JSON encoding.</li>
 </ul>
 
 ## Detection

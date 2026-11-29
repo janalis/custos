@@ -189,6 +189,10 @@
   "BytePaddingUsedForUnicodeWidth": {
     "summary": "Detect str_pad with literal non-ASCII valid UTF-8 input under an explicitly enabled character-width contract."
   },
+  "ByteReverseByPrepending": {
+    "summary": "Replace a pure byte-reversal loop that repeatedly copies an expanding string prefix.",
+    "fix": true
+  },
   "CallableMethodValidity": {
     "summary": "`is_callable()` on a method callback that names a non-public method, or a\nnon-static method without an object, describes a callback that cannot really\nbe invoked from the outside (or will break when invoked statically). Flag the\nargument so the method's visibility/static-ness gets fixed."
   },
@@ -700,6 +704,10 @@
     "phpMin": "5.5",
     "summary": "Identify discarded imagescale or imagecrop return followed by an image encoder receiving same unchanged source image in straight-line scope. Standalone discard and unknown consumers exclude."
   },
+  "GeneratedRegexWildcardOverlap": {
+    "phpMin": "5.3",
+    "summary": "Review generated adjacent greedy wildcards before they reach a regex engine."
+  },
   "GeneratorCallNeverConsumed": {
     "phpMin": "5.5",
     "summary": "Detect a standalone discarded call to a resolved project callable containing yield and at least one deferred side-effect operation."
@@ -739,6 +747,76 @@
   },
   "GmpDivisionPairUsedAsNumber": {
     "summary": "Select a quotient or remainder before using the GMP result."
+  },
+  "GrowingArrayMerge": {
+    "summary": "Append the element directly: O(n²) accumulator copying becomes expected O(n) time with O(1) auxiliary space.",
+    "fix": true
+  },
+  "GrowingCollectionAggregate": {
+    "phpMin": "5.3",
+    "summary": "Report repeated native aggregation of an integer collection that retains\nloop-carried append growth. The modeled region work follows the sum of the\ncollection sizes visited by the aggregate calls. No whole-function quadratic\nbound or equivalent incremental calculation is assumed.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingCollectionDeduplication": {
+    "phpMin": "5.3",
+    "summary": "Report repeated native string deduplication of a collection retaining\nloop-carried append growth. The modeled region counts visited collection\nentries and processed string bytes across calls. Implementation-dependent deduplication overhead and\nunrelated work remain unknown.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingCollectionFilter": {
+    "phpMin": "5.3",
+    "summary": "Report default native filtering repeated over a collection retaining loop-carried append growth. The regional work counts visited entries and output entries, without assuming every input is retained.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingCollectionJoin": {
+    "phpMin": "5.3",
+    "summary": "Report repeated joining of a native string collection that retains loop-carried\nappend growth. Model entry visits plus bytes read and rendered at the join\nsites, including separator bytes. Output sizes, iteration counts, and whole-function\ncosts remain separate facts.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingCollectionProjection": {
+    "phpMin": "5.3",
+    "summary": "Review materializing an entire growing array just to inspect a count or one element."
+  },
+  "GrowingCollectionSearch": {
+    "phpMin": "5.3",
+    "summary": "Report strict native searches repeated over a collection retaining loop-carried\nappend growth. The modeled work counts entries examined and relevant string\ncomparison bytes. Early matches can reduce work; no universal whole-function\nquadratic bound or constant-time replacement is assumed.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingCollectionSetOperation": {
+    "phpMin": "5.3",
+    "summary": "Report native set operations repeated over a collection retaining append growth. Regional work counts visited entries and relevant string conversions and comparisons; implementation-specific set-operation overhead remains unknown. A native fast path can bypass traversal, particularly when the second array is empty; work terms describe potential traversal rather than a mandatory full scan.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingCollectionSort": {
+    "phpMin": "5.3",
+    "summary": "Report native sorting repeated over a collection that retains loop-carried\nappend growth. Under a unit-cost comparison model the accumulated work follows\nthe sum of `m_i log(max(2, m_i))`, where `m_i` is the retained collection size at each\nsort. This is not a universal whole-function quadratic bound.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingStateSerialization": {
+    "phpMin": "5.3",
+    "summary": "Report repeated serialization or hashing when loop-carried state has a proven\nretained growth path. Work follows the sum of state sizes at the processing\nsites. If each iteration adds a bounded amount and processes the retained\naccumulation, that sum can be quadratic in the iteration count. Unknown payload\nsizes, dispatch, and iteration counts remain unknown."
+  },
+  "GrowingStringReplacement": {
+    "phpMin": "5.3",
+    "summary": "Report native replacement repeated over a string retaining nonempty loop-carried growth. Regional work counts examined source bytes and produced output bytes; match distribution affects work.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingStringRescan": {
+    "phpMin": "5.3",
+    "summary": "Review repeated searches of a string that retains nonempty appended bytes across loop iterations."
+  },
+  "GrowingStringSplit": {
+    "phpMin": "5.3",
+    "summary": "Report native splitting repeated over a string retaining nonempty loop-carried growth. The regional work counts processed bytes and materialized entries; limits and chunk sizes affect the cost. No universal whole-function quadratic bound is claimed.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "GrowingStringTransform": {
+    "phpMin": "5.3",
+    "summary": "Report repeated whole-string transformations of native strings retaining\nloop-carried nonempty append growth. The modeled region counts processed and\nproduced bytes across calls. It does not assert a universal whole-function\nquadratic bound or equivalent incremental transformation.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "HandWrittenQuadraticSort": {
+    "summary": "Replace an adjacent-swap quadratic sort with a builtin sort when the input is an integer list.",
+    "fix": true
   },
   "HardcodedCredentialAtKnownSink": {
     "summary": "Literal credentials embedded in connection setup are difficult to rotate and protect. Load them from the application's external configuration. This inspection is disabled by default because the intended policy or use can vary.",
@@ -980,6 +1058,48 @@
   "LoopClosureCapturesReference": {
     "summary": "Deferred closures that capture a loop counter by reference observe its later value. Capture by value when each callback needs its own iteration value. This inspection is disabled by default because the intended policy or use can vary."
   },
+  "LoopInvariantAggregate": {
+    "summary": "Cache repeated array_sum, min or max evaluations when their integer array content remains invariant during the loop.",
+    "fix": true
+  },
+  "LoopInvariantArrayKeys": {
+    "summary": "Cache repeated array_keys evaluations when their array keys and iteration order remain invariant during the loop.",
+    "fix": true
+  },
+  "LoopInvariantCollectionFilter": {
+    "phpMin": "5.3",
+    "summary": "Report direct default native filtering repeated over an unchanged collection of native integers or strings. Reusing the result may avoid repeated entry processing and output construction.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "LoopInvariantCollectionJoin": {
+    "phpMin": "5.3",
+    "summary": "Report direct native joining repeated over an unchanged collection of native strings. Reusing the joined result may avoid repeated entry and string-byte processing.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "LoopInvariantStringDigest": {
+    "phpMin": "5.3",
+    "summary": "Report repeated direct native digest computation on unchanged native string input inside a loop. Reusing the digest may avoid repeated input processing.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "LoopInvariantStringReplacement": {
+    "phpMin": "5.3",
+    "summary": "Report direct native replacement repeated over unchanged native string input. Reusing the result may avoid repeated subject processing and output construction.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "LoopInvariantStringSearch": {
+    "phpMin": "5.3",
+    "summary": "Report direct native string searches repeated with unchanged native string inputs in a loop. Reusing a result may avoid repeated scanning; early matches can reduce work.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "LoopInvariantStringSplit": {
+    "phpMin": "5.3",
+    "summary": "Report repeated native splitting of unchanged native string input inside a\nloop. Reusing a result may avoid repeated input processing and array creation.\nThis diagnostic does not assume the call executes when the loop has no\niterations, and provides no eager-hoisting quick-fix.",
+    "options": "None. Disabled by default and included in complexity analysis."
+  },
+  "LoopInvariantStringTransform": {
+    "summary": "Cache repeated strrev, str_rot13 or bin2hex evaluations when their native string value remains invariant during the loop.",
+    "fix": true
+  },
   "LoopWhichDoesNotLoop": {
     "summary": "A loop whose body always leaves on the first pass (its last statement is\n`break`, `return` or `throw` and nothing continues it), or whose body is\nempty, never actually iterates. It is either a bug or a disguised `if` /\n\"take first element\" idiom."
   },
@@ -1069,6 +1189,14 @@
   },
   "NestedAssignmentsUsage": {
     "summary": "Chained assignments such as `$x = $y = 5` pack several writes into one\nexpression; they are easy to misread and a typo (`=` instead of `+`/`==`)\nsilently becomes another assignment. Separate statements are clearer.",
+    "fix": true
+  },
+  "NestedEqualPairCount": {
+    "summary": "Count right-side frequencies instead of comparing the full Cartesian product: O(n*m) strict equal-pair counting becomes expected O(n+m) time with O(m) auxiliary space.",
+    "fix": true
+  },
+  "NestedLoopJoin": {
+    "summary": "Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.",
     "fix": true
   },
   "NestedNotOperators": {
@@ -1394,6 +1522,96 @@
     "options": "| Option | Type | Default | Effect |\n|---|---|---|---|\n| `REPORT_DEFAULTS_FLAWS` | bool | `true` | Enables Check 1 (N, S) and pattern O of Check 2. |\n| `REPORT_INIT_FLAWS` | bool | `true` | Enables Check 2 (W, and O when the other option is on). |",
     "fix": true
   },
+  "QuadraticDuplicateSearch": {
+    "summary": "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.",
+    "fix": true
+  },
+  "QuadraticEqualPairCount": {
+    "summary": "Count prior occurrences instead of comparing every pair: O(n²) strict equal-pair counting becomes expected O(n) time with O(n) auxiliary space.",
+    "fix": true
+  },
+  "QuadraticHistogramRectangle": {
+    "phpMin": "8.0",
+    "summary": "Replace repeated histogram interval scans with a monotonic stack.",
+    "fix": true
+  },
+  "QuadraticIncreasingSubsequence": {
+    "phpMin": "8.0",
+    "summary": "Replace a canonical quadratic dynamic program for strictly increasing subsequence length with binary searches over minimal tails.",
+    "fix": true
+  },
+  "QuadraticInversionCount": {
+    "summary": "Count earlier larger values with compressed ranks instead of comparing every pair of positions. A Fenwick frequency tree can replace O(n²) pair comparisons with O(n log n) time and O(n) auxiliary space.",
+    "fix": true
+  },
+  "QuadraticLongestDistinctSubstring": {
+    "phpMin": "8.0",
+    "summary": "Replace repeated distinct-byte substring scans with a sliding window of last positions.",
+    "fix": true
+  },
+  "QuadraticLongestTargetSumSubarray": {
+    "phpMin": "8.0",
+    "summary": "Find the longest target-sum interval using earliest prefix positions.",
+    "fix": true
+  },
+  "QuadraticLongestZeroSumSubarray": {
+    "phpMin": "8.0",
+    "summary": "Find the longest zero-sum interval by retaining the earliest position of each prefix sum.",
+    "fix": true
+  },
+  "QuadraticMaximumSubarray": {
+    "phpMin": "8.0",
+    "summary": "Replace a canonical quadratic maximum-subarray scan with a linear running sum.",
+    "fix": true
+  },
+  "QuadraticModeSelection": {
+    "summary": "Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.",
+    "fix": true
+  },
+  "QuadraticNextGreaterElement": {
+    "phpMin": "8.0",
+    "summary": "Replace repeated searches for the first later greater value with a monotonic stack.",
+    "fix": true
+  },
+  "QuadraticStockProfit": {
+    "phpMin": "8.0",
+    "summary": "Replace repeated buy-and-later-sell comparisons with the smallest price seen so far.",
+    "fix": true
+  },
+  "QuadraticSubarrayMaximumSum": {
+    "phpMin": "8.0",
+    "summary": "Sum subarray maxima using ownership spans instead of visiting every interval.",
+    "fix": true
+  },
+  "QuadraticSubarrayMinimumSum": {
+    "phpMin": "8.0",
+    "summary": "Sum subarray minima using each position's ownership span instead of visiting every interval.",
+    "fix": true
+  },
+  "QuadraticSubarrayRangeSum": {
+    "phpMin": "8.0",
+    "summary": "Sum subarray ranges using maximum and minimum ownership spans instead of visiting every interval.",
+    "fix": true
+  },
+  "QuadraticSubarraySumCount": {
+    "phpMin": "8.0",
+    "summary": "Replace a canonical quadratic count of subarrays having a target sum with prefix-sum frequencies.",
+    "fix": true
+  },
+  "QuadraticSubarrayXorCount": {
+    "phpMin": "8.0",
+    "summary": "Count target-XOR subarrays using prefix frequencies instead of visiting every interval.",
+    "fix": true
+  },
+  "QuadraticTrappedRainWater": {
+    "phpMin": "8.0",
+    "summary": "Replace repeated left and right maximum scans with two moving boundaries.",
+    "fix": true
+  },
+  "QuadraticTwoSumSearch": {
+    "summary": "Look up integer complements instead of testing every pair of positions. A hash set can replace O(n²) pair searching with expected O(n) time and O(n) auxiliary space.",
+    "fix": true
+  },
   "RandomApiMigration": {
     "summary": "The libc-based `rand()` family is weaker and slower than the Mersenne Twister\nfamily (`mt_*`), and since PHP 7.0 `random_int()` provides a CSPRNG integer.\nSuggest renaming legacy random calls to their modern counterpart.",
     "options": "| Option | Type | Default | Effect |\n|---|---|---|---|\n| `SUGGEST_USING_RANDOM_INT` | bool | `true` | When on and the level is 7.0+, `rand`/`mt_rand` with two arguments are pointed at `random_int`; when off, the classic table is used at every level. |",
@@ -1468,6 +1686,10 @@
   "RegexReplacementReferencesMissingGroup": {
     "summary": "Identify preg_replace with constant pattern and constant replacement referencing a numeric group absent from a fully parsed pattern. Support dollar and backslash forms and escaping; exclude branch-reset or conditional syntax if exact group numbering cannot be proved."
   },
+  "RegexRestartBacktracking": {
+    "phpMin": "5.3",
+    "summary": "Review an unanchored greedy repetition followed by an overlapping character and a rejecting suffix."
+  },
   "RegexUtf8SubjectKnownInvalid": {
     "summary": "Identify preg_match, preg_match_all, preg_replace or preg_split with known u modifier and a constant subject whose bytes fail strict UTF-8 validation; exclude byte-oriented patterns."
   },
@@ -1477,12 +1699,263 @@
   "RenameFailureUnchecked": {
     "summary": "Renaming a file can fail. Check the result before returning success from the publication operation. This inspection is disabled by default because the intended policy or use can vary."
   },
+  "RepeatedArrayKeyMembership": {
+    "summary": "Look up eligible native keys directly while retaining strict scans for numeric strings that PHP normalizes.",
+    "fix": true
+  },
+  "RepeatedArrayRotation": {
+    "phpMin": "8.0",
+    "summary": "Replace repeated shift-and-append array rotations with two slices and one fresh merge.",
+    "fix": true
+  },
+  "RepeatedArraySearch": {
+    "summary": "Index the first matching key instead of repeatedly scanning the haystack: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedArrayShiftDrain": {
+    "summary": "Replace repeated front removal when a function only drains an array into a fresh result list.",
+    "fix": true
+  },
+  "RepeatedArrayUnshift": {
+    "summary": "Replace repeated prepending when a function only collects an array’s values in reverse order.",
+    "fix": true
+  },
+  "RepeatedByteCount": {
+    "summary": "Count byte frequencies once when a pure function repeatedly counts single-byte needles in the same string.",
+    "fix": true
+  },
+  "RepeatedByteSearch": {
+    "summary": "Index first byte positions when a pure function repeatedly searches one string for single-byte needles.",
+    "fix": true
+  },
   "RepeatedCookieHeaderReplacement": {
     "summary": "Detect a second header call with a Set-Cookie literal and default/true replace flag on a path with an earlier Set-Cookie header.",
     "fix": true
   },
+  "RepeatedCountingScan": {
+    "summary": "Count rows once instead of scanning them for every requested key: O(n*m) repeated counting becomes expected O(n+m) with O(m) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedCursorHelperScan": {
+    "phpMin": "5.3",
+    "summary": "Bound repeated cursor helper scans."
+  },
+  "RepeatedDeduplicationScan": {
+    "summary": "Track seen values instead of scanning the growing result: O(n²) strict deduplication becomes expected O(n) with O(n) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedFirstMatchScan": {
+    "summary": "Index the first matching row once instead of scanning all rows for every requested key.",
+    "fix": true
+  },
+  "RepeatedGroupedDistinctCount": {
+    "summary": "Index distinct values by group instead of repeatedly scanning rows and match lists: grouped distinct counting can become expected O(n+m) time with O(m) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedGroupedExtremum": {
+    "summary": "Find extrema by group once instead of rescanning rows for every requested key: O(n*m) grouped minimum or maximum selection becomes expected O(n+m) with O(m) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedGroupedSum": {
+    "summary": "Sum rows into groups once instead of rescanning them for every requested key: O(n*m) repeated grouped summation becomes expected O(n+m) with O(m) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedGroupingScan": {
+    "summary": "Group rows once instead of scanning them for every requested key: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space and k appended rows.",
+    "fix": true
+  },
   "RepeatedHtmlEntityEncoding": {
     "summary": "Detect htmlspecialchars or htmlentities directly nesting an equivalent encoding call with matching flags/encoding and default or true double_encode."
+  },
+  "RepeatedIntervalContainmentCount": {
+    "summary": "Sort interval endpoints once instead of scanning every interval for each inclusive containment query. Two binary searches replace O(n*q) repeated scans with O((n+q) log(n+q)) time and O(n+q) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedIntervalCount": {
+    "summary": "Sort integer values once instead of scanning the entire input for every inclusive interval. Two binary searches can replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedIntervalExistenceScan": {
+    "summary": "Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedIntervalOverlapCount": {
+    "summary": "Sort interval endpoints once instead of scanning every interval for each inclusive overlap query. Two binary searches replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedIntervalSum": {
+    "summary": "Sort values once and use prefix sums with binary searches instead of scanning them for every inclusive value interval.",
+    "fix": true
+  },
+  "RepeatedMembershipFilter": {
+    "summary": "Index membership once instead of scanning the right collection for every left value: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedMembershipScan": {
+    "summary": "Index the unchanged membership array: O(n*m) scanning can become expected O(n+m) with O(m) extra space; preserve strict value types.",
+    "fix": true
+  },
+  "RepeatedNearestValueScan": {
+    "summary": "Sort integer candidates once and inspect the neighboring values for each query. O(n*q) repeated scans can become O((n+q) log n) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedPrefixSetCount": {
+    "phpMin": "8.0",
+    "summary": "Count matching prefix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedPrefixSetScan": {
+    "phpMin": "8.0",
+    "summary": "Index a repeated set of byte prefixes instead of scanning every prefix for every string.",
+    "fix": true
+  },
+  "RepeatedPrefixSum": {
+    "summary": "Maintain a running total instead of repeatedly copying and summing longer prefixes. The recognized prefix-sum algorithm can improve from O(n²) to O(n) time with O(1) auxiliary space, excluding its output.",
+    "fix": true
+  },
+  "RepeatedRangeBitwiseAnd": {
+    "summary": "Answer repeated slice bitwise-AND queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeBitwiseOr": {
+    "summary": "Answer repeated slice bitwise-OR queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeBitwiseXor": {
+    "summary": "Answer repeated slice bitwise-XOR queries through indexed prefix XOR values. Repeated scanning can become O(n + q) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeBoundedCount": {
+    "summary": "Index repeated bounded counts within array slices. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeDistinctCount": {
+    "summary": "Index latest occurrences instead of repeatedly slicing and deduplicating: repeated range distinct counts can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedRangeExtremum": {
+    "summary": "Index repeated range minima or maxima instead of copying and scanning every slice. An iterative range tree can replace worst-case O(n*q) repeated work with O(n+q log n) time and O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeKthSelection": {
+    "summary": "Index repeated slice order statistics with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeMedian": {
+    "summary": "Index repeated slice middle ranks with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangePredecessorScan": {
+    "summary": "Index repeated range-predecessor queries instead of scanning each slice. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeProduct": {
+    "summary": "Answer repeated slice products with prefix products and zero counts. Repeated multiplication can become O(n + q) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeRank": {
+    "summary": "Answer repeated slice rank queries with an offline value sweep. Repeated slice scanning can become O((n+q) log(n+q)) time with O(n+q) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeSuccessorScan": {
+    "summary": "Index repeated range-successor queries instead of scanning each slice. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeSum": {
+    "summary": "Precompute prefix totals instead of repeatedly copying and summing arbitrary ranges. Worst-case O(n*q) repeated slice work can become O(n+q) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRangeValueFrequency": {
+    "summary": "Index value positions once instead of slicing and counting each queried range. Repeated O(q*w) copying and strict comparisons can become expected O(n+q log n) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedRankScan": {
+    "summary": "Sort once and binary-search ranks instead of scanning all values for each query: O(n*q) rank counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedRectangleSum": {
+    "summary": "Build a two-dimensional prefix sum for repeated inclusive rectangle queries. Repeated cell scanning can become O(r*c+q) time with O(r*c) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedSetContainmentScan": {
+    "summary": "Index strict membership once when a pure function checks that every needle occurs in a haystack array.",
+    "fix": true
+  },
+  "RepeatedSortInLoop": {
+    "summary": "Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.",
+    "fix": true
+  },
+  "RepeatedStringPrepend": {
+    "summary": "Replace repeated string prefix copying when a function only joins array fragments in reverse order.",
+    "fix": true
+  },
+  "RepeatedStringSliceDrain": {
+    "phpMin": "8.0",
+    "summary": "Split a string into bytes once instead of repeatedly copying its shrinking suffix. The recognized byte-draining algorithm can improve from O(n²) to O(n) time, where n is the input byte length.",
+    "fix": true
+  },
+  "RepeatedSubstringAnagramQueries": {
+    "summary": "Answer repeated byte-anagram queries from byte-position indexes. Repeated slicing and counting can become O(n + sigma q log n) time with O(n + sigma) auxiliary space, excluding output, where sigma is the number of distinct text bytes and is at most 256.",
+    "fix": true
+  },
+  "RepeatedSubstringByteFrequency": {
+    "summary": "Index byte positions once instead of copying and counting every queried substring. Repeated O(q*w) copying and scanning can become O(n+q log n) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedSubstringPalindrome": {
+    "summary": "Index odd and even byte-palindrome radii once instead of copying and reversing each queried substring. Repeated O(q*w) work can become O(n+q) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedSubstringSetScan": {
+    "phpMin": "8.0",
+    "summary": "Index a repeated set of byte substrings instead of searching every pattern in every text.",
+    "fix": true
+  },
+  "RepeatedSuffixSearch": {
+    "summary": "Test suffixes directly instead of searching the entire string for every needle.",
+    "fix": true
+  },
+  "RepeatedSuffixSetCount": {
+    "phpMin": "8.0",
+    "summary": "Count matching suffix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedSuffixSetScan": {
+    "phpMin": "8.0",
+    "summary": "Index suffix bytes once instead of comparing every suffix against every input string.",
+    "fix": true
+  },
+  "RepeatedUnicodePrefixScan": {
+    "phpMin": "5.3",
+    "summary": "Avoid rescanning growing Unicode prefixes."
+  },
+  "RepeatedValueFrequencyScan": {
+    "summary": "Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedWindowBitwiseXor": {
+    "summary": "Maintain each fixed-width window XOR instead of repeatedly slicing and scanning. Repeated work can become O(n) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedWindowDistinctCount": {
+    "summary": "Maintain rolling integer frequencies instead of slicing and deduplicating every overlapping window.",
+    "fix": true
+  },
+  "RepeatedWindowExtremum": {
+    "summary": "Maintain a monotonic queue instead of copying and scanning every overlapping window for its minimum or maximum. For positive window widths, O(n*w) repeated work can become amortized O(n) time with O(n) auxiliary space.",
+    "fix": true
+  },
+  "RepeatedWindowMedian": {
+    "summary": "Maintain rolling value frequencies instead of copying and sorting every overlapping window for its indexed middle value. Compressed ranks and a Fenwick frequency tree can replace O(n*w log w) repeated sorting with O(n log n) time and O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedWindowProduct": {
+    "summary": "Maintain each fixed-width window product instead of repeatedly slicing and multiplying. Repeated work can become O(n) time with O(n) auxiliary space, excluding output.",
+    "fix": true
+  },
+  "RepeatedWindowSum": {
+    "summary": "Maintain a rolling window total instead of copying and summing overlapping slices. For positive window widths, O(n*w) repeated work can become O(n) time with O(n) auxiliary space for normalized input values.",
+    "fix": true
   },
   "RequestControlledSessionId": {
     "summary": "Accepting a session identifier from request data can let a caller choose the session being used. Generate identifiers independently of untrusted input."
@@ -1583,6 +2056,10 @@
   "ShortStreamReadUnchecked": {
     "summary": "Detect fread with a fixed positive byte count whose result reaches unpack requiring that exact length without a length check."
   },
+  "ShrinkingCommonPrefixScan": {
+    "summary": "Compare bounded prefix bytes directly instead of repeatedly searching and removing one byte. Repeated trimming alone can copy a quadratic number of prefix bytes; direct comparisons can bound work by total input bytes plus row count.",
+    "fix": true
+  },
   "SignalHandlerHasNoDispatchMechanism": {
     "phpMin": "7.1",
     "summary": "Dispatch signals when asynchronous handling is disabled."
@@ -1647,6 +2124,34 @@
   },
   "SortResultUsedAsArray": {
     "summary": "Detect the boolean result of sort, rsort, asort, arsort, ksort, krsort, usort, uasort, or uksort when consumed directly or through a proven alias by foreach or an array-only builtin."
+  },
+  "SortUsedForByteAnagramCheck": {
+    "summary": "Compare byte histograms instead of splitting and sorting both strings. O(n log n+m log m) sorting can become O(n+m) time with a fixed byte-alphabet auxiliary bound.",
+    "fix": true
+  },
+  "SortUsedForDuplicateCheck": {
+    "summary": "Track seen integers instead of sorting solely to detect duplicate values.",
+    "fix": true
+  },
+  "SortUsedForExtremum": {
+    "summary": "Find an extremum directly instead of sorting an array only to read its first value. A linear minimum or maximum scan replaces O(n log n) modeled sorting work with O(n) time and O(1) auxiliary space.",
+    "fix": true
+  },
+  "SortUsedForMedian": {
+    "summary": "Select the requested middle order statistic instead of sorting the entire array. Deterministic median-of-medians selection can replace O(n log n) full sorting with worst-case O(n) time and O(n) auxiliary space.",
+    "fix": true
+  },
+  "SortUsedForMultisetComparison": {
+    "summary": "Compare integer frequencies instead of sorting both arrays: O(n*log(n)+m*log(m)) sorting can become expected O(n+m) time with O(n) auxiliary space.",
+    "fix": true
+  },
+  "SortUsedForOrderCheck": {
+    "summary": "Check neighboring integers instead of sorting a copy solely to test whether a list is already ordered.",
+    "fix": true
+  },
+  "SortUsedForTopK": {
+    "summary": "Retain only the requested sorted prefix instead of sorting every input value. A bounded heap can replace O(n log n) full sorting with O(n log(k+1)) time and O(k) heap storage when the input contains more than k values.",
+    "fix": true
   },
   "SplFixedArrayIndexOutOfBounds": {
     "summary": "Use an index within the fixed array size."
@@ -1879,6 +2384,10 @@
   },
   "UnavailableFunction": {
     "summary": "Report a call to a function PHP only provides from a later version than the\nproject targets, such as `str_contains()` in a project that supports PHP\n5.6, or that PHP removed before it, such as `each()` in a project on PHP\n8.x. Where the function is missing the call throws an `Error` (a fatal\nerror before PHP 7.0). Change the project's PHP versions, install a\npolyfill or write the code without the function. The rule needs a complete view of the\ncode the project can load, since a polyfill may declare the function, so it\nreports nothing unless every Composer dependency is installed. A polyfill\nComposer does not load (one a bootstrap script includes) counts only when\nit lies in the analyzed paths."
+  },
+  "UnboundedSuffixProcessing": {
+    "phpMin": "5.3",
+    "summary": "Bound input before copying a cursor suffix."
   },
   "UndeclaredDynamicProperty": {
     "phpMin": "8.2",

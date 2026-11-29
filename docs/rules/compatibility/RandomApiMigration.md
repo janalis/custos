@@ -20,18 +20,20 @@ Option `SUGGEST_USING_RANDOM_INT = false`, PHP 7.0:
 
 ::: code-group
 
-```php{2,3,4} [Before]
+```php{3,4,5} [Before]
 <?php
+
 srand(1234);
-$cap  = getrandmax();
+$cap = getrandmax();
 $roll = \rand(1, 6);
 $keep = mt_rand(1, 6);
 ```
 
 ```php [After fix]
 <?php
+
 mt_srand(1234);
-$cap  = mt_getrandmax();
+$cap = mt_getrandmax();
 $roll = \mt_rand(1, 6);
 $keep = mt_rand(1, 6);
 ```
@@ -41,10 +43,20 @@ $keep = mt_rand(1, 6);
 Reported:
 
 <ul>
-<li>line 2: Prefer mt_srand() over srand().</li>
-<li>line 3: Prefer mt_getrandmax() over getrandmax().</li>
-<li>line 4: Prefer mt_rand() over rand().</li>
+<li>line 3: Prefer mt_srand() over srand().</li>
+<li>line 4: Prefer mt_getrandmax() over getrandmax().</li>
+<li>line 5: Prefer mt_rand() over rand().</li>
 </ul>
+
+## PHP versions
+
+- The table choice depends on the level: `>= 7.0` with the option on →
+  modern table; otherwise classic.
+- From 7.1 on only `random_int` suggestions remain.
+- Upstream test cases without an explicit level run at the IDE test default
+  (somewhere between 5.6 and 7.0); the only such upstream case turns the
+  option off, so the classic table applies regardless. The modern-table case
+  sets 7.0 explicitly.
 
 ## Options
 

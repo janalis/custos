@@ -17,11 +17,14 @@ to DocumentedArgumentType.
 
 ## Example
 
-```php{5,6}
+```php{8,9}
 <?php
+
 declare(strict_types=1);
 
-function charge(int $cents) {}
+function charge(int $cents)
+{
+}
 charge('1200');
 strlen([]);
 ```
@@ -29,8 +32,8 @@ strlen([]);
 Reported:
 
 <ul>
-<li>line 5: Pass int to $cents of charge(), not string.</li>
-<li>line 6: Pass string to $string of strlen(), not array.</li>
+<li>line 8: Pass int to $cents of charge(), not string.</li>
+<li>line 9: Pass string to $string of strlen(), not array.</li>
 </ul>
 
 ## Detection

@@ -16,11 +16,15 @@ leftover injected dependency. Point at the constructor assignments.
 
 ## Example
 
-```php{27,30,31,36}
+```php{31,34,35,40}
 <?php
+
 trait Describes
 {
-    public function describe() { return $this->label; }
+    public function describe()
+    {
+        return $this->label;
+    }
 }
 
 class Mailer
@@ -49,7 +53,7 @@ class Mailer
         $this->retries = 3;
         $this->retries = $this->retries + 1;
         $register = function () { $this->hook = true; };
-        $this->onError = fn($e) => $this->handler->handle($e);
+        $this->onError = fn ($e) => $this->handler->handle($e);
         $this->handler = $handler;
         $this->clock = $clock;
         $this->limit = $limit;
@@ -71,11 +75,15 @@ class Mailer
 Reported:
 
 <ul>
-<li>line 27: Private property is only used in the constructor; likely dead code.</li>
-<li>line 30: Private property is only used in the constructor; likely dead code.</li>
 <li>line 31: Private property is only used in the constructor; likely dead code.</li>
-<li>line 36: Private property is only used in the constructor; likely dead code.</li>
+<li>line 34: Private property is only used in the constructor; likely dead code.</li>
+<li>line 35: Private property is only used in the constructor; likely dead code.</li>
+<li>line 40: Private property is only used in the constructor; likely dead code.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

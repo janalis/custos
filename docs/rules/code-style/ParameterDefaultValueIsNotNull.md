@@ -16,9 +16,11 @@ default (and a nullable type) rather than a sentinel such as `0`, `''` or
 
 ## Example
 
-```php{5,7,10,16,19,20,22,23}
+```php{7,9,12,23,28,31,35,38}
 <?php
-class Shape {
+
+class Shape
+{
     public function scale(
         $factor,
         $min = 1,
@@ -26,34 +28,51 @@ class Shape {
         $tags = ['a']
     ) {}
 
-    private function tint($hue = 'red') {}
+    private function tint($hue = 'red')
+    {
+    }
 }
 
-class Circle extends Shape {
-    public function scale($factor, $min = 1, $max = null, $tags = ['a']) {}   // overrides parent
+class Circle extends Shape
+{
+    public function scale($factor, $min = 1, $max = null, $tags = ['a'])
+    {
+    }   // overrides parent
 
-    private function tint($hue = 'blue') {}  // parent's is private
+    private function tint($hue = 'blue')
+    {
+    }  // parent's is private
 }
 
-function pad(?int $width = 8, int $fill = 0) {}
-function wrap(string|null $glue = ',', string $edge = '') {}
+function pad(?int $width = 8, int $fill = 0)
+{
+}
+function wrap(string|null $glue = ',', string $edge = '')
+{
+}
 /** @param int|null $n */
-function count_up($n = 10, $m = NULL) {}
+function count_up($n = 10, $m = NULL)
+{
+}
 $cb = function ($limit = 3) {};
 ```
 
 Reported:
 
 <ul>
-<li>line 5: Prefer null as the default value for this parameter.</li>
 <li>line 7: Prefer null as the default value for this parameter.</li>
-<li>line 10: Prefer null as the default value for this parameter.</li>
-<li>line 16: Prefer null as the default value for this parameter.</li>
-<li>line 19: Prefer null as the default value for this parameter.</li>
-<li>line 20: Prefer null as the default value for this parameter.</li>
-<li>line 22: Prefer null as the default value for this parameter.</li>
+<li>line 9: Prefer null as the default value for this parameter.</li>
+<li>line 12: Prefer null as the default value for this parameter.</li>
 <li>line 23: Prefer null as the default value for this parameter.</li>
+<li>line 28: Prefer null as the default value for this parameter.</li>
+<li>line 31: Prefer null as the default value for this parameter.</li>
+<li>line 35: Prefer null as the default value for this parameter.</li>
+<li>line 38: Prefer null as the default value for this parameter.</li>
 </ul>
+
+## PHP versions
+
+No gating (the rule is disabled by default).
 
 ## Configure
 

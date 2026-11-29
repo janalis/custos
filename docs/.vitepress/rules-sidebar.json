@@ -194,6 +194,502 @@
     ]
   },
   {
+    "text": "Complexity",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "B–Q",
+        "collapsed": true,
+        "items": [
+          {
+            "text": "ByteReverseByPrepending",
+            "link": "/rules/complexity/ByteReverseByPrepending"
+          },
+          {
+            "text": "GeneratedRegexWildcardOverlap",
+            "link": "/rules/complexity/GeneratedRegexWildcardOverlap"
+          },
+          {
+            "text": "GrowingArrayMerge",
+            "link": "/rules/complexity/GrowingArrayMerge"
+          },
+          {
+            "text": "GrowingCollectionAggregate",
+            "link": "/rules/complexity/GrowingCollectionAggregate"
+          },
+          {
+            "text": "GrowingCollectionDeduplication",
+            "link": "/rules/complexity/GrowingCollectionDeduplication"
+          },
+          {
+            "text": "GrowingCollectionFilter",
+            "link": "/rules/complexity/GrowingCollectionFilter"
+          },
+          {
+            "text": "GrowingCollectionJoin",
+            "link": "/rules/complexity/GrowingCollectionJoin"
+          },
+          {
+            "text": "GrowingCollectionProjection",
+            "link": "/rules/complexity/GrowingCollectionProjection"
+          },
+          {
+            "text": "GrowingCollectionSearch",
+            "link": "/rules/complexity/GrowingCollectionSearch"
+          },
+          {
+            "text": "GrowingCollectionSetOperation",
+            "link": "/rules/complexity/GrowingCollectionSetOperation"
+          },
+          {
+            "text": "GrowingCollectionSort",
+            "link": "/rules/complexity/GrowingCollectionSort"
+          },
+          {
+            "text": "GrowingStateSerialization",
+            "link": "/rules/complexity/GrowingStateSerialization"
+          },
+          {
+            "text": "GrowingStringReplacement",
+            "link": "/rules/complexity/GrowingStringReplacement"
+          },
+          {
+            "text": "GrowingStringRescan",
+            "link": "/rules/complexity/GrowingStringRescan"
+          },
+          {
+            "text": "GrowingStringSplit",
+            "link": "/rules/complexity/GrowingStringSplit"
+          },
+          {
+            "text": "GrowingStringTransform",
+            "link": "/rules/complexity/GrowingStringTransform"
+          },
+          {
+            "text": "HandWrittenQuadraticSort",
+            "link": "/rules/complexity/HandWrittenQuadraticSort"
+          },
+          {
+            "text": "LoopInvariantAggregate",
+            "link": "/rules/complexity/LoopInvariantAggregate"
+          },
+          {
+            "text": "LoopInvariantArrayKeys",
+            "link": "/rules/complexity/LoopInvariantArrayKeys"
+          },
+          {
+            "text": "LoopInvariantCollectionFilter",
+            "link": "/rules/complexity/LoopInvariantCollectionFilter"
+          },
+          {
+            "text": "LoopInvariantCollectionJoin",
+            "link": "/rules/complexity/LoopInvariantCollectionJoin"
+          },
+          {
+            "text": "LoopInvariantStringDigest",
+            "link": "/rules/complexity/LoopInvariantStringDigest"
+          },
+          {
+            "text": "LoopInvariantStringReplacement",
+            "link": "/rules/complexity/LoopInvariantStringReplacement"
+          },
+          {
+            "text": "LoopInvariantStringSearch",
+            "link": "/rules/complexity/LoopInvariantStringSearch"
+          },
+          {
+            "text": "LoopInvariantStringSplit",
+            "link": "/rules/complexity/LoopInvariantStringSplit"
+          },
+          {
+            "text": "LoopInvariantStringTransform",
+            "link": "/rules/complexity/LoopInvariantStringTransform"
+          },
+          {
+            "text": "NestedEqualPairCount",
+            "link": "/rules/complexity/NestedEqualPairCount"
+          },
+          {
+            "text": "NestedLoopJoin",
+            "link": "/rules/complexity/NestedLoopJoin"
+          },
+          {
+            "text": "QuadraticDuplicateSearch",
+            "link": "/rules/complexity/QuadraticDuplicateSearch"
+          },
+          {
+            "text": "QuadraticEqualPairCount",
+            "link": "/rules/complexity/QuadraticEqualPairCount"
+          },
+          {
+            "text": "QuadraticHistogramRectangle",
+            "link": "/rules/complexity/QuadraticHistogramRectangle"
+          },
+          {
+            "text": "QuadraticIncreasingSubsequence",
+            "link": "/rules/complexity/QuadraticIncreasingSubsequence"
+          },
+          {
+            "text": "QuadraticInversionCount",
+            "link": "/rules/complexity/QuadraticInversionCount"
+          },
+          {
+            "text": "QuadraticLongestDistinctSubstring",
+            "link": "/rules/complexity/QuadraticLongestDistinctSubstring"
+          },
+          {
+            "text": "QuadraticLongestTargetSumSubarray",
+            "link": "/rules/complexity/QuadraticLongestTargetSumSubarray"
+          },
+          {
+            "text": "QuadraticLongestZeroSumSubarray",
+            "link": "/rules/complexity/QuadraticLongestZeroSumSubarray"
+          },
+          {
+            "text": "QuadraticMaximumSubarray",
+            "link": "/rules/complexity/QuadraticMaximumSubarray"
+          },
+          {
+            "text": "QuadraticModeSelection",
+            "link": "/rules/complexity/QuadraticModeSelection"
+          },
+          {
+            "text": "QuadraticNextGreaterElement",
+            "link": "/rules/complexity/QuadraticNextGreaterElement"
+          },
+          {
+            "text": "QuadraticStockProfit",
+            "link": "/rules/complexity/QuadraticStockProfit"
+          },
+          {
+            "text": "QuadraticSubarrayMaximumSum",
+            "link": "/rules/complexity/QuadraticSubarrayMaximumSum"
+          },
+          {
+            "text": "QuadraticSubarrayMinimumSum",
+            "link": "/rules/complexity/QuadraticSubarrayMinimumSum"
+          },
+          {
+            "text": "QuadraticSubarrayRangeSum",
+            "link": "/rules/complexity/QuadraticSubarrayRangeSum"
+          },
+          {
+            "text": "QuadraticSubarraySumCount",
+            "link": "/rules/complexity/QuadraticSubarraySumCount"
+          },
+          {
+            "text": "QuadraticSubarrayXorCount",
+            "link": "/rules/complexity/QuadraticSubarrayXorCount"
+          },
+          {
+            "text": "QuadraticTrappedRainWater",
+            "link": "/rules/complexity/QuadraticTrappedRainWater"
+          },
+          {
+            "text": "QuadraticTwoSumSearch",
+            "link": "/rules/complexity/QuadraticTwoSumSearch"
+          }
+        ]
+      },
+      {
+        "text": "R",
+        "collapsed": true,
+        "items": [
+          {
+            "text": "RegexRestartBacktracking",
+            "link": "/rules/complexity/RegexRestartBacktracking"
+          },
+          {
+            "text": "RepeatedArrayKeyMembership",
+            "link": "/rules/complexity/RepeatedArrayKeyMembership"
+          },
+          {
+            "text": "RepeatedArrayRotation",
+            "link": "/rules/complexity/RepeatedArrayRotation"
+          },
+          {
+            "text": "RepeatedArraySearch",
+            "link": "/rules/complexity/RepeatedArraySearch"
+          },
+          {
+            "text": "RepeatedArrayShiftDrain",
+            "link": "/rules/complexity/RepeatedArrayShiftDrain"
+          },
+          {
+            "text": "RepeatedArrayUnshift",
+            "link": "/rules/complexity/RepeatedArrayUnshift"
+          },
+          {
+            "text": "RepeatedByteCount",
+            "link": "/rules/complexity/RepeatedByteCount"
+          },
+          {
+            "text": "RepeatedByteSearch",
+            "link": "/rules/complexity/RepeatedByteSearch"
+          },
+          {
+            "text": "RepeatedCountingScan",
+            "link": "/rules/complexity/RepeatedCountingScan"
+          },
+          {
+            "text": "RepeatedCursorHelperScan",
+            "link": "/rules/complexity/RepeatedCursorHelperScan"
+          },
+          {
+            "text": "RepeatedDeduplicationScan",
+            "link": "/rules/complexity/RepeatedDeduplicationScan"
+          },
+          {
+            "text": "RepeatedFirstMatchScan",
+            "link": "/rules/complexity/RepeatedFirstMatchScan"
+          },
+          {
+            "text": "RepeatedGroupedDistinctCount",
+            "link": "/rules/complexity/RepeatedGroupedDistinctCount"
+          },
+          {
+            "text": "RepeatedGroupedExtremum",
+            "link": "/rules/complexity/RepeatedGroupedExtremum"
+          },
+          {
+            "text": "RepeatedGroupedSum",
+            "link": "/rules/complexity/RepeatedGroupedSum"
+          },
+          {
+            "text": "RepeatedGroupingScan",
+            "link": "/rules/complexity/RepeatedGroupingScan"
+          },
+          {
+            "text": "RepeatedIntervalContainmentCount",
+            "link": "/rules/complexity/RepeatedIntervalContainmentCount"
+          },
+          {
+            "text": "RepeatedIntervalCount",
+            "link": "/rules/complexity/RepeatedIntervalCount"
+          },
+          {
+            "text": "RepeatedIntervalExistenceScan",
+            "link": "/rules/complexity/RepeatedIntervalExistenceScan"
+          },
+          {
+            "text": "RepeatedIntervalOverlapCount",
+            "link": "/rules/complexity/RepeatedIntervalOverlapCount"
+          },
+          {
+            "text": "RepeatedIntervalSum",
+            "link": "/rules/complexity/RepeatedIntervalSum"
+          },
+          {
+            "text": "RepeatedMembershipFilter",
+            "link": "/rules/complexity/RepeatedMembershipFilter"
+          },
+          {
+            "text": "RepeatedMembershipScan",
+            "link": "/rules/complexity/RepeatedMembershipScan"
+          },
+          {
+            "text": "RepeatedNearestValueScan",
+            "link": "/rules/complexity/RepeatedNearestValueScan"
+          },
+          {
+            "text": "RepeatedPrefixSetCount",
+            "link": "/rules/complexity/RepeatedPrefixSetCount"
+          },
+          {
+            "text": "RepeatedPrefixSetScan",
+            "link": "/rules/complexity/RepeatedPrefixSetScan"
+          },
+          {
+            "text": "RepeatedPrefixSum",
+            "link": "/rules/complexity/RepeatedPrefixSum"
+          },
+          {
+            "text": "RepeatedRangeBitwiseAnd",
+            "link": "/rules/complexity/RepeatedRangeBitwiseAnd"
+          },
+          {
+            "text": "RepeatedRangeBitwiseOr",
+            "link": "/rules/complexity/RepeatedRangeBitwiseOr"
+          },
+          {
+            "text": "RepeatedRangeBitwiseXor",
+            "link": "/rules/complexity/RepeatedRangeBitwiseXor"
+          },
+          {
+            "text": "RepeatedRangeBoundedCount",
+            "link": "/rules/complexity/RepeatedRangeBoundedCount"
+          },
+          {
+            "text": "RepeatedRangeDistinctCount",
+            "link": "/rules/complexity/RepeatedRangeDistinctCount"
+          },
+          {
+            "text": "RepeatedRangeExtremum",
+            "link": "/rules/complexity/RepeatedRangeExtremum"
+          },
+          {
+            "text": "RepeatedRangeKthSelection",
+            "link": "/rules/complexity/RepeatedRangeKthSelection"
+          },
+          {
+            "text": "RepeatedRangeMedian",
+            "link": "/rules/complexity/RepeatedRangeMedian"
+          },
+          {
+            "text": "RepeatedRangePredecessorScan",
+            "link": "/rules/complexity/RepeatedRangePredecessorScan"
+          },
+          {
+            "text": "RepeatedRangeProduct",
+            "link": "/rules/complexity/RepeatedRangeProduct"
+          },
+          {
+            "text": "RepeatedRangeRank",
+            "link": "/rules/complexity/RepeatedRangeRank"
+          },
+          {
+            "text": "RepeatedRangeSuccessorScan",
+            "link": "/rules/complexity/RepeatedRangeSuccessorScan"
+          },
+          {
+            "text": "RepeatedRangeSum",
+            "link": "/rules/complexity/RepeatedRangeSum"
+          },
+          {
+            "text": "RepeatedRangeValueFrequency",
+            "link": "/rules/complexity/RepeatedRangeValueFrequency"
+          },
+          {
+            "text": "RepeatedRankScan",
+            "link": "/rules/complexity/RepeatedRankScan"
+          },
+          {
+            "text": "RepeatedRectangleSum",
+            "link": "/rules/complexity/RepeatedRectangleSum"
+          },
+          {
+            "text": "RepeatedSetContainmentScan",
+            "link": "/rules/complexity/RepeatedSetContainmentScan"
+          },
+          {
+            "text": "RepeatedSortInLoop",
+            "link": "/rules/complexity/RepeatedSortInLoop"
+          },
+          {
+            "text": "RepeatedStringPrepend",
+            "link": "/rules/complexity/RepeatedStringPrepend"
+          },
+          {
+            "text": "RepeatedStringSliceDrain",
+            "link": "/rules/complexity/RepeatedStringSliceDrain"
+          },
+          {
+            "text": "RepeatedSubstringAnagramQueries",
+            "link": "/rules/complexity/RepeatedSubstringAnagramQueries"
+          },
+          {
+            "text": "RepeatedSubstringByteFrequency",
+            "link": "/rules/complexity/RepeatedSubstringByteFrequency"
+          },
+          {
+            "text": "RepeatedSubstringPalindrome",
+            "link": "/rules/complexity/RepeatedSubstringPalindrome"
+          },
+          {
+            "text": "RepeatedSubstringSetScan",
+            "link": "/rules/complexity/RepeatedSubstringSetScan"
+          },
+          {
+            "text": "RepeatedSuffixSearch",
+            "link": "/rules/complexity/RepeatedSuffixSearch"
+          },
+          {
+            "text": "RepeatedSuffixSetCount",
+            "link": "/rules/complexity/RepeatedSuffixSetCount"
+          },
+          {
+            "text": "RepeatedSuffixSetScan",
+            "link": "/rules/complexity/RepeatedSuffixSetScan"
+          },
+          {
+            "text": "RepeatedUnicodePrefixScan",
+            "link": "/rules/complexity/RepeatedUnicodePrefixScan"
+          },
+          {
+            "text": "RepeatedValueFrequencyScan",
+            "link": "/rules/complexity/RepeatedValueFrequencyScan"
+          },
+          {
+            "text": "RepeatedWindowBitwiseXor",
+            "link": "/rules/complexity/RepeatedWindowBitwiseXor"
+          },
+          {
+            "text": "RepeatedWindowDistinctCount",
+            "link": "/rules/complexity/RepeatedWindowDistinctCount"
+          },
+          {
+            "text": "RepeatedWindowExtremum",
+            "link": "/rules/complexity/RepeatedWindowExtremum"
+          },
+          {
+            "text": "RepeatedWindowMedian",
+            "link": "/rules/complexity/RepeatedWindowMedian"
+          },
+          {
+            "text": "RepeatedWindowProduct",
+            "link": "/rules/complexity/RepeatedWindowProduct"
+          },
+          {
+            "text": "RepeatedWindowSum",
+            "link": "/rules/complexity/RepeatedWindowSum"
+          }
+        ]
+      },
+      {
+        "text": "S–U",
+        "collapsed": true,
+        "items": [
+          {
+            "text": "ShrinkingCommonPrefixScan",
+            "link": "/rules/complexity/ShrinkingCommonPrefixScan"
+          },
+          {
+            "text": "SortUsedForByteAnagramCheck",
+            "link": "/rules/complexity/SortUsedForByteAnagramCheck"
+          },
+          {
+            "text": "SortUsedForDuplicateCheck",
+            "link": "/rules/complexity/SortUsedForDuplicateCheck"
+          },
+          {
+            "text": "SortUsedForExtremum",
+            "link": "/rules/complexity/SortUsedForExtremum"
+          },
+          {
+            "text": "SortUsedForMedian",
+            "link": "/rules/complexity/SortUsedForMedian"
+          },
+          {
+            "text": "SortUsedForMultisetComparison",
+            "link": "/rules/complexity/SortUsedForMultisetComparison"
+          },
+          {
+            "text": "SortUsedForOrderCheck",
+            "link": "/rules/complexity/SortUsedForOrderCheck"
+          },
+          {
+            "text": "SortUsedForTopK",
+            "link": "/rules/complexity/SortUsedForTopK"
+          },
+          {
+            "text": "UnboundedSuffixProcessing",
+            "link": "/rules/complexity/UnboundedSuffixProcessing"
+          }
+        ]
+      }
+    ]
+  },
+  {
     "text": "Confusing constructs",
     "collapsed": true,
     "items": [

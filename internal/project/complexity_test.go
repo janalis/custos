@@ -1,0 +1,286 @@
+package project
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/catalogue"
+	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+
+	"github.com/janalis/custos/internal/diagnostic"
+)
+
+func TestComplexityUsesReportedSources(t *testing.T) {
+	p := &Project{}
+	costs, _ := p.Complexity([]diagnostic.FileResult{
+		{Path: "bad.php", Err: errors.New("unreadable")},
+		{Path: "a.php", Src: []byte("<?php function scan(array $items) { foreach ($items as $item) { echo $item; } }")},
+	})
+	if len(costs) != 1 || costs[0].Path != "a.php" || costs[0].Rule != "ComplexityEstimate" {
+		t.Fatalf("costs: %+v", costs)
+	}
+}
+
+func TestComplexityComposesConfiguredScopeOnly(t *testing.T) {
+	dir := t.TempDir()
+	dependency := filepath.Join(dir, "dep.php")
+	if err := os.WriteFile(dependency, []byte(`<?php function helper(array $items) { foreach($items as $item) { echo $item; } }`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	caller := filepath.Join(dir, "caller.php")
+	src := []byte(`<?php function caller(array $items) { helper($items); }`)
+	p := &Project{Options: Options{Scope: []string{dir}}}
+	got, issues := p.Complexity([]diagnostic.FileResult{{Path: caller, Src: src}})
+	if len(got) != 1 || len(issues) != 0 || !strings.Contains(got[0].Message, "time O(n1)") {
+		t.Fatalf("%+v", got)
+	}
+	p.Options.Scope = []string{filepath.Join(dir, "missing")}
+	got, issues = p.Complexity([]diagnostic.FileResult{{Path: caller, Src: src}})
+	if len(got) != 1 || len(issues) != 1 || !strings.Contains(got[0].Message, "incomplete project scope") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestComplexityScopeBounds(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.php")
+	if err := os.WriteFile(path, []byte(`<?php function f() {}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, limit := range []struct{ files, bytes int }{{0, 1000}, {10, 0}} {
+		if _, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, limit.files, limit.bytes); !incomplete {
+			t.Fatal("accepted exceeded budget")
+		}
+	}
+	got, incomplete := complexityScope([]string{dir}, nil, map[string]bool{path: true}, syntax.Options{}, 10, 1000)
+	if incomplete || len(got) != 0 {
+		t.Fatal("requested file loaded twice")
+	}
+	if err := os.WriteFile(path, []byte(`<?php function`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, 10, 1000); !incomplete {
+		t.Fatal("accepted malformed dependency")
+	}
+}
+
+func TestComplexityScopeReadRace(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.php"), []byte("<?php"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := complexityReadSource
+	t.Cleanup(func() { complexityReadSource = old })
+	complexityReadSource = func(string) ([]byte, error) { return nil, errors.New("source removed") }
+	if _, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, 10, 1000); !incomplete {
+		t.Fatal("read failure treated as complete")
+	}
+}
+
+func TestComplexityMixedMembershipFamiliesPreserveProjectFixPipeline(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "mixed.php")
+	const src = `<?php function mixed(array $xs,array $left,array $right){$out=[];foreach($xs as $x){echo in_array($x,$left,true);if(in_array($x,$right,true)){$out[]=$x;}}return $out;}`
+	writeFile(t, path, src)
+	p, err := Open(catalogue.All(), Options{Root: root, Paths: []string{path}, AllowRiskyFixes: true, Parse: syntax.Options{Version: phpversion.PHP80}, Analysis: analysis.Config{PHP: phpversion.PHP80, Only: []string{"RepeatedMembershipScan", "RepeatedMembershipFilter"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared := p.PrepareFixes()
+	if len(prepared) != 1 || prepared[0].Err != nil || prepared[0].Applied == 0 {
+		t.Fatalf("%+v", prepared)
+	}
+	out := prepared[0].Output
+	parsed := syntax.ParseBest(path, out, syntax.Options{Version: phpversion.PHP80})
+	if len(parsed.Errors) > 0 {
+		t.Fatalf("%s %v", out, parsed.Errors)
+	}
+	if !strings.Contains(string(out), "in_array($x,$right,true)") {
+		t.Fatalf("other-family predicate should remain conservative: %s", out)
+	}
+	findings := p.Engine.Analyze(parsed)
+	if len(findings) != 1 || findings[0].Rule != "RepeatedMembershipFilter" || len(findings[0].Fixes) != 0 {
+		t.Fatalf("remaining findings: %+v output %s", findings, out)
+	}
+	stable := prepareFixes(p.Engine, []string{path}, [][]byte{out}, p.Options.Parse, true)
+	if len(stable) != 1 || stable[0].Err != nil || stable[0].Applied != 0 || len(stable[0].Output) != 0 {
+		t.Fatalf("unstable second application %+v", stable)
+	}
+	if disk, err := os.ReadFile(path); err != nil || string(disk) != src {
+		t.Fatalf("prepare changed disk: %v %s", err, disk)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Skip("php unavailable")
+	}
+	invoke := `echo serialize(mixed([0,1,'1',2,3,'x'],[1,2,'x'],[0,'1',3]));`
+	before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php ")+invoke).CombinedOutput()
+	if err != nil {
+		t.Fatalf("original %v %s", err, before)
+	}
+	after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(string(out), "<?php ")+invoke).CombinedOutput()
+	if err != nil || string(before) != string(after) {
+		t.Fatalf("original %s fixed %s %v", before, after, err)
+	}
+}
+
+func TestComplexityScopeSkipsOversizedFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "a.php"), `<?php function a() {}`)
+	writeFile(t, filepath.Join(dir, "b.php"), `<?php function b() {}`)
+	writeFile(t, filepath.Join(dir, "c.php"), `<?php function c() {}`)
+	old := complexityStatSize
+	t.Cleanup(func() { complexityStatSize = old })
+	complexityStatSize = func(path string) int {
+		if filepath.Base(path) == "b.php" {
+			return syntax.MaxFileSize + 1
+		}
+		return old(path)
+	}
+	got, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, 10, 1000)
+	if !incomplete || len(got) != 2 || filepath.Base(got[0].Path) != "a.php" || filepath.Base(got[1].Path) != "c.php" {
+		t.Fatalf("incomplete=%v %d files", incomplete, len(got))
+	}
+	if complexityStatSize(filepath.Join(dir, "missing.php")) != 0 {
+		t.Fatal("missing file sized")
+	}
+}
+
+func TestComplexityScopeByteBudgetIsDeterministic(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.php", "b.php", "c.php"} {
+		writeFile(t, filepath.Join(dir, name), `<?php function `+strings.TrimSuffix(name, ".php")+`() {}`)
+	}
+	for range 20 {
+		got, incomplete := complexityScope([]string{dir}, nil, nil, syntax.Options{}, 10, 45)
+		if !incomplete || len(got) != 2 || filepath.Base(got[1].Path) != "b.php" {
+			t.Fatalf("incomplete=%v %d files", incomplete, len(got))
+		}
+	}
+}
+
+func TestComplexityScopeIncompleteReachesRules(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "broken.php"), `<?php function`)
+	src := []byte(`<?php function f(array $a) {}`)
+	loaded := LoadComplexityScope([]string{dir}, nil, map[string][]byte{filepath.Join(dir, "f.php"): src}, nil, syntax.Options{}, nil, phpversion.PHP84)
+	if !loaded.Snapshot().IncompleteScope() || !loaded.incomplete {
+		t.Fatal("truncated scope published as complete")
+	}
+	if complete := LoadComplexityScope(nil, nil, map[string][]byte{"f.php": src}, nil, syntax.Options{}, nil, phpversion.PHP84); complete.Snapshot().IncompleteScope() {
+		t.Fatal("complete scope marked incomplete")
+	}
+}
+
+func TestComplexityReusesAnalyzedScope(t *testing.T) {
+	dir := t.TempDir()
+	helper := filepath.Join(dir, "helper.php")
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $item) { echo $item; } }`)
+	caller := filepath.Join(dir, "caller.php")
+	src := `<?php function caller(array $items) { helper($items); }`
+	writeFile(t, caller, src)
+	p, err := Open(catalogue.All(), Options{Root: dir, Paths: []string{caller}, Scope: []string{dir}, Analysis: analysis.Config{PHP: phpversion.PHP84, Only: []string{"GrowingCollectionSearch"}, EnableAll: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := p.AnalyzeReport()
+	if p.complexityScope == nil || !p.complexityScope.covers(map[string][]byte{caller: []byte(src)}) {
+		t.Fatal("analysis did not publish its scope")
+	}
+	// The dependency changes on disk after analysis: estimates keep the bytes
+	// the rules saw.
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $a) { foreach($items as $b) {} } }`)
+	got, issues := p.Complexity(results)
+	if len(got) != 1 || len(issues) != 0 || !strings.Contains(got[0].Message, "time O(n1);") {
+		t.Fatalf("%+v %+v", got, issues)
+	}
+	if p.complexityScope.covers(map[string][]byte{caller: []byte("<?php changed")}) || p.complexityScope.covers(map[string][]byte{"other.php": nil}) {
+		t.Fatal("covers accepted different bytes")
+	}
+}
+
+func TestComplexityDoesNotReloadUnreadableRequestedFile(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.php")
+	writeFile(t, bad, `<?php function`)
+	p := &Project{Options: Options{Scope: []string{dir}}}
+	_, issues := p.Complexity([]diagnostic.FileResult{
+		{Path: bad, Err: errors.New("unreadable")},
+		{Path: filepath.Join(dir, "a.php"), Src: []byte(`<?php function f() {}`)},
+	})
+	if len(issues) != 0 {
+		t.Fatalf("unreadable requested file voided the scope: %+v", issues)
+	}
+}
+
+func TestComplexityParserCrashMarksScopeIncomplete(t *testing.T) {
+	old := complexityParse
+	t.Cleanup(func() { complexityParse = old })
+	complexityParse = func(path string, src []byte, opt syntax.Options) *syntax.File {
+		if path == "crash.php" {
+			panic("parser bug")
+		}
+		return old(path, src, opt)
+	}
+	loaded := LoadComplexityScope(nil, nil, map[string][]byte{"crash.php": []byte("<?php"), "ok.php": []byte("<?php function f() {}")}, nil, syntax.Options{}, nil, phpversion.PHP84)
+	if !loaded.incomplete || len(loaded.files) != 1 || loaded.files[0].Path != "ok.php" {
+		t.Fatalf("incomplete=%v files=%d", loaded.incomplete, len(loaded.files))
+	}
+}
+
+func TestAnalysisDoesNotReloadUnreadableRequestedFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads unreadable files")
+	}
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.php")
+	writeFile(t, bad, `<?php function g(array $a) {}`)
+	if err := os.Chmod(bad, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(bad, 0o600) })
+	good := filepath.Join(dir, "good.php")
+	writeFile(t, good, `<?php function f(array $a) { foreach ($a as $v) {} }`)
+	p, err := Open(catalogue.All(), Options{Root: dir, Paths: []string{dir}, Scope: []string{dir}, Analysis: analysis.Config{PHP: phpversion.PHP84, Only: []string{"GrowingCollectionSearch"}, EnableAll: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := p.AnalyzeReport()
+	if p.complexityScope == nil || p.complexityScope.incomplete {
+		t.Fatal("unreadable requested file voided the analyzed scope")
+	}
+	got, issues := p.Complexity(results)
+	if len(issues) != 0 || len(got) != 1 || !strings.Contains(got[0].Message, "time O(n1);") {
+		t.Fatalf("%+v %+v", got, issues)
+	}
+}
+
+func TestComplexityReusesScopeBesideRequestedNonPHPFiles(t *testing.T) {
+	dir := t.TempDir()
+	manifest := filepath.Join(dir, "composer.json")
+	writeFile(t, manifest, `{"require": {}}`)
+	helper := filepath.Join(dir, "helper.php")
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $item) { echo $item; } }`)
+	caller := filepath.Join(dir, "caller.php")
+	writeFile(t, caller, `<?php function caller(array $items) { helper($items); }`)
+	p, err := Open(catalogue.All(), Options{Root: dir, Paths: []string{caller, manifest}, Scope: []string{dir}, Analysis: analysis.Config{PHP: phpversion.PHP84, Only: []string{"GrowingCollectionSearch", "SecurityAdvisories"}, EnableAll: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := p.AnalyzeReport()
+	if len(results) != 2 {
+		t.Fatalf("%+v", results)
+	}
+	// A reload would read the edited helper: estimates keep the analyzed one.
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $a) { foreach($items as $b) {} } }`)
+	got, issues := p.Complexity(results)
+	if len(issues) != 0 || len(got) != 1 || !strings.Contains(got[0].Message, "time O(n1);") {
+		t.Fatalf("%+v %+v", got, issues)
+	}
+}

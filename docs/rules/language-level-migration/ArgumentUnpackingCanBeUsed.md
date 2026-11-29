@@ -18,10 +18,13 @@ which is faster and easier to read and analyse.
 
 ::: code-group
 
-```php{4,5,6,7} [Before]
+```php{7,8,9,10} [Before]
 <?php
-class Report {
-    public function build(array $cols) {
+
+class Report
+{
+    public function build(array $cols)
+    {
         $a = call_user_func_array('sprintf', $cols);
         $b = \call_user_func_array("max", $this->totals);
         $c = call_user_func_array('min', [3, 9]);
@@ -37,8 +40,11 @@ class Report {
 
 ```php [After fix]
 <?php
-class Report {
-    public function build(array $cols) {
+
+class Report
+{
+    public function build(array $cols)
+    {
         $a = sprintf(...$cols);
         $b = max(...$this->totals);
         $c = min(...[3, 9]);
@@ -57,11 +63,18 @@ class Report {
 Reported:
 
 <ul>
-<li>line 4: Call &#39;sprintf(...$cols)&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
-<li>line 5: Call &#39;max(...$this-&gt;totals)&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
-<li>line 6: Call &#39;min(...[3, 9])&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
-<li>line 7: Call &#39;\Lib\fmt(...self::defaults())&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
+<li>line 7: Call &#39;sprintf(...$cols)&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
+<li>line 8: Call &#39;max(...$this-&gt;totals)&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
+<li>line 9: Call &#39;min(...[3, 9])&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
+<li>line 10: Call &#39;\Lib\fmt(...self::defaults())&#39; directly using argument unpacking (wrap with array_values() when keys are not sequential).</li>
 </ul>
+
+## PHP versions
+
+- Requires ≥ 5.6. Below 8.0 the fix is restricted to integer-keyed array literals; the examples assume 8.0+.
+- Conformance note: the upstream fixture runs at the harness default level
+  (no explicit level; below 7.1 but at least 5.6) and expects reports, so the
+  default level must satisfy ≥ 5.6.
 
 ## Configure
 

@@ -14,15 +14,17 @@ Converting text away from the output consumer's required encoding can make it in
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$s=mb_convert_encoding("été","ISO-8859-1","UTF-8");echo json_encode($s);
+
+$s = mb_convert_encoding("été", "ISO-8859-1", "UTF-8");
+echo json_encode($s);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Convert to the encoding required by the output consumer.</li>
+<li>line 3: Convert to the encoding required by the output consumer.</li>
 </ul>
 
 ## Detection

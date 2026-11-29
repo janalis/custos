@@ -16,31 +16,38 @@ objects or functions; inclusion should be a standalone statement.
 
 ## Example
 
-```php{6,7,8,9,12}
+```php{8,9,10,11,15}
 <?php
-require_once __DIR__ . '/bootstrap.php';
-include('helpers.php');
 
-function settings(array $env) {
-    $base = require __DIR__ . '/base.php';
+require_once __DIR__.'/bootstrap.php';
+include ('helpers.php');
+
+function settings(array $env)
+{
+    $base = require __DIR__.'/base.php';
     merge(include_once 'extra.php');
-    $env['db'] = require_once('db.php');
+    $env['db'] = require_once ('db.php');
     if (true !== include 'optional.php') {
         log_missing();
     }
-    return include('defaults.php');
+
+    return include ('defaults.php');
 }
 ```
 
 Reported:
 
 <ul>
-<li>line 6: Avoid relying on the value returned by an included file.</li>
-<li>line 7: Avoid relying on the value returned by an included file.</li>
 <li>line 8: Avoid relying on the value returned by an included file.</li>
 <li>line 9: Avoid relying on the value returned by an included file.</li>
-<li>line 12: Avoid relying on the value returned by an included file.</li>
+<li>line 10: Avoid relying on the value returned by an included file.</li>
+<li>line 11: Avoid relying on the value returned by an included file.</li>
+<li>line 15: Avoid relying on the value returned by an included file.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

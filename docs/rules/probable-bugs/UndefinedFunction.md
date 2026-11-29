@@ -19,8 +19,9 @@ installed.
 
 ## Example
 
-```php{4,5}
+```php{5,6}
 <?php
+
 namespace App;
 
 str_contians('haystack', 'needle');
@@ -30,8 +31,8 @@ Util\slugify('Title');
 Reported:
 
 <ul>
-<li>line 4: Fix the name or install the package declaring str_contians().</li>
-<li>line 5: Fix the name or install the package declaring App\Util\slugify().</li>
+<li>line 5: Fix the name or install the package declaring str_contians().</li>
+<li>line 6: Fix the name or install the package declaring App\Util\slugify().</li>
 </ul>
 
 ## Detection

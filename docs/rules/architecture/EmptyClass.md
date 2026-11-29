@@ -16,39 +16,87 @@ weight or an unfinished stub.
 
 ## Example
 
-```php{9,10,11,12,20}
+```php{31,34,37,40,62}
 <?php
-class HasState  { private $count = 0; }
-class HasLimit  { const MAX = 10; }
-class HasAction { public function go() {} }
-trait Greets    { public function hi() {} }
-class UsesTrait { use Greets; }
-interface Marker {}
 
-class Placeholder {}
-class Tagged implements Marker {}
-trait Blank {}
-enum Mood {}
-enum Size { case Small; }
+class HasState
+{
+    private $count = 0;
+}
+class HasLimit
+{
+    const MAX = 10;
+}
+class HasAction
+{
+    public function go()
+    {
+    }
+}
+trait Greets
+{
+    public function hi()
+    {
+    }
+}
+class UsesTrait
+{
+    use Greets;
+}
+interface Marker
+{
+}
 
-class ParseFailure extends \InvalidArgumentException {}
-abstract class Shape { abstract public function area(); }
-class Dot extends Shape {}
+class Placeholder
+{
+}
+class Tagged implements Marker
+{
+}
+trait Blank
+{
+}
+enum Mood
+{
+}
+enum Size
+{
+    case Small;
+}
+
+class ParseFailure extends \InvalidArgumentException
+{
+}
+abstract class Shape
+{
+    abstract public function area();
+}
+class Dot extends Shape
+{
+}
 /** @deprecated use HasState */
-class OldStub {}
-class Fatal extends \Error {}
+class OldStub
+{
+}
+class Fatal extends \Error
+{
+}
 $x = new class {};
 ```
 
 Reported:
 
 <ul>
-<li>line 9: This class declares no members; remove it or give it a purpose.</li>
-<li>line 10: This class declares no members; remove it or give it a purpose.</li>
-<li>line 11: This class declares no members; remove it or give it a purpose.</li>
-<li>line 12: This enum declares no cases or methods.</li>
-<li>line 20: This class declares no members; remove it or give it a purpose.</li>
+<li>line 31: This class declares no members; remove it or give it a purpose.</li>
+<li>line 34: This class declares no members; remove it or give it a purpose.</li>
+<li>line 37: This class declares no members; remove it or give it a purpose.</li>
+<li>line 40: This enum declares no cases or methods.</li>
+<li>line 62: This class declares no members; remove it or give it a purpose.</li>
 </ul>
+
+## PHP versions
+
+No gating. Enums (8.1 syntax) are parsed and checked at every level.
 
 ## Configure
 

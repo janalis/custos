@@ -16,15 +16,18 @@ Store a value that does not retain the WeakMap key. This opt-in inspection appli
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{5}
 <?php
-$m = new WeakMap(); $o = new stdClass(); $m[$o] = $o;
+
+$m = new WeakMap();
+$o = new stdClass();
+$m[$o] = $o;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Store a value that does not retain the WeakMap key.</li>
+<li>line 5: Store a value that does not retain the WeakMap key.</li>
 </ul>
 
 ## Detection

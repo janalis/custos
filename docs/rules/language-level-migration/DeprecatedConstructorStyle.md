@@ -18,8 +18,9 @@ the method should be called `__construct`.
 
 ::: code-group
 
-```php{6,14,30} [Before]
+```php{7,15,40} [Before]
 <?php
+
 class Ledger
 {
     private $rows;
@@ -37,23 +38,36 @@ abstract class Shape
 
 class Counter
 {
-    public static function Counter() { return new self(); }
+    public static function Counter()
+    {
+        return new self();
+    }
 }
 
 class Wallet
 {
-    public function __construct($amount) {}
-    public function Wallet($amount) { $this->__construct($amount); }
+    public function __construct($amount)
+    {
+    }
+
+    public function Wallet($amount)
+    {
+        $this->__construct($amount);
+    }
 }
 
 class Gauge
 {
-    public function gauge() {}
+    public function gauge()
+    {
+    }
 }
 
 trait Logger
 {
-    public function Logger() {}
+    public function Logger()
+    {
+    }
 }
 
 interface Printer
@@ -64,6 +78,7 @@ interface Printer
 
 ```php [After fix]
 <?php
+
 class Ledger
 {
     private $rows;
@@ -81,23 +96,36 @@ abstract class Shape
 
 class Counter
 {
-    public static function Counter() { return new self(); }
+    public static function Counter()
+    {
+        return new self();
+    }
 }
 
 class Wallet
 {
-    public function __construct($amount) {}
-    public function Wallet($amount) { $this->__construct($amount); }
+    public function __construct($amount)
+    {
+    }
+
+    public function Wallet($amount)
+    {
+        $this->__construct($amount);
+    }
 }
 
 class Gauge
 {
-    public function __construct() {}
+    public function __construct()
+    {
+    }
 }
 
 trait Logger
 {
-    public function Logger() {}
+    public function Logger()
+    {
+    }
 }
 
 interface Printer
@@ -111,10 +139,15 @@ interface Printer
 Reported:
 
 <ul>
-<li>line 6: Class &#39;Ledger&#39; uses an old-style constructor; rename it to __construct.</li>
-<li>line 14: Class &#39;Shape&#39; uses an old-style constructor; rename it to __construct.</li>
-<li>line 30: Class &#39;Gauge&#39; uses an old-style constructor; rename it to __construct.</li>
+<li>line 7: Class &#39;Ledger&#39; uses an old-style constructor; rename it to __construct.</li>
+<li>line 15: Class &#39;Shape&#39; uses an old-style constructor; rename it to __construct.</li>
+<li>line 40: Class &#39;Gauge&#39; uses an old-style constructor; rename it to __construct.</li>
 </ul>
+
+## PHP versions
+
+Reported only for targets below PHP 8.0. Upstream does not gate the
+rule (see Divergences).
 
 ## Configure
 

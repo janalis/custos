@@ -14,15 +14,17 @@ Check transliteration before consuming text.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$s=transliterator_transliterate($transform,$input); strlen($s);
+
+$s = transliterator_transliterate($transform, $input);
+strlen($s);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check transliteration before consuming text.</li>
+<li>line 4: Check transliteration before consuming text.</li>
 </ul>
 
 ## Detection

@@ -280,7 +280,12 @@ func addSource(ix *index.Index, cfg *config.Config, path string, src []byte) *in
 // and the flow summaries; it reports whether other documents may need
 // analyzing again (false when only the document's own findings can have
 // changed).
-func (s *Server) reindexDoc(uri string) bool {
+func (s *Server) reindexDoc(uri string) (changed bool) {
+	defer func() {
+		if s.refreshComplexity() {
+			changed = true
+		}
+	}()
 	s.mu.Lock()
 	d, ok := s.docs[uri]
 	ix, cfg, build := s.index, s.cfg, s.flowBuild
@@ -355,6 +360,7 @@ func (s *Server) reindexDoc(uri string) bool {
 func (s *Server) refreshFlow() {
 	s.mu.Lock()
 	e, ix, cfg := s.engine, s.index, s.cfg
+	previous := s.flowBuild
 	builder := s.flowBuilder
 	if e == nil || !e.NeedsFlow() || ix == nil {
 		s.mu.Unlock()
@@ -429,9 +435,12 @@ func (s *Server) refreshFlow() {
 		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
 	}
 	s.mu.Lock()
-	if s.engine == e {
+	// Layer onto the current engine: a cost publication meanwhile shares the
+	// index and config this build summarized against. Any flow publication
+	// since it started (an incremental update of newer text) supersedes it.
+	if s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous {
 		s.flow, s.flowBuild, s.flowSymbols = build.Snapshot, build, built
-		s.engine = e.WithFlow(build.Snapshot)
+		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()
 }

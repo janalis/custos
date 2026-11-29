@@ -14,15 +14,19 @@ mysqli bindings accept only the supported integer, floating-point, string and bl
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-function bad(mysqli_stmt $s){$s->bind_param("x",$v);}
+
+function bad(mysqli_stmt $s)
+{
+    $s->bind_param("x", $v);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use only supported mysqli binding type letters.</li>
+<li>line 5: Use only supported mysqli binding type letters.</li>
 </ul>
 
 ## Detection

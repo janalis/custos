@@ -14,15 +14,17 @@ Check normalization before consuming text.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$s = Normalizer::normalize($input); strlen($s);
+
+$s = Normalizer::normalize($input);
+strlen($s);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check normalization before consuming text.</li>
+<li>line 4: Check normalization before consuming text.</li>
 </ul>
 
 ## Detection

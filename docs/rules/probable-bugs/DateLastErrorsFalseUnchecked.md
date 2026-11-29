@@ -14,15 +14,17 @@ Detect direct array access on getLastErrors result or a proven alias without exc
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$errors=DateTimeImmutable::getLastErrors(); echo $errors['warning_count'];
+
+$errors = DateTimeImmutable::getLastErrors();
+echo $errors['warning_count'];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle the false result before reading parsing diagnostics.</li>
+<li>line 4: Handle the false result before reading parsing diagnostics.</li>
 </ul>
 
 ## Detection

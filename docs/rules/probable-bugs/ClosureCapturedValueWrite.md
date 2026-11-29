@@ -14,15 +14,19 @@ Detect a closure writing a scalar captured by value when that closure is invoked
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$n = 0; $f = function () use ($n) { ++$n; }; $f(); echo $n;
+
+$n = 0;
+$f = function () use ($n) { ++$n; };
+$f();
+echo $n;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Capture the scalar by reference when updating outer state.</li>
+<li>line 4: Capture the scalar by reference when updating outer state.</li>
 </ul>
 
 ## Detection

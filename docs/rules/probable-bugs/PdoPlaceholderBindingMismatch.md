@@ -14,15 +14,20 @@ Detect execute on a resolved PDOStatement whose literal prepared SQL requires ma
 
 ## Example
 
-```php{2}
+```php{6}
 <?php
-function bad(PDO $pdo) { $s = $pdo->prepare('SELECT :id'); $s->execute(['other' => 2]); }
+
+function bad(PDO $pdo)
+{
+    $s = $pdo->prepare('SELECT :id');
+    $s->execute(['other' => 2]);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Match SQL placeholders to the effective parameter bindings.</li>
+<li>line 6: Match SQL placeholders to the effective parameter bindings.</li>
 </ul>
 
 ## Detection

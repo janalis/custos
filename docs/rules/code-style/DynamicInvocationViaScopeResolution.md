@@ -18,19 +18,29 @@ and breaks in static contexts. Such calls should use `->`.
 
 ::: code-group
 
-```php{16,22,23,24,40} [Before]
+```php{26,32,33,34,50} [Before]
 <?php
 
 class Engine
 {
-    public function start() {}
+    public function start()
+    {
+    }
 }
 
 class Car extends Engine
 {
-    public function start() {}
-    public function honk() {}
-    public static function build() {}
+    public function start()
+    {
+    }
+
+    public function honk()
+    {
+    }
+
+    public static function build()
+    {
+    }
 
     public static function factory()
     {
@@ -67,14 +77,24 @@ $car::build();
 
 class Engine
 {
-    public function start() {}
+    public function start()
+    {
+    }
 }
 
 class Car extends Engine
 {
-    public function start() {}
-    public function honk() {}
-    public static function build() {}
+    public function start()
+    {
+    }
+
+    public function honk()
+    {
+    }
+
+    public static function build()
+    {
+    }
 
     public static function factory()
     {
@@ -111,12 +131,16 @@ $car::build();
 Reported:
 
 <ul>
-<li>line 16: Call &#39;honk&#39; on an instance with &#39;-&gt;&#39; instead of &#39;::&#39;.</li>
-<li>line 22: Call &#39;honk&#39; with &#39;$this-&gt;&#39; instead of &#39;::&#39;.</li>
-<li>line 23: Call &#39;start&#39; with &#39;$this-&gt;&#39; instead of &#39;::&#39;.</li>
-<li>line 24: Call &#39;honk&#39; with &#39;$this-&gt;&#39; instead of &#39;::&#39;.</li>
-<li>line 40: Call &#39;honk&#39; on an instance with &#39;-&gt;&#39; instead of &#39;::&#39;.</li>
+<li>line 26: Call &#39;honk&#39; on an instance with &#39;-&gt;&#39; instead of &#39;::&#39;.</li>
+<li>line 32: Call &#39;honk&#39; with &#39;$this-&gt;&#39; instead of &#39;::&#39;.</li>
+<li>line 33: Call &#39;start&#39; with &#39;$this-&gt;&#39; instead of &#39;::&#39;.</li>
+<li>line 34: Call &#39;honk&#39; with &#39;$this-&gt;&#39; instead of &#39;::&#39;.</li>
+<li>line 50: Call &#39;honk&#39; on an instance with &#39;-&gt;&#39; instead of &#39;::&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

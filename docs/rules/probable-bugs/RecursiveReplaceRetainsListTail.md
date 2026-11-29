@@ -14,15 +14,17 @@ Recursive array replacement can leave entries from the end of an older list. Rep
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$c=array_replace_recursive(["hosts"=>["a","b"]],["hosts"=>["c"]]); echo $c["hosts"][1];
+
+$c = array_replace_recursive(["hosts" => ["a", "b"]], ["hosts" => ["c"]]);
+echo $c["hosts"][1];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Replace the list explicitly to remove its old tail.</li>
+<li>line 3: Replace the list explicitly to remove its old tail.</li>
 </ul>
 
 ## Detection

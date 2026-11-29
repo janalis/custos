@@ -18,10 +18,16 @@ and should be used instead.
 
 ::: code-group
 
-```php{8,9,10,11,12} [Before]
+```php{14,15,16,17,18} [Before]
 <?php
-class Stamp { const ISO8601 = 'Y'; }
-class LocalTime extends DateTime {}
+
+class Stamp
+{
+    const ISO8601 = 'Y';
+}
+class LocalTime extends DateTime
+{
+}
 
 function formats(DateTimeImmutable $at)
 {
@@ -41,8 +47,14 @@ function formats(DateTimeImmutable $at)
 
 ```php [After fix]
 <?php
-class Stamp { const ISO8601 = 'Y'; }
-class LocalTime extends DateTime {}
+
+class Stamp
+{
+    public const ISO8601 = 'Y';
+}
+class LocalTime extends DateTime
+{
+}
 
 function formats(DateTimeImmutable $at)
 {
@@ -65,12 +77,16 @@ function formats(DateTimeImmutable $at)
 Reported:
 
 <ul>
-<li>line 8: DATE_ISO8601 is not ISO-8601 compliant; use DATE_ATOM.</li>
-<li>line 9: DATE_ISO8601 is not ISO-8601 compliant; use DATE_ATOM.</li>
-<li>line 10: ISO8601 is not ISO-8601 compliant; use the ATOM constant.</li>
-<li>line 11: ISO8601 is not ISO-8601 compliant; use the ATOM constant.</li>
-<li>line 12: ISO8601 is not ISO-8601 compliant; use the ATOM constant.</li>
+<li>line 14: DATE_ISO8601 is not ISO-8601 compliant; use DATE_ATOM.</li>
+<li>line 15: DATE_ISO8601 is not ISO-8601 compliant; use DATE_ATOM.</li>
+<li>line 16: ISO8601 is not ISO-8601 compliant; use the ATOM constant.</li>
+<li>line 17: ISO8601 is not ISO-8601 compliant; use the ATOM constant.</li>
+<li>line 18: ISO8601 is not ISO-8601 compliant; use the ATOM constant.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

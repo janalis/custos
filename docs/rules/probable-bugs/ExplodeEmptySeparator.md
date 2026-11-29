@@ -14,15 +14,16 @@ Detect explode with a separator statically equal to the empty string.
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-$parts=explode('',$text);
+
+$parts = explode('', $text);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Supply a nonempty separator.</li>
+<li>line 3: Supply a nonempty separator.</li>
 </ul>
 
 ## Detection

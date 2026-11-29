@@ -14,15 +14,21 @@ Detect iterator_to_array with key preservation enabled/default on a resolved gen
 
 ## Example
 
-```php{2}
+```php{8}
 <?php
-function rows() { yield 'k' => 2; yield 'k' => 5; } $a = iterator_to_array(rows());
+
+function rows()
+{
+    yield 'k' => 2;
+    yield 'k' => 5;
+}
+$a = iterator_to_array(rows());
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve all yielded values when materializing the iterator.</li>
+<li>line 8: Preserve all yielded values when materializing the iterator.</li>
 </ul>
 
 ## Detection

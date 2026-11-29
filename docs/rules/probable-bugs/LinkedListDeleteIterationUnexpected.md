@@ -16,15 +16,18 @@ Preserve linked-list elements during iteration. This opt-in inspection applies t
 
 Finding with the rule explicitly enabled:
 
-```php{2}
+```php{5}
 <?php
-$l = new SplDoublyLinkedList(); $l->setIteratorMode(SplDoublyLinkedList::IT_MODE_DELETE); foreach ($l as $item) {}
+
+$l = new SplDoublyLinkedList();
+$l->setIteratorMode(SplDoublyLinkedList::IT_MODE_DELETE);
+foreach ($l as $item) {}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve linked-list elements during iteration.</li>
+<li>line 5: Preserve linked-list elements during iteration.</li>
 </ul>
 
 ## Detection

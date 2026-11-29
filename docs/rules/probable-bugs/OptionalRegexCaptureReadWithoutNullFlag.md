@@ -14,15 +14,17 @@ An unmatched optional regex capture can be absent from the results. Guard the ac
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-preg_match("/^(a)?b$/","b",$m);echo $m[1];
+
+preg_match("/^(a)?b$/", "b", $m);
+echo $m[1];
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Guard the unmatched optional capture or request null placeholders.</li>
+<li>line 4: Guard the unmatched optional capture or request null placeholders.</li>
 </ul>
 
 ## Detection

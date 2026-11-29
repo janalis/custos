@@ -1,0 +1,1 @@
+<?php function selected(array $items){$values=array();foreach($items as$value){if(is_int($value)||is_string($value)){$values[]=$value;$filtered=<warning descr="Avoid repeatedly filtering a growing collection; defer full-collection work when possible.">array_filter($values)</warning>;}}}

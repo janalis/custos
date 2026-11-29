@@ -19,11 +19,12 @@ keeps code consistent and avoids relying on legacy names.
 
 ::: code-group
 
-```php{2,3,4,5,6} [Before]
+```php{3,4,5,6,7} [Before]
 <?php
+
 $total = sizeof($rows);
-$csv   = \join(';', $cells);
-$ok    = is_long($port) && is_writeable($dir);
+$csv = \join(';', $cells);
+$ok = is_long($port) && is_writeable($dir);
 magic_quotes_runtime(0);
 $n = SizeOf($rows);
 $s = $builder->join(',');  // method call, not the alias function
@@ -31,9 +32,10 @@ $s = $builder->join(',');  // method call, not the alias function
 
 ```php [After fix]
 <?php
+
 $total = count($rows);
-$csv   = \implode(';', $cells);
-$ok    = is_int($port) && is_writable($dir);
+$csv = \implode(';', $cells);
+$ok = is_int($port) && is_writable($dir);
 magic_quotes_runtime(0);
 $n = count($rows);
 $s = $builder->join(',');  // method call, not the alias function
@@ -44,13 +46,18 @@ $s = $builder->join(',');  // method call, not the alias function
 Reported:
 
 <ul>
-<li>line 2: Use &#39;count(...)&#39; instead of the alias &#39;sizeof(...)&#39;.</li>
-<li>line 3: Use &#39;implode(...)&#39; instead of the alias &#39;join(...)&#39;.</li>
-<li>line 4: Use &#39;is_int(...)&#39; instead of the alias &#39;is_long(...)&#39;.</li>
-<li>line 4: Use &#39;is_writable(...)&#39; instead of the alias &#39;is_writeable(...)&#39;.</li>
-<li>line 5: &#39;magic_quotes_runtime(...)&#39; is a legacy alias (deprecated 5.3, removed 7.0); stop relying on it.</li>
-<li>line 6: Use &#39;count(...)&#39; instead of the alias &#39;SizeOf(...)&#39;.</li>
+<li>line 3: Use &#39;count(...)&#39; instead of the alias &#39;sizeof(...)&#39;.</li>
+<li>line 4: Use &#39;implode(...)&#39; instead of the alias &#39;join(...)&#39;.</li>
+<li>line 5: Use &#39;is_int(...)&#39; instead of the alias &#39;is_long(...)&#39;.</li>
+<li>line 5: Use &#39;is_writable(...)&#39; instead of the alias &#39;is_writeable(...)&#39;.</li>
+<li>line 6: &#39;magic_quotes_runtime(...)&#39; is a legacy alias (deprecated 5.3, removed 7.0); stop relying on it.</li>
+<li>line 7: Use &#39;count(...)&#39; instead of the alias &#39;SizeOf(...)&#39;.</li>
 </ul>
+
+## PHP versions
+
+No gating of the report. (Removed functions in Table B are still reported
+at any level.) The Table A fix depends on the level through F3.
 
 ## Configure
 

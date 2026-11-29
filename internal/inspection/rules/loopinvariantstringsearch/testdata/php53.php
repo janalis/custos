@@ -1,0 +1,1 @@
+<?php function matches(array $items){$text='alpha,beta';foreach($items as$item){$position=<warning descr="Avoid repeatedly searching unchanged strings; reuse the search result when valid.">strpos($text,'beta')</warning>;}}

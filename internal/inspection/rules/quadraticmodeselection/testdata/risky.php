@@ -1,0 +1,1 @@
+<?php function mode(array $values) { $maximum=0; $winner=null; <warning descr="Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.">foreach($values as $query) { $rank=0; foreach($values as $value) { if($value===$query) { $rank++; } } if($rank>$maximum){$maximum=$rank;$winner=$query;} }</warning> return $winner; }

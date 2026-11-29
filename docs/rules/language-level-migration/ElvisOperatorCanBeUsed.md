@@ -18,32 +18,34 @@ shorter and evaluates the condition once.
 
 ::: code-group
 
-```php{2,3,4,5} [Before]
+```php{3,4,5,6} [Before]
 <?php
-$label  = $name ? $name : 'guest';
-$limit  = $cfg['max'] ? ( $cfg['max'] ) : 10;
-$owner  = (($user)) ? $user : $fallback;
-$title  = $page->title ? $page->title : (DEFAULT_TITLE);
 
-$keep1  = $name ?: 'guest';
-$keep2  = $name ? 'guest' : $name;
-$keep3  = !$name ? $name : 'guest';
-$keep4  = isset($name) ? $name : 'guest';
-$keep5  = getTitle() ? getTitle() : DEFAULT_TITLE;
+$label = $name ? $name : 'guest';
+$limit = $cfg['max'] ? ($cfg['max']) : 10;
+$owner = (($user)) ? $user : $fallback;
+$title = $page->title ? $page->title : (DEFAULT_TITLE);
+
+$keep1 = $name ?: 'guest';
+$keep2 = $name ? 'guest' : $name;
+$keep3 = !$name ? $name : 'guest';
+$keep4 = isset($name) ? $name : 'guest';
+$keep5 = getTitle() ? getTitle() : DEFAULT_TITLE;
 ```
 
 ```php [After fix]
 <?php
-$label  = $name ?: 'guest';
-$limit  = $cfg['max'] ?: 10;
-$owner  = (($user)) ?: $fallback;
-$title  = $page->title ?: (DEFAULT_TITLE);
 
-$keep1  = $name ?: 'guest';
-$keep2  = $name ? 'guest' : $name;
-$keep3  = !$name ? $name : 'guest';
-$keep4  = isset($name) ? $name : 'guest';
-$keep5  = getTitle() ? getTitle() : DEFAULT_TITLE;
+$label = $name ?: 'guest';
+$limit = $cfg['max'] ?: 10;
+$owner = (($user)) ?: $fallback;
+$title = $page->title ?: (DEFAULT_TITLE);
+
+$keep1 = $name ?: 'guest';
+$keep2 = $name ? 'guest' : $name;
+$keep3 = !$name ? $name : 'guest';
+$keep4 = isset($name) ? $name : 'guest';
+$keep5 = getTitle() ? getTitle() : DEFAULT_TITLE;
 ```
 
 :::
@@ -51,11 +53,16 @@ $keep5  = getTitle() ? getTitle() : DEFAULT_TITLE;
 Reported:
 
 <ul>
-<li>line 2: Use the short ternary: &#39;$name ?: &#39;guest&#39;&#39;.</li>
-<li>line 3: Use the short ternary: &#39;$cfg[&#39;max&#39;] ?: 10&#39;.</li>
-<li>line 4: Use the short ternary: &#39;(($user)) ?: $fallback&#39;.</li>
-<li>line 5: Use the short ternary: &#39;$page-&gt;title ?: (DEFAULT_TITLE)&#39;.</li>
+<li>line 3: Use the short ternary: &#39;$name ?: &#39;guest&#39;&#39;.</li>
+<li>line 4: Use the short ternary: &#39;$cfg[&#39;max&#39;] ?: 10&#39;.</li>
+<li>line 5: Use the short ternary: &#39;(($user)) ?: $fallback&#39;.</li>
+<li>line 6: Use the short ternary: &#39;$page-&gt;title ?: (DEFAULT_TITLE)&#39;.</li>
 </ul>
+
+## PHP versions
+
+Upstream applies no gating (the short ternary exists since PHP 5.3, the
+minimum custos supports).
 
 ## Configure
 

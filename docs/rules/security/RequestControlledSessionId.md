@@ -14,15 +14,16 @@ Accepting a session identifier from request data can let a caller choose the ses
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
+
 session_id($_GET["sid"]);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Generate session identifiers independently of request data.</li>
+<li>line 3: Generate session identifiers independently of request data.</li>
 </ul>
 
 ## Detection

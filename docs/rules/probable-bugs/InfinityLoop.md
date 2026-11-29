@@ -17,8 +17,9 @@ or a differently named method.
 
 ## Example
 
-```php{8,13,19,34,56}
+```php{9,14,20,35,57}
 <?php
+
 class Settings
 {
     private $theme;
@@ -81,12 +82,16 @@ class Settings
 Reported:
 
 <ul>
-<li>line 8: Method calls itself unconditionally; this recursion never ends.</li>
-<li>line 13: Method calls itself unconditionally; this recursion never ends.</li>
-<li>line 19: Method calls itself unconditionally; this recursion never ends.</li>
-<li>line 34: Method calls itself unconditionally; this recursion never ends.</li>
-<li>line 56: Method calls itself unconditionally; this recursion never ends.</li>
+<li>line 9: Method calls itself unconditionally; this recursion never ends.</li>
+<li>line 14: Method calls itself unconditionally; this recursion never ends.</li>
+<li>line 20: Method calls itself unconditionally; this recursion never ends.</li>
+<li>line 35: Method calls itself unconditionally; this recursion never ends.</li>
+<li>line 57: Method calls itself unconditionally; this recursion never ends.</li>
 </ul>
+
+## PHP versions
+
+No gating.
 
 ## Configure
 

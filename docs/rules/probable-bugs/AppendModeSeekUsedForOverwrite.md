@@ -16,15 +16,23 @@ Use an overwrite-capable stream mode.
 
 Finding:
 
-```php{2}
+```php{10}
 <?php
-$fp = fopen($path, "a"); if ($fp === false) { return; } if (fseek($fp, 0) !== 0) { return; } fwrite($fp, "head");
+
+$fp = fopen($path, "a");
+if ($fp === false) {
+    return;
+}
+if (fseek($fp, 0) !== 0) {
+    return;
+}
+fwrite($fp, "head");
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use an overwrite-capable stream mode.</li>
+<li>line 10: Use an overwrite-capable stream mode.</li>
 </ul>
 
 ## Detection

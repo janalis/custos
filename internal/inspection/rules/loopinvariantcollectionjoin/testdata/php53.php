@@ -1,0 +1,1 @@
+<?php function joined(array $items){$parts=array('alpha','beta');foreach($items as$item){$text=<warning descr="Avoid repeatedly joining an unchanged collection; reuse the joined result when valid.">implode(',',$parts)</warning>;}}

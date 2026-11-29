@@ -14,15 +14,18 @@ Preserve child nodes when adding element text. This inspection is disabled by de
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$d=new DOMDocument(); $d->loadXML('<box><part/></box>'); $d->documentElement->nodeValue='added';
+
+$d = new DOMDocument();
+$d->loadXML('<box><part/></box>');
+$d->documentElement->nodeValue = 'added';
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve child nodes when adding element text.</li>
+<li>line 5: Preserve child nodes when adding element text.</li>
 </ul>
 
 ## Detection

@@ -14,16 +14,21 @@ Detect a password input positively established by an HTML password-field mapping
 
 ## Example
 
-```php{3}
+```php{7}
 <?php
-/** @custos-credential-store */ function saveCredential($hash) {}
-/** @param password-string $password */ function bad($password) { saveCredential(md5($password)); }
+/** @custos-credential-store */ function saveCredential($hash)
+{
+}
+/** @param password-string $password */ function bad($password)
+{
+    saveCredential(md5($password));
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 3: Store passwords with a password hashing API.</li>
+<li>line 7: Store passwords with a password hashing API.</li>
 </ul>
 
 ## Detection

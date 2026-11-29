@@ -2,9 +2,11 @@
 package fixing
 
 import (
+	"bytes"
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -56,7 +58,9 @@ func Apply(src []byte, edits []diagnostic.TextEdit) ([]byte, int) {
 
 // Options control FixSource.
 type Options struct {
-	Parse syntax.Options
+	// AllowRisky enables fixes with explicitly documented behavioral assumptions.
+	AllowRisky bool
+	Parse      syntax.Options
 	// Filter selects which findings to fix (nil = all fixable findings).
 	Filter func(diagnostic.Finding) bool
 	// SinglePass applies the fixes of the first analysis only (IDE
@@ -95,7 +99,7 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 		var edits []diagnostic.TextEdit
 		var groups []fixGroup
 		for _, fd := range e.Analyze(f) {
-			if len(fd.Fixes) == 0 || (opt.Filter != nil && !opt.Filter(fd)) {
+			if len(fd.Fixes) == 0 || (!opt.AllowRisky && fd.Fixes[0].Risky) || (opt.Filter != nil && !opt.Filter(fd)) {
 				continue
 			}
 			key := keyOf(fd, res.Source)
@@ -116,7 +120,7 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 		}
 		out, n, next := applyParsed(path, res.Source, edits, opt.Parse)
 		res.Iterations++
-		if had := versionOf(f); !next.ParsesWorse(f) && tooNewFor(opt.Parse.Version, next, had) {
+		if had := versionOf(f); !next.ParsesWorse(f) && (tooNewFor(opt.Parse.Version, next, had) || changesOutput(f, next)) {
 			// Rare: keep only the fixes that are compatible together.
 			left := len(tooNew)
 			out, n, next = compatibleEdits(path, res.Source, f, groups, opt.Parse, had, tooNew)
@@ -227,6 +231,47 @@ func tooNewFor(target phpversion.Version, after *syntax.File, had func() phpvers
 	return need > target && need > had()
 }
 
+// KeepsOutput reports whether after, the parsed result of fixing before,
+// prints the same inline text: a fix must not insert code after a close tag,
+// where it becomes output. before is only parsed when either may print.
+func KeepsOutput(path string, before []byte, after *syntax.File, opt syntax.Options) bool {
+	if !mayPrint(before) && !mayPrint(after.Src) {
+		return true
+	}
+	return !changesOutput(syntax.ParseBest(path, before, opt), after)
+}
+
+var openTag, closeTag = []byte("<?"), []byte("?>")
+
+// mayPrint reports whether PHP source can hold inline text: after a close
+// tag, or before its first open tag. A file without any open tag is not PHP
+// (composer.json): rules requesting it rewrite its text on purpose.
+func mayPrint(src []byte) bool {
+	open := bytes.Index(src, openTag)
+	return open >= 0 && (open > 0 || bytes.Contains(src, closeTag))
+}
+
+// changesOutput reports whether after prints other inline text than before.
+func changesOutput(before, after *syntax.File) bool {
+	if !mayPrint(before.Src) && !mayPrint(after.Src) {
+		return false
+	}
+	return inlineOutput(before) != inlineOutput(after)
+}
+
+// inlineOutput concatenates the inline text a file prints, in order.
+func inlineOutput(f *syntax.File) string {
+	var b strings.Builder
+	syntax.Inspect(f, func(n syntax.Node) bool {
+		if h, ok := n.(*syntax.InlineHTML); ok {
+			b.WriteString(h.Raw)
+			b.WriteByte(0)
+		}
+		return true
+	})
+	return b.String()
+}
+
 // versionOf returns RequiredVersion(f), computed once on first call.
 func versionOf(f *syntax.File) func() phpversion.Version {
 	return sync.OnceValue(func() phpversion.Version {
@@ -248,6 +293,14 @@ func compatibleEdits(path string, src []byte, f *syntax.File, groups []fixGroup,
 		try := slices.Concat(kept, g.edits)
 		o, k, t := applyParsed(path, src, try, opt)
 		if t.ParsesWorse(f) {
+			continue
+		}
+		if changesOutput(f, t) {
+			// Edits landing after a close tag would be printed: never retry
+			// a group that does so on its own.
+			if _, _, alone := applyParsed(path, src, g.edits, opt); len(kept) == 0 || changesOutput(f, alone) {
+				tooNew[g.key] = true
+			}
 			continue
 		}
 		if tooNewFor(opt.Version, t, had) {

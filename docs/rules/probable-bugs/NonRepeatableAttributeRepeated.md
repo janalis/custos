@@ -16,15 +16,21 @@ Remove the repeated attribute.
 
 Finding:
 
-```php{2}
+```php{6}
 <?php
-#[Attribute] class Label {} #[Label, Label] class Parcel {}
+
+#[Attribute] class Label
+{
+}
+#[Label, Label] class Parcel
+{
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Remove the repeated attribute.</li>
+<li>line 6: Remove the repeated attribute.</li>
 </ul>
 
 ## Detection

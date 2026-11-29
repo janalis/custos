@@ -15,8 +15,10 @@ import (
 
 // Options contains resolved configuration; adapters own flags and settings.
 type Options struct {
-	Root           string
-	Paths, Exclude []string
+	// AllowRiskyFixes explicitly enables risky automatic quick-fixes.
+	AllowRiskyFixes bool
+	Root            string
+	Paths, Exclude  []string
 	// Scope lists the project paths whose PHP files are indexed for symbols
 	// besides the analyzed ones, so cross-file facts do not depend on which
 	// files a run names. Empty means Paths.
@@ -48,6 +50,10 @@ type Project struct {
 	Engine  *analysis.Engine
 	Files   []string
 	Options Options
+
+	// complexityScope is the scope the last analysis published to rules,
+	// reused by Complexity estimates.
+	complexityScope *ComplexityScope
 }
 
 // Open configures inspections and discovers their requested file patterns.
@@ -61,6 +67,12 @@ func Open(rules []analysis.Rule, opt Options) (*Project, error) {
 		return nil, err
 	}
 	return &Project{Engine: engine, Files: files, Options: opt}, nil
+}
+
+// phpSource reports whether a discovered file is analyzed as PHP rather
+// than as a file a rule requested by name (composer.json).
+func phpSource(path string, patterns []string) bool {
+	return strings.HasSuffix(path, ".php") || !matchesAny(filepath.Base(path), patterns)
 }
 
 // AnalyzeReport indexes project and vendor declarations, reuses read sources,
@@ -79,7 +91,7 @@ func (p *Project) AnalyzeReport() []diagnostic.FileResult {
 func (p *Project) PrepareFixes() []PreparedFix {
 	engine, sources, _, _, saved := p.prepare(false, false)
 	defer saved()
-	return PrepareFixes(engine, p.Files, sources, p.Options.Parse)
+	return prepareFixes(engine, p.Files, sources, p.Options.Parse, p.Options.AllowRiskyFixes)
 }
 
 // prepare attaches the project index and flow snapshot the engine needs. It
@@ -104,7 +116,7 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 	var at []int
 	patterns := engine.FilePatterns()
 	for i, f := range p.Files {
-		if strings.HasSuffix(f, ".php") || !matchesAny(filepath.Base(f), patterns) {
+		if phpSource(f, patterns) {
 			php, at = append(php, f), append(at, i)
 		}
 	}
@@ -120,6 +132,20 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 	ix.SetWorld(ComposerWorld(p.Options.Root, scope, indexed, skipped, ix))
 	ix.Freeze()
 	engine = engine.WithIndex(ix)
+	if engine.NeedsComplexity() {
+		captured := map[string][]byte{}
+		var unreadable []string
+		for i, path := range php {
+			if read[i] != nil {
+				captured[path] = read[i]
+			} else {
+				unreadable = append(unreadable, path)
+			}
+		}
+		p.complexityScope = LoadComplexityScope(scope, p.Options.Exclude, captured, unreadable, p.Options.Parse, ix, p.Options.Analysis.PHP)
+		engine = engine.WithComplexity(p.complexityScope.Snapshot())
+	}
+
 	var snapshot *flow.Snapshot
 	var options flow.Options
 	if engine.NeedsFlow() {

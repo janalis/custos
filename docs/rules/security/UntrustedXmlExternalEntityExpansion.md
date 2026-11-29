@@ -14,15 +14,17 @@ Expanding external entities in request-controlled XML can expose external resour
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$d=new DOMDocument(); $d->loadXML($_POST["xml"],LIBXML_NOENT|LIBXML_DTDLOAD);
+
+$d = new DOMDocument();
+$d->loadXML($_POST["xml"], LIBXML_NOENT | LIBXML_DTDLOAD);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Disable external entity expansion for request-controlled XML.</li>
+<li>line 4: Disable external entity expansion for request-controlled XML.</li>
 </ul>
 
 ## Detection

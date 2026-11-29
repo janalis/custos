@@ -17,18 +17,38 @@ reference") and the callee's writes are lost.
 
 ## Example
 
-```php{17,18,19,20}
+```php{37,38,39,40}
 <?php
+
 class Store
 {
     public $items = [];
-    public function &all() { return $this->items; }
-    public function fill(&$target, $extra = null) { $target = []; }
-    public function plain() { return []; }
-    public static function make() { return []; }
+
+    public function &all()
+    {
+        return $this->items;
+    }
+
+    public function fill(&$target, $extra = null)
+    {
+        $target = [];
+    }
+
+    public function plain()
+    {
+        return [];
+    }
+
+    public static function make()
+    {
+        return [];
+    }
 }
 
-function push_one(array &$list) { $list[] = 1; }
+function push_one(array &$list)
+{
+    $list[] = 1;
+}
 
 $s = new Store();
 $s->fill($s->items, $s->plain());
@@ -47,11 +67,16 @@ key($s->plain());
 Reported:
 
 <ul>
-<li>line 17: Pass a variable here: this parameter is taken by reference.</li>
-<li>line 18: Pass a variable here: this parameter is taken by reference.</li>
-<li>line 19: Pass a variable here: this parameter is taken by reference.</li>
-<li>line 20: Pass a variable here: this parameter is taken by reference.</li>
+<li>line 37: Pass a variable here: this parameter is taken by reference.</li>
+<li>line 38: Pass a variable here: this parameter is taken by reference.</li>
+<li>line 39: Pass a variable here: this parameter is taken by reference.</li>
+<li>line 40: Pass a variable here: this parameter is taken by reference.</li>
 </ul>
+
+## PHP versions
+
+- D3's treatment of `new` depends on the configured level (< 7.0 vs ≥ 7.0).
+  The EA fixture runs at PHP 7.0, where `new` arguments are reported.
 
 ## Configure
 

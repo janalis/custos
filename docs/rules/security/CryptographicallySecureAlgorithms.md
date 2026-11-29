@@ -17,8 +17,9 @@ use so a stronger algorithm can be chosen.
 
 ## Example
 
-```php{8,9,10}
+```php{9,10,11}
 <?php
+
 namespace Vault;
 
 final class Sealer
@@ -26,10 +27,11 @@ final class Sealer
     public function seal($key, $data)
     {
         $legacy = mcrypt_encrypt(MCRYPT_TRIPLEDES, $key, $data, 'cbc');
-        $wide   = [\MCRYPT_RIJNDAEL_256];
+        $wide = [\MCRYPT_RIJNDAEL_256];
         if (CRYPT_MD5 === 1) {
             return openssl_encrypt($data, 'aes-128-gcm', $key);
         }
+
         return [$legacy, $wide, MCRYPT_RIJNDAEL_128, CRYPT_BLOWFISH, OPENSSL_ALGO_SHA1];
     }
 }
@@ -46,10 +48,15 @@ class CipherMatrixTest
 Reported:
 
 <ul>
-<li>line 8: Weak algorithm selected via MCRYPT_TRIPLEDES (3DES); prefer MCRYPT_RIJNDAEL_128.</li>
-<li>line 9: Weak algorithm selected via MCRYPT_RIJNDAEL_256 (Rijndael with a 256-bit block is not AES); prefer MCRYPT_RIJNDAEL_128 with a 256-bit key.</li>
-<li>line 10: Weak algorithm selected via CRYPT_MD5 (MD5); prefer CRYPT_BLOWFISH.</li>
+<li>line 9: Weak algorithm selected via MCRYPT_TRIPLEDES (3DES); prefer MCRYPT_RIJNDAEL_128.</li>
+<li>line 10: Weak algorithm selected via MCRYPT_RIJNDAEL_256 (Rijndael with a 256-bit block is not AES); prefer MCRYPT_RIJNDAEL_128 with a 256-bit key.</li>
+<li>line 11: Weak algorithm selected via CRYPT_MD5 (MD5); prefer CRYPT_BLOWFISH.</li>
 </ul>
+
+## PHP versions
+
+No gating (mcrypt constants are reported even on PHP versions where the
+extension no longer exists).
 
 ## Configure
 

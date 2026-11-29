@@ -16,15 +16,21 @@ Form-style query encoding differs from RFC3986 encoding for spaces. Select RFC39
 
 The positive example requires `signatureFunctions: ["signRfc3986"]` in this rule’s options. The default empty list establishes no application signature policy.
 
-```php{2}
+```php{5}
 <?php
-function signRfc3986($key){$q=http_build_query(["q"=>"a b"]);return hash_hmac("sha256",$q,$key);}
+
+function signRfc3986($key)
+{
+    $q = http_build_query(["q" => "a b"]);
+
+    return hash_hmac("sha256", $q, $key);
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use RFC3986 query encoding for this signature protocol.</li>
+<li>line 5: Use RFC3986 query encoding for this signature protocol.</li>
 </ul>
 
 ## Detection

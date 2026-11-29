@@ -14,17 +14,30 @@ Inspect the asynchronous PostgreSQL result status.
 
 ## Example
 
-```php{2,3}
+```php{5,13}
 <?php
-function f($c) { if(pg_send_query($c,'SELECT 7')){ return true; } return false; }
-function g($c) { if (pg_send_query($c, 'SELECT 8')) return true; return false; }
+
+function f($c)
+{
+    if (pg_send_query($c, 'SELECT 7')) {
+        return true;
+    }
+
+    return false;
+}
+function g($c)
+{
+    if (pg_send_query($c, 'SELECT 8')) return true;
+
+    return false;
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Inspect the asynchronous PostgreSQL result status.</li>
-<li>line 3: Inspect the asynchronous PostgreSQL result status.</li>
+<li>line 5: Inspect the asynchronous PostgreSQL result status.</li>
+<li>line 13: Inspect the asynchronous PostgreSQL result status.</li>
 </ul>
 
 ## Detection

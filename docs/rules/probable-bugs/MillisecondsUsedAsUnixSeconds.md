@@ -14,15 +14,16 @@ Detect date, gmdate or DateTime setTimestamp consuming a positive literal timest
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-echo date('c',1730000000000);
+
+echo date('c', 1730000000000);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Convert millisecond timestamps to seconds explicitly.</li>
+<li>line 3: Convert millisecond timestamps to seconds explicitly.</li>
 </ul>
 
 ## Detection

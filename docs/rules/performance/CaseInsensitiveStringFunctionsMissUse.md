@@ -19,8 +19,9 @@ the same result faster.
 
 ::: code-group
 
-```php{5,6,7,8,13} [Before]
+```php{6,7,8,9,14} [Before]
 <?php
+
 function parts($path, $mode)
 {
     $sep = '::';
@@ -38,12 +39,14 @@ function parts($path, $mode)
     foreach (['-', '_'] as $mark) {
         $j = stripos($path, $mark);
     }
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j];
 }
 ```
 
 ```php [After fix]
 <?php
+
 function parts($path, $mode)
 {
     $sep = '::';
@@ -61,6 +64,7 @@ function parts($path, $mode)
     foreach (['-', '_'] as $mark) {
         $j = stripos($path, $mark);
     }
+
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i, $j];
 }
 ```
@@ -70,12 +74,16 @@ function parts($path, $mode)
 Reported:
 
 <ul>
-<li>line 5: Needle has no letters; use &#39;strpos(...)&#39; instead.</li>
-<li>line 6: Needle has no letters; use &#39;strrpos(...)&#39; instead.</li>
-<li>line 7: Needle has no letters; use &#39;strstr(...)&#39; instead.</li>
-<li>line 8: Needle has no letters; use &#39;strpos(...)&#39; instead.</li>
-<li>line 13: Needle has no letters; use &#39;strpos(...)&#39; instead.</li>
+<li>line 6: Needle has no letters; use &#39;strpos(...)&#39; instead.</li>
+<li>line 7: Needle has no letters; use &#39;strrpos(...)&#39; instead.</li>
+<li>line 8: Needle has no letters; use &#39;strstr(...)&#39; instead.</li>
+<li>line 9: Needle has no letters; use &#39;strpos(...)&#39; instead.</li>
+<li>line 14: Needle has no letters; use &#39;strpos(...)&#39; instead.</li>
 </ul>
+
+## PHP versions
+
+No gating. The EA test runs at the PhpStorm default level (between 5.6 and 7.0).
 
 ## Configure
 

@@ -16,15 +16,20 @@ Open the stream with read access.
 
 Finding:
 
-```php{2}
+```php{7}
 <?php
-$fp = fopen($path, "w"); if ($fp === false) { return; } fread($fp, 8);
+
+$fp = fopen($path, "w");
+if ($fp === false) {
+    return;
+}
+fread($fp, 8);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Open the stream with read access.</li>
+<li>line 7: Open the stream with read access.</li>
 </ul>
 
 ## Detection

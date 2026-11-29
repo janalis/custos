@@ -18,9 +18,12 @@ return `false`, so the extra argument is a bug when targeting PHP < 7.1.
 
 Target PHP 7.0:
 
-```php{6,7,10,11}
+```php{9,10,13,14}
 <?php
-class Clock extends DateTime {}
+
+class Clock extends DateTime
+{
+}
 
 function rewind_clock(DateTime $d, Clock $c, DateTimeImmutable $i, $usec)
 {
@@ -37,11 +40,19 @@ function rewind_clock(DateTime $d, Clock $c, DateTimeImmutable $i, $usec)
 Reported:
 
 <ul>
-<li>line 6: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
-<li>line 7: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
+<li>line 9: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
 <li>line 10: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
-<li>line 11: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
+<li>line 13: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
+<li>line 14: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
 </ul>
+
+## PHP versions
+
+Active only for target versions `< 7.1` (`php.max = 7.0`). Note: upstream
+test cases without an explicit language level run under the IDE's test
+default, which is below 7.1, so this rule is active for them; the single
+upstream case for this rule sets 7.0 explicitly. Custos' default target
+version may be higher — conformance runs must use the case's PHP level.
 
 ## Configure
 

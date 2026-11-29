@@ -16,14 +16,16 @@ Detect usort, uasort, or uksort with a local comparator whose every returned val
 
 ::: code-group
 
-```php{2} [Before]
+```php{3} [Before]
 <?php
-usort($xs, fn($a, $b) => $a > $b);
+
+usort($xs, fn ($a, $b) => $a > $b);
 ```
 
 ```php [After fix]
 <?php
-usort($xs, fn($a, $b) => $a <=> $b);
+
+usort($xs, fn ($a, $b) => $a <=> $b);
 ```
 
 :::
@@ -31,7 +33,7 @@ usort($xs, fn($a, $b) => $a <=> $b);
 Reported:
 
 <ul>
-<li>line 2: Return a three-way integer comparison result.</li>
+<li>line 3: Return a three-way integer comparison result.</li>
 </ul>
 
 ## Detection

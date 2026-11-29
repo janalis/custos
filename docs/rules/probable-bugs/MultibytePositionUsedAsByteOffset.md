@@ -14,15 +14,18 @@ Multibyte character positions are not byte offsets. Use matching multibyte opera
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$s="été";$p=mb_strpos($s,"t",0,"UTF-8");echo substr($s,$p,1);
+
+$s = "été";
+$p = mb_strpos($s, "t", 0, "UTF-8");
+echo substr($s, $p, 1);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use multibyte offsets with multibyte slicing.</li>
+<li>line 5: Use multibyte offsets with multibyte slicing.</li>
 </ul>
 
 ## Detection

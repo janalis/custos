@@ -18,14 +18,28 @@ not reported.
 
 ## Example
 
-```php{6,8}
+```php{19,22}
 <?php
-class Order { public function total(): int { return 0; } }
-class Cart {
-    public function last(): ?Order { return null; }
-    public function sum(?Order $order, ?array $lines): int {
+
+class Order
+{
+    public function total(): int
+    {
+        return 0;
+    }
+}
+class Cart
+{
+    public function last(): ?Order
+    {
+        return null;
+    }
+
+    public function sum(?Order $order, ?array $lines): int
+    {
         echo $lines['a'];
         $last = $this->last();
+
         return $last->total();
     }
 }
@@ -34,8 +48,8 @@ class Cart {
 Reported:
 
 <ul>
-<li>line 6: Check this value for null before the access: it is array|null.</li>
-<li>line 8: Check this value for null before the access: it is Order|null.</li>
+<li>line 19: Check this value for null before the access: it is array|null.</li>
+<li>line 22: Check this value for null before the access: it is Order|null.</li>
 </ul>
 
 ## Detection

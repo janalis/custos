@@ -14,15 +14,18 @@ Preserve keys during collation sorting. Disabled by default. Explicit enablement
 
 ## Example
 
-```php{2}
+```php{5}
 <?php
-$c=new Collator("en_US"); $a=["part-q"=>"Quartz","part-a"=>"Amber"]; $c->sort($a);
+
+$c = new Collator("en_US");
+$a = ["part-q" => "Quartz", "part-a" => "Amber"];
+$c->sort($a);
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Preserve keys during collation sorting.</li>
+<li>line 5: Preserve keys during collation sorting.</li>
 </ul>
 
 ## Detection

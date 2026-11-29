@@ -17,8 +17,9 @@ null.
 
 ## Example
 
-```php{4}
+```php{5}
 <?php
+
 function label(int $id): string
 {
     return $id->name;
@@ -28,7 +29,7 @@ function label(int $id): string
 Reported:
 
 <ul>
-<li>line 4: Access this member on an object, not int.</li>
+<li>line 5: Access this member on an object, not int.</li>
 </ul>
 
 ## Detection

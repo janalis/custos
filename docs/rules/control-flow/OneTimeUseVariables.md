@@ -18,146 +18,193 @@ adding meaning. The value can be used directly at the consumption site.
 
 ::: code-group
 
-```php{2,6,11,16,22,27} [Before]
+```php{3,8,15,21,29,36} [Before]
 <?php
+
 $total = 40 + 2;
 return $total;
 
-function makeUser() {
+function makeUser()
+{
     $user = new User();
+
     return $user->name;
 }
 
-function failWith($why) {
+function failWith($why)
+{
     $err = new DomainError($why);
     throw $err;
 }
 
-function split2() {
+function split2()
+{
     $parts = explode(':', 'a:b');
     [$head, $tail] = $parts;
-    return $head . $tail;
+
+    return $head.$tail;
 }
 
-function pick($a, $b) {
+function pick($a, $b)
+{
     $chosen = $a ?: $b;
+
     return $chosen->label;
 }
 
-function copyOf($proto) {
+function copyOf($proto)
+{
     $dup = clone $proto;
+
     return $dup->fresh();
 }
 
-function &byRef() {
+function &byRef()
+{
     $slot = null;
+
     return $slot;
 }
 
-function twice() {
+function twice()
+{
     $n = compute();
     $n = $n * 2;
+
     return $n;
 }
 
-function readAgain() {
+function readAgain()
+{
     $cfg = load();
     [$k] = $cfg;
+
     return $cfg ? $k : null;
 }
 
-function annotated() {
+function annotated()
+{
     /** @var Gadget $g */
     $g = factory();
+
     return $g;
 }
 
-function staticAccess() {
+function staticAccess()
+{
     $cls = whichClass();
+
     return $cls::build();
 }
 
-function compound($v) {
+function compound($v)
+{
     $v .= '!';
+
     return $v;
 }
 
 $fn = function () use (&$acc) {
     $acc = 5;
+
     return $acc;
 };
 
-function refParam(&$out) {
+function refParam(&$out)
+{
     $out = 1;
+
     return $out;
 }
 ```
 
 ```php [After fix]
 <?php
+
 return 40 + 2;
 
-function makeUser() {
+function makeUser()
+{
     return (new User())->name;
 }
 
-function failWith($why) {
+function failWith($why)
+{
     throw new DomainError($why);
 }
 
-function split2() {
+function split2()
+{
     [$head, $tail] = explode(':', 'a:b');
-    return $head . $tail;
+
+    return $head.$tail;
 }
 
-function pick($a, $b) {
+function pick($a, $b)
+{
     return ($a ?: $b)->label;
 }
 
-function copyOf($proto) {
+function copyOf($proto)
+{
     return (clone $proto)->fresh();
 }
 
-function &byRef() {
+function &byRef()
+{
     $slot = null;
+
     return $slot;
 }
 
-function twice() {
+function twice()
+{
     $n = compute();
     $n = $n * 2;
+
     return $n;
 }
 
-function readAgain() {
+function readAgain()
+{
     $cfg = load();
     [$k] = $cfg;
+
     return $cfg ? $k : null;
 }
 
-function annotated() {
+function annotated()
+{
     /** @var Gadget $g */
     $g = factory();
+
     return $g;
 }
 
-function staticAccess() {
+function staticAccess()
+{
     $cls = whichClass();
+
     return $cls::build();
 }
 
-function compound($v) {
+function compound($v)
+{
     $v .= '!';
+
     return $v;
 }
 
 $fn = function () use (&$acc) {
     $acc = 5;
+
     return $acc;
 };
 
-function refParam(&$out) {
+function refParam(&$out)
+{
     $out = 1;
+
     return $out;
 }
 ```
@@ -167,13 +214,24 @@ function refParam(&$out) {
 Reported:
 
 <ul>
-<li>line 2: Variable $total is used only once; inline its value.</li>
-<li>line 6: Variable $user is used only once; inline its value.</li>
-<li>line 11: Variable $err is used only once; inline its value.</li>
-<li>line 16: Variable $parts is used only once; inline its value.</li>
-<li>line 22: Variable $chosen is used only once; inline its value.</li>
-<li>line 27: Variable $dup is used only once; inline its value.</li>
+<li>line 3: Variable $total is used only once; inline its value.</li>
+<li>line 8: Variable $user is used only once; inline its value.</li>
+<li>line 15: Variable $err is used only once; inline its value.</li>
+<li>line 21: Variable $parts is used only once; inline its value.</li>
+<li>line 29: Variable $chosen is used only once; inline its value.</li>
+<li>line 36: Variable $dup is used only once; inline its value.</li>
 </ul>
+
+## PHP versions
+
+- `new` values are reported only for PHP ≥ 5.4.
+- Upstream positive fixture runs at PHP 7.0 with all four options true
+  (including `ALLOW_LONG_STATEMENTS = true`); the false-positive fixture runs
+  with default options at the IDE test default level (below 7.1). Neither
+  depends on 7.1+ features.
+- Short `[...] =` destructuring only parses from 7.1; `list()` everywhere.
+  `?->` only exists from 8.0. `throw` as an expression (8.0) is only
+  inspected when it is the whole statement.
 
 ## Options
 

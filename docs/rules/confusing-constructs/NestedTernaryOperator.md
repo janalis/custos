@@ -16,26 +16,33 @@ its associativity is a classic PHP trap. Chains of short ternaries
 
 ## Example
 
-```php{2,3,4,5,6}
+```php{3,4,5,6,7}
 <?php
-$size  = $big ? 'L' : ($mid ? 'M' : 'S');
-$mode  = $ro ? ($admin ? 'view-all' : 'view') : 'edit';
+
+$size = $big ? 'L' : ($mid ? 'M' : 'S');
+$mode = $ro ? ($admin ? 'view-all' : 'view') : 'edit';
 $state = (($on ? 1 : 0)) ? 'up' : 'down';
-$name  = ($nick ?: $first) ?: 'anon';
-$name  = $nick ?: ($first ?: 'anon');
-$name  = $nick ?: $first ?: $last ?: 'anon';
-$call  = $ok ? strtoupper($v ? 'y' : 'n') : '';
+$name = ($nick ?: $first) ?: 'anon';
+$name = $nick ?: ($first ?: 'anon');
+$name = $nick ?: $first ?: $last ?: 'anon';
+$call = $ok ? strtoupper($v ? 'y' : 'n') : '';
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Avoid nesting ternary operators; use if/else or extract a variable.</li>
 <li>line 3: Avoid nesting ternary operators; use if/else or extract a variable.</li>
 <li>line 4: Avoid nesting ternary operators; use if/else or extract a variable.</li>
 <li>line 5: Avoid nesting ternary operators; use if/else or extract a variable.</li>
 <li>line 6: Avoid nesting ternary operators; use if/else or extract a variable.</li>
+<li>line 7: Avoid nesting ternary operators; use if/else or extract a variable.</li>
 </ul>
+
+## PHP versions
+
+No gating. Unparenthesised nested full ternaries (`$a ? 1 : $b ? 2 : 3`) are
+deprecated in 7.4 and an error in 8.0, but are parsed at every level (see
+Divergences for the range).
 
 ## Configure
 

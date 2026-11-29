@@ -14,15 +14,21 @@ Handle fork failure separately.
 
 ## Example
 
-```php{2}
+```php{4}
 <?php
-$pid=pcntl_fork(); if ($pid) { echo "parent"; } else { echo "child"; }
+
+$pid = pcntl_fork();
+if ($pid) {
+    echo "parent";
+} else {
+    echo "child";
+}
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Handle fork failure separately.</li>
+<li>line 4: Handle fork failure separately.</li>
 </ul>
 
 ## Detection

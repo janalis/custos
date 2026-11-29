@@ -14,15 +14,17 @@ Session identifier regeneration can fail. Check its result before establishing t
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-session_regenerate_id(true); $_SESSION["authenticated"]=true;
+
+session_regenerate_id(true);
+$_SESSION["authenticated"] = true;
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Check session identifier regeneration before authenticating.</li>
+<li>line 3: Check session identifier regeneration before authenticating.</li>
 </ul>
 
 ## Detection

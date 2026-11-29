@@ -17,13 +17,16 @@ swallowed or its cause is lost).
 
 ## Example
 
-```php{3,17,19}
+```php{5,24,26}
 <?php
-function load(string $path) {
+
+function load(string $path)
+{
     try {
         $h = fopen($path, 'r');
         $line = fgets($h);
         fclose($h);
+
         return trim($line);
     } catch (\ErrorException $problem) {
         error_log($problem->getMessage());
@@ -33,10 +36,14 @@ function load(string $path) {
         $a = 1;
         // comments are not statements
         $b = 2;
-        if ($a) { $b++; $b++; $b++; }
+        if ($a) {
+            $b++;
+            $b++;
+            $b++;
+        }
     } catch (\LogicException $ignored) {
         // nothing to do
-    } catch (\DomainException | \RangeException $lost) {
+    } catch (\DomainException|\RangeException $lost) {
         throw new \RuntimeException('cannot load');
     } catch (\TypeError $kept) {
         $log = function () use ($kept) { return $kept; };
@@ -48,10 +55,15 @@ function load(string $path) {
 Reported:
 
 <ul>
-<li>line 3: Too many statements in this try block; extract some of them so the failing call is obvious.</li>
-<li>line 17: Caught exception is silently discarded; at least log it.</li>
-<li>line 19: Caught exception is dropped; log it or pass it on as the previous exception.</li>
+<li>line 5: Too many statements in this try block; extract some of them so the failing call is obvious.</li>
+<li>line 24: Caught exception is silently discarded; at least log it.</li>
+<li>line 26: Caught exception is dropped; log it or pass it on as the previous exception.</li>
 </ul>
+
+## PHP versions
+
+No gating. The variable-less catch form (PHP 8.0) is parsed at every level
+and simply never matches D3.
 
 ## Configure
 

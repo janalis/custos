@@ -312,3 +312,257 @@ parallel runs, set `GOMEMLIMIT` to each process's share, or `GOGC=100`.
 | `2` | Usage error (including no or an unknown command), [configuration](./configuration#validation) error, files `fix` could not process, files `format` could not format (a read or write error, or a result its safety check refused), or a failed update. |
 
 `--fail-on` only applies to `analyse`.
+
+## Complexity analysis
+
+`custos analyse --complexity` opts into the **Complexity** rule category and
+callable cost reporting. These native rules are separate from the Performance
+category and remain disabled by default. They can also be enabled individually
+with `--rule` or configuration, or together with other categories through `--all`.
+The flag reports modeled time and auxiliary space for functions, methods, closures
+and arrow functions, alongside recognized optimization opportunities.
+Resolved calls can reuse costs from PHP files in the configured project paths,
+while callable reports cover only the requested files. Extra scope reads are
+bounded; unavailable or oversized scope produces unknown estimates.
+Ordinary analysis is unchanged. Explicitly disabled Complexity rules stay
+disabled; `--rule` narrows optimization findings while retaining callable reports.
+Selecting Complexity rules without `--complexity` reports their findings without
+adding callable estimates.
+
+Complexity analysis requests additional semantic proofs and bounded project
+context. It can take more time and memory than ordinary analysis, and callable
+estimates add work beyond selecting the rules alone. A warm findings cache does
+not eliminate all semantic preparation. Compare the modes on your own project
+and cache state rather than assuming a fixed latency.
+
+```sh
+custos analyse --complexity src
+custos analyse --complexity --format json src
+custos fix --complexity --dry-run --diff src
+custos fix --complexity --allow-risky --dry-run --diff src
+```
+
+Independent input sizes retain separate symbols. Estimates are model-based
+upper bounds, not proofs that an algorithm is optimal. Unsupported calls,
+loops and recursive patterns produce unknown costs and explanations. Hash-based
+improvements use expected lookup costs and state that assumption. Auxiliary
+space excludes inputs and returned output, and includes temporary collections
+and call stacks where supported.
+
+Repeated aggregation requires proven integer collection elements; joining and
+deduplication require native strings and retained loop growth. Their region
+models count visited entries and relevant processed/rendered bytes. Implementation-specific
+deduplication overhead remains unknown, and these diagnostics have no quick-fix.
+
+Strict searches of growing integer/string collections and whole-string
+transforms, splits, replacements, default collection filtering, and set
+operations retain their own examined or produced data volumes. Direct splits,
+searches, digests, and replacements of unchanged native strings, plus joins
+and default filters of unchanged native collections, can be reported for reuse; these diagnostic rules
+provide no eager-hoisting or incremental-rewrite quick-fix.
+
+Callable estimates appear as ordinary informational findings with rule ID
+`ComplexityEstimate` in every output format. They never trigger `--fail-on`
+and are excluded from baselines. Optimization findings follow the usual
+severity, suppression and baseline behavior.
+
+Optimization rules also recognize canonical bubble sorting, repeated sums of
+growing prefixes, and repeated scans to build per-key groups. Their guarded
+whole-function rewrites require risky-fix opt-in; unsupported inputs retain
+the original algorithm.
+
+`custos fix --complexity` applies supported safe quick-fixes. Add `--allow-risky`
+to accept fixes with documented memory or evaluation-timing tradeoffs. A
+finding without a supported transformation remains unchanged. Preview changes
+with `--dry-run --diff`.
+
+The optimization catalogue also recognizes repeated `array_shift` draining,
+repeated per-key counting scans, and sorting solely to select a minimum or
+maximum. Their guarded rewrites require PHP 8 or later and `--allow-risky`.
+
+Additional patterns include strict deduplication by repeated scans, reversal
+through repeated `array_unshift`, and repeated fixed-window sums. Their
+guarded PHP 8+ rewrites require `--allow-risky`; unsupported inputs retain
+the original algorithm.
+
+Optimization rules also cover repeated strict `array_search`, fixed-window
+minimum/maximum scans, and repeated string prepending. Guarded PHP 8+ fixes
+require `--allow-risky` and retain the original algorithm for unsupported inputs.
+
+Strict intersection/difference filtering can use guarded indexing with
+`--allow-risky`. Exact byte-string draining and reversal algorithms have safe
+PHP 8+ fixes; they preserve raw bytes rather than Unicode characters.
+
+Range sums, per-key sum scans, and repeated single-byte searches can use
+guarded PHP 8+ indexes with `--allow-risky`. Findings disclose memory and
+cost assumptions; unsupported values retain the original algorithm.
+
+Order checks, fixed top-k selections, and repeated rank scans can use
+guarded PHP 8+ algorithms with `--allow-risky`. Findings state workload
+tradeoffs; unsupported inputs retain the original comparison behavior.
+
+Repeated arbitrary-range extrema, per-key extrema, and single-byte counts
+can use guarded PHP 8+ indexes with `--allow-risky`. Range indexing states
+its preprocessing and workload limits; unsupported inputs retain original errors.
+
+Multiset equality, sorted duplicate checks, and sorted middle-element
+selection can use guarded PHP 8+ fixes with `--allow-risky`. Median
+selection uses a deterministic linear-time algorithm; unsupported inputs
+retain the original sorting behavior.
+
+Two-sum existence, strict set containment, and equal-pair counting can use
+guarded PHP 8+ hashes with `--allow-risky`. Rewrites preserve distinct
+positions, repeated-needle set semantics, and strict comparison types.
+
+Window/grouped distinct counts and numeric interval scans can use guarded
+PHP 8+ fixes with `--allow-risky`. Findings state memory and workload
+tradeoffs; unsupported inputs retain original comparison behavior.
+
+Interval sums, sliding-window medians, and range distinct counts can use
+guarded PHP 8+ indexes with `--allow-risky`. Findings disclose preprocessing,
+workload thresholds, and temporary storage; unsupported inputs retain original behavior.
+
+First-row lookups, inversion counts, and cross-collection equal-pair counts
+can use guarded PHP 8+ fixes with `--allow-risky`. Rewrites preserve first-match
+order, strict comparison, and pair multiplicities; unsupported inputs retain original behavior.
+
+Repeated key membership has a safe PHP 8+ fix preserving strict key types
+and null-valued entries. Shrinking common-prefix loops and repeated suffix
+searches have guarded byte-string fixes requiring `--allow-risky`.
+
+Mode selection, strict value-frequency queries, and inclusive interval-existence
+scans also have guarded indexing rules. Mode selection preserves the first
+encountered value when frequencies tie.
+
+Loop-invariant rules cover supported integer-array aggregates, array-key
+construction, and byte-string transforms. Their proofs distinguish unchanged
+contents from unchanged keys and order. Caches populate at the original first
+use, so zero iterations and short-circuited expressions do not evaluate the
+operation early. Unknown mutation or alias effects withhold a quick-fix.
+
+Selected membership, repeated-sort, and growing-merge rules also recognize
+methods, closures, and bounded statement regions. A diagnostic does not imply
+a fix is available: callbacks, aliases, live loop variables, and surrounding
+side effects require separate proof. Indexing and caching fixes require
+`--allow-risky` and retain unsupported behavior through their original path.
+
+Growing-loop diagnostics cover repeatedly sorting an expanding collection,
+searching an expanding string, and materializing an expanding array for a
+small immediate result. They require connected growth and repeated-use proofs;
+unknown aliases, references, or dispatch do not establish a warning. Full
+intermediate snapshots may inherently require the work. These rules offer no
+quick-fixes and do not promise that every repeated operation can be removed.
+
+Growing-state diagnostics track retained collection paths through serialization
+and hashing helpers. Regex diagnostics cover a bounded subset of potential
+restart rescanning and overlapping generated wildcard fragments, only when
+a regex consumer is established. Regex engine optimizations and input contents
+can affect runtime, so findings state potential backtracking costs rather than
+universal complexity bounds. These rules offer no quick-fixes and never execute
+user patterns during analysis. Missing alias or dispatch proofs remain unknown. Growing-state paths with
+explicit reference, dispatch, or runtime-exclusion uncertainty are informational
+and conditional; they do not establish a quadratic runtime.
+
+Cursor-based parser diagnostics identify unbounded suffix processing, repeated
+cursor-helper scans, and repeated Unicode-prefix scans. They use bounded,
+project-scoped summaries of the exact analyzed sources and report through the
+same findings as other rules. Missing or ambiguous callees remain unknown.
+These rules offer no quick-fixes: regex anchors, UTF-8 validation, malformed
+input, and grapheme boundaries require separate semantic review. A local
+suffix-copy finding does not by itself prove that a whole traversal is
+quadratic; caller diagnostics state the established iteration assumptions.
+
+Window XOR can use a rolling mask, target-XOR subarray counts can use prefix
+frequencies, and bounded range-value counts can use offline threshold events.
+These guarded PHP 8+ fixes require risky-fix opt-in and run the original body
+for unsupported data. Predecessor queries and window products also recognize
+materialized slices, while longest target-sum scans recognize nested
+conditions. Indexes may use extra memory and do not guarantee every workload
+is faster.
+
+Range predecessors can use an offline threshold index, longest target-sum
+subarrays can use earliest prefix positions, and window products can use
+rolling nonzero products and zero counts. These guarded PHP 8+ fixes require
+risky-fix opt-in and run the original body for unsupported data. Successor
+and anagram queries also recognize materialized slices, while zero-sum scans
+recognize nested conditions. Indexes may use extra memory and do not guarantee
+every workload is faster.
+
+Range successors can use an offline threshold index, longest zero-sum
+subarrays can use earliest prefix positions, and substring-anagram queries
+can use exact byte-position counts. These guarded PHP 8+ fixes require
+risky-fix opt-in and run the original body for unsupported data. Anagram
+indexing includes an alphabet factor of at most 256 byte buckets; it uses
+no probabilistic hashes. AND/product queries also recognize materialized
+slices, and subarray-range totals recognize min/max updates. Indexing uses
+extra memory and does not guarantee every workload is faster.
+
+Range AND and product queries can use sparse and prefix indexes; subarray-range
+totals can use extrema ownership spans. These guarded PHP 8+ fixes require
+risky-fix opt-in and run the original body for unsupported data. Range XOR
+also recognizes materialized slices, subarray-maximum totals recognize max
+updates, and rotations recognize countdown loops. Indexes may use more memory
+and do not guarantee every workload is faster.
+
+Range XOR queries can use prefix indexes, subarray-maximum totals can use
+ownership spans, and repeated array rotations can use normalized slices.
+These guarded PHP 8+ fixes require risky-fix opt-in and run the original body
+for unsupported data. Range OR also recognizes materialized slices, while
+subarray-minimum and stock-profit rules recognize min/max updates. Indexes
+may use extra memory and do not guarantee every workload is faster.
+
+Stock-profit and subarray-minimum scans can use linear algorithms; repeated
+range bitwise-OR queries can use a sparse index. These guarded PHP 8+ fixes
+require risky-fix opt-in and run the original body for unsupported data.
+Range medians also recognize descending sorts, nearest-value scans recognize
+both subtraction directions, and histogram searches recognize min/max updates.
+Indexing may use additional memory and does not guarantee every workload is
+faster.
+
+Histogram rectangle searches and trapped-rainwater scans can use linear
+algorithms; suffix-set counts can use reverse-byte tries. These guarded PHP 8+
+fixes require risky-fix opt-in and run the original body for unsupported data.
+Range selection also recognizes descending sorts; range ranks and substring
+byte frequencies recognize materialized slices. Indexes may use additional
+memory and do not guarantee every workload is faster.
+
+Next-greater-element scans and longest distinct-byte substrings can use linear
+algorithms. Byte-anagram sorting checks can use frequency histograms; repeated
+range selection and prefix-set counting can use rank indexes and byte tries.
+These guarded PHP 8+ fixes require risky-fix opt-in. Increasing-subsequence,
+nearest-value, and strict range-frequency rules also recognize equivalent max,
+inline-distance, and materialized-slice forms. Indexing may use more memory and
+does not guarantee every workload is faster.
+
+Repeated subarray-sum counts can use prefix frequencies, matrix rectangle
+sums can use a two-dimensional prefix index, and substring byte-frequency
+queries can use byte-position buckets. Their guarded PHP 8+ fixes require
+risky-fix opt-in and run the original body for unsupported data. Indexes use
+additional memory; small rectangles and short slices may favor the original
+algorithm.
+
+Quadratic maximum-subarray sums can use a linear scan. Repeated range ranks
+can use an offline threshold index, and substring palindrome queries can use
+precomputed byte-palindrome radii. These guarded PHP 8+ fixes require risky-fix
+opt-in and run the original body for unsupported inputs. Indexing uses extra
+memory; short-range workloads may favor the original algorithm.
+
+Quadratic increasing-subsequence length calculations can use binary-searched
+tails. Repeated nearest-value queries can use a sorted index that preserves
+first-occurrence ties, and strict range-frequency queries can use position
+buckets. These guarded PHP 8+ fixes require risky-fix opt-in, validate native
+nonreference inputs, and run the original body for unsupported data. Index
+construction uses additional memory and does not guarantee every workload is
+faster.
+
+Repeated substring-set scans can use a byte-matching automaton; its completed
+256-byte transition tables can consume substantial memory. Interval-containment
+counts can use an offline endpoint sweep, and range medians can use persistent
+frequency indexes. These PHP 8+ quick-fixes require risky-fix opt-in and validate
+native, nonreferenced inputs before indexing. Unsupported data runs the original
+body. Their complexity bounds describe repeated-query workloads and do not
+promise a speedup for small queries or early matches.
+
+Repeated prefix/suffix pattern-set scans can use byte tries, and interval
+overlap counts can use sorted endpoints. Their guarded PHP 8+ fixes require
+`--allow-risky`; findings disclose preprocessing, memory, and workload limits.

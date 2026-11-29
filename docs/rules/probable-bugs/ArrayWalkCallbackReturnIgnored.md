@@ -14,15 +14,16 @@ array_walk ignores callback return values. Use array_map to build transformed va
 
 ## Example
 
-```php{2}
+```php{3}
 <?php
-array_walk($names,fn(string $name)=>strtoupper($name));
+
+array_walk($names, fn (string $name) => strtoupper($name));
 ```
 
 Reported:
 
 <ul>
-<li>line 2: Use array_map to retain the callback results.</li>
+<li>line 3: Use array_map to retain the callback results.</li>
 </ul>
 
 ## Detection
