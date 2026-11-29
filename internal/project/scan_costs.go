@@ -30,20 +30,35 @@ type ComplexityScope struct {
 func (s *ComplexityScope) Snapshot() *complexity.ScanSnapshot { return s.snapshot }
 
 // LoadComplexityScope overlays exact captured sources on a bounded project
-// scope, parsing in parallel. An exceeded budget or an unreadable or
-// malformed dependency marks the snapshot's scope incomplete, so rules report
-// a gap instead of silently losing facts.
-func LoadComplexityScope(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *ComplexityScope {
+// scope, parsing in parallel. Requested files that could not be read are
+// already reported: they are never loaded again as dependencies. An exceeded
+// budget or an unreadable or malformed dependency marks the snapshot's scope
+// incomplete, so rules report a gap instead of silently losing facts.
+func LoadComplexityScope(scope, exclude []string, sources map[string][]byte, unreadable []string, opt syntax.Options, ix *index.Index, php phpversion.Version) *ComplexityScope {
 	paths := make([]string, 0, len(sources))
 	for path := range sources {
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
-	files := make([]*syntax.File, len(paths))
+	parsed := make([]*syntax.File, len(paths))
+	// A parser crash leaves its tree nil: the file is left out and the scope
+	// reported incomplete instead of failing the run.
 	_ = Each(context.Background(), len(paths), func(i int) {
-		files[i] = syntax.ParseBest(paths[i], sources[paths[i]], opt)
+		parsed[i] = complexityParse(paths[i], sources[paths[i]], opt)
 	})
-	dependencies, incomplete := complexityScope(scope, exclude, sources, opt, complexityMaxFiles, complexityMaxBytes)
+	requested := make(map[string]bool, len(sources)+len(unreadable))
+	for _, path := range append(paths, unreadable...) {
+		requested[path] = true
+	}
+	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
+	files := make([]*syntax.File, 0, len(parsed)+len(dependencies))
+	for _, f := range parsed {
+		if f == nil {
+			incomplete = true
+			continue
+		}
+		files = append(files, f)
+	}
 	files = append(files, dependencies...)
 	snapshot := complexity.BuildScanSnapshot(files, ix, php)
 	if incomplete {
@@ -55,7 +70,7 @@ func LoadComplexityScope(scope, exclude []string, sources map[string][]byte, opt
 // BuildScanCosts returns the snapshot of LoadComplexityScope.
 // Callers publish it before rule dispatch.
 func BuildScanCosts(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
-	return LoadComplexityScope(scope, exclude, sources, opt, ix, php).Snapshot()
+	return LoadComplexityScope(scope, exclude, sources, nil, opt, ix, php).Snapshot()
 }
 
 // covers reports whether every source was loaded with exactly these bytes.
@@ -71,3 +86,6 @@ func (s *ComplexityScope) covers(sources map[string][]byte) bool {
 	}
 	return true
 }
+
+// complexityParse is syntax.ParseBest; tests simulate a parser crash.
+var complexityParse = syntax.ParseBest

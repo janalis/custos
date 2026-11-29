@@ -18,8 +18,12 @@ import (
 // sources; otherwise they are loaded once here.
 func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item, []diagnostic.AnalysisLocation) {
 	sources := map[string][]byte{}
+	var patterns []string
+	if p.Engine != nil {
+		patterns = p.Engine.FilePatterns()
+	}
 	for _, r := range results {
-		if r.Err == nil {
+		if r.Err == nil && phpSource(r.Path, patterns) {
 			sources[r.Path] = r.Src
 		}
 	}
@@ -29,13 +33,13 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 		if len(scope) == 0 {
 			scope = p.Options.Paths
 		}
-		// Unreadable requested files are already reported: never load them
-		// again as dependencies.
-		known := make(map[string][]byte, len(results))
+		var unreadable []string
 		for _, r := range results {
-			known[r.Path] = r.Src
+			if r.Err != nil {
+				unreadable = append(unreadable, r.Path)
+			}
 		}
-		loaded = LoadComplexityScope(scope, p.Options.Exclude, known, p.Options.Parse, nil, p.Options.Analysis.PHP)
+		loaded = LoadComplexityScope(scope, p.Options.Exclude, sources, unreadable, p.Options.Parse, nil, p.Options.Analysis.PHP)
 	}
 	var issues []diagnostic.AnalysisLocation
 	if loaded.incomplete {
@@ -79,7 +83,7 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 // complexityScope bounds extra scope sources independently of requested
 // files, reading and parsing them in parallel. Files are kept in discovery
 // order; a file over the size limit is skipped, and the scope is incomplete.
-func complexityScope(scope, exclude []string, requested map[string][]byte, parse syntax.Options, maxFiles, maxBytes int) ([]*syntax.File, bool) {
+func complexityScope(scope, exclude []string, requested map[string]bool, parse syntax.Options, maxFiles, maxBytes int) ([]*syntax.File, bool) {
 	if len(scope) == 0 {
 		return nil, false
 	}

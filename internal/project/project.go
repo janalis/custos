@@ -69,6 +69,12 @@ func Open(rules []analysis.Rule, opt Options) (*Project, error) {
 	return &Project{Engine: engine, Files: files, Options: opt}, nil
 }
 
+// phpSource reports whether a discovered file is analyzed as PHP rather
+// than as a file a rule requested by name (composer.json).
+func phpSource(path string, patterns []string) bool {
+	return strings.HasSuffix(path, ".php") || !matchesAny(filepath.Base(path), patterns)
+}
+
 // AnalyzeReport indexes project and vendor declarations, reuses read sources,
 // and releases lazy edit closures after analysis. Results retain input order.
 func (p *Project) AnalyzeReport() []diagnostic.FileResult {
@@ -110,7 +116,7 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 	var at []int
 	patterns := engine.FilePatterns()
 	for i, f := range p.Files {
-		if strings.HasSuffix(f, ".php") || !matchesAny(filepath.Base(f), patterns) {
+		if phpSource(f, patterns) {
 			php, at = append(php, f), append(at, i)
 		}
 	}
@@ -128,12 +134,15 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 	engine = engine.WithIndex(ix)
 	if engine.NeedsComplexity() {
 		captured := map[string][]byte{}
+		var unreadable []string
 		for i, path := range php {
 			if read[i] != nil {
 				captured[path] = read[i]
+			} else {
+				unreadable = append(unreadable, path)
 			}
 		}
-		p.complexityScope = LoadComplexityScope(scope, p.Options.Exclude, captured, p.Options.Parse, ix, p.Options.Analysis.PHP)
+		p.complexityScope = LoadComplexityScope(scope, p.Options.Exclude, captured, unreadable, p.Options.Parse, ix, p.Options.Analysis.PHP)
 		engine = engine.WithComplexity(p.complexityScope.Snapshot())
 	}
 

@@ -58,7 +58,7 @@ func TestComplexityScopeBounds(t *testing.T) {
 			t.Fatal("accepted exceeded budget")
 		}
 	}
-	got, incomplete := complexityScope([]string{dir}, nil, map[string][]byte{path: nil}, syntax.Options{}, 10, 1000)
+	got, incomplete := complexityScope([]string{dir}, nil, map[string]bool{path: true}, syntax.Options{}, 10, 1000)
 	if incomplete || len(got) != 0 {
 		t.Fatal("requested file loaded twice")
 	}
@@ -169,11 +169,11 @@ func TestComplexityScopeIncompleteReachesRules(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "broken.php"), `<?php function`)
 	src := []byte(`<?php function f(array $a) {}`)
-	loaded := LoadComplexityScope([]string{dir}, nil, map[string][]byte{filepath.Join(dir, "f.php"): src}, syntax.Options{}, nil, phpversion.PHP84)
+	loaded := LoadComplexityScope([]string{dir}, nil, map[string][]byte{filepath.Join(dir, "f.php"): src}, nil, syntax.Options{}, nil, phpversion.PHP84)
 	if !loaded.Snapshot().IncompleteScope() || !loaded.incomplete {
 		t.Fatal("truncated scope published as complete")
 	}
-	if complete := LoadComplexityScope(nil, nil, map[string][]byte{"f.php": src}, syntax.Options{}, nil, phpversion.PHP84); complete.Snapshot().IncompleteScope() {
+	if complete := LoadComplexityScope(nil, nil, map[string][]byte{"f.php": src}, nil, syntax.Options{}, nil, phpversion.PHP84); complete.Snapshot().IncompleteScope() {
 		t.Fatal("complete scope marked incomplete")
 	}
 }
@@ -216,5 +216,71 @@ func TestComplexityDoesNotReloadUnreadableRequestedFile(t *testing.T) {
 	})
 	if len(issues) != 0 {
 		t.Fatalf("unreadable requested file voided the scope: %+v", issues)
+	}
+}
+
+func TestComplexityParserCrashMarksScopeIncomplete(t *testing.T) {
+	old := complexityParse
+	t.Cleanup(func() { complexityParse = old })
+	complexityParse = func(path string, src []byte, opt syntax.Options) *syntax.File {
+		if path == "crash.php" {
+			panic("parser bug")
+		}
+		return old(path, src, opt)
+	}
+	loaded := LoadComplexityScope(nil, nil, map[string][]byte{"crash.php": []byte("<?php"), "ok.php": []byte("<?php function f() {}")}, nil, syntax.Options{}, nil, phpversion.PHP84)
+	if !loaded.incomplete || len(loaded.files) != 1 || loaded.files[0].Path != "ok.php" {
+		t.Fatalf("incomplete=%v files=%d", loaded.incomplete, len(loaded.files))
+	}
+}
+
+func TestAnalysisDoesNotReloadUnreadableRequestedFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads unreadable files")
+	}
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.php")
+	writeFile(t, bad, `<?php function g(array $a) {}`)
+	if err := os.Chmod(bad, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(bad, 0o600) })
+	good := filepath.Join(dir, "good.php")
+	writeFile(t, good, `<?php function f(array $a) { foreach ($a as $v) {} }`)
+	p, err := Open(catalogue.All(), Options{Root: dir, Paths: []string{dir}, Scope: []string{dir}, Analysis: analysis.Config{PHP: phpversion.PHP84, Only: []string{"GrowingCollectionSearch"}, EnableAll: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := p.AnalyzeReport()
+	if p.complexityScope == nil || p.complexityScope.incomplete {
+		t.Fatal("unreadable requested file voided the analyzed scope")
+	}
+	got, issues := p.Complexity(results)
+	if len(issues) != 0 || len(got) != 1 || !strings.Contains(got[0].Message, "time O(n1);") {
+		t.Fatalf("%+v %+v", got, issues)
+	}
+}
+
+func TestComplexityReusesScopeBesideRequestedNonPHPFiles(t *testing.T) {
+	dir := t.TempDir()
+	manifest := filepath.Join(dir, "composer.json")
+	writeFile(t, manifest, `{"require": {}}`)
+	helper := filepath.Join(dir, "helper.php")
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $item) { echo $item; } }`)
+	caller := filepath.Join(dir, "caller.php")
+	writeFile(t, caller, `<?php function caller(array $items) { helper($items); }`)
+	p, err := Open(catalogue.All(), Options{Root: dir, Paths: []string{caller, manifest}, Scope: []string{dir}, Analysis: analysis.Config{PHP: phpversion.PHP84, Only: []string{"GrowingCollectionSearch", "SecurityAdvisories"}, EnableAll: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := p.AnalyzeReport()
+	if len(results) != 2 {
+		t.Fatalf("%+v", results)
+	}
+	// A reload would read the edited helper: estimates keep the analyzed one.
+	writeFile(t, helper, `<?php function helper(array $items) { foreach($items as $a) { foreach($items as $b) {} } }`)
+	got, issues := p.Complexity(results)
+	if len(issues) != 0 || len(got) != 1 || !strings.Contains(got[0].Message, "time O(n1);") {
+		t.Fatalf("%+v %+v", got, issues)
 	}
 }
