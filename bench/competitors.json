@@ -14,7 +14,7 @@
     {
       "name": "composer",
       "repo": "https://github.com/composer/composer.git",
-      "tag": "2.11.2",
+      "tag": "2.11.3",
       "paths": [
         "src"
       ]
@@ -22,7 +22,7 @@
     {
       "name": "laravel",
       "repo": "https://github.com/laravel/framework.git",
-      "tag": "v13.43.0",
+      "tag": "v13.44.1",
       "paths": [
         "src"
       ]
@@ -38,14 +38,14 @@
     }
   ],
   "packages": {
-    "carthage-software/mago": "1.61.0",
+    "carthage-software/mago": "1.62.0",
     "friendsofphp/php-cs-fixer": "v3.95.32",
     "laravel/pint": "v1.32.3",
     "phan/phan": "6.0.11",
     "phpstan/phpstan": "2.3.7",
-    "rector/rector": "2.8.5",
+    "rector/rector": "2.9.2",
     "squizlabs/php_codesniffer": "4.0.4",
-    "vimeo/psalm": "7.16.0"
+    "vimeo/psalm": "7.24.1"
   },
   "tools": [
     {
