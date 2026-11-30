@@ -535,13 +535,14 @@ func scanParam(c *scanCallable, root string) int {
 func (m *scanModel) emit(c *scanCallable, f ScanFact) {
 	facts := m.facts[c.file.Path]
 	for i, old := range facts {
-		if old.Kind == f.Kind && old.Span == f.Span {
-			regex := old.RegexScan || f.RegexScan
-			facts[i] = minFact(old, f)
-			facts[i].RegexScan = regex
-			m.facts[c.file.Path] = facts
-			return
+		if old.Kind != f.Kind || old.Span != f.Span {
+			continue
 		}
+		regex := old.RegexScan || f.RegexScan
+		facts[i] = minFact(old, f)
+		facts[i].RegexScan = regex
+		m.facts[c.file.Path] = facts
+		return
 	}
 	m.facts[c.file.Path] = append(facts, f)
 }
