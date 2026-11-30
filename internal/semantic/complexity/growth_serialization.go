@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -275,12 +276,16 @@ func (g *growthModel) remember(c *scanCallable, p growthPart, via string) {
 		excluded = append(excluded, key)
 	}
 	sort.Strings(excluded)
-	for _, old := range g.sinks[c.key] {
-		if old.kind == "" && old.param == p.param && old.path == p.path && old.conditional == p.conditional && strings.Join(old.excluded, "\x00") == strings.Join(excluded, "\x00") {
+	for i, old := range g.sinks[c.key] {
+		if old.kind == "" && old.param == p.param && old.path == p.path && old.conditional == p.conditional && old.stringOnly == p.stringOnly && strings.Join(old.excluded, "\x00") == strings.Join(excluded, "\x00") {
+			if via < old.via {
+				g.sinks[c.key] = slices.Delete(g.sinks[c.key], i, i+1)
+				break
+			}
 			return
 		}
 	}
-	g.sinks[c.key] = append(g.sinks[c.key], growthSink{param: p.param, path: p.path, excluded: excluded, via: via, stringOnly: p.stringOnly, conditional: p.conditional})
+	g.sinks[c.key] = insertSink(g.sinks[c.key], growthSink{param: p.param, path: p.path, excluded: excluded, via: via, stringOnly: p.stringOnly, conditional: p.conditional})
 }
 
 func (g *growthModel) process(c *scanCallable, n syntax.Node, parts []growthPart, loop syntax.Node, publish bool, via string) {
@@ -320,9 +325,10 @@ func (g *growthModel) process(c *scanCallable, n syntax.Node, parts []growthPart
 
 		}
 		found := false
-		for _, old := range g.facts[c.file.Path] {
+		for i, old := range g.facts[c.file.Path] {
 			if old.Span == fact.Span && old.Kind == fact.Kind && old.Offset == fact.Offset {
 				found = true
+				g.facts[c.file.Path][i] = minFact(old, fact)
 			}
 		}
 		if !found {
@@ -354,7 +360,8 @@ func (g *growthModel) appendAt(c *scanCallable, a *syntax.Assign) (string, strin
 				found = found || old == entry
 			}
 			if !found {
-				g.appends[c.key] = append(g.appends[c.key], entry)
+				i, _ := slices.BinarySearchFunc(g.appends[c.key], entry, compareAppend)
+				g.appends[c.key] = slices.Insert(g.appends[c.key], i, entry)
 			}
 		}
 	}
@@ -576,12 +583,12 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 			sort.Strings(sink.excluded)
 			found := false
 			for _, old := range g.returns[c.key] {
-				if old.param == sink.param && old.path == sink.path && old.conditional == sink.conditional && strings.Join(old.excluded, ";") == strings.Join(sink.excluded, ";") {
+				if old.param == sink.param && old.path == sink.path && old.conditional == sink.conditional && old.location == sink.location && strings.Join(old.excluded, ";") == strings.Join(sink.excluded, ";") {
 					found = true
 				}
 			}
 			if !found {
-				g.returns[c.key] = append(g.returns[c.key], sink)
+				g.returns[c.key] = insertSink(g.returns[c.key], sink)
 			}
 		}
 	case *syntax.Unset:

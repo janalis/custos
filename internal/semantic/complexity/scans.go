@@ -3,6 +3,7 @@ package complexity
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -261,12 +262,7 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		f.facts = append(f.facts, growth.facts[path]...)
 		f.facts = append(f.facts, regex[path]...)
 		f.facts = append(f.facts, split[path]...)
-		sort.Slice(f.facts, func(i, j int) bool {
-			if f.facts[i].Span.Start == f.facts[j].Span.Start {
-				return f.facts[i].Kind < f.facts[j].Kind
-			}
-			return f.facts[i].Span.Start < f.facts[j].Span.Start
-		})
+		slices.SortStableFunc(f.facts, compareFact)
 		f.unknown = m.unknown[path]
 		s.files[path] = f
 	}
@@ -540,7 +536,9 @@ func (m *scanModel) emit(c *scanCallable, f ScanFact) {
 	facts := m.facts[c.file.Path]
 	for i, old := range facts {
 		if old.Kind == f.Kind && old.Span == f.Span {
-			facts[i].RegexScan = old.RegexScan || f.RegexScan
+			regex := old.RegexScan || f.RegexScan
+			facts[i] = minFact(old, f)
+			facts[i].RegexScan = regex
 			m.facts[c.file.Path] = facts
 			return
 		}
@@ -554,7 +552,8 @@ func (m *scanModel) remember(c *scanCallable, h helperScan) {
 			return
 		}
 	}
-	m.summaries[c.key] = append(m.summaries[c.key], h)
+	i, _ := slices.BinarySearchFunc(m.summaries[c.key], h, compareHelper)
+	m.summaries[c.key] = slices.Insert(m.summaries[c.key], i, h)
 	m.grew = true
 }
 

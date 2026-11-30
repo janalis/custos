@@ -11,7 +11,7 @@ import (
 )
 
 // buildScanCosts isolates snapshot construction for publication-race tests.
-var buildScanCosts = project.BuildScanCosts
+var buildScanCosts = project.UpdateScanCosts
 
 // complexityInputs identifies what a published scope was built from: the
 // index state, the configuration, the open buffers and the files on disk.
@@ -63,12 +63,18 @@ func (s *Server) refreshComplexity() bool {
 		s.mu.Unlock()
 		return unseen
 	}
+	// Edits to open buffers alone update the published view: the others
+	// (disk, configuration, a new index) build it in full.
+	var prev *complexity.ScanSnapshot
+	if built := s.complexityBuilt; built != nil && built.ix == ix && built.cfg == cfg && built.disk == inputs.disk {
+		prev = built.snapshot
+	}
 	s.mu.Unlock()
 	scope := make([]string, 0, len(cfg.Paths))
 	for _, path := range cfg.Paths {
 		scope = append(scope, filepath.Join(cfg.Root, path))
 	}
-	snapshot := buildScanCosts(scope, cfg.Exclude, sources, cfg.Parse(), ix, cfg.PHP)
+	snapshot := buildScanCosts(prev, scope, cfg.Exclude, sources, cfg.Parse(), ix, cfg.PHP)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Layer onto the current engine: a flow publication meanwhile shares the

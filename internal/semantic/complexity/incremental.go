@@ -12,12 +12,14 @@ import (
 )
 
 // scanRetained is what Update reuses from the build it belongs to: the
-// syntax trees (growth summaries point into them), the callables declared
-// per file, the calls between callables, and the summaries, budget
-// overflows and facts every callable ended with.
+// sources (an edited file's declarations are compared with them), the
+// syntax trees growth summaries point into, the callables declared per
+// file, the calls between callables, and the summaries, budget overflows and
+// facts every callable ended with.
 type scanRetained struct {
 	php            phpversion.Version
 	order          []string
+	sources        map[string][]byte
 	trees          map[string]*syntax.File
 	counts         map[string]int
 	declared       map[string][]string
@@ -29,6 +31,8 @@ type scanRetained struct {
 	early, late    map[string]int
 	scanFacts      map[string][]ScanFact
 	growthFacts    map[string][]ScanFact
+	// incremental records that this build walked only what an edit reached.
+	incremental bool
 }
 
 // BuildRetainedScanSnapshot is BuildScanSnapshot keeping what Update reuses.
@@ -53,21 +57,32 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 	use := make([]*syntax.File, len(files))
 	changed := map[string]bool{}
 	for i, f := range files {
-		old, ok := prev.trees[f.Path]
-		if !ok || prev.order[i] != f.Path {
+		if prev.order[i] != f.Path {
 			return buildScan(files, ix, php, nil, true)
 		}
-		if bytes.Equal(old.Src, f.Src) {
-			use[i] = old
+		use[i] = f
+		old, ok := prev.sources[f.Path]
+		if ok && bytes.Equal(old, f.Src) {
+			// Summaries kept for its callables point into the tree they were
+			// built from.
+			if tree, ok := prev.trees[f.Path]; ok {
+				use[i] = tree
+			}
 			continue
 		}
-		if !index.SameDeclarations(index.Extract(old), index.Extract(f)) {
+		declarations := func(src []byte) *index.FileSymbols {
+			return index.Extract(syntax.ParseBest(f.Path, src, syntax.Options{Version: f.Version}))
+		}
+		if !ok || !index.SameDeclarations(declarations(old), declarations(f.Src)) {
 			return buildScan(files, ix, php, nil, true)
 		}
-		use[i], changed[f.Path] = f, true
+		changed[f.Path] = true
 	}
 	if len(changed) == 0 {
-		return s
+		// The caller records afresh whether the scope is complete.
+		same := *s
+		same.incomplete = false
+		return &same
 	}
 	return buildScan(use, ix, php, &scanPlan{prev: prev, changed: changed}, true)
 }
@@ -92,14 +107,9 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 	if p == nil {
 		return nil
 	}
-	if len(keys) != len(p.prev.counts) {
-		return nil
-	}
-	for _, key := range keys {
-		if p.prev.counts[key] != len(m.calls[key]) {
-			return nil
-		}
-	}
+	// Equal declarations everywhere also give every key its count. They can
+	// differ although the edited files declare the same symbols: a body past
+	// the declaration budget hides what follows it.
 	for path, own := range p.prev.declared {
 		if !slices.Equal(own, declared[path]) {
 			return nil
@@ -259,19 +269,17 @@ func (p *scanPlan) restoreGrowth(m *scanModel, g *growthModel, out growthResult)
 			out.late[key] = n
 		}
 	}
-	keys := make([]string, 0, len(out.early)+len(out.late))
-	for key := range out.early {
-		keys = append(keys, key)
+	// Every overflow adds the same reason: only the count per file matters.
+	overflows := map[string]int{}
+	for key, n := range out.early {
+		overflows[key] += n
 	}
-	for key := range out.late {
-		if _, ok := out.early[key]; !ok {
-			keys = append(keys, key)
-		}
+	for key, n := range out.late {
+		overflows[key] += n
 	}
-	sort.Strings(keys)
-	for _, key := range keys {
+	for key, n := range overflows {
 		path := m.calls[key][0].file.Path
-		for range out.early[key] + out.late[key] {
+		for range n {
 			m.unknown[path] = append(m.unknown[path], growthBudget)
 		}
 	}
@@ -320,15 +328,22 @@ func (m *scanModel) callEdges(c *scanCallable) []string {
 
 // retainScan records what a later Update of this build reuses.
 func retainScan(m *scanModel, php phpversion.Version, files []*syntax.File, keys []string, declared map[string][]string, plan *scanPlan, growth growthResult) *scanRetained {
-	r := &scanRetained{php: php, trees: map[string]*syntax.File{}, counts: map[string]int{}, declared: declared, edges: map[string][]string{}, summaries: m.summaries, walkOverflow: m.walkOverflow, sinks: growth.sinks, returns: growth.returns, appends: growth.appends, early: growth.early, late: growth.late, scanFacts: m.facts, growthFacts: growth.facts}
+	r := &scanRetained{php: php, sources: map[string][]byte{}, trees: map[string]*syntax.File{}, counts: map[string]int{}, declared: declared, edges: map[string][]string{}, summaries: m.summaries, walkOverflow: m.walkOverflow, sinks: growth.sinks, returns: growth.returns, appends: growth.appends, early: growth.early, late: growth.late, scanFacts: m.facts, growthFacts: growth.facts}
 	for _, f := range files {
 		r.order = append(r.order, f.Path)
-		r.trees[f.Path] = f
+		r.sources[f.Path] = f.Src
+	}
+	// Only appends hold syntax: keep the trees they point into.
+	for key, appends := range growth.appends {
+		if cs := m.calls[key]; len(appends) > 0 && len(cs) == 1 {
+			r.trees[cs[0].file.Path] = cs[0].file
+		}
 	}
 	for _, key := range keys {
 		r.counts[key] = len(m.calls[key])
 	}
 	if plan != nil {
+		r.incremental = true
 		for key, callees := range plan.prev.edges {
 			r.edges[key] = callees
 		}

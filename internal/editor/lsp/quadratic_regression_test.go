@@ -56,8 +56,8 @@ func TestQuadraticRegressionRejectsStaleCostPublication(t *testing.T) {
 			s.docs["file://"+path] = &document{path: path, text: []byte("<?php function f(){}")}
 			original := buildScanCosts
 			t.Cleanup(func() { buildScanCosts = original })
-			buildScanCosts = func(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
-				snapshot := original(scope, exclude, sources, opt, ix, php)
+			buildScanCosts = func(prev *complexity.ScanSnapshot, scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
+				snapshot := original(prev, scope, exclude, sources, opt, ix, php)
 				s.mu.Lock()
 				defer s.mu.Unlock()
 				switch mutation {
@@ -127,8 +127,8 @@ func TestQuadraticRegressionCostsSurviveConcurrentFlowPublication(t *testing.T) 
 	original := buildScanCosts
 	t.Cleanup(func() { buildScanCosts = original })
 	var flowed *analysis.Engine
-	buildScanCosts = func(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
-		snapshot := original(scope, exclude, sources, opt, ix, php)
+	buildScanCosts = func(prev *complexity.ScanSnapshot, scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
+		snapshot := original(prev, scope, exclude, sources, opt, ix, php)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		flowed = s.engine.WithFlow(nil)

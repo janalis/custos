@@ -34,11 +34,13 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 	}
 	s.buildIndex()
 	builds := 0
+	var reused []bool
 	original := buildScanCosts
 	t.Cleanup(func() { buildScanCosts = original })
-	buildScanCosts = func(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
+	buildScanCosts = func(prev *complexity.ScanSnapshot, scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
 		builds++
-		return original(scope, exclude, sources, opt, ix, php)
+		reused = append(reused, prev != nil)
+		return original(prev, scope, exclude, sources, opt, ix, php)
 	}
 	uri := "file://" + caller
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: source}})
@@ -56,10 +58,15 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 		s.mu.Unlock()
 		s.indexDoc(u)
 	}
-	builds = 0
+	builds, reused = 0, nil
 	s.reflow(uri, otherURI)
 	if builds != 1 {
 		t.Fatalf("two edited documents built the scope %d times, want 1", builds)
+	}
+	// Opening a document changes the scope's files: built in full. Editing
+	// buffers updates the view built before.
+	if len(reused) != 1 || !reused[0] {
+		t.Fatalf("buffer edits did not update the earlier view: %v", reused)
 	}
 	builds = 0
 	s.reanalyzeAll()
@@ -69,8 +76,9 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "helper.php"), []byte(`<?php function helper(){}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	reused = nil
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "helper.php"), Type: 1}})
-	if builds == 0 {
-		t.Fatal("an on-disk change kept the old scope")
+	if builds == 0 || reused[0] {
+		t.Fatal("an on-disk change kept the old scope", reused)
 	}
 }

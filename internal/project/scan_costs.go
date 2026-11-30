@@ -44,7 +44,9 @@ func LoadComplexityScope(scope, exclude []string, sources map[string][]byte, unr
 		requested[path] = true
 	}
 	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
-	return newComplexityScope(sources, dependencies, incomplete, opt, ix, php)
+	return newComplexityScope(sources, dependencies, incomplete, opt, func(files []*syntax.File) *complexity.ScanSnapshot {
+		return complexity.BuildScanSnapshot(files, ix, php)
+	})
 }
 
 // capturedComplexityScope bounds a snapshot's captured sources as
@@ -57,12 +59,15 @@ func capturedComplexityScope(sources map[string][]byte, requested, others []stri
 	}
 	accepted, incomplete := complexityBudget(others, func(path string) int { return len(sources[path]) }, complexityMaxFiles, complexityMaxBytes)
 	dependencies, malformed := complexityDependencies(accepted, func(path string) ([]byte, error) { return sources[path], nil }, opt)
-	return newComplexityScope(own, dependencies, incomplete || malformed, opt, ix, php)
+	return newComplexityScope(own, dependencies, incomplete || malformed, opt, func(files []*syntax.File) *complexity.ScanSnapshot {
+		return complexity.BuildScanSnapshot(files, ix, php)
+	})
 }
 
 // newComplexityScope parses the requested sources in parallel, in path
-// order, ahead of the dependencies, and publishes the snapshot of them all.
-func newComplexityScope(sources map[string][]byte, dependencies []*syntax.File, incomplete bool, opt syntax.Options, ix *index.Index, php phpversion.Version) *ComplexityScope {
+// order, ahead of the dependencies, and publishes the snapshot build makes
+// of them all.
+func newComplexityScope(sources map[string][]byte, dependencies []*syntax.File, incomplete bool, opt syntax.Options, build func([]*syntax.File) *complexity.ScanSnapshot) *ComplexityScope {
 	paths := make([]string, 0, len(sources))
 	for path := range sources {
 		paths = append(paths, path)
@@ -83,7 +88,7 @@ func newComplexityScope(sources map[string][]byte, dependencies []*syntax.File, 
 		files = append(files, f)
 	}
 	files = append(files, dependencies...)
-	snapshot := complexity.BuildScanSnapshot(files, ix, php)
+	snapshot := build(files)
 	if incomplete {
 		snapshot = snapshot.WithIncompleteScope()
 	}
@@ -94,6 +99,28 @@ func newComplexityScope(sources map[string][]byte, dependencies []*syntax.File, 
 // Callers publish it before rule dispatch.
 func BuildScanCosts(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
 	return LoadComplexityScope(scope, exclude, sources, nil, opt, ix, php).Snapshot()
+}
+
+// UpdateScanCosts is BuildScanCosts for an editor, which builds again after
+// each edit: the snapshot keeps what a later update reuses, and reuses what
+// prev, an earlier result, holds for the files whose function bodies alone
+// changed. An open buffer declaring a name another file declares too gets
+// index answers that depend on the order buffers were indexed in: the
+// snapshot is then built in full.
+func UpdateScanCosts(prev *complexity.ScanSnapshot, scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
+	requested := make(map[string]bool, len(sources))
+	for path := range sources {
+		requested[path] = true
+	}
+	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
+	return newComplexityScope(sources, dependencies, incomplete, opt, func(files []*syntax.File) *complexity.ScanSnapshot {
+		for _, f := range files {
+			if requested[f.Path] && (ix == nil || !ix.Holds(f.Path, index.Digest(f))) {
+				prev = nil
+			}
+		}
+		return prev.Update(files, ix, php)
+	}).Snapshot()
 }
 
 // covers reports whether every source was loaded with exactly these bytes.

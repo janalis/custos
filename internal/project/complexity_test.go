@@ -3,11 +3,14 @@ package project
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/janalis/custos/internal/semantic/index"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
@@ -356,5 +359,47 @@ func TestSnapshotComplexityScopeKeepsAnalyzedFileBesideVendor(t *testing.T) {
 	}
 	if got := s.Results[0]; len(got.Findings) != 1 || len(got.Incomplete) != 0 {
 		t.Fatalf("findings %+v, incomplete %+v", got.Findings, got.Incomplete)
+	}
+}
+
+// An editor update gives the facts of a full build: incrementally after a
+// body edit, and in full without an index or when an open buffer declares a
+// name another file declares too.
+func TestUpdateScanCostsMatchesFullBuild(t *testing.T) {
+	dir := t.TempDir()
+	caller := filepath.Join(dir, "caller.php")
+	writeFile(t, filepath.Join(dir, "helper.php"), `<?php function decode(string $text){return \mb_strlen($text);}`)
+	writeFile(t, filepath.Join(dir, "twin.php"), `<?php function twin(){}`)
+	src := []byte(`<?php function walk(string $text){for($cursor=0;$cursor<strlen($text);$cursor++){echo decode(substr($text,0,$cursor));}}`)
+	php := phpversion.PHP84
+	indexed := func(sources map[string][]byte) *index.Index {
+		ix := index.New(nil)
+		for _, path := range []string{filepath.Join(dir, "helper.php"), filepath.Join(dir, "twin.php")} {
+			disk, _ := os.ReadFile(path)
+			ix.Add(index.Extract(syntax.ParseBest(path, disk, syntax.Options{})))
+		}
+		for path, text := range sources {
+			ix.Add(index.Extract(syntax.ParseBest(path, text, syntax.Options{})))
+		}
+		return ix
+	}
+	sources := map[string][]byte{caller: src}
+	ix := indexed(sources)
+	prev := UpdateScanCosts(nil, []string{dir}, nil, sources, syntax.Options{}, ix, php)
+	for name, next := range map[string]map[string][]byte{
+		"body edit": {caller: append([]byte(`<?php /* edited */`), src[5:]...)},
+		"twin":      {caller: append(append([]byte(nil), src...), "\nfunction twin(){}"...)},
+	} {
+		ix := indexed(next)
+		got := UpdateScanCosts(prev, []string{dir}, nil, next, syntax.Options{}, ix, php)
+		full := BuildScanCosts([]string{dir}, nil, next, syntax.Options{}, ix, php)
+		f := syntax.ParseBest(caller, next[caller], syntax.Options{})
+		if fmt.Sprint(got.Facts(f)) != fmt.Sprint(full.Facts(f)) || len(full.Facts(f)) == 0 {
+			t.Fatal(name, got.Facts(f), full.Facts(f))
+		}
+	}
+	f := syntax.ParseBest(caller, src, syntax.Options{})
+	if got, full := UpdateScanCosts(prev, []string{dir}, nil, sources, syntax.Options{}, nil, php), BuildScanCosts([]string{dir}, nil, sources, syntax.Options{}, nil, php); fmt.Sprint(got.Facts(f)) != fmt.Sprint(full.Facts(f)) {
+		t.Fatal("without an index", got.Facts(f), full.Facts(f))
 	}
 }

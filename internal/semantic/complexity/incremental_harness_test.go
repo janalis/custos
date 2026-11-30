@@ -88,7 +88,7 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 	applied, skipped := 0, 0
 	for applied < edits && skipped < 100*edits {
 		i := rng.Intn(len(files))
-		next, ok := mutateBody(rng, files[i])
+		next, ok := mutateBody(rng, files[i], files[rng.Intn(len(files))])
 		if !ok {
 			skipped++
 			continue
@@ -137,17 +137,21 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 
 // mutateBody edits one statement of a random function or method body of f,
 // keeping its declarations; false when f has none or the edit changes them.
-func mutateBody(rng *rand.Rand, f *syntax.File) (*syntax.File, bool) {
-	var bodies []*syntax.Block
-	syntax.Inspect(f, func(n syntax.Node) bool {
-		switch n.(type) {
-		case *syntax.Function, *syntax.Method:
-			if b := syntax.FuncLikeBody(n); b != nil && len(b.Stmts) > 0 {
-				bodies = append(bodies, b)
+func mutateBody(rng *rand.Rand, f, donor *syntax.File) (*syntax.File, bool) {
+	bodiesOf := func(f *syntax.File) []*syntax.Block {
+		var bodies []*syntax.Block
+		syntax.Inspect(f, func(n syntax.Node) bool {
+			switch n.(type) {
+			case *syntax.Function, *syntax.Method:
+				if b := syntax.FuncLikeBody(n); b != nil && len(b.Stmts) > 0 {
+					bodies = append(bodies, b)
+				}
 			}
-		}
-		return true
-	})
+			return true
+		})
+		return bodies
+	}
+	bodies := bodiesOf(f)
 	if len(bodies) == 0 {
 		return nil, false
 	}
@@ -155,11 +159,19 @@ func mutateBody(rng *rand.Rand, f *syntax.File) (*syntax.File, bool) {
 	sp := body.Stmts[rng.Intn(len(body.Stmts))].Span()
 	src := f.Src
 	var out []byte
-	switch rng.Intn(3) {
+	switch rng.Intn(4) {
 	case 0: // copy a statement of the same file before this one
 		other := bodies[rng.Intn(len(bodies))]
 		dup := other.Stmts[rng.Intn(len(other.Stmts))].Span()
 		out = append(append(append(append([]byte(nil), src[:sp.Start]...), src[dup.Start:dup.End]...), '\n'), src[sp.Start:]...)
+	case 3: // copy a statement of another file, which may call its helpers
+		donated := bodiesOf(donor)
+		if len(donated) == 0 {
+			return nil, false
+		}
+		other := donated[rng.Intn(len(donated))]
+		dup := other.Stmts[rng.Intn(len(other.Stmts))].Span()
+		out = append(append(append(append([]byte(nil), src[:sp.Start]...), donor.Src[dup.Start:dup.End]...), '\n'), src[sp.Start:]...)
 	case 1: // delete it
 		out = append(append([]byte(nil), src[:sp.Start]...), src[sp.End:]...)
 	default: // comment it out
