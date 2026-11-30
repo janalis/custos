@@ -6,7 +6,6 @@ import (
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
-	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -153,7 +152,7 @@ func membershipFilterIndexFix(ctx *analysis.Context, filter *syntax.FuncCall, ca
 	}
 	param := syntax.FuncLikeParams(callback)[0]
 	hay, ok := args[1].Value.(*syntax.Variable)
-	if !ok || !membershipCaptureDefined(ctx, filter, hay) || param.Var == nil || param.ByRef || param.Variadic || param.Default != nil || param.Var.Name == hay.Name || syntax.Superglobal(hay.Name) {
+	if !ok || !semanticquery.MembershipHaystackDefined(ctx, filter, hay) || param.Var == nil || param.ByRef || param.Variadic || param.Default != nil || param.Var.Name == hay.Name || syntax.Superglobal(hay.Name) {
 		return diagnostic.Fix{}, false
 	}
 	valid := true
@@ -209,64 +208,3 @@ func membershipFilterIndexFix(ctx *analysis.Context, filter *syntax.FuncCall, ca
 
 	return diagnostic.Fix{Title: "Index the captured membership array", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: filter.Span(), NewText: text}} }}, true
 }
-
-// A PHPDoc type does not prove an implicit arrow capture was initialized.
-func membershipCaptureDefined(ctx *analysis.Context, at syntax.Node, hay *syntax.Variable) bool {
-	scope := syntax.EnclosingFuncLike(at)
-	if scope == nil {
-		return false
-	}
-	facts := ctx.Shared(captureFactsKey{scope}, func() any {
-		facts := &captureFacts{accesses: flowquery.VarAccessesByName(ctx.File, scope)}
-		syntax.Inspect(scope, func(n syntax.Node) bool {
-			if n != scope && syntax.IsVariableScope(n) {
-				return false
-			}
-			switch node := n.(type) {
-			case *syntax.Eval, *syntax.Include:
-				facts.barriers = append(facts.barriers, n.Span().Start)
-			case *syntax.Variable:
-				if node.NameExpr != nil {
-					facts.barriers = append(facts.barriers, n.Span().Start)
-				}
-			}
-			return true
-		})
-		return facts
-	}).(*captureFacts)
-	for _, position := range facts.barriers {
-		if position < at.Span().Start {
-			return false
-		}
-	}
-	for _, access := range facts.accesses[hay.Name] {
-		if _, unset := access.By.(*syntax.Unset); unset && access.Write && access.Var.Span().Start < at.Span().Start {
-			return false
-		}
-	}
-	defs, entry := flowquery.ReachingAssignmentsIn(ctx.File, scope, at, hay.Name)
-	if !entry && len(defs) > 0 {
-		return true
-	}
-	for _, param := range syntax.FuncLikeParams(scope) {
-		if param.Var != nil && param.Var.Name == hay.Name {
-			return true
-		}
-	}
-	if closure, ok := scope.(*syntax.Closure); ok {
-		for _, use := range closure.Uses {
-			if use.Var.Name == hay.Name {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-type (
-	captureFactsKey struct{ scope syntax.Node }
-	captureFacts    struct {
-		accesses map[string][]flowquery.VarAccess
-		barriers []uint32
-	}
-)
