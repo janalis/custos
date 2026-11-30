@@ -179,26 +179,21 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
 		return
 	}
-	// Only PHP files no buffer overrides change what the views read from
-	// disk: saving an open document changes nothing they read.
+	// Saving an open document changes nothing the views read: its buffer
+	// overrides the disk. Other PHP files are indexed again; any other
+	// change, such as a folder removed, may change which files the views
+	// read, so it is counted too.
 	var touched []fileChange
+	other := false
 	for _, ch := range changes {
-		if path := uriToPath(ch.URI); strings.HasSuffix(strings.ToLower(path), ".php") && !opened[path] {
+		path := uriToPath(ch.URI)
+		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
+		case php && !opened[path]:
 			touched = append(touched, ch)
+		case !php:
+			other = true
 		}
 	}
-	if len(touched) == 0 {
-		return
-	}
-	s.mu.Lock()
-	s.diskGeneration++
-	if s.diskTouched == nil {
-		s.diskTouched = map[string]uint64{}
-	}
-	for _, ch := range touched {
-		s.diskTouched[uriToPath(ch.URI)] = s.diskGeneration
-	}
-	s.mu.Unlock()
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
 		if ix == nil {
@@ -214,6 +209,23 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			continue
 		}
 		addSource(ix, cfg, path, src)
+	}
+	if len(touched) == 0 && !other {
+		return
+	}
+	// Counted once the index holds the change: a view built against it is
+	// then never recorded as older.
+	s.mu.Lock()
+	s.diskGeneration++
+	if s.diskTouched == nil {
+		s.diskTouched = map[string]uint64{}
+	}
+	for _, ch := range touched {
+		s.diskTouched[uriToPath(ch.URI)] = s.diskGeneration
+	}
+	s.mu.Unlock()
+	if len(touched) == 0 {
+		return
 	}
 	if ix != nil {
 		s.refreshFlow()

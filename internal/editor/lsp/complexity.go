@@ -96,7 +96,9 @@ func (s *Server) refreshComplexity() bool {
 	defer s.mu.Unlock()
 	// Layer onto the current engine: a flow publication meanwhile shares the
 	// index and config the costs were built against.
-	if s.engine == nil || s.index != ix || s.cfg != cfg || len(s.docs) != len(sources) {
+	// A disk change counted meanwhile may have landed partly in this build:
+	// the refresh that follows it builds again.
+	if s.engine == nil || s.index != ix || s.cfg != cfg || s.diskGeneration != inputs.disk || len(s.docs) != len(sources) {
 		return false
 	}
 	for _, d := range s.docs {
@@ -108,5 +110,10 @@ func (s *Server) refreshComplexity() bool {
 	inputs.snapshot = snapshot
 	s.complexityBuilt = &inputs
 	s.complexityUnseen = true
+	for path, generation := range s.diskTouched {
+		if generation <= inputs.disk {
+			delete(s.diskTouched, path)
+		}
+	}
 	return true
 }
