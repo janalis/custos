@@ -279,13 +279,13 @@ func TestIncrementalReviewCases(t *testing.T) {
 	}
 
 	// Declarations are compared under the options the files were parsed with.
-	short_ := syntax.Options{ShortOpenTag: true}
-	tagged := []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } }`, short_)}
-	opened := BuildRetainedScanSnapshot(tagged, nil, php, short_)
-	if matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, short_)}, short_) {
+	shortTags := syntax.Options{ShortOpenTag: true}
+	tagged := []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } }`, shortTags)}
+	opened := BuildRetainedScanSnapshot(tagged, nil, php, shortTags)
+	if matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, shortTags)}, shortTags) {
 		t.Fatal("a declaration change behind a short open tag updated incrementally")
 	}
-	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 2; } }`, short_)}, short_) {
+	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 2; } }`, shortTags)}, shortTags) {
 		t.Fatal("a body edit behind a short open tag rebuilt in full")
 	}
 }
