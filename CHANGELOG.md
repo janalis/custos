@@ -38,8 +38,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   view after an edit by analyzing again only the edited functions and their
   callers, when the edit keeps every declaration: on a laravel-sized project
   the update after a pause went from about 2 s to about 0.65 s. Complexity
-  summaries now merge in one canonical order, so their results no longer
-  depend on the order callables are analyzed in.
+  summaries now merge in one canonical order and are iterated to a fixed
+  point instead of a fixed number of passes, so their results no longer
+  depend on the order callables are analyzed in or on how deep helper chains
+  go; findings on the benchmark projects are unchanged.
 - Complexity analysis stops its helper-summary passes once one adds nothing,
   about a tenth faster on large projects with the same results.
 - With complexity rules enabled, the editor publishes an edited file's
