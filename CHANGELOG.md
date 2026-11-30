@@ -49,6 +49,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- MCP checkpoints bound complexity analysis like `analyse --complexity`: past
+  the project budget, or with a malformed file in scope, the affected rules
+  report an incomplete analysis instead of silently missing findings.
+- The membership loop quick-fix is not offered when the searched array may be
+  undefined before the loop, where the rewrite would warn twice.
 - Quick-fixes are never applied, in `fix`, the editor or MCP, when they would
   change the text a file prints, such as inserting code after a `?>` that ends
   a statement.

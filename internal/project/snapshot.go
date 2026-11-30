@@ -20,7 +20,6 @@ import (
 	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project/baseline"
 	"github.com/janalis/custos/internal/project/config"
-	"github.com/janalis/custos/internal/semantic/complexity"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
 	"github.com/janalis/custos/internal/semantic/stubs"
@@ -468,11 +467,21 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 	s.Index.Freeze()
 	s.Engine = s.Engine.WithIndex(s.Index)
 	if s.Engine.NeedsComplexity() {
-		files := make([]*syntax.File, 0, len(semantic))
-		for _, name := range semantic {
-			files = append(files, syntax.ParseBest(name, s.Sources[name], opt))
+		// The analyzed files are always in scope; the rest of the captured
+		// project within the budgets of a command-line run.
+		analyzed := make(map[string]bool, len(s.Files))
+		for _, name := range s.Files {
+			analyzed[name] = true
 		}
-		s.Engine = s.Engine.WithComplexity(complexity.BuildScanSnapshot(files, s.Index, s.Config.PHP))
+		var requested, others []string
+		for _, name := range semantic {
+			if analyzed[name] {
+				requested = append(requested, name)
+			} else {
+				others = append(others, name)
+			}
+		}
+		s.Engine = s.Engine.WithComplexity(capturedComplexityScope(s.Sources, requested, others, opt, s.Index, s.Config.PHP).Snapshot())
 	}
 
 	if s.Engine.NeedsFlow() {

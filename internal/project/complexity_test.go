@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
+	"github.com/janalis/custos/internal/inspection/rules/growingcollectionsearch"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 
@@ -282,5 +284,49 @@ func TestComplexityReusesScopeBesideRequestedNonPHPFiles(t *testing.T) {
 	got, issues := p.Complexity(results)
 	if len(issues) != 0 || len(got) != 1 || !strings.Contains(got[0].Message, "time O(n1);") {
 		t.Fatalf("%+v %+v", got, issues)
+	}
+}
+
+// An MCP snapshot bounds and checks its complexity scope as a command-line
+// run does: a malformed dependency or an exceeded budget is a gap, not
+// silently missing facts.
+func TestSnapshotComplexityScopeMatchesCommandLine(t *testing.T) {
+	analyze := func(t *testing.T, files map[string]string) []diagnostic.AnalysisIssue {
+		t.Helper()
+		dir := t.TempDir()
+		files["custos.json"] = `{"php":"8.4","paths":["src"],"rules":{"GrowingCollectionSearch":{"enabled":true}}}`
+		for name, text := range files {
+			writeFile(t, filepath.Join(dir, name), text)
+		}
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer root.Close()
+		s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{growingcollectionsearch.New()}, []string{"src/a.php"}, nil)
+		if err != nil || len(s.Results) != 1 {
+			t.Fatal(s, err)
+		}
+		return s.Results[0].Incomplete
+	}
+	scoped := func(issues []diagnostic.AnalysisIssue) bool {
+		for _, issue := range issues {
+			if issue.Reason == "complexity-scope" {
+				return true
+			}
+		}
+		return false
+	}
+	scan := `<?php function f(array $xs, array $ys) { foreach ($xs as $x) { if (in_array($x, $ys, true)) { echo $x; } } }`
+	if issues := analyze(t, map[string]string{"src/a.php": scan, "src/b.php": `<?php function b() {}`}); scoped(issues) {
+		t.Fatal("complete scope reported incomplete", issues)
+	}
+	if issues := analyze(t, map[string]string{"src/a.php": scan, "src/broken.php": `<?php function`}); !scoped(issues) {
+		t.Fatal("malformed dependency left the scope complete", issues)
+	}
+	defer func(files int) { complexityMaxFiles = files }(complexityMaxFiles)
+	complexityMaxFiles = 1
+	if issues := analyze(t, map[string]string{"src/a.php": scan, "src/b.php": `<?php function b() {}`, "src/c.php": `<?php function c() {}`}); !scoped(issues) {
+		t.Fatal("exceeded file budget left the scope complete", issues)
 	}
 }
