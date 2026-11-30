@@ -43,7 +43,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   summaries now merge in one canonical order and are iterated to a fixed
   point instead of a fixed number of passes, so their results no longer
   depend on the order callables are analyzed in or on how deep helper chains
-  go; findings on the benchmark projects are unchanged.
+  go; findings on the benchmark projects are unchanged. Regex builders
+  returned through more than four wrapper functions now reach their sinks
+  too.
 - Complexity analysis stops its helper-summary passes once one adds nothing,
   about a tenth faster on large projects with the same results.
 - With complexity rules enabled, the editor publishes an edited file's

@@ -88,6 +88,7 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 		"nil snapshot":      (*ScanSnapshot)(nil).Update(fresh(), nil, php, syntax.Options{}),
 		"other version":     retained.Update(fresh(), nil, phpversion.PHP80, syntax.Options{}),
 		"other file count":  retained.Update(fresh()[:1], nil, php, syntax.Options{}),
+		"duplicate path":    retained.Update([]*syntax.File{fresh()[0], fresh()[0]}, nil, php, syntax.Options{}),
 		"unknown file":      retained.Update([]*syntax.File{fresh()[0], parse("c.php", helperSrc)}, nil, php, syntax.Options{}),
 		"new declaration":   retained.Update([]*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}, nil, php, syntax.Options{}),
 	} {
@@ -338,5 +339,21 @@ func TestBodyFactEditUpdatesIncrementally(t *testing.T) {
 	got, full := base.Update(next, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(next, ix, php, syntax.Options{})
 	if !got.retained.incremental || retainedDump(got.retained) != retainedDump(full.retained) {
 		t.Fatal("a body-fact edit did not update incrementally to a full build's state")
+	}
+}
+
+// The comparison leaves out exactly the body facts, without changing the
+// symbols it reads.
+func TestScanDeclarationsIgnoreBodyFacts(t *testing.T) {
+	symbols := func(m index.Method, f index.Function) *index.FileSymbols {
+		return &index.FileSymbols{Classes: []*index.Class{{FQN: "A", Methods: map[string]*index.Method{"m": &m}}}, Functions: []*index.Function{&f}}
+	}
+	plain := symbols(index.Method{Name: "m"}, index.Function{FQN: "f"})
+	body := symbols(index.Method{Name: "m", ReturnsValue: true, EmptyBody: true, StoresParams: true, ForwardsMessage: true, ReadsArgs: true, CSPRNG: true, Inits: []string{"p"}, Stores: []string{"q"}, ParentCalls: []string{"r"}}, index.Function{FQN: "f", ReadsArgs: true, CSPRNG: true})
+	if scanDeclarations(plain) != scanDeclarations(body) || !body.Classes[0].Methods["m"].EmptyBody || !body.Functions[0].CSPRNG {
+		t.Fatal("body facts compared, or cleared in the symbols")
+	}
+	if scanDeclarations(plain) == scanDeclarations(symbols(index.Method{Name: "m", Static: true}, index.Function{FQN: "f"})) {
+		t.Fatal("a declaration change ignored")
 	}
 }
