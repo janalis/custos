@@ -8,6 +8,8 @@ name: perf-isolated
 # To time a configuration, pass -f config=<custos.json in the repository>:
 # the candidate then analyzes a copy of each corpus holding it (for custom
 # rules: -f config=bench/custom-rules/custos.json -f base=<the same branch>).
+# To time a command-line mode, pass -f flags=<flags> (for example
+# -complexity): both binaries then run every command with them.
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +24,9 @@ on:
         default: same
       config:
         description: A custos.json of the repository the candidate alone runs with (output is then compared per binary)
+        default: ""
+      flags:
+        description: Extra flags both binaries run every command with (for example -complexity)
         default: ""
 permissions:
   contents: read
@@ -61,6 +66,7 @@ jobs:
           GOMAXPROCS: "4"
           OUTPUT: ${{ inputs.output }}
           CONFIG: ${{ inputs.config }}
+          FLAGS: ${{ inputs.flags }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, pathlib, shutil, statistics, subprocess, tempfile, time
@@ -80,6 +86,8 @@ jobs:
               metadata['commits'][corpus] = subprocess.check_output(['git', '-C', str(directory), 'rev-parse', 'HEAD'], text=True).strip()
           config = os.environ.get('CONFIG', '')
           metadata['config'] = config
+          flags = os.environ.get('FLAGS', '').split()
+          metadata['flags'] = flags
           (output / 'metadata.json').write_text(json.dumps(metadata, indent=2))
           results = []
           for corpus in ['guzzle', 'composer', 'laravel']:
@@ -100,7 +108,7 @@ jobs:
                   for run in range(10):
                       for name in (['base', 'head'] if run % 2 == 0 else ['head', 'base']):
                           command = 'analyse' if mode == 'warm' else mode
-                          argv = [str(binaries[name]), command] + ([] if mode == 'warm' else ['-no-cache']) + (['-format', 'json', '-fail-on', 'never'] if command == 'analyse' else ['-dry-run']) + ['src']
+                          argv = [str(binaries[name]), command] + flags + ([] if mode == 'warm' else ['-no-cache']) + (['-format', 'json', '-fail-on', 'never'] if command == 'analyse' else ['-dry-run']) + ['src']
                           env = dict(os.environ, CUSTOS_CACHE_DIR=str(caches[name]))
                           os.chdir(dirs[name])
                           with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
@@ -132,12 +140,14 @@ jobs:
         env:
           GOMAXPROCS: "4"
           CONFIG: ${{ inputs.config }}
+          FLAGS: ${{ inputs.flags }}
         run: |
+          read -ra flags <<< "$FLAGS"
           out="$PWD/.cache/perf-isolated"
           for corpus in guzzle composer laravel; do
             dir=".cache/bench/corpora/$corpus"
             if [ -n "$CONFIG" ]; then dir="$RUNNER_TEMP/configured-$corpus"; fi
-            (cd "$dir" && taskset -c 0-3 "$OLDPWD/bin/custos" analyse -no-cache -format json -fail-on never -cpuprofile "$out/$corpus.cpu" -memprofile "$out/$corpus.mem" src > /dev/null)
+            (cd "$dir" && taskset -c 0-3 "$OLDPWD/bin/custos" analyse "${flags[@]}" -no-cache -format json -fail-on never -cpuprofile "$out/$corpus.cpu" -memprofile "$out/$corpus.mem" src > /dev/null)
             go tool pprof -top -nodecount=40 bin/custos "$out/$corpus.cpu" > "$out/$corpus-cpu-top.txt" 2>&1
             go tool pprof -top -cum -show='^github.com/janalis/custos/' -nodecount=60 bin/custos "$out/$corpus.cpu" > "$out/$corpus-cpu-cum.txt" 2>&1
             go tool pprof -sample_index=alloc_space -top -nodecount=40 bin/custos "$out/$corpus.mem" > "$out/$corpus-alloc-top.txt" 2>&1
