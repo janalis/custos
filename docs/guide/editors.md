@@ -24,7 +24,10 @@ What it offers:
 Diagnostics follow your typing with a short delay (150 ms). Once you pause
 for a second, the server updates the cross-file flow summaries of the edited
 files in the background and, when they changed, re-checks the other open
-files. Saving a file updates the project index and re-checks the other open
+files. With complexity rules enabled, it rebuilds the project view they read
+at that pause too: until then, an edited file's complexity findings come
+from its own text, and a finding that depends on a helper in another file
+may appear or go away once the view is rebuilt. Saving a file updates the project index and re-checks the other open
 files. When the client supports dynamic file watchers, the server also
 watches `**/*.php`, so changes made outside the editor (a `git checkout`,
 generated code) reach the index, and the [baseline](./suppressing#baseline)
