@@ -104,13 +104,9 @@ func complexityScope(scope, exclude []string, requested map[string]bool, parse s
 		}
 	}
 	accepted, incomplete := complexityBudget(pending, complexityStatSize, maxFiles, maxBytes)
-	files, malformed := complexityDependencies(accepted, func(path string) ([]byte, error) {
-		src, err := complexityReadSource(path)
-		if err == nil && len(src) > syntax.MaxFileSize {
-			err = os.ErrInvalid // grew past the limit since it was sized
-		}
-		return src, err
-	}, parse)
+	// A file that grew past the size limit since it was sized parses with an
+	// error, and is left out as malformed.
+	files, malformed := complexityDependencies(accepted, complexityReadSource, parse)
 	return files, incomplete || malformed
 }
 
