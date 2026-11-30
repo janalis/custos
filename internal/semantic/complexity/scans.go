@@ -134,6 +134,8 @@ type scanModel struct {
 	// names memoizes how each call's name resolves: the fixed-point passes ask
 	// the same call about many builtins.
 	names map[*syntax.FuncCall]callName
+	// grew records that the current pass added a helper summary.
+	grew bool
 }
 
 // callName is a call's resolved name, with the global fallback of an
@@ -153,6 +155,10 @@ type provenance struct {
 	copy                  syntax.Span
 }
 type scanState map[string]provenance
+
+// scanEarlyExit ends the summary passes once one adds nothing; tests compare
+// with the full passes.
+var scanEarlyExit = true
 
 // BuildScanSnapshot computes bounded source-provenance facts without retaining
 // the mutable index or input syntax trees in the published result.
@@ -202,6 +208,7 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 	}
 	sort.Strings(keys)
 	for pass := 0; pass < 4; pass++ {
+		m.grew = false
 		for _, key := range keys {
 			cs := m.calls[key]
 			if len(cs) != 1 {
@@ -210,6 +217,12 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 			c := cs[0]
 			m.walkCallable(c, false)
 			_ = key
+		}
+		// Helper summaries are the only state a pass leaves to the next (the
+		// other caches hold syntax-only results): a pass adding none would be
+		// repeated exactly.
+		if !m.grew && scanEarlyExit {
+			break
 		}
 	}
 	m.facts = map[string][]ScanFact{}
@@ -521,6 +534,7 @@ func (m *scanModel) remember(c *scanCallable, h helperScan) {
 		}
 	}
 	m.summaries[c.key] = append(m.summaries[c.key], h)
+	m.grew = true
 }
 
 func scanAdvance(loop syntax.Node, root string) bool {
