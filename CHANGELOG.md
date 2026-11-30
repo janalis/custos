@@ -34,6 +34,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- With complexity rules enabled, the editor publishes an edited file's
+  diagnostics without waiting for the project complexity view: its scan facts
+  come from its own text until the view is rebuilt once editing pauses. On a
+  laravel-sized project, diagnostics after an edit went from about 2 s to
+  about 50 ms.
 - `--complexity` runs about a quarter faster on large projects, and the
   editor builds the complexity scope once less per edit.
 - Move the opt-in algorithm analysis rules into a dedicated Complexity category.
@@ -51,6 +56,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The editor refreshes complexity findings when a PHP file changes on disk
+  even when no enabled rule needs the symbol index.
 - MCP checkpoints bound complexity analysis like `analyse --complexity`: past
   the project budget, or with a malformed file in scope, the affected rules
   report an incomplete analysis instead of silently missing findings, and

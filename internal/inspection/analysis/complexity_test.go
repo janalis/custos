@@ -52,8 +52,15 @@ func TestComplexityEnginePublication(t *testing.T) {
 	if configured.WithComplexity(nil).complexity != nil {
 		t.Fatal("snapshot retained")
 	}
-	changed := syntax.ParseBest("p.php", []byte(`<?php function f($s,$i){return substr($s,$i,2);}`), syntax.Options{})
-	if facts := NewTestContext(configured, changed).ScanFacts(); len(facts) != 0 {
+	// An edited buffer the published view does not hold gets the facts of its
+	// own text, never those of the published revision.
+	changed := syntax.ParseBest("p.php", []byte(`<?php /* edited */ function f($s,$i){return substr($s,$i);}`), syntax.Options{})
+	published := ctx.ScanFacts()[0].Span
+	if facts := NewTestContext(configured, changed).ScanFacts(); len(facts) != 1 || facts[0].Span == published || string(changed.Src[facts[0].Span.Start:facts[0].Span.End]) != "substr($s,$i)" {
+		t.Fatal("stale revision", facts)
+	}
+	bounded := syntax.ParseBest("p.php", []byte(`<?php function f($s,$i){return substr($s,$i,2);}`), syntax.Options{})
+	if facts := NewTestContext(configured, bounded).ScanFacts(); len(facts) != 0 {
 		t.Fatal("stale revision", facts)
 	}
 }

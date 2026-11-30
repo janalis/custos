@@ -14,9 +14,9 @@ import (
 	"github.com/janalis/custos/internal/semantic/index"
 )
 
-// An edit rebuilds the complexity scope when its inputs changed: before its
-// own analysis, and after the flow update re-indexed the buffer. Analyzing
-// the other documents afterwards reuses that scope.
+// An edit rebuilds the complexity scope once, after the flow update
+// re-indexed the buffer: the edited document is analyzed first, from its own
+// text. Analyzing the other documents afterwards reuses that scope.
 func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
 	FlowDelay = time.Hour
@@ -43,8 +43,8 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 	uri := "file://" + caller
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: source}})
 	s.reflow(uri)
-	if builds != 2 {
-		t.Fatalf("an opened document built the scope %d times, want 2", builds)
+	if builds != 1 {
+		t.Fatalf("an opened document built the scope %d times, want 1", builds)
 	}
 	builds = 0
 	s.reanalyzeAll()

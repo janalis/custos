@@ -91,18 +91,25 @@ func (s *ScanSnapshot) Facts(file *syntax.File) []ScanFact {
 // FileFacts returns owned copies of a file's facts and unknown reasons,
 // verifying the source digest once for both.
 func (s *ScanSnapshot) FileFacts(file *syntax.File) ([]ScanFact, []string) {
+	facts, unknown, _ := s.MatchedFacts(file)
+	return facts, unknown
+}
+
+// MatchedFacts is FileFacts, and reports whether the snapshot holds the
+// file's exact bytes: facts of another revision are never returned.
+func (s *ScanSnapshot) MatchedFacts(file *syntax.File) ([]ScanFact, []string, bool) {
 	if s == nil || file == nil {
-		return nil, nil
+		return nil, nil, false
 	}
 	f, ok := s.files[file.Path]
 	if !ok || f.digest != sha256.Sum256(file.Src) {
-		return nil, nil
+		return nil, nil, false
 	}
 	out := append([]ScanFact(nil), f.facts...)
 	for i := range out {
 		out[i].Unknown = append([]string(nil), out[i].Unknown...)
 	}
-	return out, append([]string(nil), f.unknown...)
+	return out, append([]string(nil), f.unknown...), true
 }
 
 type scanCallable struct {

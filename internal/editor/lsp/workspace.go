@@ -175,7 +175,8 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		opened[d.path] = true
 	}
 	s.mu.Unlock()
-	if ix == nil || len(changes) == 0 {
+	// Without an index, PHP files on disk still feed the complexity view.
+	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
 		return
 	}
 	touched := false
@@ -185,6 +186,9 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			continue
 		}
 		touched = true
+		if ix == nil {
+			continue
+		}
 		if ch.Type == 3 {
 			ix.Remove(path)
 			continue
@@ -197,7 +201,9 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		addSource(ix, cfg, path, src)
 	}
 	if touched {
-		s.refreshFlow()
+		if ix != nil {
+			s.refreshFlow()
+		}
 		s.reanalyzeAll()
 	}
 }
