@@ -119,7 +119,7 @@ func UpdateScanCosts(prev *complexity.ScanSnapshot, scope, exclude []string, sou
 				prev = nil
 			}
 		}
-		return prev.Update(files, ix, php)
+		return prev.Update(files, ix, php, opt)
 	}).Snapshot()
 }
 

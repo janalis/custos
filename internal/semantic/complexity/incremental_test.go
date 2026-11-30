@@ -2,6 +2,7 @@ package complexity
 
 import (
 	"fmt"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -60,29 +61,29 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 	helperSrc := `<?php function b($s){return grapheme_strlen($s);}`
 	a, b := parse("a.php", callerSrc), parse("b.php", helperSrc)
 	php := phpversion.PHP84
-	retained := BuildRetainedScanSnapshot([]*syntax.File{a, b}, nil, php)
+	retained := BuildRetainedScanSnapshot([]*syntax.File{a, b}, nil, php, syntax.Options{})
 	if retained.retained == nil || BuildScanSnapshot([]*syntax.File{a, b}, nil, php).retained != nil {
 		t.Fatal("retention")
 	}
-	if same := retained.WithIncompleteScope().Update([]*syntax.File{parse("a.php", callerSrc), parse("b.php", helperSrc)}, nil, php); same.retained != retained.retained || same.IncompleteScope() {
+	if same := retained.WithIncompleteScope().Update([]*syntax.File{parse("a.php", callerSrc), parse("b.php", helperSrc)}, nil, php, syntax.Options{}); same.retained != retained.retained || same.IncompleteScope() {
 		t.Fatal("an unchanged project rebuilt, or kept the earlier scope's completeness")
 	}
 	incremental := func(s *ScanSnapshot) bool { return s.retained.incremental }
 	edited := parse("a.php", `<?php function a($s){for($p=0;$p<10;$p++){echo 1;b(substr($s,0,$p));}}`)
-	if got := retained.Update([]*syntax.File{edited, parse("b.php", helperSrc)}, nil, php); !incremental(got) || len(got.Facts(edited)) != 1 {
+	if got := retained.Update([]*syntax.File{edited, parse("b.php", helperSrc)}, nil, php, syntax.Options{}); !incremental(got) || len(got.Facts(edited)) != 1 {
 		t.Fatal("an edited body did not update incrementally")
 	}
 	fresh := func() []*syntax.File {
 		return []*syntax.File{parse("a.php", `<?php function a($s){echo 2;}`), parse("b.php", helperSrc)}
 	}
 	for name, got := range map[string]*ScanSnapshot{
-		"no retained state": BuildScanSnapshot([]*syntax.File{a, b}, nil, php).Update(fresh(), nil, php),
-		"nil snapshot":      (*ScanSnapshot)(nil).Update(fresh(), nil, php),
-		"other version":     retained.Update(fresh(), nil, phpversion.PHP80),
-		"other file count":  retained.Update(fresh()[:1], nil, php),
-		"other order":       retained.Update([]*syntax.File{fresh()[1], fresh()[0]}, nil, php),
-		"unknown file":      retained.Update([]*syntax.File{fresh()[0], parse("c.php", helperSrc)}, nil, php),
-		"new declaration":   retained.Update([]*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}, nil, php),
+		"no retained state": BuildScanSnapshot([]*syntax.File{a, b}, nil, php).Update(fresh(), nil, php, syntax.Options{}),
+		"nil snapshot":      (*ScanSnapshot)(nil).Update(fresh(), nil, php, syntax.Options{}),
+		"other version":     retained.Update(fresh(), nil, phpversion.PHP80, syntax.Options{}),
+		"other file count":  retained.Update(fresh()[:1], nil, php, syntax.Options{}),
+		"other order":       retained.Update([]*syntax.File{fresh()[1], fresh()[0]}, nil, php, syntax.Options{}),
+		"unknown file":      retained.Update([]*syntax.File{fresh()[0], parse("c.php", helperSrc)}, nil, php, syntax.Options{}),
+		"new declaration":   retained.Update([]*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}, nil, php, syntax.Options{}),
 	} {
 		if got.retained == nil || incremental(got) {
 			t.Fatal(name, "was not rebuilt in full")
@@ -91,9 +92,9 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 	// A body past the declaration budget hides the declarations after it:
 	// the update matches a full build of the files.
 	small := parse("a.php", `<?php function a($s){} function late(){}`)
-	base := BuildRetainedScanSnapshot([]*syntax.File{small, b}, nil, php)
+	base := BuildRetainedScanSnapshot([]*syntax.File{small, b}, nil, php, syntax.Options{})
 	large := []*syntax.File{parse("a.php", `<?php function a($s){`+strings.Repeat("echo 1;", 9000)+`} function late(){}`), parse("b.php", helperSrc)}
-	if got, full := base.Update(large, nil, php), BuildRetainedScanSnapshot(large, nil, php); incremental(got) || retainedDump(got.retained) != retainedDump(full.retained) || got.retained.counts["late"] != 0 {
+	if got, full := base.Update(large, nil, php, syntax.Options{}), BuildRetainedScanSnapshot(large, nil, php, syntax.Options{}); incremental(got) || retainedDump(got.retained) != retainedDump(full.retained) || slices.Contains(got.retained.declared["a.php"], "late") {
 		t.Fatal("hidden declarations updated incrementally")
 	}
 }
@@ -124,9 +125,9 @@ func TestIncrementalKeepsUnreachedState(t *testing.T) {
 		return out
 	}
 	php := phpversion.PHP84
-	base := BuildRetainedScanSnapshot(files(nil), nil, php)
-	if !base.retained.walkOverflow["huge"] || base.retained.early["huge"] == 0 || len(base.retained.appends["push"]) == 0 || len(base.retained.scanFacts["suffix.php"]) == 0 {
-		t.Fatal("fixture does not exercise retained state", base.retained.walkOverflow, base.retained.early)
+	base := BuildRetainedScanSnapshot(files(nil), nil, php, syntax.Options{})
+	if !base.retained.walkOverflow["huge"] || !base.retained.overflowed["huge"] || len(base.retained.appends["push"]) == 0 || len(base.retained.scanFacts["suffix.php"]) == 0 {
+		t.Fatal("fixture does not exercise retained state", base.retained.walkOverflow, base.retained.overflowed)
 	}
 	for _, over := range []map[string]string{
 		{"edit.php": `<?php function edit($s){ echo 1; return strlen($s); }`},
@@ -134,7 +135,7 @@ func TestIncrementalKeepsUnreachedState(t *testing.T) {
 		{"shape.php": strings.Replace(sources["shape.php"], "return 1;", "return 2;", 1)},
 	} {
 		next := files(over)
-		got, full := base.Update(next, nil, php), BuildRetainedScanSnapshot(next, nil, php)
+		got, full := base.Update(next, nil, php, syntax.Options{}), BuildRetainedScanSnapshot(next, nil, php, syntax.Options{})
 		if retainedDump(got.retained) != retainedDump(full.retained) {
 			t.Fatal("update differs from a full build", over)
 		}
@@ -184,7 +185,7 @@ func TestSummariesMergeCanonically(t *testing.T) {
 // Two consumers of the same parameter merge into one sink.
 func TestRepeatedConsumersMerge(t *testing.T) {
 	f := syntax.ParseBest("c.php", []byte(`<?php function search($a,$n){in_array($n,$a,true);in_array($n,$a,true);implode(',',$a);implode(';',$a);}function f($items){$a=[];foreach($items as$v){$a[]=1;search($a,'x');}}`), syntax.Options{})
-	snapshot := BuildRetainedScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84)
+	snapshot := BuildRetainedScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84, syntax.Options{})
 	kinds := map[ScanKind]int{}
 	for _, sink := range snapshot.retained.sinks[`search`] {
 		kinds[sink.kind]++
@@ -203,5 +204,107 @@ func TestMinFactIsOrderIndependent(t *testing.T) {
 	a, b := ScanFact{Kind: GrowingStateSerialization, Via: "alpha"}, ScanFact{Kind: GrowingStateSerialization, Via: "beta", Conditional: true}
 	if minFact(a, b).Via != "alpha" || minFact(b, a).Via != "alpha" {
 		t.Fatal("merge depends on arrival order")
+	}
+}
+
+// matchesFull fails unless updating base with files ends where a full build
+// of them does, and reports whether the update was incremental.
+func matchesFull(t *testing.T, base *ScanSnapshot, files []*syntax.File, opt syntax.Options) bool {
+	t.Helper()
+	got, full := base.Update(files, nil, phpversion.PHP84, opt), BuildRetainedScanSnapshot(files, nil, phpversion.PHP84, opt)
+	if a, b := retainedDump(got.retained), retainedDump(full.retained); a != b {
+		t.Fatalf("update differs from a full build:\n%s\n---\n%s", a, b)
+	}
+	return got.retained.incremental
+}
+
+func TestIncrementalReviewCases(t *testing.T) {
+	parse := func(path, src string, opt syntax.Options) *syntax.File {
+		return syntax.ParseBest(path, []byte(src), opt)
+	}
+	plain := syntax.Options{}
+	php := phpversion.PHP84
+
+	// Editing an inherited constructor walks the callers constructing the
+	// subclass again.
+	base := `<?php class Base { public $p; function __construct($s){ $this->p = $s; } } class Child extends Base { function scan(){ return grapheme_strlen($this->p); } }`
+	caller := parse("caller.php", `<?php function run($text){ for($i=0;$i<10;$i++){ (new Child(substr($text,0,$i)))->scan(); } }`, plain)
+	files := []*syntax.File{parse("base.php", base, plain), caller}
+	snapshot := BuildRetainedScanSnapshot(files, nil, php, plain)
+	if !slices.Contains(snapshot.retained.edges["run"], "base::__construct") {
+		t.Fatal("inherited constructor edge", snapshot.retained.edges["run"])
+	}
+	if !matchesFull(t, snapshot, []*syntax.File{parse("base.php", strings.Replace(base, "$this->p = $s;", "/* edited */ $this->p = $s;", 1), plain), caller}, plain) {
+		t.Fatal("a constructor body edit rebuilt in full")
+	}
+
+	// A chain longer than the passes allow never settles: an update builds
+	// in full, as does one after it.
+	var chain strings.Builder
+	chain.WriteString(`<?php function f00($s){for($p=0;$p<10;$p++){f01(substr($s,0,$p));}}`)
+	for i := 1; i < scanMaxPasses+4; i++ {
+		fmt.Fprintf(&chain, "function f%02d($s){return f%02d($s);}", i, i+1)
+	}
+	fmt.Fprintf(&chain, "function f%02d($s){return grapheme_strlen($s);}", scanMaxPasses+4)
+	long := []*syntax.File{parse("chain.php", chain.String(), plain), parse("edit.php", `<?php function edit(){}`, plain)}
+	unsettled := BuildRetainedScanSnapshot(long, nil, php, plain)
+	if unsettled.retained.settled || matchesFull(t, unsettled, []*syntax.File{long[0], parse("edit.php", `<?php function edit(){ /* edited */ }`, plain)}, plain) {
+		t.Fatal("an unsettled build was updated incrementally")
+	}
+	var brief strings.Builder
+	brief.WriteString(`<?php function f00($s){for($p=0;$p<10;$p++){f01(substr($s,0,$p));}}`)
+	for i := 1; i < 8; i++ {
+		fmt.Fprintf(&brief, "function f%02d($s){return f%02d($s);}", i, i+1)
+	}
+	brief.WriteString("function f08($s){return grapheme_strlen($s);}")
+	short := []*syntax.File{parse("chain.php", brief.String(), plain), long[1]}
+	settled := BuildRetainedScanSnapshot(short, nil, php, plain)
+	if !settled.retained.settled || !matchesFull(t, settled, []*syntax.File{short[0], parse("edit.php", `<?php function edit(){ /* edited */ }`, plain)}, plain) {
+		t.Fatal("a settled build was not updated incrementally")
+	}
+	// A body edit lengthening a chain past the passes builds in full.
+	broken := strings.Replace(chain.String(), "function f30($s){return f31($s);}", "function f30($s){return f31(/* $s */);}", 1)
+	cut := BuildRetainedScanSnapshot([]*syntax.File{parse("chain.php", broken, plain), long[1]}, nil, php, plain)
+	if !cut.retained.settled || matchesFull(t, cut, []*syntax.File{parse("chain.php", chain.String(), plain), long[1]}, plain) {
+		t.Fatal("an edit lengthening a chain past the passes updated incrementally", cut.retained.settled)
+	}
+
+	// A file that starts declaring a callable, the code before it no longer
+	// exceeding the declaration budget, builds in full.
+	padded := `<?php ` + strings.Repeat("$x = 1;", 6000) + ` function helper($s){ return grapheme_strlen($s); }`
+	user := parse("user.php", `<?php function run($text){ for($i=0;$i<10;$i++){ helper(substr($text,0,$i)); } }`, plain)
+	hidden := BuildRetainedScanSnapshot([]*syntax.File{parse("helper.php", padded, plain), user}, nil, php, plain)
+	if matchesFull(t, hidden, []*syntax.File{parse("helper.php", strings.Replace(padded, strings.Repeat("$x = 1;", 6000), "", 1), plain), user}, plain) {
+		t.Fatal("a file that started declaring updated incrementally")
+	}
+
+	// Declarations are compared under the options the files were parsed with.
+	short_ := syntax.Options{ShortOpenTag: true}
+	tagged := []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } }`, short_)}
+	opened := BuildRetainedScanSnapshot(tagged, nil, php, short_)
+	if matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, short_)}, short_) {
+		t.Fatal("a declaration change behind a short open tag updated incrementally")
+	}
+	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 2; } }`, short_)}, short_) {
+		t.Fatal("a body edit behind a short open tag rebuilt in full")
+	}
+}
+
+func BenchmarkScanSnapshotUpdate(b *testing.B) {
+	t := &testing.T{}
+	files := complexityFixtures(t)
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files, nil, php, syntax.Options{})
+	edited := append([]*syntax.File(nil), files...)
+	rng := rand.New(rand.NewSource(1))
+	for i := 0; ; i++ {
+		if next, ok := mutateBody(rng, files[i%len(files)], files[0]); ok {
+			edited[i%len(files)] = next
+			break
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		base.Update(edited, nil, php, syntax.Options{})
 	}
 }

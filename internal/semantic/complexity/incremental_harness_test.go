@@ -21,17 +21,21 @@ import (
 // build can be compared with a full one beyond the facts they publish.
 func retainedDump(r *scanRetained) string {
 	var b strings.Builder
-	keys := func(m map[string]int) []string {
-		out := make([]string, 0, len(m))
-		for k := range m {
-			out = append(out, k)
+	counts := map[string]int{}
+	for _, own := range r.declared {
+		for _, key := range own {
+			counts[key]++
 		}
-		sort.Strings(out)
-		return out
 	}
-	for _, k := range keys(r.counts) {
-		fmt.Fprintf(&b, "C %s %d %v %v\n", k, r.counts[k], r.edges[k], r.summaries[k])
-		fmt.Fprintf(&b, "W %v E %d L %d\n", r.walkOverflow[k], r.early[k], r.late[k])
+	keys := make([]string, 0, len(counts))
+	for key := range counts {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	fmt.Fprintf(&b, "settled %v\n", r.settled)
+	for _, k := range keys {
+		fmt.Fprintf(&b, "C %s %d %v %v\n", k, counts[k], r.edges[k], r.summaries[k])
+		fmt.Fprintf(&b, "W %v O %v\n", r.walkOverflow[k], r.overflowed[k])
 		fmt.Fprintf(&b, "S %+v\nR %+v\nA", r.sinks[k], r.returns[k])
 		for _, a := range r.appends[k] {
 			fmt.Fprintf(&b, " {%v %v %d %q}", a.site.Span(), a.nonempty, a.param, a.path)
@@ -83,7 +87,7 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 		ix.Add(index.Extract(f))
 	}
 	php := phpversion.PHP84
-	snapshot := BuildRetainedScanSnapshot(files, ix, php)
+	snapshot := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
 	var fullTime, incTime time.Duration
 	applied, skipped := 0, 0
 	for applied < edits && skipped < 100*edits {
@@ -97,10 +101,10 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 		current := append([]*syntax.File(nil), files...)
 		current[i] = next
 		start := time.Now()
-		updated := snapshot.Update(current, ix, php)
+		updated := snapshot.Update(current, ix, php, syntax.Options{})
 		incTime += time.Since(start)
 		start = time.Now()
-		full := BuildRetainedScanSnapshot(current, ix, php)
+		full := BuildRetainedScanSnapshot(current, ix, php, syntax.Options{})
 		fullTime += time.Since(start)
 		for _, f := range current {
 			a := fmt.Sprintf("%+v %q", full.Facts(f), full.Unknown(f))

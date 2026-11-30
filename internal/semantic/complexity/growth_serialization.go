@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -757,26 +758,37 @@ func growthFacts(m *scanModel) map[string][]ScanFact {
 }
 
 // growthResult is the outcome of the growth passes: facts per file, the
-// summaries they ended with, and how many passes each callable ran out of
-// budget in (early: passes 0-3, late: the publishing pass 4).
+// summaries they ended with, the callables that ran out of budget in some
+// pass, and whether the passes reached a fixed point.
 type growthResult struct {
 	facts          map[string][]ScanFact
 	sinks, returns map[string][]growthSink
 	appends        map[string][]growthAppend
-	early, late    map[string]int
+	overflowed     map[string]bool
+	settled        bool
 }
 
-// growthRun runs the 5 growth passes over keys, or, with an incremental
-// plan, over the callables an edit can affect, seeded with the summaries of
+// growthMaxPasses bounds the summary passes; a fixed point is reached well
+// before on real code.
+const growthMaxPasses = 64
+
+// growthRun repeats the growth summary passes over keys until one changes
+// nothing, then publishes facts in a last pass. With an incremental plan it
+// walks only the callables an edit can affect, seeded with the summaries of
 // the others.
 func growthRun(m *scanModel, plan *scanPlan, keys []string) growthResult {
 	g := growthModel{scan: m, sinks: map[string][]growthSink{}, returns: map[string][]growthSink{}, appends: map[string][]growthAppend{}, facts: map[string][]ScanFact{}}
 	plan.seedGrowth(&g)
-	out := growthResult{early: map[string]int{}, late: map[string]int{}}
-	for pass := 0; pass < 5; pass++ {
+	out := growthResult{overflowed: map[string]bool{}}
+	for pass := 0; ; pass++ {
+		publish := out.settled || pass == growthMaxPasses-1
 		passKeys := plan.walk(keys)
-		if pass == 4 {
+		if publish {
 			passKeys = plan.publish(keys)
+		}
+		var before growthSummaries
+		if !publish {
+			before = g.summaries()
 		}
 		for _, key := range passKeys {
 			if len(m.calls[key]) != 1 {
@@ -802,26 +814,74 @@ func growthRun(m *scanModel, plan *scanPlan, keys []string) growthResult {
 				s["$"+p.Var.Name] = []growthPart{{param: i, stringOnly: isString, arrayOnly: isArray, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}}
 			}
 			g.budget = 8192
-			before := len(g.facts[c.file.Path])
-			g.walk(c, c.body, s, nil, pass == 4)
+			// A walk out of budget publishes nothing: facts it merged into
+			// earlier ones are restored too.
+			var facts []ScanFact
+			if publish {
+				facts = slices.Clone(g.facts[c.file.Path])
+			}
+			g.walk(c, c.body, s, nil, publish)
 			g.pruneAppends(c)
 			if g.budget < 0 {
-				g.facts[c.file.Path] = g.facts[c.file.Path][:before]
+				if publish {
+					g.facts[c.file.Path] = facts
+				}
 				delete(g.sinks, c.key)
 				delete(g.returns, c.key)
-				if pass == 4 {
-					out.late[c.key]++
-				} else {
-					out.early[c.key]++
-				}
-				if plan == nil {
-					m.unknown[c.file.Path] = append(m.unknown[c.file.Path], growthBudget)
-				}
+				out.overflowed[c.key] = true
 			}
 		}
+		if publish {
+			break
+		}
+		out.settled = reflect.DeepEqual(before, g.summaries())
 	}
-	plan.restoreGrowth(m, &g, out)
+	plan.restoreGrowth(m, out)
+	// Every overflow gives the same reason: one per file.
+	paths := map[string]bool{}
+	for key := range out.overflowed {
+		paths[m.calls[key][0].file.Path] = true
+	}
+	for path := range paths {
+		m.unknown[path] = append(m.unknown[path], growthBudget)
+	}
+	plan.restoreGrowthFacts(&g)
 	out.facts, out.sinks, out.returns, out.appends = g.facts, g.sinks, g.returns, g.appends
+	return out
+}
+
+// growthSummaries is a deep copy of the growth summaries, compared between
+// passes to find the fixed point.
+type growthSummaries struct {
+	sinks, returns map[string][]growthSink
+	appends        map[string][]growthAppend
+}
+
+func (g *growthModel) summaries() growthSummaries {
+	copySinks := func(in map[string][]growthSink) map[string][]growthSink {
+		out := make(map[string][]growthSink, len(in))
+		for key, sinks := range in {
+			out[key] = cloneSinks(sinks)
+		}
+		return out
+	}
+	appends := make(map[string][]growthAppend, len(g.appends))
+	for key, list := range g.appends {
+		appends[key] = slices.Clone(list)
+	}
+	return growthSummaries{copySinks(g.sinks), copySinks(g.returns), appends}
+}
+
+// cloneSinks copies sinks with their slices: merges update entries in place.
+func cloneSinks(in []growthSink) []growthSink {
+	out := make([]growthSink, len(in))
+	for i, sink := range in {
+		sink.separators = slices.Clone(sink.separators)
+		sink.needles = slices.Clone(sink.needles)
+		sink.sets = slices.Clone(sink.sets)
+		sink.excluded = slices.Clone(sink.excluded)
+		out[i] = sink
+	}
 	return out
 }
 

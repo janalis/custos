@@ -372,14 +372,22 @@ func TestUpdateScanCostsMatchesFullBuild(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "twin.php"), `<?php function twin(){}`)
 	src := []byte(`<?php function walk(string $text){for($cursor=0;$cursor<strlen($text);$cursor++){echo decode(substr($text,0,$cursor));}}`)
 	php := phpversion.PHP84
+	// Indexed as the editor does: with each file's digest, so that the
+	// index holds the open buffers.
+	add := func(ix *index.Index, path string, text []byte) {
+		f := syntax.ParseBest(path, text, syntax.Options{})
+		fs := index.Extract(f)
+		fs.Digest = index.Digest(f)
+		ix.Add(fs)
+	}
 	indexed := func(sources map[string][]byte) *index.Index {
 		ix := index.New(nil)
 		for _, path := range []string{filepath.Join(dir, "helper.php"), filepath.Join(dir, "twin.php")} {
 			disk, _ := os.ReadFile(path)
-			ix.Add(index.Extract(syntax.ParseBest(path, disk, syntax.Options{})))
+			add(ix, path, disk)
 		}
 		for path, text := range sources {
-			ix.Add(index.Extract(syntax.ParseBest(path, text, syntax.Options{})))
+			add(ix, path, text)
 		}
 		return ix
 	}

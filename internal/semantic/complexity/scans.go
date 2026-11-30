@@ -139,6 +139,8 @@ type scanModel struct {
 	names map[*syntax.FuncCall]callName
 	// grew records that the current pass added a helper summary.
 	grew bool
+	// settled records that a summary pass added nothing.
+	settled bool
 	// walkOverflow records the callables whose walk ran out of budget.
 	walkOverflow map[string]bool
 }
@@ -165,19 +167,23 @@ type scanState map[string]provenance
 // with the full passes.
 var scanEarlyExit = true
 
+// scanMaxPasses bounds the summary passes; a fixed point is reached well
+// before on real code.
+const scanMaxPasses = 64
+
 // scanWalkBudget is the unknown reason of a callable walk out of budget.
 const scanWalkBudget = "string-processing analysis budget"
 
 // BuildScanSnapshot computes bounded source-provenance facts without retaining
 // the mutable index or input syntax trees in the published result.
 func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Version) *ScanSnapshot {
-	return buildScan(files, ix, php, nil, false)
+	return buildScan(files, ix, php, nil, false, syntax.Options{})
 }
 
 // buildScan builds the snapshot of files. With prev, only the callables an
 // edit can affect are walked again (see Update); with retain, the result
 // keeps what a later Update reuses.
-func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, prev *scanPlan, retain bool) *ScanSnapshot {
+func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, prev *scanPlan, retain bool, opt syntax.Options) *ScanSnapshot {
 	if ix == nil {
 		ix = index.New(nil)
 		for _, f := range files {
@@ -225,7 +231,7 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 	}
 	sort.Strings(keys)
 	plan := prev.resolve(&m, keys, declared)
-	for pass := 0; pass < 4; pass++ {
+	for pass := 0; pass < scanMaxPasses; pass++ {
 		m.grew = false
 		for _, key := range plan.walk(keys) {
 			cs := m.calls[key]
@@ -239,8 +245,11 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		// Helper summaries are the only state a pass leaves to the next (the
 		// other caches hold syntax-only results): a pass adding none would be
 		// repeated exactly.
-		if !m.grew && scanEarlyExit {
-			break
+		if !m.grew {
+			m.settled = true
+			if scanEarlyExit {
+				break
+			}
 		}
 	}
 	m.facts = map[string][]ScanFact{}
@@ -267,7 +276,7 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		s.files[path] = f
 	}
 	if retain {
-		s.retained = retainScan(&m, php, files, keys, declared, plan, growth)
+		s.retained = retainScan(&m, php, opt, files, declared, plan, growth)
 	}
 	return s
 }
