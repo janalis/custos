@@ -34,6 +34,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Saving or closing a document, and a function body changed on disk in a
+  file of the project, no longer make the editor rebuild the whole complexity
+  view: it updates it as after an edit (on laravel, about 0.65 s instead of
+  2 s after a save).
 - With complexity rules enabled, the editor updates the project complexity
   view after an edit by analyzing again only the edited functions and their
   callers, when the edit keeps every declaration (facts derived from bodies,

@@ -357,3 +357,16 @@ func TestScanDeclarationsIgnoreBodyFacts(t *testing.T) {
 		t.Fatal("a declaration change ignored")
 	}
 }
+
+func TestSnapshotHasAndSame(t *testing.T) {
+	f := syntax.ParseBest("a.php", []byte(`<?php echo 1;`), syntax.Options{})
+	s := BuildScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84)
+	other := syntax.ParseBest("a.php", []byte(`<?php echo 2;`), syntax.Options{})
+	var none *ScanSnapshot
+	if !s.Has("a.php") || s.Has("b.php") || none.Has("a.php") {
+		t.Fatal("Has")
+	}
+	if !s.Same(f) || s.Same(other) || s.Same(syntax.ParseBest("b.php", f.Src, syntax.Options{})) || none.Same(f) {
+		t.Fatal("Same")
+	}
+}

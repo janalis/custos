@@ -57,6 +57,24 @@ func (s *ScanSnapshot) WithIncompleteScope() *ScanSnapshot {
 	return &c
 }
 
+// Has reports whether the snapshot holds a file at path.
+func (s *ScanSnapshot) Has(path string) bool {
+	if s == nil {
+		return false
+	}
+	_, ok := s.files[path]
+	return ok
+}
+
+// Same reports whether the snapshot holds f's exact bytes.
+func (s *ScanSnapshot) Same(f *syntax.File) bool {
+	if s == nil {
+		return false
+	}
+	held, ok := s.files[f.Path]
+	return ok && held.digest == sha256.Sum256(f.Src)
+}
+
 // IncompleteScope reports whether facts may be missing from a truncated scope.
 func (s *ScanSnapshot) IncompleteScope() bool { return s != nil && s.incomplete }
 

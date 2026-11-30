@@ -37,6 +37,20 @@ func (in *complexityInputs) same(current complexityInputs) bool {
 	return true
 }
 
+// diskWithin reports, under the server lock, whether every file changed on
+// disk since built was built is a file of its view.
+func (s *Server) diskWithin(built *complexityInputs) bool {
+	if built.disk == s.diskGeneration {
+		return true
+	}
+	for path, generation := range s.diskTouched {
+		if generation > built.disk && !built.snapshot.Has(path) {
+			return false
+		}
+	}
+	return true
+}
+
 // refreshComplexity publishes one immutable project view including unsaved
 // buffers. Dependency edits rebuild facts even when declarations are
 // unchanged. A view whose inputs did not change since it was published is
@@ -63,10 +77,13 @@ func (s *Server) refreshComplexity() bool {
 		s.mu.Unlock()
 		return unseen
 	}
-	// Edits to open buffers alone update the published view: the others
-	// (disk, configuration, a new index) build it in full.
+	// Edits to open buffers, and changes on disk to files of the view, update
+	// the published view: a file outside it may change the answers of the
+	// index without being one of its files, and a new configuration or index
+	// builds it in full. Update itself builds in full when the files or
+	// their declarations differ.
 	var prev *complexity.ScanSnapshot
-	if built := s.complexityBuilt; built != nil && built.ix == ix && built.cfg == cfg && built.disk == inputs.disk {
+	if built := s.complexityBuilt; built != nil && built.ix == ix && built.cfg == cfg && s.diskWithin(built) {
 		prev = built.snapshot
 	}
 	s.mu.Unlock()
