@@ -34,6 +34,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Complexity analysis stops its helper-summary passes once one adds nothing,
+  about a tenth faster on large projects with the same results.
 - With complexity rules enabled, the editor publishes an edited file's
   diagnostics without waiting for the project complexity view: its scan facts
   come from its own text until the view is rebuilt once editing pauses. On a

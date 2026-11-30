@@ -128,3 +128,39 @@ func TestConstructedPropertyOverloadGuard(t *testing.T) {
 		}
 	}
 }
+
+// Ending the summary passes once one adds nothing gives the facts of the full
+// passes, for helper chains each pass resolves one level of (the callers sort
+// before their callees): a short one that settles, then exits early, and one
+// that needs every pass.
+func TestScanEarlyExitMatchesFullPasses(t *testing.T) {
+	inputs := [][]*syntax.File{
+		{scanParse("short.php", `<?php namespace App;function run($s){for($p=0;$p<10;$p++){w1(substr($s,0,$p));}}function w1($s){return grapheme_strlen($s);}`)},
+		{scanParse("chain.php", `<?php namespace App;function run($s){for($p=0;$p<10;$p++){w1(substr($s,0,$p));}}function w1($s){return w2($s);}function w2($s){return w3($s);}function w3($s){return grapheme_strlen($s);}`)},
+		{
+			scanParse("helper.php", `<?php namespace App;function part($s,$p){$alias=(string)$s;$tail=substr($alias,$p);preg_match('/x/',$tail);return $tail;}function cursor($s,$p,&$next){$r=substr($s,$p);preg_match('/x/',$r);$next=$p;$next+=strlen($r);return $r;}`),
+			scanParse("caller.php", `<?php namespace App;function run($s,$p){for($p=0;$p<10;$p++){part($s,$p);}while($p<20){cursor($s,$p,$next);$p=$next;}}`),
+		},
+		{scanParse("flat.php", `<?php function f($s,$p){$x=substr($s,$p);echo $x;}`)},
+	}
+	defer func(on bool) { scanEarlyExit = on }(scanEarlyExit)
+	for i, files := range inputs {
+		scanEarlyExit = false
+		full := BuildScanSnapshot(files, nil, phpversion.PHP84)
+		scanEarlyExit = true
+		early := BuildScanSnapshot(files, nil, phpversion.PHP84)
+		if full.DiagnosticDigest() != early.DiagnosticDigest() {
+			t.Fatalf("input %d: early exit changed the facts", i)
+		}
+		for _, f := range files {
+			if fmt.Sprint(full.Facts(f), full.Unknown(f)) != fmt.Sprint(early.Facts(f), early.Unknown(f)) {
+				t.Fatalf("input %d %s: %v / %v", i, f.Path, full.Facts(f), early.Facts(f))
+			}
+		}
+	}
+	for _, files := range inputs[:2] {
+		if facts := BuildScanSnapshot(files, nil, phpversion.PHP84).Facts(files[0]); len(facts) != 1 || facts[0].Kind != RepeatedUnicodePrefixScan {
+			t.Fatal("helper chain not resolved", files[0].Path, facts)
+		}
+	}
+}
