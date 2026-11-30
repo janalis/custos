@@ -5,13 +5,43 @@ import (
 	"path/filepath"
 
 	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/project/config"
+	"github.com/janalis/custos/internal/semantic/complexity"
+	"github.com/janalis/custos/internal/semantic/index"
 )
 
 // buildScanCosts isolates snapshot construction for publication-race tests.
 var buildScanCosts = project.BuildScanCosts
 
+// complexityInputs identifies what a published scope was built from: the
+// index state, the configuration, the open buffers and the files on disk.
+type complexityInputs struct {
+	ix       *index.Index
+	revision uint64
+	cfg      *config.Config
+	disk     uint64
+	sources  map[string][]byte
+	snapshot *complexity.ScanSnapshot
+}
+
+// same reports whether in was built from the inputs of current.
+func (in *complexityInputs) same(current complexityInputs) bool {
+	if in == nil || in.ix != current.ix || in.revision != current.revision || in.cfg != current.cfg || in.disk != current.disk || len(in.sources) != len(current.sources) {
+		return false
+	}
+	for path, src := range current.sources {
+		if built, ok := in.sources[path]; !ok || !bytes.Equal(built, src) {
+			return false
+		}
+	}
+	return true
+}
+
 // refreshComplexity publishes one immutable project view including unsaved
-// buffers. Dependency edits rebuild facts even when declarations are unchanged.
+// buffers. Dependency edits rebuild facts even when declarations are
+// unchanged. A view whose inputs did not change since it was published is
+// kept; it reports a change until reanalyzeAll has analyzed every document
+// with it.
 func (s *Server) refreshComplexity() bool {
 	s.mu.Lock()
 	e, cfg, ix := s.engine, s.cfg, s.index
@@ -22,6 +52,16 @@ func (s *Server) refreshComplexity() bool {
 	sources := map[string][]byte{}
 	for _, d := range s.docs {
 		sources[d.path] = d.text
+	}
+	inputs := complexityInputs{ix: ix, cfg: cfg, disk: s.diskGeneration, sources: sources}
+	if ix != nil {
+		inputs.revision = ix.Revision()
+	}
+	if s.complexityBuilt.same(inputs) && e.ComplexitySnapshot() == s.complexityBuilt.snapshot {
+		// A view published for one document is still news to the others.
+		unseen := s.complexityUnseen
+		s.mu.Unlock()
+		return unseen
 	}
 	s.mu.Unlock()
 	scope := make([]string, 0, len(cfg.Paths))
@@ -42,5 +82,8 @@ func (s *Server) refreshComplexity() bool {
 		}
 	}
 	s.engine = s.engine.WithComplexity(snapshot)
+	inputs.snapshot = snapshot
+	s.complexityBuilt = &inputs
+	s.complexityUnseen = true
 	return true
 }

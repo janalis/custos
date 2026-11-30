@@ -12,6 +12,7 @@ import (
 func (s *Server) reanalyzeAll() {
 	s.refreshComplexity()
 	s.mu.Lock()
+	s.complexityUnseen = false
 	uris := make([]string, 0, len(s.docs))
 	for u := range s.docs {
 		uris = append(uris, u)

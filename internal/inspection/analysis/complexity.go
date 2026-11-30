@@ -59,6 +59,9 @@ type (
 	}
 )
 
+// ComplexitySnapshot returns the published cost snapshot, nil before one.
+func (e *Engine) ComplexitySnapshot() *complexity.ScanSnapshot { return e.complexity }
+
 // ComplexityDigest identifies published diagnostics so dependent body changes
 // that change scan facts invalidate cached findings.
 func (e *Engine) ComplexityDigest() string {

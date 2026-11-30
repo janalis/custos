@@ -34,6 +34,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `--complexity` runs about a quarter faster on large projects, and the
+  editor no longer rebuilds the complexity scope when nothing it reads changed.
 - Move the opt-in algorithm analysis rules into a dedicated Complexity category.
   `--complexity` selects that category from rule metadata; rule IDs, defaults,
   severity, and quick-fix availability are unchanged. Their reference pages move

@@ -133,6 +133,7 @@ type fileChange struct {
 // Changes arriving while the initial index is built are queued and replayed.
 func (s *Server) watchedFilesChanged(changes []fileChange) {
 	s.mu.Lock()
+	s.diskGeneration++
 	cfg, root := s.cfg, s.root
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
