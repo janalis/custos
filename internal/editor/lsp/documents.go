@@ -75,6 +75,14 @@ func (s *Server) close(uri string) {
 	}
 }
 
+// complexityEnabled reports, under the server lock, whether rules read the
+// project complexity view.
+func (s *Server) complexityEnabled() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.engine != nil && s.engine.NeedsComplexity()
+}
+
 // flowEnabled reads the project-summary contracts under the server lock.
 func (s *Server) flowEnabled() bool {
 	s.mu.Lock()
@@ -85,14 +93,16 @@ func (s *Server) flowEnabled() bool {
 // analyzeChanged publishes the diagnostics of a changed document against the
 // summaries of the other files, then has its own updated (see reflowLater):
 // updating them may take seconds when the document lies on a cycle of
-// calls, during which no declaration another file sees has changed.
+// calls, during which no declaration another file sees has changed. The
+// project complexity view is rebuilt then too, not before these
+// diagnostics: on a large project it takes seconds, and meanwhile the
+// edited document's scan facts come from its own text.
 func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
 		s.analyzeNow(uri)
 		return
 	}
 	s.indexDoc(uri)
-	s.refreshComplexity()
 	s.analyzeNow(uri)
 	s.reflowLater(uri)
 }
@@ -160,6 +170,11 @@ func (s *Server) reflow(uris ...string) {
 		for _, u := range uris {
 			changed = s.reindexDoc(u) || changed
 		}
+	}
+	// One complexity view for every document updated, once their buffers
+	// are all indexed.
+	if s.refreshComplexity() {
+		changed = true
 	}
 	if changed {
 		s.reanalyzeAll()

@@ -25,22 +25,25 @@ func (e *Engine) WithComplexity(snapshot *complexity.ScanSnapshot) *Engine {
 	return &configured
 }
 
-// ScanFacts returns revision-matched scan facts. Buffer-only callers resolve
-// local helpers without reading dependencies from disk.
+// ScanFacts returns revision-matched scan facts. Without a published view
+// of the file's exact bytes (buffer-only callers, or an editor buffer edited
+// since the project view was built), local helpers resolve from the file
+// alone, without reading dependencies from disk.
 func (c *Context) ScanFacts() []complexity.ScanFact {
-	snapshot := c.engine.complexity
-	if snapshot == nil {
-		snapshot = c.Shared(scanFactsKey{}, func() any { return complexity.BuildScanSnapshot([]*syntax.File{c.File}, c.Index(), c.PHP) }).(*complexity.ScanSnapshot)
-	}
 	// Verify the source digest once per file, not once per consuming rule.
 	known := c.Shared(scanFileFactsKey{}, func() any {
-		facts, unknown := snapshot.FileFacts(c.File)
-		return scanFileFacts{facts, unknown}
+		snapshot := c.engine.complexity
+		if facts, unknown, ok := snapshot.MatchedFacts(c.File); ok {
+			return scanFileFacts{facts, unknown, snapshot.IncompleteScope()}
+		}
+		// The project view, when there is one, still bounds what is known.
+		facts, unknown := complexity.BuildScanSnapshot([]*syntax.File{c.File}, c.Index(), c.PHP).FileFacts(c.File)
+		return scanFileFacts{facts, unknown, snapshot.IncompleteScope()}
 	}).(scanFileFacts)
 	for range known.unknown {
 		c.Gap("complexity-budget", c.File.Span())
 	}
-	if snapshot.IncompleteScope() {
+	if known.incomplete {
 		c.Gap("complexity-scope", c.File.Span())
 	}
 	out := append([]complexity.ScanFact(nil), known.facts...)
@@ -51,11 +54,11 @@ func (c *Context) ScanFacts() []complexity.ScanFact {
 }
 
 type (
-	scanFactsKey     struct{}
 	scanFileFactsKey struct{}
 	scanFileFacts    struct {
-		facts   []complexity.ScanFact
-		unknown []string
+		facts      []complexity.ScanFact
+		unknown    []string
+		incomplete bool
 	}
 )
 

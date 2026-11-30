@@ -52,8 +52,15 @@ func TestComplexityEnginePublication(t *testing.T) {
 	if configured.WithComplexity(nil).complexity != nil {
 		t.Fatal("snapshot retained")
 	}
-	changed := syntax.ParseBest("p.php", []byte(`<?php function f($s,$i){return substr($s,$i,2);}`), syntax.Options{})
-	if facts := NewTestContext(configured, changed).ScanFacts(); len(facts) != 0 {
+	// An edited buffer the published view does not hold gets the facts of its
+	// own text, never those of the published revision.
+	changed := syntax.ParseBest("p.php", []byte(`<?php /* edited */ function f($s,$i){return substr($s,$i);}`), syntax.Options{})
+	published := ctx.ScanFacts()[0].Span
+	if facts := NewTestContext(configured, changed).ScanFacts(); len(facts) != 1 || facts[0].Span == published || string(changed.Src[facts[0].Span.Start:facts[0].Span.End]) != "substr($s,$i)" {
+		t.Fatal("stale revision", facts)
+	}
+	bounded := syntax.ParseBest("p.php", []byte(`<?php function f($s,$i){return substr($s,$i,2);}`), syntax.Options{})
+	if facts := NewTestContext(configured, bounded).ScanFacts(); len(facts) != 0 {
 		t.Fatal("stale revision", facts)
 	}
 }
@@ -69,6 +76,22 @@ func TestScanBudgetPublication(t *testing.T) {
 	ctx.ScanFacts()
 	ctx.ScanFacts()
 	if len(ctx.gaps) != 1 || ctx.gaps[0].Reason != "complexity-budget" {
+		t.Fatal(ctx.gaps)
+	}
+}
+
+// An edited buffer the published view does not hold still reports that
+// view's incomplete scope while its facts come from its own text.
+func TestEditedRevisionKeepsIncompleteScope(t *testing.T) {
+	e, err := NewEngine([]Rule{scanProbeRule{}}, Config{EnableAll: true, PHP: phpversion.PHP84})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := syntax.ParseBest("p.php", []byte(`<?php function f($s,$i){return substr($s,$i);}`), syntax.Options{})
+	incomplete := e.WithComplexity(complexity.BuildScanSnapshot([]*syntax.File{file}, nil, phpversion.PHP84).WithIncompleteScope())
+	edited := syntax.ParseBest("p.php", []byte(`<?php /* edited */ function f($s,$i){return substr($s,$i);}`), syntax.Options{})
+	ctx := NewTestContext(incomplete, edited)
+	if len(ctx.ScanFacts()) != 1 || len(ctx.gaps) != 1 || ctx.gaps[0].Reason != "complexity-scope" {
 		t.Fatal(ctx.gaps)
 	}
 }
