@@ -124,6 +124,16 @@ type scanModel struct {
 	advances     map[syntax.Node]map[string]bool
 	nextProgress map[string]map[[2]int]bool
 	nextUsed     map[syntax.Node]map[[2]string]bool
+	// names memoizes how each call's name resolves: the fixed-point passes ask
+	// the same call about many builtins.
+	names map[*syntax.FuncCall]callName
+}
+
+// callName is a call's resolved name, with the global fallback of an
+// unqualified name in a namespace, and the function the index binds to it.
+type callName struct {
+	fqn, fallback string
+	resolved      *index.Function
 }
 type helperScan struct {
 	source, offset, next int
@@ -230,12 +240,19 @@ func (m *scanModel) builtin(c *scanCallable, call *syntax.FuncCall, want string)
 	if !ok {
 		return false
 	}
-	f, b := c.resolver.Function(n.Value, n.Span().Start)
-	resolved := m.ix.ResolveFunction(f, b, m.php)
-	if resolved != nil && !resolved.Builtin {
+	name, ok := m.names[call]
+	if !ok {
+		name.fqn, name.fallback = c.resolver.Function(n.Value, n.Span().Start)
+		name.resolved = m.ix.ResolveFunction(name.fqn, name.fallback, m.php)
+		if m.names == nil {
+			m.names = map[*syntax.FuncCall]callName{}
+		}
+		m.names[call] = name
+	}
+	if name.resolved != nil && !name.resolved.Builtin {
 		return false
 	}
-	return (resolved != nil && strings.EqualFold(resolved.FQN, want)) || c.resolver.IsGlobalFunction(n.Value, n.Span().Start, want)
+	return (name.resolved != nil && strings.EqualFold(name.resolved.FQN, want)) || strings.EqualFold(name.fqn, want) || name.fallback != "" && strings.EqualFold(name.fallback, want)
 }
 
 func scanArgs(args *syntax.ArgList) []syntax.Expr {

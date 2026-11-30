@@ -11,8 +11,9 @@ import (
 	"github.com/janalis/custos/internal/semantic/index"
 )
 
-// Complexity scope budgets, shared by rule facts and callable estimates.
-const (
+// Complexity scope budgets, shared by rule facts and callable estimates;
+// tests lower them.
+var (
 	complexityMaxFiles = 4096
 	complexityMaxBytes = 64 << 20
 )
@@ -35,6 +36,33 @@ func (s *ComplexityScope) Snapshot() *complexity.ScanSnapshot { return s.snapsho
 // budget or an unreadable or malformed dependency marks the snapshot's scope
 // incomplete, so rules report a gap instead of silently losing facts.
 func LoadComplexityScope(scope, exclude []string, sources map[string][]byte, unreadable []string, opt syntax.Options, ix *index.Index, php phpversion.Version) *ComplexityScope {
+	requested := make(map[string]bool, len(sources)+len(unreadable))
+	for path := range sources {
+		requested[path] = true
+	}
+	for _, path := range unreadable {
+		requested[path] = true
+	}
+	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
+	return newComplexityScope(sources, dependencies, incomplete, opt, ix, php)
+}
+
+// capturedComplexityScope bounds a snapshot's captured sources as
+// LoadComplexityScope bounds a project on disk: the requested sources are
+// always loaded, the other captured PHP files within the scope budgets.
+func capturedComplexityScope(sources map[string][]byte, requested, others []string, opt syntax.Options, ix *index.Index, php phpversion.Version) *ComplexityScope {
+	own := make(map[string][]byte, len(requested))
+	for _, path := range requested {
+		own[path] = sources[path]
+	}
+	accepted, incomplete := complexityBudget(others, func(path string) int { return len(sources[path]) }, complexityMaxFiles, complexityMaxBytes)
+	dependencies, malformed := complexityDependencies(accepted, func(path string) ([]byte, error) { return sources[path], nil }, opt)
+	return newComplexityScope(own, dependencies, incomplete || malformed, opt, ix, php)
+}
+
+// newComplexityScope parses the requested sources in parallel, in path
+// order, ahead of the dependencies, and publishes the snapshot of them all.
+func newComplexityScope(sources map[string][]byte, dependencies []*syntax.File, incomplete bool, opt syntax.Options, ix *index.Index, php phpversion.Version) *ComplexityScope {
 	paths := make([]string, 0, len(sources))
 	for path := range sources {
 		paths = append(paths, path)
@@ -46,11 +74,6 @@ func LoadComplexityScope(scope, exclude []string, sources map[string][]byte, unr
 	_ = Each(context.Background(), len(paths), func(i int) {
 		parsed[i] = complexityParse(paths[i], sources[paths[i]], opt)
 	})
-	requested := make(map[string]bool, len(sources)+len(unreadable))
-	for _, path := range append(paths, unreadable...) {
-		requested[path] = true
-	}
-	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
 	files := make([]*syntax.File, 0, len(parsed)+len(dependencies))
 	for _, f := range parsed {
 		if f == nil {

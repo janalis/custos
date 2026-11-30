@@ -90,6 +90,13 @@ type Server struct {
 	// buffer's declarations updates the build instead of redoing it.
 	flowBuild   *project.FlowBuild
 	flowSymbols map[string]*index.FileSymbols
+	// complexityBuilt is what the published complexity scope was built
+	// from; diskGeneration counts the file changes the client reported.
+	// complexityUnseen is set while documents other than the one it was
+	// published for have not been analyzed with that scope.
+	complexityBuilt  *complexityInputs
+	diskGeneration   uint64
+	complexityUnseen bool
 	// reflowing is true while reflow updates the summaries of the documents
 	// queued in reflowQueue.
 	reflowing   bool

@@ -7,6 +7,7 @@ import (
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
+	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
@@ -97,7 +98,7 @@ func membershipLoopSiteFix(ctx *analysis.Context, loop syntax.Node, call *syntax
 		return diagnostic.Fix{}, false
 	}
 	hay, ok := args[1].Value.(*syntax.Variable)
-	if !ok {
+	if !ok || !MembershipHaystackDefined(ctx, loop, hay) {
 		return diagnostic.Fix{}, false
 	}
 	invalid := false
@@ -249,3 +250,68 @@ func MembershipSourceLineSensitive(file *syntax.File) bool {
 		return false
 	}).(bool)
 }
+
+// MembershipHaystackDefined reports whether hay holds a value on every path
+// to at: written on each, a parameter, or a closure use. A PHPDoc type proves
+// neither an implicit arrow capture nor a loop's haystack was initialized, and
+// an adapter that reads an undefined haystack twice warns twice.
+func MembershipHaystackDefined(ctx *analysis.Context, at syntax.Node, hay *syntax.Variable) bool {
+	scope := syntax.EnclosingFuncLike(at)
+	if scope == nil {
+		return false
+	}
+	facts := ctx.Shared(haystackFactsKey{scope}, func() any {
+		facts := &haystackFacts{accesses: flowquery.VarAccessesByName(ctx.File, scope)}
+		syntax.Inspect(scope, func(n syntax.Node) bool {
+			if n != scope && syntax.IsVariableScope(n) {
+				return false
+			}
+			switch node := n.(type) {
+			case *syntax.Eval, *syntax.Include:
+				facts.barriers = append(facts.barriers, n.Span().Start)
+			case *syntax.Variable:
+				if node.NameExpr != nil {
+					facts.barriers = append(facts.barriers, n.Span().Start)
+				}
+			}
+			return true
+		})
+		return facts
+	}).(*haystackFacts)
+	for _, position := range facts.barriers {
+		if position < at.Span().Start {
+			return false
+		}
+	}
+	for _, access := range facts.accesses[hay.Name] {
+		if _, unset := access.By.(*syntax.Unset); unset && access.Write && access.Var.Span().Start < at.Span().Start {
+			return false
+		}
+	}
+	// A write on every path to at, such as an assignment or the binding of an
+	// enclosing foreach, leaves a value: unset was excluded above.
+	if _, entry := flowquery.ReachingAssignmentsIn(ctx.File, scope, at, hay.Name); !entry {
+		return true
+	}
+	for _, param := range syntax.FuncLikeParams(scope) {
+		if param.Var != nil && param.Var.Name == hay.Name {
+			return true
+		}
+	}
+	if closure, ok := scope.(*syntax.Closure); ok {
+		for _, use := range closure.Uses {
+			if use.Var.Name == hay.Name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+type (
+	haystackFactsKey struct{ scope syntax.Node }
+	haystackFacts    struct {
+		accesses map[string][]flowquery.VarAccess
+		barriers []uint32
+	}
+)

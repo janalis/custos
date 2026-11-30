@@ -103,38 +103,55 @@ func complexityScope(scope, exclude []string, requested map[string]bool, parse s
 			pending = append(pending, path)
 		}
 	}
+	accepted, incomplete := complexityBudget(pending, complexityStatSize, maxFiles, maxBytes)
+	// A file that grew past the size limit since it was sized parses with an
+	// error, and is left out as malformed.
+	files, malformed := complexityDependencies(accepted, complexityReadSource, parse)
+	return files, incomplete || malformed
+}
+
+// complexityBudget keeps dependencies in order within the scope budgets.
+// Selecting by size before reading keeps the same files on every run; a file
+// over the size limit is skipped rather than ending the scope. Leaving any
+// file out makes the scope incomplete.
+func complexityBudget(paths []string, size func(string) int, maxFiles, maxBytes int) ([]string, bool) {
 	incomplete := false
-	if len(pending) > maxFiles {
-		pending, incomplete = pending[:maxFiles], true
+	if len(paths) > maxFiles {
+		paths, incomplete = paths[:maxFiles], true
 	}
-	// Select by size in discovery order before reading, so the byte budget
-	// keeps the same files on every run; a file over the size limit is
-	// skipped rather than ending the scope.
-	accepted := pending[:0:0]
+	accepted := paths[:0:0]
 	total := 0
-	for _, path := range pending {
-		size := complexityStatSize(path)
-		if size > syntax.MaxFileSize {
+	for _, path := range paths {
+		n := size(path)
+		if n > syntax.MaxFileSize {
 			incomplete = true
 			continue
 		}
-		if total += size; total > maxBytes {
+		if total += n; total > maxBytes {
 			incomplete = true
 			break
 		}
 		accepted = append(accepted, path)
 	}
-	trees := make([]*syntax.File, len(accepted))
-	_ = Each(context.Background(), len(accepted), func(i int) {
-		src, err := complexityReadSource(accepted[i])
-		if err != nil || len(src) > syntax.MaxFileSize {
+	return accepted, incomplete
+}
+
+// complexityDependencies reads and parses dependencies in parallel, in
+// order. An unreadable or malformed file is left out: its facts would be
+// partial, so the scope is incomplete.
+func complexityDependencies(paths []string, read func(string) ([]byte, error), parse syntax.Options) ([]*syntax.File, bool) {
+	trees := make([]*syntax.File, len(paths))
+	_ = Each(context.Background(), len(paths), func(i int) {
+		src, err := read(paths[i])
+		if err != nil {
 			return
 		}
-		if tree := syntax.ParseBest(accepted[i], src, parse); len(tree.Errors) == 0 {
+		if tree := syntax.ParseBest(paths[i], src, parse); len(tree.Errors) == 0 {
 			trees[i] = tree
 		}
 	})
-	var files []*syntax.File
+	incomplete := false
+	files := make([]*syntax.File, 0, len(trees))
 	for _, tree := range trees {
 		if tree == nil {
 			incomplete = true

@@ -34,6 +34,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- `--complexity` runs about a quarter faster on large projects, and the
+  editor builds the complexity scope once less per edit.
 - Move the opt-in algorithm analysis rules into a dedicated Complexity category.
   `--complexity` selects that category from rule metadata; rule IDs, defaults,
   severity, and quick-fix availability are unchanged. Their reference pages move
@@ -49,6 +51,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- MCP checkpoints bound complexity analysis like `analyse --complexity`: past
+  the project budget, or with a malformed file in scope, the affected rules
+  report an incomplete analysis instead of silently missing findings, and
+  indexing vendor declarations no longer drops an analyzed file from it.
+- The membership loop quick-fix is not offered when the searched array may be
+  undefined before the loop, where the rewrite would warn twice.
 - Quick-fixes are never applied, in `fix`, the editor or MCP, when they would
   change the text a file prints, such as inserting code after a `?>` that ends
   a statement.
