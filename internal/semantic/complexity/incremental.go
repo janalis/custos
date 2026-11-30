@@ -46,9 +46,10 @@ func BuildRetainedScanSnapshot(files []*syntax.File, ix *index.Index, php phpver
 	return buildScan(files, ix, php, nil, true, opt)
 }
 
-// Update returns the snapshot of files, which must be the files s was built
-// from, in the same order, with the same declarations: only function and
-// method bodies may differ. The callables no edited body can reach, through
+// Update returns the snapshot of files. When they are the files s was built
+// from, matched by path in any order, with the declarations the analysis
+// reads unchanged (function and method bodies may differ), the update is
+// incremental. The callables no edited body can reach, through
 // calls or constructors, keep their summaries and facts; the others are
 // walked again. Any other difference, or a snapshot built without
 // retention, rebuilds in full.
@@ -62,10 +63,14 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 	}
 	use := make([]*syntax.File, len(files))
 	changed := map[string]bool{}
+	// Files are matched by path: an editor lists open documents first, so
+	// opening one reorders them. No fact depends on their order.
+	seen := make(map[string]bool, len(files))
 	for i, f := range files {
-		if prev.order[i] != f.Path {
+		if seen[f.Path] {
 			return buildScan(files, ix, php, nil, true, opt)
 		}
+		seen[f.Path] = true
 		use[i] = f
 		old, ok := prev.sources[f.Path]
 		if ok && bytes.Equal(old, f.Src) {
@@ -77,7 +82,7 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 			continue
 		}
 		// The files are parsed with opt: so is the source they replace.
-		if !ok || !index.SameDeclarations(index.Extract(syntax.ParseBest(f.Path, old, opt)), index.Extract(f)) {
+		if !ok || scanDeclarations(index.Extract(syntax.ParseBest(f.Path, old, opt))) != scanDeclarations(index.Extract(f)) {
 			return buildScan(files, ix, php, nil, true, opt)
 		}
 		changed[f.Path] = true
@@ -95,6 +100,35 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 		return buildScan(files, ix, php, nil, true, opt)
 	}
 	return updated
+}
+
+// scanDeclarations fingerprints what the analysis reads of a file's
+// declarations: all but the facts extraction derives from function and
+// method bodies (see index.Method), which neither this analysis nor the
+// index lookups it makes read. An edit changing only those, such as whether
+// a method returns a value, keeps every answer the analysis gets.
+func scanDeclarations(fs *index.FileSymbols) [32]byte {
+	x := *fs
+	x.Functions = make([]*index.Function, len(fs.Functions))
+	for i, f := range fs.Functions {
+		c := *f
+		c.ReadsArgs, c.CSPRNG = false, false
+		x.Functions[i] = &c
+	}
+	x.Classes = make([]*index.Class, len(fs.Classes))
+	for i, class := range fs.Classes {
+		c := *class
+		c.Methods = make(map[string]*index.Method, len(class.Methods))
+		for name, m := range class.Methods {
+			copied := *m
+			copied.ReturnsValue, copied.EmptyBody, copied.StoresParams, copied.ForwardsMessage = false, false, false, false
+			copied.ReadsArgs, copied.CSPRNG = false, false
+			copied.Inits, copied.Stores, copied.ParentCalls = nil, nil, nil
+			c.Methods[name] = &copied
+		}
+		x.Classes[i] = &c
+	}
+	return index.Fingerprint(&x)
 }
 
 // scanPlan is an incremental build: the callables walked in the summary

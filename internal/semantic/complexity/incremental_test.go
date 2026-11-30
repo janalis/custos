@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/semantic/index"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
@@ -73,6 +75,11 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 	if got := retained.Update([]*syntax.File{edited, parse("b.php", helperSrc)}, nil, php, syntax.Options{}); !incremental(got) || len(got.Facts(edited)) != 1 {
 		t.Fatal("an edited body did not update incrementally")
 	}
+	// Files are matched by path: an editor reorders them as documents open.
+	reordered := []*syntax.File{parse("b.php", helperSrc), edited}
+	if got := retained.Update(reordered, nil, php, syntax.Options{}); !incremental(got) || retainedDump(got.retained) != retainedDump(BuildRetainedScanSnapshot(reordered, nil, php, syntax.Options{}).retained) {
+		t.Fatal("reordered files did not update incrementally to a full build's state")
+	}
 	fresh := func() []*syntax.File {
 		return []*syntax.File{parse("a.php", `<?php function a($s){echo 2;}`), parse("b.php", helperSrc)}
 	}
@@ -81,7 +88,7 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 		"nil snapshot":      (*ScanSnapshot)(nil).Update(fresh(), nil, php, syntax.Options{}),
 		"other version":     retained.Update(fresh(), nil, phpversion.PHP80, syntax.Options{}),
 		"other file count":  retained.Update(fresh()[:1], nil, php, syntax.Options{}),
-		"other order":       retained.Update([]*syntax.File{fresh()[1], fresh()[0]}, nil, php, syntax.Options{}),
+		"duplicate path":    retained.Update([]*syntax.File{fresh()[0], fresh()[0]}, nil, php, syntax.Options{}),
 		"unknown file":      retained.Update([]*syntax.File{fresh()[0], parse("c.php", helperSrc)}, nil, php, syntax.Options{}),
 		"new declaration":   retained.Update([]*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}, nil, php, syntax.Options{}),
 	} {
@@ -306,5 +313,47 @@ func BenchmarkScanSnapshotUpdate(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		base.Update(edited, nil, php, syntax.Options{})
+	}
+}
+
+// An edit changing only what extraction derives from a body, such as
+// whether a method returns a value, still updates incrementally, against an
+// index that follows the edit.
+func TestBodyFactEditUpdatesIncrementally(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	helper := `<?php class H { function decode($s){ return grapheme_strlen($s); } function idle(){} }`
+	caller := parse("caller.php", `<?php function run($text){ $h = new H(); for($i=0;$i<10;$i++){ $h->decode(substr($text,0,$i)); } }`)
+	files := []*syntax.File{parse("h.php", helper), caller}
+	ix := index.New(nil)
+	for _, f := range files {
+		ix.Add(index.Extract(f))
+	}
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	edited := parse("h.php", strings.Replace(helper, "function idle(){}", "function idle(){ return 1; }", 1))
+	if index.SameDeclarations(index.Extract(files[0]), index.Extract(edited)) {
+		t.Fatal("the edit changes no body fact")
+	}
+	ix.Add(index.Extract(edited))
+	next := []*syntax.File{edited, caller}
+	got, full := base.Update(next, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(next, ix, php, syntax.Options{})
+	if !got.retained.incremental || retainedDump(got.retained) != retainedDump(full.retained) {
+		t.Fatal("a body-fact edit did not update incrementally to a full build's state")
+	}
+}
+
+// The comparison leaves out exactly the body facts, without changing the
+// symbols it reads.
+func TestScanDeclarationsIgnoreBodyFacts(t *testing.T) {
+	symbols := func(m index.Method, f index.Function) *index.FileSymbols {
+		return &index.FileSymbols{Classes: []*index.Class{{FQN: "A", Methods: map[string]*index.Method{"m": &m}}}, Functions: []*index.Function{&f}}
+	}
+	plain := symbols(index.Method{Name: "m"}, index.Function{FQN: "f"})
+	body := symbols(index.Method{Name: "m", ReturnsValue: true, EmptyBody: true, StoresParams: true, ForwardsMessage: true, ReadsArgs: true, CSPRNG: true, Inits: []string{"p"}, Stores: []string{"q"}, ParentCalls: []string{"r"}}, index.Function{FQN: "f", ReadsArgs: true, CSPRNG: true})
+	if scanDeclarations(plain) != scanDeclarations(body) || !body.Classes[0].Methods["m"].EmptyBody || !body.Functions[0].CSPRNG {
+		t.Fatal("body facts compared, or cleared in the symbols")
+	}
+	if scanDeclarations(plain) == scanDeclarations(symbols(index.Method{Name: "m", Static: true}, index.Function{FQN: "f"})) {
+		t.Fatal("a declaration change ignored")
 	}
 }

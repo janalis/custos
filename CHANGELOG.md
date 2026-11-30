@@ -36,12 +36,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - With complexity rules enabled, the editor updates the project complexity
   view after an edit by analyzing again only the edited functions and their
-  callers, when the edit keeps every declaration: on a laravel-sized project
+  callers, when the edit keeps every declaration (facts derived from bodies,
+  such as whether a method returns a value, may change; opening a document
+  does not force a full build): on a laravel-sized project
   the update after a pause went from about 2 s to about 0.65 s. Complexity
   summaries now merge in one canonical order and are iterated to a fixed
   point instead of a fixed number of passes, so their results no longer
   depend on the order callables are analyzed in or on how deep helper chains
-  go; findings on the benchmark projects are unchanged.
+  go; findings on the benchmark projects are unchanged. Regex builders
+  returned through more than four wrapper functions now reach their sinks
+  too.
 - Complexity analysis stops its helper-summary passes once one adds nothing,
   about a tenth faster on large projects with the same results.
 - With complexity rules enabled, the editor publishes an edited file's
