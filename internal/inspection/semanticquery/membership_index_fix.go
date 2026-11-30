@@ -252,7 +252,7 @@ func MembershipSourceLineSensitive(file *syntax.File) bool {
 }
 
 // MembershipHaystackDefined reports whether hay holds a value on every path
-// to at: assigned there, a parameter, or a closure use. A PHPDoc type proves
+// to at: written on each, a parameter, or a closure use. A PHPDoc type proves
 // neither an implicit arrow capture nor a loop's haystack was initialized, and
 // an adapter that reads an undefined haystack twice warns twice.
 func MembershipHaystackDefined(ctx *analysis.Context, at syntax.Node, hay *syntax.Variable) bool {
@@ -288,8 +288,9 @@ func MembershipHaystackDefined(ctx *analysis.Context, at syntax.Node, hay *synta
 			return false
 		}
 	}
-	defs, entry := flowquery.ReachingAssignmentsIn(ctx.File, scope, at, hay.Name)
-	if !entry && len(defs) > 0 {
+	// A write on every path to at, such as an assignment or the binding of an
+	// enclosing foreach, leaves a value: unset was excluded above.
+	if _, entry := flowquery.ReachingAssignmentsIn(ctx.File, scope, at, hay.Name); !entry {
 		return true
 	}
 	for _, param := range syntax.FuncLikeParams(scope) {
