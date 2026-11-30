@@ -171,6 +171,11 @@ func (s *Server) reflow(uris ...string) {
 			changed = s.reindexDoc(u) || changed
 		}
 	}
+	// One complexity view for every document updated, once their buffers
+	// are all indexed.
+	if s.refreshComplexity() {
+		changed = true
+	}
 	if changed {
 		s.reanalyzeAll()
 	}

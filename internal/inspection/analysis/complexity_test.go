@@ -79,3 +79,19 @@ func TestScanBudgetPublication(t *testing.T) {
 		t.Fatal(ctx.gaps)
 	}
 }
+
+// An edited buffer the published view does not hold still reports that
+// view's incomplete scope while its facts come from its own text.
+func TestEditedRevisionKeepsIncompleteScope(t *testing.T) {
+	e, err := NewEngine([]Rule{scanProbeRule{}}, Config{EnableAll: true, PHP: phpversion.PHP84})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := syntax.ParseBest("p.php", []byte(`<?php function f($s,$i){return substr($s,$i);}`), syntax.Options{})
+	incomplete := e.WithComplexity(complexity.BuildScanSnapshot([]*syntax.File{file}, nil, phpversion.PHP84).WithIncompleteScope())
+	edited := syntax.ParseBest("p.php", []byte(`<?php /* edited */ function f($s,$i){return substr($s,$i);}`), syntax.Options{})
+	ctx := NewTestContext(incomplete, edited)
+	if len(ctx.ScanFacts()) != 1 || len(ctx.gaps) != 1 || ctx.gaps[0].Reason != "complexity-scope" {
+		t.Fatal(ctx.gaps)
+	}
+}

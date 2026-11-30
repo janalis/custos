@@ -175,7 +175,8 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		opened[d.path] = true
 	}
 	s.mu.Unlock()
-	// Without an index, PHP files on disk still feed the complexity view.
+	// Without an index (its build failed or has not started), PHP files on
+	// disk still feed the complexity view.
 	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
 		return
 	}
@@ -288,11 +289,6 @@ func addSource(ix *index.Index, cfg *config.Config, path string, src []byte) *in
 // analyzing again (false when only the document's own findings can have
 // changed).
 func (s *Server) reindexDoc(uri string) (changed bool) {
-	defer func() {
-		if s.refreshComplexity() {
-			changed = true
-		}
-	}()
 	s.mu.Lock()
 	d, ok := s.docs[uri]
 	ix, cfg, build := s.index, s.cfg, s.flowBuild

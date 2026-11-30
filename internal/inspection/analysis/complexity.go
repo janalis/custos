@@ -32,13 +32,13 @@ func (e *Engine) WithComplexity(snapshot *complexity.ScanSnapshot) *Engine {
 func (c *Context) ScanFacts() []complexity.ScanFact {
 	// Verify the source digest once per file, not once per consuming rule.
 	known := c.Shared(scanFileFactsKey{}, func() any {
-		if snapshot := c.engine.complexity; snapshot != nil {
-			if facts, unknown, ok := snapshot.MatchedFacts(c.File); ok {
-				return scanFileFacts{facts, unknown, snapshot.IncompleteScope()}
-			}
+		snapshot := c.engine.complexity
+		if facts, unknown, ok := snapshot.MatchedFacts(c.File); ok {
+			return scanFileFacts{facts, unknown, snapshot.IncompleteScope()}
 		}
+		// The project view, when there is one, still bounds what is known.
 		facts, unknown := complexity.BuildScanSnapshot([]*syntax.File{c.File}, c.Index(), c.PHP).FileFacts(c.File)
-		return scanFileFacts{facts, unknown, false}
+		return scanFileFacts{facts, unknown, snapshot.IncompleteScope()}
 	}).(scanFileFacts)
 	for range known.unknown {
 		c.Gap("complexity-budget", c.File.Span())

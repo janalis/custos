@@ -46,6 +46,21 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 	if builds != 1 {
 		t.Fatalf("an opened document built the scope %d times, want 1", builds)
 	}
+	// Documents edited before one pause share one rebuild.
+	other := filepath.Join(root, "other.php")
+	otherURI := "file://" + other
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: otherURI, LanguageID: "php", Version: 1, Text: `<?php function other(){}`}})
+	for _, u := range []string{uri, otherURI} {
+		s.mu.Lock()
+		s.docs[u].text = append(append([]byte(nil), s.docs[u].text...), "\n// edit"...)
+		s.mu.Unlock()
+		s.indexDoc(u)
+	}
+	builds = 0
+	s.reflow(uri, otherURI)
+	if builds != 1 {
+		t.Fatalf("two edited documents built the scope %d times, want 1", builds)
+	}
 	builds = 0
 	s.reanalyzeAll()
 	if builds != 0 {

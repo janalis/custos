@@ -57,7 +57,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - The editor refreshes complexity findings when a PHP file changes on disk
-  even when no enabled rule needs the symbol index.
+  while the project index is unavailable, for example after its build failed.
+- When several files were edited before a pause, the editor rebuilt the
+  project complexity view once per file; it now rebuilds it once.
 - MCP checkpoints bound complexity analysis like `analyse --complexity`: past
   the project budget, or with a malformed file in scope, the affected rules
   report an incomplete analysis instead of silently missing findings, and
