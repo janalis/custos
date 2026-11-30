@@ -741,14 +741,37 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 }
 
 func growthFacts(m *scanModel) map[string][]ScanFact {
-	g := growthModel{scan: m, sinks: map[string][]growthSink{}, returns: map[string][]growthSink{}, appends: map[string][]growthAppend{}, facts: map[string][]ScanFact{}}
 	keys := make([]string, 0, len(m.calls))
 	for key := range m.calls {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+	return growthRun(m, nil, keys).facts
+}
+
+// growthResult is the outcome of the growth passes: facts per file, the
+// summaries they ended with, and how many passes each callable ran out of
+// budget in (early: passes 0-3, late: the publishing pass 4).
+type growthResult struct {
+	facts          map[string][]ScanFact
+	sinks, returns map[string][]growthSink
+	appends        map[string][]growthAppend
+	early, late    map[string]int
+}
+
+// growthRun runs the 5 growth passes over keys, or, with an incremental
+// plan, over the callables an edit can affect, seeded with the summaries of
+// the others.
+func growthRun(m *scanModel, plan *scanPlan, keys []string) growthResult {
+	g := growthModel{scan: m, sinks: map[string][]growthSink{}, returns: map[string][]growthSink{}, appends: map[string][]growthAppend{}, facts: map[string][]ScanFact{}}
+	plan.seedGrowth(&g)
+	out := growthResult{early: map[string]int{}, late: map[string]int{}}
 	for pass := 0; pass < 5; pass++ {
-		for _, key := range keys {
+		passKeys := plan.walk(keys)
+		if pass == 4 {
+			passKeys = plan.publish(keys)
+		}
+		for _, key := range passKeys {
 			if len(m.calls[key]) != 1 {
 				continue
 			}
@@ -779,12 +802,24 @@ func growthFacts(m *scanModel) map[string][]ScanFact {
 				g.facts[c.file.Path] = g.facts[c.file.Path][:before]
 				delete(g.sinks, c.key)
 				delete(g.returns, c.key)
-				m.unknown[c.file.Path] = append(m.unknown[c.file.Path], "growing-state analysis budget")
+				if pass == 4 {
+					out.late[c.key]++
+				} else {
+					out.early[c.key]++
+				}
+				if plan == nil {
+					m.unknown[c.file.Path] = append(m.unknown[c.file.Path], growthBudget)
+				}
 			}
 		}
 	}
-	return g.facts
+	plan.restoreGrowth(m, &g, out)
+	out.facts, out.sinks, out.returns, out.appends = g.facts, g.sinks, g.returns, g.appends
+	return out
 }
+
+// growthBudget is the unknown reason of a growth walk out of budget.
+const growthBudget = "growing-state analysis budget"
 
 func (g *growthModel) pruneAppends(c *scanCallable) {
 	if len(g.appends[c.key]) == 0 {

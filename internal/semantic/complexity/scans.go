@@ -44,6 +44,8 @@ type scanFile struct {
 type ScanSnapshot struct {
 	files      map[string]scanFile
 	incomplete bool
+	// retained is what Update reuses; nil unless built to be updated.
+	retained *scanRetained
 }
 
 // WithIncompleteScope returns a copy recording that the project scope it was
@@ -136,6 +138,8 @@ type scanModel struct {
 	names map[*syntax.FuncCall]callName
 	// grew records that the current pass added a helper summary.
 	grew bool
+	// walkOverflow records the callables whose walk ran out of budget.
+	walkOverflow map[string]bool
 }
 
 // callName is a call's resolved name, with the global fallback of an
@@ -160,17 +164,28 @@ type scanState map[string]provenance
 // with the full passes.
 var scanEarlyExit = true
 
+// scanWalkBudget is the unknown reason of a callable walk out of budget.
+const scanWalkBudget = "string-processing analysis budget"
+
 // BuildScanSnapshot computes bounded source-provenance facts without retaining
 // the mutable index or input syntax trees in the published result.
 func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Version) *ScanSnapshot {
+	return buildScan(files, ix, php, nil, false)
+}
+
+// buildScan builds the snapshot of files. With prev, only the callables an
+// edit can affect are walked again (see Update); with retain, the result
+// keeps what a later Update reuses.
+func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, prev *scanPlan, retain bool) *ScanSnapshot {
 	if ix == nil {
 		ix = index.New(nil)
 		for _, f := range files {
 			ix.Add(index.Extract(f))
 		}
 	}
-	m := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}, summaries: map[string][]helperScan{}, facts: map[string][]ScanFact{}, unknown: map[string][]string{}, advances: map[syntax.Node]map[string]bool{}, nextProgress: map[string]map[[2]int]bool{}, nextUsed: map[syntax.Node]map[[2]string]bool{}}
+	m := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}, summaries: map[string][]helperScan{}, facts: map[string][]ScanFact{}, unknown: map[string][]string{}, advances: map[syntax.Node]map[string]bool{}, nextProgress: map[string]map[[2]int]bool{}, nextUsed: map[syntax.Node]map[[2]string]bool{}, walkOverflow: map[string]bool{}}
 	s := &ScanSnapshot{files: map[string]scanFile{}}
+	declared := map[string][]string{}
 	for _, f := range files {
 		s.files[f.Path] = scanFile{digest: sha256.Sum256(f.Src)}
 		r := names.New(f)
@@ -196,6 +211,7 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 			if key != "" {
 				c := &scanCallable{f, n, r, strings.ToLower(key), class, syntax.FuncLikeParams(n), syntax.FuncLikeBody(n)}
 				m.calls[c.key] = append(m.calls[c.key], c)
+				declared[f.Path] = append(declared[f.Path], c.key)
 			}
 			return true
 		})
@@ -207,9 +223,10 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
+	plan := prev.resolve(&m, keys, declared)
 	for pass := 0; pass < 4; pass++ {
 		m.grew = false
-		for _, key := range keys {
+		for _, key := range plan.walk(keys) {
 			cs := m.calls[key]
 			if len(cs) != 1 {
 				continue
@@ -226,21 +243,22 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 		}
 	}
 	m.facts = map[string][]ScanFact{}
-	for _, key := range keys {
+	for _, key := range plan.publish(keys) {
 		cs := m.calls[key]
 		if len(cs) == 1 {
 			m.walkCallable(cs[0], true)
 		}
 	}
+	plan.restoreScans(&m)
 	split := stringSplitFacts(&m, files)
-	growth := growthFacts(&m)
+	growth := growthRun(&m, plan, keys)
 	regex, regexUnknown := regexFacts(files, ix, php)
 	for path, reasons := range regexUnknown {
 		m.unknown[path] = append(m.unknown[path], reasons...)
 	}
 	for path, f := range s.files {
 		f.facts = append(f.facts, m.facts[path]...)
-		f.facts = append(f.facts, growth[path]...)
+		f.facts = append(f.facts, growth.facts[path]...)
 		f.facts = append(f.facts, regex[path]...)
 		f.facts = append(f.facts, split[path]...)
 		sort.Slice(f.facts, func(i, j int) bool {
@@ -251,6 +269,9 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 		})
 		f.unknown = m.unknown[path]
 		s.files[path] = f
+	}
+	if retain {
+		s.retained = retainScan(&m, php, files, keys, declared, plan, growth)
 	}
 	return s
 }
@@ -691,7 +712,8 @@ func (m *scanModel) walkCallable(c *scanCallable, publish bool) {
 		}
 		budget--
 		if budget < 0 {
-			m.unknown[c.file.Path] = []string{"string-processing analysis budget"}
+			m.unknown[c.file.Path] = []string{scanWalkBudget}
+			m.walkOverflow[c.key] = true
 			return scanState{}
 		}
 		switch x := n.(type) {
