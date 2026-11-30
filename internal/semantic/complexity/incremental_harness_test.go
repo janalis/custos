@@ -98,8 +98,16 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 			continue
 		}
 		applied++
+		// The index follows the edit, as an editor's does: a summary kept from
+		// an answer the edit changed would differ from a full build's.
+		ix.Add(index.Extract(next))
 		current := append([]*syntax.File(nil), files...)
 		current[i] = next
+		// An editor reorders files as documents open: half the edits also
+		// move files around.
+		if rng.Intn(2) == 0 {
+			rng.Shuffle(len(current), func(a, b int) { current[a], current[b] = current[b], current[a] })
+		}
 		start := time.Now()
 		updated := snapshot.Update(current, ix, php, syntax.Options{})
 		incTime += time.Since(start)
@@ -183,7 +191,7 @@ func mutateBody(rng *rand.Rand, f, donor *syntax.File) (*syntax.File, bool) {
 		out = append(out, src[sp.End:]...)
 	}
 	next := syntax.ParseBest(f.Path, out, syntax.Options{})
-	if len(next.Errors) > 0 || !index.SameDeclarations(index.Extract(f), index.Extract(next)) {
+	if len(next.Errors) > 0 || scanDeclarations(index.Extract(f)) != scanDeclarations(index.Extract(next)) {
 		return nil, false
 	}
 	return next, true

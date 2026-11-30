@@ -41,14 +41,28 @@ func Fingerprint(fs *FileSymbols) [sha256.Size]byte {
 		// never rebuilds it): a body edit testing another prefix changes
 		// nothing the print guards.
 		x.Loaders = nil
-		buf = appendValue(buf, reflect.ValueOf(&x))
+		buf = appendValue(buf, reflect.ValueOf(&x), nil)
+	}
+	return sha256.Sum256(buf)
+}
+
+// FingerprintWithout is Fingerprint leaving out the struct fields named in
+// skip, wherever they occur: for a consumer that reads none of them, such
+// as the facts extraction derives from function bodies.
+func FingerprintWithout(fs *FileSymbols, skip map[string]bool) [sha256.Size]byte {
+	var buf []byte
+	if fs != nil {
+		x := *fs
+		x.Digest = 0
+		x.Loaders = nil
+		buf = appendValue(buf, reflect.ValueOf(&x), skip)
 	}
 	return sha256.Sum256(buf)
 }
 
 // appendValue appends the encoding of a to buf, as sameValue compares it:
 // every syntax.Span the same, nil distinct from empty, maps in key order.
-func appendValue(buf []byte, a reflect.Value) []byte {
+func appendValue(buf []byte, a reflect.Value, skip map[string]bool) []byte {
 	if a.Type() == spanType {
 		return buf
 	}
@@ -57,10 +71,12 @@ func appendValue(buf []byte, a reflect.Value) []byte {
 		if a.IsNil() {
 			return append(buf, 0)
 		}
-		return appendValue(append(buf, 1), a.Elem())
+		return appendValue(append(buf, 1), a.Elem(), skip)
 	case reflect.Struct:
 		for i := range a.NumField() {
-			buf = appendValue(buf, a.Field(i))
+			if !skip[a.Type().Field(i).Name] {
+				buf = appendValue(buf, a.Field(i), skip)
+			}
 		}
 		return buf
 	case reflect.Slice, reflect.Array:
@@ -69,7 +85,7 @@ func appendValue(buf []byte, a reflect.Value) []byte {
 		}
 		buf = binary.AppendUvarint(buf, uint64(a.Len())+1)
 		for i := range a.Len() {
-			buf = appendValue(buf, a.Index(i))
+			buf = appendValue(buf, a.Index(i), skip)
 		}
 		return buf
 	case reflect.Map:
@@ -83,11 +99,11 @@ func appendValue(buf []byte, a reflect.Value) []byte {
 		}
 		entries := make([]entry, 0, a.Len())
 		for it := a.MapRange(); it.Next(); {
-			entries = append(entries, entry{appendValue(nil, it.Key()), it.Value()})
+			entries = append(entries, entry{appendValue(nil, it.Key(), skip), it.Value()})
 		}
 		slices.SortFunc(entries, func(x, y entry) int { return bytes.Compare(x.key, y.key) })
 		for _, e := range entries {
-			buf = appendValue(append(buf, e.key...), e.value)
+			buf = appendValue(append(buf, e.key...), e.value, skip)
 		}
 		return buf
 	case reflect.String:

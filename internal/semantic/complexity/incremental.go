@@ -62,10 +62,10 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 	}
 	use := make([]*syntax.File, len(files))
 	changed := map[string]bool{}
+	// Files, of distinct paths, are matched by path: an editor lists open
+	// documents first, so opening one reorders them. No fact depends on
+	// their order.
 	for i, f := range files {
-		if prev.order[i] != f.Path {
-			return buildScan(files, ix, php, nil, true, opt)
-		}
 		use[i] = f
 		old, ok := prev.sources[f.Path]
 		if ok && bytes.Equal(old, f.Src) {
@@ -77,7 +77,7 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 			continue
 		}
 		// The files are parsed with opt: so is the source they replace.
-		if !ok || !index.SameDeclarations(index.Extract(syntax.ParseBest(f.Path, old, opt)), index.Extract(f)) {
+		if !ok || scanDeclarations(index.Extract(syntax.ParseBest(f.Path, old, opt))) != scanDeclarations(index.Extract(f)) {
 			return buildScan(files, ix, php, nil, true, opt)
 		}
 		changed[f.Path] = true
@@ -95,6 +95,17 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 		return buildScan(files, ix, php, nil, true, opt)
 	}
 	return updated
+}
+
+// bodyFacts are the facts extraction derives from function and method
+// bodies (see index.Method) that neither this analysis nor the index lookups
+// it makes read: an edit changing only those keeps every answer it gets.
+var bodyFacts = map[string]bool{"ReturnsValue": true, "EmptyBody": true, "Inits": true, "Stores": true, "StoresParams": true, "ParentCalls": true, "ReadsArgs": true, "ForwardsMessage": true, "CSPRNG": true}
+
+// scanDeclarations fingerprints what the analysis reads of a file's
+// declarations.
+func scanDeclarations(fs *index.FileSymbols) [32]byte {
+	return index.FingerprintWithout(fs, bodyFacts)
 }
 
 // scanPlan is an incremental build: the callables walked in the summary

@@ -117,3 +117,23 @@ func BenchmarkFingerprint(b *testing.B) {
 		Fingerprint(fs)
 	}
 }
+
+// FingerprintWithout leaves out only the named fields: a body edit changing
+// what extraction derives from the body keeps it, a declaration change does
+// not.
+func TestFingerprintWithout(t *testing.T) {
+	extract := func(src string) *FileSymbols {
+		return Extract(syntax.Parse("a.php", []byte(src), syntax.Options{Version: phpversion.PHP84}))
+	}
+	skip := map[string]bool{"ReturnsValue": true, "EmptyBody": true}
+	empty, body := extract(`<?php class A { function f() {} }`), extract(`<?php class A { function f() { return 1; } }`)
+	if SameDeclarations(empty, body) || FingerprintWithout(empty, skip) != FingerprintWithout(body, skip) {
+		t.Fatal("skipped body facts compared")
+	}
+	if FingerprintWithout(empty, skip) == FingerprintWithout(extract(`<?php class A { static function f() {} }`), skip) {
+		t.Fatal("a declaration change ignored")
+	}
+	if FingerprintWithout(nil, skip) != Fingerprint(nil) || FingerprintWithout(empty, nil) != Fingerprint(empty) {
+		t.Fatal("no skip differs from Fingerprint")
+	}
+}

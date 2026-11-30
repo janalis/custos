@@ -115,8 +115,11 @@ func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) (
 		})
 	}
 	regexPropertyConsumers(&model, scopes, consumed)
-	// Return wrappers can carry a uniquely resolved builder result into a sink.
-	for pass := 0; pass < 4; pass++ {
+	// Return wrappers can carry a uniquely resolved builder result into a
+	// sink. The set only grows: repeat until it stops, so that it does not
+	// depend on the order of the files.
+	for grown := true; grown; {
+		before := len(consumed)
 		for _, scope := range scopes {
 			if consumed[scope.call.key] {
 				for _, ret := range scope.returns {
@@ -124,6 +127,7 @@ func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) (
 				}
 			}
 		}
+		grown = len(consumed) > before
 	}
 	for _, scope := range scopes {
 		for _, a := range scope.appends {
