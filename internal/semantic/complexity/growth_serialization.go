@@ -1,6 +1,8 @@
 package complexity
 
 import (
+	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -275,12 +277,16 @@ func (g *growthModel) remember(c *scanCallable, p growthPart, via string) {
 		excluded = append(excluded, key)
 	}
 	sort.Strings(excluded)
-	for _, old := range g.sinks[c.key] {
-		if old.kind == "" && old.param == p.param && old.path == p.path && old.conditional == p.conditional && strings.Join(old.excluded, "\x00") == strings.Join(excluded, "\x00") {
+	for i, old := range g.sinks[c.key] {
+		if old.kind == "" && old.param == p.param && old.path == p.path && old.conditional == p.conditional && old.stringOnly == p.stringOnly && strings.Join(old.excluded, "\x00") == strings.Join(excluded, "\x00") {
+			if via < old.via {
+				g.sinks[c.key] = slices.Delete(g.sinks[c.key], i, i+1)
+				break
+			}
 			return
 		}
 	}
-	g.sinks[c.key] = append(g.sinks[c.key], growthSink{param: p.param, path: p.path, excluded: excluded, via: via, stringOnly: p.stringOnly, conditional: p.conditional})
+	g.sinks[c.key] = insertSink(g.sinks[c.key], growthSink{param: p.param, path: p.path, excluded: excluded, via: via, stringOnly: p.stringOnly, conditional: p.conditional})
 }
 
 func (g *growthModel) process(c *scanCallable, n syntax.Node, parts []growthPart, loop syntax.Node, publish bool, via string) {
@@ -320,9 +326,10 @@ func (g *growthModel) process(c *scanCallable, n syntax.Node, parts []growthPart
 
 		}
 		found := false
-		for _, old := range g.facts[c.file.Path] {
+		for i, old := range g.facts[c.file.Path] {
 			if old.Span == fact.Span && old.Kind == fact.Kind && old.Offset == fact.Offset {
 				found = true
+				g.facts[c.file.Path][i] = minFact(old, fact)
 			}
 		}
 		if !found {
@@ -354,7 +361,8 @@ func (g *growthModel) appendAt(c *scanCallable, a *syntax.Assign) (string, strin
 				found = found || old == entry
 			}
 			if !found {
-				g.appends[c.key] = append(g.appends[c.key], entry)
+				i, _ := slices.BinarySearchFunc(g.appends[c.key], entry, compareAppend)
+				g.appends[c.key] = slices.Insert(g.appends[c.key], i, entry)
 			}
 		}
 	}
@@ -576,12 +584,12 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 			sort.Strings(sink.excluded)
 			found := false
 			for _, old := range g.returns[c.key] {
-				if old.param == sink.param && old.path == sink.path && old.conditional == sink.conditional && strings.Join(old.excluded, ";") == strings.Join(sink.excluded, ";") {
+				if old.param == sink.param && old.path == sink.path && old.conditional == sink.conditional && old.location == sink.location && strings.Join(old.excluded, ";") == strings.Join(sink.excluded, ";") {
 					found = true
 				}
 			}
 			if !found {
-				g.returns[c.key] = append(g.returns[c.key], sink)
+				g.returns[c.key] = insertSink(g.returns[c.key], sink)
 			}
 		}
 	case *syntax.Unset:
@@ -741,14 +749,48 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 }
 
 func growthFacts(m *scanModel) map[string][]ScanFact {
-	g := growthModel{scan: m, sinks: map[string][]growthSink{}, returns: map[string][]growthSink{}, appends: map[string][]growthAppend{}, facts: map[string][]ScanFact{}}
 	keys := make([]string, 0, len(m.calls))
 	for key := range m.calls {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	for pass := 0; pass < 5; pass++ {
-		for _, key := range keys {
+	return growthRun(m, nil, keys).facts
+}
+
+// growthResult is the outcome of the growth passes: facts per file, the
+// summaries they ended with, the callables that ran out of budget in some
+// pass, and whether the passes reached a fixed point.
+type growthResult struct {
+	facts          map[string][]ScanFact
+	sinks, returns map[string][]growthSink
+	appends        map[string][]growthAppend
+	overflowed     map[string]bool
+	settled        bool
+}
+
+// growthMaxPasses bounds the summary passes; a fixed point is reached well
+// before on real code.
+const growthMaxPasses = 64
+
+// growthRun repeats the growth summary passes over keys until one changes
+// nothing, then publishes facts in a last pass. With an incremental plan it
+// walks only the callables an edit can affect, seeded with the summaries of
+// the others.
+func growthRun(m *scanModel, plan *scanPlan, keys []string) growthResult {
+	g := growthModel{scan: m, sinks: map[string][]growthSink{}, returns: map[string][]growthSink{}, appends: map[string][]growthAppend{}, facts: map[string][]ScanFact{}}
+	plan.seedGrowth(&g)
+	out := growthResult{overflowed: map[string]bool{}}
+	for pass := 0; ; pass++ {
+		publish := out.settled || pass == growthMaxPasses-1
+		passKeys := plan.walk(keys)
+		if publish {
+			passKeys = plan.publish(keys)
+		}
+		var before growthSummaries
+		if !publish {
+			before = g.summaries()
+		}
+		for _, key := range passKeys {
 			if len(m.calls[key]) != 1 {
 				continue
 			}
@@ -772,19 +814,79 @@ func growthFacts(m *scanModel) map[string][]ScanFact {
 				s["$"+p.Var.Name] = []growthPart{{param: i, stringOnly: isString, arrayOnly: isArray, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}}
 			}
 			g.budget = 8192
-			before := len(g.facts[c.file.Path])
-			g.walk(c, c.body, s, nil, pass == 4)
+			// A walk out of budget publishes nothing: facts it merged into
+			// earlier ones are restored too.
+			var facts []ScanFact
+			if publish {
+				facts = slices.Clone(g.facts[c.file.Path])
+			}
+			g.walk(c, c.body, s, nil, publish)
 			g.pruneAppends(c)
 			if g.budget < 0 {
-				g.facts[c.file.Path] = g.facts[c.file.Path][:before]
+				if publish {
+					g.facts[c.file.Path] = facts
+				}
 				delete(g.sinks, c.key)
 				delete(g.returns, c.key)
-				m.unknown[c.file.Path] = append(m.unknown[c.file.Path], "growing-state analysis budget")
+				out.overflowed[c.key] = true
 			}
 		}
+		if publish {
+			break
+		}
+		out.settled = reflect.DeepEqual(before, g.summaries())
 	}
-	return g.facts
+	plan.restoreGrowth(m, out)
+	// Every overflow gives the same reason: one per file.
+	paths := map[string]bool{}
+	for key := range out.overflowed {
+		paths[m.calls[key][0].file.Path] = true
+	}
+	for path := range paths {
+		m.unknown[path] = append(m.unknown[path], growthBudget)
+	}
+	plan.restoreGrowthFacts(&g)
+	out.facts, out.sinks, out.returns, out.appends = g.facts, g.sinks, g.returns, g.appends
+	return out
 }
+
+// growthSummaries is a deep copy of the growth summaries, compared between
+// passes to find the fixed point.
+type growthSummaries struct {
+	sinks, returns map[string][]growthSink
+	appends        map[string][]growthAppend
+}
+
+func (g *growthModel) summaries() growthSummaries {
+	copySinks := func(in map[string][]growthSink) map[string][]growthSink {
+		out := make(map[string][]growthSink, len(in))
+		for key, sinks := range in {
+			out[key] = cloneSinks(sinks)
+		}
+		return out
+	}
+	appends := make(map[string][]growthAppend, len(g.appends))
+	for key, list := range g.appends {
+		appends[key] = slices.Clone(list)
+	}
+	return growthSummaries{copySinks(g.sinks), copySinks(g.returns), appends}
+}
+
+// cloneSinks copies sinks with their slices: merges update entries in place.
+func cloneSinks(in []growthSink) []growthSink {
+	out := make([]growthSink, len(in))
+	for i, sink := range in {
+		sink.separators = slices.Clone(sink.separators)
+		sink.needles = slices.Clone(sink.needles)
+		sink.sets = slices.Clone(sink.sets)
+		sink.excluded = slices.Clone(sink.excluded)
+		out[i] = sink
+	}
+	return out
+}
+
+// growthBudget is the unknown reason of a growth walk out of budget.
+const growthBudget = "growing-state analysis budget"
 
 func (g *growthModel) pruneAppends(c *scanCallable) {
 	if len(g.appends[c.key]) == 0 {

@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -49,11 +50,14 @@ func (g *growthModel) processConsumer(c *scanCallable, n syntax.Node, parts []gr
 					old.needles = collectionMergeSeparators(old.needles, opt.needles)
 					old.sets = collectionMergeSeparators(old.sets, opt.sets)
 					old.setSkipEmpty = old.setSkipEmpty || opt.setSkipEmpty
+					old.via = min(old.via, via)
 				}
 			}
-			if !found {
+			if found {
+				slices.SortFunc(g.sinks[c.key], compareSink)
+			} else {
 				excluded := growExclusions(p.excluded)
-				g.sinks[c.key] = append(g.sinks[c.key], growthSink{kind: kind, param: p.param, path: p.path, excluded: excluded, via: via, nonempty: opt.nonempty, separators: append([]int(nil), opt.separators...), needles: append([]int(nil), opt.needles...), sets: append([]int(nil), opt.sets...), setSkipEmpty: opt.setSkipEmpty})
+				g.sinks[c.key] = insertSink(g.sinks[c.key], growthSink{kind: kind, param: p.param, path: p.path, excluded: excluded, via: via, nonempty: opt.nonempty, separators: append([]int(nil), opt.separators...), needles: append([]int(nil), opt.needles...), sets: append([]int(nil), opt.sets...), setSkipEmpty: opt.setSkipEmpty})
 			}
 		}
 		if loop == nil || !publish || p.location != "" || !g.consumerRepeats(loop) || !g.consumerOperationReachable(n, loop) {
@@ -91,9 +95,10 @@ func (g *growthModel) processConsumer(c *scanCallable, n syntax.Node, parts []gr
 		}
 		fact := ScanFact{Kind: kind, Span: n.Span(), Source: source, Offset: p.path, Via: via, Repeated: true, Unknown: unknown}
 		found := false
-		for _, old := range g.facts[c.file.Path] {
+		for i, old := range g.facts[c.file.Path] {
 			if old.Kind == kind && old.Span == fact.Span && old.Offset == fact.Offset {
 				found = true
+				g.facts[c.file.Path][i] = minFact(old, fact)
 			}
 		}
 		if !found {

@@ -3,6 +3,7 @@ package complexity
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,8 @@ type scanFile struct {
 type ScanSnapshot struct {
 	files      map[string]scanFile
 	incomplete bool
+	// retained is what Update reuses; nil unless built to be updated.
+	retained *scanRetained
 }
 
 // WithIncompleteScope returns a copy recording that the project scope it was
@@ -136,6 +139,10 @@ type scanModel struct {
 	names map[*syntax.FuncCall]callName
 	// grew records that the current pass added a helper summary.
 	grew bool
+	// settled records that a summary pass added nothing.
+	settled bool
+	// walkOverflow records the callables whose walk ran out of budget.
+	walkOverflow map[string]bool
 }
 
 // callName is a call's resolved name, with the global fallback of an
@@ -160,17 +167,32 @@ type scanState map[string]provenance
 // with the full passes.
 var scanEarlyExit = true
 
+// scanMaxPasses bounds the summary passes; a fixed point is reached well
+// before on real code.
+const scanMaxPasses = 64
+
+// scanWalkBudget is the unknown reason of a callable walk out of budget.
+const scanWalkBudget = "string-processing analysis budget"
+
 // BuildScanSnapshot computes bounded source-provenance facts without retaining
 // the mutable index or input syntax trees in the published result.
 func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Version) *ScanSnapshot {
+	return buildScan(files, ix, php, nil, false, syntax.Options{})
+}
+
+// buildScan builds the snapshot of files. With prev, only the callables an
+// edit can affect are walked again (see Update); with retain, the result
+// keeps what a later Update reuses.
+func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, prev *scanPlan, retain bool, opt syntax.Options) *ScanSnapshot {
 	if ix == nil {
 		ix = index.New(nil)
 		for _, f := range files {
 			ix.Add(index.Extract(f))
 		}
 	}
-	m := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}, summaries: map[string][]helperScan{}, facts: map[string][]ScanFact{}, unknown: map[string][]string{}, advances: map[syntax.Node]map[string]bool{}, nextProgress: map[string]map[[2]int]bool{}, nextUsed: map[syntax.Node]map[[2]string]bool{}}
+	m := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}, summaries: map[string][]helperScan{}, facts: map[string][]ScanFact{}, unknown: map[string][]string{}, advances: map[syntax.Node]map[string]bool{}, nextProgress: map[string]map[[2]int]bool{}, nextUsed: map[syntax.Node]map[[2]string]bool{}, walkOverflow: map[string]bool{}}
 	s := &ScanSnapshot{files: map[string]scanFile{}}
+	declared := map[string][]string{}
 	for _, f := range files {
 		s.files[f.Path] = scanFile{digest: sha256.Sum256(f.Src)}
 		r := names.New(f)
@@ -196,6 +218,7 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 			if key != "" {
 				c := &scanCallable{f, n, r, strings.ToLower(key), class, syntax.FuncLikeParams(n), syntax.FuncLikeBody(n)}
 				m.calls[c.key] = append(m.calls[c.key], c)
+				declared[f.Path] = append(declared[f.Path], c.key)
 			}
 			return true
 		})
@@ -207,9 +230,10 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	for pass := 0; pass < 4; pass++ {
+	plan := prev.resolve(&m, keys, declared)
+	for pass := 0; pass < scanMaxPasses; pass++ {
 		m.grew = false
-		for _, key := range keys {
+		for _, key := range plan.walk(keys) {
 			cs := m.calls[key]
 			if len(cs) != 1 {
 				continue
@@ -221,36 +245,38 @@ func BuildScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Ver
 		// Helper summaries are the only state a pass leaves to the next (the
 		// other caches hold syntax-only results): a pass adding none would be
 		// repeated exactly.
-		if !m.grew && scanEarlyExit {
-			break
+		if !m.grew {
+			m.settled = true
+			if scanEarlyExit {
+				break
+			}
 		}
 	}
 	m.facts = map[string][]ScanFact{}
-	for _, key := range keys {
+	for _, key := range plan.publish(keys) {
 		cs := m.calls[key]
 		if len(cs) == 1 {
 			m.walkCallable(cs[0], true)
 		}
 	}
+	plan.restoreScans(&m)
 	split := stringSplitFacts(&m, files)
-	growth := growthFacts(&m)
+	growth := growthRun(&m, plan, keys)
 	regex, regexUnknown := regexFacts(files, ix, php)
 	for path, reasons := range regexUnknown {
 		m.unknown[path] = append(m.unknown[path], reasons...)
 	}
 	for path, f := range s.files {
 		f.facts = append(f.facts, m.facts[path]...)
-		f.facts = append(f.facts, growth[path]...)
+		f.facts = append(f.facts, growth.facts[path]...)
 		f.facts = append(f.facts, regex[path]...)
 		f.facts = append(f.facts, split[path]...)
-		sort.Slice(f.facts, func(i, j int) bool {
-			if f.facts[i].Span.Start == f.facts[j].Span.Start {
-				return f.facts[i].Kind < f.facts[j].Kind
-			}
-			return f.facts[i].Span.Start < f.facts[j].Span.Start
-		})
+		slices.SortStableFunc(f.facts, compareFact)
 		f.unknown = m.unknown[path]
 		s.files[path] = f
+	}
+	if retain {
+		s.retained = retainScan(&m, php, opt, files, declared, plan, growth)
 	}
 	return s
 }
@@ -518,11 +544,14 @@ func scanParam(c *scanCallable, root string) int {
 func (m *scanModel) emit(c *scanCallable, f ScanFact) {
 	facts := m.facts[c.file.Path]
 	for i, old := range facts {
-		if old.Kind == f.Kind && old.Span == f.Span {
-			facts[i].RegexScan = old.RegexScan || f.RegexScan
-			m.facts[c.file.Path] = facts
-			return
+		if old.Kind != f.Kind || old.Span != f.Span {
+			continue
 		}
+		regex := old.RegexScan || f.RegexScan
+		facts[i] = minFact(old, f)
+		facts[i].RegexScan = regex
+		m.facts[c.file.Path] = facts
+		return
 	}
 	m.facts[c.file.Path] = append(facts, f)
 }
@@ -533,7 +562,8 @@ func (m *scanModel) remember(c *scanCallable, h helperScan) {
 			return
 		}
 	}
-	m.summaries[c.key] = append(m.summaries[c.key], h)
+	i, _ := slices.BinarySearchFunc(m.summaries[c.key], h, compareHelper)
+	m.summaries[c.key] = slices.Insert(m.summaries[c.key], i, h)
 	m.grew = true
 }
 
@@ -691,7 +721,8 @@ func (m *scanModel) walkCallable(c *scanCallable, publish bool) {
 		}
 		budget--
 		if budget < 0 {
-			m.unknown[c.file.Path] = []string{"string-processing analysis budget"}
+			m.unknown[c.file.Path] = []string{scanWalkBudget}
+			m.walkOverflow[c.key] = true
 			return scanState{}
 		}
 		switch x := n.(type) {
