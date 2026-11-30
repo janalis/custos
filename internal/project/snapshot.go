@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -445,7 +446,8 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 		}
 		all[name] = extracted[i]
 	}
-	names := semantic
+	// A copy: appending vendor names must not reorder semantic in place.
+	names := slices.Clone(semantic)
 	for name, symbols := range s.vendorSymbols {
 		if all[name] == nil {
 			all[name] = symbols

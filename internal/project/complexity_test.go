@@ -330,3 +330,31 @@ func TestSnapshotComplexityScopeMatchesCommandLine(t *testing.T) {
 		t.Fatal("exceeded file budget left the scope complete", issues)
 	}
 }
+
+// Indexing vendor declarations next to the captured files must not reorder
+// the captured list the complexity scope is split from.
+func TestSnapshotComplexityScopeKeepsAnalyzedFileBesideVendor(t *testing.T) {
+	dir := t.TempDir()
+	for name, text := range map[string]string{
+		"custos.json":   `{"php":"8.4","paths":["src"],"rules":{"GrowingCollectionSearch":{"enabled":true}}}`,
+		"composer.json": `{"config":{"vendor-dir":"deps"}}`,
+		"deps/v.php":    `<?php function vendor_function() {}`,
+		"src/a.php":     `<?php function a() {}`,
+		"src/b.php":     `<?php function b() {}`,
+		"src/c.php":     `<?php function f($items){$a=[];foreach($items as $v){$a[]=1;in_array('x',$a,true);}}`,
+	} {
+		writeFile(t, filepath.Join(dir, name), text)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{growingcollectionsearch.New()}, []string{"src/c.php"}, nil)
+	if err != nil || len(s.Results) != 1 {
+		t.Fatal(s, err)
+	}
+	if got := s.Results[0]; len(got.Findings) != 1 || len(got.Incomplete) != 0 {
+		t.Fatalf("findings %+v, incomplete %+v", got.Findings, got.Incomplete)
+	}
+}
