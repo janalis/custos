@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -56,6 +57,21 @@ func TestScanPartialCosts(t *testing.T) {
 
 func BenchmarkScanSnapshot(b *testing.B) {
 	f := scanParse("scan.php", `<?php function run($s,$p){while($p<100){$tail=substr((string)$s,$p);preg_match('/x/',$tail);grapheme_strlen(substr($s,0,$p));$p++;}}`)
+	b.ReportAllocs()
+	for b.Loop() {
+		BuildScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84)
+	}
+}
+
+// BenchmarkScanSnapshotNamespacedCalls: the passes over growing state ask
+// each call whether it is one of many builtins; the name resolves once.
+func BenchmarkScanSnapshotNamespacedCalls(b *testing.B) {
+	var src strings.Builder
+	src.WriteString("<?php namespace App; use function App\\Util\\helper;\n")
+	for i := range 50 {
+		fmt.Fprintf(&src, "function f%d($items){$s='';$a=[];foreach($items as$v){$s.='x';$a[]=$v;in_array($v,$a,true);strrev($s);sort($a);implode(',',$a);count($a);helper($a);}}\n", i)
+	}
+	f := scanParse("calls.php", src.String())
 	b.ReportAllocs()
 	for b.Loop() {
 		BuildScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84)
