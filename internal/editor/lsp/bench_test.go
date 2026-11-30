@@ -140,6 +140,9 @@ func TestWorkspaceEditLatency(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
+	// CUSTOS_BENCH_SAVE saves the file after each edit, as editors do on save
+	// (it is then rewritten: point CUSTOS_BENCH_FILE at a copy).
+	save := os.Getenv("CUSTOS_BENCH_SAVE") != ""
 	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
 	FlowDelay = time.Hour
 	clock := &publishClock{}
@@ -166,6 +169,13 @@ func TestWorkspaceEditLatency(t *testing.T) {
 		clock.reset()
 		start, startCPU := time.Now(), testbudget.CPU()
 		s.analyzeChanged(uri)
+		if save {
+			// Saving writes the buffer and the client reports the file.
+			if err := os.WriteFile(abs, d.text, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+		}
 		s.reflowPending() // as once editing pauses
 		wall, cpu = append(wall, time.Since(start)), append(cpu, testbudget.CPU()-startCPU)
 		published = append(published, clock.at.Sub(start))

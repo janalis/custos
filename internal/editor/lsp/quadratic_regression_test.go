@@ -42,7 +42,7 @@ func TestQuadraticRegressionUnsavedDependencyBodyRefreshesCaller(t *testing.T) {
 }
 
 func TestQuadraticRegressionRejectsStaleCostPublication(t *testing.T) {
-	for _, mutation := range []string{"engine", "config", "count", "path", "text"} {
+	for _, mutation := range []string{"engine", "config", "count", "path", "text", "disk"} {
 		t.Run(mutation, func(t *testing.T) {
 			root := t.TempDir()
 			s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
@@ -71,6 +71,8 @@ func TestQuadraticRegressionRejectsStaleCostPublication(t *testing.T) {
 					s.docs["file://"+path].path = filepath.Join(root, "other.php")
 				case "text":
 					s.docs["file://"+path].text = []byte("<?php function changed(){}")
+				case "disk":
+					s.diskGeneration++
 				}
 				return snapshot
 			}

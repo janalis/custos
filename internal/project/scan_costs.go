@@ -114,8 +114,10 @@ func UpdateScanCosts(prev *complexity.ScanSnapshot, scope, exclude []string, sou
 	}
 	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
 	return newComplexityScope(sources, dependencies, incomplete, opt, func(files []*syntax.File) *complexity.ScanSnapshot {
+		// An open buffer, or a file changed on disk since prev, was indexed
+		// again: its names must have no other declaration.
 		for _, f := range files {
-			if requested[f.Path] && (ix == nil || !ix.Holds(f.Path, index.Digest(f))) {
+			if prev != nil && (requested[f.Path] || !prev.Same(f)) && (ix == nil || !ix.Holds(f.Path, index.Digest(f))) {
 				prev = nil
 			}
 		}

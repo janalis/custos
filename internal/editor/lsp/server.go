@@ -94,8 +94,11 @@ type Server struct {
 	// from; diskGeneration counts the file changes the client reported.
 	// complexityUnseen is set while documents other than the one it was
 	// published for have not been analyzed with that scope.
-	complexityBuilt  *complexityInputs
-	diskGeneration   uint64
+	complexityBuilt *complexityInputs
+	diskGeneration  uint64
+	// diskTouched maps each PHP file changed on disk to the disk generation
+	// that counted it.
+	diskTouched      map[string]uint64
 	complexityUnseen bool
 	// reflowing is true while reflow updates the summaries of the documents
 	// queued in reflowQueue.

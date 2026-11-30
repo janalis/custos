@@ -133,7 +133,6 @@ type fileChange struct {
 // Changes arriving while the initial index is built are queued and replayed.
 func (s *Server) watchedFilesChanged(changes []fileChange) {
 	s.mu.Lock()
-	s.diskGeneration++
 	cfg, root := s.cfg, s.root
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
@@ -180,13 +179,23 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
 		return
 	}
-	touched := false
+	// Saving an open document changes nothing the views read: its buffer
+	// overrides the disk. Other PHP files are indexed again; any other
+	// change, such as a folder removed, may change which files the views
+	// read, so it is counted too.
+	var touched []fileChange
+	other := false
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
-		if !strings.HasSuffix(strings.ToLower(path), ".php") || opened[path] {
-			continue
+		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
+		case php && !opened[path]:
+			touched = append(touched, ch)
+		case !php:
+			other = true
 		}
-		touched = true
+	}
+	for _, ch := range touched {
+		path := uriToPath(ch.URI)
 		if ix == nil {
 			continue
 		}
@@ -201,12 +210,27 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		}
 		addSource(ix, cfg, path, src)
 	}
-	if touched {
-		if ix != nil {
-			s.refreshFlow()
-		}
-		s.reanalyzeAll()
+	if len(touched) == 0 && !other {
+		return
 	}
+	// Counted once the index holds the change: a view built against it is
+	// then never recorded as older.
+	s.mu.Lock()
+	s.diskGeneration++
+	if s.diskTouched == nil {
+		s.diskTouched = map[string]uint64{}
+	}
+	for _, ch := range touched {
+		s.diskTouched[uriToPath(ch.URI)] = s.diskGeneration
+	}
+	s.mu.Unlock()
+	if len(touched) == 0 {
+		return
+	}
+	if ix != nil {
+		s.refreshFlow()
+	}
+	s.reanalyzeAll()
 }
 
 // formatConfigChanged reports whether changes touch a file the format

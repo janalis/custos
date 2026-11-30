@@ -411,3 +411,39 @@ func TestUpdateScanCostsMatchesFullBuild(t *testing.T) {
 		t.Fatal("without an index", got.Facts(f), full.Facts(f))
 	}
 }
+
+// A dependency changed on disk whose names another file declares too gets
+// index answers that depend on the order files were indexed in: the update
+// builds in full, and matches a full build.
+func TestUpdateScanCostsDuplicateDependency(t *testing.T) {
+	dir := t.TempDir()
+	caller, dup := filepath.Join(dir, "caller.php"), filepath.Join(dir, "dup.php")
+	writeFile(t, filepath.Join(dir, "twin.php"), `<?php function twin($s){ return \mb_strlen($s); }`)
+	writeFile(t, dup, `<?php function twin($s){ return \mb_strlen($s); }`)
+	src := []byte(`<?php function walk(string $text){for($c=0;$c<strlen($text);$c++){echo twin(substr($text,0,$c));}}`)
+	php := phpversion.PHP84
+	indexed := func() *index.Index {
+		ix := index.New(nil)
+		for _, path := range []string{filepath.Join(dir, "twin.php"), dup} {
+			disk, _ := os.ReadFile(path)
+			f := syntax.ParseBest(path, disk, syntax.Options{})
+			fs := index.Extract(f)
+			fs.Digest = index.Digest(f)
+			ix.Add(fs)
+		}
+		f := syntax.ParseBest(caller, src, syntax.Options{})
+		fs := index.Extract(f)
+		fs.Digest = index.Digest(f)
+		ix.Add(fs)
+		return ix
+	}
+	sources := map[string][]byte{caller: src}
+	prev := UpdateScanCosts(nil, []string{dir}, nil, sources, syntax.Options{}, indexed(), php)
+	writeFile(t, dup, `<?php function twin($s){ /* edited */ return \mb_strlen($s); }`)
+	ix := indexed()
+	got, full := UpdateScanCosts(prev, []string{dir}, nil, sources, syntax.Options{}, ix, php), BuildScanCosts([]string{dir}, nil, sources, syntax.Options{}, ix, php)
+	f := syntax.ParseBest(caller, src, syntax.Options{})
+	if fmt.Sprint(got.Facts(f), got.Unknown(f)) != fmt.Sprint(full.Facts(f), full.Unknown(f)) {
+		t.Fatal(got.Facts(f), full.Facts(f))
+	}
+}
