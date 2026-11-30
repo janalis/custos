@@ -130,10 +130,12 @@ func TestConstructedPropertyOverloadGuard(t *testing.T) {
 }
 
 // Ending the summary passes once one adds nothing gives the facts of the full
-// passes, including for a helper chain each pass resolves one level of (the
-// callers sort before their callees).
+// passes, for helper chains each pass resolves one level of (the callers sort
+// before their callees): a short one that settles, then exits early, and one
+// that needs every pass.
 func TestScanEarlyExitMatchesFullPasses(t *testing.T) {
 	inputs := [][]*syntax.File{
+		{scanParse("short.php", `<?php namespace App;function run($s){for($p=0;$p<10;$p++){w1(substr($s,0,$p));}}function w1($s){return grapheme_strlen($s);}`)},
 		{scanParse("chain.php", `<?php namespace App;function run($s){for($p=0;$p<10;$p++){w1(substr($s,0,$p));}}function w1($s){return w2($s);}function w2($s){return w3($s);}function w3($s){return grapheme_strlen($s);}`)},
 		{
 			scanParse("helper.php", `<?php namespace App;function part($s,$p){$alias=(string)$s;$tail=substr($alias,$p);preg_match('/x/',$tail);return $tail;}function cursor($s,$p,&$next){$r=substr($s,$p);preg_match('/x/',$r);$next=$p;$next+=strlen($r);return $r;}`),
@@ -156,7 +158,9 @@ func TestScanEarlyExitMatchesFullPasses(t *testing.T) {
 			}
 		}
 	}
-	if facts := BuildScanSnapshot(inputs[0], nil, phpversion.PHP84).Facts(inputs[0][0]); len(facts) != 1 || facts[0].Kind != RepeatedUnicodePrefixScan {
-		t.Fatal("helper chain not resolved", facts)
+	for _, files := range inputs[:2] {
+		if facts := BuildScanSnapshot(files, nil, phpversion.PHP84).Facts(files[0]); len(facts) != 1 || facts[0].Kind != RepeatedUnicodePrefixScan {
+			t.Fatal("helper chain not resolved", files[0].Path, facts)
+		}
 	}
 }
