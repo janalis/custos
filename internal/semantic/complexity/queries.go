@@ -203,8 +203,10 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 		if len(cs) != 1 {
 			continue
 		}
+		// A callable whose edges were not computed again keeps the
+		// questions they asked, with those of its earlier walks.
 		var ids []int32
-		if plan != nil && !plan.affected[key] {
+		if !plan.edgesAgain(key) {
 			ids = plan.prev.asked[key]
 		}
 		if len(cs[0].asked) > 0 {
@@ -267,4 +269,14 @@ func (r *scanRetained) answersChanged(ix *index.Index, php phpversion.Version) b
 		}
 	}
 	return false
+}
+
+// edgesAgain reports whether the update computed key's edges again; a nil
+// plan, a full build, computes all of them.
+func (p *scanPlan) edgesAgain(key string) bool {
+	if p == nil {
+		return true
+	}
+	_, ok := p.edges[key]
+	return ok
 }

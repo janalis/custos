@@ -218,15 +218,6 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 		p.affected[key] = true
 		stack = append(stack, callers[key]...)
 	}
-	// An affected callable records its questions afresh, those of its
-	// edges included.
-	for key := range p.affected {
-		if _, done := p.edges[key]; !done {
-			if c := m.callable(key); c != nil {
-				p.edges[key] = m.callEdges(c)
-			}
-		}
-	}
 	for key := range p.affected {
 		if cs := m.calls[key]; len(cs) == 1 {
 			p.files[cs[0].file.Path] = true
