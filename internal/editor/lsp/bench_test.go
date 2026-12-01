@@ -20,6 +20,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -170,6 +171,10 @@ func TestWorkspaceEditLatency(t *testing.T) {
 		d.text = append(append([]byte(nil), src...), []byte(edit+string(rune('a'+i%26)))...)
 		if strings.HasPrefix(edit, "\nfunction") {
 			d.text = append(d.text, "(){}"...)
+			// A file ending in inline HTML would declare nothing.
+			if fs := index.Extract(syntax.ParseBest(abs, d.text, syntax.Options{})); len(fs.Functions) == 0 || !strings.Contains(fs.Functions[len(fs.Functions)-1].FQN, "custos_bench_edit_") {
+				t.Fatal("the edit declares no function: CUSTOS_BENCH_DECL needs a file ending in PHP code")
+			}
 		}
 		d.revision++
 		d.version++

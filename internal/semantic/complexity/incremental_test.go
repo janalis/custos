@@ -416,15 +416,14 @@ func TestDeclarationEditsUpdateIncrementally(t *testing.T) {
 }
 
 // The analysis reads the index only through the recorded questions of
-// queries.go; the regular-expression pass, built in full every time, may
-// read it directly.
+// queries.go.
 func TestIndexReadThroughQueries(t *testing.T) {
 	paths, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") || path == "queries.go" || strings.HasPrefix(path, "regex_") {
+		if strings.HasSuffix(path, "_test.go") || path == "queries.go" {
 			continue
 		}
 		src, err := os.ReadFile(path)
@@ -480,5 +479,101 @@ func TestIndexChangeWithoutFileChangeUpdates(t *testing.T) {
 	}
 	if fmt.Sprint(full.Facts(files[0])) == fmt.Sprint(base.Facts(files[0])) {
 		t.Fatal("the declaration outside changed no fact")
+	}
+}
+
+// An update asks every question again: answers recorded against an index
+// that did not hold the files' sources, as when a view is built before a
+// buffer is indexed, are not carried over.
+func TestUpdateAfterIndexCaughtUp(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	const declaring = `<?php class A { function m1($s){ return 1; } function m2($s){ return grapheme_strlen($s); } }`
+	caller := parse("caller.php", `<?php function caller($text){ for($i=0;$i<10;$i++){ (new A())->m2(substr($text,0,$i)); } }`)
+	ix := index.New(nil)
+	addDigested(ix, parse("a.php", `<?php class A { function m1($s){ return 1; } }`))
+	addDigested(ix, caller)
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot([]*syntax.File{parse("a.php", declaring), caller}, ix, php, syntax.Options{})
+	edited := parse("a.php", strings.Replace(declaring, "return 1;", "return 2;", 1))
+	addDigested(ix, edited)
+	next := []*syntax.File{edited, caller}
+	got, full := base.Update(next, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(next, ix, php, syntax.Options{})
+	if a, b := retainedDump(got.retained), retainedDump(full.retained); a != b || !slices.Contains(full.retained.edges["caller"], "a::m2") {
+		t.Fatalf("an update kept answers of an index behind its files:\n%s\n---\n%s", a, b)
+	}
+}
+
+// A body edit bringing a declaration back under the declaration budget
+// updates the callers of the callable it reveals.
+func TestUpdateRevealingDeclaration(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	caller := parse("b.php", `<?php function caller($text){ for($i=0;$i<10;$i++){ helper(substr($text,0,$i)); } }`)
+	hidden := `<?php function big(){ ` + strings.Repeat("$x = 1;", 4500) + ` } function helper($s){ return grapheme_strlen($s); }`
+	files := func(src string) []*syntax.File { return []*syntax.File{parse("a.php", src), caller} }
+	ix := index.New(nil)
+	for _, f := range files(hidden) {
+		addDigested(ix, f)
+	}
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files(hidden), ix, php, syntax.Options{})
+	if slices.Contains(base.retained.declared["a.php"], "helper") {
+		t.Fatal("helper is under the budget")
+	}
+	next := files(strings.Replace(hidden, strings.Repeat("$x = 1;", 4500), "$x = 1;", 1))
+	addDigested(ix, next[0])
+	got, full := base.Update(next, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(next, ix, php, syntax.Options{})
+	if a, b := retainedDump(got.retained), retainedDump(full.retained); a != b || !got.retained.incremental {
+		t.Fatalf("a revealed declaration did not update incrementally to a full build's state:\n%s\n---\n%s", a, b)
+	}
+}
+
+// addDigested indexes f with its digest, as an editor does.
+func addDigested(ix *index.Index, f *syntax.File) {
+	fs := index.Extract(f)
+	fs.Digest = index.Digest(f)
+	ix.Add(fs)
+}
+
+// With no file changed, an index answering a question of the passes run in
+// full otherwise updates the view: here the split pass's, a namespaced
+// function now shadowing the builtin.
+func TestIndexChangeReachesFullPasses(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	files := []*syntax.File{parse("a.php", `<?php namespace App; function f(string $text,array $items){foreach($items as$item){$parts=explode(',',$text);echo count($parts);}}`)}
+	ix := index.New(nil)
+	ix.Add(index.Extract(files[0]))
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if len(base.retained.global) == 0 {
+		t.Fatal("the split pass recorded no question")
+	}
+	ix.Add(index.Extract(parse("outside.php", `<?php namespace App; function explode($d, $s){ return []; }`)))
+	got, full := base.Update(files, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if fmt.Sprint(got.Facts(files[0])) != fmt.Sprint(full.Facts(files[0])) || fmt.Sprint(full.Facts(files[0])) == fmt.Sprint(base.Facts(files[0])) {
+		t.Fatal("the view did not follow an index answering the split pass otherwise", got.Facts(files[0]), full.Facts(files[0]))
+	}
+}
+
+// The regex pass records its questions, subclasses included, and an edit
+// changing their answers updates to a full build's state.
+func TestRegexQuestionsRecorded(t *testing.T) {
+	defer func(slack int) { queryCompactSlack = slack }(queryCompactSlack)
+	queryCompactSlack = 0
+	const source = `<?php class B{static function make($parts){$p='/';foreach($parts as$x){$p.='.*';}return $p.'/';}}abstract class ParentFilter{protected $patterns=[];function __construct($parts){$this->patterns[]=$this->toRegex($parts);}function accept($s){foreach($this->patterns as$p){preg_match($p,$s);}}abstract protected function toRegex($parts);}class ChildFilter extends ParentFilter{protected function toRegex($parts){return $parts?'/x/':B::make($parts);}}`
+	parse := func(src string) []*syntax.File {
+		return []*syntax.File{syntax.ParseBest("r.php", []byte(src), syntax.Options{})}
+	}
+	base := BuildRetainedScanSnapshot(parse(source), nil, phpversion.PHP84, syntax.Options{})
+	subclasses := false
+	for _, id := range base.retained.global {
+		if q := base.retained.queries[id]; q.kind == querySubclasses && base.retained.answers[id].name != "" {
+			subclasses = true
+		}
+	}
+	if !subclasses {
+		t.Fatal("the regex pass recorded no subclasses")
+	}
+	if !matchesFull(t, base, parse(strings.Replace(source, " extends ParentFilter", "", 1)), syntax.Options{}) {
+		t.Fatal("rebuilt in full")
 	}
 }

@@ -42,6 +42,7 @@ type scanRetained struct {
 	queries []query
 	answers []answer
 	asked   map[string][]int32
+	global  []int32
 }
 
 // BuildRetainedScanSnapshot is BuildScanSnapshot keeping what Update reuses.
@@ -68,7 +69,6 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 	}
 	use := make([]*syntax.File, len(files))
 	changed := map[string]bool{}
-	quiet := true
 	// Files are matched by path: an editor lists open documents first, so
 	// opening one reorders them. No fact depends on their order.
 	seen := make(map[string]bool, len(files))
@@ -91,10 +91,6 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 			return buildScan(files, ix, php, nil, true, opt)
 		}
 		changed[f.Path] = true
-		// An edit keeping the file's declarations, whose names the index
-		// holds alone, changes no answer: the questions are not asked again.
-		// The files parsed with opt, so is the source the edit replaced.
-		quiet = quiet && ix != nil && ix.Holds(f.Path, index.Digest(f)) && index.SameDeclarations(index.Extract(syntax.ParseBest(f.Path, old, opt)), index.Extract(f))
 	}
 	if len(changed) == 0 {
 		if !prev.answersChanged(ix, php) {
@@ -103,9 +99,8 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 			same.incomplete = false
 			return &same
 		}
-		quiet = false
 	}
-	updated := buildScan(use, ix, php, &scanPlan{prev: prev, changed: changed, quiet: quiet}, true, opt)
+	updated := buildScan(use, ix, php, &scanPlan{prev: prev, changed: changed}, true, opt)
 	if !updated.retained.settled {
 		// The edit lengthened a chain past the passes: a full build is
 		// truncated where the update is not.
@@ -118,10 +113,8 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 // passes (the edited files' and, transitively, their callers), and the files
 // whose facts are published again. A nil plan builds in full.
 type scanPlan struct {
-	prev    *scanRetained
-	changed map[string]bool
-	// quiet records that the edits change no answer of the index.
-	quiet    bool
+	prev     *scanRetained
+	changed  map[string]bool
 	affected map[string]bool
 	files    map[string]bool
 	edges    map[string][]string
@@ -176,7 +169,7 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 	// The callables that asked a question the index now answers
 	// differently, or whose answer names a key that changed identity, are
 	// walked again.
-	changedAnswers := m.rec.reask(m, p.prev, moved, p.quiet)
+	changedAnswers := m.rec.reask(m, p.prev, moved)
 	for key, ids := range p.prev.asked {
 		for _, id := range ids {
 			if changedAnswers[id] {

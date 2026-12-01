@@ -24,6 +24,8 @@ const (
 	queryFunctionDecls
 	queryClass
 	queryConstant
+	querySubclasses
+	queryClassDecls
 )
 
 // query is a question to the index: a kind and its arguments.
@@ -53,10 +55,14 @@ type queryLog struct {
 	// last is the callable that last asked each question: one asking
 	// again in a row is not listed again.
 	last []*scanCallable
+	// global holds the questions of the passes run in full on every build
+	// (string splits, regular expressions): they decide no walk, but an
+	// update with no file changed asks them again too.
+	global map[int32]struct{}
 }
 
 func newQueryLog() *queryLog {
-	return &queryLog{ids: map[query]int32{}}
+	return &queryLog{ids: map[query]int32{}, global: map[int32]struct{}{}}
 }
 
 // ask answers q, recording that c asked it.
@@ -76,8 +82,13 @@ func (m *scanModel) ask(c *scanCallable, q query) answer {
 	return m.rec.answers[id]
 }
 
-// note records that c asked the question id.
+// note records that c asked the question id, or, in a pass run in full on
+// every build, that the pass did.
 func (m *scanModel) note(c *scanCallable, id int32) {
+	if m.global {
+		m.rec.global[id] = struct{}{}
+		return
+	}
 	if m.rec.last[id] != c {
 		m.rec.last[id] = c
 		c.asked = append(c.asked, id)
@@ -93,7 +104,7 @@ func (m *scanModel) answer(q query) answer {
 		}
 	case queryProperty:
 		if d := m.ix.FindProperty(q.a, q.b, m.php); d != nil {
-			return answer{ok: true, magic: d.Magic, hooked: d.Hooked, readsRunCode: d.ReadsRunCode, writesCode: d.WritesRunCode}
+			return answer{ok: true, class: d.Class, name: d.Name, magic: d.Magic, hooked: d.Hooked, readsRunCode: d.ReadsRunCode, writesCode: d.WritesRunCode}
 		}
 	case queryFunction:
 		if d := m.ix.ResolveFunction(q.a, q.b, m.php); d != nil {
@@ -105,6 +116,10 @@ func (m *scanModel) answer(q query) answer {
 		if d := m.ix.Class(q.a, m.php); d != nil {
 			return answer{ok: true, final: d.Final}
 		}
+	case querySubclasses:
+		return answer{name: strings.Join(m.ix.Subclasses(q.a), "\x00")}
+	case queryClassDecls:
+		return answer{count: len(m.ix.ClassDecls(q.a, m.php))}
 	case queryConstant:
 		if d := m.ix.Constant(q.a, m.php); d != nil {
 			return answer{ok: true, name: d.FQN, builtin: d.Builtin}
@@ -133,6 +148,18 @@ func (m *scanModel) class(c *scanCallable, fqn string) answer {
 	return m.ask(c, query{kind: queryClass, a: fqn})
 }
 
+// subclasses lists the classes extending fqn, directly or not.
+func (m *scanModel) subclasses(c *scanCallable, fqn string) []string {
+	if list := m.ask(c, query{kind: querySubclasses, a: fqn}).name; list != "" {
+		return strings.Split(list, "\x00")
+	}
+	return nil
+}
+
+func (m *scanModel) classDecls(c *scanCallable, fqn string) int {
+	return m.ask(c, query{kind: queryClassDecls, a: fqn}).count
+}
+
 func (m *scanModel) constant(c *scanCallable, fqn string) answer {
 	return m.ask(c, query{kind: queryConstant, a: fqn})
 }
@@ -151,19 +178,11 @@ func (m *scanModel) callable(key string) *scanCallable {
 // reask starts the log of an update from the questions prev asked, answered
 // by this build, and reports the ones answered differently, or naming a
 // callable key in moved, whose callable the asker looked up. Their ids stay.
-// With quiet, the answers are known not to have changed.
-func (l *queryLog) reask(m *scanModel, prev *scanRetained, moved map[string]bool, quiet bool) map[int32]bool {
+func (l *queryLog) reask(m *scanModel, prev *scanRetained, moved map[string]bool) map[int32]bool {
 	changed := map[int32]bool{}
 	l.queries = slices.Clone(prev.queries)
 	l.answers = make([]answer, len(prev.queries))
 	l.last = make([]*scanCallable, len(prev.queries))
-	if quiet {
-		copy(l.answers, prev.answers)
-		for i, q := range prev.queries {
-			l.ids[q] = int32(i)
-		}
-		return changed
-	}
 	for i, q := range prev.queries {
 		l.ids[q] = int32(i)
 		l.answers[i] = m.answer(q)
@@ -225,6 +244,14 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 			}
 		}
 	}
+	for id := range l.global {
+		r.global = append(r.global, id)
+		if !live[id] {
+			live[id] = true
+			unused--
+		}
+	}
+	slices.Sort(r.global)
 	r.queries, r.answers = l.queries, l.answers
 	if unused <= queryCompactSlack {
 		return
@@ -252,6 +279,15 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 		}
 		slices.Sort(ids)
 	}
+	for i, id := range r.global {
+		if remap[id] < 0 {
+			remap[id] = int32(len(r.queries))
+			r.queries = append(r.queries, l.queries[id])
+			r.answers = append(r.answers, l.answers[id])
+		}
+		r.global[i] = remap[id]
+	}
+	slices.Sort(r.global)
 }
 
 // answersChanged reports whether ix answers a question r recorded

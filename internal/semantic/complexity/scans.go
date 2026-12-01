@@ -151,6 +151,8 @@ type scanModel struct {
 	// rec records the questions callables ask the index (see queryLog); nil
 	// in a build that is not retained.
 	rec *queryLog
+	// global records the questions as asked by a pass run in full.
+	global bool
 	// grew records that the current pass added a helper summary.
 	grew bool
 	// settled records that a summary pass added nothing.
@@ -278,14 +280,13 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		}
 	}
 	plan.restoreScans(&m)
-	// The split pass runs in full on every build: its questions decide no
-	// walk.
-	rec := m.rec
-	m.rec = nil
+	// The split and regex passes run in full on every build: their
+	// questions decide no walk.
+	m.global = true
 	split := stringSplitFacts(&m, files)
-	m.rec = rec
+	m.global = false
 	growth := growthRun(&m, plan, keys)
-	regex, regexUnknown := regexFacts(files, ix, php)
+	regex, regexUnknown := regexFacts(files, ix, php, m.rec)
 	for path, reasons := range regexUnknown {
 		m.unknown[path] = append(m.unknown[path], reasons...)
 	}
@@ -313,9 +314,6 @@ func (m *scanModel) builtin(c *scanCallable, call *syntax.FuncCall, want string)
 	if !ok {
 		name.fqn, name.fallback = c.resolver.Function(n.Value, n.Span().Start)
 		name.resolved = m.resolveFunction(c, name.fqn, name.fallback)
-		// A question asked while nothing records is recorded when asked
-		// again.
-		name.id = -1
 		if m.rec != nil {
 			name.id = m.rec.ids[query{kind: queryFunction, a: name.fqn, b: name.fallback}]
 		}
@@ -324,11 +322,6 @@ func (m *scanModel) builtin(c *scanCallable, call *syntax.FuncCall, want string)
 		}
 		m.names[call] = name
 	} else if m.rec != nil {
-		if name.id < 0 {
-			m.resolveFunction(c, name.fqn, name.fallback)
-			name.id = m.rec.ids[query{kind: queryFunction, a: name.fqn, b: name.fallback}]
-			m.names[call] = name
-		}
 		m.note(c, name.id)
 	}
 	if name.resolved.ok && !name.resolved.builtin {

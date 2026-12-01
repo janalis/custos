@@ -14,7 +14,7 @@ func regexCheck(t *testing.T, src string, kind ScanKind, want int) {
 	if len(f.Errors) > 0 {
 		t.Fatal(src, f.Errors)
 	}
-	all, _ := regexFacts([]*syntax.File{f}, nil, phpversion.PHP84)
+	all, _ := regexFacts([]*syntax.File{f}, nil, phpversion.PHP84, nil)
 	facts := all[f.Path]
 	count := 0
 	for _, fact := range facts {
@@ -57,6 +57,6 @@ func BenchmarkRegexFacts(b *testing.B) {
 	f := syntax.ParseBest("b.php", []byte(generated), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {
-		regexFacts([]*syntax.File{f}, nil, phpversion.PHP84)
+		regexFacts([]*syntax.File{f}, nil, phpversion.PHP84, nil)
 	}
 }
