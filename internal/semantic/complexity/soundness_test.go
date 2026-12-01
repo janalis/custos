@@ -121,7 +121,7 @@ func TestRegexBudgetIsReported(t *testing.T) {
 	}
 	b.WriteString("]; return preg_match('/(a+)+$/', 'x'); }")
 	f := syntax.Parse("big.php", []byte(b.String()), syntax.Options{})
-	_, unknown := regexFacts([]*syntax.File{f}, nil, phpversion.PHP84)
+	_, unknown := regexFacts([]*syntax.File{f}, nil, phpversion.PHP84, nil)
 	if len(unknown[f.Path]) != 1 {
 		t.Fatal(unknown)
 	}

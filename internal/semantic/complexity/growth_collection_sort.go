@@ -145,7 +145,7 @@ func (g *growthModel) orderOnlyNative(c *scanCallable, e syntax.Expr) bool {
 	}
 	if constant, ok := syntax.UnwrapParens(args[1]).(*syntax.ConstFetch); ok && constant.Name != nil {
 		name, fallback := c.resolver.Const(constant.Name.Value, constant.Span().Start)
-		if g.scan.ix.Constant(name, g.scan.php) == nil && fallback != "" {
+		if !g.scan.constant(c, name).ok && fallback != "" {
 			name = fallback
 		}
 		name = strings.TrimPrefix(name, "\\")

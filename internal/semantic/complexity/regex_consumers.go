@@ -46,11 +46,11 @@ func regexProperty(m *scanModel, c *scanCallable, root string) string {
 	if c.class == "" || !strings.HasPrefix(root, "$this->") {
 		return ""
 	}
-	property := m.ix.FindProperty(c.class, strings.TrimPrefix(root, "$this->"), m.php)
-	if property == nil {
+	property := m.findProperty(c, c.class, strings.TrimPrefix(root, "$this->"))
+	if !property.ok {
 		return ""
 	}
-	return strings.ToLower(property.Class + "::$" + property.Name)
+	return strings.ToLower(property.class + "::$" + property.name)
 }
 
 func regexVirtualConsumed(m *scanModel, c *scanCallable, e syntax.Expr, consumed map[string]bool) {
@@ -62,21 +62,20 @@ func regexVirtualConsumed(m *scanModel, c *scanCallable, e syntax.Expr, consumed
 	if !ok {
 		return
 	}
-	decl := m.ix.FindMethod(c.class, name.Value, m.php)
-	if decl == nil {
+	if !m.findMethod(c, c.class, name.Value).ok {
 		return
 	}
-	owners := append([]string{c.class}, m.ix.Subclasses(c.class)...)
+	owners := append([]string{c.class}, m.subclasses(c, c.class)...)
 	if len(owners) > 128 {
 		return
 	}
 	for _, owner := range owners {
-		if len(m.ix.ClassDecls(owner, m.php)) != 1 {
+		if m.classDecls(c, owner) != 1 {
 			continue
 		}
-		method := m.ix.FindMethod(owner, name.Value, m.php)
-		if method != nil {
-			key := strings.ToLower(method.Class + "::" + method.Name)
+		method := m.findMethod(c, owner, name.Value)
+		if method.ok {
+			key := strings.ToLower(method.class + "::" + method.name)
 			if len(m.calls[key]) == 1 {
 				consumed[key] = true
 			}

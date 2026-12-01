@@ -166,16 +166,16 @@ func (g *growthModel) collectionStringFlag(c *scanCallable, e syntax.Expr) bool 
 	}
 	name := constant.Name.Value
 	f, b := c.resolver.Const(name, constant.Span().Start)
-	decl := g.scan.ix.Constant(f, g.scan.php)
-	if decl == nil && b != "" {
-		decl = g.scan.ix.Constant(b, g.scan.php)
+	decl := g.scan.constant(c, f)
+	if !decl.ok && b != "" {
+		decl = g.scan.constant(c, b)
 	}
-	if decl == nil {
-		if f == "SORT_STRING" || b == "SORT_STRING" {
-			decl = stubs.Index().Constant("SORT_STRING", g.scan.php)
+	if !decl.ok && (f == "SORT_STRING" || b == "SORT_STRING") {
+		if stub := stubs.Index().Constant("SORT_STRING", g.scan.php); stub != nil {
+			decl = answer{ok: true, name: stub.FQN, builtin: stub.Builtin}
 		}
 	}
-	return decl != nil && decl.Builtin && decl.FQN == "SORT_STRING"
+	return decl.ok && decl.builtin && decl.name == "SORT_STRING"
 }
 
 func (g *growthModel) collectionWriteback(n syntax.Node, source syntax.Expr) bool {

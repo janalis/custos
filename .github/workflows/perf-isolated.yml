@@ -11,7 +11,9 @@ name: perf-isolated
 # To time a command-line mode, pass -f flags=<flags> (for example
 # -complexity): both binaries then run every command with them.
 # With -f editor=true, the editor's edit latency (TestWorkspaceEditLatency)
-# is also timed on a copy of laravel with every Complexity rule enabled.
+# is also timed on a copy of laravel with every Complexity rule enabled;
+# -f editor_edit=declaration makes each edit declare a function (both
+# binaries then run the candidate's benchmark).
 on:
   workflow_dispatch:
     inputs:
@@ -34,6 +36,11 @@ on:
         description: Also time the editor's edit latency with every Complexity rule enabled
         type: boolean
         default: false
+      editor_edit:
+        description: What each timed editor edit changes (comment, declaration)
+        type: choice
+        options: [comment, declaration]
+        default: comment
 permissions:
   contents: read
 jobs:
@@ -146,8 +153,14 @@ jobs:
         if: inputs.editor
         env:
           GOMAXPROCS: "4"
+          EDIT: ${{ inputs.editor_edit }}
         run: |
           out="$PWD/.cache/perf-isolated"
+          decl=""
+          if [ "$EDIT" = declaration ]; then
+            decl=1
+            cp internal/editor/lsp/bench_test.go "$RUNNER_TEMP/custos-base/internal/editor/lsp/bench_test.go"
+          fi
           go test -c -o "$RUNNER_TEMP/lsp-head.test" ./internal/editor/lsp
           (cd "$RUNNER_TEMP/custos-base" && go test -c -o "$RUNNER_TEMP/lsp-base.test" ./internal/editor/lsp)
           copy="$RUNNER_TEMP/editor-laravel"
@@ -163,7 +176,7 @@ jobs:
             for name in base head; do
               dir="$PWD/internal/editor/lsp"
               if [ "$name" = base ]; then dir="$RUNNER_TEMP/custos-base/internal/editor/lsp"; fi
-              (cd "$dir" && CUSTOS_BENCH_ROOT="$copy" CUSTOS_BENCH_FILE="$copy/src/Illuminate/Database/Eloquent/Builder.php" \
+              (cd "$dir" && CUSTOS_BENCH_DECL="$decl" CUSTOS_BENCH_ROOT="$copy" CUSTOS_BENCH_FILE="$copy/src/Illuminate/Database/Eloquent/Builder.php" \
                 taskset -c 0-3 "$RUNNER_TEMP/lsp-$name.test" -test.run TestWorkspaceEditLatency -test.v -test.count=1) \
                 | grep 'edit in' | tee "$out/editor-$name-$round.txt" | sed "s/^/$name round $round: /"
             done

@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"bytes"
 	"fmt"
 	"math/rand"
 	"os"
@@ -47,14 +48,15 @@ func complexityFixtures(t *testing.T) []*syntax.File {
 	return files
 }
 
-// An incremental update after random body edits ends exactly where a full
-// build does: published facts, unknown reasons, digests and retained state.
+// An incremental update after random edits, to bodies and to declarations,
+// ends exactly where a full build does: published facts, unknown reasons,
+// digests and retained state.
 func TestIncrementalMatchesFullBuild(t *testing.T) {
 	edits := 150
 	if testing.Short() {
 		edits = 30
 	}
-	runEquivalence(t, complexityFixtures(t), edits, 1)
+	runEquivalence(t, complexityFixtures(t), edits, 1, true)
 }
 
 func TestUpdateFallsBackToFullBuild(t *testing.T) {
@@ -90,19 +92,23 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 		"other file count":  retained.Update(fresh()[:1], nil, php, syntax.Options{}),
 		"duplicate path":    retained.Update([]*syntax.File{fresh()[0], fresh()[0]}, nil, php, syntax.Options{}),
 		"unknown file":      retained.Update([]*syntax.File{fresh()[0], parse("c.php", helperSrc)}, nil, php, syntax.Options{}),
-		"new declaration":   retained.Update([]*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}, nil, php, syntax.Options{}),
 	} {
 		if got.retained == nil || incremental(got) {
 			t.Fatal(name, "was not rebuilt in full")
 		}
 	}
-	// A body past the declaration budget hides the declarations after it:
-	// the update matches a full build of the files.
+	// A new declaration updates incrementally, as does a body past the
+	// declaration budget hiding the declarations after it: the update matches
+	// a full build of the files.
+	declaring := []*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}
+	if !matchesFull(t, retained, declaring, syntax.Options{}) {
+		t.Fatal("a new declaration rebuilt in full")
+	}
 	small := parse("a.php", `<?php function a($s){} function late(){}`)
 	base := BuildRetainedScanSnapshot([]*syntax.File{small, b}, nil, php, syntax.Options{})
 	large := []*syntax.File{parse("a.php", `<?php function a($s){`+strings.Repeat("echo 1;", 9000)+`} function late(){}`), parse("b.php", helperSrc)}
-	if got, full := base.Update(large, nil, php, syntax.Options{}), BuildRetainedScanSnapshot(large, nil, php, syntax.Options{}); incremental(got) || retainedDump(got.retained) != retainedDump(full.retained) || slices.Contains(got.retained.declared["a.php"], "late") {
-		t.Fatal("hidden declarations updated incrementally")
+	if got := base.Update(large, nil, php, syntax.Options{}); !matchesFull(t, base, large, syntax.Options{}) || slices.Contains(got.retained.declared["a.php"], "late") {
+		t.Fatal("hidden declarations did not update incrementally to a full build's state")
 	}
 }
 
@@ -277,20 +283,20 @@ func TestIncrementalReviewCases(t *testing.T) {
 	}
 
 	// A file that starts declaring a callable, the code before it no longer
-	// exceeding the declaration budget, builds in full.
+	// exceeding the declaration budget, updates its callers.
 	padded := `<?php ` + strings.Repeat("$x = 1;", 6000) + ` function helper($s){ return grapheme_strlen($s); }`
 	user := parse("user.php", `<?php function run($text){ for($i=0;$i<10;$i++){ helper(substr($text,0,$i)); } }`, plain)
 	hidden := BuildRetainedScanSnapshot([]*syntax.File{parse("helper.php", padded, plain), user}, nil, php, plain)
-	if matchesFull(t, hidden, []*syntax.File{parse("helper.php", strings.Replace(padded, strings.Repeat("$x = 1;", 6000), "", 1), plain), user}, plain) {
-		t.Fatal("a file that started declaring updated incrementally")
+	if !matchesFull(t, hidden, []*syntax.File{parse("helper.php", strings.Replace(padded, strings.Repeat("$x = 1;", 6000), "", 1), plain), user}, plain) {
+		t.Fatal("a file that started declaring rebuilt in full")
 	}
 
-	// Declarations are compared under the options the files were parsed with.
+	// Files parsed with other options update alike.
 	shortTags := syntax.Options{ShortOpenTag: true}
 	tagged := []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } }`, shortTags)}
 	opened := BuildRetainedScanSnapshot(tagged, nil, php, shortTags)
-	if matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, shortTags)}, shortTags) {
-		t.Fatal("a declaration change behind a short open tag updated incrementally")
+	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, shortTags)}, shortTags) {
+		t.Fatal("a declaration change behind a short open tag rebuilt in full")
 	}
 	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 2; } }`, shortTags)}, shortTags) {
 		t.Fatal("a body edit behind a short open tag rebuilt in full")
@@ -342,31 +348,232 @@ func TestBodyFactEditUpdatesIncrementally(t *testing.T) {
 	}
 }
 
-// The comparison leaves out exactly the body facts, without changing the
-// symbols it reads.
-func TestScanDeclarationsIgnoreBodyFacts(t *testing.T) {
-	symbols := func(m index.Method, f index.Function) *index.FileSymbols {
-		return &index.FileSymbols{Classes: []*index.Class{{FQN: "A", Methods: map[string]*index.Method{"m": &m}}}, Functions: []*index.Function{&f}}
-	}
-	plain := symbols(index.Method{Name: "m"}, index.Function{FQN: "f"})
-	body := symbols(index.Method{Name: "m", ReturnsValue: true, EmptyBody: true, StoresParams: true, ForwardsMessage: true, ReadsArgs: true, CSPRNG: true, Inits: []string{"p"}, Stores: []string{"q"}, ParentCalls: []string{"r"}}, index.Function{FQN: "f", ReadsArgs: true, CSPRNG: true})
-	if scanDeclarations(plain) != scanDeclarations(body) || !body.Classes[0].Methods["m"].EmptyBody || !body.Functions[0].CSPRNG {
-		t.Fatal("body facts compared, or cleared in the symbols")
-	}
-	if scanDeclarations(plain) == scanDeclarations(symbols(index.Method{Name: "m", Static: true}, index.Function{FQN: "f"})) {
-		t.Fatal("a declaration change ignored")
-	}
-}
-
-func TestSnapshotHasAndSame(t *testing.T) {
+func TestSnapshotHas(t *testing.T) {
 	f := syntax.ParseBest("a.php", []byte(`<?php echo 1;`), syntax.Options{})
 	s := BuildScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84)
-	other := syntax.ParseBest("a.php", []byte(`<?php echo 2;`), syntax.Options{})
 	var none *ScanSnapshot
 	if !s.Has("a.php") || s.Has("b.php") || none.Has("a.php") {
 		t.Fatal("Has")
 	}
-	if !s.Same(f) || s.Same(other) || s.Same(syntax.ParseBest("b.php", f.Src, syntax.Options{})) || none.Same(f) {
-		t.Fatal("Same")
+}
+
+// Declaration edits update incrementally to a full build's state: a key
+// declared a second time and once again, an override added to and removed
+// from a subclass, a parent class changed, a method made static.
+func TestDeclarationEditsUpdateIncrementally(t *testing.T) {
+	defer func(slack int) { queryCompactSlack = slack }(queryCompactSlack)
+	queryCompactSlack = 0
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	const (
+		helper = `<?php function decode($s){ return grapheme_strlen($s); }`
+		base   = `<?php class Base { function m($s){ return grapheme_strlen($s); } static function s($s){ return grapheme_strlen($s); } } class Other { function m($s){ return 1; } }`
+		child  = `<?php class Child extends Base { }`
+		caller = `<?php function run($text){ for($i=0;$i<10;$i++){ decode(substr($text,0,$i)); (new Child())->m(substr($text,0,$i)); Child::s(substr($text,0,$i)); } }`
+	)
+	steps := []struct {
+		name, path, src string
+	}{
+		{"a key declared twice", "other.php", `<?php function decode($s){ return 1; }`},
+		{"a key declared once again", "other.php", `<?php `},
+		{"an override added", "child.php", `<?php class Child extends Base { function m($s){ return 1; } }`},
+		{"an override removed", "child.php", child},
+		{"a parent changed", "child.php", `<?php class Child extends Other { }`},
+		{"a parent restored", "child.php", child},
+		{"a method no longer static", "base.php", strings.Replace(base, "static function s", "function s", 1)},
+		{"a function removed", "helper.php", `<?php `},
+	}
+	sources := map[string]string{"helper.php": helper, "base.php": base, "child.php": child, "caller.php": caller, "other.php": `<?php `}
+	paths := []string{"base.php", "caller.php", "child.php", "helper.php", "other.php"}
+	files := func() []*syntax.File {
+		var out []*syntax.File
+		for _, path := range paths {
+			out = append(out, parse(path, sources[path]))
+		}
+		return out
+	}
+	snapshot := BuildRetainedScanSnapshot(files(), nil, phpversion.PHP84, syntax.Options{})
+	for _, step := range steps {
+		before := fmt.Sprint(snapshot.retained.summaries["run"], snapshot.retained.edges["run"])
+		sources[step.path] = step.src
+		next := files()
+		if !matchesFull(t, snapshot, next, syntax.Options{}) {
+			t.Fatal(step.name, "rebuilt in full")
+		}
+		snapshot = snapshot.Update(next, nil, phpversion.PHP84, syntax.Options{})
+		if after := fmt.Sprint(snapshot.retained.summaries["run"], snapshot.retained.edges["run"]); after == before {
+			t.Fatal(step.name, "changed nothing the caller reads:", after)
+		}
+		live := map[int32]bool{}
+		for _, ids := range snapshot.retained.asked {
+			for _, id := range ids {
+				live[id] = true
+			}
+		}
+		if len(live) != len(snapshot.retained.queries) {
+			t.Fatal(step.name, "kept questions no callable asks")
+		}
+	}
+}
+
+// The analysis reads the index only through the recorded questions of
+// queries.go.
+func TestIndexReadThroughQueries(t *testing.T) {
+	paths, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") || path == "queries.go" {
+			continue
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(src, []byte(".ix.")) {
+			t.Errorf("%s reads the index without recording the question", path)
+		}
+	}
+}
+
+// A callable walked again after one edit keeps the questions its edges
+// asked: a constructor declared by a later edit reaches its edges.
+func TestAffectedCallableKeepsEdgeQuestions(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	caller := parse("a.php", `<?php function k($text){ new Foo(); for($i=0;$i<10;$i++){ h(substr($text,0,$i)); } }`)
+	files := func(helper, foo string) []*syntax.File {
+		return []*syntax.File{caller, parse("h.php", helper), parse("foo.php", foo)}
+	}
+	const helper = `<?php function h($s){ return grapheme_strlen($s); }`
+	snapshot := BuildRetainedScanSnapshot(files(helper, `<?php class Foo {}`), nil, phpversion.PHP84, syntax.Options{})
+	for _, next := range [][]*syntax.File{
+		files(`<?php function h($s){ /* edited */ return grapheme_strlen($s); }`, `<?php class Foo {}`),
+		files(`<?php function h($s){ /* edited */ return grapheme_strlen($s); }`, `<?php class Foo { function __construct(){} }`),
+	} {
+		if !matchesFull(t, snapshot, next, syntax.Options{}) {
+			t.Fatal("rebuilt in full")
+		}
+		snapshot = snapshot.Update(next, nil, phpversion.PHP84, syntax.Options{})
+	}
+	if !slices.Contains(snapshot.retained.edges["k"], "foo::__construct") {
+		t.Fatal("the constructor declared later is not an edge", snapshot.retained.edges["k"])
+	}
+}
+
+// The same files against an index answering otherwise, as after a file
+// outside them declared a name, update the callables reading the answer.
+func TestIndexChangeWithoutFileChangeUpdates(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	files := []*syntax.File{parse("a.php", `<?php function run($text){ for($i=0;$i<10;$i++){ echo grapheme_strlen(substr($text,0,$i)); } }`)}
+	ix := index.New(nil)
+	ix.Add(index.Extract(files[0]))
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if same := base.Update(files, ix, php, syntax.Options{}); same.retained != base.retained {
+		t.Fatal("an unchanged index updated the view")
+	}
+	ix.Add(index.Extract(parse("outside.php", `<?php function grapheme_strlen($s){ return 1; }`)))
+	got, full := base.Update(files, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if !got.retained.incremental || retainedDump(got.retained) != retainedDump(full.retained) {
+		t.Fatal("an index answering otherwise did not update the view to a full build's state")
+	}
+	if fmt.Sprint(full.Facts(files[0])) == fmt.Sprint(base.Facts(files[0])) {
+		t.Fatal("the declaration outside changed no fact")
+	}
+}
+
+// An update asks every question again: answers recorded against an index
+// that did not hold the files' sources, as when a view is built before a
+// buffer is indexed, are not carried over.
+func TestUpdateAfterIndexCaughtUp(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	const declaring = `<?php class A { function m1($s){ return 1; } function m2($s){ return grapheme_strlen($s); } }`
+	caller := parse("caller.php", `<?php function caller($text){ for($i=0;$i<10;$i++){ (new A())->m2(substr($text,0,$i)); } }`)
+	ix := index.New(nil)
+	addDigested(ix, parse("a.php", `<?php class A { function m1($s){ return 1; } }`))
+	addDigested(ix, caller)
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot([]*syntax.File{parse("a.php", declaring), caller}, ix, php, syntax.Options{})
+	edited := parse("a.php", strings.Replace(declaring, "return 1;", "return 2;", 1))
+	addDigested(ix, edited)
+	next := []*syntax.File{edited, caller}
+	got, full := base.Update(next, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(next, ix, php, syntax.Options{})
+	if a, b := retainedDump(got.retained), retainedDump(full.retained); a != b || !slices.Contains(full.retained.edges["caller"], "a::m2") {
+		t.Fatalf("an update kept answers of an index behind its files:\n%s\n---\n%s", a, b)
+	}
+}
+
+// A body edit bringing a declaration back under the declaration budget
+// updates the callers of the callable it reveals.
+func TestUpdateRevealingDeclaration(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	caller := parse("b.php", `<?php function caller($text){ for($i=0;$i<10;$i++){ helper(substr($text,0,$i)); } }`)
+	hidden := `<?php function big(){ ` + strings.Repeat("$x = 1;", 4500) + ` } function helper($s){ return grapheme_strlen($s); }`
+	files := func(src string) []*syntax.File { return []*syntax.File{parse("a.php", src), caller} }
+	ix := index.New(nil)
+	for _, f := range files(hidden) {
+		addDigested(ix, f)
+	}
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files(hidden), ix, php, syntax.Options{})
+	if slices.Contains(base.retained.declared["a.php"], "helper") {
+		t.Fatal("helper is under the budget")
+	}
+	next := files(strings.Replace(hidden, strings.Repeat("$x = 1;", 4500), "$x = 1;", 1))
+	addDigested(ix, next[0])
+	got, full := base.Update(next, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(next, ix, php, syntax.Options{})
+	if a, b := retainedDump(got.retained), retainedDump(full.retained); a != b || !got.retained.incremental {
+		t.Fatalf("a revealed declaration did not update incrementally to a full build's state:\n%s\n---\n%s", a, b)
+	}
+}
+
+// addDigested indexes f with its digest, as an editor does.
+func addDigested(ix *index.Index, f *syntax.File) {
+	fs := index.Extract(f)
+	fs.Digest = index.Digest(f)
+	ix.Add(fs)
+}
+
+// With no file changed, an index answering a question of the passes run in
+// full otherwise updates the view: here the split pass's, a namespaced
+// function now shadowing the builtin.
+func TestIndexChangeReachesFullPasses(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	files := []*syntax.File{parse("a.php", `<?php namespace App; function f(string $text,array $items){foreach($items as$item){$parts=explode(',',$text);echo count($parts);}}`)}
+	ix := index.New(nil)
+	ix.Add(index.Extract(files[0]))
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if len(base.retained.global) == 0 {
+		t.Fatal("the split pass recorded no question")
+	}
+	ix.Add(index.Extract(parse("outside.php", `<?php namespace App; function explode($d, $s){ return []; }`)))
+	got, full := base.Update(files, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if fmt.Sprint(got.Facts(files[0])) != fmt.Sprint(full.Facts(files[0])) || fmt.Sprint(full.Facts(files[0])) == fmt.Sprint(base.Facts(files[0])) {
+		t.Fatal("the view did not follow an index answering the split pass otherwise", got.Facts(files[0]), full.Facts(files[0]))
+	}
+}
+
+// The regex pass records its questions, subclasses included, and an edit
+// changing their answers updates to a full build's state.
+func TestRegexQuestionsRecorded(t *testing.T) {
+	defer func(slack int) { queryCompactSlack = slack }(queryCompactSlack)
+	queryCompactSlack = 0
+	const source = `<?php class B{static function make($parts){$p='/';foreach($parts as$x){$p.='.*';}return $p.'/';}}abstract class ParentFilter{protected $patterns=[];function __construct($parts){$this->patterns[]=$this->toRegex($parts);}function accept($s){foreach($this->patterns as$p){preg_match($p,$s);}}abstract protected function toRegex($parts);}class ChildFilter extends ParentFilter{protected function toRegex($parts){return $parts?'/x/':B::make($parts);}}`
+	parse := func(src string) []*syntax.File {
+		return []*syntax.File{syntax.ParseBest("r.php", []byte(src), syntax.Options{})}
+	}
+	base := BuildRetainedScanSnapshot(parse(source), nil, phpversion.PHP84, syntax.Options{})
+	subclasses := false
+	for _, id := range base.retained.global {
+		if q := base.retained.queries[id]; q.kind == querySubclasses && base.retained.answers[id].name != "" {
+			subclasses = true
+		}
+	}
+	if !subclasses {
+		t.Fatal("the regex pass recorded no subclasses")
+	}
+	if !matchesFull(t, base, parse(strings.Replace(source, " extends ParentFilter", "", 1)), syntax.Options{}) {
+		t.Fatal("rebuilt in full")
 	}
 }

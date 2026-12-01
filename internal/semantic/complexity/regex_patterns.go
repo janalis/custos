@@ -25,7 +25,7 @@ type regexScope struct {
 
 // regexFacts returns restart-backtracking facts and, per file, the reasons an
 // exhausted inspection budget left facts unproven.
-func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) (map[string][]ScanFact, map[string][]string) {
+func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version, rec *queryLog) (map[string][]ScanFact, map[string][]string) {
 	unknown := map[string][]string{}
 	exhausted := func(path string) {
 		if len(unknown[path]) == 0 {
@@ -38,7 +38,7 @@ func regexFacts(files []*syntax.File, ix *index.Index, php phpversion.Version) (
 			ix.Add(index.Extract(f))
 		}
 	}
-	model := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}}
+	model := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}, rec: rec, global: true}
 	var scopes []*regexScope
 	for _, f := range files {
 		resolver := names.New(f)

@@ -25,8 +25,9 @@ Diagnostics follow your typing with a short delay (150 ms). Once you pause
 for a second, the server updates the cross-file flow summaries of the edited
 files in the background and, when they changed, re-checks the other open
 files. With complexity rules enabled, it updates the project view they read
-at that pause too, analyzing again only the edited functions and their
-callers: until then, an edited file's complexity findings come from its own
+at that pause too, analyzing again only the edited functions, the functions
+whose calls the edit resolves differently (a method added, renamed or
+overridden, a parent class changed), and their callers: until then, an edited file's complexity findings come from its own
 text, and a finding that depends on a helper in another file may appear or
 go away once the view is updated. Saving a file updates the project index and re-checks the other open
 files. When the client supports dynamic file watchers, the server also

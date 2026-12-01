@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"math/rand"
@@ -76,15 +77,25 @@ func TestIncrementalScanEquivalence(t *testing.T) {
 		}
 		return nil
 	})
-	runEquivalence(t, files, edits, seed)
+	runEquivalence(t, files, edits, seed, os.Getenv("CUSTOS_INCREMENTAL_DECLS") != "")
 }
 
-func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
+// runEquivalence applies edits to files, half of them changing declarations
+// with decls.
+func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64, decls bool) {
 	t.Helper()
 	rng := rand.New(rand.NewSource(seed))
+	// Files are indexed with their digests, as an editor does: an edit
+	// keeping the declarations of names the index holds alone asks nothing
+	// again.
 	ix := index.New(nil)
+	add := func(f *syntax.File) {
+		fs := index.Extract(f)
+		fs.Digest = index.Digest(f)
+		ix.Add(fs)
+	}
 	for _, f := range files {
-		ix.Add(index.Extract(f))
+		add(f)
 	}
 	php := phpversion.PHP84
 	snapshot := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
@@ -92,7 +103,11 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 	applied, skipped := 0, 0
 	for applied < edits && skipped < 100*edits {
 		i := rng.Intn(len(files))
-		next, ok := mutateBody(rng, files[i], files[rng.Intn(len(files))])
+		mutate := mutateBody
+		if decls && rng.Intn(2) == 0 {
+			mutate = mutateDecl
+		}
+		next, ok := mutate(rng, files[i], files[rng.Intn(len(files))])
 		if !ok {
 			skipped++
 			continue
@@ -100,7 +115,7 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 		applied++
 		// The index follows the edit, as an editor's does: a summary kept from
 		// an answer the edit changed would differ from a full build's.
-		ix.Add(index.Extract(next))
+		add(next)
 		current := append([]*syntax.File(nil), files...)
 		current[i] = next
 		// An editor reorders files as documents open: half the edits also
@@ -147,8 +162,8 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64) {
 	}
 }
 
-// mutateBody edits one statement of a random function or method body of f,
-// keeping its declarations; false when f has none or the edit changes them.
+// mutateBody edits one statement of a random function or method body of f;
+// false when f has none or the result does not parse.
 func mutateBody(rng *rand.Rand, f, donor *syntax.File) (*syntax.File, bool) {
 	bodiesOf := func(f *syntax.File) []*syntax.Block {
 		var bodies []*syntax.Block
@@ -191,7 +206,194 @@ func mutateBody(rng *rand.Rand, f, donor *syntax.File) (*syntax.File, bool) {
 		out = append(out, src[sp.End:]...)
 	}
 	next := syntax.ParseBest(f.Path, out, syntax.Options{})
-	if len(next.Errors) > 0 || scanDeclarations(index.Extract(f)) != scanDeclarations(index.Extract(next)) {
+	if len(next.Errors) > 0 {
+		return nil, false
+	}
+	return next, true
+}
+
+// mutateDecl edits the declarations of f: a function or method renamed,
+// deleted, duplicated or given other modifiers or parameters, a class member
+// deleted or added, a parent class changed, a constant, function or class
+// (copied from donor) added. False when the result does not parse.
+func mutateDecl(rng *rand.Rand, f, donor *syntax.File) (*syntax.File, bool) {
+	var funcs, methods []syntax.Node
+	var classes []*syntax.ClassLike
+	collect := func(file *syntax.File, funcs, methods *[]syntax.Node, classes *[]*syntax.ClassLike) {
+		syntax.Inspect(file, func(n syntax.Node) bool {
+			switch x := n.(type) {
+			case *syntax.Function:
+				*funcs = append(*funcs, x)
+			case *syntax.Method:
+				*methods = append(*methods, x)
+			case *syntax.ClassLike:
+				if x.Name != nil {
+					*classes = append(*classes, x)
+				}
+			}
+			return true
+		})
+	}
+	collect(f, &funcs, &methods, &classes)
+	var donorFuncs, donorMethods []syntax.Node
+	var donorClasses []*syntax.ClassLike
+	collect(donor, &donorFuncs, &donorMethods, &donorClasses)
+	src := f.Src
+	splice := func(start, end uint32, insert string) []byte {
+		return append(append(append([]byte(nil), src[:start]...), insert...), src[end:]...)
+	}
+	pick := func(nodes []syntax.Node) syntax.Node {
+		if len(nodes) == 0 {
+			return nil
+		}
+		return nodes[rng.Intn(len(nodes))]
+	}
+	nameOf := func(n syntax.Node) *syntax.Identifier {
+		if m, ok := n.(*syntax.Method); ok {
+			return m.Name
+		}
+		return n.(*syntax.Function).Name
+	}
+	// header is the span from a callable's start to its parameters.
+	header := func(n syntax.Node) (uint32, uint32) {
+		return n.Span().Start, nameOf(n).Span().Start
+	}
+	var out []byte
+	switch rng.Intn(13) {
+	case 0: // rename a function or method
+		n := pick(append(append([]syntax.Node(nil), funcs...), methods...))
+		if n == nil {
+			return nil, false
+		}
+		name := nameOf(n)
+		out = splice(name.Span().Start, name.Span().End, name.Value+"Mut")
+	case 1: // delete a class member
+		if len(classes) == 0 {
+			return nil, false
+		}
+		c := classes[rng.Intn(len(classes))]
+		if len(c.Members) == 0 {
+			return nil, false
+		}
+		sp := c.Members[rng.Intn(len(c.Members))].Span()
+		out = splice(sp.Start, sp.End, "")
+	case 2: // duplicate a method under another name
+		n := pick(methods)
+		if n == nil {
+			return nil, false
+		}
+		sp, name := n.Span(), nameOf(n).Span()
+		text := string(src[sp.Start:name.Start]) + nameOf(n).Value + "Copy" + string(src[name.End:sp.End])
+		out = splice(sp.End, sp.End, "\n"+text)
+	case 3: // duplicate a function, here or from donor
+		if n := pick(funcs); n != nil && rng.Intn(2) == 0 {
+			sp := n.Span()
+			out = splice(sp.End, sp.End, "\n"+string(src[sp.Start:sp.End]))
+		} else if n := pick(donorFuncs); n != nil {
+			sp := n.Span()
+			out = splice(uint32(len(src)), uint32(len(src)), "\n"+string(donor.Src[sp.Start:sp.End]))
+		} else {
+			return nil, false
+		}
+	case 4, 5: // toggle static or final
+		n := pick(methods)
+		if n == nil {
+			return nil, false
+		}
+		modifier := "static "
+		if rng.Intn(2) == 0 {
+			modifier = "final "
+		}
+		start, end := header(n)
+		head := string(src[start:end])
+		if i := strings.Index(head, modifier); i >= 0 {
+			out = splice(start+uint32(i), start+uint32(i+len(modifier)), "")
+		} else if i := strings.LastIndex(head, "function"); i >= 0 {
+			out = splice(start+uint32(i), start+uint32(i), modifier)
+		} else {
+			return nil, false
+		}
+	case 6: // change a method's visibility
+		n := pick(methods)
+		if n == nil {
+			return nil, false
+		}
+		start, end := header(n)
+		head := string(src[start:end])
+		for _, swap := range [][2]string{{"private ", "public "}, {"public ", "private "}, {"protected ", "private "}} {
+			if i := strings.Index(head, swap[0]); i >= 0 {
+				out = splice(start+uint32(i), start+uint32(i+len(swap[0])), swap[1])
+				break
+			}
+		}
+		if out == nil {
+			out = splice(start, start, "private ")
+		}
+	case 7: // add a parameter
+		n := pick(append(append([]syntax.Node(nil), funcs...), methods...))
+		if n == nil {
+			return nil, false
+		}
+		name := nameOf(n).Span()
+		i := bytes.IndexByte(src[name.End:], '(')
+		if i < 0 {
+			return nil, false
+		}
+		at := name.End + uint32(i) + 1
+		param := "$mutArg = null"
+		if !bytes.HasPrefix(bytes.TrimLeft(src[at:], " \t\r\n"), []byte(")")) {
+			param += ", "
+		}
+		out = splice(at, at, param)
+	case 8: // remove or set a parent class
+		if len(classes) == 0 {
+			return nil, false
+		}
+		c := classes[rng.Intn(len(classes))]
+		if c.ClassKind != syntax.KindClass {
+			return nil, false
+		}
+		if len(c.Extends) > 0 {
+			head := string(src[c.Name.Span().End:c.Extends[0].Span().Start])
+			i := strings.LastIndex(head, "extends")
+			if i < 0 {
+				return nil, false
+			}
+			out = splice(c.Name.Span().End+uint32(i), c.Extends[0].Span().End, "")
+		} else {
+			parents := index.Extract(donor).Classes
+			if len(parents) == 0 {
+				return nil, false
+			}
+			out = splice(c.Name.Span().End, c.Name.Span().End, " extends \\"+parents[rng.Intn(len(parents))].FQN)
+		}
+	case 9, 10: // add a magic getter or a property
+		if len(classes) == 0 {
+			return nil, false
+		}
+		c := classes[rng.Intn(len(classes))]
+		member := "public $mutP;"
+		if rng.Intn(2) == 0 {
+			member = "public function __get($n) { return null; }"
+		}
+		out = splice(c.LBrace.End, c.LBrace.End, member)
+	case 11: // add a constant or a function
+		tail := "\nconst SORT_STRING = 1;\n"
+		if rng.Intn(2) == 0 {
+			tail = "\nfunction mutF($s) { return strlen($s); }\n"
+		}
+		out = splice(uint32(len(src)), uint32(len(src)), tail)
+	default: // copy a class of donor under another name
+		if len(donorClasses) == 0 {
+			return nil, false
+		}
+		c := donorClasses[rng.Intn(len(donorClasses))]
+		sp, name := c.Span(), c.Name.Span()
+		text := string(donor.Src[sp.Start:name.Start]) + c.Name.Value + "Mut" + string(donor.Src[name.End:sp.End])
+		out = splice(uint32(len(src)), uint32(len(src)), "\n"+text)
+	}
+	next := syntax.ParseBest(f.Path, out, syntax.Options{})
+	if len(next.Errors) > 0 {
 		return nil, false
 	}
 	return next, true

@@ -103,10 +103,9 @@ func BuildScanCosts(scope, exclude []string, sources map[string][]byte, opt synt
 
 // UpdateScanCosts is BuildScanCosts for an editor, which builds again after
 // each edit: the snapshot keeps what a later update reuses, and reuses what
-// prev, an earlier result, holds for the files whose function bodies alone
-// changed. An open buffer declaring a name another file declares too gets
-// index answers that depend on the order buffers were indexed in: the
-// snapshot is then built in full.
+// prev, an earlier result, holds for the callables no edit reaches (see
+// complexity.ScanSnapshot.Update), including the edits that change
+// declarations or the order the index answers duplicate names in.
 func UpdateScanCosts(prev *complexity.ScanSnapshot, scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
 	requested := make(map[string]bool, len(sources))
 	for path := range sources {
@@ -114,13 +113,6 @@ func UpdateScanCosts(prev *complexity.ScanSnapshot, scope, exclude []string, sou
 	}
 	dependencies, incomplete := complexityScope(scope, exclude, requested, opt, complexityMaxFiles, complexityMaxBytes)
 	return newComplexityScope(sources, dependencies, incomplete, opt, func(files []*syntax.File) *complexity.ScanSnapshot {
-		// An open buffer, or a file changed on disk since prev, was indexed
-		// again: its names must have no other declaration.
-		for _, f := range files {
-			if prev != nil && (requested[f.Path] || !prev.Same(f)) && (ix == nil || !ix.Holds(f.Path, index.Digest(f))) {
-				prev = nil
-			}
-		}
 		return prev.Update(files, ix, php, opt)
 	}).Snapshot()
 }

@@ -66,15 +66,6 @@ func (s *ScanSnapshot) Has(path string) bool {
 	return ok
 }
 
-// Same reports whether the snapshot holds f's exact bytes.
-func (s *ScanSnapshot) Same(f *syntax.File) bool {
-	if s == nil {
-		return false
-	}
-	held, ok := s.files[f.Path]
-	return ok && held.digest == sha256.Sum256(f.Src)
-}
-
 // IncompleteScope reports whether facts may be missing from a truncated scope.
 func (s *ScanSnapshot) IncompleteScope() bool { return s != nil && s.incomplete }
 
@@ -140,6 +131,8 @@ type scanCallable struct {
 	key, class string
 	params     []*syntax.Param
 	body       *syntax.Block
+	// asked lists the questions the callable asked (see queryLog).
+	asked []int32
 }
 type scanModel struct {
 	arrayProofs  map[*stringLoopSummary]*arrayInvariantState
@@ -155,6 +148,11 @@ type scanModel struct {
 	// names memoizes how each call's name resolves: the fixed-point passes ask
 	// the same call about many builtins.
 	names map[*syntax.FuncCall]callName
+	// rec records the questions callables ask the index (see queryLog); nil
+	// in a build that is not retained.
+	rec *queryLog
+	// global records the questions as asked by a pass run in full.
+	global bool
 	// grew records that the current pass added a helper summary.
 	grew bool
 	// settled records that a summary pass added nothing.
@@ -167,7 +165,8 @@ type scanModel struct {
 // unqualified name in a namespace, and the function the index binds to it.
 type callName struct {
 	fqn, fallback string
-	resolved      *index.Function
+	resolved      answer
+	id            int32
 }
 type helperScan struct {
 	source, offset, next int
@@ -209,6 +208,9 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		}
 	}
 	m := scanModel{ix: ix, php: php, calls: map[string][]*scanCallable{}, summaries: map[string][]helperScan{}, facts: map[string][]ScanFact{}, unknown: map[string][]string{}, advances: map[syntax.Node]map[string]bool{}, nextProgress: map[string]map[[2]int]bool{}, nextUsed: map[syntax.Node]map[[2]string]bool{}, walkOverflow: map[string]bool{}}
+	if retain {
+		m.rec = newQueryLog()
+	}
 	s := &ScanSnapshot{files: map[string]scanFile{}}
 	declared := map[string][]string{}
 	for _, f := range files {
@@ -234,7 +236,7 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 				return true
 			}
 			if key != "" {
-				c := &scanCallable{f, n, r, strings.ToLower(key), class, syntax.FuncLikeParams(n), syntax.FuncLikeBody(n)}
+				c := &scanCallable{file: f, node: n, resolver: r, key: strings.ToLower(key), class: class, params: syntax.FuncLikeParams(n), body: syntax.FuncLikeBody(n)}
 				m.calls[c.key] = append(m.calls[c.key], c)
 				declared[f.Path] = append(declared[f.Path], c.key)
 			}
@@ -278,9 +280,13 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		}
 	}
 	plan.restoreScans(&m)
+	// The split and regex passes run in full on every build: their
+	// questions decide no walk.
+	m.global = true
 	split := stringSplitFacts(&m, files)
+	m.global = false
 	growth := growthRun(&m, plan, keys)
-	regex, regexUnknown := regexFacts(files, ix, php)
+	regex, regexUnknown := regexFacts(files, ix, php, m.rec)
 	for path, reasons := range regexUnknown {
 		m.unknown[path] = append(m.unknown[path], reasons...)
 	}
@@ -307,16 +313,21 @@ func (m *scanModel) builtin(c *scanCallable, call *syntax.FuncCall, want string)
 	name, ok := m.names[call]
 	if !ok {
 		name.fqn, name.fallback = c.resolver.Function(n.Value, n.Span().Start)
-		name.resolved = m.ix.ResolveFunction(name.fqn, name.fallback, m.php)
+		name.resolved = m.resolveFunction(c, name.fqn, name.fallback)
+		if m.rec != nil {
+			name.id = m.rec.ids[query{kind: queryFunction, a: name.fqn, b: name.fallback}]
+		}
 		if m.names == nil {
 			m.names = map[*syntax.FuncCall]callName{}
 		}
 		m.names[call] = name
+	} else if m.rec != nil {
+		m.note(c, name.id)
 	}
-	if name.resolved != nil && !name.resolved.Builtin {
+	if name.resolved.ok && !name.resolved.builtin {
 		return false
 	}
-	return (name.resolved != nil && strings.EqualFold(name.resolved.FQN, want)) || strings.EqualFold(name.fqn, want) || name.fallback != "" && strings.EqualFold(name.fallback, want)
+	return (name.resolved.ok && strings.EqualFold(name.resolved.name, want)) || strings.EqualFold(name.fqn, want) || name.fallback != "" && strings.EqualFold(name.fallback, want)
 }
 
 func scanArgs(args *syntax.ArgList) []syntax.Expr {
@@ -477,11 +488,11 @@ func (m *scanModel) target(c *scanCallable, e syntax.Expr) *scanCallable {
 			return nil
 		}
 		f, b := c.resolver.Function(n.Value, n.Span().Start)
-		decl := m.ix.ResolveFunction(f, b, m.php)
-		if decl == nil || decl.Builtin || len(m.ix.FunctionDecls(decl.FQN, m.php)) != 1 {
+		decl := m.resolveFunction(c, f, b)
+		if !decl.ok || decl.builtin || m.functionDecls(c, decl.name) != 1 {
 			return nil
 		}
-		key = decl.FQN
+		key = decl.name
 	case *syntax.StaticCall:
 		class, ok := x.Class.(*syntax.Name)
 		if !ok {
@@ -495,11 +506,11 @@ func (m *scanModel) target(c *scanCallable, e syntax.Expr) *scanCallable {
 		if strings.EqualFold(class.Value, "self") {
 			owner = c.class
 		}
-		decl := m.ix.FindMethod(owner, method.Value, m.php)
-		if decl == nil || !decl.Static {
+		decl := m.findMethod(c, owner, method.Value)
+		if !decl.ok || !decl.static {
 			return nil
 		}
-		key = decl.Class + "::" + decl.Name
+		key = decl.class + "::" + decl.name
 	case *syntax.MethodCall:
 		method, ok := x.Name.(*syntax.Identifier)
 		if !ok {
@@ -521,21 +532,18 @@ func (m *scanModel) target(c *scanCallable, e syntax.Expr) *scanCallable {
 		if owner == "" {
 			return nil
 		}
-		decl := m.ix.FindMethod(owner, method.Value, m.php)
-		if decl == nil {
+		decl := m.findMethod(c, owner, method.Value)
+		if !decl.ok {
 			return nil
 		}
-		cls := m.ix.Class(owner, m.php)
-		if !concrete && !decl.Final && decl.Visibility != index.Private && (cls == nil || !cls.Final) {
-			return nil
+		if !concrete && !decl.final && !decl.private {
+			if cls := m.class(c, owner); !cls.ok || !cls.final {
+				return nil
+			}
 		}
-		key = decl.Class + "::" + decl.Name
+		key = decl.class + "::" + decl.name
 	}
-	cs := m.calls[strings.ToLower(key)]
-	if len(cs) != 1 {
-		return nil
-	}
-	return cs[0]
+	return m.callable(strings.ToLower(key))
 }
 
 func scanCallArgs(e syntax.Expr) []syntax.Expr {
@@ -723,8 +731,8 @@ func (m *scanModel) walkCallable(c *scanCallable, publish bool) {
 		if e, ok := n.(syntax.Expr); ok {
 			root := scanRoot(e)
 			if strings.HasPrefix(root, "$this->") {
-				property := m.ix.FindProperty(c.class, strings.TrimPrefix(root, "$this->"), m.php)
-				if m.ix.FindMethod(c.class, "__get", m.php) == nil && m.ix.FindMethod(c.class, "__set", m.php) == nil && (property == nil || (!property.Magic && !property.Hooked && !property.ReadsRunCode && !property.WritesRunCode)) {
+				property := m.findProperty(c, c.class, strings.TrimPrefix(root, "$this->"))
+				if !m.findMethod(c, c.class, "__get").ok && !m.findMethod(c, c.class, "__set").ok && (!property.ok || (!property.magic && !property.hooked && !property.readsRunCode && !property.writesCode)) {
 					state[root] = provenance{source: root}
 				}
 			}
@@ -957,19 +965,18 @@ func (m *scanModel) constructed(c *scanCallable, e syntax.Expr, property string,
 		return provenance{}
 	}
 	owner := c.resolver.Class(class.Value, class.Span().Start)
-	declared := m.ix.FindProperty(owner, strings.TrimPrefix(property, "$this->"), m.php)
-	if m.ix.FindMethod(owner, "__get", m.php) != nil || m.ix.FindMethod(owner, "__set", m.php) != nil || (declared != nil && (declared.Magic || declared.Hooked || declared.ReadsRunCode || declared.WritesRunCode)) {
+	declared := m.findProperty(c, owner, strings.TrimPrefix(property, "$this->"))
+	if m.findMethod(c, owner, "__get").ok || m.findMethod(c, owner, "__set").ok || (declared.ok && (declared.magic || declared.hooked || declared.readsRunCode || declared.writesCode)) {
 		return provenance{}
 	}
-	constructor := m.ix.FindMethod(owner, "__construct", m.php)
-	if constructor == nil {
+	constructor := m.findMethod(c, owner, "__construct")
+	if !constructor.ok {
 		return provenance{}
 	}
-	cs := m.calls[strings.ToLower(constructor.Class+"::__construct")]
-	if len(cs) != 1 {
+	ctor := m.callable(strings.ToLower(constructor.class + "::__construct"))
+	if ctor == nil {
 		return provenance{}
 	}
-	ctor := cs[0]
 	args := scanArgs(created.Args)
 	found := -1
 	conflict := false
