@@ -151,11 +151,19 @@ func (m *scanModel) callable(key string) *scanCallable {
 // reask starts the log of an update from the questions prev asked, answered
 // by this build, and reports the ones answered differently, or naming a
 // callable key in moved, whose callable the asker looked up. Their ids stay.
-func (l *queryLog) reask(m *scanModel, prev *scanRetained, moved map[string]bool) map[int32]bool {
+// With quiet, the answers are known not to have changed.
+func (l *queryLog) reask(m *scanModel, prev *scanRetained, moved map[string]bool, quiet bool) map[int32]bool {
 	changed := map[int32]bool{}
 	l.queries = slices.Clone(prev.queries)
 	l.answers = make([]answer, len(prev.queries))
 	l.last = make([]*scanCallable, len(prev.queries))
+	if quiet {
+		copy(l.answers, prev.answers)
+		for i, q := range prev.queries {
+			l.ids[q] = int32(i)
+		}
+		return changed
+	}
 	for i, q := range prev.queries {
 		l.ids[q] = int32(i)
 		l.answers[i] = m.answer(q)
@@ -197,11 +205,14 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 		}
 		var ids []int32
 		if plan != nil && !plan.affected[key] {
-			ids = slices.Clone(plan.prev.asked[key])
+			ids = plan.prev.asked[key]
 		}
-		ids = append(ids, cs[0].asked...)
-		slices.Sort(ids)
-		ids = slices.Compact(ids)
+		if len(cs[0].asked) > 0 {
+			// A list kept from prev is shared: it is never changed in place.
+			ids = append(slices.Clone(ids), cs[0].asked...)
+			slices.Sort(ids)
+			ids = slices.Compact(ids)
+		}
 		if len(ids) > 0 {
 			r.asked[key] = ids
 		}
@@ -227,7 +238,8 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 	}
 	slices.Sort(keys)
 	for _, key := range keys {
-		ids := r.asked[key]
+		ids := slices.Clone(r.asked[key])
+		r.asked[key] = ids
 		for i, id := range ids {
 			if remap[id] < 0 {
 				remap[id] = int32(len(r.queries))

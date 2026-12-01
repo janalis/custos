@@ -85,9 +85,17 @@ func TestIncrementalScanEquivalence(t *testing.T) {
 func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64, decls bool) {
 	t.Helper()
 	rng := rand.New(rand.NewSource(seed))
+	// Files are indexed with their digests, as an editor does: an edit
+	// keeping the declarations of names the index holds alone asks nothing
+	// again.
 	ix := index.New(nil)
+	add := func(f *syntax.File) {
+		fs := index.Extract(f)
+		fs.Digest = index.Digest(f)
+		ix.Add(fs)
+	}
 	for _, f := range files {
-		ix.Add(index.Extract(f))
+		add(f)
 	}
 	php := phpversion.PHP84
 	snapshot := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
@@ -107,7 +115,7 @@ func runEquivalence(t *testing.T, files []*syntax.File, edits int, seed int64, d
 		applied++
 		// The index follows the edit, as an editor's does: a summary kept from
 		// an answer the edit changed would differ from a full build's.
-		ix.Add(index.Extract(next))
+		add(next)
 		current := append([]*syntax.File(nil), files...)
 		current[i] = next
 		// An editor reorders files as documents open: half the edits also
