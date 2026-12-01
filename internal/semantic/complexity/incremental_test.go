@@ -436,3 +436,49 @@ func TestIndexReadThroughQueries(t *testing.T) {
 		}
 	}
 }
+
+// A callable walked again after one edit keeps the questions its edges
+// asked: a constructor declared by a later edit reaches its edges.
+func TestAffectedCallableKeepsEdgeQuestions(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	caller := parse("a.php", `<?php function k($text){ new Foo(); for($i=0;$i<10;$i++){ h(substr($text,0,$i)); } }`)
+	files := func(helper, foo string) []*syntax.File {
+		return []*syntax.File{caller, parse("h.php", helper), parse("foo.php", foo)}
+	}
+	const helper = `<?php function h($s){ return grapheme_strlen($s); }`
+	snapshot := BuildRetainedScanSnapshot(files(helper, `<?php class Foo {}`), nil, phpversion.PHP84, syntax.Options{})
+	for _, next := range [][]*syntax.File{
+		files(`<?php function h($s){ /* edited */ return grapheme_strlen($s); }`, `<?php class Foo {}`),
+		files(`<?php function h($s){ /* edited */ return grapheme_strlen($s); }`, `<?php class Foo { function __construct(){} }`),
+	} {
+		if !matchesFull(t, snapshot, next, syntax.Options{}) {
+			t.Fatal("rebuilt in full")
+		}
+		snapshot = snapshot.Update(next, nil, phpversion.PHP84, syntax.Options{})
+	}
+	if !slices.Contains(snapshot.retained.edges["k"], "foo::__construct") {
+		t.Fatal("the constructor declared later is not an edge", snapshot.retained.edges["k"])
+	}
+}
+
+// The same files against an index answering otherwise, as after a file
+// outside them declared a name, update the callables reading the answer.
+func TestIndexChangeWithoutFileChangeUpdates(t *testing.T) {
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	files := []*syntax.File{parse("a.php", `<?php function run($text){ for($i=0;$i<10;$i++){ echo grapheme_strlen(substr($text,0,$i)); } }`)}
+	ix := index.New(nil)
+	ix.Add(index.Extract(files[0]))
+	php := phpversion.PHP84
+	base := BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if same := base.Update(files, ix, php, syntax.Options{}); same.retained != base.retained {
+		t.Fatal("an unchanged index updated the view")
+	}
+	ix.Add(index.Extract(parse("outside.php", `<?php function grapheme_strlen($s){ return 1; }`)))
+	got, full := base.Update(files, ix, php, syntax.Options{}), BuildRetainedScanSnapshot(files, ix, php, syntax.Options{})
+	if !got.retained.incremental || retainedDump(got.retained) != retainedDump(full.retained) {
+		t.Fatal("an index answering otherwise did not update the view to a full build's state")
+	}
+	if fmt.Sprint(full.Facts(files[0])) == fmt.Sprint(base.Facts(files[0])) {
+		t.Fatal("the declaration outside changed no fact")
+	}
+}

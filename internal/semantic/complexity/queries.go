@@ -3,6 +3,7 @@ package complexity
 import (
 	"slices"
 
+	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/index"
 )
 
@@ -227,4 +228,22 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 		}
 		slices.Sort(ids)
 	}
+}
+
+// answersChanged reports whether ix answers a question r recorded
+// differently, the files being the same: a file outside them, or the order
+// duplicate names are indexed in, changed. Without an index each build
+// indexes the same files alike.
+func (r *scanRetained) answersChanged(ix *index.Index, php phpversion.Version) bool {
+	if ix == nil {
+		return false
+	}
+	m := &scanModel{ix: ix, php: php}
+	for i, q := range r.queries {
+		// The same files declare the same callables.
+		if q.kind != queryCallable && m.answer(q) != r.answers[i] {
+			return true
+		}
+	}
+	return false
 }

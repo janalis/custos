@@ -276,7 +276,12 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 		}
 	}
 	plan.restoreScans(&m)
+	// The split pass runs in full on every build: its questions decide no
+	// walk.
+	rec := m.rec
+	m.rec = nil
 	split := stringSplitFacts(&m, files)
+	m.rec = rec
 	growth := growthRun(&m, plan, keys)
 	regex, regexUnknown := regexFacts(files, ix, php)
 	for path, reasons := range regexUnknown {
@@ -306,6 +311,9 @@ func (m *scanModel) builtin(c *scanCallable, call *syntax.FuncCall, want string)
 	if !ok {
 		name.fqn, name.fallback = c.resolver.Function(n.Value, n.Span().Start)
 		name.resolved = m.resolveFunction(c, name.fqn, name.fallback)
+		// A question asked while nothing records is recorded when asked
+		// again.
+		name.id = -1
 		if m.rec != nil {
 			name.id = m.rec.ids[query{kind: queryFunction, a: name.fqn, b: name.fallback}]
 		}
@@ -314,6 +322,11 @@ func (m *scanModel) builtin(c *scanCallable, call *syntax.FuncCall, want string)
 		}
 		m.names[call] = name
 	} else if m.rec != nil {
+		if name.id < 0 {
+			m.resolveFunction(c, name.fqn, name.fallback)
+			name.id = m.rec.ids[query{kind: queryFunction, a: name.fqn, b: name.fallback}]
+			m.names[call] = name
+		}
 		m.note(c, name.id)
 	}
 	if name.resolved.ok && !name.resolved.builtin {

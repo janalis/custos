@@ -91,7 +91,7 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 		}
 		changed[f.Path] = true
 	}
-	if len(changed) == 0 {
+	if len(changed) == 0 && !prev.answersChanged(ix, php) {
 		// The caller records afresh whether the scope is complete.
 		same := *s
 		same.incomplete = false
@@ -194,6 +194,15 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 		}
 		p.affected[key] = true
 		stack = append(stack, callers[key]...)
+	}
+	// An affected callable records its questions afresh, those of its
+	// edges included.
+	for key := range p.affected {
+		if _, done := p.edges[key]; !done {
+			if c := m.callable(nil, key); c != nil {
+				p.edges[key] = m.callEdges(c)
+			}
+		}
 	}
 	for key := range p.affected {
 		if cs := m.calls[key]; len(cs) == 1 {
