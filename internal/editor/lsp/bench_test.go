@@ -143,6 +143,11 @@ func TestWorkspaceEditLatency(t *testing.T) {
 	// CUSTOS_BENCH_SAVE saves the file after each edit, as editors do on save
 	// (it is then rewritten: point CUSTOS_BENCH_FILE at a copy).
 	save := os.Getenv("CUSTOS_BENCH_SAVE") != ""
+	// CUSTOS_BENCH_DECL declares a function of another name at each edit.
+	edit := "\n// edit "
+	if os.Getenv("CUSTOS_BENCH_DECL") != "" {
+		edit = "\nfunction custos_bench_edit_"
+	}
 	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
 	FlowDelay = time.Hour
 	clock := &publishClock{}
@@ -158,10 +163,14 @@ func TestWorkspaceEditLatency(t *testing.T) {
 	s.docs[uri] = &document{uri: uri, path: abs, text: src, lines: syntax.NewLineIndex(src), analyzed: -1}
 	var published, wall, cpu []time.Duration
 	for i := 0; i < 20; i++ {
-		// A trailing comment changes the text, not the declarations.
+		// A trailing comment changes the text, not the declarations; a
+		// trailing function declares a name the last edit did not.
 		s.mu.Lock()
 		d := s.docs[uri]
-		d.text = append(append([]byte(nil), src...), []byte("\n// edit "+string(rune('a'+i%26)))...)
+		d.text = append(append([]byte(nil), src...), []byte(edit+string(rune('a'+i%26)))...)
+		if strings.HasPrefix(edit, "\nfunction") {
+			d.text = append(d.text, "(){}"...)
+		}
 		d.revision++
 		d.version++
 		d.lines = syntax.NewLineIndex(d.text)

@@ -52,8 +52,8 @@ func (s *Server) diskWithin(built *complexityInputs) bool {
 }
 
 // refreshComplexity publishes one immutable project view including unsaved
-// buffers. Dependency edits rebuild facts even when declarations are
-// unchanged. A view whose inputs did not change since it was published is
+// buffers. Dependency edits rebuild facts, whether or not they change
+// declarations. A view whose inputs did not change since it was published is
 // kept; it reports a change until reanalyzeAll has analyzed every document
 // with it.
 func (s *Server) refreshComplexity() bool {
@@ -80,8 +80,8 @@ func (s *Server) refreshComplexity() bool {
 	// Edits to open buffers, and changes on disk to files of the view, update
 	// the published view: a file outside it may change the answers of the
 	// index without being one of its files, and a new configuration or index
-	// builds it in full. Update itself builds in full when the files or
-	// their declarations differ.
+	// builds it in full. Update itself builds in full when the files
+	// differ.
 	var prev *complexity.ScanSnapshot
 	if built := s.complexityBuilt; built != nil && built.ix == ix && built.cfg == cfg && s.diskWithin(built) {
 		prev = built.snapshot

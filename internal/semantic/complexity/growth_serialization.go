@@ -968,15 +968,11 @@ func (g *growthModel) target(c *scanCallable, e syntax.Expr) *scanCallable {
 	if owner == "" || method == "" {
 		return nil
 	}
-	decl := g.scan.ix.FindMethod(owner, method, g.scan.php)
-	if decl == nil {
+	decl := g.scan.findMethod(c, owner, method)
+	if !decl.ok {
 		return nil
 	}
-	cs := g.scan.calls[strings.ToLower(decl.Class+"::"+decl.Name)]
-	if len(cs) != 1 {
-		return nil
-	}
-	return cs[0]
+	return g.scan.callable(c, strings.ToLower(decl.class+"::"+decl.name))
 }
 
 func (g *growthModel) conditional(c *scanCallable, e syntax.Expr) bool {

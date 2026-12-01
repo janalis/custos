@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"bytes"
 	"fmt"
 	"math/rand"
 	"os"
@@ -47,14 +48,15 @@ func complexityFixtures(t *testing.T) []*syntax.File {
 	return files
 }
 
-// An incremental update after random body edits ends exactly where a full
-// build does: published facts, unknown reasons, digests and retained state.
+// An incremental update after random edits, to bodies and to declarations,
+// ends exactly where a full build does: published facts, unknown reasons,
+// digests and retained state.
 func TestIncrementalMatchesFullBuild(t *testing.T) {
 	edits := 150
 	if testing.Short() {
 		edits = 30
 	}
-	runEquivalence(t, complexityFixtures(t), edits, 1)
+	runEquivalence(t, complexityFixtures(t), edits, 1, true)
 }
 
 func TestUpdateFallsBackToFullBuild(t *testing.T) {
@@ -90,19 +92,23 @@ func TestUpdateFallsBackToFullBuild(t *testing.T) {
 		"other file count":  retained.Update(fresh()[:1], nil, php, syntax.Options{}),
 		"duplicate path":    retained.Update([]*syntax.File{fresh()[0], fresh()[0]}, nil, php, syntax.Options{}),
 		"unknown file":      retained.Update([]*syntax.File{fresh()[0], parse("c.php", helperSrc)}, nil, php, syntax.Options{}),
-		"new declaration":   retained.Update([]*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}, nil, php, syntax.Options{}),
 	} {
 		if got.retained == nil || incremental(got) {
 			t.Fatal(name, "was not rebuilt in full")
 		}
 	}
-	// A body past the declaration budget hides the declarations after it:
-	// the update matches a full build of the files.
+	// A new declaration updates incrementally, as does a body past the
+	// declaration budget hiding the declarations after it: the update matches
+	// a full build of the files.
+	declaring := []*syntax.File{parse("a.php", `<?php function a($s){} function z(){}`), parse("b.php", helperSrc)}
+	if !matchesFull(t, retained, declaring, syntax.Options{}) {
+		t.Fatal("a new declaration rebuilt in full")
+	}
 	small := parse("a.php", `<?php function a($s){} function late(){}`)
 	base := BuildRetainedScanSnapshot([]*syntax.File{small, b}, nil, php, syntax.Options{})
 	large := []*syntax.File{parse("a.php", `<?php function a($s){`+strings.Repeat("echo 1;", 9000)+`} function late(){}`), parse("b.php", helperSrc)}
-	if got, full := base.Update(large, nil, php, syntax.Options{}), BuildRetainedScanSnapshot(large, nil, php, syntax.Options{}); incremental(got) || retainedDump(got.retained) != retainedDump(full.retained) || slices.Contains(got.retained.declared["a.php"], "late") {
-		t.Fatal("hidden declarations updated incrementally")
+	if got := base.Update(large, nil, php, syntax.Options{}); !matchesFull(t, base, large, syntax.Options{}) || slices.Contains(got.retained.declared["a.php"], "late") {
+		t.Fatal("hidden declarations did not update incrementally to a full build's state")
 	}
 }
 
@@ -277,20 +283,20 @@ func TestIncrementalReviewCases(t *testing.T) {
 	}
 
 	// A file that starts declaring a callable, the code before it no longer
-	// exceeding the declaration budget, builds in full.
+	// exceeding the declaration budget, updates its callers.
 	padded := `<?php ` + strings.Repeat("$x = 1;", 6000) + ` function helper($s){ return grapheme_strlen($s); }`
 	user := parse("user.php", `<?php function run($text){ for($i=0;$i<10;$i++){ helper(substr($text,0,$i)); } }`, plain)
 	hidden := BuildRetainedScanSnapshot([]*syntax.File{parse("helper.php", padded, plain), user}, nil, php, plain)
-	if matchesFull(t, hidden, []*syntax.File{parse("helper.php", strings.Replace(padded, strings.Repeat("$x = 1;", 6000), "", 1), plain), user}, plain) {
-		t.Fatal("a file that started declaring updated incrementally")
+	if !matchesFull(t, hidden, []*syntax.File{parse("helper.php", strings.Replace(padded, strings.Repeat("$x = 1;", 6000), "", 1), plain), user}, plain) {
+		t.Fatal("a file that started declaring rebuilt in full")
 	}
 
-	// Declarations are compared under the options the files were parsed with.
+	// Files parsed with other options update alike.
 	shortTags := syntax.Options{ShortOpenTag: true}
 	tagged := []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } }`, shortTags)}
 	opened := BuildRetainedScanSnapshot(tagged, nil, php, shortTags)
-	if matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, shortTags)}, shortTags) {
-		t.Fatal("a declaration change behind a short open tag updated incrementally")
+	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 1; } function __get($n){} }`, shortTags)}, shortTags) {
+		t.Fatal("a declaration change behind a short open tag rebuilt in full")
 	}
 	if !matchesFull(t, opened, []*syntax.File{parse("a.php", `<? class A { public $p; function f(){ return 2; } }`, shortTags)}, shortTags) {
 		t.Fatal("a body edit behind a short open tag rebuilt in full")
@@ -342,31 +348,91 @@ func TestBodyFactEditUpdatesIncrementally(t *testing.T) {
 	}
 }
 
-// The comparison leaves out exactly the body facts, without changing the
-// symbols it reads.
-func TestScanDeclarationsIgnoreBodyFacts(t *testing.T) {
-	symbols := func(m index.Method, f index.Function) *index.FileSymbols {
-		return &index.FileSymbols{Classes: []*index.Class{{FQN: "A", Methods: map[string]*index.Method{"m": &m}}}, Functions: []*index.Function{&f}}
-	}
-	plain := symbols(index.Method{Name: "m"}, index.Function{FQN: "f"})
-	body := symbols(index.Method{Name: "m", ReturnsValue: true, EmptyBody: true, StoresParams: true, ForwardsMessage: true, ReadsArgs: true, CSPRNG: true, Inits: []string{"p"}, Stores: []string{"q"}, ParentCalls: []string{"r"}}, index.Function{FQN: "f", ReadsArgs: true, CSPRNG: true})
-	if scanDeclarations(plain) != scanDeclarations(body) || !body.Classes[0].Methods["m"].EmptyBody || !body.Functions[0].CSPRNG {
-		t.Fatal("body facts compared, or cleared in the symbols")
-	}
-	if scanDeclarations(plain) == scanDeclarations(symbols(index.Method{Name: "m", Static: true}, index.Function{FQN: "f"})) {
-		t.Fatal("a declaration change ignored")
-	}
-}
-
-func TestSnapshotHasAndSame(t *testing.T) {
+func TestSnapshotHas(t *testing.T) {
 	f := syntax.ParseBest("a.php", []byte(`<?php echo 1;`), syntax.Options{})
 	s := BuildScanSnapshot([]*syntax.File{f}, nil, phpversion.PHP84)
-	other := syntax.ParseBest("a.php", []byte(`<?php echo 2;`), syntax.Options{})
 	var none *ScanSnapshot
 	if !s.Has("a.php") || s.Has("b.php") || none.Has("a.php") {
 		t.Fatal("Has")
 	}
-	if !s.Same(f) || s.Same(other) || s.Same(syntax.ParseBest("b.php", f.Src, syntax.Options{})) || none.Same(f) {
-		t.Fatal("Same")
+}
+
+// Declaration edits update incrementally to a full build's state: a key
+// declared a second time and once again, an override added to and removed
+// from a subclass, a parent class changed, a method made static.
+func TestDeclarationEditsUpdateIncrementally(t *testing.T) {
+	defer func(slack int) { queryCompactSlack = slack }(queryCompactSlack)
+	queryCompactSlack = 0
+	parse := func(path, src string) *syntax.File { return syntax.ParseBest(path, []byte(src), syntax.Options{}) }
+	const (
+		helper = `<?php function decode($s){ return grapheme_strlen($s); }`
+		base   = `<?php class Base { function m($s){ return grapheme_strlen($s); } static function s($s){ return grapheme_strlen($s); } } class Other { function m($s){ return 1; } }`
+		child  = `<?php class Child extends Base { }`
+		caller = `<?php function run($text){ for($i=0;$i<10;$i++){ decode(substr($text,0,$i)); (new Child())->m(substr($text,0,$i)); Child::s(substr($text,0,$i)); } }`
+	)
+	steps := []struct {
+		name, path, src string
+	}{
+		{"a key declared twice", "other.php", `<?php function decode($s){ return 1; }`},
+		{"a key declared once again", "other.php", `<?php `},
+		{"an override added", "child.php", `<?php class Child extends Base { function m($s){ return 1; } }`},
+		{"an override removed", "child.php", child},
+		{"a parent changed", "child.php", `<?php class Child extends Other { }`},
+		{"a parent restored", "child.php", child},
+		{"a method no longer static", "base.php", strings.Replace(base, "static function s", "function s", 1)},
+		{"a function removed", "helper.php", `<?php `},
+	}
+	sources := map[string]string{"helper.php": helper, "base.php": base, "child.php": child, "caller.php": caller, "other.php": `<?php `}
+	paths := []string{"base.php", "caller.php", "child.php", "helper.php", "other.php"}
+	files := func() []*syntax.File {
+		var out []*syntax.File
+		for _, path := range paths {
+			out = append(out, parse(path, sources[path]))
+		}
+		return out
+	}
+	snapshot := BuildRetainedScanSnapshot(files(), nil, phpversion.PHP84, syntax.Options{})
+	for _, step := range steps {
+		before := fmt.Sprint(snapshot.retained.summaries["run"], snapshot.retained.edges["run"])
+		sources[step.path] = step.src
+		next := files()
+		if !matchesFull(t, snapshot, next, syntax.Options{}) {
+			t.Fatal(step.name, "rebuilt in full")
+		}
+		snapshot = snapshot.Update(next, nil, phpversion.PHP84, syntax.Options{})
+		if after := fmt.Sprint(snapshot.retained.summaries["run"], snapshot.retained.edges["run"]); after == before {
+			t.Fatal(step.name, "changed nothing the caller reads:", after)
+		}
+		live := map[int32]bool{}
+		for _, ids := range snapshot.retained.asked {
+			for _, id := range ids {
+				live[id] = true
+			}
+		}
+		if len(live) != len(snapshot.retained.queries) {
+			t.Fatal(step.name, "kept questions no callable asks")
+		}
+	}
+}
+
+// The analysis reads the index only through the recorded questions of
+// queries.go; the regular-expression pass, built in full every time, may
+// read it directly.
+func TestIndexReadThroughQueries(t *testing.T) {
+	paths, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") || path == "queries.go" || strings.HasPrefix(path, "regex_") {
+			continue
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(src, []byte(".ix.")) {
+			t.Errorf("%s reads the index without recording the question", path)
+		}
 	}
 }

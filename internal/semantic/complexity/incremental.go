@@ -37,22 +37,27 @@ type scanRetained struct {
 	growthFacts map[string][]ScanFact
 	// incremental records that this build walked only what an edit reached.
 	incremental bool
+	// queries and answers are the questions callables asked the index, and
+	// asked the ones each callable asked (see queryLog).
+	queries []query
+	answers []answer
+	asked   map[string][]int32
 }
 
 // BuildRetainedScanSnapshot is BuildScanSnapshot keeping what Update reuses.
-// opt is the options files were parsed with; an update compares an edited
-// file's declarations with those of its earlier source parsed alike.
+// opt is the options files were parsed with.
 func BuildRetainedScanSnapshot(files []*syntax.File, ix *index.Index, php phpversion.Version, opt syntax.Options) *ScanSnapshot {
 	return buildScan(files, ix, php, nil, true, opt)
 }
 
 // Update returns the snapshot of files. When they are the files s was built
-// from, matched by path in any order, with the declarations the analysis
-// reads unchanged (function and method bodies may differ), the update is
-// incremental. The callables no edited body can reach, through
-// calls or constructors, keep their summaries and facts; the others are
-// walked again. Any other difference, or a snapshot built without
-// retention, rebuilds in full.
+// from, matched by path in any order, the update is incremental: the
+// callables of the edited files, the callables whose questions to the index
+// (see queryLog) are answered differently, the keys the edits add, remove or
+// make declared more or less than once, and, through calls or constructors,
+// the callables reaching any of them, are walked again; the others keep
+// their summaries and facts. Other files, or a snapshot built without
+// retention, rebuild in full.
 func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpversion.Version, opt syntax.Options) *ScanSnapshot {
 	var prev *scanRetained
 	if s != nil {
@@ -81,8 +86,7 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 			}
 			continue
 		}
-		// The files are parsed with opt: so is the source they replace.
-		if !ok || scanDeclarations(index.Extract(syntax.ParseBest(f.Path, old, opt))) != scanDeclarations(index.Extract(f)) {
+		if !ok {
 			return buildScan(files, ix, php, nil, true, opt)
 		}
 		changed[f.Path] = true
@@ -102,35 +106,6 @@ func (s *ScanSnapshot) Update(files []*syntax.File, ix *index.Index, php phpvers
 	return updated
 }
 
-// scanDeclarations fingerprints what the analysis reads of a file's
-// declarations: all but the facts extraction derives from function and
-// method bodies (see index.Method), which neither this analysis nor the
-// index lookups it makes read. An edit changing only those, such as whether
-// a method returns a value, keeps every answer the analysis gets.
-func scanDeclarations(fs *index.FileSymbols) [32]byte {
-	x := *fs
-	x.Functions = make([]*index.Function, len(fs.Functions))
-	for i, f := range fs.Functions {
-		c := *f
-		c.ReadsArgs, c.CSPRNG = false, false
-		x.Functions[i] = &c
-	}
-	x.Classes = make([]*index.Class, len(fs.Classes))
-	for i, class := range fs.Classes {
-		c := *class
-		c.Methods = make(map[string]*index.Method, len(class.Methods))
-		for name, m := range class.Methods {
-			copied := *m
-			copied.ReturnsValue, copied.EmptyBody, copied.StoresParams, copied.ForwardsMessage = false, false, false, false
-			copied.ReadsArgs, copied.CSPRNG = false, false
-			copied.Inits, copied.Stores, copied.ParentCalls = nil, nil, nil
-			c.Methods[name] = &copied
-		}
-		x.Classes[i] = &c
-	}
-	return index.Fingerprint(&x)
-}
-
 // scanPlan is an incremental build: the callables walked in the summary
 // passes (the edited files' and, transitively, their callers), and the files
 // whose facts are published again. A nil plan builds in full.
@@ -144,29 +119,54 @@ type scanPlan struct {
 	pubKeys  []string
 }
 
-// resolve checks that the build declares what prev did, then selects the
-// callables to walk and seeds the scan state of the others. It returns nil,
-// building in full, when the declarations differ.
+// resolve selects the callables to walk and seeds the scan state of the
+// others; nil, without an earlier build, builds in full.
 func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]string) *scanPlan {
 	if p == nil {
 		return nil
 	}
-	// Equal declarations everywhere also give every key its count. They can
-	// differ although the edited files declare the same symbols: a body past
-	// the declaration budget hides what follows it.
-	if len(declared) != len(p.prev.declared) {
-		return nil
-	}
+	// The files not edited, with the same sources, declare what they did. A
+	// key changes identity when an edit adds or removes it, or makes it
+	// declared more than once or only once: it is walked again, and the file
+	// it was published from, when no longer its only one, published again.
+	owners := map[string]string{}
 	for path, own := range p.prev.declared {
-		if !slices.Equal(own, declared[path]) {
-			return nil
+		for _, key := range own {
+			if _, ok := owners[key]; ok {
+				owners[key] = ""
+			} else {
+				owners[key] = path
+			}
+		}
+	}
+	p.files = map[string]bool{}
+	var seeds []string
+	for path := range p.changed {
+		p.files[path] = true
+		seeds = append(seeds, declared[path]...)
+		seeds = append(seeds, p.prev.declared[path]...)
+		for _, key := range declared[path] {
+			if old := owners[key]; old != "" && old != path {
+				p.files[old] = true
+			}
+		}
+	}
+	// The callables that asked a question the index now answers differently
+	// are walked again.
+	changedAnswers := m.rec.reask(m, p.prev)
+	for key, ids := range p.prev.asked {
+		for _, id := range ids {
+			if changedAnswers[id] {
+				seeds = append(seeds, key)
+				break
+			}
 		}
 	}
 	p.edges = map[string][]string{}
-	for path := range p.changed {
-		for _, key := range declared[path] {
-			if cs := m.calls[key]; len(cs) == 1 {
-				p.edges[key] = m.callEdges(cs[0])
+	for _, key := range seeds {
+		if c := m.callable(nil, key); c != nil {
+			if _, done := p.edges[key]; !done {
+				p.edges[key] = m.callEdges(c)
 			}
 		}
 	}
@@ -185,10 +185,7 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 		}
 	}
 	p.affected = map[string]bool{}
-	var stack []string
-	for path := range p.changed {
-		stack = append(stack, declared[path]...)
-	}
+	stack := seeds
 	for len(stack) > 0 {
 		key := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
@@ -197,10 +194,6 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 		}
 		p.affected[key] = true
 		stack = append(stack, callers[key]...)
-	}
-	p.files = map[string]bool{}
-	for path := range p.changed {
-		p.files[path] = true
 	}
 	for key := range p.affected {
 		if cs := m.calls[key]; len(cs) == 1 {
@@ -342,8 +335,8 @@ func (m *scanModel) callEdges(c *scanCallable) []string {
 			// The constructor that runs, possibly inherited, as constructed
 			// resolves it.
 			if class, ok := x.Class.(*syntax.Name); ok {
-				if ctor := m.ix.FindMethod(c.resolver.Class(class.Value, class.Span().Start), "__construct", m.php); ctor != nil {
-					add(strings.ToLower(ctor.Class + "::__construct"))
+				if ctor := m.findMethod(c, c.resolver.Class(class.Value, class.Span().Start), "__construct"); ctor.ok {
+					add(strings.ToLower(ctor.class + "::__construct"))
 				}
 			}
 		}
@@ -374,12 +367,20 @@ func retainScan(m *scanModel, php phpversion.Version, opt syntax.Options, files 
 		for key, callees := range plan.edges {
 			r.edges[key] = callees
 		}
-		return r
-	}
-	for key, cs := range m.calls {
-		if len(cs) == 1 {
-			r.edges[key] = m.callEdges(cs[0])
+		// Keys no longer declared once have no callable to call.
+		for key := range r.edges {
+			if len(m.calls[key]) != 1 {
+				delete(r.edges, key)
+			}
+		}
+	} else {
+		for key, cs := range m.calls {
+			if len(cs) == 1 {
+				r.edges[key] = m.callEdges(cs[0])
+			}
 		}
 	}
+	// The edges asked questions too.
+	m.rec.retain(m, r, plan)
 	return r
 }
