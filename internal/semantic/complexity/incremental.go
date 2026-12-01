@@ -141,6 +141,7 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 	}
 	p.files = map[string]bool{}
 	var seeds []string
+	moved := map[string]bool{}
 	for path := range p.changed {
 		p.files[path] = true
 		seeds = append(seeds, declared[path]...)
@@ -150,10 +151,22 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 				p.files[old] = true
 			}
 		}
+		for _, keys := range [][]string{declared[path], p.prev.declared[path]} {
+			for _, key := range keys {
+				owner := ""
+				if c := m.callable(key); c != nil {
+					owner = c.file.Path
+				}
+				if owner != owners[key] {
+					moved[key] = true
+				}
+			}
+		}
 	}
-	// The callables that asked a question the index now answers differently
-	// are walked again.
-	changedAnswers := m.rec.reask(m, p.prev)
+	// The callables that asked a question the index now answers
+	// differently, or whose answer names a key that changed identity, are
+	// walked again.
+	changedAnswers := m.rec.reask(m, p.prev, moved)
 	for key, ids := range p.prev.asked {
 		for _, id := range ids {
 			if changedAnswers[id] {
@@ -164,7 +177,7 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 	}
 	p.edges = map[string][]string{}
 	for _, key := range seeds {
-		if c := m.callable(nil, key); c != nil {
+		if c := m.callable(key); c != nil {
 			if _, done := p.edges[key]; !done {
 				p.edges[key] = m.callEdges(c)
 			}
@@ -199,7 +212,7 @@ func (p *scanPlan) resolve(m *scanModel, keys []string, declared map[string][]st
 	// edges included.
 	for key := range p.affected {
 		if _, done := p.edges[key]; !done {
-			if c := m.callable(nil, key); c != nil {
+			if c := m.callable(key); c != nil {
 				p.edges[key] = m.callEdges(c)
 			}
 		}

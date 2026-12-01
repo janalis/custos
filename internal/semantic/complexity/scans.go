@@ -131,6 +131,8 @@ type scanCallable struct {
 	key, class string
 	params     []*syntax.Param
 	body       *syntax.Block
+	// asked lists the questions the callable asked (see queryLog).
+	asked []int32
 }
 type scanModel struct {
 	arrayProofs  map[*stringLoopSummary]*arrayInvariantState
@@ -232,7 +234,7 @@ func buildScan(files []*syntax.File, ix *index.Index, php phpversion.Version, pr
 				return true
 			}
 			if key != "" {
-				c := &scanCallable{f, n, r, strings.ToLower(key), class, syntax.FuncLikeParams(n), syntax.FuncLikeBody(n)}
+				c := &scanCallable{file: f, node: n, resolver: r, key: strings.ToLower(key), class: class, params: syntax.FuncLikeParams(n), body: syntax.FuncLikeBody(n)}
 				m.calls[c.key] = append(m.calls[c.key], c)
 				declared[f.Path] = append(declared[f.Path], c.key)
 			}
@@ -548,7 +550,7 @@ func (m *scanModel) target(c *scanCallable, e syntax.Expr) *scanCallable {
 		}
 		key = decl.class + "::" + decl.name
 	}
-	return m.callable(c, strings.ToLower(key))
+	return m.callable(strings.ToLower(key))
 }
 
 func scanCallArgs(e syntax.Expr) []syntax.Expr {
@@ -978,7 +980,7 @@ func (m *scanModel) constructed(c *scanCallable, e syntax.Expr, property string,
 	if !constructor.ok {
 		return provenance{}
 	}
-	ctor := m.callable(c, strings.ToLower(constructor.class+"::__construct"))
+	ctor := m.callable(strings.ToLower(constructor.class + "::__construct"))
 	if ctor == nil {
 		return provenance{}
 	}

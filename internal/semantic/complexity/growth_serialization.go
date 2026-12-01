@@ -972,7 +972,7 @@ func (g *growthModel) target(c *scanCallable, e syntax.Expr) *scanCallable {
 	if !decl.ok {
 		return nil
 	}
-	return g.scan.callable(c, strings.ToLower(decl.class+"::"+decl.name))
+	return g.scan.callable(strings.ToLower(decl.class + "::" + decl.name))
 }
 
 func (g *growthModel) conditional(c *scanCallable, e syntax.Expr) bool {

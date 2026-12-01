@@ -2,6 +2,7 @@ package complexity
 
 import (
 	"slices"
+	"strings"
 
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/index"
@@ -23,7 +24,6 @@ const (
 	queryFunctionDecls
 	queryClass
 	queryConstant
-	queryCallable
 )
 
 // query is a question to the index: a kind and its arguments.
@@ -50,11 +50,13 @@ type queryLog struct {
 	ids     map[query]int32
 	queries []query
 	answers []answer
-	asked   map[*scanCallable]map[int32]struct{}
+	// last is the callable that last asked each question: one asking
+	// again in a row is not listed again.
+	last []*scanCallable
 }
 
 func newQueryLog() *queryLog {
-	return &queryLog{ids: map[query]int32{}, asked: map[*scanCallable]map[int32]struct{}{}}
+	return &queryLog{ids: map[query]int32{}}
 }
 
 // ask answers q, recording that c asked it.
@@ -68,6 +70,7 @@ func (m *scanModel) ask(c *scanCallable, q query) answer {
 		m.rec.ids[q] = id
 		m.rec.queries = append(m.rec.queries, q)
 		m.rec.answers = append(m.rec.answers, m.answer(q))
+		m.rec.last = append(m.rec.last, nil)
 	}
 	m.note(c, id)
 	return m.rec.answers[id]
@@ -75,12 +78,10 @@ func (m *scanModel) ask(c *scanCallable, q query) answer {
 
 // note records that c asked the question id.
 func (m *scanModel) note(c *scanCallable, id int32) {
-	set := m.rec.asked[c]
-	if set == nil {
-		set = map[int32]struct{}{}
-		m.rec.asked[c] = set
+	if m.rec.last[id] != c {
+		m.rec.last[id] = c
+		c.asked = append(c.asked, id)
 	}
-	set[id] = struct{}{}
 }
 
 // answer asks the index, and the callables of this build, q.
@@ -107,10 +108,6 @@ func (m *scanModel) answer(q query) answer {
 	case queryConstant:
 		if d := m.ix.Constant(q.a, m.php); d != nil {
 			return answer{ok: true, name: d.FQN, builtin: d.Builtin}
-		}
-	case queryCallable:
-		if cs := m.calls[q.a]; len(cs) == 1 {
-			return answer{ok: true, name: cs[0].file.Path}
 		}
 	}
 	return answer{}
@@ -140,11 +137,11 @@ func (m *scanModel) constant(c *scanCallable, fqn string) answer {
 	return m.ask(c, query{kind: queryConstant, a: fqn})
 }
 
-// callable returns the only callable declaring key, or nil.
-func (m *scanModel) callable(c *scanCallable, key string) *scanCallable {
-	if m.rec != nil && c != nil {
-		m.ask(c, query{kind: queryCallable, a: key})
-	}
+// callable returns the only callable declaring key, or nil. It is not a
+// recorded question: key comes from the answer to one (a method's class and
+// name, a function's name), and an update walks again the askers of the
+// answers naming a key whose callable changed (see reask).
+func (m *scanModel) callable(key string) *scanCallable {
 	if cs := m.calls[key]; len(cs) == 1 {
 		return cs[0]
 	}
@@ -152,19 +149,34 @@ func (m *scanModel) callable(c *scanCallable, key string) *scanCallable {
 }
 
 // reask starts the log of an update from the questions prev asked, answered
-// by this build, and reports the ones answered differently. Their ids stay.
-func (l *queryLog) reask(m *scanModel, prev *scanRetained) map[int32]bool {
+// by this build, and reports the ones answered differently, or naming a
+// callable key in moved, whose callable the asker looked up. Their ids stay.
+func (l *queryLog) reask(m *scanModel, prev *scanRetained, moved map[string]bool) map[int32]bool {
 	changed := map[int32]bool{}
 	l.queries = slices.Clone(prev.queries)
 	l.answers = make([]answer, len(prev.queries))
+	l.last = make([]*scanCallable, len(prev.queries))
 	for i, q := range prev.queries {
 		l.ids[q] = int32(i)
 		l.answers[i] = m.answer(q)
-		if l.answers[i] != prev.answers[i] {
+		if l.answers[i] != prev.answers[i] || len(moved) > 0 && moved[prev.answers[i].key(q.kind)] {
 			changed[int32(i)] = true
 		}
 	}
 	return changed
+}
+
+// key is the callable key an answer to a question of kind names, if any.
+func (a answer) key(kind queryKind) string {
+	switch {
+	case !a.ok:
+		return ""
+	case kind == queryMethod:
+		return strings.ToLower(a.class + "::" + a.name)
+	case kind == queryFunction:
+		return strings.ToLower(a.name)
+	}
+	return ""
 }
 
 // queryCompactSlack is how many questions no callable asks any more a log
@@ -187,9 +199,7 @@ func (l *queryLog) retain(m *scanModel, r *scanRetained, plan *scanPlan) {
 		if plan != nil && !plan.affected[key] {
 			ids = slices.Clone(plan.prev.asked[key])
 		}
-		for id := range l.asked[cs[0]] {
-			ids = append(ids, id)
-		}
+		ids = append(ids, cs[0].asked...)
 		slices.Sort(ids)
 		ids = slices.Compact(ids)
 		if len(ids) > 0 {
@@ -240,8 +250,7 @@ func (r *scanRetained) answersChanged(ix *index.Index, php phpversion.Version) b
 	}
 	m := &scanModel{ix: ix, php: php}
 	for i, q := range r.queries {
-		// The same files declare the same callables.
-		if q.kind != queryCallable && m.answer(q) != r.answers[i] {
+		if m.answer(q) != r.answers[i] {
 			return true
 		}
 	}
