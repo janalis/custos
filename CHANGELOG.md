@@ -38,7 +38,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   parent classes no longer make the editor rebuild the whole complexity view:
   it analyzes again the edited functions, those whose calls the edit resolves
   differently, and their callers. Over 890 recent laravel file changes, 57%
-  changed declarations and paid that rebuild.
+  changed declarations and paid that rebuild; on laravel, the update after
+  such an edit went from about 8.3 s to 5.8 s (the rest is the cross-file
+  flow update), while an update after a body edit costs about 4% more.
 - Saving or closing a document, and a function body changed on disk in a
   file of the project, no longer make the editor rebuild the whole complexity
   view: it updates it as after an edit (on laravel, about 0.65 s instead of
