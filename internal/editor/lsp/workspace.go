@@ -331,26 +331,31 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	if !ok || ix == nil {
 		return false
 	}
-	fs := addSource(ix, cfg, path, text)
+	// The build read the file as saved, which is what the buffer of a
+	// document just opened usually holds.
+	var saved []byte
 	if build != nil && prev == nil && build.FromDisk(path) {
-		// The build read the file as saved, which is what the buffer of a
-		// document just opened holds.
 		if disk, err := project.ReadSource(path); err == nil {
-			if bytes.Equal(disk, text) {
-				s.mu.Lock()
-				if s.flowBuild == build {
-					symbols := maps.Clone(s.flowSymbols)
-					symbols[path] = fs
-					s.flowSymbols = symbols
-				}
-				s.mu.Unlock()
-				return false
+			saved = disk
+			if !bytes.Equal(disk, text) {
+				// Read as the build's index read it, before the buffer
+				// replaces it: inferred returns resting on a name the
+				// project declares are dropped, as addSource drops them.
+				prev = extractSource(cfg, path, disk)
+				ix.DropStaleInferred(prev)
 			}
-			// As addSource reads the buffer: inferred returns resting on a
-			// name the project now declares are dropped from both.
-			prev = extractSource(cfg, path, disk)
-			ix.DropStaleInferred(prev)
 		}
+	}
+	fs := addSource(ix, cfg, path, text)
+	if saved != nil && prev == nil {
+		s.mu.Lock()
+		if s.flowBuild == build {
+			symbols := maps.Clone(s.flowSymbols)
+			symbols[path] = fs
+			s.flowSymbols = symbols
+		}
+		s.mu.Unlock()
+		return false
 	}
 	if build != nil && prev != nil {
 		// Summarize again only what the buffer's summaries reach and, when

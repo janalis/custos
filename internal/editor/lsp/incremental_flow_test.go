@@ -350,3 +350,32 @@ func TestOpenedDocumentWithStaleInferredReturns(t *testing.T) {
 		t.Fatalf("a body edit was taken for a declaration change: %v", changes)
 	}
 }
+
+// The saved declarations a document opened with other text is compared
+// with are those the build read: a buffer declaring the name a saved
+// function's inferred return rests on changes that function.
+func TestOpenedDocumentComparedWithSavedDeclarations(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php namespace App; function f() { return strlen('x'); } function g($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	defer s.setFlowUpdater(nil)
+	var changes []*index.Change
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src + " function strlen($s) { return $s->len(); }")}
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'f', Name: "app\\f"}) {
+		t.Fatalf("the function whose inferred return the buffer changes is not reached: %v", changes)
+	}
+}

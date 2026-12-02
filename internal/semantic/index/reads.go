@@ -52,8 +52,10 @@ func NewReads() *Reads { return &Reads{keys: map[ReadKey]struct{}{}} }
 func NewSharedReads() *Reads { return &Reads{mu: &sync.Mutex{}, keys: map[ReadKey]struct{}{}} }
 
 // UnknownReads returns reads every change meets: what was asked is not
-// known.
-func UnknownReads() *Reads { return &Reads{keys: map[ReadKey]struct{}{}, unknown: true} }
+// known. They are shared and never change.
+func UnknownReads() *Reads { return unknownReads }
+
+var unknownReads = &Reads{keys: map[ReadKey]struct{}{}, unknown: true}
 
 // Recording returns a handle on ix whose lookups record into r; nil r
 // records nothing.

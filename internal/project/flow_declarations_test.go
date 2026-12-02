@@ -256,9 +256,15 @@ func TestUpdateDeclarationsReachesAskers(t *testing.T) {
 	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["helper.php"]: src}, ix)); diff != "" {
 		t.Fatal(diff)
 	}
-	// What the update summarized again is recorded for the next one.
+	// What the update summarized again is recorded for the next one, its
+	// steps included.
 	if !next.asked[next.at[paths["caller.php"]]].Meets(change) {
 		t.Fatal("the caller's reads were not recorded again")
+	}
+	for _, name := range []string{"caller.php", "helper.php", "other.php"} {
+		if len(next.steps[next.at[paths[name]]]) == 0 {
+			t.Fatalf("%s keeps no step", name)
+		}
 	}
 	// Without a change, it is Update.
 	body := src + " // edited"
@@ -273,6 +279,11 @@ func TestUpdateDeclarationsInRecursion(t *testing.T) {
 	paths, files, ix := rescopeProject(t)
 	opt := syntax.Options{Version: phpversion.Default}
 	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	// A file outside the recursion holding an earlier summary that asked
+	// anything loses it.
+	loop := build.at[paths["loop.php"]]
+	kept := build.steps[loop][len(build.steps[loop])-1]
+	build.steps[loop] = []flowStep{{kept.result, kept.against, index.UnknownReads()}, kept}
 	sources := map[string]string{}
 	for _, edit := range []struct{ file, src string }{
 		{"ping.php", "<?php function ping($n, $m = 0) { if ($n) { pong(helper($n)); } exec($n); }"},
@@ -287,6 +298,9 @@ func TestUpdateDeclarationsInRecursion(t *testing.T) {
 		}
 		if diff := firstDifference(next, fullBuild(build, sources, ix)); diff != "" {
 			t.Fatalf("%s: %s", edit.file, diff)
+		}
+		if slices.ContainsFunc(next.steps[loop], func(step flowStep) bool { return step.reads == index.UnknownReads() }) {
+			t.Fatalf("%s: loop.php keeps a summary the change reaches", edit.file)
 		}
 		build = next
 	}

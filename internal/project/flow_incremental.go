@@ -135,15 +135,7 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 	}
 	b.retrace(next, dirty, probe)
 	b.restep(next, sourced, against)
-	if change != nil && next.steps != nil {
-		// A file the change does not reach may hold earlier summaries
-		// that asked what it changed: a later build must not take them.
-		for i, steps := range next.steps {
-			if slices.ContainsFunc(steps, func(step flowStep) bool { return step.reads.Meets(change) }) {
-				next.steps[i] = slices.DeleteFunc(slices.Clone(steps), func(step flowStep) bool { return step.reads.Meets(change) })
-			}
-		}
-	}
+	next.dropReached(change, func(i int) bool { return next.results[i] == b.results[i] && !edited[i] })
 	return next, true
 }
 
@@ -311,8 +303,26 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 			next.asked[i] = part.asked[k]
 		}
 	}
+	next.dropReached(change, func(i int) bool { return !scope[i] })
 	next.Snapshot = flow.NewSnapshotWithOptions(b.options, next.results...)
 	return next
+}
+
+// dropReached drops, from the steps of the files carried over from an
+// earlier build (those carried tells), the summaries that asked what change
+// reaches: a file the change does not reach may hold earlier summaries
+// made against the declarations it changed, which a later build must not
+// take (see reuse). A nil change drops nothing.
+func (b *FlowBuild) dropReached(change *index.Change, carried func(int) bool) {
+	if change == nil || b.steps == nil {
+		return
+	}
+	reached := func(step flowStep) bool { return step.reads.Meets(change) }
+	for i, steps := range b.steps {
+		if carried(i) && slices.ContainsFunc(steps, reached) {
+			b.steps[i] = slices.DeleteFunc(slices.Clone(steps), reached)
+		}
+	}
 }
 
 // links returns, for each file, the files declaring (by owners) a contract
