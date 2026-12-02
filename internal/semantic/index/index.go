@@ -889,23 +889,32 @@ func (ix *Index) Stats() (files, classes, functions, constants int) {
 	return len(ix.files), classes, functions, constants
 }
 
+// InferredOnDeclared reports whether the inferred returns of fs rest on a
+// function the index declares (see FileSymbols.ReturnDeps): DropStaleInferred
+// drops them.
+func (ix *Index) InferredOnDeclared(fs *FileSymbols) bool {
+	defer ix.runlock(ix.rlock())
+	for _, d := range fs.ReturnDeps {
+		if len(ix.functions[key(d)]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// Settle applies to fs, declarations not added, what Add would apply to
+// them: inferred returns resting on a function the index declares are
+// dropped, and the type aliases its classes import linked.
+func (ix *Index) Settle(fs *FileSymbols) {
+	ix.DropStaleInferred(fs)
+	ix.linkAliases(fs)
+}
+
 // DropStaleInferred clears the body-inferred return types of fs when the
 // index declares one of its ReturnDeps (a namespaced function the inference
 // took for the global one). Call it before fs is shared with readers.
 func (ix *Index) DropStaleInferred(fs *FileSymbols) {
-	if len(fs.ReturnDeps) == 0 {
-		return
-	}
-	stale := false
-	locked := ix.rlock()
-	for _, d := range fs.ReturnDeps {
-		if len(ix.functions[key(d)]) > 0 {
-			stale = true
-			break
-		}
-	}
-	ix.runlock(locked)
-	if !stale {
+	if !ix.InferredOnDeclared(fs) {
 		return
 	}
 	for _, f := range fs.Functions {

@@ -338,11 +338,9 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		if disk, err := project.ReadSource(path); err == nil {
 			saved = disk
 			if !bytes.Equal(disk, text) {
-				// Read as the build's index read it, before the buffer
-				// replaces it: inferred returns resting on a name the
-				// project declares are dropped, as addSource drops them.
+				// Settled as addSource settles the buffer's.
 				prev = extractSource(cfg, path, disk)
-				ix.DropStaleInferred(prev)
+				ix.Settle(prev)
 			}
 		}
 	}
@@ -357,7 +355,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		s.mu.Unlock()
 		return false
 	}
-	if build != nil && prev != nil {
+	// Inferred returns resting on a function the project declares are
+	// dropped from the declarations as the index holds them now, maybe not
+	// as the build read them: the summaries are built again.
+	if build != nil && prev != nil && !ix.InferredOnDeclared(prev) && !ix.InferredOnDeclared(fs) {
 		// Summarize again only what the buffer's summaries reach and, when
 		// its declarations changed, the files whose summaries asked the
 		// index what the change answers differently.
@@ -381,9 +382,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		if ok {
 			s.mu.Lock()
 			if s.flowBuild == build {
-				// Changed declarations change what the index answers the
-				// other documents' analyses, whatever the summaries.
-				changed := change != nil || !next.Snapshot.Equal(build.Snapshot)
+				// Declarations other files see change what the index
+				// answers the other documents' analyses, whatever the
+				// summaries.
+				changed := change != nil && len(change.Keys()) > 0 || !next.Snapshot.Equal(build.Snapshot)
 				symbols := maps.Clone(s.flowSymbols)
 				symbols[path] = fs
 				s.flowBuild, s.flowSymbols, s.flow = next, symbols, next.Snapshot
