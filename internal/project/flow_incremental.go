@@ -3,6 +3,7 @@ package project
 import (
 	"context"
 	"hash/maphash"
+	"iter"
 	"maps"
 	"runtime"
 	"slices"
@@ -25,7 +26,16 @@ import (
 // summarized again. ok is false when a changed path is not one of the
 // build's files, or when ctx is done before the update completes (what it
 // summarized is then dropped).
+//
+// The dependency answers a declaration update forgot that no build settled
+// yet (one that failed, see flow.Vendor.Pending) reach the files that read
+// them too.
 func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *index.Index) (*FlowBuild, bool) {
+	if v := b.options.Vendor; v != nil && v.Records() {
+		if pending := v.Pending(); len(pending) > 0 {
+			return b.dropping(ctx, changed, &reach{}, pending, ix)
+		}
+	}
 	return b.update(ctx, changed, nil, ix)
 }
 
@@ -38,22 +48,36 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // dependency summaries do not record what they asked. Those that asked a
 // question change reaches are forgotten, from the provider the build shares
 // with the ones before (see flow.Vendor.Drop), and the files that read them
-// summarized again: a build before this one must not be updated again. A
-// nil change is Update.
+// summarized again: they stay pending for the builds sharing the provider
+// until an update succeeds. A nil change is Update.
 func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
 	if change == nil {
 		return b.Update(ctx, changed, ix)
 	}
-	if b.asked == nil || change.All() || b.options.Vendor != nil && !b.options.Vendor.Records() {
+	v := b.options.Vendor
+	if b.asked == nil || change.All() || v != nil && !v.Records() {
 		return nil, false
 	}
-	r := &reach{change: change, dropped: map[string]bool{}}
-	if b.options.Vendor != nil {
-		for _, key := range b.options.Vendor.Drop(change) {
-			r.dropped[key] = true
-		}
+	if v == nil {
+		return b.update(ctx, changed, &reach{change: change}, ix)
 	}
-	return b.update(ctx, changed, r, ix)
+	return b.dropping(ctx, changed, &reach{change: change}, v.Drop(change), ix)
+}
+
+// dropping is update after r, the dependency answers of the keys dropped
+// forgotten too: those keys are settled once the update succeeds, and stay
+// pending when it does not (a changed path the build lacks, a build that
+// does not tell which files read what, ctx done).
+func (b *FlowBuild) dropping(ctx context.Context, changed map[string][]byte, r *reach, dropped []string, ix *index.Index) (*FlowBuild, bool) {
+	r.dropped = map[string]bool{}
+	for _, key := range dropped {
+		r.dropped[key] = true
+	}
+	next, ok := b.update(ctx, changed, r, ix)
+	if ok {
+		b.options.Vendor.Settle(dropped)
+	}
+	return next, ok
 }
 
 // reach is what a declaration change reaches: the questions to the index
@@ -64,17 +88,18 @@ type reach struct {
 	dropped map[string]bool
 }
 
-// asked reports whether summaries that asked the index reads and consulted
-// the contracts named by consulted (any case) may come out differently.
-func (r *reach) asked(reads *index.Reads, consulted []string) bool {
-	if reads.Meets(r.change) {
-		return true
-	}
-	if len(r.dropped) > 0 {
-		for _, name := range consulted {
-			if r.dropped[names.Fold(name)] {
-				return true
-			}
+// meets reports whether summaries that asked the index reads may come out
+// differently.
+func (r *reach) meets(reads *index.Reads) bool {
+	return r.change != nil && reads.Meets(r.change)
+}
+
+// consults reports whether summaries that consulted the contracts named
+// (any case) may come out differently.
+func (r *reach) consults(consulted iter.Seq[string]) bool {
+	for name := range consulted {
+		if r.dropped[names.Fold(name)] {
+			return true
 		}
 	}
 	return false
@@ -82,7 +107,7 @@ func (r *reach) asked(reads *index.Reads, consulted []string) bool {
 
 // step reports whether r reaches a recorded summary.
 func (r *reach) step(s flowStep) bool {
-	return r.asked(s.reads, s.result.Consulted())
+	return r.meets(s.reads) || len(r.dropped) > 0 && r.consults(slices.Values(s.result.Consulted()))
 }
 
 // update is Update summarizing again, with the changed files, those whose
@@ -101,12 +126,13 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 	sourced := slices.Clone(dirty)
 	var reached int
 	if r != nil {
-		if len(r.dropped) > 0 && !b.traced {
+		dropping := len(r.dropped) > 0
+		if dropping && !b.traced {
 			return nil, false // which files read the answers is unknown
 		}
 		for i, reads := range b.asked {
 			// A file whose record is only a hint may have read anything.
-			if !edited[i] && (r.asked(reads, slices.Collect(maps.Keys(b.seen[i]))) || len(r.dropped) > 0 && b.stale != nil && b.stale[i]) {
+			if !edited[i] && (r.meets(reads) || dropping && (r.consults(maps.Keys(b.seen[i])) || b.stale != nil && b.stale[i])) {
 				dirty = append(dirty, i)
 				reached++
 			}
@@ -127,12 +153,24 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 	}
 	var mu sync.Mutex
 	trees := map[int]*syntax.File{}
+	// read holds the hash of each source read from disk: the steps made
+	// from it describe that source, maybe not the one the build read.
+	read := map[int]uint64{}
 	tree := func(i int) *syntax.File {
 		mu.Lock()
 		t, ok := trees[i]
 		mu.Unlock()
 		if !ok {
-			t = parseFlowSource(b.files[i], next.sources[b.files[i]], b.opt)
+			src := next.sources[b.files[i]]
+			if src == nil {
+				src, _ = ReadSource(b.files[i])
+				if src != nil {
+					mu.Lock()
+					read[i] = maphash.Bytes(sourceSeed, src)
+					mu.Unlock()
+				}
+			}
+			t = parseFlowSource(b.files[i], src, b.opt)
 			mu.Lock()
 			trees[i] = t
 			mu.Unlock()
@@ -188,6 +226,11 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 	}
 	b.retrace(next, dirty, probe)
 	b.restep(next, sourced, against)
+	if next.hashes != nil {
+		for i, hash := range read {
+			next.hashes[i] = hash
+		}
+	}
 	next.dropReached(r, func(i int) bool { return next.results[i] == b.results[i] && !edited[i] })
 	next.count(r, reached)
 	return next, true

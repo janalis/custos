@@ -35,8 +35,12 @@ type Vendor struct {
 	mu    sync.Mutex
 	files map[string]*vendorFile
 	// generation counts the Drops: an answer computed across one, maybe
-	// from what it dropped, is not kept.
+	// from what it dropped, is computed again.
 	generation uint64
+	// pending holds the keys Drop forgot that no build has settled yet (see
+	// Settle): the summaries that consulted them may rest on what was
+	// forgotten.
+	pending map[string]bool
 	// answers memoizes lookups by key: flow asks the same contracts and class
 	// metadata for every call.
 	answers readmap.Map[string, *vendorAnswer]
@@ -75,9 +79,9 @@ func (v *Vendor) Records() bool { return v.records }
 
 // Drop forgets, after a declaration change of the index, the answers that
 // asked the index a question change reaches, and the files whose summaries
-// did, and returns the keys of the answers forgotten: they are answered
-// again from the index as it is. A provider that does not record forgets
-// every answer.
+// did: they are answered again from the index as it is. It returns the keys
+// of every answer forgotten that no build settled yet, these included (see
+// Pending). A provider that does not record forgets every answer.
 func (v *Vendor) Drop(change *index.Change) []string {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -88,9 +92,42 @@ func (v *Vendor) Drop(change *index.Change) []string {
 			delete(v.files, path)
 		}
 	}
-	return v.answers.DeleteFunc(func(_ string, a *vendorAnswer) bool {
+	for _, key := range v.answers.DeleteFunc(func(_ string, a *vendorAnswer) bool {
 		return !v.records || a.reads.Meets(change) || a.file != nil && stale(a.file)
-	})
+	}) {
+		if v.pending == nil {
+			v.pending = map[string]bool{}
+		}
+		v.pending[key] = true
+	}
+	return v.pendingLocked()
+}
+
+// Pending returns the keys of the answers Drop forgot that no build settled
+// yet: a build sharing the provider may hold summaries resting on what they
+// answered before.
+func (v *Vendor) Pending() []string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.pendingLocked()
+}
+
+func (v *Vendor) pendingLocked() []string {
+	keys := make([]string, 0, len(v.pending))
+	for key := range v.pending {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+// Settle records that a build summarized again every file that consulted
+// the answers keys names: they are no longer pending.
+func (v *Vendor) Settle(keys []string) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, key := range keys {
+		delete(v.pending, key)
+	}
 }
 
 // String keeps option printing (cache keys) independent of the provider.
@@ -101,17 +138,21 @@ func (v *Vendor) lookup(key string) (Summary, bool) {
 	if answer, ok := v.answers.Load(key); ok {
 		return answer.summary, answer.ok
 	}
-	v.mu.Lock()
-	generation := v.generation
-	v.mu.Unlock()
-	answer := v.answer(key)
-	v.mu.Lock()
-	// An answer computed across a Drop may rest on what it dropped.
-	if generation == v.generation {
-		v.answers.Store(key, answer)
+	for {
+		v.mu.Lock()
+		generation := v.generation
+		v.mu.Unlock()
+		answer := v.answer(key)
+		v.mu.Lock()
+		// An answer computed across a Drop may rest on what it dropped:
+		// it is computed again.
+		if generation == v.generation {
+			v.answers.Store(key, answer)
+			v.mu.Unlock()
+			return answer.summary, answer.ok
+		}
+		v.mu.Unlock()
 	}
-	v.mu.Unlock()
-	return answer.summary, answer.ok
 }
 
 // view returns the index the questions recorded into reads ask.
@@ -122,16 +163,13 @@ func (v *Vendor) view(reads *index.Reads) *index.Index {
 	return v.index.Recording(reads)
 }
 
-// newReads returns reads for a question when the provider records.
-func (v *Vendor) newReads() *index.Reads {
-	if !v.records {
-		return nil
-	}
-	return index.NewSharedReads()
-}
-
 func (v *Vendor) answer(key string) *vendorAnswer {
-	reads := v.newReads()
+	// An answer's reads are written before it is stored and read after; a
+	// file's may be read by a Drop while it is summarized.
+	var reads *index.Reads
+	if v.records {
+		reads = index.NewReads()
+	}
 	path := v.declaringFile(v.view(reads), key)
 	if path == "" {
 		return &vendorAnswer{reads: reads}
@@ -139,7 +177,10 @@ func (v *Vendor) answer(key string) *vendorAnswer {
 	v.mu.Lock()
 	f := v.files[path]
 	if f == nil {
-		f = &vendorFile{reads: v.newReads()}
+		f = &vendorFile{}
+		if v.records {
+			f.reads = index.NewSharedReads()
+		}
 		v.files[path] = f
 	}
 	v.mu.Unlock()

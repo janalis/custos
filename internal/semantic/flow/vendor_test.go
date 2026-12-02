@@ -176,6 +176,11 @@ func TestVendorDrop(t *testing.T) {
 	if _, ok := rec.lookup(`lib\pass`); !ok {
 		t.Fatal("a dropped answer is not answered again")
 	}
+	// Until a build settles them, the keys dropped stay pending.
+	if pending := rec.Pending(); len(pending) != 2 {
+		t.Fatalf("pending %v", pending)
+	}
+	rec.Settle(dropped)
 	// Declaring the missing function changes where it is declared.
 	dropped = rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; function missing() {}`))
 	if !slices.Equal(dropped, []string{`lib\missing`}) {
@@ -188,22 +193,28 @@ func TestVendorDrop(t *testing.T) {
 	}
 }
 
-// An answer computed across a Drop is given but not kept: it may rest on
-// what the Drop forgot.
+// An answer computed across a Drop may rest on what it forgot: it is
+// computed again.
 func TestVendorAnswerAcrossDrop(t *testing.T) {
 	ix := index.New(stubs.Index())
 	ix.Add(index.Extract(syntax.Parse("vendor/lib/f.php", []byte(`<?php namespace Lib; function pass($x) { return $x; }`), syntax.Options{Version: phpversion.Max})))
+	changeOf(t, ix, "src/app.php", `function one() {}`)
 	var rec *Vendor
+	reads := 0
 	read := func(string) ([]byte, error) {
-		rec.Drop(changeOf(t, ix, "src/app.php", `function other() {}`))
-		return []byte(`<?php namespace Lib; function pass($x) { return $x; }`), nil
+		if reads++; reads == 1 {
+			rec.Drop(changeOf(t, ix, "src/app.php", `function other() {}`))
+		}
+		return []byte(`<?php namespace Lib; function pass($x) { return \one($x); }`), nil
 	}
 	rec = NewVendor(ix, syntax.Options{Version: phpversion.Max}, false, func(path string) bool { return strings.HasPrefix(path, "vendor/") }, read).Recording()
 	if _, ok := rec.lookup(`lib\pass`); !ok {
 		t.Fatal("unanswered")
 	}
-	if rec.answers.Len() != 0 {
-		t.Fatal("an answer computed across a Drop was kept")
+	// The file was summarized after the Drop: computed again, the answer
+	// takes it as it is, and is kept.
+	if reads != 1 || rec.answers.Len() != 1 {
+		t.Fatalf("reads %d, answers %d", reads, rec.answers.Len())
 	}
 }
 

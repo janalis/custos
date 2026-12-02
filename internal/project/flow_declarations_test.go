@@ -479,3 +479,45 @@ func TestUpdateDeclarationsReachingManyFiles(t *testing.T) {
 		t.Fatal(diff)
 	}
 }
+
+// The dependency answers a failed update forgot stay pending: the next
+// update, of a body alone, summarizes again the files that read them.
+func TestPendingDependencyAnswers(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; class A { function go($c) { return $c; } } class B { function go($c) { return 'safe'; } } function pass($x) { $h = \\App\\make(); return $h->go($x); }",
+		"src/make.php":     "<?php namespace App; function make(): \\Lib\\A { return factory(); }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+		"src/other.php":    "<?php function other($x) { return $x; }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(paths[name]), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, paths[name], src)
+	}
+	files := []string{paths["src/caller.php"], paths["src/make.php"], paths["src/other.php"]}
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(append(slices.Clone(files), paths["vendor/lib/f.php"]), opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	src := "<?php namespace App; function make(): \\Lib\\B { return factory(); }"
+	change := declare(t, ix, paths["src/make.php"], src, opt)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := build.UpdateDeclarations(canceled, map[string][]byte{paths["src/make.php"]: []byte(src)}, ix, change); ok {
+		t.Fatal("a canceled update completed")
+	}
+	if len(build.options.Vendor.Pending()) == 0 {
+		t.Fatal("the answers a failed update forgot are not pending")
+	}
+	body := src + " // edited"
+	next, ok := build.Update(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(body)}, ix)
+	if !ok || next.reached == 0 || len(build.options.Vendor.Pending()) != 0 {
+		t.Fatalf("update ok=%v, reached %d, pending %v", ok, next.reached, build.options.Vendor.Pending())
+	}
+	full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(body), nil}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(next, full); diff != "" {
+		t.Fatal(diff)
+	}
+}
