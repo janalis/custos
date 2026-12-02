@@ -53,7 +53,7 @@ func TestFlowHooksStayWithTheirServer(t *testing.T) {
 	if builds != 1 {
 		t.Fatal("another server used the build override")
 	}
-	left.setFlowUpdater(func(_ context.Context, build *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	left.setFlowUpdater(func(_ context.Context, build *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		updates++
 		return build.Update(context.Background(), changed, ix)
 	})

@@ -349,15 +349,23 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			prev = extractSource(cfg, path, disk)
 		}
 	}
-	if build != nil && prev != nil && index.SameDeclarations(prev, fs) {
-		// No other file sees a change: summarize again only what the
-		// buffer's summaries reach.
+	if build != nil && prev != nil {
+		// Summarize again only what the buffer's summaries reach and, when
+		// its declarations changed, the files whose summaries asked the
+		// index what the change answers differently.
+		var change *index.Change
+		if !index.SameDeclarations(prev, fs) {
+			change = ix.Change(prev, fs)
+		}
 		if updater == nil {
-			updater = func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
-				return b.Update(ctx, changed, ix)
+			updater = func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+				if change == nil {
+					return b.Update(ctx, changed, ix)
+				}
+				return b.UpdateDeclarations(ctx, changed, ix, change)
 			}
 		}
-		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix)
+		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		if ctx.Err() != nil {
 			// A full build started since: it reads this buffer too.
 			return false
@@ -493,5 +501,7 @@ var (
 // A deferred update from another server cannot observe a test's replacements.
 type (
 	flowBuilder func(context.Context, []string, [][]byte, syntax.Options, *index.Index, flow.Options, map[string]int) *project.FlowBuild
-	flowUpdater func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index) (*project.FlowBuild, bool)
+	// flowUpdater updates a build after the changed buffers changed, their
+	// declarations as change tells (nil when they did not).
+	flowUpdater func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index, *index.Change) (*project.FlowBuild, bool)
 )

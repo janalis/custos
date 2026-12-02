@@ -58,7 +58,7 @@ func TestSupersededWorkIsDropped(t *testing.T) {
 
 	uri := "file://" + path
 	s.docs[uri] = &document{path: path, text: append(append([]byte(nil), source...), " // edited"...)}
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		s.supersede()
 		return b.Update(ctx, changed, ix)
 	})

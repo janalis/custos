@@ -84,7 +84,7 @@ func TestIncrementalFlowRefresh(t *testing.T) {
 	// Another refresh published meanwhile: the update is dropped and the
 	// summaries rebuilt.
 	defer s.setFlowUpdater(nil)
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		next, ok := b.Update(ctx, changed, ix)
 		s.flowBuild = nil
 		return next, ok
@@ -92,7 +92,7 @@ func TestIncrementalFlowRefresh(t *testing.T) {
 	if !edit("<?php function invoke($arg, $more = null) { system($arg); // concurrent\n}") || s.flowBuild == nil {
 		t.Fatal("superseded update not rebuilt")
 	}
-	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index, *index.Change) (*project.FlowBuild, bool) {
 		return nil, false
 	})
 	if !edit("<?php function invoke($arg, $more = null) { system($arg); // refused\n}") {
@@ -151,7 +151,7 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 	defer s.setFlowUpdater(nil)
 	var updates []string
 	running := false
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		if !strings.Contains(out.String(), "publishDiagnostics") {
 			t.Error("summaries updated before the document was analyzed")
 		}
@@ -179,7 +179,7 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 	if len(updates) != 2 || !strings.Contains(updates[1], "later") || s.reflowing {
 		t.Fatalf("updates: %q reflowing=%v", updates, s.reflowing)
 	}
-	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index, *index.Change) (*project.FlowBuild, bool) {
 		panic("update")
 	})
 	s.reflow(uri)
@@ -189,8 +189,8 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 }
 
 // A document opened with other text than the saved file updates the build
-// the file was summarized in when the declarations are the same, and
-// rebuilds it otherwise or when the file cannot be read.
+// the file was summarized in, its declarations changed or not, and rebuilds
+// it when the file cannot be read.
 func TestOpenedDocumentUpdatesBuild(t *testing.T) {
 	for _, tc := range []struct {
 		name, text string
@@ -198,7 +198,7 @@ func TestOpenedDocumentUpdatesBuild(t *testing.T) {
 		rebuilt    bool
 	}{
 		{"same declarations", "<?php function invoke($arg) { echo $arg; }", false, false},
-		{"other declarations", "<?php function invoke($arg, $more = null) { system($arg); }", false, true},
+		{"other declarations", "<?php function invoke($arg, $more = null) { system($arg); }", false, false},
 		{"unreadable file", "<?php function invoke($arg) { echo $arg; }", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -255,7 +255,7 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 	s.buildIndex()
 	defer s.setFlowUpdater(nil)
 	updated := make(chan string, 4)
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		for path := range changed {
 			// Other white-box servers can still have a deferred update. Only
 			// this workspace belongs to the pause being measured here.
