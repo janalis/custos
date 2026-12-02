@@ -53,6 +53,8 @@ type document struct {
 type typedState struct {
 	fs   *index.FileSymbols
 	seen bool
+	// seq orders the states recorded (see Server.flowStates).
+	seq uint64
 }
 
 // typedSince is when the index took a buffer's declarations: the runs
@@ -97,6 +99,8 @@ type Server struct {
 	// it, and whether one ran then: a run meanwhile read them.
 	flowRuns  uint64
 	flowSince map[string]typedSince
+	// flowStates counts the typed states recorded.
+	flowStates uint64
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.

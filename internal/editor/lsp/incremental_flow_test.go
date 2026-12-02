@@ -620,7 +620,7 @@ func TestFlowEpochWithoutDiscovery(t *testing.T) {
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.flowBuildEpoch != 0 || s.flowEpoch == 0 {
+	if s.flowBuildEpoch == s.flowEpoch {
 		t.Fatal("a failed discovery left a build to update")
 	}
 }
@@ -800,7 +800,7 @@ func TestPauseDuringRefresh(t *testing.T) {
 		t.Fatal("the declarations replaced were not recorded")
 	}
 	s.close(uri)
-	if len(s.flowTypedStates[path]) != 0 {
+	if len(s.flowTypedStates[path]) != 0 || s.flowSince[path] != (typedSince{}) || s.flowEdited[path] != nil {
 		t.Fatal("closing the document kept the declarations typed into it")
 	}
 }
@@ -925,5 +925,54 @@ func TestSupersededUpdateAfterTheBuildEnded(t *testing.T) {
 	defer s.mu.Unlock()
 	if !s.flowPending[uri] || s.flowAfter[uri] {
 		t.Fatalf("pending %v, after %v", s.flowPending, s.flowAfter)
+	}
+}
+
+// The update after a pause reading a buffer newer than the declarations
+// indexed last records those as typed: a run read them.
+func TestUpdateRecordsTheDeclarationsItReplaces(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	var changes []*index.Change
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	s.mu.Lock()
+	s.docs[uri].text = []byte(src + " class Typed {}")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.flowRuns++                   // a run reads the declarations typed
+	s.docs[uri].text = []byte(src) // typed back, not indexed before the pause
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+		t.Fatalf("the declarations the update replaced were not recorded: %v", changes)
+	}
+	// A full build published reads every buffer: the states typed before
+	// it are forgotten.
+	s.mu.Lock()
+	s.docs[uri].text = []byte(src + " class Again {}")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.refreshFlow()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.flowTypedStates[path]) != 0 {
+		t.Fatalf("states typed before a published build kept: %d", len(s.flowTypedStates[path]))
 	}
 }

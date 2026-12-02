@@ -69,6 +69,8 @@ func (s *Server) close(uri string) {
 				d.timer.Stop()
 			}
 			delete(s.flowTypedStates, d.path)
+			delete(s.flowSince, d.path)
+			delete(s.flowEdited, d.path)
 		}
 		delete(s.docs, uri)
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})

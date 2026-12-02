@@ -304,12 +304,21 @@ func (s *Server) indexDoc(uri string) {
 	if !ok || ix == nil {
 		return
 	}
+	s.installBuffer(ix, cfg, path, text)
+}
+
+// installBuffer indexes the declarations of the buffer of path read from
+// text in place of those the index holds, and returns them, recording
+// those it replaces (see typedChanges): a flow update or build may have
+// read them.
+func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string, text []byte) *index.FileSymbols {
 	was := ix.Symbols(path)
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
-	addSource(ix, cfg, path, text)
+	fs := addSource(ix, cfg, path, text)
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0
 	since, ok := s.flowSince[path]
 	seen := running || !ok || since.running || since.runs != s.flowRuns
@@ -317,13 +326,14 @@ func (s *Server) indexDoc(uri string) {
 		if s.flowTypedStates == nil {
 			s.flowTypedStates = map[string][]typedState{}
 		}
-		s.flowTypedStates[path] = append(states, typedState{was, seen})
+		s.flowStates++
+		s.flowTypedStates[path] = append(states, typedState{was, seen, s.flowStates})
 	}
 	if s.flowSince == nil {
 		s.flowSince = map[string]typedSince{}
 	}
 	s.flowSince[path] = typedSince{s.flowRuns, running}
-	s.mu.Unlock()
+	return fs
 }
 
 // typedChanges makes the dependency answers of the build in use forget, at
@@ -432,12 +442,16 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			}
 		}
 	}
-	fs := addSource(ix, cfg, path, text)
+	// The buffer as it is now: an edit since this pause began is
+	// indexed, not taken back.
+	s.mu.Lock()
+	if d, ok := s.docs[uri]; ok {
+		text = d.text
+	}
+	s.mu.Unlock()
+	fs := s.installBuffer(ix, cfg, path, text)
 	typed := s.typedChanges(ix, path, fs)
 	s.mu.Lock()
-	if s.flowSince == nil {
-		s.flowSince = map[string]typedSince{}
-	}
 	// The update after this pause reads them: a later state replacing
 	// them was not read but by a run after it.
 	s.flowSince[path] = typedSince{runs: s.flowRuns}
@@ -585,23 +599,20 @@ func (s *Server) refreshFlow() {
 	sort.Slice(buffers, func(i, j int) bool { return buffers[i].path < buffers[j].path })
 	built := make(map[string]*index.FileSymbols, len(buffers))
 	for _, b := range buffers {
-		built[b.path] = addSource(ix, cfg, b.path, b.src)
+		built[b.path] = s.installBuffer(ix, cfg, b.path, b.src)
 	}
 	paths := []string{}
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))
 	}
+	// The states typed before are read by this build.
+	s.mu.Lock()
+	states := s.flowStates
+	s.mu.Unlock()
 	files, err := project.Discover(paths, cfg.Exclude)
 	if err != nil {
-		// No build can tell the files: the summaries stay as they are, and
-		// none is updated, until one can.
-		s.mu.Lock()
-		// The build in use read an index changed since, unless the build
-		// was asked for in its epoch (a declaration change refused).
-		if s.flowBuild == previous && s.flowBuildEpoch != epoch {
-			s.flowBuildEpoch = 0
-		}
-		s.mu.Unlock()
+		// No build can tell the files: the summaries stay as they are. The
+		// build in use is updated while it is of the current epoch.
 		return
 	}
 	opt := cfg.Parse()
@@ -647,6 +658,9 @@ func (s *Server) refreshFlow() {
 	if published {
 		s.flow, s.flowBuild, s.flowSymbols, s.flowBuildEpoch = build.Snapshot, build, built, epoch
 		s.flowEdited = nil // the build read every buffer
+		for path, typed := range s.flowTypedStates {
+			s.flowTypedStates[path] = slices.DeleteFunc(typed, func(st typedState) bool { return st.seq <= states })
+		}
 		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()
