@@ -66,7 +66,8 @@ func (m *Map[K, V]) Load(k K) (V, bool) {
 }
 
 // Store stores v under k unless k already has a value, and reports whether
-// it did. Entries never change: callers store equivalent values for a key.
+// it did. Entries change only through deletion (see DeleteFunc): until then
+// callers store equivalent values for a key.
 func (m *Map[K, V]) Store(k K, v V) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()

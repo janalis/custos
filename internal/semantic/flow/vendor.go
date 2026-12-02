@@ -80,9 +80,10 @@ func (v *Vendor) Recording() *Vendor {
 // Records reports whether the answers record what they ask the index.
 func (v *Vendor) Records() bool { return v.records }
 
-// Drop forgets, after a declaration change of the index, the answers that
-// asked the index a question change reaches, and the files whose summaries
-// did: they are answered again from the index as it is, and pending until a
+// Drop forgets, after a declaration change of the index (the caller makes
+// it for every change it makes while the provider is in use, or starts a
+// new provider), the answers that asked the index a question change
+// reaches, and the files whose summaries did: they are answered again from the index as it is, and pending until a
 // build settles them (see Pending). A provider that does not record forgets
 // every answer.
 func (v *Vendor) Drop(change *index.Change) {

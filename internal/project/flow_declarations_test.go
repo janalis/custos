@@ -309,8 +309,9 @@ func TestUpdateDeclarationsInRecursion(t *testing.T) {
 }
 
 // An update cannot tell what a build that did not record its summaries'
-// questions reaches, nor what a change of every question or one the
-// dependency summaries asked does.
+// questions reaches: it refuses. A change of every question, or a provider
+// that does not record what the dependency summaries asked, builds every
+// file from none, as a full build, from a new provider and chain.
 func TestUpdateDeclarationsRefuses(t *testing.T) {
 	paths, files, ix := rescopeProject(t)
 	opt := syntax.Options{Version: phpversion.Default}
@@ -322,16 +323,22 @@ func TestUpdateDeclarationsRefuses(t *testing.T) {
 	}
 	options := flow.Options{Vendor: flow.NewVendor(ix, opt, false, func(string) bool { return false }, nil)}
 	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
-	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)); ok {
-		t.Fatal("a change of every question updated")
+	fromNone := func(next *FlowBuild, ok bool) {
+		t.Helper()
+		if !ok || next.owed == build.owed || next.options.Vendor == build.options.Vendor {
+			t.Fatalf("update ok=%v: not built from none on a chain and provider of its own", ok)
+		}
+		if diff := firstDifference(next, fullBuild(build, map[string]string{path: src}, ix)); diff != "" {
+			t.Fatal(diff)
+		}
 	}
+	fromNone(build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)))
 	if options.Vendor.Records() || !build.options.Vendor.Records() {
 		t.Fatal("the recorded build's dependency summaries do not record, or the command line's do")
 	}
+	build = BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
 	build.options.Vendor = options.Vendor
-	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
-		t.Fatal("dependency summaries that recorded nothing updated")
-	}
+	fromNone(build.UpdateDeclarations(context.Background(), edit, ix, change))
 	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok {
 		t.Fatal("an unknown file updated")
 	}
@@ -447,12 +454,17 @@ func TestUpdateDeclarationsDropsDependencyAnswers(t *testing.T) {
 		t.Fatal(diff)
 	}
 	// Without a record of what each file consulted, the readers of the
-	// answers forgotten are unknown.
+	// answers forgotten are unknown: the update builds from none.
 	next.traced = false
 	back := "<?php namespace App; function make(): \\Lib\\A { return factory(); }"
 	change = declare(t, ix, paths["src/make.php"], back, opt)
-	if _, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(back)}, ix, change); ok {
-		t.Fatal("an update without records of the files' reads updated")
+	again, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(back)}, ix, change)
+	if !ok || again.owed == next.owed {
+		t.Fatal("an update without records of the files' reads did not build from none")
+	}
+	full = BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(back)}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(again, full); diff != "" {
+		t.Fatal(diff)
 	}
 }
 
@@ -522,6 +534,16 @@ func TestOwedByFailedUpdates(t *testing.T) {
 	if _, ok := build.Update(context.Background(), map[string][]byte{"unknown.php": nil}, ix); ok {
 		t.Fatal("an unknown file updated")
 	}
+	// An update of another file does it too, with the source the change
+	// was made with.
+	elsewhere, ok := build.Update(context.Background(), map[string][]byte{paths["src/other.php"]: []byte("<?php function other($x) { return $x; } // edited")}, ix)
+	if !ok || string(elsewhere.sources[paths["src/make.php"]]) != src {
+		t.Fatalf("update ok=%v lost the source of the change owed", ok)
+	}
+	full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(src), []byte("<?php function other($x) { return $x; } // edited")}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(elsewhere, full); diff != "" {
+		t.Fatal(diff)
+	}
 	body := src + " // edited"
 	var last *FlowBuild
 	for range 2 {
@@ -568,13 +590,23 @@ func TestPublishedSettles(t *testing.T) {
 		t.Fatal("publishing did not settle what the update did")
 	}
 	next.Published()
-	// A refused change is owed until a build from none: every update of
-	// the chain refuses.
-	if _, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, index.New(nil).Change(nil, nil)); ok {
-		t.Fatal("a change of every question updated")
-	}
-	if _, ok := next.Update(context.Background(), map[string][]byte{path: []byte(src + " // body")}, ix); ok {
-		t.Fatal("an update after a refused change updated")
+	// A change no update can do is owed until a build from none: every
+	// update of the chain builds from none, with the sources edited.
+	for _, update := range []func() (*FlowBuild, bool){
+		func() (*FlowBuild, bool) {
+			return next.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, index.New(nil).Change(nil, nil))
+		},
+		func() (*FlowBuild, bool) {
+			return next.Update(context.Background(), map[string][]byte{paths["loop.php"]: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // edited")}, ix)
+		},
+	} {
+		built, ok := update()
+		if !ok || built.owed == next.owed || !next.owed.refused {
+			t.Fatal("an update of a refused chain did not build from none")
+		}
+		if got := string(built.sources[path]); got != src {
+			t.Fatalf("the source edited with the change refused is lost: %q", got)
+		}
 	}
 	// So is a change of a file the build lacks.
 	other := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
