@@ -36,7 +36,8 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // UpdateDeclarations is Update after the declarations of the changed files
 // changed too, as change describes them (see index.Change), ix holding the
 // new ones. The files whose summaries asked the index a question change
-// reaches are summarized again too, from their sources as they were. The
+// reaches are summarized again too, from their supplied sources or else
+// from disk. The
 // dependency answers that asked one are forgotten from the provider the
 // build shares with the builds before (see flow.Vendor.Drop), and the files
 // that consulted them summarized again. What the change reaches stays owed
@@ -145,6 +146,15 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 		next.settles = &settled{edits: edits, dropped: dropped}
 	}
 	return next, ok
+}
+
+// Outdated records that the index b was built against changed in a way no
+// update was told (files changed on disk): every update of b's chain builds
+// from none, from a new provider, until a build from none is published.
+func (b *FlowBuild) Outdated() {
+	if b.owed != nil {
+		b.owed.record(&owedEdit{}, true)
+	}
 }
 
 // fromNone returns the build of all of b's files from none, with the
@@ -300,7 +310,9 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 					mu.Unlock()
 				}
 			}
-			t = parseFlowSource(b.files[i], src, b.opt)
+			if src != nil {
+				t = syntax.ParseBest(b.files[i], src, b.opt)
+			}
 			mu.Lock()
 			trees[i] = t
 			mu.Unlock()

@@ -194,6 +194,17 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			other = true
 		}
 	}
+	if len(touched) > 0 {
+		// The index changes in place: the updates of the build in use,
+		// which no update tells, build from none until refreshFlow's build
+		// (or one of theirs) is published.
+		s.mu.Lock()
+		build := s.flowBuild
+		s.mu.Unlock()
+		if build != nil {
+			build.Outdated()
+		}
+	}
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
 		if ix == nil {

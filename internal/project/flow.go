@@ -386,18 +386,6 @@ func flowComponents(edges [][]int, in []bool) [][]int {
 	return components
 }
 
-// parseFlowSource parses src, or the file at path when src is nil; nil
-// when it cannot be read.
-func parseFlowSource(path string, src []byte, opt syntax.Options) *syntax.File {
-	if src == nil {
-		var err error
-		if src, err = ReadSource(path); err != nil {
-			return nil
-		}
-	}
-	return syntax.ParseBest(path, src, opt)
-}
-
 // maxRounds bounds the rounds of compose. A round redoes only the files
 // whose summaries read a changed contract. Each round discovers a new
 // dependency graph; chain length within that graph does not consume rounds.
