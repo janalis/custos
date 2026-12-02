@@ -93,11 +93,8 @@ func (s *Server) buildIndex() {
 	}
 	indexBuffers(ix, cfg, s.docs, buffers, parsed)
 	s.engine = e.WithIndex(ix)
-	if s.flowBuild != nil {
-		// Built against the index replaced: refreshFlow's build follows.
-		s.flowBuild.Outdated()
-	}
 	s.index, s.worldKey = ix, worldKey
+	s.flowEpoch++ // the build in use read the index replaced
 	s.indexing = false
 	queued := s.pending
 	s.pending = nil
@@ -199,15 +196,11 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		}
 	}
 	if len(touched) > 0 {
-		// The index changes in place: the updates of the build in use,
-		// which no update tells, build from none until refreshFlow's build
-		// (or one of theirs) is published.
+		// The index changes in place, which no update is told: until
+		// refreshFlow's build is published, none is updated or published.
 		s.mu.Lock()
-		build := s.flowBuild
+		s.flowEpoch++
 		s.mu.Unlock()
-		if build != nil {
-			build.Outdated()
-		}
 	}
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
@@ -342,6 +335,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	if ok {
 		text, path, prev = d.text, d.path, s.flowSymbols[d.path]
 	}
+	epoch := s.flowEpoch
+	if s.flowBuildEpoch != epoch {
+		build = nil // read an index changed since: built in full below
+	}
 	s.mu.Unlock()
 	if !ok || ix == nil {
 		return false
@@ -394,17 +391,17 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			}
 		}
 		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
+		s.mu.Lock()
 		if ctx.Err() != nil {
-			// A full build started since: it reads this buffer too. Until
-			// it is published, the next update of the build in use does
-			// what this one owed (see project.FlowBuild.Published).
+			// A full build started since: it reads this buffer too, and is
+			// published rather than this update. Until it is, the next
+			// update of the build in use does what this one owed (see
+			// project.FlowBuild.Published).
+			s.mu.Unlock()
 			return false
 		}
 		if ok {
-			s.mu.Lock()
-			// A full build that started since reads this buffer too: it is
-			// published rather than this update.
-			if s.flowBuild == build && ctx.Err() == nil {
+			if s.flowBuild == build && s.flowEpoch == epoch {
 				// Declarations other files see change what the index
 				// answers the other documents' analyses, whatever the
 				// summaries.
@@ -419,8 +416,8 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 				s.mu.Unlock()
 				return changed
 			}
-			s.mu.Unlock()
 		}
+		s.mu.Unlock()
 	}
 	s.refreshFlow()
 	return true
@@ -431,7 +428,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 func (s *Server) refreshFlow() {
 	s.mu.Lock()
 	e, ix, cfg := s.engine, s.index, s.cfg
-	previous := s.flowBuild
+	previous, epoch := s.flowBuild, s.flowEpoch
 	builder := s.flowBuilder
 	if e == nil || !e.NeedsFlow() || ix == nil {
 		s.mu.Unlock()
@@ -464,6 +461,13 @@ func (s *Server) refreshFlow() {
 	}
 	files, err := project.Discover(paths, cfg.Exclude)
 	if err != nil {
+		// No build can tell the files: the build in use stands for this
+		// epoch, and updates of it go on.
+		s.mu.Lock()
+		if ctx.Err() == nil && s.flowBuild == previous {
+			s.flowBuildEpoch = epoch
+		}
+		s.mu.Unlock()
 		return
 	}
 	opt := cfg.Parse()
@@ -499,21 +503,21 @@ func (s *Server) refreshFlow() {
 	}
 	// Dependency contracts are summarized on demand against this index.
 	build := builder(ctx, files, sources, opt, ix, project.WithVendorFlow(cfg.Root, ix, opt, cfg.Flow), order)
-	if ctx.Err() != nil {
-		return // superseded: what it summarized is incomplete
-	}
-	if cfg.FlowOrder {
-		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
-	}
 	s.mu.Lock()
 	// Layer onto the current engine: a cost publication meanwhile shares the
-	// index and config this build summarized against. Any flow publication
-	// since it started (an incremental update of newer text) supersedes it.
-	if s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous {
-		s.flow, s.flowBuild, s.flowSymbols = build.Snapshot, build, built
+	// index and config this build summarized against. A build started since
+	// supersedes it (its context is then done, and what it summarized maybe
+	// incomplete), as does any flow publication since it started (an
+	// incremental update of newer text).
+	published := ctx.Err() == nil && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
+	if published {
+		s.flow, s.flowBuild, s.flowSymbols, s.flowBuildEpoch = build.Snapshot, build, built, epoch
 		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()
+	if published && cfg.FlowOrder {
+		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
+	}
 }
 
 // indexWorkspace indexes files, taking the declarations of unchanged ones

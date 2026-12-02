@@ -62,11 +62,18 @@ type Server struct {
 	flowCancel  context.CancelFunc
 	flowBuilder flowBuilder
 	flowUpdater flowUpdater
-	c           *conn
-	mu          sync.Mutex
-	docs        map[string]*document
-	engine      *analysis.Engine
-	cfg         *config.Config
+	// flowEpoch counts the changes of the index no flow update is told
+	// (files changed on disk, the index replaced); flowBuildEpoch is the
+	// epoch the build in use started at. Only a build of the current epoch
+	// is updated, and an update or build is published only while the epoch
+	// it started at is current.
+	flowEpoch      uint64
+	flowBuildEpoch uint64
+	c              *conn
+	mu             sync.Mutex
+	docs           map[string]*document
+	engine         *analysis.Engine
+	cfg            *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage

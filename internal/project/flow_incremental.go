@@ -70,9 +70,6 @@ type owed struct {
 	// build has done yet: every update records its own before it runs.
 	edits   []*owedEdit
 	refused bool
-	// outdated is set when the index changed in a way no update was told
-	// (see Outdated).
-	outdated bool
 }
 
 // owedEdit is an edit owed: the sources edited, and the declaration change
@@ -103,12 +100,6 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 			return nil, false
 		}
 		return b.update(ctx, changed, nil, ix)
-	}
-	b.owed.mu.Lock()
-	outdated := b.owed.outdated
-	b.owed.mu.Unlock()
-	if outdated {
-		return nil, false
 	}
 	if !b.has(changed) {
 		if change != nil {
@@ -155,19 +146,6 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 		next.settles = &settled{edits: edits, dropped: dropped}
 	}
 	return next, ok
-}
-
-// Outdated records, for a build recording what its summaries ask the index
-// (see BuildFlowRecorded), that the index it was built against changed in
-// a way no update was told: files changed on disk, maybe added or removed,
-// or the index replaced. Every update of its chain then refuses: only a
-// build discovering the files again tells what they are.
-func (b *FlowBuild) Outdated() {
-	if b.owed != nil {
-		b.owed.mu.Lock()
-		b.owed.outdated = true
-		b.owed.mu.Unlock()
-	}
 }
 
 // fromNone returns the build of all of b's files from none, with the

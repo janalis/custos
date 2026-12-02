@@ -669,27 +669,3 @@ func TestOwedEditsInOrder(t *testing.T) {
 		t.Fatalf("update ok=%v took %q", ok, next.sources[shell])
 	}
 }
-
-// A build whose index changed in a way no update was told refuses every
-// update of its chain; a build that does not record is unaffected.
-func TestOutdatedRefuses(t *testing.T) {
-	paths, files, ix := rescopeProject(t)
-	opt := syntax.Options{Version: phpversion.Default}
-	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
-	src := "<?php function shell($c) { passthru($c); }"
-	next, ok := build.Update(context.Background(), map[string][]byte{paths["shell.php"]: []byte(src)}, ix)
-	if !ok {
-		t.Fatal("update refused")
-	}
-	build.Outdated()
-	for _, b := range []*FlowBuild{build, next} {
-		if _, ok := b.Update(context.Background(), map[string][]byte{paths["shell.php"]: []byte(src)}, ix); ok {
-			t.Fatal("a build of an outdated chain updated")
-		}
-	}
-	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
-	plain.Outdated()
-	if _, ok := plain.Update(context.Background(), map[string][]byte{paths["shell.php"]: []byte(src)}, ix); !ok {
-		t.Fatal("a build that does not record refused")
-	}
-}

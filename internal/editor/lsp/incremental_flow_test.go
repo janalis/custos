@@ -465,10 +465,10 @@ func TestOpenedSavedDocumentWithStaleInferredReturns(t *testing.T) {
 	}
 }
 
-// Files changed on disk change the index in place: the build in use is
-// outdated before the full build that follows starts, so that no update of
-// it can be published over that build.
-func TestDiskChangeOutdatesTheBuild(t *testing.T) {
+// Files changed on disk change the index in place, which no update is
+// told: the build in use is no longer updated, and no update or build that
+// started before is published, until the full build that follows is.
+func TestFlowEpoch(t *testing.T) {
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	path, other := filepath.Join(root, "wrapper.php"), filepath.Join(root, "other.php")
@@ -482,21 +482,109 @@ func TestDiskChangeOutdatesTheBuild(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	s.mu.Lock()
-	old, ix := s.flowBuild, s.index
-	s.mu.Unlock()
-	var refused []bool
+	current := func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.flowEpoch == s.flowBuildEpoch && s.flowEpoch > 0
+	}
+	if !current() {
+		t.Fatal("the build of the index is not current")
+	}
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	updates, builds := 0, 0
+	var during []bool
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		updates++
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
 	defer s.setFlowBuilder(nil)
-	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix2 *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
-		_, ok := old.Update(context.Background(), map[string][]byte{path: []byte(src + " // edited")}, ix)
-		refused = append(refused, !ok)
-		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix2, options, order)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		during = append(during, current())
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 	})
 	if err := os.WriteFile(other, []byte("<?php function other($a) {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + other, Type: 2}})
-	if len(refused) != 1 || !refused[0] {
-		t.Fatalf("the build in use updated during the full build a disk change started: %v", refused)
+	if builds != 1 || during[0] || !current() {
+		t.Fatalf("builds %d, current while building %v, after %v", builds, during, current())
+	}
+	edit := func(text string) {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.reindexDoc(uri)
+	}
+	// A build of an epoch past is built again rather than updated.
+	s.mu.Lock()
+	s.flowEpoch++
+	s.mu.Unlock()
+	edit(src + " // one")
+	if updates != 0 || builds != 2 || !current() {
+		t.Fatalf("updates %d, builds %d", updates, builds)
+	}
+	// An update a full build superseded is not published.
+	s.mu.Lock()
+	published := s.flowBuild
+	s.mu.Unlock()
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := b.Update(ctx, changed, ix)
+		s.mu.Lock()
+		s.flowCancel()
+		s.mu.Unlock()
+		return next, ok
+	})
+	edit(src + " // two")
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("an update a full build superseded was published")
+	}
+	s.mu.Unlock()
+	// Nor is a full build a later one superseded.
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		s.mu.Lock()
+		s.flowCancel()
+		s.mu.Unlock()
+		return project.BuildFlowRecorded(context.Background(), files, srcs, opt, ix, options, order)
+	})
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("a full build a later one superseded was published")
+	}
+	s.mu.Unlock()
+}
+
+// When no build can tell the project's files, the build in use stands for
+// the files changed on disk, and edits go on updating it.
+func TestFlowEpochWithoutDiscovery(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(src, "wrapper.php")
+	for p, text := range map[string]string{filepath.Join(root, "custos.json"): `{"paths":["src"]}`, path: "<?php function invoke($arg) { system($arg); }"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.RemoveAll(src); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowEpoch != s.flowBuildEpoch {
+		t.Fatal("a failed discovery left the build in use out of date for good")
 	}
 }
