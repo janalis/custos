@@ -316,3 +316,37 @@ func TestDeclarationEditRechecksOthers(t *testing.T) {
 		t.Fatal("a declaration edit did not ask to analyze the other documents again")
 	}
 }
+
+// A document opened with a body edit is a body edit, though its inferred
+// returns rest on a name the project declares (they are dropped from the
+// buffer's declarations and the saved file's alike).
+func TestOpenedDocumentWithStaleInferredReturns(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php namespace App; function f() { return strlen('x'); } function g($c) { system($c); }"
+	for name, text := range map[string]string{"a.php": src, "b.php": "<?php namespace App; function strlen($s) { return 1; }"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if fs := extractSource(s.cfg, path, []byte(src)); len(fs.ReturnDeps) == 0 {
+		t.Fatal("the file's returns rest on no name: the test proves nothing")
+	}
+	defer s.setFlowUpdater(nil)
+	var changes []*index.Change
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.Update(ctx, changed, ix)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src + " // edited")}
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] != nil {
+		t.Fatalf("a body edit was taken for a declaration change: %v", changes)
+	}
+}

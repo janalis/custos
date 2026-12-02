@@ -309,9 +309,16 @@ func TestUpdateDeclarationsRefuses(t *testing.T) {
 	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)); ok {
 		t.Fatal("a change of every question updated")
 	}
-	ix.Recording(options.Vendor.Reads()).Function("shell", 0)
+	if options.Vendor.Reads() != nil || build.options.Vendor.Reads() == nil {
+		t.Fatal("the recorded build's dependency summaries do not record, or the command line's do")
+	}
+	ix.Recording(build.options.Vendor.Reads()).Function("shell", 0)
 	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
 		t.Fatal("a change the dependency summaries asked about updated")
+	}
+	build.options.Vendor = options.Vendor
+	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
+		t.Fatal("dependency summaries that recorded nothing updated")
 	}
 	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok {
 		t.Fatal("an unknown file updated")
@@ -369,5 +376,26 @@ func TestUpdateKeepsWhatTheBuildRecords(t *testing.T) {
 	}
 	if BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil).recording() != recordNothing {
 		t.Fatal("a build records")
+	}
+}
+
+// The summaries a file holds from earlier builds that asked what a
+// declaration change reaches are dropped, though its last one did not ask.
+func TestUpdateDeclarationsDropsReachedSteps(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	loop := build.at[paths["loop.php"]]
+	kept := build.steps[loop][len(build.steps[loop])-1]
+	stale := flowStep{kept.result, kept.against, index.UnknownReads()}
+	build.steps[loop] = []flowStep{stale, kept}
+	path, src := paths["shell.php"], "<?php function shell($c, $d = 0) { system($c); }"
+	change := declare(t, ix, path, src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, change)
+	if !ok {
+		t.Fatal("update refused")
+	}
+	if len(next.steps[loop]) != 1 || next.steps[loop][0].reads == stale.reads {
+		t.Fatalf("steps of loop.php: %d", len(next.steps[loop]))
 	}
 }

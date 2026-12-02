@@ -166,6 +166,11 @@ func BuildFlowRecorded(ctx context.Context, files []string, srcs [][]byte, opt s
 // (parsed from its source in srcs) is summarized from it instead of being
 // parsed again.
 func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, change *index.Change, record flowRecording, trees []*syntax.File) *FlowBuild {
+	// A build recording what its summaries ask the index records what the
+	// dependency summaries ask too.
+	if record == recordReads && options.Vendor != nil && options.Vendor.Reads() == nil {
+		options.Vendor = options.Vendor.Recording()
+	}
 	// Sources are read once. Without trees, each summary parses its file
 	// again and keeps no tree: compose then holds the trees of the files
 	// being summarized, not those of every file, which take about ten times

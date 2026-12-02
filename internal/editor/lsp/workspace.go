@@ -346,7 +346,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 				s.mu.Unlock()
 				return false
 			}
+			// As addSource reads the buffer: inferred returns resting on a
+			// name the project now declares are dropped from both.
 			prev = extractSource(cfg, path, disk)
+			ix.DropStaleInferred(prev)
 		}
 	}
 	if build != nil && prev != nil {

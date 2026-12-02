@@ -40,7 +40,7 @@ func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][
 	if change == nil {
 		return b.Update(ctx, changed, ix)
 	}
-	if b.asked == nil || change.All() || b.options.Vendor != nil && b.options.Vendor.Reads().Meets(change) {
+	if b.asked == nil || change.All() || b.options.Vendor != nil && (b.options.Vendor.Reads() == nil || b.options.Vendor.Reads().Meets(change)) {
 		return nil, false
 	}
 	return b.update(ctx, changed, change, ix)
@@ -135,6 +135,15 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 	}
 	b.retrace(next, dirty, probe)
 	b.restep(next, sourced, against)
+	if change != nil && next.steps != nil {
+		// A file the change does not reach may hold earlier summaries
+		// that asked what it changed: a later build must not take them.
+		for i, steps := range next.steps {
+			if slices.ContainsFunc(steps, func(step flowStep) bool { return step.reads.Meets(change) }) {
+				next.steps[i] = slices.DeleteFunc(slices.Clone(steps), func(step flowStep) bool { return step.reads.Meets(change) })
+			}
+		}
+	}
 	return next, true
 }
 

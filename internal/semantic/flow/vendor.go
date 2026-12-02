@@ -21,8 +21,8 @@ const MaxVendorBytes = 512 << 10
 // and without further dependency lookups, so its summaries depend on nothing
 // but the file and the index, whichever lookup asks first.
 type Vendor struct {
-	// index records what the summaries and lookups ask it into reads: the
-	// answers depend on them (see Reads).
+	// index records, when reads is set, what the summaries and lookups ask
+	// it: the answers depend on them (see Recording).
 	index  *index.Index
 	reads  *index.Reads
 	php    phpversion.Version
@@ -52,12 +52,19 @@ type vendorFile struct {
 // NewVendor returns a provider for the dependency files that within accepts,
 // read with read and summarized against ix.
 func NewVendor(ix *index.Index, parse syntax.Options, assertions bool, within func(string) bool, read func(string) ([]byte, error)) *Vendor {
-	reads := index.NewSharedReads()
-	return &Vendor{index: ix.Recording(reads), reads: reads, php: parse.Version, parse: parse, assert: assertions, within: within, read: read, files: map[string]*vendorFile{}}
+	return &Vendor{index: ix, php: parse.Version, parse: parse, assert: assertions, within: within, read: read, files: map[string]*vendorFile{}}
 }
 
-// Reads returns what the provider asked the index so far: the answers it
-// gave hold while the index answers those questions alike.
+// Recording returns a provider answering as v, from no answer yet, that
+// records what it asks the index (see Reads).
+func (v *Vendor) Recording() *Vendor {
+	reads := index.NewSharedReads()
+	return &Vendor{index: v.index.Recording(reads), reads: reads, php: v.php, parse: v.parse, assert: v.assert, within: v.within, read: v.read, files: map[string]*vendorFile{}}
+}
+
+// Reads returns what a recording provider asked the index so far, nil for
+// one that does not record: the answers it gave hold while the index
+// answers those questions alike.
 func (v *Vendor) Reads() *index.Reads { return v.reads }
 
 // String keeps option printing (cache keys) independent of the provider.

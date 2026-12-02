@@ -116,7 +116,7 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 				// The classes extending the original and its ancestors
 				// gain or lose those inheriting through the alias.
 				c.add(readExtending, key(a[1]))
-				if original := plain.Class(a[1], 0); original != nil {
+				for _, original := range plain.declarations(key(a[1])) {
 					for _, name := range plain.ancestorNames(original) {
 						c.add(readExtending, name)
 					}
@@ -319,6 +319,19 @@ func (ix *Index) inheriting(k string, inheritors map[string][]string) []string {
 	return out
 }
 
+// declarations returns every declaration of the class-like k, those of the
+// class a name class_alias() gives resolves to when it has none: the
+// questions about the classes extending one walk all of them.
+func (ix *Index) declarations(k string) []*Class {
+	if decls := ix.ClassDecls(k, 0); len(decls) > 0 {
+		return decls
+	}
+	if c := ix.Class(k, 0); c != nil {
+		return ix.ClassDecls(c.FQN, 0)
+	}
+	return nil
+}
+
 // ancestorNames returns the keys of the class-likes cl reads, directly or
 // through others the index declares.
 func (ix *Index) ancestorNames(cl *Class) []string {
@@ -332,7 +345,7 @@ func (ix *Index) ancestorNames(cl *Class) []string {
 		}
 		seen[k] = true
 		out = append(out, k)
-		if a := ix.Class(k, 0); a != nil {
+		for _, a := range ix.declarations(k) {
 			// A name class_alias() gives resolves to another class.
 			if resolved := key(a.FQN); !seen[resolved] {
 				seen[resolved] = true

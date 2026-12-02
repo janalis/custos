@@ -308,3 +308,39 @@ func TestChangeExtendingThroughAliases(t *testing.T) {
 		t.Fatalf("keys %q", keysOf(c))
 	}
 }
+
+// Every declaration of a class declared more than once is followed: the
+// classes extending the ancestors of any of them change.
+func TestChangeAncestorsOfEveryDeclaration(t *testing.T) {
+	c := change(t, `<?php class A {} class B {} if (PHP_VERSION_ID > 80000) { class Base extends A {} } else { class Base extends B {} }`, `<?php`, `<?php class D extends Base {}`)
+	if !c.Holds(ReadKey{readExtending, "a"}) || !c.Holds(ReadKey{readExtending, "b"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+	c = change(t, `<?php class A {} class B {} if (PHP_VERSION_ID > 80000) { class Base extends A {} } else { class Base extends B {} } class Leaf extends Old {}`, `<?php`, `<?php class_alias('Base', 'Old');`)
+	if !c.Holds(ReadKey{readExtending, "a"}) || !c.Holds(ReadKey{readExtending, "b"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+}
+
+// BenchmarkLookups times the lookups summaries make most, through the
+// index and through a recording view (go test -bench Lookups -benchmem).
+func BenchmarkLookups(b *testing.B) {
+	ix := New(nil)
+	ix.Add(extract(b, "a.php", `<?php namespace App; class Base { function m() {} } class Child extends Base {} function helper() {}`))
+	for _, tc := range []struct {
+		name string
+		view func() *Index
+	}{
+		{"plain", func() *Index { return ix }},
+		{"recording", func() *Index { return ix.Recording(NewReads()) }},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			view := tc.view()
+			for b.Loop() {
+				view.Class("App\\Child", phpversion.PHP84)
+				view.FindMethod("App\\Child", "m", phpversion.PHP84)
+				view.Function("App\\helper", phpversion.PHP84)
+			}
+		})
+	}
+}
