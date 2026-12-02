@@ -159,7 +159,13 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 		if steps != nil {
 			earlier = steps.earlier
 		}
-		build := buildFlow(context.Background(), php, read, p.Options.Parse, ix, options, order, earlier, steps != nil, parsed)
+		// A run caches the steps for the next one, not what they asked the
+		// index: no run updates its build after a declaration change.
+		record := recordNothing
+		if steps != nil {
+			record = recordSteps
+		}
+		build := buildFlow(context.Background(), php, read, p.Options.Parse, ix, options, order, earlier, nil, record, parsed)
 		if p.Options.FlowOrder && cache != nil {
 			_ = cache.SaveFlowOrder(build.Order(), options)
 		}

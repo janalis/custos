@@ -5,6 +5,7 @@ package index
 // not summed: a file layered over a project index that already contains the
 // same file must not count its classes twice.
 func (ix *Index) ClassCount(fqn string) int {
+	ix.readClass(fqn)
 	for l := ix; l != nil; l = l.base {
 		locked := l.rlock()
 		n := len(l.classes[key(fqn)])

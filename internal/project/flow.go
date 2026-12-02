@@ -62,6 +62,12 @@ type FlowBuild struct {
 	// priors holds, per file, the steps an earlier build made from the same
 	// source (see seed).
 	priors [][]flowStep
+	// asked holds, when the build records its steps, what the summaries of
+	// each file asked the index since it was last summarized from none
+	// (those a summary made again from an earlier one kept): its summaries
+	// hold while the index answers those questions alike (see
+	// UpdateDeclarations).
+	asked []*index.Reads
 	// made counts the summaries the build made instead of taking them from
 	// its priors.
 	made atomic.Int64
@@ -80,6 +86,8 @@ type FlowBuild struct {
 type flowStep struct {
 	result  *flow.File
 	against *flow.Snapshot
+	// reads is what the file's summaries asked the index up to this one.
+	reads *index.Reads
 }
 
 // sourceSeed keys the source hashes of every build of this process.
@@ -115,7 +123,30 @@ const maxWaves = 16
 // dependency order during composition; the supplied order is only a hint
 // that can avoid early repeated summaries.
 func BuildFlowOrdered(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *FlowBuild {
-	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, false, nil)
+	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, nil, recordNothing, nil)
+}
+
+// flowRecording is what a build records for later ones.
+type flowRecording uint8
+
+const (
+	recordNothing flowRecording = iota
+	// recordSteps records every summary a build makes (see reuse).
+	recordSteps
+	// recordReads records the steps and what the summaries asked the index
+	// (see UpdateDeclarations).
+	recordReads
+)
+
+// recording is what b recorded.
+func (b *FlowBuild) recording() flowRecording {
+	switch {
+	case b.asked != nil:
+		return recordReads
+	case b.steps != nil:
+		return recordSteps
+	}
+	return recordNothing
 }
 
 // BuildFlowRecorded is BuildFlowOrdered keeping every summary it makes, so
@@ -125,15 +156,21 @@ func BuildFlowOrdered(ctx context.Context, files []string, srcs [][]byte, opt sy
 // build on every pause in editing, takes it; it costs memory a single run
 // does not spend.
 func BuildFlowRecorded(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *FlowBuild {
-	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, true, nil)
+	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, nil, recordReads, nil)
 }
 
 // buildFlow is BuildFlowOrdered taking, for each file whose source is the
-// one earlier read, the summaries earlier made of it as priors, and
-// recording its own steps when record is set. A file with a tree in trees
+// one earlier read, the summaries earlier made of it as priors (those whose
+// index reads change does not reach, when not nil), and recording what
+// record tells. A file with a tree in trees
 // (parsed from its source in srcs) is summarized from it instead of being
 // parsed again.
-func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, record bool, trees []*syntax.File) *FlowBuild {
+func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, change *index.Change, record flowRecording, trees []*syntax.File) *FlowBuild {
+	// A build recording what its summaries ask the index records what the
+	// dependency summaries ask too.
+	if record == recordReads && options.Vendor != nil && options.Vendor.Reads() == nil {
+		options.Vendor = options.Vendor.Recording()
+	}
 	// Sources are read once. Without trees, each summary parses its file
 	// again and keeps no tree: compose then holds the trees of the files
 	// being summarized, not those of every file, which take about ten times
@@ -166,12 +203,15 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	for i, src := range read {
 		b.sizes[i] = len(src)
 	}
-	if record {
+	if record != recordNothing {
 		b.steps, b.hashes = make([][]flowStep, len(files)), make([]uint64, len(files))
+		if record == recordReads {
+			b.asked = make([]*index.Reads, len(files))
+		}
 		for i, src := range read {
 			b.hashes[i] = maphash.Bytes(sourceSeed, src)
 		}
-		b.seed(earlier, readable)
+		b.seed(earlier, readable, change)
 	}
 	tree := func(i int) *syntax.File {
 		if i < len(trees) && trees[i] != nil {
@@ -187,7 +227,7 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	// With the trees of --parse-once, the inference environments built on
 	// them are kept too, from the first summary on: that run already holds
 	// every analyzed file's tree, and trades memory for time.
-	if !record && trees != nil {
+	if record == recordNothing && trees != nil {
 		b.kept, b.keptLimit = make([]*infer.Env, len(files)), keepLimit()
 	}
 	if len(order) > 0 {
@@ -503,18 +543,39 @@ func (b *FlowBuild) summarize(ctx context.Context, work []int, snapshot *flow.Sn
 	_ = parallel(ctx, len(work), summaryWorkers(runtime.GOMAXPROCS(0)), func(j int) {
 		i := work[j]
 		var basis *flow.Snapshot
+		// A recording build gives each summary its own view of the index.
+		view, reads := ix, (*index.Reads)(nil)
+		if b.asked != nil {
+			reads = index.NewReads()
+			view = ix.Recording(reads)
+		}
 		if step, ok := b.reuse(i, snapshot); ok {
 			b.results[i], basis = step.result, step.against
-		} else if types := b.types(i, ix, tree); types != nil {
+			if b.asked != nil {
+				b.asked[i] = step.reads
+			}
+		} else if types := b.types(i, view, tree); types != nil {
 			b.made.Add(1)
 			// The file's first summary starts from the first one the
 			// earlier build made, if any, which read the same contracts
 			// the closest.
 			prior, earlier := b.results[i], against[i]
-			if prior == nil && len(b.priors) > 0 && len(b.priors[i]) > 0 {
-				prior, earlier = b.priors[i][0].result, b.priors[i][0].against
+			var priorReads *index.Reads
+			if b.asked != nil {
+				priorReads = b.asked[i]
 			}
-			b.results[i] = extractFlow(types.File, ix, b.opt.Version, snapshot, b.options, prior, earlier, types)
+			if prior == nil && len(b.priors) > 0 && len(b.priors[i]) > 0 {
+				prior, earlier, priorReads = b.priors[i][0].result, b.priors[i][0].against, b.priors[i][0].reads
+			}
+			b.results[i] = extractFlow(types.File, view, b.opt.Version, snapshot, b.options, prior, earlier, types)
+			if b.asked != nil {
+				// A summary made again keeps what the earlier one asked
+				// for the callables it did not summarize again.
+				if prior == nil || earlier == nil {
+					priorReads = nil
+				}
+				b.asked[i] = index.Union(priorReads, reads)
+			}
 			b.keep(i, types, snapshot)
 		} else {
 			return
@@ -526,7 +587,11 @@ func (b *FlowBuild) summarize(ctx context.Context, work []int, snapshot *flow.Sn
 			if basis == nil {
 				basis = b.results[i].Basis(snapshot)
 			}
-			b.steps[i] = append(b.steps[i], flowStep{b.results[i], basis})
+			var reads *index.Reads
+			if b.asked != nil {
+				reads = b.asked[i]
+			}
+			b.steps[i] = append(b.steps[i], flowStep{b.results[i], basis, reads})
 		}
 		if b.traced && b.results[i] != nil {
 			b.trace(i)
@@ -600,8 +665,9 @@ func keepLimit() int64 {
 }
 
 // seed takes as priors the steps earlier recorded for the files whose
-// source this build reads unchanged (the same hash).
-func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool) {
+// source this build reads unchanged (the same hash), but those whose index
+// reads change reaches.
+func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, change *index.Change) {
 	if earlier == nil {
 		return
 	}
@@ -609,6 +675,9 @@ func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool) {
 	for i, path := range b.files {
 		if j, ok := earlier.at[path]; ok && readable[i] && earlier.hashes[j] == b.hashes[i] {
 			b.priors[i] = earlier.steps[j]
+			if change != nil {
+				b.priors[i] = slices.DeleteFunc(slices.Clone(b.priors[i]), func(step flowStep) bool { return step.reads.Meets(change) })
+			}
 		}
 	}
 }

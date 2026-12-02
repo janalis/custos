@@ -84,7 +84,7 @@ func TestIncrementalFlowRefresh(t *testing.T) {
 	// Another refresh published meanwhile: the update is dropped and the
 	// summaries rebuilt.
 	defer s.setFlowUpdater(nil)
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		next, ok := b.Update(ctx, changed, ix)
 		s.flowBuild = nil
 		return next, ok
@@ -92,7 +92,7 @@ func TestIncrementalFlowRefresh(t *testing.T) {
 	if !edit("<?php function invoke($arg, $more = null) { system($arg); // concurrent\n}") || s.flowBuild == nil {
 		t.Fatal("superseded update not rebuilt")
 	}
-	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index, *index.Change) (*project.FlowBuild, bool) {
 		return nil, false
 	})
 	if !edit("<?php function invoke($arg, $more = null) { system($arg); // refused\n}") {
@@ -151,7 +151,7 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 	defer s.setFlowUpdater(nil)
 	var updates []string
 	running := false
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		if !strings.Contains(out.String(), "publishDiagnostics") {
 			t.Error("summaries updated before the document was analyzed")
 		}
@@ -179,7 +179,7 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 	if len(updates) != 2 || !strings.Contains(updates[1], "later") || s.reflowing {
 		t.Fatalf("updates: %q reflowing=%v", updates, s.reflowing)
 	}
-	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index, *index.Change) (*project.FlowBuild, bool) {
 		panic("update")
 	})
 	s.reflow(uri)
@@ -189,8 +189,8 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 }
 
 // A document opened with other text than the saved file updates the build
-// the file was summarized in when the declarations are the same, and
-// rebuilds it otherwise or when the file cannot be read.
+// the file was summarized in, its declarations changed or not, and rebuilds
+// it when the file cannot be read.
 func TestOpenedDocumentUpdatesBuild(t *testing.T) {
 	for _, tc := range []struct {
 		name, text string
@@ -198,7 +198,7 @@ func TestOpenedDocumentUpdatesBuild(t *testing.T) {
 		rebuilt    bool
 	}{
 		{"same declarations", "<?php function invoke($arg) { echo $arg; }", false, false},
-		{"other declarations", "<?php function invoke($arg, $more = null) { system($arg); }", false, true},
+		{"other declarations", "<?php function invoke($arg, $more = null) { system($arg); }", false, false},
 		{"unreadable file", "<?php function invoke($arg) { echo $arg; }", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -255,7 +255,7 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 	s.buildIndex()
 	defer s.setFlowUpdater(nil)
 	updated := make(chan string, 4)
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		for path := range changed {
 			// Other white-box servers can still have a deferred update. Only
 			// this workspace belongs to the pause being measured here.
@@ -281,5 +281,186 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"a.php", "b.php"}) {
 		t.Fatalf("updated: %v", got)
+	}
+}
+
+// A declaration edit changes what the index answers the other documents'
+// analyses: they are analyzed again even when no summary changed.
+func TestDeclarationEditRechecksOthers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	wrapper := filepath.Join(root, "wrapper.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	if err := os.WriteFile(wrapper, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + wrapper
+	s.docs[uri] = &document{path: wrapper, text: []byte(src)}
+	s.reindexDoc(uri)
+	defer s.setFlowUpdater(nil)
+	var changes []*index.Change
+	s.setFlowUpdater(func(_ context.Context, b *project.FlowBuild, _ map[string][]byte, _ *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b, true
+	})
+	s.docs[uri].text = []byte(src + " // edited")
+	if s.reindexDoc(uri) || len(changes) != 1 || changes[0] != nil {
+		t.Fatalf("a body edit leaving every summary as it was: changes %v", changes)
+	}
+	s.docs[uri].text = []byte("<?php function invoke($arg, $more = null) { system($arg); }")
+	if !s.reindexDoc(uri) || len(changes) != 2 || changes[1] == nil {
+		t.Fatal("a declaration edit did not ask to analyze the other documents again")
+	}
+}
+
+// Inferred returns resting on a function the project declares are
+// dropped from saved declarations read again as the index holds them now,
+// maybe not as the build read them: a document opened with other text than
+// its saved file, whose returns rest on one before or after the edit,
+// rebuilds the summaries. A later edit updates them.
+func TestStaleInferredReturnsRebuild(t *testing.T) {
+	const saved = "<?php namespace App; function f() { return strlen('x'); } function g($c) { system($c); }"
+	for _, tc := range []struct{ name, other, buffer string }{
+		{"declared elsewhere", "<?php namespace App; function strlen($s) { return 1; }", saved + " // edited"},
+		{"declared by the buffer", "", saved + " function strlen($s) { return $s->len(); }"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if tc.other != "" {
+				if err := os.WriteFile(filepath.Join(root, "b.php"), []byte(tc.other), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			if fs := extractSource(s.cfg, path, []byte(saved)); len(fs.ReturnDeps) == 0 {
+				t.Fatal("the file's returns rest on no name: the test proves nothing")
+			}
+			defer s.setFlowUpdater(nil)
+			updates := 0
+			s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+				updates++
+				return b.UpdateDeclarations(ctx, changed, ix, change)
+			})
+			builds := 0
+			defer s.setFlowBuilder(nil)
+			s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+				builds++
+				return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+			})
+			uri := "file://" + path
+			s.docs[uri] = &document{path: path, text: []byte(tc.buffer)}
+			s.reindexDoc(uri)
+			if updates != 0 || builds != 1 {
+				t.Fatalf("updates %d, builds %d", updates, builds)
+			}
+			// The declarations the build read are now known: the next edit
+			// updates it.
+			s.docs[uri].text = []byte(tc.buffer + " // again")
+			s.reindexDoc(uri)
+			if updates != 1 || builds != 1 {
+				t.Fatalf("after the rebuild: updates %d, builds %d", updates, builds)
+			}
+		})
+	}
+}
+
+// A document opened with a body edit is a body edit though its classes
+// import type aliases: the saved declarations are linked as the buffer's.
+func TestOpenedDocumentWithTypeImports(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "b.php")
+	src := "<?php /** @phpstan-import-type Id from A */ class B { /** @return Id */ function m() { return 1; } }"
+	for name, text := range map[string]string{"a.php": "<?php /** @phpstan-type Id int */ class A {}", "b.php": src} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	defer s.setFlowUpdater(nil)
+	var changes []*index.Change
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.Update(ctx, changed, ix)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src + " // edited")}
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] != nil {
+		t.Fatalf("a body edit was taken for a declaration change: %v", changes)
+	}
+}
+
+// A declaration change no other file sees (a global another file binds
+// already) leaves the other documents' analyses as they were.
+func TestUnseenDeclarationEditKeepsOthers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "wrapper.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	for name, text := range map[string]string{"wrapper.php": src, "other.php": "<?php function other() { global $shared; }"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	defer s.setFlowUpdater(nil)
+	var changes []*index.Change
+	s.setFlowUpdater(func(_ context.Context, b *project.FlowBuild, _ map[string][]byte, _ *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b, true
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte("<?php function invoke($arg) { global $shared; system($arg); }")}
+	if s.reindexDoc(uri) || len(changes) != 1 || changes[0] == nil {
+		t.Fatalf("an edit no other file sees asked to analyze the others again: %v", changes)
+	}
+}
+
+// A document opened as saved whose inferred returns rest on a function the
+// project declares rebuilds the summaries: its declarations are settled
+// now, maybe not as the build read them.
+func TestOpenedSavedDocumentWithStaleInferredReturns(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php namespace App; function f() { return strlen('x'); } function g($c) { system($c); }"
+	for name, text := range map[string]string{"a.php": src, "b.php": "<?php namespace App; function strlen($s) { return 1; }"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	builds := 0
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src)}
+	if !s.reindexDoc(uri) || builds != 1 {
+		t.Fatalf("builds %d", builds)
 	}
 }

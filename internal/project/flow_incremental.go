@@ -25,16 +25,52 @@ import (
 // build's files, or when ctx is done before the update completes (what it
 // summarized is then dropped).
 func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *index.Index) (*FlowBuild, bool) {
+	return b.update(ctx, changed, nil, ix)
+}
+
+// UpdateDeclarations is Update after the declarations of the changed files
+// changed too, as change describes them (see index.Change), ix holding the
+// new ones. The files whose summaries asked the index a question change
+// reaches are summarized again too, from their sources as they were. ok is
+// also false when the build did not record what its summaries asked (see
+// BuildFlowRecorded), when change may reach any question, or when it
+// reaches one the dependency summaries asked: they are kept for the
+// project's lifetime. A nil change is Update.
+func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
+	if change == nil {
+		return b.Update(ctx, changed, ix)
+	}
+	if b.asked == nil || change.All() || b.options.Vendor != nil && (b.options.Vendor.Reads() == nil || b.options.Vendor.Reads().Meets(change)) {
+		return nil, false
+	}
+	return b.update(ctx, changed, change, ix)
+}
+
+// update is Update summarizing again, with the changed files, those whose
+// recorded reads change (when not nil) reaches.
+func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, change *index.Change, ix *index.Index) (*FlowBuild, bool) {
 	dirty := make([]int, 0, len(changed))
+	edited := make([]bool, len(b.files))
 	for path := range changed {
 		i, ok := b.at[path]
 		if !ok {
 			return nil, false
 		}
-		dirty = append(dirty, i)
+		dirty, edited[i] = append(dirty, i), true
+	}
+	sourced := slices.Clone(dirty)
+	if change != nil {
+		for i, reads := range b.asked {
+			if !edited[i] && reads.Meets(change) {
+				dirty = append(dirty, i)
+			}
+		}
 	}
 	next := &FlowBuild{files: b.files, at: b.at, results: append([]*flow.File(nil), b.results...), sources: maps.Clone(b.sources), opt: b.opt, options: b.options, order: b.order, sizes: b.sizes}
 	maps.Copy(next.sources, changed)
+	if b.asked != nil {
+		next.asked = slices.Clone(b.asked)
+	}
 	var mu sync.Mutex
 	trees := map[int]*syntax.File{}
 	tree := func(i int) *syntax.File {
@@ -55,7 +91,15 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 	probe := make([]*flow.File, len(dirty))
 	if parallel(ctx, len(dirty), summaryWorkers(runtime.GOMAXPROCS(0)), func(j int) {
 		if file := tree(dirty[j]); file != nil {
-			probe[j] = extractFlow(file, ix, b.opt.Version, b.Snapshot, b.options, nil, nil, nil)
+			view, reads := ix, (*index.Reads)(nil)
+			if next.asked != nil {
+				reads = index.NewReads()
+				view = ix.Recording(reads)
+			}
+			probe[j] = extractFlow(file, view, b.opt.Version, b.Snapshot, b.options, nil, nil, nil)
+			if next.asked != nil {
+				next.asked[dirty[j]] = reads
+			}
 		}
 	}, nil) != nil {
 		return nil, false
@@ -72,14 +116,14 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 	// was computed against, as each summary follows from the contracts it
 	// read; retrace tells which records that leaves stale.
 	if next.recursive(dirty) {
-		if scoped := b.rescope(ctx, next.sources, dirty, probe, ix); scoped != nil {
+		if scoped := b.rescope(ctx, next.sources, dirty, probe, ix, change); scoped != nil {
 			return done(ctx, scoped)
 		}
 		srcs := make([][]byte, len(b.files))
 		for i, path := range b.files {
 			srcs[i] = next.sources[path]
 		}
-		return done(ctx, buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, b.steps != nil, nil))
+		return done(ctx, buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, change, b.recording(), nil))
 	}
 	against := make([]*flow.Snapshot, len(b.files))
 	for i := range against {
@@ -90,7 +134,8 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 		return nil, false
 	}
 	b.retrace(next, dirty, probe)
-	b.restep(next, dirty, against)
+	b.restep(next, sourced, against)
+	next.dropReached(change, func(i int) bool { return next.results[i] == b.results[i] && !edited[i] })
 	return next, true
 }
 
@@ -143,15 +188,15 @@ func (b *FlowBuild) retrace(next *FlowBuild, dirty []int, probe []*flow.File) {
 }
 
 // restep carries the steps b recorded over to next, which Update made from
-// b: a file summarized again holds its last summary alone, with the source
-// it was made from.
-func (b *FlowBuild) restep(next *FlowBuild, dirty []int, against []*flow.Snapshot) {
+// b after the sources of the files of edited changed: a file summarized
+// again holds its last summary alone, with the source it was made from.
+func (b *FlowBuild) restep(next *FlowBuild, edits []int, against []*flow.Snapshot) {
 	if b.steps == nil {
 		return
 	}
 	next.steps, next.hashes = slices.Clone(b.steps), slices.Clone(b.hashes)
 	edited := make([]bool, len(b.files))
-	for _, i := range dirty {
+	for _, i := range edits {
 		next.hashes[i], edited[i] = maphash.Bytes(sourceSeed, next.sources[b.files[i]]), true
 	}
 	for i, r := range next.results {
@@ -159,7 +204,11 @@ func (b *FlowBuild) restep(next *FlowBuild, dirty []int, against []*flow.Snapsho
 		if r != b.results[i] || edited[i] {
 			next.steps[i] = nil
 			if r != nil {
-				next.steps[i] = []flowStep{{r, r.Basis(against[i])}}
+				step := flowStep{result: r, against: r.Basis(against[i])}
+				if next.asked != nil {
+					step.reads = next.asked[i]
+				}
+				next.steps[i] = []flowStep{step}
 			}
 		}
 	}
@@ -173,7 +222,7 @@ func (b *FlowBuild) restep(next *FlowBuild, dirty []int, against []*flow.Snapsho
 // contract of a file the change reaches, and those inside consult only
 // contracts declared inside, so each is summarized exactly as the build of
 // all files summarizes it.
-func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirty []int, probe []*flow.File, ix *index.Index) *FlowBuild {
+func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirty []int, probe []*flow.File, ix *index.Index, change *index.Change) *FlowBuild {
 	if !b.traced {
 		return nil
 	}
@@ -221,7 +270,7 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 	if len(files) == len(b.files) {
 		return nil
 	}
-	part := buildFlow(ctx, files, srcs, b.opt, ix, b.options, b.order, b, b.steps != nil, nil)
+	part := buildFlow(ctx, files, srcs, b.opt, ix, b.options, b.order, b, change, b.recording(), nil)
 	for k, i := range at {
 		declares[i] = part.declares[k]
 	}
@@ -248,8 +297,32 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 			next.steps[i], next.hashes[i] = part.steps[k], part.hashes[k]
 		}
 	}
+	if b.asked != nil {
+		next.asked = slices.Clone(b.asked)
+		for k, i := range at {
+			next.asked[i] = part.asked[k]
+		}
+	}
+	next.dropReached(change, func(i int) bool { return !scope[i] })
 	next.Snapshot = flow.NewSnapshotWithOptions(b.options, next.results...)
 	return next
+}
+
+// dropReached drops, from the steps of the files carried over from an
+// earlier build (those carried tells), the summaries that asked what change
+// reaches: a file the change does not reach may hold earlier summaries
+// made against the declarations it changed, which a later build must not
+// take (see reuse). A nil change drops nothing.
+func (b *FlowBuild) dropReached(change *index.Change, carried func(int) bool) {
+	if change == nil || b.steps == nil {
+		return
+	}
+	reached := func(step flowStep) bool { return step.reads.Meets(change) }
+	for i, steps := range b.steps {
+		if carried(i) && slices.ContainsFunc(steps, reached) {
+			b.steps[i] = slices.DeleteFunc(slices.Clone(steps), reached)
+		}
+	}
 }
 
 // links returns, for each file, the files declaring (by owners) a contract

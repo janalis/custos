@@ -331,33 +331,54 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	if !ok || ix == nil {
 		return false
 	}
-	fs := addSource(ix, cfg, path, text)
+	// The build read the file as saved, which is what the buffer of a
+	// document just opened usually holds.
+	var saved []byte
+	reread := false
 	if build != nil && prev == nil && build.FromDisk(path) {
-		// The build read the file as saved, which is what the buffer of a
-		// document just opened holds.
 		if disk, err := project.ReadSource(path); err == nil {
-			if bytes.Equal(disk, text) {
-				s.mu.Lock()
-				if s.flowBuild == build {
-					symbols := maps.Clone(s.flowSymbols)
-					symbols[path] = fs
-					s.flowSymbols = symbols
-				}
-				s.mu.Unlock()
-				return false
+			saved = disk
+			if !bytes.Equal(disk, text) {
+				// Settled as addSource settles the buffer's.
+				prev, reread = extractSource(cfg, path, disk), true
+				ix.Settle(prev)
 			}
-			prev = extractSource(cfg, path, disk)
 		}
 	}
-	if build != nil && prev != nil && index.SameDeclarations(prev, fs) {
-		// No other file sees a change: summarize again only what the
-		// buffer's summaries reach.
+	fs := addSource(ix, cfg, path, text)
+	// Declarations whose inferred returns rest on a function the project
+	// declares are settled now, maybe not as the build read them: the
+	// summaries are built again (see below).
+	if saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
+		s.mu.Lock()
+		if s.flowBuild == build {
+			symbols := maps.Clone(s.flowSymbols)
+			symbols[path] = fs
+			s.flowSymbols = symbols
+		}
+		s.mu.Unlock()
+		return false
+	}
+	// Inferred returns resting on a function the project declares are
+	// dropped from saved declarations read again as the index holds them
+	// now, maybe not as the build read them: the summaries are built again.
+	if build != nil && prev != nil && !(reread && (ix.InferredOnDeclared(prev) || ix.InferredOnDeclared(fs))) {
+		// Summarize again only what the buffer's summaries reach and, when
+		// its declarations changed, the files whose summaries asked the
+		// index what the change answers differently.
+		var change *index.Change
+		if !index.SameDeclarations(prev, fs) {
+			change = ix.Change(prev, fs)
+		}
 		if updater == nil {
-			updater = func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index) (*project.FlowBuild, bool) {
-				return b.Update(ctx, changed, ix)
+			updater = func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+				if change == nil {
+					return b.Update(ctx, changed, ix)
+				}
+				return b.UpdateDeclarations(ctx, changed, ix, change)
 			}
 		}
-		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix)
+		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		if ctx.Err() != nil {
 			// A full build started since: it reads this buffer too.
 			return false
@@ -365,7 +386,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		if ok {
 			s.mu.Lock()
 			if s.flowBuild == build {
-				changed := !next.Snapshot.Equal(build.Snapshot)
+				// Declarations other files see change what the index
+				// answers the other documents' analyses, whatever the
+				// summaries.
+				changed := change != nil && len(change.Keys()) > 0 || !next.Snapshot.Equal(build.Snapshot)
 				symbols := maps.Clone(s.flowSymbols)
 				symbols[path] = fs
 				s.flowBuild, s.flowSymbols, s.flow = next, symbols, next.Snapshot
@@ -493,5 +517,7 @@ var (
 // A deferred update from another server cannot observe a test's replacements.
 type (
 	flowBuilder func(context.Context, []string, [][]byte, syntax.Options, *index.Index, flow.Options, map[string]int) *project.FlowBuild
-	flowUpdater func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index) (*project.FlowBuild, bool)
+	// flowUpdater updates a build after the changed buffers changed, their
+	// declarations as change tells (nil when they did not).
+	flowUpdater func(context.Context, *project.FlowBuild, map[string][]byte, *index.Index, *index.Change) (*project.FlowBuild, bool)
 )
