@@ -853,3 +853,77 @@ func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
 		t.Fatalf("the update was not told the declarations typed back: %v", changes)
 	}
 }
+
+// A document just opened as saved, whose declarations were typed and typed
+// back while a flow run read them, is updated with that change.
+func TestOpenedSavedDocumentWithTypedDeclarations(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	var changes []*index.Change
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " class Typed {}")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.flowRuns++ // a run reads the declarations typed
+	s.docs[uri].text = []byte(src)
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+		t.Fatalf("the document opened as saved was not updated with what was typed: %v", changes)
+	}
+}
+
+// An update a full build superseded, which ended already, has its document
+// updated at the next pause.
+func TestSupersededUpdateAfterTheBuildEnded(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := b.Update(ctx, changed, ix)
+		// A full build started, and ended, meanwhile.
+		s.mu.Lock()
+		s.flowCancel()
+		s.flowCtx, s.flowCancel = context.WithCancel(s.lifetime())
+		s.mu.Unlock()
+		return next, ok
+	})
+	s.mu.Lock()
+	s.docs[uri].text = []byte(src + " // edited")
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.flowPending[uri] || s.flowAfter[uri] {
+		t.Fatalf("pending %v, after %v", s.flowPending, s.flowAfter)
+	}
+}

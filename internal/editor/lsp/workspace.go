@@ -446,14 +446,20 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
 	if saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
-		s.mu.Lock()
-		if s.flowBuild == build {
-			symbols := maps.Clone(s.flowSymbols)
-			symbols[path] = fs
-			s.flowSymbols = symbols
+		if typed != nil {
+			// The buffer is what the build read, but summaries were made
+			// meanwhile against declarations typed: it is updated.
+			prev = fs
+		} else {
+			s.mu.Lock()
+			if s.flowBuild == build {
+				symbols := maps.Clone(s.flowSymbols)
+				symbols[path] = fs
+				s.flowSymbols = symbols
+			}
+			s.mu.Unlock()
+			return false
 		}
-		s.mu.Unlock()
-		return false
 	}
 	// Inferred returns resting on a function the project declares are
 	// dropped from saved declarations read again as the index holds them
@@ -497,12 +503,19 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			// published rather than this update. Until it is, the next
 			// update of the build in use does what this one owed (see
 			// project.FlowBuild.Published); should it not be, the document
-			// is updated once it ends.
-			if s.flowAfter == nil {
-				s.flowAfter = map[string]bool{}
+			// is updated once it ends, or now when it ended already (a
+			// later context replaced this one: not when the server stops).
+			ended := s.flowRefreshing == 0 && s.flowCtx != ctx
+			if !ended {
+				if s.flowAfter == nil {
+					s.flowAfter = map[string]bool{}
+				}
+				s.flowAfter[uri] = true
 			}
-			s.flowAfter[uri] = true
 			s.mu.Unlock()
+			if ended {
+				s.reflowLater(uri)
+			}
 			return false
 		}
 		if ok {
