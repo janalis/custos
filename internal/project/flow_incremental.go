@@ -64,19 +64,28 @@ func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][
 // dependency answers the changes made the provider forget are owed by the
 // provider (see flow.Vendor.Pending).
 type owed struct {
-	mu      sync.Mutex
-	changes []owedChange
+	mu sync.Mutex
+	// edits holds, in the order they were made, the edits no published
+	// build has done yet: every update records its own before it runs.
+	edits   []*owedEdit
 	refused bool
-	// sources holds, for a refused chain, the sources edited with the
-	// changes it could not do.
+}
+
+// owedEdit is an edit owed: the sources edited, and the declaration change
+// made with them (nil for a body's, or for one the chain refused).
+type owedEdit struct {
+	change  *index.Change
 	sources map[string][]byte
 }
 
-// owedChange is a declaration change owed, with the sources it was made
-// with.
-type owedChange struct {
-	change  *index.Change
-	sources map[string][]byte
+// record appends an edit owed, refusing the chain when the change cannot be
+// done incrementally, and returns what is owed now.
+func (o *owed) record(e *owedEdit, refuse bool) (edits []*owedEdit, refused bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.edits = append(o.edits, e)
+	o.refused = o.refused || refuse
+	return slices.Clone(o.edits), o.refused
 }
 
 // updateOwed is update after change (nil for none) and everything owed,
@@ -93,81 +102,60 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 	}
 	if !b.has(changed) {
 		if change != nil {
-			b.owed.refuse(changed)
+			b.owed.record(&owedEdit{sources: maps.Clone(changed)}, true)
 		}
 		return nil, false
 	}
-	if change != nil {
-		// Nothing is forgotten unless the change can be done incrementally.
-		if change.All() || b.asked == nil || v != nil && (!v.Records() || !b.traced) {
-			b.owed.refuse(changed)
-		} else {
-			b.owed.mu.Lock()
-			b.owed.changes = append(b.owed.changes, owedChange{change, maps.Clone(changed)})
-			b.owed.mu.Unlock()
-			if v != nil {
-				v.Drop(change)
-			}
+	edit := &owedEdit{sources: maps.Clone(changed)}
+	// Nothing is forgotten unless the change can be done incrementally.
+	refuse := change != nil && (change.All() || b.asked == nil || v != nil && (!v.Records() || !b.traced))
+	if change != nil && !refuse {
+		edit.change = change
+		if v != nil {
+			v.Drop(change)
 		}
 	}
-	b.owed.mu.Lock()
-	refused, owing := b.owed.refused, slices.Clone(b.owed.changes)
-	b.owed.mu.Unlock()
+	edits, refused := b.owed.record(edit, refuse)
 	var dropped map[string]uint64
 	if v != nil {
 		dropped = v.Pending()
 	}
-	switch {
-	case refused || len(dropped) > 0 && !b.traced:
-		// Which files consulted the answers forgotten is unknown, or a
-		// change was not done incrementally.
-		return b.fromNone(ctx, changed, ix)
-	case len(owing) == 0 && len(dropped) == 0:
-		return b.update(ctx, changed, nil, ix)
+	if refused || len(dropped) > 0 && !b.traced {
+		// A change was not done incrementally, or which files consulted the
+		// answers forgotten is unknown.
+		return b.fromNone(ctx, edits, ix)
 	}
-	// The sources the changes owed were made with, unless edited since.
+	// The sources edited, the newest last, and what their changes reach.
 	sources := map[string][]byte{}
 	r := &reach{dropped: map[string]bool{}}
-	for _, o := range owing {
-		r.changes = append(r.changes, o.change)
-		maps.Copy(sources, o.sources)
+	for _, e := range edits {
+		if e.change != nil {
+			r.changes = append(r.changes, e.change)
+		}
+		maps.Copy(sources, e.sources)
 	}
-	maps.Copy(sources, changed)
 	for key := range dropped {
 		r.dropped[key] = true
 	}
+	if len(r.changes) == 0 && len(dropped) == 0 {
+		r = nil
+	}
 	next, ok := b.update(ctx, sources, r, ix)
 	if ok {
-		next.settles = &settled{changes: r.changes, dropped: dropped}
+		next.settles = &settled{edits: edits, dropped: dropped}
 	}
 	return next, ok
 }
 
-// refuse records that a change made with the sources changed cannot be
-// done incrementally.
-func (o *owed) refuse(changed map[string][]byte) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.refused = true
-	if o.sources == nil {
-		o.sources = map[string][]byte{}
-	}
-	maps.Copy(o.sources, changed)
-}
-
 // fromNone returns the build of all of b's files from none, with the
-// sources owed and changed, a new provider of dependency summaries (the one
+// sources of the edits owed (the newest last), a new provider of dependency summaries (the one
 // shared may hold answers resting on what was not forgotten), and a chain
 // of its own: it owes nothing.
-func (b *FlowBuild) fromNone(ctx context.Context, changed map[string][]byte, ix *index.Index) (*FlowBuild, bool) {
+func (b *FlowBuild) fromNone(ctx context.Context, edits []*owedEdit, ix *index.Index) (*FlowBuild, bool) {
 	sources := maps.Clone(b.sources)
-	b.owed.mu.Lock()
-	for _, o := range b.owed.changes {
-		maps.Copy(sources, o.sources)
+	for _, e := range edits {
+		maps.Copy(sources, e.sources)
 	}
-	maps.Copy(sources, b.owed.sources)
-	b.owed.mu.Unlock()
-	maps.Copy(sources, changed)
 	options := b.options
 	if options.Vendor != nil {
 		options.Vendor = options.Vendor.Recording()
@@ -190,9 +178,9 @@ func (b *FlowBuild) has(changed map[string][]byte) bool {
 }
 
 // settled is what a build updated from an earlier one did of what was owed:
-// the changes, and the dependency answers forgotten as Pending told them.
+// the edits, and the dependency answers forgotten as Pending told them.
 type settled struct {
-	changes []*index.Change
+	edits   []*owedEdit
 	dropped map[string]uint64
 }
 
@@ -205,7 +193,7 @@ func (b *FlowBuild) Published() {
 		return
 	}
 	b.owed.mu.Lock()
-	b.owed.changes = slices.DeleteFunc(b.owed.changes, func(o owedChange) bool { return slices.Contains(b.settles.changes, o.change) })
+	b.owed.edits = slices.DeleteFunc(b.owed.edits, func(e *owedEdit) bool { return slices.Contains(b.settles.edits, e) })
 	b.owed.mu.Unlock()
 	if v := b.options.Vendor; v != nil {
 		v.Settle(b.settles.dropped)
@@ -520,8 +508,8 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 	}
 	// The contracts the changed files consult now, as far as the probe
 	// tells, are likely consulted on the way too.
-	for _, r := range probe {
-		for _, key := range r.Consulted() {
+	for _, p := range probe {
+		for _, key := range p.Consulted() {
 			seed = append(seed, owners[key]...)
 		}
 	}

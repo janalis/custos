@@ -80,6 +80,7 @@ func TestRecordedUpdateOracle(t *testing.T) {
 		if next.priors != nil {
 			t.Fatalf("%s: the update keeps the earlier build's steps", e.path)
 		}
+		next.Published() // as the language server does
 		srcs := make([][]byte, len(files))
 		for i, path := range files {
 			srcs[i] = sources[path]

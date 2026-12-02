@@ -528,7 +528,7 @@ func TestOwedByFailedUpdates(t *testing.T) {
 	if len(build.options.Vendor.Pending()) == 0 {
 		t.Fatal("the answers a failed update forgot are not pending")
 	}
-	if len(build.owed.changes) != 1 {
+	if owedChanges(build) != 1 {
 		t.Fatal("the change a failed update made is not owed")
 	}
 	if _, ok := build.Update(context.Background(), map[string][]byte{"unknown.php": nil}, ix); ok {
@@ -560,7 +560,7 @@ func TestOwedByFailedUpdates(t *testing.T) {
 			t.Fatal("an update does not continue the chain")
 		}
 		build.Published() // nothing settled: build did none of it
-		if len(build.owed.changes) != 1 {
+		if owedChanges(build) != 1 {
 			t.Fatal("publishing a build that did nothing settled what is owed")
 		}
 		if next.settles == nil {
@@ -569,7 +569,7 @@ func TestOwedByFailedUpdates(t *testing.T) {
 		last = next
 	}
 	last.Published()
-	if len(build.owed.changes) != 0 || len(build.options.Vendor.Pending()) != 0 {
+	if owedChanges(build) != 0 || len(build.options.Vendor.Pending()) != 0 {
 		t.Fatal("publishing the update did not settle what it did")
 	}
 }
@@ -582,11 +582,11 @@ func TestPublishedSettles(t *testing.T) {
 	path, src := paths["shell.php"], "<?php function shell($c, $d = 0) { system($c); }"
 	change := declare(t, ix, path, src, opt)
 	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, change)
-	if !ok || len(build.owed.changes) != 1 {
-		t.Fatalf("update ok=%v, owed %d", ok, len(build.owed.changes))
+	if !ok || owedChanges(build) != 1 {
+		t.Fatalf("update ok=%v, owed %d", ok, owedChanges(build))
 	}
 	next.Published()
-	if len(build.owed.changes) != 0 || next.settles != nil {
+	if owedChanges(build) != 0 || next.settles != nil {
 		t.Fatal("publishing did not settle what the update did")
 	}
 	next.Published()
@@ -619,4 +619,53 @@ func TestPublishedSettles(t *testing.T) {
 		t.Fatal("a body update of a build that does not record refused")
 	}
 	plain.Published()
+}
+
+// owedChanges counts the declaration changes b's chain owes.
+func owedChanges(b *FlowBuild) int {
+	b.owed.mu.Lock()
+	defer b.owed.mu.Unlock()
+	n := 0
+	for _, e := range b.owed.edits {
+		if e.change != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// Every update owes its edits until a build doing them is published: a
+// body edit whose update failed is done by the next, and of the sources
+// edited, the newest wins, the chain refused or not.
+func TestOwedEditsInOrder(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	shell, loop := paths["shell.php"], paths["loop.php"]
+	// A body edit whose update failed.
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	body := "<?php function shell($c) { passthru($c); }"
+	if _, ok := build.Update(canceled, map[string][]byte{shell: []byte(body)}, ix); ok {
+		t.Fatal("a canceled update completed")
+	}
+	next, ok := build.Update(context.Background(), map[string][]byte{loop: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // edited")}, ix)
+	if !ok || string(next.sources[shell]) != body {
+		t.Fatalf("update ok=%v lost the body edit owed", ok)
+	}
+	// A refused edit, then a newer one of the same file.
+	build = BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	older := "<?php function shell($c, $d = 0) { system($c); }"
+	if _, ok := build.UpdateDeclarations(canceled, map[string][]byte{shell: []byte(older)}, ix, index.New(nil).Change(nil, nil)); ok {
+		t.Fatal("a canceled update completed")
+	}
+	newer := "<?php function shell($c, $d = 0, $e = 1) { system($c); }"
+	change := declare(t, ix, shell, newer, opt)
+	if _, ok := build.UpdateDeclarations(canceled, map[string][]byte{shell: []byte(newer)}, ix, change); ok {
+		t.Fatal("a canceled update completed")
+	}
+	next, ok = build.Update(context.Background(), map[string][]byte{loop: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // again")}, ix)
+	if !ok || string(next.sources[shell]) != newer {
+		t.Fatalf("update ok=%v took %q", ok, next.sources[shell])
+	}
 }
