@@ -117,17 +117,19 @@ func (m *Map[K, V]) DeleteFunc(del func(K, V) bool) []K {
 		}
 	}
 	var deleted []K
-	kept := make(map[K]V, len(all))
 	for k, v := range all {
 		if del(k, v) {
 			deleted = append(deleted, k)
-		} else {
-			kept[k] = v
 		}
 	}
-	if len(deleted) > 0 {
-		m.read.Store(&view[K, V]{m: kept})
-		m.dirty, m.misses = nil, 0
+	if len(deleted) == 0 {
+		return nil
 	}
+	kept := maps.Clone(all)
+	for _, k := range deleted {
+		delete(kept, k)
+	}
+	m.read.Store(&view[K, V]{m: kept})
+	m.dirty, m.misses = nil, 0
 	return deleted
 }

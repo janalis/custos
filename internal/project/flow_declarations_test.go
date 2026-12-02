@@ -176,6 +176,9 @@ func TestDeclarationUpdateOracle(t *testing.T) {
 			next = BuildFlowRecorded(context.Background(), files, srcs, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
 		}
 		took := time.Since(start)
+		if ok {
+			next.Published() // as the language server does
+		}
 		start = time.Now()
 		full := BuildFlowOrdered(context.Background(), files, srcs, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
 		t.Logf("edit %d %s %s: %s %v, full %v", n, rel(root, path), kind, update, took.Round(time.Millisecond), time.Since(start).Round(time.Millisecond))
@@ -300,6 +303,7 @@ func TestUpdateDeclarationsInRecursion(t *testing.T) {
 		if slices.ContainsFunc(next.steps[loop], func(step flowStep) bool { return step.reads == index.UnknownReads() }) {
 			t.Fatalf("%s: loop.php keeps a summary the change reaches", edit.file)
 		}
+		next.Published()
 		build = next
 	}
 }
@@ -480,9 +484,10 @@ func TestUpdateDeclarationsReachingManyFiles(t *testing.T) {
 	}
 }
 
-// The dependency answers a failed update forgot stay pending: the next
-// update, of a body alone, summarizes again the files that read them.
-func TestPendingDependencyAnswers(t *testing.T) {
+// What a failed declaration update owed (the files its change reaches,
+// the dependency answers it forgot) stays owed: the next update, of a body
+// alone, does it, and publishing that update settles it.
+func TestOwedByFailedUpdates(t *testing.T) {
 	root := t.TempDir()
 	paths := map[string]string{}
 	for name, src := range map[string]string{
@@ -511,13 +516,64 @@ func TestPendingDependencyAnswers(t *testing.T) {
 	if len(build.options.Vendor.Pending()) == 0 {
 		t.Fatal("the answers a failed update forgot are not pending")
 	}
+	if len(build.owed.changes) != 1 {
+		t.Fatal("the change a failed update made is not owed")
+	}
+	if _, ok := build.Update(context.Background(), map[string][]byte{"unknown.php": nil}, ix); ok {
+		t.Fatal("an unknown file updated")
+	}
 	body := src + " // edited"
-	next, ok := build.Update(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(body)}, ix)
-	if !ok || next.reached == 0 || len(build.options.Vendor.Pending()) != 0 {
-		t.Fatalf("update ok=%v, reached %d, pending %v", ok, next.reached, build.options.Vendor.Pending())
+	for range 2 {
+		// An update not published leaves it owed: the next does it again.
+		next, ok := build.Update(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(body)}, ix)
+		if !ok || next.reached == 0 || len(build.options.Vendor.Pending()) == 0 {
+			t.Fatalf("update ok=%v, reached %d, pending %v", ok, next.reached, build.options.Vendor.Pending())
+		}
+		full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(body), nil}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+		if diff := firstDifference(next, full); diff != "" {
+			t.Fatal(diff)
+		}
+		if next.owed != build.owed {
+			t.Fatal("an update does not continue the chain")
+		}
+		build.Published() // nothing settled: build did none of it
+		if len(build.owed.changes) != 1 {
+			t.Fatal("publishing a build that did nothing settled what is owed")
+		}
+		if next.settles == nil {
+			t.Fatal("the update records nothing it did")
+		}
 	}
-	full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(body), nil}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
-	if diff := firstDifference(next, full); diff != "" {
-		t.Fatal(diff)
+}
+
+// Once published, what an update did is no longer owed.
+func TestPublishedSettles(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	path, src := paths["shell.php"], "<?php function shell($c, $d = 0) { system($c); }"
+	change := declare(t, ix, path, src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, change)
+	if !ok || len(build.owed.changes) != 1 {
+		t.Fatalf("update ok=%v, owed %d", ok, len(build.owed.changes))
 	}
+	next.Published()
+	if len(build.owed.changes) != 0 || next.settles != nil {
+		t.Fatal("publishing did not settle what the update did")
+	}
+	next.Published()
+	// A refused change is owed until a build from none: every update of
+	// the chain refuses.
+	if _, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, index.New(nil).Change(nil, nil)); ok {
+		t.Fatal("a change of every question updated")
+	}
+	if _, ok := next.Update(context.Background(), map[string][]byte{path: []byte(src + " // body")}, ix); ok {
+		t.Fatal("an update after a refused change updated")
+	}
+	// A build that does not record knows nothing owed.
+	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	if _, ok := plain.Update(context.Background(), map[string][]byte{path: []byte(src)}, ix); !ok {
+		t.Fatal("a body update of a build that does not record refused")
+	}
+	plain.Published()
 }

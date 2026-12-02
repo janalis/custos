@@ -68,6 +68,12 @@ type FlowBuild struct {
 	// hold while the index answers those questions alike (see
 	// UpdateDeclarations).
 	asked []*index.Reads
+	// owed is what the declaration updates of the chain of builds this one
+	// belongs to left owed (see Published), shared along the chain; nil for
+	// a build that does not record reads. settles is what this build, an
+	// update, did of it.
+	owed    *owed
+	settles *settled
 	// reached and dropped count, for an update after a declaration change,
 	// the files it summarized again for the change alone and the dependency
 	// answers it made the provider forget.
@@ -210,7 +216,7 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	if record != recordNothing {
 		b.steps, b.hashes = make([][]flowStep, len(files)), make([]uint64, len(files))
 		if record == recordReads {
-			b.asked = make([]*index.Reads, len(files))
+			b.asked, b.owed = make([]*index.Reads, len(files)), &owed{}
 		}
 		for i, src := range read {
 			b.hashes[i] = maphash.Bytes(sourceSeed, src)

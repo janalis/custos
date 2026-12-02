@@ -27,73 +27,146 @@ import (
 // build's files, or when ctx is done before the update completes (what it
 // summarized is then dropped).
 //
-// The dependency answers a declaration update forgot that no build settled
-// yet (one that failed, see flow.Vendor.Pending) reach the files that read
-// them too; ok is then also false when the build does not tell which files
-// read what.
+// What declaration updates of the builds before this one left owed (see
+// Published) is done too: ok is then also false when one was refused, until
+// a build of all files from none is published.
 func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *index.Index) (*FlowBuild, bool) {
-	if v := b.options.Vendor; v != nil && v.Records() {
-		if pending := v.Pending(); len(pending) > 0 {
-			return b.dropping(ctx, changed, &reach{}, pending, ix)
-		}
-	}
-	return b.update(ctx, changed, nil, ix)
+	return b.updateOwed(ctx, changed, nil, ix)
 }
 
 // UpdateDeclarations is Update after the declarations of the changed files
 // changed too, as change describes them (see index.Change), ix holding the
 // new ones. The files whose summaries asked the index a question change
-// reaches are summarized again too, from their sources as they were. ok is
-// also false when the build did not record what its summaries asked (see
-// BuildFlowRecorded), when change may reach any question, or when the
-// dependency summaries do not record what they asked. Those that asked a
-// question change reaches are forgotten, from the provider the build shares
-// with the ones before (see flow.Vendor.Drop), and the files that read them
-// summarized again: they stay pending for the builds sharing the provider
-// until an update succeeds. A nil change is Update.
+// reaches are summarized again too, from their sources as they were. The
+// dependency answers that asked one are forgotten from the provider the
+// build shares with the builds before (see flow.Vendor.Drop), and the files
+// that consulted them summarized again.
+//
+// ok is also false when the build did not record what its summaries asked
+// (see BuildFlowRecorded), when change may reach any question, or when the
+// dependency summaries do not record what they asked. Whether it is or not,
+// what the change reaches stays owed by the builds updated from this one
+// until one that did it is published (see Published). A nil change is
+// Update.
 func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
 	if change == nil {
 		return b.Update(ctx, changed, ix)
 	}
-	v := b.options.Vendor
-	if b.asked == nil || change.All() || v != nil && !v.Records() {
-		return nil, false
-	}
-	if v == nil {
-		return b.update(ctx, changed, &reach{change: change}, ix)
-	}
-	return b.dropping(ctx, changed, &reach{change: change}, v.Drop(change), ix)
+	return b.updateOwed(ctx, changed, change, ix)
 }
 
-// dropping is update after r, the dependency answers of the keys dropped
-// forgotten too: those keys are settled once the update succeeds, and stay
-// pending when it does not (a changed path the build lacks, a build that
-// does not tell which files read what, ctx done). A caller discarding the
-// build returned must build from a new provider: the keys are settled.
-func (b *FlowBuild) dropping(ctx context.Context, changed map[string][]byte, r *reach, dropped []string, ix *index.Index) (*FlowBuild, bool) {
-	r.dropped = map[string]bool{}
+// owed is what declaration updates of a chain of builds (each updated from
+// the one before) left to do until a build that did it is published: the
+// changes whose reach builds still to be published must summarize again,
+// and whether one was refused, which only a build of all files from none
+// settles. The dependency answers the changes made the provider forget are
+// owed by the provider (see flow.Vendor.Pending).
+type owed struct {
+	mu      sync.Mutex
+	changes []*index.Change
+	refused bool
+}
+
+// updateOwed is update after change (nil for none) and every change owed,
+// change becoming owed first.
+func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, change *index.Change, ix *index.Index) (*FlowBuild, bool) {
+	v := b.options.Vendor
+	if b.owed == nil {
+		// A build that does not record: only what it was given is known.
+		if change != nil {
+			return nil, false
+		}
+		return b.update(ctx, changed, nil, ix)
+	}
+	b.owed.mu.Lock()
+	if change != nil {
+		if change.All() || b.asked == nil || v != nil && !v.Records() {
+			b.owed.refused = true
+		} else {
+			b.owed.changes = append(b.owed.changes, change)
+		}
+	}
+	refused, changes := b.owed.refused, slices.Clone(b.owed.changes)
+	b.owed.mu.Unlock()
+	if refused {
+		return nil, false
+	}
+	var dropped []string
+	if v != nil {
+		dropped = v.Pending()
+	}
+	if len(changes) == 0 && len(dropped) == 0 {
+		return b.update(ctx, changed, nil, ix)
+	}
+	// Nothing is forgotten when the update cannot be made.
+	if !b.knows(changed) {
+		return nil, false
+	}
+	if v != nil && change != nil {
+		dropped = v.Drop(change)
+	}
+	r := &reach{changes: changes, dropped: map[string]bool{}}
 	for _, key := range dropped {
 		r.dropped[key] = true
 	}
 	next, ok := b.update(ctx, changed, r, ix)
 	if ok {
-		b.options.Vendor.Settle(dropped)
+		next.settles = &settled{changes: changes, dropped: dropped}
 	}
 	return next, ok
 }
 
-// reach is what a declaration change reaches: the questions to the index
-// it may answer differently, and the keys of the dependency answers it made
+// knows reports whether the files of changed are the build's and the build
+// tells which files read what: an update of it can do what is owed.
+func (b *FlowBuild) knows(changed map[string][]byte) bool {
+	for path := range changed {
+		if _, ok := b.at[path]; !ok {
+			return false
+		}
+	}
+	return b.traced
+}
+
+// settled is what a build updated from an earlier one did of what was owed.
+type settled struct {
+	changes []*index.Change
+	dropped []string
+}
+
+// Published records that b, an update of an earlier build, is the build in
+// use: what it did of what the builds before it owed is no longer owed
+// (see UpdateDeclarations). A caller discarding an update does not call it,
+// and the next update of the build in use does that work again.
+func (b *FlowBuild) Published() {
+	if b.settles == nil {
+		return
+	}
+	b.owed.mu.Lock()
+	b.owed.changes = slices.DeleteFunc(b.owed.changes, func(c *index.Change) bool { return slices.Contains(b.settles.changes, c) })
+	b.owed.mu.Unlock()
+	if v := b.options.Vendor; v != nil {
+		v.Settle(b.settles.dropped)
+	}
+	b.settles = nil
+}
+
+// reach is what declaration changes reach: the questions to the index they
+// may answer differently, and the keys of the dependency answers they made
 // the provider forget (folded).
 type reach struct {
-	change  *index.Change
+	changes []*index.Change
 	dropped map[string]bool
 }
 
 // meets reports whether summaries that asked the index reads may come out
 // differently.
 func (r *reach) meets(reads *index.Reads) bool {
-	return r.change != nil && reads.Meets(r.change)
+	for _, c := range r.changes {
+		if reads.Meets(c) {
+			return true
+		}
+	}
+	return false
 }
 
 // consults reports whether summaries that consulted the contracts named
@@ -129,9 +202,6 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 	var reached int
 	if r != nil {
 		dropping := len(r.dropped) > 0
-		if dropping && !b.traced {
-			return nil, false // which files read the answers is unknown
-		}
 		for i, reads := range b.asked {
 			// A file whose record is only a hint may have read anything.
 			if !edited[i] && (r.meets(reads) || dropping && (r.consults(maps.Keys(b.seen[i])) || b.stale != nil && b.stale[i])) {
@@ -140,7 +210,7 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 			}
 		}
 	}
-	next := &FlowBuild{files: b.files, at: b.at, results: append([]*flow.File(nil), b.results...), sources: maps.Clone(b.sources), opt: b.opt, options: b.options, order: b.order, sizes: b.sizes}
+	next := &FlowBuild{files: b.files, at: b.at, results: append([]*flow.File(nil), b.results...), sources: maps.Clone(b.sources), opt: b.opt, options: b.options, order: b.order, sizes: b.sizes, owed: b.owed}
 	maps.Copy(next.sources, changed)
 	if b.asked != nil {
 		next.asked = slices.Clone(b.asked)
@@ -252,7 +322,10 @@ func (b *FlowBuild) rebuild(ctx context.Context, sources map[string][]byte, r *r
 	for i, path := range b.files {
 		srcs[i] = sources[path]
 	}
-	return buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, r, b.recording(), nil)
+	full := buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, r, b.recording(), nil)
+	// The build continues b's chain: what it owes is b's.
+	full.owed = b.owed
+	return full
 }
 
 // count records on b, which an update after the change r made, what r
@@ -411,7 +484,7 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 			return nil
 		}
 	}
-	next := &FlowBuild{files: b.files, at: b.at, results: slices.Clone(b.results), sources: sources, opt: b.opt, options: b.options, order: b.order, traced: true, seen: slices.Clone(b.seen), declares: declares, sizes: b.sizes}
+	next := &FlowBuild{files: b.files, at: b.at, results: slices.Clone(b.results), sources: sources, opt: b.opt, options: b.options, order: b.order, traced: true, seen: slices.Clone(b.seen), declares: declares, sizes: b.sizes, owed: b.owed}
 	for k, i := range at {
 		next.results[i], next.seen[i] = part.results[k], part.seen[k]
 	}

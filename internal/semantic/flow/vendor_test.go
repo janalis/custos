@@ -236,3 +236,34 @@ func TestVendorDropConcurrently(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// BenchmarkVendorLookup times a dependency answer found (hit) and computed
+// (miss: a new provider each time), by a provider that records what its
+// answers ask and by one that does not (go test -bench VendorLookup
+// -benchmem).
+func BenchmarkVendorLookup(b *testing.B) {
+	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function pass($x) { return $x; }`}
+	_, _, vendor, _ := vendorEnvironment(b, ``, files)
+	for _, tc := range []struct {
+		name string
+		make func() *Vendor
+	}{{"plain", func() *Vendor { return vendor.Recording().plain() }}, {"recording", vendor.Recording}} {
+		b.Run(tc.name+"/hit", func(b *testing.B) {
+			v := tc.make()
+			v.lookup(`lib\pass`)
+			for b.Loop() {
+				v.lookup(`lib\pass`)
+			}
+		})
+		b.Run(tc.name+"/miss", func(b *testing.B) {
+			for b.Loop() {
+				tc.make().lookup(`lib\pass`)
+			}
+		})
+	}
+}
+
+// plain returns a provider answering as v that records nothing.
+func (v *Vendor) plain() *Vendor {
+	return NewVendor(v.index, v.parse, v.assert, v.within, v.read)
+}

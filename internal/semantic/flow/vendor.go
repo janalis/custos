@@ -87,14 +87,15 @@ func (v *Vendor) Drop(change *index.Change) []string {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.generation++
-	stale := func(f *vendorFile) bool { return !v.records || f.reads.Meets(change) }
+	stale := map[*vendorFile]bool{}
 	for path, f := range v.files {
-		if stale(f) {
+		if !v.records || f.reads.Meets(change) {
+			stale[f] = true
 			delete(v.files, path)
 		}
 	}
 	for _, key := range v.answers.DeleteFunc(func(_ string, a *vendorAnswer) bool {
-		return !v.records || a.reads.Meets(change) || a.file != nil && stale(a.file)
+		return !v.records || stale[a.file] || a.reads.Meets(change)
 	}) {
 		if v.pending == nil {
 			v.pending = map[string]bool{}
