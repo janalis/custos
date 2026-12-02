@@ -98,6 +98,10 @@ type Server struct {
 	// buffer's declarations updates the build instead of redoing it.
 	flowBuild   *project.FlowBuild
 	flowSymbols map[string]*index.FileSymbols
+	// flowEdited holds the declarations of the last buffer of each document
+	// handed to a flow update not published since: an update published
+	// later may do that edit too (see project.FlowBuild.Settles).
+	flowEdited map[string]*index.FileSymbols
 	// complexityBuilt is what the published complexity scope was built
 	// from; diskGeneration counts the file changes the client reported.
 	// complexityUnseen is set while documents other than the one it was

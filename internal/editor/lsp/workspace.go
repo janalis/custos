@@ -287,6 +287,10 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 }
 
 // indexDoc refreshes the index entry of an open document from its buffer.
+// The dependency answers the flow summaries in use hold forget what the
+// declarations replaced answered (see flow.Vendor.Drop): the flow update
+// after the pause tells only the change since the summaries were made,
+// not those typed meanwhile, which answers looked up in between rest on.
 func (s *Server) indexDoc(uri string) {
 	s.mu.Lock()
 	d, ok := s.docs[uri]
@@ -296,11 +300,16 @@ func (s *Server) indexDoc(uri string) {
 	if ok {
 		text, path = d.text, d.path
 	}
+	vendor := s.flow.Options().Vendor
 	s.mu.Unlock()
 	if !ok || ix == nil {
 		return
 	}
-	addSource(ix, cfg, path, text)
+	was := ix.Symbols(path)
+	fs := addSource(ix, cfg, path, text)
+	if vendor != nil && was != nil && !index.SameDeclarations(was, fs) {
+		vendor.Drop(ix.Change(was, fs))
+	}
 }
 
 // extractSource returns the declarations of path read from src.
@@ -391,6 +400,12 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 				return b.UpdateDeclarations(ctx, changed, ix, change)
 			}
 		}
+		s.mu.Lock()
+		if s.flowEdited == nil {
+			s.flowEdited = map[string]*index.FileSymbols{}
+		}
+		s.flowEdited[path] = fs
+		s.mu.Unlock()
 		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		s.mu.Lock()
 		if ctx.Err() != nil {
@@ -412,8 +427,11 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 				changed := declarations || change != nil && len(change.Keys()) > 0 || !next.Snapshot.Equal(build.Snapshot)
 				symbols := maps.Clone(s.flowSymbols)
 				for _, p := range settled {
-					if fs := ix.Symbols(p); fs != nil {
-						symbols[p] = fs
+					// The declarations of the edit the update did, not
+					// those of a buffer typed since.
+					if edited, ok := s.flowEdited[p]; ok {
+						symbols[p] = edited
+						delete(s.flowEdited, p)
 					}
 				}
 				symbols[path] = fs
@@ -521,6 +539,7 @@ func (s *Server) refreshFlow() {
 	published := ctx.Err() == nil && s.flowEpoch == epoch && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
 	if published {
 		s.flow, s.flowBuild, s.flowSymbols, s.flowBuildEpoch = build.Snapshot, build, built, epoch
+		s.flowEdited = nil // the build read every buffer
 		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()

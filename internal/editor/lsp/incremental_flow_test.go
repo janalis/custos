@@ -601,3 +601,102 @@ func TestFlowEpochWithoutDiscovery(t *testing.T) {
 		t.Fatal("a failed discovery left a build to update")
 	}
 }
+
+// Declarations typed between pauses replace those the dependency answers
+// were looked up against: the answers resting on them are forgotten as
+// they are typed, not only at the pause.
+func TestTypedDeclarationsDropDependencyAnswers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	files := map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; function pass($x) { return \\App\\make($x); }",
+		"src/make.php":     "<?php namespace App; function make($x) { return $x; }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+	}
+	for name, text := range files {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.mu.Lock()
+	vendor := s.flow.Options().Vendor
+	s.mu.Unlock()
+	if vendor == nil || !vendor.Records() {
+		t.Fatal("the editor's dependency summaries do not record")
+	}
+	make := filepath.Join(root, "src/make.php")
+	uri := "file://" + make
+	s.docs[uri] = &document{uri: uri, path: make, text: []byte(files["src/make.php"])}
+	s.indexDoc(uri)
+	if len(vendor.Pending()) != 0 {
+		t.Fatal("the same declarations forgot answers")
+	}
+	s.docs[uri].text = []byte("<?php namespace App; function make($x, $y = 0) { return $x; }")
+	s.indexDoc(uri)
+	if _, ok := vendor.Pending()[`lib\pass`]; !ok {
+		t.Fatalf("pending %v", vendor.Pending())
+	}
+}
+
+// An update published after earlier ones were not records, for each file
+// whose edit it did, the declarations of that edit, not those typed since.
+func TestPublishedUpdateRecordsEditedDeclarations(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for p, text := range map[string]string{a: "<?php function fa() {}", b: "<?php function fb($c) { system($c); }"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	ua, ub := "file://"+a, "file://"+b
+	s.docs[ua] = &document{uri: ua, path: a, text: []byte("<?php function fa() {}")}
+	s.docs[ub] = &document{uri: ub, path: b, text: []byte("<?php function fb($c) { system($c); }")}
+	s.reindexDoc(ua)
+	s.reindexDoc(ub)
+	defer s.setFlowUpdater(nil)
+	calls := 0
+	s.setFlowUpdater(func(ctx context.Context, build *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := build.UpdateDeclarations(ctx, changed, ix, change)
+		if calls++; calls == 1 {
+			// A full build starts meanwhile: the update is not published,
+			// and what it did stays owed.
+			s.mu.Lock()
+			s.flowCancel()
+			s.flowCtx, s.flowCancel = context.WithCancel(s.lifetime())
+			s.mu.Unlock()
+		}
+		return next, ok
+	})
+	edited := "<?php function fa($x = 0) {}"
+	s.mu.Lock()
+	s.docs[ua].text = []byte(edited)
+	s.mu.Unlock()
+	s.reindexDoc(ua)
+	// The buffer of a.php changes again before the next pause.
+	s.mu.Lock()
+	s.docs[ua].text = []byte("<?php function fa($x = 0, $y = 1) {}")
+	s.mu.Unlock()
+	s.indexDoc(ua)
+	s.mu.Lock()
+	s.docs[ub].text = []byte("<?php function fb($c) { system($c); } // edited")
+	s.mu.Unlock()
+	s.reindexDoc(ub)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !index.SameDeclarations(s.flowSymbols[a], extractSource(s.cfg, a, []byte(edited))) {
+		t.Fatal("the declarations recorded are not those of the edit the update did")
+	}
+}

@@ -613,6 +613,9 @@ func TestPublishedSettles(t *testing.T) {
 		if got := string(built.sources[path]); got != src {
 			t.Fatalf("the source edited with the change refused is lost: %q", got)
 		}
+		if settled, _ := built.Settles(); !slices.Contains(settled, path) {
+			t.Fatalf("a build from none settles %v", settled)
+		}
 	}
 	// So is a change of a file the build lacks.
 	other := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)

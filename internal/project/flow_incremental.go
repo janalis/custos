@@ -165,7 +165,10 @@ func (b *FlowBuild) fromNone(ctx context.Context, edits []*owedEdit, ix *index.I
 	for i, path := range b.files {
 		srcs[i] = sources[path]
 	}
-	return done(ctx, buildFlow(ctx, b.files, srcs, b.opt, ix, options, b.order, nil, nil, b.recording(), nil))
+	full := buildFlow(ctx, b.files, srcs, b.opt, ix, options, b.order, nil, nil, b.recording(), nil)
+	// What it did of what was owed is reported, though owed by b's chain.
+	full.settles = &settled{edits: edits}
+	return done(ctx, full)
 }
 
 // has reports whether the files of changed are the build's.
@@ -379,7 +382,11 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 	b.restep(next, sourced, against)
 	if next.hashes != nil {
 		for i, hash := range read {
-			next.hashes[i] = hash
+			// Only the steps made again describe the source read; those
+			// kept describe the source b read.
+			if next.results[i] != b.results[i] {
+				next.hashes[i] = hash
+			}
 		}
 	}
 	next.dropReached(r, func(i int) bool { return next.results[i] == b.results[i] && !edited[i] })
