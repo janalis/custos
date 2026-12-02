@@ -48,6 +48,20 @@ type document struct {
 	timer          *time.Timer
 }
 
+// typedState is declarations the index held for a buffer between two
+// pauses, and whether a flow update or build ran meanwhile, which read them.
+type typedState struct {
+	fs   *index.FileSymbols
+	seen bool
+}
+
+// typedSince is when the index took a buffer's declarations: the runs
+// started then, and whether one was running.
+type typedSince struct {
+	runs    uint64
+	running bool
+}
+
 // Server is the custos language server.
 type Server struct {
 	// ctx ends when the server stops: background builds stop with it.
@@ -77,7 +91,12 @@ type Server struct {
 	// is not published. flowTypedStates holds, by path, the declarations
 	// indexDoc replaced since the last pause.
 	flowTyped       uint64
-	flowTypedStates map[string][]*index.FileSymbols
+	flowTypedStates map[string][]typedState
+	// flowRuns counts the flow updates and builds started; flowSince holds,
+	// by path, its value when the index took the declarations it holds for
+	// it, and whether one ran then: a run meanwhile read them.
+	flowRuns  uint64
+	flowSince map[string]typedSince
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.

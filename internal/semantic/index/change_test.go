@@ -445,3 +445,24 @@ func TestUnionOfAChangeWithoutKeys(t *testing.T) {
 		t.Fatal("union")
 	}
 }
+
+// BenchmarkMeets times reads met by changes of a few keys and of many, the
+// smaller side walked (go test -bench Meets -benchmem).
+func BenchmarkMeets(b *testing.B) {
+	reads := NewReads()
+	for i := range 200 {
+		reads.add(readClass, fmt.Sprintf("r%d", i))
+	}
+	few := &Change{keys: map[ReadKey]struct{}{{readClass, "x"}: {}, {readFunction, "y"}: {}}}
+	many := &Change{keys: map[ReadKey]struct{}{}}
+	for i := range 2000 {
+		many.add(readClass, fmt.Sprintf("c%d", i))
+	}
+	for name, c := range map[string]*Change{"few": few, "many": many} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				reads.Meets(c)
+			}
+		})
+	}
+}

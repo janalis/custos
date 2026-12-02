@@ -540,8 +540,8 @@ func TestFlowEpoch(t *testing.T) {
 	})
 	edit(src + " // two")
 	s.mu.Lock()
-	if s.flowBuild != published {
-		t.Fatal("an update a full build superseded was published")
+	if s.flowBuild != published || !s.flowAfter[uri] {
+		t.Fatal("an update a full build superseded was published, or its document not kept for after it")
 	}
 	s.mu.Unlock()
 	// Nor is a full build during which declarations were typed: its
@@ -608,6 +608,15 @@ func TestFlowEpochWithoutDiscovery(t *testing.T) {
 	if err := os.RemoveAll(src); err != nil {
 		t.Fatal(err)
 	}
+	// A build asked for in the epoch of the build in use (a declaration
+	// change refused) keeps it to update.
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuildEpoch != s.flowEpoch {
+		s.mu.Unlock()
+		t.Fatal("a failed discovery in the build's epoch stopped its updates")
+	}
+	s.mu.Unlock()
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -797,7 +806,8 @@ func TestPauseDuringRefresh(t *testing.T) {
 }
 
 // A declaration typed, then typed back, before the pause reaches the
-// summaries made meanwhile against it: the update is told the change.
+// summaries a flow update or build made meanwhile against it: the update
+// is told the change. Without one, a body edit stays one.
 func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
@@ -819,14 +829,27 @@ func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
 		changes = append(changes, change)
 		return b.UpdateDeclarations(ctx, changed, ix, change)
 	})
-	for _, text := range []string{"<?php function fa($c) { system($c); } class Typed {}", src} {
-		s.mu.Lock()
-		s.docs[uri].text = []byte(text)
-		s.mu.Unlock()
-		s.indexDoc(uri)
+	typeBack := func(run bool) {
+		for i, text := range []string{"<?php function fa($c) { system($c); } class Typed {}", src} {
+			s.mu.Lock()
+			s.docs[uri].text = []byte(text)
+			s.mu.Unlock()
+			s.indexDoc(uri)
+			if i == 0 && run {
+				// A build runs while the index holds the declarations.
+				s.mu.Lock()
+				s.flowRuns++
+				s.mu.Unlock()
+			}
+		}
+		s.reindexDoc(uri)
 	}
-	s.reindexDoc(uri)
-	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+	typeBack(false)
+	if len(changes) != 1 || changes[0] != nil {
+		t.Fatalf("declarations no run read made a change: %v", changes)
+	}
+	typeBack(true)
+	if len(changes) != 2 || changes[1] == nil || !changes[1].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
 		t.Fatalf("the update was not told the declarations typed back: %v", changes)
 	}
 }

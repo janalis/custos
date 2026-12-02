@@ -310,21 +310,28 @@ func (s *Server) indexDoc(uri string) {
 	}
 	addSource(ix, cfg, path, text)
 	s.mu.Lock()
-	if states := s.flowTypedStates[path]; len(states) == 0 || states[len(states)-1] != was {
+	running := s.reflowing || s.flowRefreshing != 0
+	since, ok := s.flowSince[path]
+	seen := running || !ok || since.running || since.runs != s.flowRuns
+	if states := s.flowTypedStates[path]; len(states) == 0 || states[len(states)-1].fs != was {
 		if s.flowTypedStates == nil {
-			s.flowTypedStates = map[string][]*index.FileSymbols{}
+			s.flowTypedStates = map[string][]typedState{}
 		}
-		s.flowTypedStates[path] = append(states, was)
+		s.flowTypedStates[path] = append(states, typedState{was, seen})
 	}
+	if s.flowSince == nil {
+		s.flowSince = map[string]typedSince{}
+	}
+	s.flowSince[path] = typedSince{s.flowRuns, running}
 	s.mu.Unlock()
 }
 
-// typedChanges returns, at a pause, the change from the declarations of
-// path replaced since the last pause to fs, nil for none, and makes the
-// dependency answers of the build in use forget what it reaches: answers
-// looked up, and summaries made by a build or update in progress, in
-// between rest on them. A build of its own provider in progress meanwhile
-// is not published (see flowTyped).
+// typedChanges makes the dependency answers of the build in use forget, at
+// a pause, what the declarations of path replaced since the last pause
+// answered, now that it holds fs: answers looked up in between rest on
+// them. A build of its own provider in progress meanwhile is not published
+// (see flowTyped). It returns the change from those a flow update or build
+// read to fs, nil for none: the summaries it made rest on them.
 func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbols) *index.Change {
 	s.mu.Lock()
 	states := s.flowTypedStates[path]
@@ -332,12 +339,15 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	vendor := s.flow.Options().Vendor
 	s.mu.Unlock()
 	// One state per distinct declarations differing from fs.
-	var differing []*index.FileSymbols
-	seen := map[[32]byte]bool{index.Fingerprint(fs): true}
-	for _, was := range states {
-		if print := index.Fingerprint(was); !seen[print] {
-			seen[print] = true
-			differing = append(differing, was)
+	var differing, read []*index.FileSymbols
+	distinct := map[[32]byte]bool{index.Fingerprint(fs): true}
+	for _, st := range states {
+		if print := index.Fingerprint(st.fs); !distinct[print] {
+			distinct[print] = true
+			differing = append(differing, st.fs)
+		}
+		if st.seen && !index.SameDeclarations(st.fs, fs) {
+			read = append(read, st.fs)
 		}
 	}
 	if len(differing) == 0 {
@@ -350,7 +360,10 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	if vendor != nil {
 		vendor.Drop(change)
 	}
-	return change
+	if len(read) == 0 {
+		return nil
+	}
+	return ix.Changes(read, fs)
 }
 
 // extractSource returns the declarations of path read from src.
@@ -421,6 +434,14 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	}
 	fs := addSource(ix, cfg, path, text)
 	typed := s.typedChanges(ix, path, fs)
+	s.mu.Lock()
+	if s.flowSince == nil {
+		s.flowSince = map[string]typedSince{}
+	}
+	// The update after this pause reads them: a later state replacing
+	// them was not read but by a run after it.
+	s.flowSince[path] = typedSince{runs: s.flowRuns}
+	s.mu.Unlock()
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
@@ -467,6 +488,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			s.flowEdited = map[string]*index.FileSymbols{}
 		}
 		s.flowEdited[path] = fs
+		s.flowRuns++
 		s.mu.Unlock()
 		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		s.mu.Lock()
@@ -474,7 +496,12 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			// A full build started since: it reads this buffer too, and is
 			// published rather than this update. Until it is, the next
 			// update of the build in use does what this one owed (see
-			// project.FlowBuild.Published).
+			// project.FlowBuild.Published); should it not be, the document
+			// is updated once it ends.
+			if s.flowAfter == nil {
+				s.flowAfter = map[string]bool{}
+			}
+			s.flowAfter[uri] = true
 			s.mu.Unlock()
 			return false
 		}
@@ -531,6 +558,7 @@ func (s *Server) refreshFlow() {
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
 	s.flowRefreshing = epoch
+	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
 		path string
@@ -555,7 +583,9 @@ func (s *Server) refreshFlow() {
 		// No build can tell the files: the summaries stay as they are, and
 		// none is updated, until one can.
 		s.mu.Lock()
-		if s.flowBuild == previous {
+		// The build in use read an index changed since, unless the build
+		// was asked for in its epoch (a declaration change refused).
+		if s.flowBuild == previous && s.flowBuildEpoch != epoch {
 			s.flowBuildEpoch = 0
 		}
 		s.mu.Unlock()
