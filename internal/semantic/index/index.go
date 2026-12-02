@@ -15,8 +15,17 @@ import (
 // Index holds symbols keyed by lower-case FQN (constants: exact case, with
 // a lower-case fallback). It is safe for concurrent reads; Add/Remove take a
 // write lock. A base index (the embedded stubs) is consulted after the
-// project symbols.
+// project symbols. An Index is a handle on its symbols: a recording view
+// (see Recording) shares them.
 type Index struct {
+	*store
+	// rec, when set, collects the names the lookups through this handle
+	// ask about.
+	rec *Reads
+}
+
+// store is what the handles of one index share.
+type store struct {
 	mu        sync.RWMutex
 	base      *Index
 	classes   map[string][]*Class
@@ -109,6 +118,7 @@ func (ix *Index) generation() uint64 {
 // file binds ("" for one that may reach any). The result is shared: callers
 // must not modify it.
 func (ix *Index) GlobalNames() map[string]bool {
+	ix.readOther(readGlobals, "")
 	g := ix.generation()
 	ix.globalsMu.Lock()
 	defer ix.globalsMu.Unlock()
@@ -138,10 +148,10 @@ func (ix *Index) Revision() uint64 { return ix.generation() }
 
 // New returns an empty index layered over base (may be nil).
 func New(base *Index) *Index {
-	return &Index{
+	return &Index{store: &store{
 		base: base, classes: map[string][]*Class{}, functions: map[string][]*Function{},
 		constants: map[string][]*Constant{}, files: map[string]*FileSymbols{},
-	}
+	}}
 }
 
 // Freeze declares that no file will be added or removed anymore. Lookups then
@@ -281,6 +291,7 @@ const maxAliasHops = 8
 // A name declared by class_alias() resolves to the original class.
 func (ix *Index) Class(fqn string, ver phpversion.Version) *Class {
 	for hop := 0; hop <= maxAliasHops; hop++ {
+		ix.readClass(fqn)
 		k := key(fqn)
 		if c := ix.declared(k, ver); c != nil {
 			return c
@@ -327,6 +338,7 @@ func (ix *Index) declared(k string, ver phpversion.Version) *Class {
 
 // Function returns the function with the given FQN available at ver.
 func (ix *Index) Function(fqn string, ver phpversion.Version) *Function {
+	ix.readFunction(fqn)
 	locked := ix.rlock()
 	f, ok := pick(ix.functions[key(fqn)], func(f *Function) Avail { return f.Avail }, ver)
 	ix.runlock(locked)
@@ -352,6 +364,7 @@ func (ix *Index) Function(fqn string, ver phpversion.Version) *Function {
 // twice, e.g. a real and a no-op version loaded conditionally); nil when
 // a builtin of that name exists (see Function) or none is declared.
 func (ix *Index) FunctionDecls(fqn string, ver phpversion.Version) []*Function {
+	ix.readFunction(fqn)
 	locked := ix.rlock()
 	cands := ix.functions[key(fqn)]
 	var out []*Function
@@ -477,6 +490,7 @@ func (ix *Index) builtinFunction(fqn string, ver phpversion.Version) *Function {
 // Constant returns a global constant (exact case first, then case-insensitive
 // for the namespace part).
 func (ix *Index) Constant(fqn string, ver phpversion.Version) *Constant {
+	ix.readConstant(fqn)
 	fqn = strings.TrimPrefix(fqn, `\`)
 	for l := ix; l != nil; l = l.base {
 		locked := l.rlock()
@@ -504,6 +518,8 @@ func (ix *Index) Constant(fqn string, ver phpversion.Version) *Constant {
 // ResolveFunction resolves a call target: the namespaced candidate when it
 // exists, else the global fallback (PHP runtime semantics).
 func (ix *Index) ResolveFunction(fqn, fallback string, ver phpversion.Version) *Function {
+	ix.readFunction(fqn)
+	ix.readFunction(fallback)
 	if f := ix.Function(fqn, ver); f != nil {
 		return f
 	}
@@ -518,6 +534,7 @@ func (ix *Index) ResolveFunction(fqn, fallback string, ver phpversion.Version) *
 // At most MaxAncestors are returned. The result is cached (callers must not
 // modify it).
 func (ix *Index) Ancestors(fqn string, ver phpversion.Version) []*Class {
+	ix.readClass(fqn)
 	return ix.ancestorEntry(fqn, ver).cls
 }
 
@@ -526,6 +543,7 @@ func (ix *Index) Ancestors(fqn string, ver phpversion.Version) []*Class {
 // hundreds of interfaces), so callers that need the whole hierarchy can
 // stay conservative.
 func (ix *Index) AncestorsComplete(fqn string, ver phpversion.Version) bool {
+	ix.readClass(fqn)
 	return ix.ancestorEntry(fqn, ver).complete
 }
 
@@ -582,6 +600,7 @@ func (ix *Index) computeAncestors(fqn string, ver phpversion.Version) ([]*Class,
 
 // ParentChain returns the parent classes (nearest first), cycle-safe.
 func (ix *Index) ParentChain(fqn string, ver phpversion.Version) []*Class {
+	ix.readClass(fqn)
 	var out []*Class
 	seen := map[string]bool{key(fqn): true}
 	c := ix.Class(fqn, ver)
@@ -597,6 +616,8 @@ func (ix *Index) ParentChain(fqn string, ver phpversion.Version) []*Class {
 
 // IsSubtype reports whether class `child` is, extends or implements `parent`.
 func (ix *Index) IsSubtype(child, parent string, ver phpversion.Version) bool {
+	ix.readClass(child)
+	ix.readClass(parent)
 	pk := key(parent)
 	for _, c := range ix.Ancestors(child, ver) {
 		if key(c.FQN) == pk {
@@ -609,6 +630,7 @@ func (ix *Index) IsSubtype(child, parent string, ver phpversion.Version) bool {
 // FindMethod looks a method up through the class, its traits, parents and
 // interfaces. Returns nil when not found.
 func (ix *Index) FindMethod(class, name string, ver phpversion.Version) *Method {
+	ix.readClass(class)
 	if len(class) > maxResolvedMethodKeyBytes || len(name) > maxResolvedMethodKeyBytes {
 		return ix.resolveMethod(class, name, ver)
 	}
@@ -740,6 +762,7 @@ func (ix *Index) findComposedMethod(class, name string, ver phpversion.Version) 
 
 // FindProperty looks a property up through the class hierarchy.
 func (ix *Index) FindProperty(class, name string, ver phpversion.Version) *Property {
+	ix.readClass(class)
 	for _, c := range ix.Ancestors(class, ver) {
 		if c.Kind == syntax.KindTrait && key(c.FQN) != key(class) {
 			l := propertyLookup{ix: ix, ver: ver}
@@ -756,6 +779,7 @@ func (ix *Index) FindProperty(class, name string, ver phpversion.Version) *Prope
 // traits, parents and interfaces, in that order. Imported trait constants
 // carry TypeClass on transient copies. Ambiguous trait composition returns nil.
 func (ix *Index) FindConst(class, name string, ver phpversion.Version) *ClassConst {
+	ix.readClass(class)
 	if c := ix.Class(class, ver); c != nil {
 		if k := c.Consts[name]; k != nil {
 			return k
@@ -769,12 +793,14 @@ func (ix *Index) FindConst(class, name string, ver phpversion.Version) *ClassCon
 // Children returns the FQNs of classes directly extending/implementing fqn
 // (project symbols only), sorted.
 func (ix *Index) Children(fqn string) []string {
+	ix.readOther(readExtending, key(fqn))
 	return ix.table(&ix.children, ix.buildChildren)[key(fqn)]
 }
 
 // HasSelfOut reports whether a class of the project documents the receiver's
 // type after a call of a method named name (see Method.SelfOut).
 func (ix *Index) HasSelfOut(name string) bool {
+	ix.readOther(readSelfOut, key(name))
 	return len(ix.table(&ix.selfOut, ix.buildSelfOut)[key(name)]) > 0
 }
 

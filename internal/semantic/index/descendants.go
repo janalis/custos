@@ -9,6 +9,7 @@ import (
 // layers) that directly or transitively extend class fqn via `extends`.
 // Interface implementations are not followed. Cycle-safe; each FQN once.
 func (ix *Index) Subclasses(fqn string) []string {
+	ix.readOther(readExtending, key(fqn))
 	var out []string
 	seen := map[string]bool{key(fqn): true}
 	queue := []string{fqn}
@@ -50,6 +51,7 @@ func (ix *Index) directSubclasses(fqn string) []string {
 // The list is kept per name until the index changes; callers must not
 // modify it.
 func (ix *Index) Extending(fqn string) []string {
+	ix.readOther(readExtending, key(fqn))
 	k := strings.TrimPrefix(fqn, `\`)
 	g := ix.generation()
 	if e, ok := ix.extending.Load(k); ok && e.(extendingEntry).gen == g {
@@ -91,6 +93,7 @@ type extendingEntry struct {
 // class fqn, across all layers, sorted. A class declared under such a name
 // as its parent extends fqn.
 func (ix *Index) AliasesOf(fqn string) []string {
+	ix.readOther(readExtending, key(fqn))
 	fqn = key(fqn)
 	var out []string
 	for l := ix; l != nil; l = l.base {

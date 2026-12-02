@@ -78,6 +78,7 @@ func (ix *Index) linkAliases(fs *FileSymbols) {
 // declares, with the aliases it imports expanded, or the one it imports;
 // ok is false when neither is known.
 func (ix *Index) TypeAlias(cls, name string) (string, bool) {
+	ix.readClass(cls)
 	return ix.typeAlias(nil, cls, name, 0)
 }
 

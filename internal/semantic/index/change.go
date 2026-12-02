@@ -1,0 +1,298 @@
+package index
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+)
+
+// Change is what a change of one file's declarations may make lookups
+// answer differently: the read keys (see Reads) whose answers it may
+// change, or all of them.
+type Change struct {
+	all  bool
+	keys map[ReadKey]struct{}
+}
+
+// All reports whether the change may reach any lookup.
+func (c *Change) All() bool { return c.all }
+
+// Holds reports whether a lookup that recorded key k may answer
+// differently.
+func (c *Change) Holds(k ReadKey) bool {
+	if c.all {
+		return true
+	}
+	_, ok := c.keys[k]
+	return ok
+}
+
+// Keys returns the keys of a change that is not All, sorted.
+func (c *Change) Keys() []ReadKey {
+	out := make([]ReadKey, 0, len(c.keys))
+	for k := range c.keys {
+		out = append(out, k)
+	}
+	slices.SortFunc(out, func(a, b ReadKey) int {
+		if a.Kind != b.Kind {
+			return int(a.Kind) - int(b.Kind)
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return out
+}
+
+func (c *Change) add(kind byte, name string) { c.keys[ReadKey{kind, name}] = struct{}{} }
+
+// Change returns what replacing before, the declarations of a file, by
+// after (which ix holds now) may make lookups answer differently:
+//   - each class-like, function and constant declared differently, a
+//     class-like with every class-like inheriting from it (extending,
+//     implementing, using it as a trait, naming it as a mixin or importing
+//     its type aliases), since a lookup records only the class it names;
+//   - the names class_alias() gives them, and those the file gives;
+//   - the questions about classes extending one a changed class inherits
+//     from, about methods documenting their receiver type, and about the
+//     global variables files bind.
+//
+// Any other declaration of the file that differs (autoloaders, dynamic
+// aliases) makes it All.
+func (ix *Index) Change(before, after *FileSymbols) *Change {
+	c := &Change{keys: map[ReadKey]struct{}{}}
+	if before == nil || after == nil || otherDeclarations(before) != otherDeclarations(after) {
+		c.all = true
+		return c
+	}
+	changed := map[string][2][]*Class{}
+	for side, fs := range []*FileSymbols{before, after} {
+		for _, cl := range fs.Classes {
+			k := key(cl.FQN)
+			v := changed[k]
+			v[side] = append(v[side], cl)
+			changed[k] = v
+		}
+	}
+	inheritors := ix.inheritors()
+	plain := &Index{store: ix.store}
+	for k, v := range changed {
+		if fingerprintClasses(v[0]) == fingerprintClasses(v[1]) {
+			continue
+		}
+		present := !samePresence(v[0], v[1], func(cl *Class) Avail { return cl.Avail })
+		if present {
+			c.add(readClassPresence, k)
+		}
+		for _, name := range append([]string{k}, descendants(k, inheritors)...) {
+			c.add(readClass, name)
+			for _, alias := range plain.AliasesOf(name) {
+				c.add(readClass, key(alias))
+			}
+		}
+		// The classes extending another change when a class appears,
+		// disappears or inherits from others: the questions about the
+		// classes it inherits from, before and after, then answer
+		// differently.
+		hierarchy := present || !sameInheritance(v[0], v[1])
+		for _, versions := range v {
+			for _, cl := range versions {
+				if hierarchy {
+					for _, a := range plain.ancestorNames(cl) {
+						c.add(readExtending, a)
+					}
+				}
+				for name, m := range cl.Methods {
+					if m.SelfOut != "" {
+						c.add(readSelfOut, key(name))
+					}
+				}
+			}
+		}
+	}
+	for _, fs := range []*FileSymbols{before, after} {
+		for _, a := range fs.ClassAliases {
+			if !slices.Contains(before.ClassAliases, a) || !slices.Contains(after.ClassAliases, a) {
+				c.add(readClass, key(a[0]))
+				c.add(readExtending, key(a[1]))
+			}
+		}
+	}
+	diffNamed(c, readFunction, before.Functions, after.Functions, func(f *Function) string { return key(f.FQN) }, func(f *Function) *FileSymbols { return &FileSymbols{Functions: []*Function{f}} })
+	functions := map[string][2][]*Function{}
+	for side, fs := range []*FileSymbols{before, after} {
+		for _, f := range fs.Functions {
+			v := functions[key(f.FQN)]
+			v[side] = append(v[side], f)
+			functions[key(f.FQN)] = v
+		}
+	}
+	for k, v := range functions {
+		if !samePresence(v[0], v[1], func(f *Function) Avail { return f.Avail }) {
+			c.add(readFunctionPresence, k)
+		}
+	}
+	diffNamed(c, readConstant, before.Constants, after.Constants, func(k *Constant) string { return constantKey(k.FQN) }, func(k *Constant) *FileSymbols { return &FileSymbols{Constants: []*Constant{k}} })
+	if !sameSet(before.Globals, after.Globals) {
+		elsewhere := plain.globalsElsewhere(after.Path)
+		if !sameSet(union(elsewhere, before.Globals), union(elsewhere, after.Globals)) {
+			c.add(readGlobals, "")
+		}
+	}
+	return c
+}
+
+// samePresence reports whether a and b declare the same number of
+// declarations, available alike.
+func samePresence[T any](a, b []T, avail func(T) Avail) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !reflect.DeepEqual(avail(a[i]), avail(b[i])) {
+			return false
+		}
+	}
+	return true
+}
+
+// sameInheritance reports whether the declarations a and b of one class
+// inherit from the same class-likes.
+func sameInheritance(a, b []*Class) bool {
+	for i := range a {
+		if !sameSet(inheritedNames(a[i]), inheritedNames(b[i])) {
+			return false
+		}
+	}
+	return true
+}
+
+// globalsElsewhere returns the global variables the files of the index but
+// path bind, with those of its base layers.
+func (ix *Index) globalsElsewhere(path string) []string {
+	var out []string
+	if ix.base != nil {
+		for name := range ix.base.GlobalNames() {
+			out = append(out, name)
+		}
+	}
+	defer ix.runlock(ix.rlock())
+	for p, fs := range ix.files {
+		if p != path {
+			out = append(out, fs.Globals...)
+		}
+	}
+	return out
+}
+
+func union(a, b []string) []string { return slices.Concat(a, b) }
+
+// otherDeclarations fingerprints what Change does not map to read keys.
+func otherDeclarations(fs *FileSymbols) [32]byte {
+	x := *fs
+	x.Path, x.Digest = "", 0
+	x.Classes, x.Functions, x.Constants, x.Globals = nil, nil, nil, nil
+	x.ClassAliases, x.ClassAliasFallbacks = nil, nil
+	// The return dependencies only decide, when the file is added, whether
+	// its inferred returns stay: the declarations then differ.
+	x.ReturnDeps = nil
+	return Fingerprint(&x)
+}
+
+func fingerprintClasses(cs []*Class) [32]byte {
+	return Fingerprint(&FileSymbols{Classes: cs})
+}
+
+// diffNamed adds kind keys for the declarations of a and b, by name, whose
+// fingerprints differ.
+func diffNamed[T any](c *Change, kind byte, a, b []T, name func(T) string, wrap func(T) *FileSymbols) {
+	prints := func(list []T) map[string][][32]byte {
+		out := map[string][][32]byte{}
+		for _, d := range list {
+			out[name(d)] = append(out[name(d)], Fingerprint(wrap(d)))
+		}
+		return out
+	}
+	pa, pb := prints(a), prints(b)
+	for _, m := range []map[string][][32]byte{pa, pb} {
+		for n := range m {
+			if !slices.Equal(pa[n], pb[n]) {
+				c.add(kind, n)
+			}
+		}
+	}
+}
+
+func sameSet(a, b []string) bool {
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(slices.Compact(a), slices.Compact(b))
+}
+
+// inheritors maps each class-like key to the class-likes of this layer that
+// read it when their ancestors or members are looked up: extending,
+// implementing (in any version), using it as a trait, naming it as a mixin
+// or importing its type aliases.
+func (ix *Index) inheritors() map[string][]string {
+	out := map[string][]string{}
+	defer ix.runlock(ix.rlock())
+	for k, cs := range ix.classes {
+		for _, cl := range cs {
+			for _, n := range inheritedNames(cl) {
+				out[key(n)] = append(out[key(n)], k)
+			}
+		}
+	}
+	return out
+}
+
+// inheritedNames lists the class-likes cl reads its ancestors and members
+// from.
+func inheritedNames(cl *Class) []string {
+	names := slices.Concat(cl.Interfaces, cl.Traits, cl.Mixins)
+	if cl.Parent != "" {
+		names = append(names, cl.Parent)
+	}
+	for _, v := range cl.InterfacesVer {
+		names = append(names, v.Interfaces...)
+	}
+	for _, im := range cl.TypeImports {
+		names = append(names, im.From)
+	}
+	return names
+}
+
+// descendants returns the keys reaching k through inheritors, k left out.
+func descendants(k string, inheritors map[string][]string) []string {
+	seen := map[string]bool{k: true}
+	var out []string
+	for queue := []string{k}; len(queue) > 0; queue = queue[1:] {
+		for _, d := range inheritors[queue[0]] {
+			if !seen[d] {
+				seen[d] = true
+				out = append(out, d)
+				queue = append(queue, d)
+			}
+		}
+	}
+	return out
+}
+
+// ancestorNames returns the keys of the class-likes cl reads, directly or
+// through others the index declares.
+func (ix *Index) ancestorNames(cl *Class) []string {
+	seen := map[string]bool{key(cl.FQN): true}
+	var out []string
+	queue := inheritedNames(cl)
+	for ; len(queue) > 0; queue = queue[1:] {
+		k := key(queue[0])
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, k)
+		if a := ix.Class(k, 0); a != nil {
+			queue = append(queue, inheritedNames(a)...)
+		}
+	}
+	return out
+}
