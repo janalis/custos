@@ -558,25 +558,6 @@ func TestFlowEpoch(t *testing.T) {
 		t.Fatal("a full build during which declarations were typed was published")
 	}
 	s.mu.Unlock()
-	// Nor an update built from none so: the full build that follows is.
-	var fromNone *project.FlowBuild
-	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
-		next, ok := b.UpdateDeclarations(ctx, changed, ix, index.New(nil).Change(nil, nil))
-		fromNone = next
-		s.mu.Lock()
-		s.flowTyped++
-		s.mu.Unlock()
-		return next, ok
-	})
-	s.setFlowBuilder(nil)
-	edit(src + " // three")
-	s.mu.Lock()
-	if fromNone == nil || s.flowBuild == fromNone || s.flowBuild == published {
-		s.mu.Unlock()
-		t.Fatal("an update built from none during which declarations were typed was published, or no full build followed")
-	}
-	published = s.flowBuild
-	s.mu.Unlock()
 	// Nor is a full build that read an index changed meanwhile.
 	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		s.mu.Lock()
@@ -758,5 +739,59 @@ func TestPublishedUpdateRecordsEditedDeclarations(t *testing.T) {
 	defer s.mu.Unlock()
 	if !index.SameDeclarations(s.flowSymbols[a], extractSource(s.cfg, a, []byte(edited))) {
 		t.Fatal("the declarations recorded are not those of the edit the update did")
+	}
+}
+
+// A pause while the full build of the current epoch runs does not restart
+// it: the document is updated once it ends. Closing a document forgets the
+// declarations typed into it.
+func TestPauseDuringRefresh(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "wrapper.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	builds := 0
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.mu.Lock()
+	s.flowEpoch++
+	s.flowRefreshing = s.flowEpoch
+	ctx := s.flowCtx
+	s.mu.Unlock()
+	if s.reindexDoc(uri) || builds != 0 || !s.flowAfter[uri] {
+		t.Fatalf("builds %d, after %v", builds, s.flowAfter)
+	}
+	s.refreshEnded(context.Background()) // a build a later one replaced
+	if s.flowRefreshing == 0 {
+		t.Fatal("a build replaced ended the one in progress")
+	}
+	s.refreshEnded(ctx)
+	if s.flowRefreshing != 0 || s.flowAfter != nil || !s.flowPending[uri] {
+		t.Fatalf("refreshing %d, after %v, pending %v", s.flowRefreshing, s.flowAfter, s.flowPending)
+	}
+	s.mu.Lock()
+	s.docs[uri].text = []byte("<?php function invoke($arg, $b = 0) { system($arg); }")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	if len(s.flowTypedStates[path]) == 0 {
+		t.Fatal("the declarations replaced were not recorded")
+	}
+	s.close(uri)
+	if len(s.flowTypedStates[path]) != 0 {
+		t.Fatal("closing the document kept the declarations typed into it")
 	}
 }

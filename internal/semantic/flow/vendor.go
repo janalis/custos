@@ -83,9 +83,9 @@ func (v *Vendor) Records() bool { return v.records }
 // Drop forgets, after a declaration change of the index (the caller makes
 // it for every change it makes while the provider is in use, or starts a
 // new provider), the answers that asked the index a question change
-// reaches, and the files whose summaries did: they are answered again from the index as it is, and pending until a
-// build settles them (see Pending). A provider that does not record forgets
-// every answer.
+// reaches, and the files whose summaries did: they are answered again from
+// the index as it is, and pending until a build settles them (see
+// Pending). A provider that does not record forgets every answer.
 func (v *Vendor) Drop(change *index.Change) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -99,9 +99,8 @@ func (v *Vendor) Drop(change *index.Change) {
 	keys := v.answers.DeleteFunc(func(_ string, a *vendorAnswer) bool {
 		return !v.records || stale[a.file] || a.reads.Meets(change)
 	})
-	if len(keys) == 0 && len(stale) == 0 {
-		return // a lookup in progress rests on nothing forgotten
-	}
+	// A lookup in progress, whose reads are not known yet, may rest on what
+	// changed: it is computed again.
 	v.generation++
 	v.drops++
 	for _, key := range keys {
@@ -148,8 +147,8 @@ func (v *Vendor) lookup(key string) (Summary, bool) {
 		v.mu.Unlock()
 		answer := v.answer(key)
 		v.mu.Lock()
-		// An answer computed across a Drop that forgot something may rest
-		// on it: it is computed again.
+		// An answer computed across a Drop may rest on what changed: it is
+		// computed again.
 		if generation == v.generation {
 			v.answers.Store(key, answer)
 			v.mu.Unlock()

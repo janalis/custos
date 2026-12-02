@@ -64,8 +64,11 @@ func (s *Server) close(uri string) {
 	func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if d, ok := s.docs[uri]; ok && d.timer != nil {
-			d.timer.Stop()
+		if d, ok := s.docs[uri]; ok {
+			if d.timer != nil {
+				d.timer.Stop()
+			}
+			delete(s.flowTypedStates, d.path)
 		}
 		delete(s.docs, uri)
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})

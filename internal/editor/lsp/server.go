@@ -78,11 +78,16 @@ type Server struct {
 	// indexDoc replaced since the last pause.
 	flowTyped       uint64
 	flowTypedStates map[string][]*index.FileSymbols
-	c               *conn
-	mu              sync.Mutex
-	docs            map[string]*document
-	engine          *analysis.Engine
-	cfg             *config.Config
+	// flowRefreshing is the epoch of the full build in progress, 0 for
+	// none; flowAfter holds the documents edited meanwhile, whose pause it
+	// did not restart: they are updated once it ends.
+	flowRefreshing uint64
+	flowAfter      map[string]bool
+	c              *conn
+	mu             sync.Mutex
+	docs           map[string]*document
+	engine         *analysis.Engine
+	cfg            *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage

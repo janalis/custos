@@ -95,6 +95,7 @@ func (s *Server) buildIndex() {
 	s.engine = e.WithIndex(ix)
 	s.index, s.worldKey = ix, worldKey
 	s.flowEpoch++ // the build in use read the index replaced
+	s.flowTypedStates = nil
 	s.indexing = false
 	queued := s.pending
 	s.pending = nil
@@ -329,19 +330,19 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	delete(s.flowTypedStates, path)
 	vendor := s.flow.Options().Vendor
 	s.mu.Unlock()
-	var change *index.Change
+	// One state per distinct declarations differing from fs.
+	var differing []*index.FileSymbols
+	seen := map[[32]byte]bool{index.Fingerprint(fs): true}
 	for _, was := range states {
-		if !index.SameDeclarations(was, fs) {
-			c := ix.Change(was, fs)
-			if change != nil {
-				c = change.Union(c)
-			}
-			change = c
+		if print := index.Fingerprint(was); !seen[print] {
+			seen[print] = true
+			differing = append(differing, was)
 		}
 	}
-	if change == nil {
+	if len(differing) == 0 {
 		return
 	}
+	change := ix.Changes(differing, fs)
 	s.mu.Lock()
 	s.flowTyped++
 	s.mu.Unlock()
@@ -386,6 +387,17 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	epoch := s.flowEpoch
 	if s.flowBuildEpoch != epoch {
 		build = nil // read an index changed since: built in full below
+		if s.flowRefreshing == epoch && ok {
+			// The full build in progress is of this epoch: restarting it
+			// at each pause would publish none. The document is updated
+			// once it ends.
+			if s.flowAfter == nil {
+				s.flowAfter = map[string]bool{}
+			}
+			s.flowAfter[uri] = true
+			s.mu.Unlock()
+			return false
+		}
 	}
 	s.mu.Unlock()
 	if !ok || ix == nil {
@@ -444,7 +456,6 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			s.flowEdited = map[string]*index.FileSymbols{}
 		}
 		s.flowEdited[path] = fs
-		typed := s.flowTyped
 		s.mu.Unlock()
 		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		s.mu.Lock()
@@ -457,10 +468,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			return false
 		}
 		if ok {
-			// An update built from none has a provider of its own, which
-			// did not forget what was typed meanwhile (see flowTyped).
-			own := next.Snapshot.Options().Vendor != build.Snapshot.Options().Vendor
-			if s.flowBuild == build && s.flowEpoch == epoch && (!own || s.flowTyped == typed) {
+			if s.flowBuild == build && s.flowEpoch == epoch {
 				// Declarations other files see change what the index
 				// answers the other documents' analyses, whatever the
 				// summaries.
@@ -511,6 +519,8 @@ func (s *Server) refreshFlow() {
 	}
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
+	s.flowRefreshing = epoch
+	defer s.refreshEnded(ctx)
 	type buffer struct {
 		path string
 		src  []byte
@@ -588,6 +598,23 @@ func (s *Server) refreshFlow() {
 	s.mu.Unlock()
 	if published && cfg.FlowOrder {
 		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
+	}
+}
+
+// refreshEnded queues, once the full build of ctx ends, the documents
+// edited meanwhile (see flowAfter), unless a later build replaced it.
+func (s *Server) refreshEnded(ctx context.Context) {
+	s.mu.Lock()
+	if s.flowCtx != ctx {
+		s.mu.Unlock()
+		return
+	}
+	s.flowRefreshing = 0
+	after := slices.Sorted(maps.Keys(s.flowAfter))
+	s.flowAfter = nil
+	s.mu.Unlock()
+	for _, uri := range after {
+		s.reflowLater(uri)
 	}
 }
 

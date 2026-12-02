@@ -189,12 +189,6 @@ func TestVendorDrop(t *testing.T) {
 		t.Fatalf("pending after settling %v", got)
 	}
 	rec.Settle(rec.Pending())
-	// A Drop forgetting nothing leaves the lookups in progress be.
-	generation := rec.generation
-	rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; const UNRELATED = 1;`))
-	if rec.generation != generation {
-		t.Fatal("a Drop forgetting nothing moved the generation")
-	}
 	// Declaring the missing function changes where it is declared.
 	rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; function missing() {}`))
 	if got := pendingKeys(); !slices.Equal(got, []string{`lib\missing`}) {

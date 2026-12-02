@@ -1,6 +1,7 @@
 package index
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -392,4 +393,48 @@ func TestMeetsAndUnion(t *testing.T) {
 	if !small.Union(&Change{all: true}).All() {
 		t.Fatal("a union with a change of every question is not one")
 	}
+}
+
+// Changes from several earlier declarations holds the keys of each.
+func TestChanges(t *testing.T) {
+	ix := New(nil)
+	ix.Add(extract(t, "others.php", `<?php namespace App; class Child extends Base {}`))
+	first := extract(t, "edited.php", `<?php namespace App; class Base { function a() {} }`)
+	second := extract(t, "edited.php", `<?php namespace App; function f() {}`)
+	now := extract(t, "edited.php", `<?php namespace App; class Base {}`)
+	ix.Add(now)
+	c := ix.Changes([]*FileSymbols{first, second}, now)
+	for _, k := range []ReadKey{{readClass, "app\\child"}, {readFunction, "app\\f"}} {
+		if !c.Holds(k) {
+			t.Fatalf("keys %q", keysOf(c))
+		}
+	}
+}
+
+// BenchmarkChanges times the change from several states of a file typed
+// one after another, the classes of the index walked once (go test -bench
+// Changes -benchmem).
+func BenchmarkChanges(b *testing.B) {
+	ix := New(nil)
+	for i := range 2000 {
+		ix.Add(extract(b, fmt.Sprintf("c%d.php", i), fmt.Sprintf(`<?php class C%d extends Base {}`, i)))
+	}
+	var states []*FileSymbols
+	for i := range 10 {
+		states = append(states, extract(b, "edited.php", fmt.Sprintf(`<?php class Base { function m%d() {} }`, i)))
+	}
+	now := extract(b, "edited.php", `<?php class Base {}`)
+	ix.Add(now)
+	b.Run("changes", func(b *testing.B) {
+		for b.Loop() {
+			ix.Changes(states, now)
+		}
+	})
+	b.Run("each", func(b *testing.B) {
+		for b.Loop() {
+			for _, s := range states {
+				ix.Change(s, now)
+			}
+		}
+	})
 }

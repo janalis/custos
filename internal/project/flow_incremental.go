@@ -37,12 +37,11 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // changed too, as change describes them (see index.Change), ix holding the
 // new ones. The files whose summaries asked the index a question change
 // reaches are summarized again too, from their supplied sources or else
-// from disk. The
-// dependency answers that asked one are forgotten from the provider the
-// build shares with the builds before (see flow.Vendor.Drop), and the files
-// that consulted them summarized again. What the change reaches stays owed
-// by the builds updated from this one until one that did it is published
-// (see Published).
+// from disk. The dependency answers that asked one are forgotten from the
+// provider the build shares with the builds before (see flow.Vendor.Drop),
+// and the files that consulted them summarized again. What the change
+// reaches stays owed by the builds updated from this one until one that
+// did it is published (see Published).
 //
 // When change may reach any question, or the build does not record what
 // its summaries asked or which files read what (see BuildFlowRecorded), the
@@ -153,9 +152,9 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 }
 
 // fromNone returns the build of all of b's files from none, with the
-// sources of the edits owed (the newest last), a new provider of dependency summaries (the one
-// shared may hold answers resting on what was not forgotten), and a chain
-// of its own: it owes nothing.
+// sources of the edits owed (the newest last), a new provider of dependency
+// summaries (the one shared may hold answers resting on what was not
+// forgotten), and a chain of its own: it owes nothing.
 func (b *FlowBuild) fromNone(ctx context.Context, edits []*owedEdit, ix *index.Index) (*FlowBuild, bool) {
 	sources := maps.Clone(b.sources)
 	for _, e := range edits {
