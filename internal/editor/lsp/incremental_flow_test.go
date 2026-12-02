@@ -318,9 +318,10 @@ func TestDeclarationEditRechecksOthers(t *testing.T) {
 }
 
 // Inferred returns resting on a function the project declares are
-// dropped from the declarations as the index holds them now, maybe not as
-// the build read them: a document whose returns rest on one, before or
-// after the edit, rebuilds the summaries.
+// dropped from saved declarations read again as the index holds them now,
+// maybe not as the build read them: a document opened with other text than
+// its saved file, whose returns rest on one before or after the edit,
+// rebuilds the summaries. A later edit updates them.
 func TestStaleInferredReturnsRebuild(t *testing.T) {
 	const saved = "<?php namespace App; function f() { return strlen('x'); } function g($c) { system($c); }"
 	for _, tc := range []struct{ name, other, buffer string }{
@@ -431,5 +432,35 @@ func TestUnseenDeclarationEditKeepsOthers(t *testing.T) {
 	s.docs[uri] = &document{path: path, text: []byte("<?php function invoke($arg) { global $shared; system($arg); }")}
 	if s.reindexDoc(uri) || len(changes) != 1 || changes[0] == nil {
 		t.Fatalf("an edit no other file sees asked to analyze the others again: %v", changes)
+	}
+}
+
+// A document opened as saved whose inferred returns rest on a function the
+// project declares rebuilds the summaries: its declarations are settled
+// now, maybe not as the build read them.
+func TestOpenedSavedDocumentWithStaleInferredReturns(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php namespace App; function f() { return strlen('x'); } function g($c) { system($c); }"
+	for name, text := range map[string]string{"a.php": src, "b.php": "<?php namespace App; function strlen($s) { return 1; }"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	builds := 0
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src)}
+	if !s.reindexDoc(uri) || builds != 1 {
+		t.Fatalf("builds %d", builds)
 	}
 }

@@ -346,7 +346,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		}
 	}
 	fs := addSource(ix, cfg, path, text)
-	if saved != nil && prev == nil {
+	// Declarations whose inferred returns rest on a function the project
+	// declares are settled now, maybe not as the build read them: the
+	// summaries are built again (see below).
+	if saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
 		s.mu.Lock()
 		if s.flowBuild == build {
 			symbols := maps.Clone(s.flowSymbols)
