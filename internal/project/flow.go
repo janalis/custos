@@ -123,7 +123,30 @@ const maxWaves = 16
 // dependency order during composition; the supplied order is only a hint
 // that can avoid early repeated summaries.
 func BuildFlowOrdered(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *FlowBuild {
-	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, nil, false, nil)
+	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, nil, recordNothing, nil)
+}
+
+// flowRecording is what a build records for later ones.
+type flowRecording uint8
+
+const (
+	recordNothing flowRecording = iota
+	// recordSteps records every summary a build makes (see reuse).
+	recordSteps
+	// recordReads records the steps and what the summaries asked the index
+	// (see UpdateDeclarations).
+	recordReads
+)
+
+// recording is what b recorded.
+func (b *FlowBuild) recording() flowRecording {
+	switch {
+	case b.asked != nil:
+		return recordReads
+	case b.steps != nil:
+		return recordSteps
+	}
+	return recordNothing
 }
 
 // BuildFlowRecorded is BuildFlowOrdered keeping every summary it makes, so
@@ -133,16 +156,16 @@ func BuildFlowOrdered(ctx context.Context, files []string, srcs [][]byte, opt sy
 // build on every pause in editing, takes it; it costs memory a single run
 // does not spend.
 func BuildFlowRecorded(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *FlowBuild {
-	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, nil, true, nil)
+	return buildFlow(ctx, files, srcs, opt, ix, options, order, nil, nil, recordReads, nil)
 }
 
 // buildFlow is BuildFlowOrdered taking, for each file whose source is the
 // one earlier read, the summaries earlier made of it as priors (those whose
-// index reads change does not reach, when not nil), and recording its own
-// steps when record is set. A file with a tree in trees
+// index reads change does not reach, when not nil), and recording what
+// record tells. A file with a tree in trees
 // (parsed from its source in srcs) is summarized from it instead of being
 // parsed again.
-func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, change *index.Change, record bool, trees []*syntax.File) *FlowBuild {
+func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, change *index.Change, record flowRecording, trees []*syntax.File) *FlowBuild {
 	// Sources are read once. Without trees, each summary parses its file
 	// again and keeps no tree: compose then holds the trees of the files
 	// being summarized, not those of every file, which take about ten times
@@ -175,9 +198,11 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	for i, src := range read {
 		b.sizes[i] = len(src)
 	}
-	if record {
+	if record != recordNothing {
 		b.steps, b.hashes = make([][]flowStep, len(files)), make([]uint64, len(files))
-		b.asked = make([]*index.Reads, len(files))
+		if record == recordReads {
+			b.asked = make([]*index.Reads, len(files))
+		}
 		for i, src := range read {
 			b.hashes[i] = maphash.Bytes(sourceSeed, src)
 		}
@@ -197,7 +222,7 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	// With the trees of --parse-once, the inference environments built on
 	// them are kept too, from the first summary on: that run already holds
 	// every analyzed file's tree, and trades memory for time.
-	if !record && trees != nil {
+	if record == recordNothing && trees != nil {
 		b.kept, b.keptLimit = make([]*infer.Env, len(files)), keepLimit()
 	}
 	if len(order) > 0 {
@@ -557,7 +582,11 @@ func (b *FlowBuild) summarize(ctx context.Context, work []int, snapshot *flow.Sn
 			if basis == nil {
 				basis = b.results[i].Basis(snapshot)
 			}
-			b.steps[i] = append(b.steps[i], flowStep{b.results[i], basis, b.asked[i]})
+			var reads *index.Reads
+			if b.asked != nil {
+				reads = b.asked[i]
+			}
+			b.steps[i] = append(b.steps[i], flowStep{b.results[i], basis, reads})
 		}
 		if b.traced && b.results[i] != nil {
 			b.trace(i)

@@ -283,3 +283,36 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 		t.Fatalf("updated: %v", got)
 	}
 }
+
+// A declaration edit changes what the index answers the other documents'
+// analyses: they are analyzed again even when no summary changed.
+func TestDeclarationEditRechecksOthers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	wrapper := filepath.Join(root, "wrapper.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	if err := os.WriteFile(wrapper, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + wrapper
+	s.docs[uri] = &document{path: wrapper, text: []byte(src)}
+	s.reindexDoc(uri)
+	defer s.setFlowUpdater(nil)
+	var changes []*index.Change
+	s.setFlowUpdater(func(_ context.Context, b *project.FlowBuild, _ map[string][]byte, _ *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b, true
+	})
+	s.docs[uri].text = []byte(src + " // edited")
+	if s.reindexDoc(uri) || len(changes) != 1 || changes[0] != nil {
+		t.Fatalf("a body edit leaving every summary as it was: changes %v", changes)
+	}
+	s.docs[uri].text = []byte("<?php function invoke($arg, $more = null) { system($arg); }")
+	if !s.reindexDoc(uri) || len(changes) != 2 || changes[1] == nil {
+		t.Fatal("a declaration edit did not ask to analyze the other documents again")
+	}
+}

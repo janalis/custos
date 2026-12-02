@@ -373,7 +373,9 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		if ok {
 			s.mu.Lock()
 			if s.flowBuild == build {
-				changed := !next.Snapshot.Equal(build.Snapshot)
+				// Changed declarations change what the index answers the
+				// other documents' analyses, whatever the summaries.
+				changed := change != nil || !next.Snapshot.Equal(build.Snapshot)
 				symbols := maps.Clone(s.flowSymbols)
 				symbols[path] = fs
 				s.flowBuild, s.flowSymbols, s.flow = next, symbols, next.Snapshot

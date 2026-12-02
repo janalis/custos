@@ -35,8 +35,11 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // also false when the build did not record what its summaries asked (see
 // BuildFlowRecorded), when change may reach any question, or when it
 // reaches one the dependency summaries asked: they are kept for the
-// project's lifetime.
+// project's lifetime. A nil change is Update.
 func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
+	if change == nil {
+		return b.Update(ctx, changed, ix)
+	}
 	if b.asked == nil || change.All() || b.options.Vendor != nil && b.options.Vendor.Reads().Meets(change) {
 		return nil, false
 	}
@@ -120,7 +123,7 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 		for i, path := range b.files {
 			srcs[i] = next.sources[path]
 		}
-		return done(ctx, buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, change, b.steps != nil, nil))
+		return done(ctx, buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, change, b.recording(), nil))
 	}
 	against := make([]*flow.Snapshot, len(b.files))
 	for i := range against {
@@ -200,7 +203,11 @@ func (b *FlowBuild) restep(next *FlowBuild, edits []int, against []*flow.Snapsho
 		if r != b.results[i] || edited[i] {
 			next.steps[i] = nil
 			if r != nil {
-				next.steps[i] = []flowStep{{r, r.Basis(against[i]), next.asked[i]}}
+				step := flowStep{result: r, against: r.Basis(against[i])}
+				if next.asked != nil {
+					step.reads = next.asked[i]
+				}
+				next.steps[i] = []flowStep{step}
 			}
 		}
 	}
@@ -262,7 +269,7 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 	if len(files) == len(b.files) {
 		return nil
 	}
-	part := buildFlow(ctx, files, srcs, b.opt, ix, b.options, b.order, b, change, b.steps != nil, nil)
+	part := buildFlow(ctx, files, srcs, b.opt, ix, b.options, b.order, b, change, b.recording(), nil)
 	for k, i := range at {
 		declares[i] = part.declares[k]
 	}
@@ -284,9 +291,15 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 		next.results[i], next.seen[i] = part.results[k], part.seen[k]
 	}
 	if b.steps != nil {
-		next.steps, next.hashes, next.asked = slices.Clone(b.steps), slices.Clone(b.hashes), slices.Clone(b.asked)
+		next.steps, next.hashes = slices.Clone(b.steps), slices.Clone(b.hashes)
 		for k, i := range at {
-			next.steps[i], next.hashes[i], next.asked[i] = part.steps[k], part.hashes[k], part.asked[k]
+			next.steps[i], next.hashes[i] = part.steps[k], part.hashes[k]
+		}
+	}
+	if b.asked != nil {
+		next.asked = slices.Clone(b.asked)
+		for k, i := range at {
+			next.asked[i] = part.asked[k]
 		}
 	}
 	next.Snapshot = flow.NewSnapshotWithOptions(b.options, next.results...)

@@ -34,6 +34,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Edits that change a file's declarations no longer make the editor rebuild
+  every cross-file flow summary: it summarizes again the edited file and the
+  files whose summaries asked the project index about what the edit changed
+  (a class and its subclasses, a function, a constant), and rebuilds only
+  when a dependency summary depends on it or the edit changes autoloaders or
+  global variables. On laravel, with every Complexity rule enabled, the
+  update after an edit declaring a function went from about 5.8 s to 1.3 s
+  (CPU from about 16 s to 2.6 s); body edits and command-line runs cost the
+  same.
 - Edits that add, remove, rename or change functions, methods, properties or
   parent classes no longer make the editor rebuild the whole complexity view:
   it analyzes again the edited functions, those whose calls the edit resolves

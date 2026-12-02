@@ -59,7 +59,7 @@ func (c *Change) add(kind byte, name string) { c.keys[ReadKey{kind, name}] = str
 // aliases) makes it All.
 func (ix *Index) Change(before, after *FileSymbols) *Change {
 	c := &Change{keys: map[ReadKey]struct{}{}}
-	if before == nil || after == nil || otherDeclarations(before) != otherDeclarations(after) {
+	if before == nil || after == nil || otherDeclarations(before) != otherDeclarations(after) || !sameFallbacks(before, after) {
 		c.all = true
 		return c
 	}
@@ -82,11 +82,8 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 		if present {
 			c.add(readClassPresence, k)
 		}
-		for _, name := range append([]string{k}, descendants(k, inheritors)...) {
+		for _, name := range plain.inheriting(k, inheritors) {
 			c.add(readClass, name)
-			for _, alias := range plain.AliasesOf(name) {
-				c.add(readClass, key(alias))
-			}
 		}
 		// The classes extending another change when a class appears,
 		// disappears or inherits from others: the questions about the
@@ -111,7 +108,11 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 	for _, fs := range []*FileSymbols{before, after} {
 		for _, a := range fs.ClassAliases {
 			if !slices.Contains(before.ClassAliases, a) || !slices.Contains(after.ClassAliases, a) {
-				c.add(readClass, key(a[0]))
+				// The alias, and the classes inheriting from it by that
+				// name, now resolve elsewhere.
+				for _, name := range plain.inheriting(key(a[0]), inheritors) {
+					c.add(readClass, name)
+				}
 				c.add(readExtending, key(a[1]))
 			}
 		}
@@ -128,6 +129,14 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 	for k, v := range functions {
 		if !samePresence(v[0], v[1], func(f *Function) Avail { return f.Avail }) {
 			c.add(readFunctionPresence, k)
+			// A namespaced class_alias() or define() function turns the
+			// calls of that namespace into plain calls (see
+			// DeclarationFallback): aliases and constants of other files
+			// appear or go.
+			if short := k[strings.LastIndexByte(k, '\\')+1:]; short == "class_alias" || short == "define" {
+				c.all = true
+				return c
+			}
 		}
 	}
 	diffNamed(c, readConstant, before.Constants, after.Constants, func(k *Constant) string { return constantKey(k.FQN) }, func(k *Constant) *FileSymbols { return &FileSymbols{Constants: []*Constant{k}} })
@@ -185,11 +194,32 @@ func (ix *Index) globalsElsewhere(path string) []string {
 
 func union(a, b []string) []string { return slices.Concat(a, b) }
 
+// sameFallbacks reports whether every alias a and b both give has the same
+// fallback in both: one that changes changes whether the alias exists
+// (see DeclarationFallback), which Change does not tell.
+func sameFallbacks(a, b *FileSymbols) bool {
+	fallbacks := func(fs *FileSymbols) map[[2]string]string {
+		out := map[[2]string]string{}
+		for i, alias := range fs.ClassAliases {
+			out[alias] = fs.ClassAliasFallbacks[i]
+		}
+		return out
+	}
+	fa, fb := fallbacks(a), fallbacks(b)
+	for alias, f := range fa {
+		if g, ok := fb[alias]; ok && g != f {
+			return false
+		}
+	}
+	return true
+}
+
 // otherDeclarations fingerprints what Change does not map to read keys.
 func otherDeclarations(fs *FileSymbols) [32]byte {
 	x := *fs
 	x.Path, x.Digest = "", 0
 	x.Classes, x.Functions, x.Constants, x.Globals = nil, nil, nil, nil
+	// Change compares the aliases and their fallbacks itself.
 	x.ClassAliases, x.ClassAliasFallbacks = nil, nil
 	// The return dependencies only decide, when the file is added, whether
 	// its inferred returns stay: the declarations then differ.
@@ -261,12 +291,17 @@ func inheritedNames(cl *Class) []string {
 	return names
 }
 
-// descendants returns the keys reaching k through inheritors, k left out.
-func descendants(k string, inheritors map[string][]string) []string {
+// inheriting returns k with the keys reaching it through inheritors and
+// the names class_alias() gives any of them.
+func (ix *Index) inheriting(k string, inheritors map[string][]string) []string {
 	seen := map[string]bool{k: true}
-	var out []string
+	out := []string{k}
 	for queue := []string{k}; len(queue) > 0; queue = queue[1:] {
-		for _, d := range inheritors[queue[0]] {
+		next := slices.Clone(inheritors[queue[0]])
+		for _, alias := range ix.AliasesOf(queue[0]) {
+			next = append(next, key(alias))
+		}
+		for _, d := range next {
 			if !seen[d] {
 				seen[d] = true
 				out = append(out, d)

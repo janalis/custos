@@ -263,3 +263,34 @@ func TestInheritedNames(t *testing.T) {
 		t.Fatalf("inherited names %q", got)
 	}
 }
+
+// A class inheriting from a changed one through a name class_alias() gives
+// it is reached, as is one inheriting from an alias that appears or goes.
+func TestChangeThroughAliases(t *testing.T) {
+	c := change(t, `<?php namespace App; class_alias(Base::class, 'App\Old'); class Leaf extends Old {}`, `<?php namespace App; class Base {}`, `<?php namespace App; class Base { function m() {} }`)
+	if !c.Holds(ReadKey{readClass, "app\\leaf"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+	c = change(t, `<?php namespace App; class Leaf extends Old {}`, `<?php namespace App; class Base {}`, `<?php namespace App; class Base {} class_alias(Base::class, 'App\Old');`)
+	if !c.Holds(ReadKey{readClass, "app\\leaf"}) || !c.Holds(ReadKey{readClass, "app\\old"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+}
+
+// A namespaced class_alias() or define() function, or an alias whose
+// fallback changes, decides whether declarations of other files exist:
+// the change reaches every question.
+func TestChangeOfDeclarationFallbacks(t *testing.T) {
+	for _, tc := range []struct{ name, before, after string }{
+		{"class_alias function", `<?php namespace App;`, `<?php namespace App; function class_alias($a, $b) {}`},
+		{"define function", `<?php namespace App; function define($a, $b) {}`, `<?php namespace App;`},
+		{"alias fallback", `<?php namespace A { class_alias('X', 'Y'); }`, `<?php namespace { class_alias('X', 'Y'); }`},
+	} {
+		if c := change(t, `<?php namespace App; class_alias('Base', 'App\Old');`, tc.before, tc.after); !c.All() {
+			t.Errorf("%s: keys %q", tc.name, keysOf(c))
+		}
+	}
+	if !sameFallbacks(&FileSymbols{ClassAliases: [][2]string{{"Y", "X"}}, ClassAliasFallbacks: map[int]string{0: "a\\class_alias"}}, &FileSymbols{}) {
+		t.Fatal("an alias that goes changed its fallback")
+	}
+}

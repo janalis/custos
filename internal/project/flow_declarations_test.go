@@ -260,6 +260,11 @@ func TestUpdateDeclarationsReachesAskers(t *testing.T) {
 	if !next.asked[next.at[paths["caller.php"]]].Meets(change) {
 		t.Fatal("the caller's reads were not recorded again")
 	}
+	// Without a change, it is Update.
+	body := src + " // edited"
+	if _, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{paths["helper.php"]: []byte(body)}, ix, nil); !ok {
+		t.Fatal("an update without a change refused")
+	}
 }
 
 // Within a recursion the files are summarized from none again, but for the
@@ -344,5 +349,25 @@ func TestUpdateDeclarationsFollowsIndexAnswers(t *testing.T) {
 	}
 	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["helper.php"]: src}, ix)); diff != "" {
 		t.Fatal(diff)
+	}
+}
+
+// A build recording only its steps records only those again when an update
+// within a recursion builds from none: it records no reads.
+func TestUpdateKeepsWhatTheBuildRecords(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	build := buildFlow(context.Background(), files, nil, opt, ix, flow.Options{}, nil, nil, nil, recordSteps, nil)
+	next, ok := build.Update(context.Background(), map[string][]byte{paths["ping.php"]: []byte("<?php function ping($n) { if ($n) { pong(helper($n)); } passthru($n); }")}, ix)
+	if !ok || next.recording() != recordSteps {
+		t.Fatalf("update ok=%v, records %v", ok, next.recording())
+	}
+	// Outside the recursion, the update keeps the steps without reads.
+	next, ok = next.Update(context.Background(), map[string][]byte{paths["shell.php"]: []byte("<?php function shell($c) { passthru($c); }")}, ix)
+	if !ok || next.recording() != recordSteps {
+		t.Fatalf("update ok=%v, records %v", ok, next.recording())
+	}
+	if BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil).recording() != recordNothing {
+		t.Fatal("a build records")
 	}
 }

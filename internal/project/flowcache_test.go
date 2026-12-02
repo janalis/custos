@@ -58,7 +58,7 @@ func (p *flowStepsProject) run(t *testing.T, srcs map[string][]byte) (*flowSteps
 	if s == nil {
 		t.Fatal("no steps")
 	}
-	build := buildFlow(context.Background(), p.files, read, p.opt, ix, options, nil, s.earlier, nil, true, nil)
+	build := buildFlow(context.Background(), p.files, read, p.opt, ix, options, nil, s.earlier, nil, recordSteps, nil)
 	if err := s.save(build); err != nil {
 		t.Fatal(err)
 	}
