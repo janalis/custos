@@ -113,7 +113,14 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 				for _, name := range plain.inheriting(key(a[0]), inheritors) {
 					c.add(readClass, name)
 				}
+				// The classes extending the original and its ancestors
+				// gain or lose those inheriting through the alias.
 				c.add(readExtending, key(a[1]))
+				if original := plain.Class(a[1], 0); original != nil {
+					for _, name := range plain.ancestorNames(original) {
+						c.add(readExtending, name)
+					}
+				}
 			}
 		}
 	}
@@ -326,6 +333,11 @@ func (ix *Index) ancestorNames(cl *Class) []string {
 		seen[k] = true
 		out = append(out, k)
 		if a := ix.Class(k, 0); a != nil {
+			// A name class_alias() gives resolves to another class.
+			if resolved := key(a.FQN); !seen[resolved] {
+				seen[resolved] = true
+				out = append(out, resolved)
+			}
 			queue = append(queue, inheritedNames(a)...)
 		}
 	}

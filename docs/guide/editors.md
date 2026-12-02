@@ -25,7 +25,8 @@ Diagnostics follow your typing with a short delay (150 ms). Once you pause
 for a second, the server updates the cross-file flow summaries of the edited
 files in the background, with those of the files whose summaries read a
 declaration the edit changed (a class, its subclasses, a function or a
-constant), and, when they changed, re-checks the other open files. With complexity rules enabled, it updates the project view they read
+constant), and re-checks the other open files when the summaries or the
+declarations changed. With complexity rules enabled, it updates the project view they read
 at that pause too, analyzing again only the edited functions, the functions
 whose calls the edit resolves differently (a method added, renamed or
 overridden, a parent class changed), and their callers: until then, an edited file's complexity findings come from its own

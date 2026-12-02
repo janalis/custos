@@ -294,3 +294,17 @@ func TestChangeOfDeclarationFallbacks(t *testing.T) {
 		t.Fatal("an alias that goes changed its fallback")
 	}
 }
+
+// The questions about the classes extending one change when a class comes
+// to inherit from it through an alias, and for every ancestor of a class
+// an alias appears or goes for.
+func TestChangeExtendingThroughAliases(t *testing.T) {
+	c := change(t, `<?php namespace App; class Base {} class B {} class_alias(Base::class, 'App\Old');`, `<?php namespace App; class C extends B {}`, `<?php namespace App; class C extends Old {}`)
+	if !c.Holds(ReadKey{readExtending, "app\\base"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+	c = change(t, `<?php namespace App; class G {} class Leaf extends Old {}`, `<?php namespace App; class Base extends G {}`, `<?php namespace App; class Base extends G {} class_alias(Base::class, 'App\Old');`)
+	if !c.Holds(ReadKey{readExtending, "app\\g"}) || !c.Holds(ReadKey{readExtending, "app\\base"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+}
