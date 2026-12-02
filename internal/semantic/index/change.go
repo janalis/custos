@@ -48,7 +48,8 @@ func (c *Change) add(kind byte, name string) { c.keys[ReadKey{kind, name}] = str
 // Union returns a change holding the keys of c and o: lookups either may
 // make answer differently.
 func (c *Change) Union(o *Change) *Change {
-	out := &Change{all: c.all || o.all, keys: maps.Clone(c.keys)}
+	out := &Change{all: c.all || o.all, keys: make(map[ReadKey]struct{}, len(c.keys)+len(o.keys))}
+	maps.Copy(out.keys, c.keys)
 	maps.Copy(out.keys, o.keys)
 	return out
 }

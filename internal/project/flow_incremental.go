@@ -27,8 +27,9 @@ import (
 // build's files, or when ctx is done before the update completes (what it
 // summarized is then dropped).
 //
-// What declaration updates of the builds before this one left owed (see
-// Published) is done too, the sources edited with them included.
+// What updates of the builds before this one left owed (see Published) is
+// done too, the sources edited with them included: an update not published
+// stays owed, so a caller publishing its update calls Published.
 func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *index.Index) (*FlowBuild, bool) {
 	return b.updateOwed(ctx, changed, nil, ix)
 }

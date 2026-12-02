@@ -795,3 +795,38 @@ func TestPauseDuringRefresh(t *testing.T) {
 		t.Fatal("closing the document kept the declarations typed into it")
 	}
 }
+
+// A declaration typed, then typed back, before the pause reaches the
+// summaries made meanwhile against it: the update is told the change.
+func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	var changes []*index.Change
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	for _, text := range []string{"<?php function fa($c) { system($c); } class Typed {}", src} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+		t.Fatalf("the update was not told the declarations typed back: %v", changes)
+	}
+}

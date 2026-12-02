@@ -319,12 +319,13 @@ func (s *Server) indexDoc(uri string) {
 	s.mu.Unlock()
 }
 
-// typedChanges makes the dependency answers of the build in use forget,
-// at a pause, what the declarations of path replaced since the last pause
-// answered, now that it holds fs: answers looked up in between rest on
-// them. A build of its own provider in progress meanwhile is then not
-// published (see flowTyped).
-func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbols) {
+// typedChanges returns, at a pause, the change from the declarations of
+// path replaced since the last pause to fs, nil for none, and makes the
+// dependency answers of the build in use forget what it reaches: answers
+// looked up, and summaries made by a build or update in progress, in
+// between rest on them. A build of its own provider in progress meanwhile
+// is not published (see flowTyped).
+func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbols) *index.Change {
 	s.mu.Lock()
 	states := s.flowTypedStates[path]
 	delete(s.flowTypedStates, path)
@@ -340,7 +341,7 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 		}
 	}
 	if len(differing) == 0 {
-		return
+		return nil
 	}
 	change := ix.Changes(differing, fs)
 	s.mu.Lock()
@@ -349,6 +350,7 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	if vendor != nil {
 		vendor.Drop(change)
 	}
+	return change
 }
 
 // extractSource returns the declarations of path read from src.
@@ -418,7 +420,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		}
 	}
 	fs := addSource(ix, cfg, path, text)
-	s.typedChanges(ix, path, fs)
+	typed := s.typedChanges(ix, path, fs)
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
@@ -442,6 +444,15 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		var change *index.Change
 		if !index.SameDeclarations(prev, fs) {
 			change = ix.Change(prev, fs)
+		}
+		// What declarations typed since the last pause reach too: summaries
+		// made meanwhile, against them, are summarized again.
+		if typed != nil {
+			if change == nil {
+				change = typed
+			} else {
+				change = change.Union(typed)
+			}
 		}
 		if updater == nil {
 			updater = func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {

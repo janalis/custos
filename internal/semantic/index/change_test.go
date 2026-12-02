@@ -438,3 +438,10 @@ func BenchmarkChanges(b *testing.B) {
 		}
 	})
 }
+
+func TestUnionOfAChangeWithoutKeys(t *testing.T) {
+	c := (&Change{all: true}).Union(&Change{keys: map[ReadKey]struct{}{{readClass, "a"}: {}}})
+	if !c.All() || !c.Holds(ReadKey{readClass, "b"}) {
+		t.Fatal("union")
+	}
+}
