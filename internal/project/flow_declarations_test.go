@@ -568,7 +568,13 @@ func TestOwedByFailedUpdates(t *testing.T) {
 		}
 		last = next
 	}
+	if settled, declarations := last.Settles(); !declarations || !slices.Contains(settled, paths["src/make.php"]) || !slices.Contains(settled, paths["src/other.php"]) {
+		t.Fatalf("settles %v, declarations %v", settled, declarations)
+	}
 	last.Published()
+	if settled, _ := last.Settles(); settled != nil {
+		t.Fatal("a published update still settles")
+	}
 	if owedChanges(build) != 0 || len(build.options.Vendor.Pending()) != 0 {
 		t.Fatal("publishing the update did not settle what it did")
 	}

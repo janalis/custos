@@ -64,9 +64,10 @@ type Server struct {
 	flowUpdater flowUpdater
 	// flowEpoch counts the changes of the index no flow update is told
 	// (files changed on disk, the index replaced); flowBuildEpoch is the
-	// epoch the build in use started at. Only a build of the current epoch
-	// is updated, and an update or build is published only while the epoch
-	// it started at is current.
+	// epoch the build in use started at, 0 when no build could tell the
+	// project's files. Only a build of the current epoch is updated, and an
+	// update or build is published only while the epoch it started at is
+	// current.
 	flowEpoch      uint64
 	flowBuildEpoch uint64
 	c              *conn

@@ -185,6 +185,24 @@ type settled struct {
 	dropped map[string]uint64
 }
 
+// Settles returns the paths of the edits b, an update of an earlier build,
+// did of what was owed, those of the update itself included, and whether
+// one of them changed declarations other files see: publishing b makes
+// them the build's.
+func (b *FlowBuild) Settles() (paths []string, declarations bool) {
+	if b.settles == nil {
+		return nil, false
+	}
+	for _, e := range b.settles.edits {
+		for path := range e.sources {
+			paths = append(paths, path)
+		}
+		declarations = declarations || e.change != nil && len(e.change.Keys()) > 0
+	}
+	slices.Sort(paths)
+	return slices.Compact(paths), declarations
+}
+
 // Published records that b, an update of an earlier build, is the build in
 // use: what it did of what the builds before it owed is no longer owed
 // (see UpdateDeclarations). A caller discarding an update does not call it,

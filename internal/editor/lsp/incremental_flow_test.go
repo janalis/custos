@@ -544,6 +544,19 @@ func TestFlowEpoch(t *testing.T) {
 		t.Fatal("an update a full build superseded was published")
 	}
 	s.mu.Unlock()
+	// Nor is a full build that read an index changed meanwhile.
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		s.mu.Lock()
+		s.flowEpoch++
+		s.mu.Unlock()
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("a full build that read an index changed meanwhile was published")
+	}
+	s.mu.Unlock()
 	// Nor is a full build a later one superseded.
 	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		s.mu.Lock()
@@ -559,8 +572,8 @@ func TestFlowEpoch(t *testing.T) {
 	s.mu.Unlock()
 }
 
-// When no build can tell the project's files, the build in use stands for
-// the files changed on disk, and edits go on updating it.
+// When no build can tell the project's files, the summaries stay as they
+// are, and none is updated, until a build can.
 func TestFlowEpochWithoutDiscovery(t *testing.T) {
 	root := t.TempDir()
 	src := filepath.Join(root, "src")
@@ -584,7 +597,7 @@ func TestFlowEpochWithoutDiscovery(t *testing.T) {
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.flowEpoch != s.flowBuildEpoch {
-		t.Fatal("a failed discovery left the build in use out of date for good")
+	if s.flowBuildEpoch != 0 || s.flowEpoch == 0 {
+		t.Fatal("a failed discovery left a build to update")
 	}
 }

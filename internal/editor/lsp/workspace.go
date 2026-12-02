@@ -195,13 +195,6 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			other = true
 		}
 	}
-	if len(touched) > 0 {
-		// The index changes in place, which no update is told: until
-		// refreshFlow's build is published, none is updated or published.
-		s.mu.Lock()
-		s.flowEpoch++
-		s.mu.Unlock()
-	}
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
 		if ix == nil {
@@ -217,6 +210,14 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			continue
 		}
 		addSource(ix, cfg, path, src)
+	}
+	if len(touched) > 0 {
+		// The index changed in place, which no update is told: a build or
+		// update that started before, which read none or part of it, is no
+		// longer updated or published, until refreshFlow's build is.
+		s.mu.Lock()
+		s.flowEpoch++
+		s.mu.Unlock()
 	}
 	if len(touched) == 0 && !other {
 		return
@@ -405,8 +406,16 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 				// Declarations other files see change what the index
 				// answers the other documents' analyses, whatever the
 				// summaries.
-				changed := change != nil && len(change.Keys()) > 0 || !next.Snapshot.Equal(build.Snapshot)
+				// The update did, with its own edit, those earlier updates
+				// left undone (see project.FlowBuild.Published).
+				settled, declarations := next.Settles()
+				changed := declarations || change != nil && len(change.Keys()) > 0 || !next.Snapshot.Equal(build.Snapshot)
 				symbols := maps.Clone(s.flowSymbols)
+				for _, p := range settled {
+					if fs := ix.Symbols(p); fs != nil {
+						symbols[p] = fs
+					}
+				}
 				symbols[path] = fs
 				s.flowBuild, s.flowSymbols, s.flow = next, symbols, next.Snapshot
 				next.Published()
@@ -461,11 +470,11 @@ func (s *Server) refreshFlow() {
 	}
 	files, err := project.Discover(paths, cfg.Exclude)
 	if err != nil {
-		// No build can tell the files: the build in use stands for this
-		// epoch, and updates of it go on.
+		// No build can tell the files: the summaries stay as they are, and
+		// none is updated, until one can.
 		s.mu.Lock()
-		if ctx.Err() == nil && s.flowBuild == previous {
-			s.flowBuildEpoch = epoch
+		if s.flowBuild == previous {
+			s.flowBuildEpoch = 0
 		}
 		s.mu.Unlock()
 		return
@@ -509,7 +518,7 @@ func (s *Server) refreshFlow() {
 	// supersedes it (its context is then done, and what it summarized maybe
 	// incomplete), as does any flow publication since it started (an
 	// incremental update of newer text).
-	published := ctx.Err() == nil && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
+	published := ctx.Err() == nil && s.flowEpoch == epoch && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
 	if published {
 		s.flow, s.flowBuild, s.flowSymbols, s.flowBuildEpoch = build.Snapshot, build, built, epoch
 		s.engine = s.engine.WithFlow(build.Snapshot)
