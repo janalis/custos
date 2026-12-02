@@ -22,7 +22,7 @@ func TestFlowKeepsEnvironmentForNextSummary(t *testing.T) {
 	opt := syntax.Options{Version: phpversion.Default}
 	ix, srcs, trees, _ := buildIndex(context.Background(), files, len(files), opt, infer.Options{}, nil, true)
 	parsedOnce := func() *FlowBuild {
-		return buildFlow(context.Background(), files, srcs, opt, ix, flow.Options{}, nil, nil, false, trees)
+		return buildFlow(context.Background(), files, srcs, opt, ix, flow.Options{}, nil, nil, nil, false, trees)
 	}
 	old := extractFlow
 	t.Cleanup(func() { extractFlow = old })

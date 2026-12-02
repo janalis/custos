@@ -1,0 +1,348 @@
+package project
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/infer"
+)
+
+var (
+	declClassOpen  = regexp.MustCompile(`(?m)^(final |abstract |readonly )*class (\w+)[^{]*\{`)
+	declMethod     = regexp.MustCompile(`(?m)^(\s*)(public|protected|private)( static)? function (\w+)\(`)
+	declReturnType = regexp.MustCompile(`\)\s*:\s*[\\\w?|]+(\s*\{)`)
+	declExtends    = regexp.MustCompile(`(class \w+) extends [\\\w]+`)
+	declImplements = regexp.MustCompile(`( implements [\\\w, ]+?)(\s*\{)`)
+)
+
+// mutateDeclarations returns src with one declaration changed by a
+// mutation rng picks among those that apply, and its name; "" when none
+// applies.
+func mutateDeclarations(rng *rand.Rand, src string, n int) (string, string) {
+	suffix := strconv.Itoa(n)
+	class := declClassOpen.FindStringSubmatchIndex(src)
+	type mutation struct {
+		name  string
+		apply func() string
+	}
+	var ms []mutation
+	add := func(name string, apply func() string) { ms = append(ms, mutation{name, apply}) }
+	add("function", func() string { return src + "\nfunction custos_oracle_" + suffix + "($a) { return $a; }\n" })
+	add("global", func() string {
+		return src + "\nfunction custos_oracle_global_" + suffix + "() { global $custosOracle" + suffix + "; return $custosOracle" + suffix + "; }\n"
+	})
+	add("constant", func() string { return src + "\nconst CUSTOS_ORACLE_" + suffix + " = 1;\n" })
+	if class != nil {
+		open, name := class[1], src[class[4]:class[5]]
+		add("method", func() string {
+			return src[:open] + "\n    public function custosOracle" + suffix + "() { return $this; }\n" + src[open:]
+		})
+		add("property", func() string { return src[:open] + "\n    public $custosOracle" + suffix + ";\n" + src[open:] })
+		add("class-constant", func() string { return src[:open] + "\n    const CUSTOS_ORACLE_" + suffix + " = 1;\n" + src[open:] })
+		add("subclass", func() string { return src + "\nclass CustosOracle" + suffix + " extends " + name + " {}\n" })
+		add("alias", func() string {
+			return src + "\nclass_alias(" + name + "::class, 'CustosOracleAlias" + suffix + "');\n"
+		})
+		rest := src[open:]
+		if m := declMethod.FindAllStringSubmatchIndex(rest, -1); m != nil {
+			pick := m[rng.IntN(len(m))]
+			at := func(i int) int { return open + pick[i] }
+			add("rename", func() string { return src[:at(9)] + "Renamed" + suffix + src[at(9):] })
+			add("parameter", func() string { return src[:at(1)] + "$custosOracle = null, " + src[at(1):] })
+			add("visibility", func() string { return src[:at(4)] + "private" + src[at(5):] })
+			if pick[6] < 0 {
+				add("static", func() string { return src[:at(5)] + " static" + src[at(5):] })
+			}
+			if r := declReturnType.FindStringSubmatchIndex(src[at(1):]); r != nil {
+				add("return-type", func() string {
+					return src[:at(1)+r[0]] + ")" + src[at(1)+r[2]:]
+				})
+				// Another class: calls on the result resolve elsewhere.
+				add("retype", func() string {
+					return src[:at(1)+r[0]] + "): \\ArrayObject" + src[at(1)+r[2]:]
+				})
+			}
+		}
+		if e := declExtends.FindStringSubmatchIndex(src); e != nil {
+			add("extends", func() string { return src[:e[3]] + src[e[1]:] })
+		}
+		if i := declImplements.FindStringSubmatchIndex(src); i != nil {
+			add("implements", func() string { return src[:i[2]] + src[i[3]:] })
+		}
+	}
+	m := ms[rng.IntN(len(ms))]
+	return m.apply(), m.name
+}
+
+// Declaration edits update a recorded build as a build of all files from
+// none would make it, on the index holding the new declarations. A project
+// given by CUSTOS_ORACLE_CORPUS (its src directory, with its vendor
+// directory) is edited CUSTOS_ORACLE_DECLS times (default 20), files picked
+// with CUSTOS_ORACLE_SEED (or those CUSTOS_ORACLE_EDITS lists, in turn); one
+// edit in four leaves the declarations as they are.
+func TestDeclarationUpdateOracle(t *testing.T) {
+	root := os.Getenv("CUSTOS_ORACLE_CORPUS")
+	if root == "" {
+		t.Skip("set CUSTOS_ORACLE_CORPUS")
+	}
+	edits := 20
+	if n, err := strconv.Atoi(os.Getenv("CUSTOS_ORACLE_DECLS")); err == nil {
+		edits = n
+	}
+	seed, _ := strconv.ParseUint(os.Getenv("CUSTOS_ORACLE_SEED"), 10, 64)
+	rng := rand.New(rand.NewPCG(seed, seed))
+	opt := syntax.Options{Version: phpversion.PHP84}
+	files, _ := Discover([]string{filepath.Join(root, "src")}, nil)
+	ix := BuildIndex(IndexSources(root, files, nil, nil), opt, infer.Options{})
+	var targets []string
+	if list := os.Getenv("CUSTOS_ORACLE_EDITS"); list != "" {
+		for rel := range strings.SplitSeq(list, ",") {
+			targets = append(targets, filepath.Join(root, rel))
+		}
+	}
+	at := map[string]int{}
+	for i, f := range files {
+		at[f] = i
+	}
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	sources := map[string][]byte{}
+	fallbacks, reached := 0, 0
+	for n := range edits {
+		path := files[rng.IntN(len(files))]
+		if len(targets) > 0 {
+			path = targets[n%len(targets)]
+		}
+		src, ok := sources[path]
+		if !ok {
+			var err error
+			if src, err = os.ReadFile(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		edited, kind := string(src)+"\n// edit "+strconv.Itoa(n)+"\n", "comment"
+		if rng.IntN(4) > 0 {
+			edited, kind = mutateDeclarations(rng, string(src), n)
+		}
+		was := ExtractSymbols(path, src, opt, infer.Options{})
+		now := ExtractSymbols(path, []byte(edited), opt, infer.Options{})
+		ix.DropStaleInferred(now)
+		ix.Add(now)
+		sources[path] = []byte(edited)
+		start := time.Now()
+		var next *FlowBuild
+		update := "update"
+		if index.SameDeclarations(was, now) {
+			next, ok = build.Update(context.Background(), map[string][]byte{path: []byte(edited)}, ix)
+		} else {
+			change := ix.Change(was, now)
+			for i, r := range build.asked {
+				if i != at[path] && r.Meets(change) {
+					reached++
+				}
+			}
+			next, ok = build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(edited)}, ix, change)
+			if os.Getenv("CUSTOS_ORACLE_WHY") != "" && !ok {
+				var met []string
+				for _, k := range build.options.Vendor.Reads().Keys() {
+					if change.Holds(k) {
+						met = append(met, string(k.Kind)+k.Name)
+					}
+				}
+				t.Logf("refused: all %v, vendor keys met %v, change %v", change.All(), met, change.Keys())
+			}
+		}
+		srcs := make([][]byte, len(files))
+		for i, f := range files {
+			srcs[i] = sources[f]
+		}
+		if !ok {
+			// As the language server does: a full build, new dependency
+			// summaries included.
+			fallbacks++
+			update = "full build"
+			next = BuildFlowRecorded(context.Background(), files, srcs, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+		}
+		took := time.Since(start)
+		start = time.Now()
+		full := BuildFlowOrdered(context.Background(), files, srcs, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+		t.Logf("edit %d %s %s: %s %v, full %v", n, rel(root, path), kind, update, took.Round(time.Millisecond), time.Since(start).Round(time.Millisecond))
+		if diff := firstDifference(next, full); diff != "" {
+			t.Fatalf("edit %d (%s of %s): %s", n, kind, rel(root, path), diff)
+		}
+		build = next
+	}
+	t.Logf("%d edits: %d full builds, %d files reached by declaration changes", edits, fallbacks, reached)
+}
+
+func rel(root, path string) string { return strings.TrimPrefix(path, root+string(filepath.Separator)) }
+
+// firstDifference describes the first difference between the summaries of
+// two builds of the same files, "" for none.
+func firstDifference(a, b *FlowBuild) string {
+	for i, r := range a.results {
+		if (r == nil) != (b.results[i] == nil) || r != nil && !reflect.DeepEqual(r.Summaries, b.results[i].Summaries) {
+			return fmt.Sprintf("summaries of %s differ from a full build", a.files[i])
+		}
+	}
+	// The snapshots are made of these summaries; their dependency
+	// providers differ.
+	return ""
+}
+
+// declare replaces the declarations of path in ix with those of src and
+// returns the change.
+func declare(t *testing.T, ix *index.Index, path, src string, opt syntax.Options) *index.Change {
+	t.Helper()
+	was := ix.Symbols(path)
+	now := ExtractSymbols(path, []byte(src), opt, infer.Options{})
+	ix.DropStaleInferred(now)
+	ix.Add(now)
+	return ix.Change(was, now)
+}
+
+// fullBuild is the build of all files from none with the sources given.
+func fullBuild(build *FlowBuild, sources map[string]string, ix *index.Index) *FlowBuild {
+	srcs := make([][]byte, len(build.files))
+	for i, path := range build.files {
+		if src, ok := sources[path]; ok {
+			srcs[i] = []byte(src)
+		}
+	}
+	return BuildFlowOrdered(context.Background(), build.files, srcs, build.opt, ix, build.options, nil)
+}
+
+// A declaration edit summarizes again the files whose summaries asked the
+// index about what changed, and no other.
+func TestUpdateDeclarationsReachesAskers(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"helper.php": "<?php class Helper { function go($c) { return 'safe'; } }",
+		"caller.php": "<?php function run() { $h = new Helper; system($h->go($_GET['x'])); }",
+		"other.php":  "<?php function other($c) { return $c; }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		writeFile(t, paths[name], src)
+	}
+	files := slices.Sorted(maps.Values(paths))
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(files, opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	counts := countSummaries(t)
+	src := "<?php class Helper { function go($c) { return $c; } function more() {} }"
+	change := declare(t, ix, paths["helper.php"], src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{paths["helper.php"]: []byte(src)}, ix, change)
+	if !ok {
+		t.Fatal("update refused")
+	}
+	if counts[paths["caller.php"]] == 0 || counts[paths["other.php"]] != 0 {
+		t.Fatalf("summaries made: %v", counts)
+	}
+	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["helper.php"]: src}, ix)); diff != "" {
+		t.Fatal(diff)
+	}
+	// What the update summarized again is recorded for the next one.
+	if !next.asked[next.at[paths["caller.php"]]].Meets(change) {
+		t.Fatal("the caller's reads were not recorded again")
+	}
+}
+
+// Within a recursion the files are summarized from none again, but for the
+// summaries the change does not reach.
+func TestUpdateDeclarationsInRecursion(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	sources := map[string]string{}
+	for _, edit := range []struct{ file, src string }{
+		{"ping.php", "<?php function ping($n, $m = 0) { if ($n) { pong(helper($n)); } exec($n); }"},
+		{"helper.php", "<?php function helper($x, $y = 1) { return $x; }"},
+	} {
+		path := paths[edit.file]
+		sources[path] = edit.src
+		change := declare(t, ix, path, edit.src, opt)
+		next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(edit.src)}, ix, change)
+		if !ok {
+			t.Fatalf("%s: update refused", edit.file)
+		}
+		if diff := firstDifference(next, fullBuild(build, sources, ix)); diff != "" {
+			t.Fatalf("%s: %s", edit.file, diff)
+		}
+		build = next
+	}
+}
+
+// An update cannot tell what a build that did not record its summaries'
+// questions reaches, nor what a change of every question or one the
+// dependency summaries asked does.
+func TestUpdateDeclarationsRefuses(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	path, src := paths["shell.php"], "<?php function shell($c, $d = 0) { system($c); }"
+	change := declare(t, ix, path, src, opt)
+	edit := map[string][]byte{path: []byte(src)}
+	if _, ok := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil).UpdateDeclarations(context.Background(), edit, ix, change); ok {
+		t.Fatal("a build without records updated")
+	}
+	options := flow.Options{Vendor: flow.NewVendor(ix, opt, false, func(string) bool { return false }, nil)}
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
+	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)); ok {
+		t.Fatal("a change of every question updated")
+	}
+	ix.Recording(options.Vendor.Reads()).Function("shell", 0)
+	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
+		t.Fatal("a change the dependency summaries asked about updated")
+	}
+	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok {
+		t.Fatal("an unknown file updated")
+	}
+}
+
+// A declaration edit that changes only what the index answers (the type a
+// function returns, so the method a call resolves to), not a contract any
+// file declares, still reaches the files whose summaries asked.
+func TestUpdateDeclarationsFollowsIndexAnswers(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"a.php":      "<?php class A { function go($c) { return $c; } }",
+		"b.php":      "<?php class B { function go($c) { return 'safe'; } }",
+		"helper.php": "<?php function make(): A { return factory(); }",
+		"caller.php": "<?php function run($x) { $h = make(); return $h->go($x); } function sink() { system(run($_GET['x'])); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		writeFile(t, paths[name], src)
+	}
+	files := slices.Sorted(maps.Values(paths))
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(files, opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	src := "<?php function make(): B { return factory(); }"
+	change := declare(t, ix, paths["helper.php"], src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{paths["helper.php"]: []byte(src)}, ix, change)
+	if !ok {
+		t.Fatal("update refused")
+	}
+	caller := build.at[paths["caller.php"]]
+	if reflect.DeepEqual(build.results[caller].Summaries, next.results[caller].Summaries) {
+		t.Fatal("the edit changed nothing the caller summarizes: the test proves nothing")
+	}
+	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["helper.php"]: src}, ix)); diff != "" {
+		t.Fatal(diff)
+	}
+}

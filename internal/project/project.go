@@ -159,7 +159,7 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 		if steps != nil {
 			earlier = steps.earlier
 		}
-		build := buildFlow(context.Background(), php, read, p.Options.Parse, ix, options, order, earlier, steps != nil, parsed)
+		build := buildFlow(context.Background(), php, read, p.Options.Parse, ix, options, order, earlier, nil, steps != nil, parsed)
 		if p.Options.FlowOrder && cache != nil {
 			_ = cache.SaveFlowOrder(build.Order(), options)
 		}

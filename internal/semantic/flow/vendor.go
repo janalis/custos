@@ -21,7 +21,10 @@ const MaxVendorBytes = 512 << 10
 // and without further dependency lookups, so its summaries depend on nothing
 // but the file and the index, whichever lookup asks first.
 type Vendor struct {
+	// index records what the summaries and lookups ask it into reads: the
+	// answers depend on them (see Reads).
 	index  *index.Index
+	reads  *index.Reads
 	php    phpversion.Version
 	parse  syntax.Options
 	assert bool
@@ -49,8 +52,13 @@ type vendorFile struct {
 // NewVendor returns a provider for the dependency files that within accepts,
 // read with read and summarized against ix.
 func NewVendor(ix *index.Index, parse syntax.Options, assertions bool, within func(string) bool, read func(string) ([]byte, error)) *Vendor {
-	return &Vendor{index: ix, php: parse.Version, parse: parse, assert: assertions, within: within, read: read, files: map[string]*vendorFile{}}
+	reads := index.NewSharedReads()
+	return &Vendor{index: ix.Recording(reads), reads: reads, php: parse.Version, parse: parse, assert: assertions, within: within, read: read, files: map[string]*vendorFile{}}
 }
+
+// Reads returns what the provider asked the index so far: the answers it
+// gave hold while the index answers those questions alike.
+func (v *Vendor) Reads() *index.Reads { return v.reads }
 
 // String keeps option printing (cache keys) independent of the provider.
 func (o Options) String() string { return "{" + strconv.FormatBool(o.Assertions) + "}" }
@@ -92,8 +100,8 @@ func (v *Vendor) declaringFile(key string) string {
 		if method != "" {
 			path = v.classFile(class)
 		}
-	} else if decls := v.index.FunctionDecls(key, v.php); len(decls) == 1 {
-		path = decls[0].File
+	} else if files := v.index.FunctionFiles(key, v.php); len(files) == 1 {
+		path = files[0]
 	}
 	if path == "" || !v.within(path) {
 		return ""
@@ -102,8 +110,8 @@ func (v *Vendor) declaringFile(key string) string {
 }
 
 func (v *Vendor) classFile(name string) string {
-	if decls := v.index.ClassDecls(name, v.php); len(decls) == 1 {
-		return decls[0].File
+	if files := v.index.ClassFiles(name, v.php); len(files) == 1 {
+		return files[0]
 	}
 	return ""
 }

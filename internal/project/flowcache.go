@@ -161,7 +161,8 @@ func (s *flowSteps) decode(b []byte, srcs [][]byte, options flow.Options) (*Flow
 		n, _ := r.Len()
 		steps := wire.Make[flowStep](r, n)
 		for k := range steps {
-			steps[k] = flowStep{d.File(), d.Snapshot()}
+			// The cache does not keep what the summaries asked the index.
+			steps[k] = flowStep{d.File(), d.Snapshot(), index.UnknownReads()}
 		}
 		if same && len(steps) > 0 {
 			earlier.at[path] = i

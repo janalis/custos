@@ -58,7 +58,7 @@ func (p *flowStepsProject) run(t *testing.T, srcs map[string][]byte) (*flowSteps
 	if s == nil {
 		t.Fatal("no steps")
 	}
-	build := buildFlow(context.Background(), p.files, read, p.opt, ix, options, nil, s.earlier, true, nil)
+	build := buildFlow(context.Background(), p.files, read, p.opt, ix, options, nil, s.earlier, nil, true, nil)
 	if err := s.save(build); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestFlowStepsUnencodable(t *testing.T) {
 	s, build := p.run(t, nil)
 	step := build.steps[0][0]
 	// An overlay is no basis: the encoder refuses it.
-	build.steps[0] = append(build.steps[0], flowStep{step.result, flow.NewSnapshot(step.result).WithFile(step.result)})
+	build.steps[0] = append(build.steps[0], flowStep{step.result, flow.NewSnapshot(step.result).WithFile(step.result), nil})
 	s.current = false
 	if err := s.save(build); err != nil {
 		t.Fatal(err)
