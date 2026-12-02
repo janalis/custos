@@ -96,12 +96,12 @@ func (r *Reads) Meets(c *Change) bool {
 	if r.unknown {
 		return true
 	}
-	if c.all {
-		return true
-	}
 	if r.mu != nil {
 		r.mu.Lock()
 		defer r.mu.Unlock()
+	}
+	if c.all {
+		return len(r.keys) > 0
 	}
 	// A change holds a few keys, reads many: the smaller side is walked.
 	if len(c.keys) < len(r.keys) {

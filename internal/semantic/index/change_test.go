@@ -390,6 +390,9 @@ func TestMeetsAndUnion(t *testing.T) {
 	if !u.Holds(ReadKey{readClass, "b"}) || !u.Holds(ReadKey{readClass, "z"}) || u.All() || len(small.keys) != 1 {
 		t.Fatal("a union does not hold both changes' keys, or changed one")
 	}
+	if NewReads().Meets(&Change{all: true}) {
+		t.Fatal("reads recording nothing met a change of every question")
+	}
 	if !small.Union(&Change{all: true}).All() {
 		t.Fatal("a union with a change of every question is not one")
 	}

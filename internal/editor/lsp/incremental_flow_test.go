@@ -13,6 +13,7 @@ import (
 
 	"github.com/janalis/custos/internal/testing/testbudget"
 
+	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
@@ -799,9 +800,10 @@ func TestPauseDuringRefresh(t *testing.T) {
 	if len(s.flowTypedStates[path]) == 0 {
 		t.Fatal("the declarations replaced were not recorded")
 	}
+	epoch := s.flowEpoch
 	s.close(uri)
-	if len(s.flowTypedStates[path]) != 0 || s.flowSince[path] != (typedSince{}) || s.flowEdited[path] != nil {
-		t.Fatal("closing the document kept the declarations typed into it")
+	if len(s.flowTypedStates[path]) != 0 || s.flowSince[path] != (typedSince{}) || s.flowEdited[path] != nil || s.flowEpoch == epoch {
+		t.Fatal("closing the document kept the declarations typed into it, or left the build to update")
 	}
 }
 
@@ -851,6 +853,23 @@ func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
 	typeBack(true)
 	if len(changes) != 2 || changes[1] == nil || !changes[1].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
 		t.Fatalf("the update was not told the declarations typed back: %v", changes)
+	}
+	// Of two states typed, only the one a run read is told.
+	for i, text := range []string{"<?php function fa($c) { system($c); } class Unread {}", "<?php function fa($c) { system($c); } class Read {}", src} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+		if i == 1 {
+			s.mu.Lock()
+			s.flowRuns++
+			s.mu.Unlock()
+		}
+	}
+	s.reindexDoc(uri)
+	last := changes[len(changes)-1]
+	if last == nil || !last.Holds(index.ReadKey{Kind: 'c', Name: "read"}) || last.Holds(index.ReadKey{Kind: 'c', Name: "unread"}) {
+		t.Fatalf("the update was told states no run read: %v", last)
 	}
 }
 
@@ -974,5 +993,59 @@ func TestUpdateRecordsTheDeclarationsItReplaces(t *testing.T) {
 	defer s.mu.Unlock()
 	if len(s.flowTypedStates[path]) != 0 {
 		t.Fatalf("states typed before a published build kept: %d", len(s.flowTypedStates[path]))
+	}
+}
+
+// Without a rule reading flow summaries, the declarations typed are only
+// forgotten.
+func TestTypedChangesWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	for p, text := range map[string]string{filepath.Join(root, "custos.json"): `{"php":"8.4","rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`, path: "<?php function fa() {}"} {
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.engine.NeedsFlow() {
+		t.Fatal("the rule reads flow summaries: the test proves nothing")
+	}
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php function fa() {} class Typed {}")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte("<?php function fa() {}")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	if s.typedChanges(s.index, path, s.index.Symbols(path)) != nil || len(s.flowTypedStates[path]) != 0 {
+		t.Fatal("declarations typed made a change without flow")
+	}
+}
+
+// Closing a document whose file is not named .php, which no disk event
+// reads again, leaves the build in use no longer updated.
+func TestClosingANonPHPFileDocument(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	path := filepath.Join(root, "view.phtml")
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Typed {}")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	epoch := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowEpoch == epoch {
+		t.Fatal("closing the document left the build to update")
 	}
 }

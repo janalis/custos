@@ -312,6 +312,10 @@ func (s *Server) indexDoc(uri string) {
 // those it replaces (see typedChanges): a flow update or build may have
 // read them.
 func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string, text []byte) *index.FileSymbols {
+	// Two installs at once would both record the same declarations
+	// replaced, and lose those the first installed.
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
 	was := ix.Symbols(path)
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
@@ -347,7 +351,11 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	states := s.flowTypedStates[path]
 	delete(s.flowTypedStates, path)
 	vendor := s.flow.Options().Vendor
+	needed := s.engine != nil && s.engine.NeedsFlow()
 	s.mu.Unlock()
+	if !needed {
+		return nil // no summary or answer rests on them
+	}
 	// One state per distinct declarations differing from fs.
 	var differing, read []*index.FileSymbols
 	distinct := map[[32]byte]bool{index.Fingerprint(fs): true}
@@ -370,8 +378,11 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	if vendor != nil {
 		vendor.Drop(change)
 	}
-	if len(read) == 0 {
+	switch len(read) {
+	case 0:
 		return nil
+	case len(differing):
+		return change // every state differing was read
 	}
 	return ix.Changes(read, fs)
 }

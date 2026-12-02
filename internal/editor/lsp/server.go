@@ -99,8 +99,11 @@ type Server struct {
 	// it, and whether one ran then: a run meanwhile read them.
 	flowRuns  uint64
 	flowSince map[string]typedSince
-	// flowStates counts the typed states recorded.
+	// flowStates counts the typed states recorded; installMu makes taking
+	// a buffer's declarations into the index and recording those replaced
+	// one step (see installBuffer).
 	flowStates uint64
+	installMu  sync.Mutex
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.
