@@ -17,9 +17,10 @@ const MaxVendorBytes = 512 << 10
 
 // Vendor summarizes dependency files on demand. A contract that no file of
 // the snapshot declares is answered from the single dependency file declaring
-// the callable. Each such file is summarized once, alone: without a snapshot
-// and without further dependency lookups, so its summaries depend on nothing
-// but the file and the index, whichever lookup asks first.
+// the callable. Each such file is summarized once per state of the index
+// (see Drop), alone: without a snapshot and without further dependency
+// lookups, so its summaries depend on nothing but the file and the index,
+// whichever lookup asks first.
 type Vendor struct {
 	index *index.Index
 	// records is set when each answer and each file's summaries record what

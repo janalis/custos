@@ -62,11 +62,15 @@ type Server struct {
 	flowCancel  context.CancelFunc
 	flowBuilder flowBuilder
 	flowUpdater flowUpdater
-	c           *conn
-	mu          sync.Mutex
-	docs        map[string]*document
-	engine      *analysis.Engine
-	cfg         *config.Config
+	// flowLost is set when a full build superseded a declaration update:
+	// until one is published, an update of the build before would miss
+	// what that change reaches, so every pause builds in full.
+	flowLost bool
+	c        *conn
+	mu       sync.Mutex
+	docs     map[string]*document
+	engine   *analysis.Engine
+	cfg      *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage

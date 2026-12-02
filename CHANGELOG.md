@@ -45,7 +45,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   function the project declares; an edit reaching more than a third of the
   files is summarized from none, taking the others' earlier summaries. On
   laravel, edits to the most used classes (the Eloquent model and builder,
-  the container, collections) update without a rebuild too. With every
+  the container, collections), which dependency summaries read, no longer
+  rebuild every summary either. With every
   Complexity rule enabled, the update after an edit declaring a function
   went from about 5.8 s to 1.3 s (CPU from about 16 s to 2.6 s); body edits
   and command-line runs cost the same.

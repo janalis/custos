@@ -29,7 +29,8 @@ import (
 //
 // The dependency answers a declaration update forgot that no build settled
 // yet (one that failed, see flow.Vendor.Pending) reach the files that read
-// them too.
+// them too; ok is then also false when the build does not tell which files
+// read what.
 func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *index.Index) (*FlowBuild, bool) {
 	if v := b.options.Vendor; v != nil && v.Records() {
 		if pending := v.Pending(); len(pending) > 0 {
@@ -67,7 +68,8 @@ func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][
 // dropping is update after r, the dependency answers of the keys dropped
 // forgotten too: those keys are settled once the update succeeds, and stay
 // pending when it does not (a changed path the build lacks, a build that
-// does not tell which files read what, ctx done).
+// does not tell which files read what, ctx done). A caller discarding the
+// build returned must build from a new provider: the keys are settled.
 func (b *FlowBuild) dropping(ctx context.Context, changed map[string][]byte, r *reach, dropped []string, ix *index.Index) (*FlowBuild, bool) {
 	r.dropped = map[string]bool{}
 	for _, key := range dropped {

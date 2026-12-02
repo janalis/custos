@@ -327,6 +327,9 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	if ok {
 		text, path, prev = d.text, d.path, s.flowSymbols[d.path]
 	}
+	if s.flowLost {
+		build = nil // see flowLost: built in full below
+	}
 	s.mu.Unlock()
 	if !ok || ix == nil {
 		return false
@@ -380,7 +383,14 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		}
 		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		if ctx.Err() != nil {
-			// A full build started since: it reads this buffer too.
+			// A full build started since: it reads this buffer too. Until
+			// it is published, an update would miss what the change
+			// reaches.
+			if change != nil {
+				s.mu.Lock()
+				s.flowLost = true
+				s.mu.Unlock()
+			}
 			return false
 		}
 		if ok {
@@ -490,7 +500,7 @@ func (s *Server) refreshFlow() {
 	// index and config this build summarized against. Any flow publication
 	// since it started (an incremental update of newer text) supersedes it.
 	if s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous {
-		s.flow, s.flowBuild, s.flowSymbols = build.Snapshot, build, built
+		s.flow, s.flowBuild, s.flowSymbols, s.flowLost = build.Snapshot, build, built, false
 		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()
