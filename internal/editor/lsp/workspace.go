@@ -334,12 +334,13 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// The build read the file as saved, which is what the buffer of a
 	// document just opened usually holds.
 	var saved []byte
+	reread := false
 	if build != nil && prev == nil && build.FromDisk(path) {
 		if disk, err := project.ReadSource(path); err == nil {
 			saved = disk
 			if !bytes.Equal(disk, text) {
 				// Settled as addSource settles the buffer's.
-				prev = extractSource(cfg, path, disk)
+				prev, reread = extractSource(cfg, path, disk), true
 				ix.Settle(prev)
 			}
 		}
@@ -356,9 +357,9 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		return false
 	}
 	// Inferred returns resting on a function the project declares are
-	// dropped from the declarations as the index holds them now, maybe not
-	// as the build read them: the summaries are built again.
-	if build != nil && prev != nil && !ix.InferredOnDeclared(prev) && !ix.InferredOnDeclared(fs) {
+	// dropped from saved declarations read again as the index holds them
+	// now, maybe not as the build read them: the summaries are built again.
+	if build != nil && prev != nil && !(reread && (ix.InferredOnDeclared(prev) || ix.InferredOnDeclared(fs))) {
 		// Summarize again only what the buffer's summaries reach and, when
 		// its declarations changed, the files whose summaries asked the
 		// index what the change answers differently.

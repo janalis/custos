@@ -171,11 +171,26 @@ func samePresence[T any](a, b []T, avail func(T) Avail) bool {
 }
 
 // sameInheritance reports whether the declarations a and b of one class
-// inherit from the same class-likes.
+// inherit from the same class-likes, the same way each: the questions
+// about the classes extending one read parents and interfaces only.
 func sameInheritance(a, b []*Class) bool {
+	ways := func(cl *Class) [][]string {
+		interfaces := slices.Clone(cl.Interfaces)
+		for _, v := range cl.InterfacesVer {
+			interfaces = append(interfaces, v.Interfaces...)
+		}
+		var imports []string
+		for _, im := range cl.TypeImports {
+			imports = append(imports, im.From)
+		}
+		return [][]string{{cl.Parent}, interfaces, cl.Traits, cl.Mixins, imports}
+	}
 	for i := range a {
-		if !sameSet(inheritedNames(a[i]), inheritedNames(b[i])) {
-			return false
+		wa, wb := ways(a[i]), ways(b[i])
+		for w := range wa {
+			if !sameSet(wa[w], wb[w]) {
+				return false
+			}
 		}
 	}
 	return true

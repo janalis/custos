@@ -364,6 +364,13 @@ func TestStaleInferredReturnsRebuild(t *testing.T) {
 			if updates != 0 || builds != 1 {
 				t.Fatalf("updates %d, builds %d", updates, builds)
 			}
+			// The declarations the build read are now known: the next edit
+			// updates it.
+			s.docs[uri].text = []byte(tc.buffer + " // again")
+			s.reindexDoc(uri)
+			if updates != 1 || builds != 1 {
+				t.Fatalf("after the rebuild: updates %d, builds %d", updates, builds)
+			}
 		})
 	}
 }

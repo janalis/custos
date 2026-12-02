@@ -344,3 +344,20 @@ func BenchmarkLookups(b *testing.B) {
 		})
 	}
 }
+
+// A class coming to extend one it used as a trait changes the classes
+// extending it, though it reads the same class-likes.
+func TestChangeOfInheritanceWay(t *testing.T) {
+	c := change(t, `<?php namespace App; class A {}`, `<?php namespace App; class B { use A; }`, `<?php namespace App; class B extends A {}`)
+	if !c.Holds(ReadKey{readExtending, "app\\a"}) {
+		t.Fatalf("keys %q", keysOf(c))
+	}
+}
+
+func TestSameInheritance(t *testing.T) {
+	versioned := &Class{InterfacesVer: []VerInterfaces{{Interfaces: []string{"I"}}}}
+	imported := &Class{TypeImports: map[string]TypeImport{"x": {From: "I"}}}
+	if !sameInheritance([]*Class{versioned}, []*Class{versioned}) || sameInheritance([]*Class{versioned}, []*Class{imported}) {
+		t.Fatal("interfaces of other versions compared like imported types")
+	}
+}
