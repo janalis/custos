@@ -68,7 +68,8 @@ type owed struct {
 }
 
 // updateOwed is update after change (nil for none) and every change owed,
-// change becoming owed first.
+// change becoming owed first. A change no update of the build can do (see
+// UpdateDeclarations) is owed until a build from none: the chain refuses.
 func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, change *index.Change, ix *index.Index) (*FlowBuild, bool) {
 	v := b.options.Vendor
 	if b.owed == nil {
@@ -78,35 +79,37 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 		}
 		return b.update(ctx, changed, nil, ix)
 	}
-	b.owed.mu.Lock()
 	if change != nil {
-		if change.All() || b.asked == nil || v != nil && !v.Records() {
+		b.owed.mu.Lock()
+		if change.All() || b.asked == nil || v != nil && !v.Records() || !b.has(changed) {
 			b.owed.refused = true
-		} else {
-			b.owed.changes = append(b.owed.changes, change)
+			b.owed.mu.Unlock()
+			return nil, false
+		}
+		b.owed.changes = append(b.owed.changes, change)
+		b.owed.mu.Unlock()
+		if v != nil {
+			v.Drop(change)
 		}
 	}
+	b.owed.mu.Lock()
 	refused, changes := b.owed.refused, slices.Clone(b.owed.changes)
 	b.owed.mu.Unlock()
-	if refused {
-		return nil, false
-	}
-	var dropped []string
+	var dropped map[string]uint64
 	if v != nil {
 		dropped = v.Pending()
 	}
-	if len(changes) == 0 && len(dropped) == 0 {
+	switch {
+	case refused || !b.has(changed):
+		return nil, false
+	case len(changes) == 0 && len(dropped) == 0:
 		return b.update(ctx, changed, nil, ix)
-	}
-	// Nothing is forgotten when the update cannot be made.
-	if !b.knows(changed) {
+	case len(dropped) > 0 && !b.traced:
+		// Which files consulted the answers forgotten is unknown.
 		return nil, false
 	}
-	if v != nil && change != nil {
-		dropped = v.Drop(change)
-	}
 	r := &reach{changes: changes, dropped: map[string]bool{}}
-	for _, key := range dropped {
+	for key := range dropped {
 		r.dropped[key] = true
 	}
 	next, ok := b.update(ctx, changed, r, ix)
@@ -116,21 +119,21 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 	return next, ok
 }
 
-// knows reports whether the files of changed are the build's and the build
-// tells which files read what: an update of it can do what is owed.
-func (b *FlowBuild) knows(changed map[string][]byte) bool {
+// has reports whether the files of changed are the build's.
+func (b *FlowBuild) has(changed map[string][]byte) bool {
 	for path := range changed {
 		if _, ok := b.at[path]; !ok {
 			return false
 		}
 	}
-	return b.traced
+	return true
 }
 
-// settled is what a build updated from an earlier one did of what was owed.
+// settled is what a build updated from an earlier one did of what was owed:
+// the changes, and the dependency answers forgotten as Pending told them.
 type settled struct {
 	changes []*index.Change
-	dropped []string
+	dropped map[string]uint64
 }
 
 // Published records that b, an update of an earlier build, is the build in
@@ -203,9 +206,16 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 	if r != nil {
 		dropping := len(r.dropped) > 0
 		for i, reads := range b.asked {
-			// A file whose record is only a hint may have read anything.
-			if !edited[i] && (r.meets(reads) || dropping && (r.consults(maps.Keys(b.seen[i])) || b.stale != nil && b.stale[i])) {
+			if edited[i] {
+				continue
+			}
+			// A file whose record is only a hint may have read anything: it
+			// is summarized again, but not counted as reached.
+			hit := r.meets(reads) || dropping && r.consults(maps.Keys(b.seen[i]))
+			if hit || dropping && b.stale != nil && b.stale[i] {
 				dirty = append(dirty, i)
+			}
+			if hit {
 				reached++
 			}
 		}

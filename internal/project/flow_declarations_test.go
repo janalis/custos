@@ -523,6 +523,7 @@ func TestOwedByFailedUpdates(t *testing.T) {
 		t.Fatal("an unknown file updated")
 	}
 	body := src + " // edited"
+	var last *FlowBuild
 	for range 2 {
 		// An update not published leaves it owed: the next does it again.
 		next, ok := build.Update(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(body)}, ix)
@@ -543,6 +544,11 @@ func TestOwedByFailedUpdates(t *testing.T) {
 		if next.settles == nil {
 			t.Fatal("the update records nothing it did")
 		}
+		last = next
+	}
+	last.Published()
+	if len(build.owed.changes) != 0 || len(build.options.Vendor.Pending()) != 0 {
+		t.Fatal("publishing the update did not settle what it did")
 	}
 }
 
@@ -569,6 +575,11 @@ func TestPublishedSettles(t *testing.T) {
 	}
 	if _, ok := next.Update(context.Background(), map[string][]byte{path: []byte(src + " // body")}, ix); ok {
 		t.Fatal("an update after a refused change updated")
+	}
+	// So is a change of a file the build lacks.
+	other := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok || !other.owed.refused {
+		t.Fatal("a change of a file the build lacks updated, or is not owed")
 	}
 	// A build that does not record knows nothing owed.
 	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)

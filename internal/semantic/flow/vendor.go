@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,9 +40,10 @@ type Vendor struct {
 	// from what it dropped, is computed again.
 	generation uint64
 	// pending holds the keys Drop forgot that no build has settled yet (see
-	// Settle): the summaries that consulted them may rest on what was
-	// forgotten.
-	pending map[string]bool
+	// Settle), with the Drop that last forgot each (drops counts them): the
+	// summaries that consulted them may rest on what was forgotten.
+	pending map[string]uint64
+	drops   uint64
 	// answers memoizes lookups by key: flow asks the same contracts and class
 	// metadata for every call.
 	answers readmap.Map[string, *vendorAnswer]
@@ -80,13 +82,14 @@ func (v *Vendor) Records() bool { return v.records }
 
 // Drop forgets, after a declaration change of the index, the answers that
 // asked the index a question change reaches, and the files whose summaries
-// did: they are answered again from the index as it is. It returns the keys
-// of every answer forgotten that no build settled yet, these included (see
-// Pending). A provider that does not record forgets every answer.
-func (v *Vendor) Drop(change *index.Change) []string {
+// did: they are answered again from the index as it is, and pending until a
+// build settles them (see Pending). A provider that does not record forgets
+// every answer.
+func (v *Vendor) Drop(change *index.Change) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.generation++
+	v.drops++
 	stale := map[*vendorFile]bool{}
 	for path, f := range v.files {
 		if !v.records || f.reads.Meets(change) {
@@ -98,37 +101,31 @@ func (v *Vendor) Drop(change *index.Change) []string {
 		return !v.records || stale[a.file] || a.reads.Meets(change)
 	}) {
 		if v.pending == nil {
-			v.pending = map[string]bool{}
+			v.pending = map[string]uint64{}
 		}
-		v.pending[key] = true
+		v.pending[key] = v.drops
 	}
-	return v.pendingLocked()
 }
 
 // Pending returns the keys of the answers Drop forgot that no build settled
-// yet: a build sharing the provider may hold summaries resting on what they
-// answered before.
-func (v *Vendor) Pending() []string {
+// yet, with the Drop that last forgot each: a build sharing the provider may
+// hold summaries resting on what they answered before.
+func (v *Vendor) Pending() map[string]uint64 {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	return v.pendingLocked()
-}
-
-func (v *Vendor) pendingLocked() []string {
-	keys := make([]string, 0, len(v.pending))
-	for key := range v.pending {
-		keys = append(keys, key)
-	}
-	return keys
+	return maps.Clone(v.pending)
 }
 
 // Settle records that a build summarized again every file that consulted
-// the answers keys names: they are no longer pending.
-func (v *Vendor) Settle(keys []string) {
+// the answers forgotten as pending (from Pending) tells: they are no longer
+// pending, but for those a later Drop forgot again.
+func (v *Vendor) Settle(pending map[string]uint64) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	for _, key := range keys {
-		delete(v.pending, key)
+	for key, drop := range pending {
+		if v.pending[key] == drop {
+			delete(v.pending, key)
+		}
 	}
 }
 
@@ -147,7 +144,8 @@ func (v *Vendor) lookup(key string) (Summary, bool) {
 		answer := v.answer(key)
 		v.mu.Lock()
 		// An answer computed across a Drop may rest on what it dropped:
-		// it is computed again.
+		// it is computed again. Drops come from declaration updates, one
+		// at a time: a lookup outlasting several in a row is not expected.
 		if generation == v.generation {
 			v.answers.Store(key, answer)
 			v.mu.Unlock()

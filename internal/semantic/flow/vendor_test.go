@@ -2,6 +2,7 @@ package flow
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -168,28 +169,36 @@ func TestVendorDrop(t *testing.T) {
 	for _, key := range []string{`lib\pass`, `lib\same`, `lib\apart`, `lib\missing`} {
 		rec.lookup(key)
 	}
-	dropped := rec.Drop(changeOf(t, ix, "src/app.php", `class Proj { function m($x) { return 1; } function n() {} }`))
-	slices.Sort(dropped)
-	if !slices.Equal(dropped, []string{`lib\pass`, `lib\same`}) {
-		t.Fatalf("dropped %v", dropped)
+	pendingKeys := func() []string {
+		keys := slices.Collect(maps.Keys(rec.Pending()))
+		slices.Sort(keys)
+		return keys
+	}
+	rec.Drop(changeOf(t, ix, "src/app.php", `class Proj { function m($x) { return 1; } function n() {} }`))
+	if got := pendingKeys(); !slices.Equal(got, []string{`lib\pass`, `lib\same`}) {
+		t.Fatalf("pending %v", got)
 	}
 	if _, ok := rec.lookup(`lib\pass`); !ok {
 		t.Fatal("a dropped answer is not answered again")
 	}
-	// Until a build settles them, the keys dropped stay pending.
-	if pending := rec.Pending(); len(pending) != 2 {
-		t.Fatalf("pending %v", pending)
+	// Settling what Pending told settles but the keys forgotten since.
+	pending := rec.Pending()
+	rec.Drop(changeOf(t, ix, "src/app.php", `class Proj { function m($x) { return 1; } function n() {} function o() {} }`))
+	rec.Settle(pending)
+	if got := pendingKeys(); !slices.Equal(got, []string{`lib\pass`}) {
+		t.Fatalf("pending after settling %v", got)
 	}
-	rec.Settle(dropped)
+	rec.Settle(rec.Pending())
 	// Declaring the missing function changes where it is declared.
-	dropped = rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; function missing() {}`))
-	if !slices.Equal(dropped, []string{`lib\missing`}) {
-		t.Fatalf("dropped %v", dropped)
+	rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; function missing() {}`))
+	if got := pendingKeys(); !slices.Equal(got, []string{`lib\missing`}) {
+		t.Fatalf("pending %v", got)
 	}
 	// A provider that does not record forgets every answer.
 	vendor.lookup(`lib\apart`)
-	if dropped := vendor.Drop(changeOf(t, ix, "src/more.php", `namespace Lib;`)); !slices.Equal(dropped, []string{`lib\apart`}) {
-		t.Fatalf("dropped %v", dropped)
+	vendor.Drop(changeOf(t, ix, "src/more.php", `namespace Lib;`))
+	if got := slices.Collect(maps.Keys(vendor.Pending())); !slices.Equal(got, []string{`lib\apart`}) {
+		t.Fatalf("pending %v", got)
 	}
 }
 
