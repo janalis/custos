@@ -464,3 +464,39 @@ func TestOpenedSavedDocumentWithStaleInferredReturns(t *testing.T) {
 		t.Fatalf("builds %d", builds)
 	}
 }
+
+// Files changed on disk change the index in place: the build in use is
+// outdated before the full build that follows starts, so that no update of
+// it can be published over that build.
+func TestDiskChangeOutdatesTheBuild(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path, other := filepath.Join(root, "wrapper.php"), filepath.Join(root, "other.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	for p, text := range map[string]string{path: src, other: "<?php function other() {}"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.mu.Lock()
+	old, ix := s.flowBuild, s.index
+	s.mu.Unlock()
+	var refused []bool
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix2 *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		_, ok := old.Update(context.Background(), map[string][]byte{path: []byte(src + " // edited")}, ix)
+		refused = append(refused, !ok)
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix2, options, order)
+	})
+	if err := os.WriteFile(other, []byte("<?php function other($a) {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + other, Type: 2}})
+	if len(refused) != 1 || !refused[0] {
+		t.Fatalf("the build in use updated during the full build a disk change started: %v", refused)
+	}
+}

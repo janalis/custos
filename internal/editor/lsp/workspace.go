@@ -93,6 +93,10 @@ func (s *Server) buildIndex() {
 	}
 	indexBuffers(ix, cfg, s.docs, buffers, parsed)
 	s.engine = e.WithIndex(ix)
+	if s.flowBuild != nil {
+		// Built against the index replaced: refreshFlow's build follows.
+		s.flowBuild.Outdated()
+	}
 	s.index, s.worldKey = ix, worldKey
 	s.indexing = false
 	queued := s.pending
@@ -398,7 +402,9 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		}
 		if ok {
 			s.mu.Lock()
-			if s.flowBuild == build {
+			// A full build that started since reads this buffer too: it is
+			// published rather than this update.
+			if s.flowBuild == build && ctx.Err() == nil {
 				// Declarations other files see change what the index
 				// answers the other documents' analyses, whatever the
 				// summaries.

@@ -670,21 +670,22 @@ func TestOwedEditsInOrder(t *testing.T) {
 	}
 }
 
-// A build whose index changed in a way no update was told is updated from
-// none, from a new provider; a build that does not record is unaffected.
-func TestOutdatedBuildsFromNone(t *testing.T) {
+// A build whose index changed in a way no update was told refuses every
+// update of its chain; a build that does not record is unaffected.
+func TestOutdatedRefuses(t *testing.T) {
 	paths, files, ix := rescopeProject(t)
 	opt := syntax.Options{Version: phpversion.Default}
-	options := flow.Options{Vendor: flow.NewVendor(ix, opt, false, func(string) bool { return false }, nil)}
-	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
-	build.Outdated()
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
 	src := "<?php function shell($c) { passthru($c); }"
 	next, ok := build.Update(context.Background(), map[string][]byte{paths["shell.php"]: []byte(src)}, ix)
-	if !ok || next.owed == build.owed || next.options.Vendor == build.options.Vendor {
-		t.Fatal("an outdated build was not updated from none")
+	if !ok {
+		t.Fatal("update refused")
 	}
-	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["shell.php"]: src}, ix)); diff != "" {
-		t.Fatal(diff)
+	build.Outdated()
+	for _, b := range []*FlowBuild{build, next} {
+		if _, ok := b.Update(context.Background(), map[string][]byte{paths["shell.php"]: []byte(src)}, ix); ok {
+			t.Fatal("a build of an outdated chain updated")
+		}
 	}
 	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
 	plain.Outdated()
