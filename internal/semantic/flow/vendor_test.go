@@ -2,6 +2,7 @@ package flow
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -137,4 +138,90 @@ func TestOptionsPrintWithoutProvider(t *testing.T) {
 	if (*Snapshot)(nil).Options() != (Options{}) {
 		t.Fatal("snapshot options")
 	}
+}
+
+// changeOf replaces the declarations of the file at path in ix and returns
+// the change.
+func changeOf(t *testing.T, ix *index.Index, path, src string) *index.Change {
+	t.Helper()
+	was := ix.Symbols(path)
+	now := index.Extract(syntax.Parse(path, []byte("<?php "+src), syntax.Options{Version: phpversion.Max}))
+	ix.Add(now)
+	return ix.Change(was, now)
+}
+
+// A recording provider forgets the answers that asked what a declaration
+// change reaches (through the file declaring them, or their file's
+// summaries), and those alone.
+func TestVendorDrop(t *testing.T) {
+	files := map[string]string{
+		"vendor/lib/f.php": `namespace Lib; function pass($x) { return (new \Proj)->m($x); } function same($x) { return $x; }`,
+		"vendor/lib/g.php": `namespace Lib; function apart($x) { return $x; }`,
+	}
+	e, _, vendor, _ := vendorEnvironment(t, `class Proj { function m($x) { return $x; } }`, files)
+	ix := e.types.Index
+	changeOf(t, ix, "src/more.php", `namespace Lib;`)
+	rec := vendor.Recording()
+	if vendor.Records() || !rec.Records() {
+		t.Fatal("recording")
+	}
+	for _, key := range []string{`lib\pass`, `lib\same`, `lib\apart`, `lib\missing`} {
+		rec.lookup(key)
+	}
+	dropped := rec.Drop(changeOf(t, ix, "src/app.php", `class Proj { function m($x) { return 1; } function n() {} }`))
+	slices.Sort(dropped)
+	if !slices.Equal(dropped, []string{`lib\pass`, `lib\same`}) {
+		t.Fatalf("dropped %v", dropped)
+	}
+	if _, ok := rec.lookup(`lib\pass`); !ok {
+		t.Fatal("a dropped answer is not answered again")
+	}
+	// Declaring the missing function changes where it is declared.
+	dropped = rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; function missing() {}`))
+	if !slices.Equal(dropped, []string{`lib\missing`}) {
+		t.Fatalf("dropped %v", dropped)
+	}
+	// A provider that does not record forgets every answer.
+	vendor.lookup(`lib\apart`)
+	if dropped := vendor.Drop(changeOf(t, ix, "src/more.php", `namespace Lib;`)); !slices.Equal(dropped, []string{`lib\apart`}) {
+		t.Fatalf("dropped %v", dropped)
+	}
+}
+
+// An answer computed across a Drop is given but not kept: it may rest on
+// what the Drop forgot.
+func TestVendorAnswerAcrossDrop(t *testing.T) {
+	ix := index.New(stubs.Index())
+	ix.Add(index.Extract(syntax.Parse("vendor/lib/f.php", []byte(`<?php namespace Lib; function pass($x) { return $x; }`), syntax.Options{Version: phpversion.Max})))
+	var rec *Vendor
+	read := func(string) ([]byte, error) {
+		rec.Drop(changeOf(t, ix, "src/app.php", `function other() {}`))
+		return []byte(`<?php namespace Lib; function pass($x) { return $x; }`), nil
+	}
+	rec = NewVendor(ix, syntax.Options{Version: phpversion.Max}, false, func(path string) bool { return strings.HasPrefix(path, "vendor/") }, read).Recording()
+	if _, ok := rec.lookup(`lib\pass`); !ok {
+		t.Fatal("unanswered")
+	}
+	if rec.answers.Len() != 0 {
+		t.Fatal("an answer computed across a Drop was kept")
+	}
+}
+
+// Lookups and Drops run side by side.
+func TestVendorDropConcurrently(t *testing.T) {
+	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function a($x) { return $x; } function b($x) { return a($x); }`}
+	e, _, vendor, _ := vendorEnvironment(t, ``, files)
+	rec := vendor.Recording()
+	change := e.types.Index.Change(nil, nil)
+	var wg sync.WaitGroup
+	for i := range 32 {
+		wg.Go(func() {
+			if i%4 == 0 {
+				rec.Drop(change)
+			} else {
+				rec.lookup([]string{`lib\a`, `lib\b`}[i%2])
+			}
+		})
+	}
+	wg.Wait()
 }

@@ -68,6 +68,10 @@ type FlowBuild struct {
 	// hold while the index answers those questions alike (see
 	// UpdateDeclarations).
 	asked []*index.Reads
+	// reached and dropped count, for an update after a declaration change,
+	// the files it summarized again for the change alone and the dependency
+	// answers it made the provider forget.
+	reached, dropped int
 	// made counts the summaries the build made instead of taking them from
 	// its priors.
 	made atomic.Int64
@@ -165,10 +169,10 @@ func BuildFlowRecorded(ctx context.Context, files []string, srcs [][]byte, opt s
 // record tells. A file with a tree in trees
 // (parsed from its source in srcs) is summarized from it instead of being
 // parsed again.
-func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, change *index.Change, record flowRecording, trees []*syntax.File) *FlowBuild {
+func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, r *reach, record flowRecording, trees []*syntax.File) *FlowBuild {
 	// A build recording what its summaries ask the index records what the
 	// dependency summaries ask too.
-	if record == recordReads && options.Vendor != nil && options.Vendor.Reads() == nil {
+	if record == recordReads && options.Vendor != nil && !options.Vendor.Records() {
 		options.Vendor = options.Vendor.Recording()
 	}
 	// Sources are read once. Without trees, each summary parses its file
@@ -211,7 +215,7 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 		for i, src := range read {
 			b.hashes[i] = maphash.Bytes(sourceSeed, src)
 		}
-		b.seed(earlier, readable, change)
+		b.seed(earlier, readable, r)
 	}
 	tree := func(i int) *syntax.File {
 		if i < len(trees) && trees[i] != nil {
@@ -667,7 +671,7 @@ func keepLimit() int64 {
 // seed takes as priors the steps earlier recorded for the files whose
 // source this build reads unchanged (the same hash), but those whose index
 // reads change reaches.
-func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, change *index.Change) {
+func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, r *reach) {
 	if earlier == nil {
 		return
 	}
@@ -675,8 +679,8 @@ func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, change *index.Chan
 	for i, path := range b.files {
 		if j, ok := earlier.at[path]; ok && readable[i] && earlier.hashes[j] == b.hashes[i] {
 			b.priors[i] = earlier.steps[j]
-			if change != nil {
-				b.priors[i] = slices.DeleteFunc(slices.Clone(b.priors[i]), func(step flowStep) bool { return step.reads.Meets(change) })
+			if r != nil {
+				b.priors[i] = slices.DeleteFunc(slices.Clone(b.priors[i]), r.step)
 			}
 		}
 	}

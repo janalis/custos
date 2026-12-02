@@ -13,7 +13,8 @@ import (
 	"sync/atomic"
 )
 
-// Map is a concurrent map whose entries never change once stored. The zero
+// Map is a concurrent map whose entries never change once stored, but for
+// deletion (see DeleteFunc). The zero
 // Map is empty and ready to use; a Map must not be copied after first use.
 //
 // Reads look up an immutable map. Stores go to a locked map holding every
@@ -101,4 +102,32 @@ func (m *Map[K, V]) Len() int {
 		return len(r.m)
 	}
 	return 0
+}
+
+// DeleteFunc deletes the entries del reports true for, and returns their
+// keys. A deleted key may be stored again, with another value: entries
+// change only through deletion.
+func (m *Map[K, V]) DeleteFunc(del func(K, V) bool) []K {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	all := m.dirty
+	if all == nil {
+		if r := m.read.Load(); r != nil {
+			all = r.m
+		}
+	}
+	var deleted []K
+	kept := make(map[K]V, len(all))
+	for k, v := range all {
+		if del(k, v) {
+			deleted = append(deleted, k)
+		} else {
+			kept[k] = v
+		}
+	}
+	if len(deleted) > 0 {
+		m.read.Store(&view[K, V]{m: kept})
+		m.dirty, m.misses = nil, 0
+	}
+	return deleted
 }

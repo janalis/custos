@@ -156,14 +156,12 @@ func TestDeclarationUpdateOracle(t *testing.T) {
 				}
 			}
 			next, ok = build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(edited)}, ix, change)
-			if os.Getenv("CUSTOS_ORACLE_WHY") != "" && !ok {
-				var met []string
-				for _, k := range build.options.Vendor.Reads().Keys() {
-					if change.Holds(k) {
-						met = append(met, string(k.Kind)+k.Name)
-					}
+			if os.Getenv("CUSTOS_ORACLE_WHY") != "" {
+				if !ok {
+					t.Logf("refused: all %v, change %v", change.All(), change.Keys())
+				} else {
+					t.Logf("reached %d files, %d dependency answers dropped", next.reached, next.dropped)
 				}
-				t.Logf("refused: all %v, vendor keys met %v, change %v", change.All(), met, change.Keys())
 			}
 		}
 		srcs := make([][]byte, len(files))
@@ -323,12 +321,8 @@ func TestUpdateDeclarationsRefuses(t *testing.T) {
 	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)); ok {
 		t.Fatal("a change of every question updated")
 	}
-	if options.Vendor.Reads() != nil || build.options.Vendor.Reads() == nil {
+	if options.Vendor.Records() || !build.options.Vendor.Records() {
 		t.Fatal("the recorded build's dependency summaries do not record, or the command line's do")
-	}
-	ix.Recording(build.options.Vendor.Reads()).Function("shell", 0)
-	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
-		t.Fatal("a change the dependency summaries asked about updated")
 	}
 	build.options.Vendor = options.Vendor
 	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
@@ -411,5 +405,77 @@ func TestUpdateDeclarationsDropsReachedSteps(t *testing.T) {
 	}
 	if len(next.steps[loop]) != 1 || next.steps[loop][0].reads == stale.reads {
 		t.Fatalf("steps of loop.php: %d", len(next.steps[loop]))
+	}
+}
+
+// A dependency answer resting on a project declaration is forgotten when
+// the declaration changes, and the files that read it summarized again.
+func TestUpdateDeclarationsDropsDependencyAnswers(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; class A { function go($c) { return $c; } } class B { function go($c) { return 'safe'; } } function pass($x) { $h = \\App\\make(); return $h->go($x); }",
+		"src/make.php":     "<?php namespace App; function make(): \\Lib\\A { return factory(); }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(paths[name]), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, paths[name], src)
+	}
+	files := []string{paths["src/caller.php"], paths["src/make.php"]}
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(append(slices.Clone(files), paths["vendor/lib/f.php"]), opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	src := "<?php namespace App; function make(): \\Lib\\B { return factory(); }"
+	change := declare(t, ix, paths["src/make.php"], src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(src)}, ix, change)
+	if !ok || next.dropped == 0 || next.reached == 0 {
+		t.Fatalf("update ok=%v, dropped %d, reached %d", ok, next.dropped, next.reached)
+	}
+	caller := build.at[paths["src/caller.php"]]
+	if reflect.DeepEqual(build.results[caller].Summaries, next.results[caller].Summaries) {
+		t.Fatal("the edit changed nothing the caller summarizes: the test proves nothing")
+	}
+	full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(src)}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(next, full); diff != "" {
+		t.Fatal(diff)
+	}
+	// Without a record of what each file consulted, the readers of the
+	// answers forgotten are unknown.
+	next.traced = false
+	back := "<?php namespace App; function make(): \\Lib\\A { return factory(); }"
+	change = declare(t, ix, paths["src/make.php"], back, opt)
+	if _, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(back)}, ix, change); ok {
+		t.Fatal("an update without records of the files' reads updated")
+	}
+}
+
+// A change reaching more than a third of the files summarizes every file
+// from none, taking the others' earlier summaries, as a full build would.
+func TestUpdateDeclarationsReachingManyFiles(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"helper.php": "<?php class Helper { function go($c) { return $c; } }",
+		"a.php":      "<?php function a() { $h = new Helper; system($h->go($_GET['x'])); }",
+		"b.php":      "<?php function b() { $h = new Helper; echo $h->go($_GET['y']); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		writeFile(t, paths[name], src)
+	}
+	files := slices.Sorted(maps.Values(paths))
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(files, opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	src := "<?php class Helper { function go($c): int { return (int) $c; } }"
+	change := declare(t, ix, paths["helper.php"], src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{paths["helper.php"]: []byte(src)}, ix, change)
+	if !ok || next.reached*reachedShare <= len(files) {
+		t.Fatalf("update ok=%v, reached %d of %d", ok, next.reached, len(files))
+	}
+	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["helper.php"]: src}, ix)); diff != "" {
+		t.Fatal(diff)
 	}
 }

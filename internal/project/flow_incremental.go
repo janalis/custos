@@ -11,6 +11,7 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/names"
 )
 
 // Incremental updates: a build summarizes again only what an edit reaches.
@@ -33,22 +34,61 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // new ones. The files whose summaries asked the index a question change
 // reaches are summarized again too, from their sources as they were. ok is
 // also false when the build did not record what its summaries asked (see
-// BuildFlowRecorded), when change may reach any question, or when it
-// reaches one the dependency summaries asked: they are kept for the
-// project's lifetime. A nil change is Update.
+// BuildFlowRecorded), when change may reach any question, or when the
+// dependency summaries do not record what they asked. Those that asked a
+// question change reaches are forgotten, from the provider the build shares
+// with the ones before (see flow.Vendor.Drop), and the files that read them
+// summarized again: a build before this one must not be updated again. A
+// nil change is Update.
 func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
 	if change == nil {
 		return b.Update(ctx, changed, ix)
 	}
-	if b.asked == nil || change.All() || b.options.Vendor != nil && (b.options.Vendor.Reads() == nil || b.options.Vendor.Reads().Meets(change)) {
+	if b.asked == nil || change.All() || b.options.Vendor != nil && !b.options.Vendor.Records() {
 		return nil, false
 	}
-	return b.update(ctx, changed, change, ix)
+	r := &reach{change: change, dropped: map[string]bool{}}
+	if b.options.Vendor != nil {
+		for _, key := range b.options.Vendor.Drop(change) {
+			r.dropped[key] = true
+		}
+	}
+	return b.update(ctx, changed, r, ix)
+}
+
+// reach is what a declaration change reaches: the questions to the index
+// it may answer differently, and the keys of the dependency answers it made
+// the provider forget (folded).
+type reach struct {
+	change  *index.Change
+	dropped map[string]bool
+}
+
+// asked reports whether summaries that asked the index reads and consulted
+// the contracts named by consulted (any case) may come out differently.
+func (r *reach) asked(reads *index.Reads, consulted []string) bool {
+	if reads.Meets(r.change) {
+		return true
+	}
+	if len(r.dropped) > 0 {
+		for _, name := range consulted {
+			if r.dropped[names.Fold(name)] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// step reports whether r reaches a recorded summary.
+func (r *reach) step(s flowStep) bool {
+	return r.asked(s.reads, s.result.Consulted())
 }
 
 // update is Update summarizing again, with the changed files, those whose
-// recorded reads change (when not nil) reaches.
-func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, change *index.Change, ix *index.Index) (*FlowBuild, bool) {
+// recorded reads, or consulted dependency answers, r (when not nil)
+// reaches.
+func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *reach, ix *index.Index) (*FlowBuild, bool) {
 	dirty := make([]int, 0, len(changed))
 	edited := make([]bool, len(b.files))
 	for path := range changed {
@@ -59,10 +99,16 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 		dirty, edited[i] = append(dirty, i), true
 	}
 	sourced := slices.Clone(dirty)
-	if change != nil {
+	var reached int
+	if r != nil {
+		if len(r.dropped) > 0 && !b.traced {
+			return nil, false // which files read the answers is unknown
+		}
 		for i, reads := range b.asked {
-			if !edited[i] && reads.Meets(change) {
+			// A file whose record is only a hint may have read anything.
+			if !edited[i] && (r.asked(reads, slices.Collect(maps.Keys(b.seen[i]))) || len(r.dropped) > 0 && b.stale != nil && b.stale[i]) {
 				dirty = append(dirty, i)
+				reached++
 			}
 		}
 	}
@@ -70,6 +116,14 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 	maps.Copy(next.sources, changed)
 	if b.asked != nil {
 		next.asked = slices.Clone(b.asked)
+	}
+	if reached*reachedShare > len(b.files) {
+		// Summarizing that many files against b's snapshot, then composing,
+		// costs more than a build from none taking the other files' earlier
+		// summaries.
+		full := b.rebuild(ctx, next.sources, r, ix)
+		full.count(r, reached)
+		return done(ctx, full)
 	}
 	var mu sync.Mutex
 	trees := map[int]*syntax.File{}
@@ -116,14 +170,13 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 	// was computed against, as each summary follows from the contracts it
 	// read; retrace tells which records that leaves stale.
 	if next.recursive(dirty) {
-		if scoped := b.rescope(ctx, next.sources, dirty, probe, ix, change); scoped != nil {
+		if scoped := b.rescope(ctx, next.sources, dirty, probe, ix, r); scoped != nil {
+			scoped.count(r, reached)
 			return done(ctx, scoped)
 		}
-		srcs := make([][]byte, len(b.files))
-		for i, path := range b.files {
-			srcs[i] = next.sources[path]
-		}
-		return done(ctx, buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, change, b.recording(), nil))
+		full := b.rebuild(ctx, next.sources, r, ix)
+		full.count(r, reached)
+		return done(ctx, full)
 	}
 	against := make([]*flow.Snapshot, len(b.files))
 	for i := range against {
@@ -135,8 +188,34 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, chang
 	}
 	b.retrace(next, dirty, probe)
 	b.restep(next, sourced, against)
-	next.dropReached(change, func(i int) bool { return next.results[i] == b.results[i] && !edited[i] })
+	next.dropReached(r, func(i int) bool { return next.results[i] == b.results[i] && !edited[i] })
+	next.count(r, reached)
 	return next, true
+}
+
+// reachedShare is the share of the files (one in reachedShare) above which
+// an update after a declaration change summarizes every file from none:
+// on laravel, a change reaching 1,538 of 3,189 files took about twice as
+// long through the update as through a full build.
+const reachedShare = 3
+
+// rebuild returns the build of b's files from none with sources (by path,
+// the others read from disk), taking as priors the summaries of b that r
+// does not reach.
+func (b *FlowBuild) rebuild(ctx context.Context, sources map[string][]byte, r *reach, ix *index.Index) *FlowBuild {
+	srcs := make([][]byte, len(b.files))
+	for i, path := range b.files {
+		srcs[i] = sources[path]
+	}
+	return buildFlow(ctx, b.files, srcs, b.opt, ix, b.options, b.order, b, r, b.recording(), nil)
+}
+
+// count records on b, which an update after the change r made, what r
+// reached (see FlowBuild.reached).
+func (b *FlowBuild) count(r *reach, reached int) {
+	if r != nil {
+		b.reached, b.dropped = reached, len(r.dropped)
+	}
 }
 
 // done returns build, unless ctx was done before it completed.
@@ -222,7 +301,7 @@ func (b *FlowBuild) restep(next *FlowBuild, edits []int, against []*flow.Snapsho
 // contract of a file the change reaches, and those inside consult only
 // contracts declared inside, so each is summarized exactly as the build of
 // all files summarizes it.
-func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirty []int, probe []*flow.File, ix *index.Index, change *index.Change) *FlowBuild {
+func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirty []int, probe []*flow.File, ix *index.Index, r *reach) *FlowBuild {
 	if !b.traced {
 		return nil
 	}
@@ -270,7 +349,7 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 	if len(files) == len(b.files) {
 		return nil
 	}
-	part := buildFlow(ctx, files, srcs, b.opt, ix, b.options, b.order, b, change, b.recording(), nil)
+	part := buildFlow(ctx, files, srcs, b.opt, ix, b.options, b.order, b, r, b.recording(), nil)
 	for k, i := range at {
 		declares[i] = part.declares[k]
 	}
@@ -303,24 +382,23 @@ func (b *FlowBuild) rescope(ctx context.Context, sources map[string][]byte, dirt
 			next.asked[i] = part.asked[k]
 		}
 	}
-	next.dropReached(change, func(i int) bool { return !scope[i] })
+	next.dropReached(r, func(i int) bool { return !scope[i] })
 	next.Snapshot = flow.NewSnapshotWithOptions(b.options, next.results...)
 	return next
 }
 
 // dropReached drops, from the steps of the files carried over from an
-// earlier build (those carried tells), the summaries that asked what change
-// reaches: a file the change does not reach may hold earlier summaries
-// made against the declarations it changed, which a later build must not
-// take (see reuse). A nil change drops nothing.
-func (b *FlowBuild) dropReached(change *index.Change, carried func(int) bool) {
-	if change == nil || b.steps == nil {
+// earlier build (those carried tells), the summaries r reaches: a file r
+// does not reach may hold earlier summaries made against the declarations
+// or dependency answers it changed, which a later build must not take (see
+// reuse). A nil r drops nothing.
+func (b *FlowBuild) dropReached(r *reach, carried func(int) bool) {
+	if r == nil || b.steps == nil {
 		return
 	}
-	reached := func(step flowStep) bool { return step.reads.Meets(change) }
 	for i, steps := range b.steps {
-		if carried(i) && slices.ContainsFunc(steps, reached) {
-			b.steps[i] = slices.DeleteFunc(slices.Clone(steps), reached)
+		if carried(i) && slices.ContainsFunc(steps, r.step) {
+			b.steps[i] = slices.DeleteFunc(slices.Clone(steps), r.step)
 		}
 	}
 }
