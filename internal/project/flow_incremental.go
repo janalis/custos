@@ -77,6 +77,9 @@ type owed struct {
 type owedEdit struct {
 	change  *index.Change
 	sources map[string][]byte
+	// declares is set when the edit changed declarations other files see,
+	// its change done incrementally or not.
+	declares bool
 }
 
 // record appends an edit owed, refusing the chain when the change cannot be
@@ -101,13 +104,14 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 		}
 		return b.update(ctx, changed, nil, ix)
 	}
+	declares := change != nil && (change.All() || len(change.Keys()) > 0)
 	if !b.has(changed) {
 		if change != nil {
-			b.owed.record(&owedEdit{sources: maps.Clone(changed)}, true)
+			b.owed.record(&owedEdit{sources: maps.Clone(changed), declares: declares}, true)
 		}
 		return nil, false
 	}
-	edit := &owedEdit{sources: maps.Clone(changed)}
+	edit := &owedEdit{sources: maps.Clone(changed), declares: declares}
 	// Nothing is forgotten unless the change can be done incrementally.
 	refuse := change != nil && (change.All() || b.asked == nil || v != nil && (!v.Records() || !b.traced))
 	if change != nil && !refuse {
@@ -200,7 +204,7 @@ func (b *FlowBuild) Settles() (paths []string, declarations bool) {
 		for path := range e.sources {
 			paths = append(paths, path)
 		}
-		declarations = declarations || e.change != nil && len(e.change.Keys()) > 0
+		declarations = declarations || e.declares
 	}
 	slices.Sort(paths)
 	return slices.Compact(paths), declarations

@@ -286,11 +286,10 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	return false
 }
 
-// indexDoc refreshes the index entry of an open document from its buffer.
-// The dependency answers the flow summaries in use hold forget what the
-// declarations replaced answered (see flow.Vendor.Drop): the flow update
-// after the pause tells only the change since the summaries were made,
-// not those typed meanwhile, which answers looked up in between rest on.
+// indexDoc refreshes the index entry of an open document from its buffer,
+// recording the declarations it replaces: dependency answers looked up
+// until the pause rest on them, which the flow update after it does not
+// tell (see typedChanges).
 func (s *Server) indexDoc(uri string) {
 	s.mu.Lock()
 	d, ok := s.docs[uri]
@@ -300,15 +299,54 @@ func (s *Server) indexDoc(uri string) {
 	if ok {
 		text, path = d.text, d.path
 	}
-	vendor := s.flow.Options().Vendor
 	s.mu.Unlock()
 	if !ok || ix == nil {
 		return
 	}
 	was := ix.Symbols(path)
-	fs := addSource(ix, cfg, path, text)
-	if vendor != nil && was != nil && !index.SameDeclarations(was, fs) {
-		vendor.Drop(ix.Change(was, fs))
+	if was == nil {
+		was = &index.FileSymbols{Path: path} // a file the index did not hold
+	}
+	addSource(ix, cfg, path, text)
+	s.mu.Lock()
+	if states := s.flowTypedStates[path]; len(states) == 0 || states[len(states)-1] != was {
+		if s.flowTypedStates == nil {
+			s.flowTypedStates = map[string][]*index.FileSymbols{}
+		}
+		s.flowTypedStates[path] = append(states, was)
+	}
+	s.mu.Unlock()
+}
+
+// typedChanges makes the dependency answers of the build in use forget,
+// at a pause, what the declarations of path replaced since the last pause
+// answered, now that it holds fs: answers looked up in between rest on
+// them. A build of its own provider in progress meanwhile is then not
+// published (see flowTyped).
+func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbols) {
+	s.mu.Lock()
+	states := s.flowTypedStates[path]
+	delete(s.flowTypedStates, path)
+	vendor := s.flow.Options().Vendor
+	s.mu.Unlock()
+	var change *index.Change
+	for _, was := range states {
+		if !index.SameDeclarations(was, fs) {
+			c := ix.Change(was, fs)
+			if change != nil {
+				c = change.Union(c)
+			}
+			change = c
+		}
+	}
+	if change == nil {
+		return
+	}
+	s.mu.Lock()
+	s.flowTyped++
+	s.mu.Unlock()
+	if vendor != nil {
+		vendor.Drop(change)
 	}
 }
 
@@ -368,6 +406,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		}
 	}
 	fs := addSource(ix, cfg, path, text)
+	s.typedChanges(ix, path, fs)
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
@@ -405,6 +444,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			s.flowEdited = map[string]*index.FileSymbols{}
 		}
 		s.flowEdited[path] = fs
+		typed := s.flowTyped
 		s.mu.Unlock()
 		next, ok := updater(ctx, build, map[string][]byte{path: text}, ix, change)
 		s.mu.Lock()
@@ -417,7 +457,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			return false
 		}
 		if ok {
-			if s.flowBuild == build && s.flowEpoch == epoch {
+			// An update built from none has a provider of its own, which
+			// did not forget what was typed meanwhile (see flowTyped).
+			own := next.Snapshot.Options().Vendor != build.Snapshot.Options().Vendor
+			if s.flowBuild == build && s.flowEpoch == epoch && (!own || s.flowTyped == typed) {
 				// Declarations other files see change what the index
 				// answers the other documents' analyses, whatever the
 				// summaries.
@@ -455,7 +498,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 func (s *Server) refreshFlow() {
 	s.mu.Lock()
 	e, ix, cfg := s.engine, s.index, s.cfg
-	previous, epoch := s.flowBuild, s.flowEpoch
+	previous, epoch, typed := s.flowBuild, s.flowEpoch, s.flowTyped
 	builder := s.flowBuilder
 	if e == nil || !e.NeedsFlow() || ix == nil {
 		s.mu.Unlock()
@@ -536,7 +579,7 @@ func (s *Server) refreshFlow() {
 	// supersedes it (its context is then done, and what it summarized maybe
 	// incomplete), as does any flow publication since it started (an
 	// incremental update of newer text).
-	published := ctx.Err() == nil && s.flowEpoch == epoch && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
+	published := ctx.Err() == nil && s.flowEpoch == epoch && s.flowTyped == typed && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
 	if published {
 		s.flow, s.flowBuild, s.flowSymbols, s.flowBuildEpoch = build.Snapshot, build, built, epoch
 		s.flowEdited = nil // the build read every buffer

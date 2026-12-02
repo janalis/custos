@@ -544,6 +544,39 @@ func TestFlowEpoch(t *testing.T) {
 		t.Fatal("an update a full build superseded was published")
 	}
 	s.mu.Unlock()
+	// Nor is a full build during which declarations were typed: its
+	// provider of its own did not forget what they reach.
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		s.mu.Lock()
+		s.flowTyped++
+		s.mu.Unlock()
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("a full build during which declarations were typed was published")
+	}
+	s.mu.Unlock()
+	// Nor an update built from none so: the full build that follows is.
+	var fromNone *project.FlowBuild
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := b.UpdateDeclarations(ctx, changed, ix, index.New(nil).Change(nil, nil))
+		fromNone = next
+		s.mu.Lock()
+		s.flowTyped++
+		s.mu.Unlock()
+		return next, ok
+	})
+	s.setFlowBuilder(nil)
+	edit(src + " // three")
+	s.mu.Lock()
+	if fromNone == nil || s.flowBuild == fromNone || s.flowBuild == published {
+		s.mu.Unlock()
+		t.Fatal("an update built from none during which declarations were typed was published, or no full build followed")
+	}
+	published = s.flowBuild
+	s.mu.Unlock()
 	// Nor is a full build that read an index changed meanwhile.
 	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		s.mu.Lock()
@@ -603,8 +636,9 @@ func TestFlowEpochWithoutDiscovery(t *testing.T) {
 }
 
 // Declarations typed between pauses replace those the dependency answers
-// were looked up against: the answers resting on them are forgotten as
-// they are typed, not only at the pause.
+// were looked up against, which the update after the pause does not tell
+// when they are typed back: at the pause, the answers resting on any of
+// them are forgotten.
 func TestTypedDeclarationsDropDependencyAnswers(t *testing.T) {
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
@@ -628,21 +662,47 @@ func TestTypedDeclarationsDropDependencyAnswers(t *testing.T) {
 	s.buildIndex()
 	s.mu.Lock()
 	vendor := s.flow.Options().Vendor
+	ix := s.index
 	s.mu.Unlock()
 	if vendor == nil || !vendor.Records() {
 		t.Fatal("the editor's dependency summaries do not record")
 	}
 	make := filepath.Join(root, "src/make.php")
 	uri := "file://" + make
-	s.docs[uri] = &document{uri: uri, path: make, text: []byte(files["src/make.php"])}
-	s.indexDoc(uri)
-	if len(vendor.Pending()) != 0 {
-		t.Fatal("the same declarations forgot answers")
+	type0 := func(text string) {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
 	}
-	s.docs[uri].text = []byte("<?php namespace App; function make($x, $y = 0) { return $x; }")
-	s.indexDoc(uri)
+	s.docs[uri] = &document{uri: uri, path: make, text: []byte(files["src/make.php"])}
+	s.reindexDoc(uri)
+	// A signature typed, then typed back before the pause.
+	type0("<?php namespace App; function make($x, $y = 0) { return $x; }")
+	type0("<?php namespace App; function make($x, $y = 0, $z = 1) { return $x; }")
+	type0(files["src/make.php"])
+	if len(vendor.Pending()) != 0 {
+		t.Fatal("answers forgotten before the pause")
+	}
+	s.typedChanges(ix, make, ix.Symbols(make))
 	if _, ok := vendor.Pending()[`lib\pass`]; !ok {
 		t.Fatalf("pending %v", vendor.Pending())
+	}
+	// The update after the pause summarizes the caller again, which looks
+	// the answer up again, and settles it.
+	s.reindexDoc(uri)
+	if len(vendor.Pending()) != 0 {
+		t.Fatalf("pending after the update %v", vendor.Pending())
+	}
+	// A buffer the index did not hold declaring the dependency's function
+	// too: where it is declared changes.
+	fresh := filepath.Join(root, "src/fresh.php")
+	ufresh := "file://" + fresh
+	s.docs[ufresh] = &document{uri: ufresh, path: fresh, text: []byte("<?php namespace Lib; function pass($x) { return $x; }")}
+	s.indexDoc(ufresh)
+	s.typedChanges(ix, fresh, ix.Symbols(fresh))
+	if _, ok := vendor.Pending()[`lib\pass`]; !ok {
+		t.Fatalf("a new buffer forgot nothing: pending %v", vendor.Pending())
 	}
 }
 

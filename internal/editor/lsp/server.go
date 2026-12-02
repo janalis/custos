@@ -70,11 +70,19 @@ type Server struct {
 	// current.
 	flowEpoch      uint64
 	flowBuildEpoch uint64
-	c              *conn
-	mu             sync.Mutex
-	docs           map[string]*document
-	engine         *analysis.Engine
-	cfg            *config.Config
+	// flowTyped counts the pauses after which declarations typed into a
+	// buffer had replaced others in the index: the dependency answers of the
+	// build in use forget what they reach (see reindexDoc), but those of a
+	// build with a provider of its own, in progress meanwhile, do not, so it
+	// is not published. flowTypedStates holds, by path, the declarations
+	// indexDoc replaced since the last pause.
+	flowTyped       uint64
+	flowTypedStates map[string][]*index.FileSymbols
+	c               *conn
+	mu              sync.Mutex
+	docs            map[string]*document
+	engine          *analysis.Engine
+	cfg             *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage

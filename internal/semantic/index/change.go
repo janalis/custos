@@ -1,6 +1,7 @@
 package index
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -43,6 +44,14 @@ func (c *Change) Keys() []ReadKey {
 }
 
 func (c *Change) add(kind byte, name string) { c.keys[ReadKey{kind, name}] = struct{}{} }
+
+// Union returns a change holding the keys of c and o: lookups either may
+// make answer differently.
+func (c *Change) Union(o *Change) *Change {
+	out := &Change{all: c.all || o.all, keys: maps.Clone(c.keys)}
+	maps.Copy(out.keys, o.keys)
+	return out
+}
 
 // Change returns what replacing before, the declarations of a file, by
 // after (which ix holds now) may make lookups answer differently:

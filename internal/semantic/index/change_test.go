@@ -361,3 +361,35 @@ func TestSameInheritance(t *testing.T) {
 		t.Fatal("interfaces of other versions compared like imported types")
 	}
 }
+
+// Reads meet a change holding one of their keys, whichever holds more, and
+// a union holds the keys of both.
+func TestMeetsAndUnion(t *testing.T) {
+	r := NewReads()
+	for _, n := range []string{"a", "b", "c"} {
+		r.add(readClass, n)
+	}
+	small := &Change{keys: map[ReadKey]struct{}{{readClass, "b"}: {}}}
+	other := &Change{keys: map[ReadKey]struct{}{{readClass, "z"}: {}}}
+	if !r.Meets(small) || r.Meets(other) {
+		t.Fatal("reads meet a change by its keys")
+	}
+	big := &Change{keys: map[ReadKey]struct{}{}}
+	for _, n := range []string{"w", "x", "y", "z"} {
+		big.add(readClass, n)
+	}
+	if r.Meets(big) {
+		t.Fatal("reads met a larger change holding none of their keys")
+	}
+	big.add(readClass, "c")
+	if !r.Meets(big) {
+		t.Fatal("reads did not meet a larger change holding one of their keys")
+	}
+	u := small.Union(other)
+	if !u.Holds(ReadKey{readClass, "b"}) || !u.Holds(ReadKey{readClass, "z"}) || u.All() || len(small.keys) != 1 {
+		t.Fatal("a union does not hold both changes' keys, or changed one")
+	}
+	if !small.Union(&Change{all: true}).All() {
+		t.Fatal("a union with a change of every question is not one")
+	}
+}
