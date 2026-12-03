@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"bytes"
 	"maps"
 	"slices"
 	"strings"
@@ -75,7 +76,7 @@ func (s *Server) close(uri string) {
 			// The index held the buffer edited, which nothing tells an
 			// update was closed when the file is not named .php: it is not
 			// read again from disk.
-			if d.revision > 0 && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
+			if !strings.HasSuffix(strings.ToLower(d.path), ".php") && (d.revision > 0 || !savedAs(d.path, d.text)) {
 				s.flowEpoch++
 			}
 			delete(s.flowTypedStates, d.path)
@@ -88,6 +89,12 @@ func (s *Server) close(uri string) {
 	if s.flowEnabled() {
 		s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 	}
+}
+
+// savedAs reports whether the file at path holds text.
+func savedAs(path string, text []byte) bool {
+	saved, err := readSaved(path)
+	return err == nil && bytes.Equal(saved, text)
 }
 
 // complexityEnabled reports, under the server lock, whether rules read the

@@ -311,6 +311,11 @@ func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) 
 	// waits for the install in progress.
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
+	return s.installLocked(ix, cfg, uri)
+}
+
+// installLocked is installBuffer, installMu held.
+func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok bool) {
 	s.mu.Lock()
 	d, ok := s.docs[uri]
 	var path string
@@ -331,12 +336,18 @@ func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) 
 	running := s.reflowing || s.flowRefreshing != 0
 	since, ok := s.flowSince[path]
 	seen := running || !ok || since.running || since.runs != s.flowRuns
-	if states := s.flowTypedStates[path]; len(states) == 0 || states[len(states)-1].fs != was {
+	print := index.Fingerprint(was)
+	s.flowStates++
+	switch states := s.flowTypedStates[path]; {
+	case len(states) > 0 && states[len(states)-1].print == print:
+		// The same declarations as the state before: one state.
+		last := &states[len(states)-1]
+		last.seen, last.seq = last.seen || seen, s.flowStates
+	default:
 		if s.flowTypedStates == nil {
 			s.flowTypedStates = map[string][]typedState{}
 		}
-		s.flowStates++
-		s.flowTypedStates[path] = append(states, typedState{was, seen, s.flowStates})
+		s.flowTypedStates[path] = append(states, typedState{was, seen, s.flowStates, print})
 	}
 	if s.flowSince == nil {
 		s.flowSince = map[string]typedSince{}
@@ -366,7 +377,7 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	final := index.Fingerprint(fs)
 	distinct, readPrints := map[[32]byte]bool{final: true}, map[[32]byte]bool{final: true}
 	for _, st := range states {
-		print := index.Fingerprint(st.fs)
+		print := st.print
 		if !distinct[print] {
 			distinct[print] = true
 			differing = append(differing, st.fs)
@@ -463,8 +474,11 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	}
 	// The buffer as it is now: an edit since this pause began is
 	// indexed, not taken back.
-	fs, text, ok := s.installBuffer(ix, cfg, uri)
+	// The install and what it records are one step a close waits for.
+	s.installMu.Lock()
+	fs, text, ok := s.installLocked(ix, cfg, uri)
 	if !ok {
+		s.installMu.Unlock()
 		return false // closed meanwhile: its file is what the index holds
 	}
 	typed := s.typedChanges(ix, path, fs)
@@ -472,14 +486,17 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// The update after this pause reads them: a later state replacing
 	// them was not read but by a run after it.
 	s.flowSince[path] = typedSince{runs: s.flowRuns}
+	pending := len(s.flow.Options().Vendor.Pending()) > 0
 	s.mu.Unlock()
+	s.installMu.Unlock()
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
 	if saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
-		if typed != nil {
+		if typed != nil || pending {
 			// The buffer is what the build read, but summaries were made
-			// meanwhile against declarations typed: it is updated.
+			// meanwhile against declarations typed, or rest on dependency
+			// answers forgotten: it is updated.
 			prev = fs
 		} else {
 			s.mu.Lock()
@@ -688,7 +705,7 @@ func (s *Server) refreshFlow() {
 		s.engine = s.engine.WithFlow(build.Snapshot)
 	}
 	s.mu.Unlock()
-	if published && cfg.FlowOrder {
+	if ctx.Err() == nil && cfg.FlowOrder {
 		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
 	}
 }

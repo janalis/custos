@@ -276,3 +276,24 @@ func BenchmarkVendorLookup(b *testing.B) {
 func (v *Vendor) plain() *Vendor {
 	return NewVendor(v.index, v.parse, v.assert, v.within, v.read)
 }
+
+// ConsultedKeys yields what Consulted returns, and stops when told.
+func TestConsultedKeys(t *testing.T) {
+	f := &File{held: []string{"a", "b"}, served: map[string]bool{"c": true}}
+	got := slices.Sorted(f.ConsultedKeys)
+	if want := slices.Sorted(slices.Values(f.Consulted())); !slices.Equal(got, want) {
+		t.Fatalf("keys %v, want %v", got, want)
+	}
+	for _, stop := range []string{"a", "c"} {
+		var seen []string
+		for key := range f.ConsultedKeys {
+			seen = append(seen, key)
+			if key == stop {
+				break
+			}
+		}
+		if seen[len(seen)-1] != stop {
+			t.Fatalf("did not stop at %s: %v", stop, seen)
+		}
+	}
+}

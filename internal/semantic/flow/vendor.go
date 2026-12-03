@@ -113,6 +113,9 @@ func (v *Vendor) Drop(change *index.Change) {
 // yet, with the Drop that last forgot each: a build sharing the provider may
 // hold summaries resting on what they answered before.
 func (v *Vendor) Pending() map[string]uint64 {
+	if v == nil {
+		return nil
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return maps.Clone(v.pending)

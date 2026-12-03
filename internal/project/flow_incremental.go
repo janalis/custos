@@ -264,7 +264,7 @@ func (r *reach) consults(consulted iter.Seq[string]) bool {
 
 // step reports whether r reaches a recorded summary.
 func (r *reach) step(s flowStep) bool {
-	return r.meets(s.reads) || len(r.dropped) > 0 && r.consults(slices.Values(s.result.Consulted()))
+	return r.meets(s.reads) || len(r.dropped) > 0 && r.consults(s.result.ConsultedKeys)
 }
 
 // update is Update summarizing again, with the changed files, those whose
@@ -610,8 +610,22 @@ func (b *FlowBuild) dropReached(r *reach, carried func(int) bool) {
 		return
 	}
 	for i, steps := range b.steps {
-		if carried(i) && slices.ContainsFunc(steps, r.step) {
-			b.steps[i] = slices.DeleteFunc(slices.Clone(steps), r.step)
+		if !carried(i) {
+			continue
+		}
+		// Each step is judged once; the steps kept are copied only when
+		// one goes.
+		var kept []flowStep
+		for k, step := range steps {
+			switch reached := r.step(step); {
+			case reached && kept == nil:
+				kept = append(make([]flowStep, 0, len(steps)), steps[:k]...)
+			case !reached && kept != nil:
+				kept = append(kept, step)
+			}
+		}
+		if kept != nil {
+			b.steps[i] = kept
 		}
 	}
 }

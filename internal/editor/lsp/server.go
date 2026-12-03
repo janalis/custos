@@ -53,8 +53,10 @@ type document struct {
 type typedState struct {
 	fs   *index.FileSymbols
 	seen bool
-	// seq orders the states recorded (see Server.flowStates).
-	seq uint64
+	// seq orders the states recorded (see Server.flowStates); print is the
+	// fingerprint of fs.
+	seq   uint64
+	print [32]byte
 }
 
 // typedSince is when the index took a buffer's declarations: the runs

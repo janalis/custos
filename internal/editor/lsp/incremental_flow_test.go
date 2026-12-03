@@ -1037,11 +1037,20 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	s.buildIndex()
 	path := filepath.Join(root, "view.phtml")
 	uri := "file://" + path
-	for _, edited := range []bool{false, true} {
-		s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Typed {}")}
-		if edited {
-			s.docs[uri].revision = 1
-		}
+	const saved = "<?php class Saved {}"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		text  string
+		edits uint64
+		moves bool
+	}{
+		{saved, 0, false},                    // opened as saved, closed untouched
+		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
+		{saved, 1, true},                     // edited
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
 		s.indexDoc(uri)
 		s.mu.Lock()
 		epoch := s.flowEpoch
@@ -1050,8 +1059,8 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
 		s.mu.Unlock()
-		if moved != edited {
-			t.Fatalf("edited %v: closing moved the epoch %v", edited, moved)
+		if moved != tc.moves {
+			t.Fatalf("%q, %d edits: closing moved the epoch %v", tc.text, tc.edits, moved)
 		}
 	}
 }
@@ -1085,5 +1094,74 @@ func TestDocumentClosedDuringItsPause(t *testing.T) {
 	}
 	if fs := s.index.Symbols(path); fs != nil && len(fs.Classes) != 0 {
 		t.Fatal("the closed buffer's declarations were indexed back")
+	}
+}
+
+// A document opened as saved updates the build when dependency answers are
+// pending: the summaries that consulted them are made again.
+func TestOpenedSavedDocumentWithPendingAnswers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	files := map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; function pass($x) { return \\App\\make($x); }",
+		"src/make.php":     "<?php namespace App; function make($x) { return $x; }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+	}
+	for name, text := range files {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	updates := 0
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		updates++
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	make := filepath.Join(root, "src/make.php")
+	uri := "file://" + make
+	// Opened as saved, a signature typed and typed back while nothing ran.
+	s.docs[uri] = &document{uri: uri, path: make, text: []byte("<?php namespace App; function make($x, $y = 0) { return $x; }")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte(files["src/make.php"])
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	if updates != 1 {
+		t.Fatalf("updates %d", updates)
+	}
+}
+
+// Equal declarations typed in a row are one state.
+func TestEqualStatesTypedInARow(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php function fa() {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php function fa() {}")}
+	for _, text := range []string{"<?php function fa() { $a = 1; }", "<?php function fa() { $a = 2; }", "<?php function fa() { $a = 3; }"} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	if n := len(s.flowTypedStates[path]); n != 1 {
+		t.Fatalf("states %d", n)
 	}
 }
