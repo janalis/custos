@@ -42,26 +42,36 @@ func (s *Server) beginIndexing() bool {
 // build. As a finished build does, it replays the changes queued meanwhile
 // (a document closed, a file changed on disk) and analyzes the open
 // documents again, on a goroutine guarded on its own: it may run in a
-// recover handler.
+// recover handler. Changes keep being queued until that goroutine takes
+// them, so they replay in order.
 func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	s.mu.Lock()
-	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
-	var queued []fileChange
-	if abandoned {
-		queued = s.pending
-		s.indexing, s.pending = false, nil
+	current := func() bool { return s.indexing && s.indexGeneration == generation && s.engine == e }
+	abandoned := current()
+	if abandoned && s.indexCancel != nil {
+		s.indexCancel() // nothing reads the build's context any longer
+		s.indexCancel = nil
 	}
+	stopping := s.lifetime().Err() != nil
 	s.mu.Unlock()
-	if !abandoned || s.lifetime().Err() != nil {
+	if !abandoned || stopping {
 		return
 	}
-	go func() {
+	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
+		s.mu.Lock()
+		if !current() {
+			s.mu.Unlock()
+			return // a later build replays what is queued
+		}
+		queued := s.pending
+		s.indexing, s.pending = false, nil
+		s.mu.Unlock()
 		if len(queued) > 0 {
 			s.watchedFilesChanged(queued)
 		}
 		s.reanalyzeAll()
-	}()
+	})
 }
 
 // buildIndex indexes the workspace (and vendor) after beginIndexing, then
@@ -782,7 +792,9 @@ func indexWorkspace(ctx context.Context, root string, files []string, opt syntax
 // Test seams also keep each build's filesystem/index operations explicit.
 var (
 	// readSaved reads the saved file of an open document.
-	readSaved          = project.ReadSource
+	readSaved = project.ReadSource
+	// recoverIndex runs the recovery of an abandoned index build.
+	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover
 	buildIndexSymbols  = indexWorkspace
 )

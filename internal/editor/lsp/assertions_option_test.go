@@ -230,6 +230,7 @@ func TestIndexBuildCrashLeavesTheServerServing(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
+	waitRecovered(t, s)
 	s.mu.Lock()
 	indexing, ix := s.indexing, s.index
 	s.mu.Unlock()

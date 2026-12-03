@@ -1587,6 +1587,40 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 				}
 				time.Sleep(time.Millisecond)
 			}
+			// A delete queued during a failed build, then the file created
+			// again right after it: replayed in order, the file stays.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			if err := os.Remove(other); err != nil && !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			moved := filepath.Join(root, "moved.php")
+			if err := os.WriteFile(moved, []byte("<?php class Moved {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(moved); err != nil {
+				t.Fatal(err)
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + moved, Type: 3}})
+			s.buildIndex()
+			if err := os.WriteFile(moved, []byte("<?php class Moved {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + moved, Type: 1}})
+			for {
+				s.mu.Lock()
+				fs := s.index.Symbols(moved)
+				s.mu.Unlock()
+				if fs != nil && len(fs.Classes) == 1 {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("a delete queued during the build was replayed after the file came back")
+				}
+				time.Sleep(time.Millisecond)
+			}
+			waitRecovered(t, s)
 			// Nothing queued: the documents are analyzed again all the same.
 			s.mu.Lock()
 			s.docs[uother].analyzed = -1
@@ -1608,5 +1642,51 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 				time.Sleep(time.Millisecond)
 			}
 		})
+	}
+}
+
+// waitRecovered waits until an abandoned index build's recovery took what
+// was queued.
+func waitRecovered(t *testing.T, s *Server) {
+	t.Helper()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		indexing := s.indexing
+		s.mu.Unlock()
+		if !indexing {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the index build never ended")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A build started before an abandoned one's recovery runs replays what is
+// queued itself: the recovery takes nothing.
+func TestRecoveryAfterALaterBuild(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	old, discover := recoverIndex, discoverIndexFiles
+	t.Cleanup(func() { recoverIndex, discoverIndexFiles = old, discover })
+	var recovery func()
+	recoverIndex = func(run func()) { recovery = run }
+	discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	queued := []fileChange{{URI: "file://" + filepath.Join(root, "a.php"), Type: 2}}
+	s.watchedFilesChanged(queued)
+	s.buildIndex()
+	if recovery == nil || !s.beginIndexing() {
+		t.Fatal("no recovery, or no later build")
+	}
+	recovery()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.indexing || len(s.pending) != 1 {
+		t.Fatalf("the recovery took the later build's queue: indexing %v, pending %d", s.indexing, len(s.pending))
 	}
 }
