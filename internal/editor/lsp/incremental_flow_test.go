@@ -17,6 +17,7 @@ import (
 	"github.com/janalis/custos/internal/semantic/infer"
 	"github.com/janalis/custos/internal/testing/testbudget"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/rules/possiblynullaccess"
 	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
@@ -1738,30 +1739,56 @@ func TestFileEventsCoalesce(t *testing.T) {
 	}
 }
 
-// A document closed then reopened before its close applies, with no rule
-// reading summaries (nothing installs the reopened buffer): the close reads
-// its file again all the same.
+// A document closed then reopened before its close applies: the index takes
+// the reopened buffer's declarations, whatever rules run.
 func TestReopenedBeforeItsCloseApplies(t *testing.T) {
-	root := t.TempDir()
-	path := filepath.Join(root, "a.php")
-	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
-	s.index = index.New(nil)
-	uri := "file://" + path
-	addSource(s.index, s.cfg, path, []byte("<?php class Unsaved {}")) // a buffer indexed before
-	s.diskMu.Lock()                                                   // the worker is busy
-	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
-	s.close(uri)
-	s.mu.Lock()
-	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class OnDisk {}")}
-	s.mu.Unlock()
-	s.diskMu.Unlock()
-	waitFileChanges(t, s)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "OnDisk" {
-		t.Fatal("a close applied after the document reopened left the closed buffer's declarations")
+	for _, tc := range []struct {
+		name   string
+		config string
+		rule   analysis.Rule
+		build  bool
+	}{
+		{"no flow", "", possiblynullaccess.New(), false},
+		{"complexity only", `{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`, repeatedunicodeprefixscan.New(), true},
+		{"flow", "", untrustedshellcommand.New(), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if tc.config != "" {
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(tc.config), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, tc.rule)
+			if tc.build {
+				if !s.beginIndexing() {
+					t.Fatal("index not requested")
+				}
+				s.buildIndex()
+			} else {
+				s.index = index.New(nil)
+			}
+			uri := "file://" + path
+			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Closed {}"), revision: 1}
+			addSource(s.index, s.cfg, path, []byte("<?php class Closed {}"))
+			s.diskMu.Lock() // the worker is busy
+			s.close(uri)
+			s.mu.Lock()
+			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Reopened {}"), lines: syntax.NewLineIndex([]byte("<?php class Reopened {}")), analyzed: -1}
+			ix := s.index
+			s.mu.Unlock()
+			addSource(ix, s.cfg, path, []byte("<?php class Reopened {}")) // as an install of the buffer would
+			s.diskMu.Unlock()
+			waitFileChanges(t, s)
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Reopened" {
+				t.Fatalf("the index does not hold the reopened buffer: %v", fs)
+			}
+		})
 	}
 }

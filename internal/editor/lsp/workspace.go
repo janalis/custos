@@ -204,9 +204,9 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 type fileChange struct {
 	URI  string `json:"uri"`
 	Type int    `json:"type"` // 1 created, 2 changed, 3 deleted
-	// closed marks the change a document's close queues: its file is read
-	// again even when the document opened since, whose buffer a flow build
-	// installs again, and which the disk holds otherwise.
+	// closed marks the change a document's close queues: the index takes
+	// its file from disk, or, when the document opened again since, its
+	// buffer.
 	closed bool
 }
 
@@ -252,8 +252,10 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	ix, cfg := s.index, s.cfg
 	// An open document's buffer, not the disk, holds its declarations.
 	opened := make(map[string]bool, len(s.docs))
+	buffers := map[string][]byte{}
 	for _, d := range s.docs {
 		opened[d.path] = true
+		buffers[d.path] = d.text
 	}
 	s.mu.Unlock()
 	// Without an index (its build failed or has not started), PHP files on
@@ -279,6 +281,11 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
 		if ix == nil {
+			continue
+		}
+		if buffer, open := buffers[path]; open && ch.closed {
+			// Closed, then opened again: its buffer holds its declarations.
+			addSource(ix, cfg, path, buffer)
 			continue
 		}
 		if ch.Type == 3 {
