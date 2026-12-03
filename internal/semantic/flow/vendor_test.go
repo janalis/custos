@@ -228,6 +228,29 @@ func TestVendorAnswerAcrossDrop(t *testing.T) {
 	}
 }
 
+// An answer computed across a Drop at every try is given, not kept.
+func TestVendorAnswerAcrossEveryDrop(t *testing.T) {
+	ix := index.New(stubs.Index())
+	ix.Add(index.Extract(syntax.Parse("vendor/lib/f.php", []byte(`<?php namespace Lib; function pass($x) { return $x; }`), syntax.Options{Version: phpversion.Max})))
+	var rec *Vendor
+	tries := 0
+	within := func(path string) bool {
+		tries++
+		rec.Drop(changeOf(t, ix, "src/app.php", []string{`function other() {}`, `function one() {}`}[tries%2]))
+		return strings.HasPrefix(path, "vendor/")
+	}
+	read := func(string) ([]byte, error) {
+		return []byte(`<?php namespace Lib; function pass($x) { return $x; }`), nil
+	}
+	rec = NewVendor(ix, syntax.Options{Version: phpversion.Max}, false, within, read).Recording()
+	if _, ok := rec.lookup(`lib\pass`); !ok {
+		t.Fatal("unanswered")
+	}
+	if tries != lookupTries || rec.answers.Len() != 0 {
+		t.Fatalf("tries %d, answers %d", tries, rec.answers.Len())
+	}
+}
+
 // Lookups and Drops run side by side.
 func TestVendorDropConcurrently(t *testing.T) {
 	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function a($x) { return $x; } function b($x) { return a($x); }`}

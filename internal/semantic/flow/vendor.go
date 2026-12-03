@@ -140,16 +140,21 @@ func (v *Vendor) Settle(pending map[string]uint64) {
 // String keeps option printing (cache keys) independent of the provider.
 func (o Options) String() string { return "{" + strconv.FormatBool(o.Assertions) + "}" }
 
+// lookupTries bounds how many times lookup computes an answer while Drops
+// keep landing.
+const lookupTries = 3
+
 // lookup answers a folded summary key from the dependency file declaring it.
 func (v *Vendor) lookup(key string) (Summary, bool) {
 	if answer, ok := v.answers.Load(key); ok {
 		return answer.summary, answer.ok
 	}
-	for {
+	var answer *vendorAnswer
+	for range lookupTries {
 		v.mu.Lock()
 		drops := v.drops
 		v.mu.Unlock()
-		answer := v.answer(key)
+		answer = v.answer(key)
 		v.mu.Lock()
 		// An answer computed across a Drop may rest on what changed: it is
 		// computed again.
@@ -160,6 +165,9 @@ func (v *Vendor) lookup(key string) (Summary, bool) {
 		}
 		v.mu.Unlock()
 	}
+	// Still computed across a Drop: answered, not kept. The Drop left the
+	// key pending, so the summaries consulting it are made again.
+	return answer.summary, answer.ok
 }
 
 // view returns the index the questions recorded into reads ask.
