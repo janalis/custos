@@ -100,7 +100,7 @@ func (s *Server) close(uri string) {
 			s.closeUnsummarized(d.path)
 		}
 	}
-	// Indexed again after the file events queued before it (see installClosed).
+	// Indexed again after the file events queued before it (see installChange).
 	s.queueFileChanges([]fileChange{{URI: uri, Type: 2, closed: true}})
 }
 

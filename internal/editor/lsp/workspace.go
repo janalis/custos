@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -281,20 +282,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if ix == nil {
 			continue
 		}
-		if ch.closed {
-			s.installClosed(ix, cfg, ch.URI, path)
-			continue
-		}
-		if ch.Type == 3 {
-			ix.Remove(path)
-			continue
-		}
-		src, err := project.ReadSource(path)
-		if err != nil {
-			ix.Remove(path)
-			continue
-		}
-		addSource(ix, cfg, path, src)
+		s.installChange(ix, cfg, ch, path)
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -384,28 +372,39 @@ func (s *Server) indexDoc(uri string) {
 	}
 }
 
-// installClosed indexes the file of a document closed: its saved file, or,
-// when the document opened again, its buffer as it is now. Deciding under
-// installMu, which buffer installs take, a reopen or an edit installed
-// meanwhile is never overwritten by an older text.
-func (s *Server) installClosed(ix *index.Index, cfg *config.Config, uri, path string) {
+// installChange applies one file change to the index: the saved file, read
+// first with no lock held, or none for a delete. Under installMu, which
+// buffer installs take, a document open on the path when it applies keeps
+// its buffer's declarations, as they are then: a closed change installs
+// them (nothing else may once its document reopened), any other leaves
+// them. A reopen or an edit installed meanwhile is never overwritten.
+func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) {
+	var src []byte
+	err := errors.ErrUnsupported
+	if ch.Type != 3 {
+		src, err = readChanged(path)
+	}
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
 	s.mu.Lock()
-	d, open := s.docs[uri]
-	var text []byte
-	if open {
-		text = d.text
-	}
-	s.mu.Unlock()
-	if !open {
-		var err error
-		if text, err = project.ReadSource(path); err != nil {
-			ix.Remove(path)
-			return
+	var buffer []byte
+	open := false
+	for _, d := range s.docs {
+		if d.path == path {
+			buffer, open = d.text, true
+			break
 		}
 	}
-	addSource(ix, cfg, path, text)
+	s.mu.Unlock()
+	switch {
+	case open && ch.closed:
+		addSource(ix, cfg, path, buffer)
+	case open:
+	case err != nil:
+		ix.Remove(path)
+	default:
+		addSource(ix, cfg, path, src)
+	}
 }
 
 // installBuffer indexes the declarations of the buffer of the open
@@ -874,6 +873,8 @@ func indexWorkspace(ctx context.Context, root string, files []string, opt syntax
 var (
 	// readSaved reads the saved file of an open document.
 	readSaved = project.ReadSource
+	// readChanged reads a file a file event names.
+	readChanged = project.ReadSource
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover

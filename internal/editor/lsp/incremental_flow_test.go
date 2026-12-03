@@ -1780,7 +1780,9 @@ func TestReopenedBeforeItsCloseApplies(t *testing.T) {
 			s.diskMu.Lock() // the worker is busy
 			s.close(uri)
 			s.mu.Lock()
-			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Reopened {}"), lines: syntax.NewLineIndex([]byte("<?php class Reopened {}")), analyzed: -1}
+			// Reopened under another spelling of its URI.
+			reopened := "file://localhost" + path
+			s.docs[reopened] = &document{uri: reopened, path: path, text: []byte("<?php class Reopened {}"), lines: syntax.NewLineIndex([]byte("<?php class Reopened {}")), analyzed: -1}
 			s.mu.Unlock()
 			s.diskMu.Unlock()
 			waitFileChanges(t, s)
@@ -1808,5 +1810,36 @@ func TestClosingADeletedFile(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.index.Symbols(path) != nil {
 		t.Fatal("a closed document whose file is gone stayed in the index")
+	}
+}
+
+// A file change decides from the open documents as they are when it
+// applies: a document opened and edited after the batch started has its
+// buffer indexed by its close, and kept by a plain change or delete of the
+// same file in the batch.
+func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	uri := "file://" + path
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	readChanged = func(p string) ([]byte, error) {
+		// Opened and edited once the batch started, before its changes apply.
+		s.mu.Lock()
+		if _, open := s.docs[uri]; !open {
+			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Opened {}")}
+		}
+		s.docs[uri].text = []byte("<?php class Edited {}")
+		s.mu.Unlock()
+		return old(p)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2, closed: true}, {URI: uri, Type: 2}, {URI: uri, Type: 3}})
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Fatalf("the index does not hold the buffer as edited: %v", fs)
 	}
 }
