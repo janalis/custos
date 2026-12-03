@@ -1068,10 +1068,9 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
 		s.mu.Unlock()
-		// The epoch always moves, so a build in progress that read the
-		// buffer is not published; all files are built again only when
+		// All files are built again, after the epoch moved, only when
 		// something built may rest on the buffer.
-		if !moved || builds > 0 != tc.moves {
+		if moved != tc.moves || builds > 0 != tc.moves {
 			t.Fatalf("%q, %d edits: closing moved the epoch %v, builds %d", tc.text, tc.edits, moved, builds)
 		}
 		// The index holds the saved file again.
@@ -1263,30 +1262,79 @@ func TestClosingWithoutFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	uri := "file://" + path
+	// Before any index, closing puts nothing back.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
+	s.close(uri)
 	// An index kept from rules turned off since.
 	s.index = index.New(nil)
 	if s.flowEnabled() {
 		t.Fatal("the rule reads summaries: the test proves nothing")
 	}
-	uri := "file://" + path
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
 	s.indexDoc(uri)
 	s.close(uri)
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 		t.Fatal("the index kept the closed buffer's declarations")
 	}
-	// Closed again as saved: nothing changes.
+	// Closed again as saved, edited or not: the entry stays.
+	for _, revision := range []uint64{0, 1} {
+		held := s.index.Symbols(path)
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}"), revision: revision}
+		s.close(uri)
+		if s.index.Symbols(path) != held {
+			t.Fatalf("closing as saved (revision %d) replaced the entry", revision)
+		}
+	}
+	// Closing a document never edited reads nothing.
+	old := readSaved
+	t.Cleanup(func() { readSaved = old })
+	reads := 0
+	readSaved = func(p string) ([]byte, error) {
+		reads++
+		return old(p)
+	}
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}")}
 	s.close(uri)
+	if reads != 0 {
+		t.Fatalf("closing a document never edited read its saved file %d times", reads)
+	}
 	// A file the index does not hold stays out.
 	outside := filepath.Join(t.TempDir(), "Outside.php")
 	if err := os.WriteFile(outside, []byte("<?php class Outside {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	uoutside := "file://" + outside
-	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}")}
+	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}"), revision: 1}
 	s.close(uoutside)
 	if s.index.Symbols(outside) != nil {
 		t.Fatal("closing a file the index did not hold indexed it")
+	}
+}
+
+// A file whose inferred returns rest on a project function, closed as
+// saved, keeps its entry: the saved declarations are compared as indexed.
+func TestClosingKeepsSettledInferredReturns(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	// The inference takes strlen for the global function; the project
+	// declares N\strlen.
+	const text = `<?php namespace N; class Saved { function m() { return strlen("x"); } }`
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	addSource(s.index, s.cfg, filepath.Join(root, "b.php"), []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
+	addSource(s.index, s.cfg, path, []byte(text))
+	if !s.index.InferredOnDeclared(extractSource(s.cfg, path, []byte(text))) {
+		t.Fatal("the inferred return does not rest on N\\strlen: the test proves nothing")
+	}
+	held := s.index.Symbols(path)
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), revision: 1}
+	s.close(uri)
+	if s.index.Symbols(path) != held {
+		t.Fatal("closing an unchanged file replaced its entry")
 	}
 }

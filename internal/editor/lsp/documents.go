@@ -89,7 +89,7 @@ func (s *Server) close(uri string) {
 		return d
 	}()
 	if !s.flowEnabled() {
-		if d != nil {
+		if d != nil && d.revision > 0 {
 			s.closeUnsummarized(d.path)
 		}
 		return
@@ -103,10 +103,10 @@ func (s *Server) close(uri string) {
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
-// closeUnsummarized puts back the saved declarations of a document closed
-// while no rule reads summaries, when the index holds others for it (a
-// buffer indexed before such rules were turned off), and analyzes the open
-// documents against them. A file the index does not hold stays out.
+// closeUnsummarized puts back the saved declarations of a document edited
+// and closed while no rule reads summaries, when the index holds others for
+// it (a buffer indexed before such rules were turned off), and analyzes the
+// open documents against them. A file the index does not hold stays out.
 func (s *Server) closeUnsummarized(path string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
@@ -119,19 +119,22 @@ func (s *Server) closeUnsummarized(path string) {
 		return
 	}
 	saved, err := readSaved(path)
-	if index.Fingerprint(held) == index.Fingerprint(savedSymbols(cfg, path, saved, err == nil)) {
+	if index.Fingerprint(held) == index.Fingerprint(savedSymbols(ix, cfg, path, saved, err == nil)) {
 		return
 	}
 	putSource(ix, cfg, path, saved, err == nil)
 	s.reanalyzeAll()
 }
 
-// savedSymbols is the declarations of saved for path when ok, none otherwise.
-func savedSymbols(cfg *config.Config, path string, saved []byte, ok bool) *index.FileSymbols {
-	if ok {
-		return extractSource(cfg, path, saved)
+// savedSymbols is the declarations of saved for path when ok, none
+// otherwise, as addSource would index them.
+func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte, ok bool) *index.FileSymbols {
+	if !ok {
+		return &index.FileSymbols{Path: path}
 	}
-	return &index.FileSymbols{Path: path}
+	fs := extractSource(cfg, path, saved)
+	ix.Settle(fs)
+	return fs
 }
 
 // putSource indexes saved for path when ok, nothing otherwise.
@@ -153,13 +156,13 @@ func putSource(ix *index.Index, cfg *config.Config, path string, saved []byte, o
 // declarations do not tell.
 func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed []typedState) {
 	s.mu.Lock()
-	ix, cfg, build, built := s.index, s.cfg, s.flowBuild, s.flowSymbols[path]
+	ix, cfg, build, built, refreshing := s.index, s.cfg, s.flowBuild, s.flowSymbols[path], s.flowRefreshing > 0
 	s.mu.Unlock()
 	if ix == nil {
 		return
 	}
 	saved, err := readSaved(path)
-	target := savedSymbols(cfg, path, saved, err == nil)
+	target := savedSymbols(ix, cfg, path, saved, err == nil)
 	print := index.Fingerprint(target)
 	held := ix.Symbols(path)
 	if held == nil {
@@ -167,16 +170,13 @@ func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed
 	}
 	inert := revision == 0 && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
 		(built == nil || index.Fingerprint(built) == print) &&
-		(err == nil && bytes.Equal(saved, text) || err != nil && (build == nil || !build.Has(path)))
+		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
 	if !inert {
 		s.restoreClosed(ix, cfg, path, saved, err == nil)
 		return
 	}
+	// What a build may have read of the buffer is what it reads now.
 	putSource(ix, cfg, path, saved, err == nil)
-	// A build in progress that read the buffer is not published.
-	s.mu.Lock()
-	s.flowEpoch++
-	s.mu.Unlock()
 }
 
 // restoreClosed puts back into the index the declarations of the saved
