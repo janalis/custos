@@ -38,12 +38,18 @@ func (s *Server) beginIndexing() bool {
 }
 
 // abandonIndex ends a failed index build, unless a later one replaced it:
-// analyses go on without a project index.
+// analyses go on without a project index, the open documents analyzed again
+// as the build would have once it ended (changes queued meanwhile, such as
+// a document closed, are dropped).
 func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.indexGeneration == generation && s.engine == e {
+	abandoned := s.indexGeneration == generation && s.engine == e
+	if abandoned {
 		s.indexing, s.pending = false, nil
+	}
+	s.mu.Unlock()
+	if abandoned {
+		s.reanalyzeAll()
 	}
 }
 

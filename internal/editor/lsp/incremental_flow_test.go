@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -1030,6 +1031,9 @@ func TestTypedChangesWithoutFlow(t *testing.T) {
 // Closing a document whose file is not named .php, which no disk event
 // reads again, leaves the build in use no longer updated.
 func TestClosingANonPHPFileDocument(t *testing.T) {
+	// Pauses run only when the test calls them: none outlives a step.
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	if !s.beginIndexing() {
@@ -1520,5 +1524,25 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	s.mu.Unlock()
 	if s.docs[uother].analyzed != -1 {
 		t.Fatal("closing during an index build analyzed the documents")
+	}
+}
+
+// An index build that fails analyzes the open documents again, as one that
+// succeeds does once it ends: a close it held back is not lost.
+func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	old := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = old })
+	discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+	path := filepath.Join(root, "a.php")
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.indexing || s.docs[uri].analyzed == -1 {
+		t.Fatal("a failed index build left the documents unanalyzed")
 	}
 }

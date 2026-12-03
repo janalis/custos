@@ -151,10 +151,12 @@ func putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
 // closeUnwatched puts back into the index the saved declarations of a
 // document closed whose file no disk event reads again (none when not
 // saved), and builds and analyzes everything again (see restoreClosed)
-// unless nothing built may rest on the buffer: never edited, it holds its
-// saved file (or, never saved, declares nothing and no build holds it), and
-// the index, the summaries and every state typed since the last pause hold
-// the saved declarations. Summaries read bodies too, which
+// unless nothing built may rest on the buffer: never edited, or edited and
+// saved with the summaries and the complexity view last reading the saved
+// text and no update of it owed or queued, it holds its saved file (or,
+// never saved, declares nothing and no build holds it), and the index, the
+// summaries and every state typed since the last pause hold the saved
+// declarations. Summaries read bodies too, which
 // declarations do not tell.
 func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, typed []typedState) {
 	s.mu.Lock()
