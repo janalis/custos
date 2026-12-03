@@ -88,30 +88,37 @@ func (s *Server) close(uri string) {
 	// The index held the buffer, which nothing tells an update was closed
 	// when the file is not named .php: it is not read again from disk. Its
 	// saved file is read with no lock held.
-	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") && (d.revision > 0 || !savedAs(d.path, d.text)) {
-		s.mu.Lock()
-		ix, cfg := s.index, s.cfg
-		s.mu.Unlock()
-		// The index takes the saved file back, as a disk change would.
-		if ix != nil {
-			if saved, err := readSaved(d.path); err == nil {
-				addSource(ix, cfg, d.path, saved)
-			} else {
-				ix.Remove(d.path)
-			}
+	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
+		if saved, err := readSaved(d.path); d.revision > 0 || err != nil || !bytes.Equal(saved, d.text) {
+			s.restoreClosed(d.path, saved, err == nil)
 		}
-		s.mu.Lock()
-		s.flowEpoch++
-		s.mu.Unlock()
-		s.refreshFlow()
 	}
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
-// savedAs reports whether the file at path holds text.
-func savedAs(path string, text []byte) bool {
-	saved, err := readSaved(path)
-	return err == nil && bytes.Equal(saved, text)
+// restoreClosed puts back into the index the declarations of the saved
+// file of a document closed (none when not saved), as a disk change would,
+// then builds the flow summaries and the complexity view again and
+// analyzes the open documents against them.
+func (s *Server) restoreClosed(path string, saved []byte, ok bool) {
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	s.mu.Unlock()
+	if ix != nil {
+		if ok {
+			addSource(ix, cfg, path, saved)
+		} else {
+			ix.Remove(path)
+		}
+	}
+	// Once the index holds it: a build that read part of it is not
+	// published.
+	s.mu.Lock()
+	s.flowEpoch++
+	s.mu.Unlock()
+	s.refreshFlow()
+	s.refreshComplexity()
+	s.reanalyzeAll()
 }
 
 // complexityEnabled reports, under the server lock, whether rules read the

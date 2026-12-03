@@ -363,21 +363,41 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 // (see flowTyped). It returns the change from those a flow update or build
 // read to fs, nil for none: the summaries it made rest on them.
 func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbols) *index.Change {
-	final := index.Fingerprint(fs)
+	return s.typedChange(ix, fs, s.takeTyped(path, fs))
+}
+
+// typedTake is the declarations typed into a buffer since the last pause,
+// taken at a pause (see takeTyped), with the provider of the build in use.
+type typedTake struct {
+	states []typedState
+	final  [32]byte
+	vendor *flow.Vendor
+	needed bool
+}
+
+// takeTyped takes the declarations typed into path since the last pause,
+// the buffer now declaring fs. A build of its own provider in progress is
+// not published from now on: the states it may have read are taken.
+func (s *Server) takeTyped(path string, fs *index.FileSymbols) typedTake {
+	t := typedTake{final: index.Fingerprint(fs)}
 	s.mu.Lock()
-	states := s.flowTypedStates[path]
+	defer s.mu.Unlock()
+	t.states = s.flowTypedStates[path]
 	delete(s.flowTypedStates, path)
-	vendor := s.flow.Options().Vendor
-	needed := s.engine != nil && s.engine.NeedsFlow()
-	// A build of its own provider in progress is not published from now
-	// on: the states it may have read are taken.
-	if needed && slices.ContainsFunc(states, func(st typedState) bool { return st.print != final }) {
+	t.vendor = s.flow.Options().Vendor
+	t.needed = s.engine != nil && s.engine.NeedsFlow()
+	if t.needed && slices.ContainsFunc(t.states, func(st typedState) bool { return st.print != t.final }) {
 		s.flowTyped++
 	}
-	s.mu.Unlock()
-	if !needed {
+	return t
+}
+
+// typedChange is typedChanges for the states t took.
+func (s *Server) typedChange(ix *index.Index, fs *index.FileSymbols, t typedTake) *index.Change {
+	if !t.needed {
 		return nil // no summary or answer rests on them
 	}
+	states, final, vendor := t.states, t.final, t.vendor
 	// One state per distinct declarations differing from fs.
 	var differing, read []*index.FileSymbols
 	distinct, readPrints := map[[32]byte]bool{final: true}, map[[32]byte]bool{final: true}
@@ -483,14 +503,16 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		s.installMu.Unlock()
 		return false // closed meanwhile: its file is what the index holds
 	}
-	typed := s.typedChanges(ix, path, fs)
+	take := s.takeTyped(path, fs)
 	s.mu.Lock()
 	// The update after this pause reads them: a later state replacing
 	// them was not read but by a run after it.
 	s.flowSince[path] = typedSince{runs: s.flowRuns}
-	pending := len(s.flow.Options().Vendor.Pending()) > 0
 	s.mu.Unlock()
 	s.installMu.Unlock()
+	// The change of the states taken is computed with no install waiting.
+	typed := s.typedChange(ix, fs, take)
+	pending := len(take.vendor.Pending()) > 0
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).

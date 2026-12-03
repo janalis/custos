@@ -1074,6 +1074,17 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 			t.Fatalf("%q: the index does not hold the saved file", tc.text)
 		}
 	}
+	// The other open documents are analyzed again against the file saved.
+	other := filepath.Join(root, "other.php")
+	uother := "file://" + other
+	s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php function o() {}"), lines: syntax.NewLineIndex([]byte("<?php function o() {}")), analyzed: -1}
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Edited {}"), revision: 1}
+	s.indexDoc(uri)
+	s.close(uri)
+	if s.docs[uother].analyzed == -1 {
+		t.Fatal("closing an edited document did not analyze the others again")
+	}
+	delete(s.docs, uother)
 	// A buffer whose file is not saved leaves no declarations behind.
 	unsaved := filepath.Join(root, "unsaved.inc")
 	uunsaved := "file://" + unsaved
