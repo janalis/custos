@@ -170,6 +170,7 @@ func TestDiskChangesWithinTheViewUpdateIt(t *testing.T) {
 		t.Fatalf("a body changed on disk rebuilt the view: %v", reused)
 	}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if !last() {
 		t.Fatalf("closing a saved document rebuilt the view: %v", reused)
 	}

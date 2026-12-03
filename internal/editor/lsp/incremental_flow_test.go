@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -805,6 +807,7 @@ func TestPauseDuringRefresh(t *testing.T) {
 	}
 	epoch := s.flowEpoch
 	s.close(uri)
+	waitFileChanges(t, s)
 	if len(s.flowTypedStates[path]) != 0 || s.flowSince[path] != (typedSince{}) || s.flowEdited[path] != nil || s.flowEpoch == epoch {
 		t.Fatal("closing the document kept the declarations typed into it, or left the build to update")
 	}
@@ -1335,6 +1338,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	// Before any index, closing puts nothing back.
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
 	s.close(uri)
+	waitFileChanges(t, s)
 	// An index kept from rules turned off since.
 	s.index = index.New(nil)
 	if s.flowEnabled() {
@@ -1343,6 +1347,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
 	s.indexDoc(uri)
 	s.close(uri)
+	waitFileChanges(t, s)
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 		t.Fatal("the index kept the closed buffer's declarations")
 	}
@@ -1351,6 +1356,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 		held := s.index.Symbols(path)
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}"), revision: revision}
 		s.close(uri)
+		waitFileChanges(t, s)
 		if s.index.Symbols(path) != held {
 			t.Fatalf("closing as saved (revision %d) replaced the entry", revision)
 		}
@@ -1362,6 +1368,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	}
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}")}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "OnDisk" {
 		t.Fatal("closing a file changed on disk while open kept the old declarations")
 	}
@@ -1373,6 +1380,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	uoutside := "file://" + outside
 	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}"), revision: 1}
 	s.close(uoutside)
+	waitFileChanges(t, s)
 	if s.index.Symbols(outside) != nil {
 		t.Fatal("closing a file the index did not hold indexed it")
 	}
@@ -1385,6 +1393,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	ucreated := "file://" + created
 	s.docs[ucreated] = &document{uri: ucreated, path: created, text: []byte("<?php class Created {}")}
 	s.close(ucreated)
+	waitFileChanges(t, s)
 	if fs := s.index.Symbols(created); fs == nil || len(fs.Classes) != 1 {
 		t.Fatal("closing a PHP file created while open did not index it")
 	}
@@ -1572,6 +1581,7 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 				t.Fatal("index not requested")
 			}
 			s.close(uri)
+			waitFileChanges(t, s) // held back: the build is in progress
 			s.buildIndex()
 			deadline := time.Now().Add(testbudget.Of(5 * time.Second))
 			for {
@@ -1655,28 +1665,60 @@ func TestFileEventsInOrder(t *testing.T) {
 		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 3}})
 		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
 		s.diskMu.Unlock()
-		deadline := time.Now().Add(testbudget.Of(5 * time.Second))
-		for {
-			s.diskQueueMu.Lock()
-			idle := !s.diskWorking
-			s.diskQueueMu.Unlock()
-			if idle {
-				break
-			}
-			if time.Now().After(deadline) {
-				t.Fatal("the file events were never applied")
-			}
-			time.Sleep(time.Millisecond)
-		}
-		// However they were applied, none is still applying.
-		time.Sleep(testbudget.Of(10 * time.Millisecond))
-		s.diskMu.Lock()
+		waitFileChanges(t, s)
 		s.mu.Lock()
 		held := s.index.Symbols(path) != nil
 		s.mu.Unlock()
-		s.diskMu.Unlock()
 		if !held {
 			t.Fatal("a delete applied after the create that followed it")
 		}
+	}
+}
+
+// waitFileChanges waits until the file events queued are applied.
+func waitFileChanges(t testing.TB, s *Server) {
+	t.Helper()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.diskQueueMu.Lock()
+		idle := !s.diskWorking
+		s.diskQueueMu.Unlock()
+		if idle {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the file events were never applied")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A burst of file-event batches is applied in one pass: one flow build, not
+// one per batch.
+func TestFileEventsCoalesce(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	var builds atomic.Int32
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds.Add(1)
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.diskMu.Lock()
+	for i := range 5 {
+		path := filepath.Join(root, fmt.Sprintf("f%d.php", i))
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
+	}
+	s.diskMu.Unlock()
+	waitFileChanges(t, s)
+	// The worker may have taken the first batch alone before the others.
+	if n := builds.Load(); n == 0 || n > 2 {
+		t.Fatalf("%d flow builds for a burst of 5 batches", n)
 	}
 }

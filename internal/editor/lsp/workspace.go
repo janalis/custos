@@ -86,8 +86,9 @@ func (s *Server) queueFileChanges(changes []fileChange) {
 	}
 }
 
-// applyFileChanges applies the queued batches of watched-file events in
-// order, until none is left.
+// applyFileChanges applies the queued batches of file events in order,
+// until none is left: all those queued at once in one pass, so a burst of
+// batches costs one flow build and one analysis of the open documents.
 func (s *Server) applyFileChanges() {
 	for {
 		s.diskQueueMu.Lock()
@@ -96,8 +97,8 @@ func (s *Server) applyFileChanges() {
 			s.diskQueueMu.Unlock()
 			return
 		}
-		batch := s.diskQueue[0]
-		s.diskQueue = s.diskQueue[1:]
+		batch := slices.Concat(s.diskQueue...)
+		s.diskQueue = nil
 		s.diskQueueMu.Unlock()
 		func() {
 			defer s.guard("file changes", nil)

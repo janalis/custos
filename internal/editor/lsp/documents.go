@@ -99,10 +99,8 @@ func (s *Server) close(uri string) {
 			s.closeUnsummarized(d.path)
 		}
 	}
-	// After the file events queued before it (see diskMu).
-	s.diskMu.Lock()
-	defer s.diskMu.Unlock()
-	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+	// Read again as a disk change, after the file events queued before it.
+	s.queueFileChanges([]fileChange{{URI: uri, Type: 2}})
 }
 
 // closeUnsummarized puts back the saved declarations of a document closed
