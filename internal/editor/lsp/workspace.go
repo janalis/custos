@@ -3,7 +3,6 @@ package lsp
 import (
 	"bytes"
 	"context"
-	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -372,39 +371,47 @@ func (s *Server) indexDoc(uri string) {
 	}
 }
 
-// installChange applies one file change to the index: the saved file, read
-// first with no lock held, or none for a delete. Under installMu, which
-// buffer installs take, a document open on the path when it applies keeps
-// its buffer's declarations, as they are then: a closed change installs
-// them (nothing else may once its document reopened), any other leaves
-// them. A reopen or an edit installed meanwhile is never overwritten.
+// installChange applies one file change to the index. Under installMu,
+// which buffer installs take, a document open on the path when it applies
+// has its buffer indexed as it is then, as for any open document (a reopen
+// or an edit installed meanwhile is never overwritten); with none open, the
+// saved file, read first with no lock held, is indexed, or removed when
+// deleted or unreadable.
 func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) {
 	var src []byte
-	err := errors.ErrUnsupported
+	var err error
 	if ch.Type != 3 {
 		src, err = readChanged(path)
 	}
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
 	s.mu.Lock()
-	var buffer []byte
-	open := false
-	for _, d := range s.docs {
-		if d.path == path {
-			buffer, open = d.text, true
-			break
-		}
-	}
+	buffer, open := s.openBuffer(ch.URI, path)
 	s.mu.Unlock()
 	switch {
-	case open && ch.closed:
-		addSource(ix, cfg, path, buffer)
 	case open:
-	case err != nil:
+		addSource(ix, cfg, path, buffer)
+	case ch.Type == 3 || err != nil:
 		ix.Remove(path)
 	default:
 		addSource(ix, cfg, path, src)
 	}
+}
+
+// openBuffer returns the buffer of a document open on path: the one under
+// uri, else the one with the smallest URI, so that two spellings open at
+// once always give the same; s.mu held.
+func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
+	if d, ok := s.docs[uri]; ok && d.path == path {
+		return d.text, true
+	}
+	best := ""
+	for u, d := range s.docs {
+		if d.path == path && (!open || u < best) {
+			best, text, open = u, d.text, true
+		}
+	}
+	return text, open
 }
 
 // installBuffer indexes the declarations of the buffer of the open

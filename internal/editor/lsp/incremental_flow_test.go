@@ -1814,13 +1814,12 @@ func TestClosingADeletedFile(t *testing.T) {
 }
 
 // A file change decides from the open documents as they are when it
-// applies: a document opened and edited after the batch started has its
-// buffer indexed by its close, and kept by a plain change or delete of the
-// same file in the batch.
+// applies: a file created, then opened and edited after its batch started,
+// has the buffer indexed, whatever rules run.
 func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
-	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("<?php class Generated {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
@@ -1829,17 +1828,34 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	old := readChanged
 	t.Cleanup(func() { readChanged = old })
 	readChanged = func(p string) ([]byte, error) {
-		// Opened and edited once the batch started, before its changes apply.
+		const text = "<?php class Edited {}"
 		s.mu.Lock()
-		if _, open := s.docs[uri]; !open {
-			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Opened {}")}
-		}
-		s.docs[uri].text = []byte("<?php class Edited {}")
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
 		s.mu.Unlock()
 		return old(p)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2, closed: true}, {URI: uri, Type: 2}, {URI: uri, Type: 3}})
+	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 1}})
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
-		t.Fatalf("the index does not hold the buffer as edited: %v", fs)
+		t.Fatalf("the index does not hold the buffer opened meanwhile: %v", fs)
+	}
+}
+
+// A file open under two spellings of its URI: a change takes the buffer
+// under its own URI, else always the same one.
+func TestOpenBufferUnderTwoURIs(t *testing.T) {
+	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
+	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
+	s.docs["file://localhost/p/a.php"] = &document{path: "/p/a.php", text: []byte("B")}
+	s.docs["file:///p/b.php"] = &document{path: "/p/b.php", text: []byte("other")}
+	for range 20 {
+		if text, open := s.openBuffer("file://localhost/p/a.php", "/p/a.php"); !open || string(text) != "B" {
+			t.Fatalf("not the buffer under the change's URI: %q", text)
+		}
+		if text, open := s.openBuffer("file:///P/a.php", "/p/a.php"); !open || string(text) != "A" {
+			t.Fatalf("not the buffer with the smallest URI: %q", text)
+		}
+	}
+	if _, open := s.openBuffer("file:///p/c.php", "/p/c.php"); open {
+		t.Fatal("a file no document holds is open")
 	}
 }
