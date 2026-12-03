@@ -13,6 +13,7 @@ import (
 
 	"github.com/janalis/custos/internal/testing/testbudget"
 
+	"github.com/janalis/custos/internal/inspection/rules/possiblynullaccess"
 	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -1049,6 +1050,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		{saved, 0, false},                    // opened as saved, closed untouched
 		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
 		{saved, 1, false},                    // edited, back to the declarations saved
+		{saved + " // edited", 1, true},      // a body edited: summaries read it
 	} {
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
 		s.indexDoc(uri)
@@ -1239,5 +1241,28 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.flowEpoch != epoch || s.index.Symbols(path) != nil {
 		t.Fatal("closing a buffer that declared nothing built again, or left an entry")
+	}
+}
+
+// Without rules reading summaries, closing a document still takes its saved
+// declarations back into the index.
+func TestClosingWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class Saved {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	// An index kept from rules turned off since.
+	s.index = index.New(nil)
+	if s.flowEnabled() {
+		t.Fatal("the rule reads summaries: the test proves nothing")
+	}
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
+	s.indexDoc(uri)
+	s.close(uri)
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
+		t.Fatal("the index kept the closed buffer's declarations")
 	}
 }

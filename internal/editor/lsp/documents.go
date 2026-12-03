@@ -1,10 +1,13 @@
 package lsp
 
 import (
+	"bytes"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/janalis/custos/internal/project/config"
 
 	"github.com/janalis/custos/internal/semantic/index"
 
@@ -86,25 +89,53 @@ func (s *Server) close(uri string) {
 		return d
 	}()
 	if !s.flowEnabled() {
+		// Nothing summarized the buffer: the index takes the saved file
+		// back, which no disk event reads again.
+		if d != nil {
+			s.mu.Lock()
+			ix, cfg := s.index, s.cfg
+			s.mu.Unlock()
+			if ix != nil {
+				putSaved(ix, cfg, d.path)
+			}
+		}
 		return
 	}
 	// The index held the buffer, which nothing tells an update was closed
 	// when the file is not named .php: it is not read again from disk. Its
 	// saved file is read with no lock held.
 	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
-		s.closeUnwatched(d.path, typed)
+		s.closeUnwatched(d.path, d.text, typed)
 	}
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
+// putSaved indexes the declarations of the saved file at path in place of
+// those indexed for it, none when it cannot be read.
+func putSaved(ix *index.Index, cfg *config.Config, path string) {
+	saved, err := readSaved(path)
+	putSource(ix, cfg, path, saved, err == nil)
+}
+
+// putSource indexes saved for path when ok, nothing otherwise.
+func putSource(ix *index.Index, cfg *config.Config, path string, saved []byte, ok bool) {
+	if ok {
+		addSource(ix, cfg, path, saved)
+	} else {
+		ix.Remove(path)
+	}
+}
+
 // closeUnwatched puts back into the index the saved declarations of a
 // document closed whose file no disk event reads again (none when not
-// saved). When they differ from those the index held, or from a state
-// typed since the last pause (typed), which summaries or answers may rest
-// on, everything is built and analyzed again (see restoreClosed).
-func (s *Server) closeUnwatched(path string, typed []typedState) {
+// saved). Unless nothing built may rest on the buffer of text (its saved
+// file holds the same text, or none is saved and the flow build does not
+// hold it; no state typed since the last pause, nor the declarations the
+// summaries were made with, differs), everything is built and analyzed
+// again (see restoreClosed): summaries read bodies too.
+func (s *Server) closeUnwatched(path string, text []byte, typed []typedState) {
 	s.mu.Lock()
-	ix, cfg := s.index, s.cfg
+	ix, cfg, build, built := s.index, s.cfg, s.flowBuild, s.flowSymbols[path]
 	s.mu.Unlock()
 	if ix == nil {
 		return
@@ -114,38 +145,22 @@ func (s *Server) closeUnwatched(path string, typed []typedState) {
 	if err == nil {
 		target = extractSource(cfg, path, saved)
 	}
-	held := ix.Symbols(path)
-	if held == nil {
-		held = &index.FileSymbols{Path: path}
-	}
 	print := index.Fingerprint(target)
-	if index.Fingerprint(held) != print || slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) {
-		s.restoreClosed(path, saved, err == nil)
+	same := err == nil && bytes.Equal(saved, text) || err != nil && (build == nil || !slices.Contains(build.Files(), path))
+	if !same || built != nil && index.Fingerprint(built) != print || slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) {
+		s.restoreClosed(ix, cfg, path, saved, err == nil)
 		return
 	}
-	// The same declarations: nothing rests on what changes.
-	if err == nil {
-		addSource(ix, cfg, path, saved)
-	} else {
-		ix.Remove(path)
-	}
+	// Nothing rests on what changes.
+	putSource(ix, cfg, path, saved, err == nil)
 }
 
 // restoreClosed puts back into the index the declarations of the saved
 // file of a document closed (none when not saved), as a disk change would,
 // then builds the flow summaries and the complexity view again and
 // analyzes the open documents against them.
-func (s *Server) restoreClosed(path string, saved []byte, ok bool) {
-	s.mu.Lock()
-	ix, cfg := s.index, s.cfg
-	s.mu.Unlock()
-	if ix != nil {
-		if ok {
-			addSource(ix, cfg, path, saved)
-		} else {
-			ix.Remove(path)
-		}
-	}
+func (s *Server) restoreClosed(ix *index.Index, cfg *config.Config, path string, saved []byte, ok bool) {
+	putSource(ix, cfg, path, saved, ok)
 	// Once the index holds it: a build that read part of it is not
 	// published.
 	s.mu.Lock()

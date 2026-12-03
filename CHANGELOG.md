@@ -100,8 +100,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Closing an edited document whose file is not named `.php` (a `.phtml` or
   `.inc` file, an unsaved buffer) no longer leaves its unsaved declarations
   in the project index: the editor puts the saved file's declarations back
-  (none when it was never saved), rebuilds the flow summaries and the
-  complexity view when they differ, and analyzes the open documents again.
+  (none when it was never saved). When the closed text differed from the
+  saved file, it also rebuilds the flow summaries and the complexity view
+  and analyzes the open documents again. With no rule reading flow
+  summaries, closing any document puts its saved declarations back.
 - The editor refreshes complexity findings when a PHP file changes on disk
   while the project index is unavailable, for example after its build failed.
 - When several files were edited before a pause, the editor rebuilt the
