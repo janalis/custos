@@ -90,8 +90,9 @@ func (s *Server) close(uri string) {
 	}()
 	// The index held the buffer, which nothing tells an update was closed
 	// when the file is not named .php: disk events do not read it. Its saved
-	// file is read with no lock held. A PHP file is read again as a disk
-	// change, ordered with the others.
+	// file is read with no lock held. A PHP file is indexed again as a disk
+	// change, ordered with the others: its saved file, or its buffer when
+	// the document opened again before that change applies.
 	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
 		if s.flowEnabled() {
 			s.closeUnwatched(uri, d.path, d.text, d.revision, typed)
@@ -99,7 +100,7 @@ func (s *Server) close(uri string) {
 			s.closeUnsummarized(d.path)
 		}
 	}
-	// Read again as a disk change, after the file events queued before it.
+	// Indexed again after the file events queued before it (see installClosed).
 	s.queueFileChanges([]fileChange{{URI: uri, Type: 2, closed: true}})
 }
 

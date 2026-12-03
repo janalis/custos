@@ -252,10 +252,8 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	ix, cfg := s.index, s.cfg
 	// An open document's buffer, not the disk, holds its declarations.
 	opened := make(map[string]bool, len(s.docs))
-	buffers := map[string][]byte{}
 	for _, d := range s.docs {
 		opened[d.path] = true
-		buffers[d.path] = d.text
 	}
 	s.mu.Unlock()
 	// Without an index (its build failed or has not started), PHP files on
@@ -283,9 +281,8 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if ix == nil {
 			continue
 		}
-		if buffer, open := buffers[path]; open && ch.closed {
-			// Closed, then opened again: its buffer holds its declarations.
-			addSource(ix, cfg, path, buffer)
+		if ch.closed {
+			s.installClosed(ix, cfg, ch.URI, path)
 			continue
 		}
 		if ch.Type == 3 {
@@ -385,6 +382,30 @@ func (s *Server) indexDoc(uri string) {
 	if ix != nil {
 		s.installBuffer(ix, cfg, uri)
 	}
+}
+
+// installClosed indexes the file of a document closed: its saved file, or,
+// when the document opened again, its buffer as it is now. Deciding under
+// installMu, which buffer installs take, a reopen or an edit installed
+// meanwhile is never overwritten by an older text.
+func (s *Server) installClosed(ix *index.Index, cfg *config.Config, uri, path string) {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	s.mu.Lock()
+	d, open := s.docs[uri]
+	var text []byte
+	if open {
+		text = d.text
+	}
+	s.mu.Unlock()
+	if !open {
+		var err error
+		if text, err = project.ReadSource(path); err != nil {
+			ix.Remove(path)
+			return
+		}
+	}
+	addSource(ix, cfg, path, text)
 }
 
 // installBuffer indexes the declarations of the buffer of the open

@@ -1750,6 +1750,8 @@ func TestReopenedBeforeItsCloseApplies(t *testing.T) {
 	}{
 		{"no flow", "", possiblynullaccess.New(), false},
 		{"complexity only", `{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`, repeatedunicodeprefixscan.New(), true},
+		// The flow build ending the handler installs every buffer again too:
+		// this case holds the end result, the two above the close itself.
 		{"flow", "", untrustedshellcommand.New(), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1779,9 +1781,7 @@ func TestReopenedBeforeItsCloseApplies(t *testing.T) {
 			s.close(uri)
 			s.mu.Lock()
 			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Reopened {}"), lines: syntax.NewLineIndex([]byte("<?php class Reopened {}")), analyzed: -1}
-			ix := s.index
 			s.mu.Unlock()
-			addSource(ix, s.cfg, path, []byte("<?php class Reopened {}")) // as an install of the buffer would
 			s.diskMu.Unlock()
 			waitFileChanges(t, s)
 			s.mu.Lock()
@@ -1790,5 +1790,23 @@ func TestReopenedBeforeItsCloseApplies(t *testing.T) {
 				t.Fatalf("the index does not hold the reopened buffer: %v", fs)
 			}
 		})
+	}
+}
+
+// A document closed whose file is gone leaves the index.
+func TestClosingADeletedFile(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "gone.php")
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Gone {}"), revision: 1}
+	addSource(s.index, s.cfg, path, []byte("<?php class Gone {}"))
+	s.close(uri)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index.Symbols(path) != nil {
+		t.Fatal("a closed document whose file is gone stayed in the index")
 	}
 }
