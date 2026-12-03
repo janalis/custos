@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
@@ -79,7 +81,9 @@ func (s *Server) configure() error {
 	bl := s.loadBaseline(cfg)
 	s.mu.Lock()
 	modeChanged := s.cfg != nil && s.cfg.Flow != cfg.Flow
-	restart := modeChanged || s.indexing
+	// The files the index build reads changed: built again.
+	scopeChanged := s.cfg != nil && s.index != nil && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
+	restart := modeChanged || scopeChanged || s.indexing
 	if restart {
 		s.indexGeneration++
 		s.indexing = false
@@ -122,6 +126,28 @@ func configInputs(cfg *config.Config, root string) []string {
 		}
 	}
 	return out
+}
+
+// watchedBases returns the base names, besides PHP and JSON files, of the
+// files the client is asked to report: the format settings, the baseline
+// and the configuration's other inputs.
+func watchedBases(cfg *config.Config, root string) []string {
+	bases := []string{".editorconfig", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml"}
+	if p := baselinePath(cfg); p != "" {
+		bases = append(bases, filepath.Base(p))
+	}
+	for _, p := range configInputs(cfg, root) {
+		if !strings.HasSuffix(p, ".json") {
+			bases = append(bases, filepath.Base(p))
+		}
+	}
+	return bases
+}
+
+// watchedName reports whether path names a file the client is asked to
+// report besides PHP files.
+func watchedName(cfg *config.Config, root, path string) bool {
+	return strings.HasSuffix(path, ".json") || slices.Contains(watchedBases(cfg, root), filepath.Base(path))
 }
 
 func baselinePath(cfg *config.Config) string {

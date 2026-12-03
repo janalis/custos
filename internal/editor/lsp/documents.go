@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"bytes"
-	"errors"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -102,6 +101,7 @@ func (s *Server) close(uri string) {
 		} else {
 			s.closeUnsummarized(d.path)
 		}
+		return
 	}
 	// Indexed again after the file events queued before it (see installChange).
 	s.queueFileChanges([]fileChange{{URI: uri, Type: 2, closed: true}})
@@ -123,26 +123,14 @@ func (s *Server) closeUnsummarized(path string) {
 	if held == nil {
 		return
 	}
-	saved, err := readIndexed(cfg, path)
-	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	saved, err := readSaved(path)
+	indexed := err == nil && indexScope(cfg)(path)
+	target := savedSymbols(ix, cfg, path, saved, indexed)
 	if index.Fingerprint(held) == index.Fingerprint(target) {
 		return
 	}
-	putSymbols(ix, target, err == nil)
+	putSymbols(ix, target, indexed)
 	s.reanalyzeAll()
-}
-
-// errNotIndexed is readIndexed's error for a file the index build never
-// reads.
-var errNotIndexed = errors.New("not read by the index build")
-
-// readIndexed reads the saved file at path as the index build would: a file
-// it never reads (a template, a file in an excluded folder) is not there.
-func readIndexed(cfg *config.Config, path string) ([]byte, error) {
-	if !indexScope(cfg)(path) {
-		return nil, errNotIndexed
-	}
-	return readSaved(path)
 }
 
 // indexScope reports which files the index build of cfg reads (see
@@ -211,8 +199,10 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		}
 		return
 	}
-	saved, err := readIndexed(cfg, path)
-	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	saved, err := readSaved(path)
+	// A file the index build never reads (a template) leaves it.
+	indexed := err == nil && indexScope(cfg)(path)
+	target := savedSymbols(ix, cfg, path, saved, indexed)
 	print := index.Fingerprint(target)
 	held := ix.Symbols(path)
 	if held == nil {
@@ -226,16 +216,13 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
 	inert := (revision == 0 || savedRead) && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
 		(built == nil || index.Fingerprint(built) == print) &&
-		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)) ||
-			// A file the index build never reads declaring nothing: no
-			// other file read anything of it.
-			errors.Is(err, errNotIndexed) && print == index.Fingerprint(&index.FileSymbols{Path: path}))
+		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
 	if !inert {
-		s.restoreClosed(ix, target, err == nil)
+		s.restoreClosed(ix, target, indexed)
 		return
 	}
 	// What a build may have read of the buffer is what it reads now.
-	putSymbols(ix, target, err == nil)
+	putSymbols(ix, target, indexed)
 }
 
 // readSavedBy reports whether build read the file saved at path: the

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -225,6 +226,36 @@ type fileChange struct {
 	path string
 }
 
+// What a file change names, for the index (see changedKind).
+const (
+	otherPath   = iota
+	indexedFile // a PHP file, or another file a project path names
+	folder      // a folder that exists
+)
+
+// changedKind tells what the change ch at path names: a file the index
+// build reads (were it in scope), a folder, or anything else.
+func changedKind(ix *index.Index, inScope func(string) bool, ch fileChange, path string) int {
+	if strings.HasSuffix(strings.ToLower(path), ".php") {
+		return indexedFile
+	}
+	info, err := os.Stat(path)
+	switch {
+	case err == nil && info.IsDir():
+		return folder
+	case inScope(path) && (err == nil || ch.Type == 3 && ix != nil && ix.Symbols(path) != nil):
+		return indexedFile // listed, as a file
+	}
+	return otherPath
+}
+
+// filesUnder returns the PHP files the index build reads under the folder
+// dir.
+func filesUnder(cfg *config.Config, inScope func(string) bool, dir string) []string {
+	found, _ := project.Discover([]string{dir}, cfg.Exclude)
+	return slices.DeleteFunc(found, func(path string) bool { return !inScope(path) })
+}
+
 // file returns the path of the file the change names.
 func (ch fileChange) file() string {
 	if ch.path != "" {
@@ -265,7 +296,8 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
-		s.reanalyzeAll()
+		// Analyzed again once, with the rest of the batch applied.
+		defer func() { refresh = true }()
 		s.mu.Lock()
 		cfg = s.cfg
 		s.mu.Unlock()
@@ -304,31 +336,38 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		return false, false
 	}
 	// Saving an open document changes nothing the views read: its buffer
-	// overrides the disk. Other PHP files are indexed again; any other
-	// change, such as a folder removed, may change which files the views
-	// read, so it is counted too.
+	// overrides the disk. Other files the index build reads are indexed
+	// again, and what it leaves out (an excluded folder, a vendor test)
+	// stays out: a change to it only drops what the index holds of it. A
+	// folder removed or created is one event: the files under it go or come
+	// too. Any other watched file may change which files the views read, so
+	// it is counted too; the rest (a log file deleted) is not.
 	var touched []fileChange
 	other := false
-	// What the index build left out (an excluded folder, a vendor test)
-	// stays out: a change to it only drops what the index holds of it.
 	inScope := indexScope(cfg)
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
-		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
-		case php && !inScope(path):
-			if ch.closed || ix != nil && ix.Symbols(path) != nil {
+		switch kind := changedKind(ix, inScope, ch, path); {
+		case kind == indexedFile && !inScope(path):
+			if ch.closed || !opened[path] && ix != nil && ix.Symbols(path) != nil {
 				touched = append(touched, fileChange{URI: ch.URI, Type: 3, closed: ch.closed})
 			}
-		case php && (!opened[path] || ch.closed):
-			touched = append(touched, ch)
-		case !php:
-			other = true
-			// A folder deleted is one event: the files under it go too.
-			if ch.Type == 3 && ix != nil {
-				for _, under := range ix.PathsUnder(path) {
-					touched = append(touched, fileChange{Type: 3, path: under})
-				}
+		case kind == indexedFile:
+			if !opened[path] || ch.closed {
+				touched = append(touched, ch)
 			}
+		case ch.Type == 3 && ix != nil && len(ix.PathsUnder(path)) > 0:
+			other = true
+			for _, under := range ix.PathsUnder(path) {
+				touched = append(touched, fileChange{Type: 3, path: under})
+			}
+		case ch.Type == 1 && kind == folder:
+			for _, under := range filesUnder(cfg, inScope, path) {
+				other = true
+				touched = append(touched, fileChange{Type: 1, path: under})
+			}
+		case ch.Type == 2 || ix == nil || watchedName(cfg, root, path):
+			other = true
 		}
 	}
 	for _, ch := range touched {

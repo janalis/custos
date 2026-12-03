@@ -1561,7 +1561,8 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	s.indexing, s.pending = false, nil
 	analyzed := s.docs[uother].analyzed
 	s.mu.Unlock()
-	if held != 1 || analyzed != -1 {
+	// Not a PHP file: its close queues no file change either.
+	if held != 0 || analyzed != -1 {
 		t.Fatal("closing during an index build analyzed the documents")
 	}
 }

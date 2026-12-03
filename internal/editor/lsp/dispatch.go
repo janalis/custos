@@ -2,8 +2,6 @@ package lsp
 
 import (
 	"encoding/json"
-	"path/filepath"
-	"strings"
 )
 
 func (s *Server) handle(m *message) (result any, rerr *rpcError) {
@@ -25,15 +23,14 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			// files, including those the configuration lists later.
 			// .editorconfig files and the other formatters' configuration
 			// set the format settings.
-			watchers := []any{map[string]any{"globPattern": "**/*.php"}, map[string]any{"globPattern": "**/*.json"}, map[string]any{"globPattern": "**/.editorconfig"}, map[string]any{"globPattern": "**/.php-cs-fixer{,.dist}.php"}, map[string]any{"globPattern": "**/mago{,.dist}.toml"}}
+			// Folders come and go as one event each, which no glob of
+			// files matches: every creation and deletion is reported (kind
+			// 1|4), and those naming none of these files nor a folder are
+			// ignored (see applyChanges).
+			watchers := []any{map[string]any{"globPattern": "**/*.php"}, map[string]any{"globPattern": "**/*.json"}, map[string]any{"globPattern": "**/*", "kind": 5}}
 			s.mu.Lock()
-			if p := baselinePath(s.cfg); p != "" {
-				watchers = append(watchers, map[string]any{"globPattern": "**/" + filepath.Base(p)})
-			}
-			for _, p := range configInputs(s.cfg, s.root) {
-				if !strings.HasSuffix(p, ".json") {
-					watchers = append(watchers, map[string]any{"globPattern": "**/" + filepath.Base(p)})
-				}
+			for _, base := range watchedBases(s.cfg, s.root) {
+				watchers = append(watchers, map[string]any{"globPattern": "**/" + base})
 			}
 			s.mu.Unlock()
 			_ = s.c.request("client/registerCapability", map[string]any{"registrations": []any{map[string]any{

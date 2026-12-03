@@ -256,7 +256,9 @@ func TestWatchedFilesUpdateIndex(t *testing.T) {
 		t.Fatal(res.Error)
 	}
 	_ = cl.c.notify("initialized", map[string]any{})
-	if reg := cl.wait("client/registerCapability"); !strings.Contains(string(reg.Params), "**/*.php") || !strings.Contains(string(reg.Params), "**/*.json") {
+	// Folders, which no glob of files matches, are reported as they come
+	// and go.
+	if reg := cl.wait("client/registerCapability"); !strings.Contains(string(reg.Params), "**/*.php") || !strings.Contains(string(reg.Params), "**/*.json") || !strings.Contains(string(reg.Params), `{"globPattern":"**/*","kind":5}`) {
 		t.Fatalf("registration: %s", reg.Params)
 	}
 	uri := "file://" + main

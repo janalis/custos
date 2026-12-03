@@ -1,6 +1,8 @@
 package project
 
 import (
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -41,8 +43,12 @@ func within(path, dir string) bool {
 }
 
 // walked reports whether a walk of root reaches file: no folder between
-// them is excluded or hidden.
+// them is excluded, hidden or a symbolic link (never entered), and file, a
+// link, resolves inside root.
 func walked(root, file string, exclude []string) bool {
+	if info, err := os.Lstat(file); err == nil && info.Mode()&fs.ModeSymlink != 0 && !linkInside(root, file) {
+		return false
+	}
 	rel, _ := filepath.Rel(root, filepath.Dir(file))
 	if rel == "." {
 		return true
@@ -50,6 +56,9 @@ func walked(root, file string, exclude []string) bool {
 	parts := strings.Split(filepath.ToSlash(rel), "/")
 	for i, part := range parts {
 		if hidden(part) || excluded(exclude, strings.Join(parts[:i+1], "/")) {
+			return false
+		}
+		if info, err := os.Lstat(filepath.Join(root, filepath.FromSlash(strings.Join(parts[:i+1], "/")))); err == nil && info.Mode()&fs.ModeSymlink != 0 {
 			return false
 		}
 	}

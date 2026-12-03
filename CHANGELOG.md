@@ -103,12 +103,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A failed or finished project index build replaying the file changes held
   back during it analyzes the open documents once, and still analyzes them
   when replaying a change fails.
-- A folder deleted while the editor runs takes the files under it out of
-  the project index.
+- A folder deleted, created or renamed while the editor runs takes the
+  files under it out of the project index or into it: the editor now asks
+  the client to report folders as they come and go.
+- Changing `paths` or `exclude` in `custos.json` builds the project index
+  again.
 - File events no longer index what the index build leaves out (an excluded
   or hidden folder, a vendor package's tests, a file outside the project
-  paths), and a closed excluded file leaves the index as a fresh build
-  would.
+  paths), a closed excluded file leaves the index as a fresh build would,
+  and a file a project path names directly is indexed again when it changes
+  on disk.
 - Closing an edited document whose file is not named `.php` (a `.phtml` or
   `.inc` file, an unsaved buffer) no longer leaves its unsaved declarations
   in the project index: the editor puts the saved file's declarations back

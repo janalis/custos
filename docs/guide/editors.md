@@ -33,8 +33,9 @@ overridden, a parent class changed), and their callers: until then, an edited fi
 text, and a finding that depends on a helper in another file may appear or
 go away once the view is updated. Saving a file updates the project index and re-checks the other open
 files. When the client supports dynamic file watchers, the server also
-watches `**/*.php`, so changes made outside the editor (a `git checkout`,
-generated code) reach the index, and the [baseline](./suppressing#baseline)
+watches `**/*.php` and folders as they come and go, so changes made outside
+the editor (a `git checkout`, generated code, a folder renamed) reach the
+index, leaving out what `paths` and `exclude` leave out, and the [baseline](./suppressing#baseline)
 file, so regenerating it takes effect at once. The server starts from the
 declarations the command line [keeps between runs](./cli#paths) and parses
 only the files that changed since. With `flow.order` set, it also summarizes

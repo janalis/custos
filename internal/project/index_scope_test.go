@@ -26,6 +26,21 @@ func TestIndexScopeMatchesTheBuild(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "shared.php"), []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{
+		"src/shared.php": filepath.Join(outside, "shared.php"), // outside: skipped
+		"src/alias.php":  filepath.Join(root, "src", "a.php"),  // inside: read
+		"src/linked":     outside,                              // a folder: never entered
+	}
+	for name, target := range links {
+		if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names = append(names, "src/shared.php", "src/alias.php", "src/linked/shared.php")
 	paths := []string{filepath.Join(root, "src"), filepath.Join(root, "lib", "f.php"), filepath.Join(root, "lib", "listed.inc")}
 	exclude := []string{"generated", "var/cache"}
 	built := IndexSources(root, nil, paths, exclude)
@@ -39,7 +54,7 @@ func TestIndexScopeMatchesTheBuild(t *testing.T) {
 			t.Errorf("%s in scope: %v, read by the build: %v", name, got, want)
 		}
 	}
-	if len(built) != 4 {
+	if len(built) != 5 {
 		t.Fatalf("the build read %v: the test proves less than it claims", built)
 	}
 }
