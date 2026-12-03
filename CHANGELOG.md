@@ -104,6 +104,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   saved file, or the flow summaries or the complexity view last read
   something other than the saved text (an edit not saved, or an update still
   pending), it also rebuilds them and analyzes the open documents again.
+- A burst of file events (a checkout, a code generator) costs the editor
+  one flow build and one analysis of the open documents instead of one per
+  event, and closing a document no longer waits for file events in
+  progress.
 - The editor applies file events in the order they arrive, and replays
   those held back during a project index build before any later one: a
   file deleted then created again no longer drops out of the index when the

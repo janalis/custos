@@ -152,21 +152,25 @@ func (s *Server) buildIndex() {
 	published := func() bool {
 		s.diskMu.Lock()
 		defer s.diskMu.Unlock()
-		s.mu.Lock()
-		if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
-			// Replaced (its index may be incomplete) or the server stops.
-			s.mu.Unlock()
+		queued, ok := func() ([]fileChange, bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock() // a panic here leaves no lock held
+			if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
+				return nil, false // replaced (its index may be incomplete) or the server stops
+			}
+			indexBuffers(ix, cfg, s.docs, buffers, parsed)
+			s.engine = e.WithIndex(ix)
+			s.index, s.worldKey = ix, worldKey
+			s.flowEpoch++ // the build in use read the index replaced
+			s.flowTypedStates = nil
+			s.indexing = false
+			queued := s.pending
+			s.pending = nil
+			return queued, true
+		}()
+		if !ok {
 			return false
 		}
-		indexBuffers(ix, cfg, s.docs, buffers, parsed)
-		s.engine = e.WithIndex(ix)
-		s.index, s.worldKey = ix, worldKey
-		s.flowEpoch++ // the build in use read the index replaced
-		s.flowTypedStates = nil
-		s.indexing = false
-		queued := s.pending
-		s.pending = nil
-		s.mu.Unlock()
 		if len(queued) > 0 {
 			s.watchedFilesChanged(queued) // replays and re-analyses
 		}
@@ -273,16 +277,12 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if ix == nil {
 			continue
 		}
-		if ch.Type == 3 {
-			ix.Remove(path)
-			continue
+		var src []byte
+		var err error
+		if ch.Type != 3 {
+			src, err = project.ReadSource(path)
 		}
-		src, err := project.ReadSource(path)
-		if err != nil {
-			ix.Remove(path)
-			continue
-		}
-		addSource(ix, cfg, path, src)
+		s.installDisk(ix, cfg, path, src, ch.Type != 3 && err == nil)
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -313,6 +313,24 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.refreshFlow()
 	}
 	s.reanalyzeAll()
+}
+
+// installDisk indexes src for path (removes it when not ok) unless the
+// document opened since the change was counted: its buffer, installed under
+// the same lock (see installBuffer), holds its declarations.
+func (s *Server) installDisk(ix *index.Index, cfg *config.Config, path string, src []byte, ok bool) {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	s.mu.Lock()
+	open := slices.ContainsFunc(slices.Collect(maps.Values(s.docs)), func(d *document) bool { return d.path == path })
+	s.mu.Unlock()
+	switch {
+	case open:
+	case ok:
+		addSource(ix, cfg, path, src)
+	default:
+		ix.Remove(path)
+	}
 }
 
 // formatConfigChanged reports whether changes touch a file the format

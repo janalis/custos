@@ -1072,6 +1072,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 			return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 		})
 		s.close(uri)
+		waitFileChanges(t, s)
 		s.setFlowBuilder(nil)
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
@@ -1103,6 +1104,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	reverted := s.flowEpoch
 	s.mu.Unlock()
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.flowEpoch == reverted {
 		t.Fatal("closing after a body read at a pause was reverted built nothing again")
 	}
@@ -1124,6 +1126,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		queued := s.flowEpoch
 		s.mu.Unlock()
 		s.close(uri)
+		waitFileChanges(t, s)
 		s.mu.Lock()
 		moved := s.flowEpoch != queued
 		delete(s.flowPending, uri)
@@ -1147,6 +1150,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	owing := s.flowEpoch
 	s.mu.Unlock()
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.flowEpoch == owing {
 		t.Fatal("closing with an edit owed built nothing again")
 	}
@@ -1165,6 +1169,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	epoch := s.flowEpoch
 	s.mu.Unlock()
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.flowEpoch == epoch {
 		t.Fatal("closing after declarations typed back built nothing again")
 	}
@@ -1175,6 +1180,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Edited {}"), revision: 1}
 	s.indexDoc(uri)
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.docs[uother].analyzed == -1 {
 		t.Fatal("closing an edited document did not analyze the others again")
 	}
@@ -1185,6 +1191,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	s.docs[uunsaved] = &document{uri: uunsaved, path: unsaved, text: []byte("<?php class Gone {}"), revision: 1}
 	s.indexDoc(uunsaved)
 	s.close(uunsaved)
+	waitFileChanges(t, s)
 	if s.index.Symbols(unsaved) != nil {
 		t.Fatal("a closed buffer never saved left its declarations")
 	}
@@ -1301,6 +1308,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 	uri := "file://" + path
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
 	s.close(uri) // no index yet
+	waitFileChanges(t, s)
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
 	}
@@ -1313,6 +1321,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 	})
 	s.close(uri)
+	waitFileChanges(t, s)
 	s.setFlowBuilder(nil)
 	if builds != 0 || s.index.Symbols(path) != nil {
 		t.Fatalf("closing a buffer that declared nothing built %d times, or left an entry", builds)
@@ -1320,6 +1329,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 	// Closed before its first install: the index holds nothing for it.
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.index.Symbols(path) != nil {
 		t.Fatal("closing a buffer never installed left an entry")
 	}
@@ -1421,6 +1431,7 @@ func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 	uri := "file://" + path
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), revision: 1}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.index.Symbols(path) != held {
 		t.Fatal("closing an unchanged file replaced its entry")
 	}
@@ -1470,6 +1481,7 @@ func TestClosingAfterTheComplexityViewRead(t *testing.T) {
 		epoch := s.flowEpoch
 		s.mu.Unlock()
 		s.close(uri)
+		waitFileChanges(t, s)
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
 		s.mu.Unlock()
@@ -1510,6 +1522,7 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 		built := s.complexityBuilt
 		s.mu.Unlock()
 		s.close(uri)
+		waitFileChanges(t, s)
 		s.mu.Lock()
 		rebuilt := s.complexityBuilt != built
 		s.mu.Unlock()
@@ -1529,11 +1542,13 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	s.indexing = true
 	s.mu.Unlock()
 	s.close(uri)
+	waitFileChanges(t, s)
 	s.mu.Lock()
+	held := len(s.pending)
 	s.indexing, s.pending = false, nil
 	analyzed := s.docs[uother].analyzed
 	s.mu.Unlock()
-	if analyzed != -1 {
+	if held != 1 || analyzed != -1 {
 		t.Fatal("closing during an index build analyzed the documents")
 	}
 }
@@ -1720,5 +1735,37 @@ func TestFileEventsCoalesce(t *testing.T) {
 	// The worker may have taken the first batch alone before the others.
 	if n := builds.Load(); n == 0 || n > 2 {
 		t.Fatalf("%d flow builds for a burst of 5 batches", n)
+	}
+}
+
+// A document reopened while its file event is applied keeps its buffer's
+// declarations: the event finds it open when it installs.
+func TestReopenedWhileItsEventApplies(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// No rule reads summaries: nothing installs the buffers again after.
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	uri := "file://" + path
+	s.installMu.Lock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+	}()
+	// The event counted the file closed; it waits to install.
+	time.Sleep(testbudget.Of(20 * time.Millisecond))
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Buffer {}")}
+	ix, cfg := s.index, s.cfg
+	s.mu.Unlock()
+	addSource(ix, cfg, path, []byte("<?php class Buffer {}"))
+	s.installMu.Unlock()
+	<-done
+	if fs := ix.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Buffer" {
+		t.Fatal("the file event replaced a reopened buffer's declarations")
 	}
 }
