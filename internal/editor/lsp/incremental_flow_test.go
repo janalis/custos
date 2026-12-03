@@ -1589,8 +1589,9 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 			other := filepath.Join(root, "other.php")
 			uother := "file://" + other
 			s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
-			discover, symbols := discoverIndexFiles, buildIndexSymbols
-			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols = discover, symbols })
+			discover, symbols, recovery := discoverIndexFiles, buildIndexSymbols, recoverIndex
+			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols, recoverIndex = discover, symbols, recovery })
+			recoverIndex = func(run func()) { run() } // done when the build returns
 			tc.breakIt()
 			// Closed during a build that fails: the close is replayed.
 			if !s.beginIndexing() {
@@ -1599,20 +1600,13 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 			s.close(uri)
 			waitFileChanges(t, s) // held back: the build is in progress
 			s.buildIndex()
-			deadline := time.Now().Add(testbudget.Of(5 * time.Second))
-			for {
-				s.mu.Lock()
-				analyzed := s.docs[uother].analyzed
-				fs := s.index.Symbols(path)
-				indexing := s.indexing
-				s.mu.Unlock()
-				if !indexing && analyzed != -1 && fs != nil && len(fs.Classes) == 1 && fs.Classes[0].FQN == "Saved" {
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatalf("indexing %v, analyzed %d, index %v", indexing, analyzed, fs)
-				}
-				time.Sleep(time.Millisecond)
+			s.mu.Lock()
+			analyzed := s.docs[uother].analyzed
+			fs := s.index.Symbols(path)
+			indexing := s.indexing
+			s.mu.Unlock()
+			if indexing || analyzed == -1 || fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
+				t.Fatalf("indexing %v, analyzed %d, index %v", indexing, analyzed, fs)
 			}
 			// Nothing queued: the documents are analyzed again all the same.
 			s.mu.Lock()
@@ -1622,17 +1616,11 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 				t.Fatal("index not requested")
 			}
 			s.buildIndex()
-			for {
-				s.mu.Lock()
-				analyzed := s.docs[uother].analyzed
-				s.mu.Unlock()
-				if analyzed != -1 {
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatal("a failed build with nothing queued analyzed nothing again")
-				}
-				time.Sleep(time.Millisecond)
+			s.mu.Lock()
+			analyzed = s.docs[uother].analyzed
+			s.mu.Unlock()
+			if analyzed == -1 {
+				t.Fatal("a failed build with nothing queued analyzed nothing again")
 			}
 		})
 	}
