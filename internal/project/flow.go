@@ -112,6 +112,20 @@ func (b *FlowBuild) Source(path string) ([]byte, bool) {
 	return src, ok
 }
 
+// Owes reports whether an edit of path that no published build has done
+// yet is owed on the build's chain: an update from it does that edit.
+func (b *FlowBuild) Owes(path string) bool {
+	if b.owed == nil {
+		return false
+	}
+	b.owed.mu.Lock()
+	defer b.owed.mu.Unlock()
+	return slices.ContainsFunc(b.owed.edits, func(e *owedEdit) bool {
+		_, ok := e.sources[path]
+		return ok
+	})
+}
+
 // Has reports whether the build summarized path.
 func (b *FlowBuild) Has(path string) bool {
 	_, file := b.at[path]

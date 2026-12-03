@@ -105,10 +105,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   complexity view and analyzes the open documents again.
 - Closing an edited document whose file is not named `.php` after saving it
   no longer rebuilds the flow summaries and the complexity view when both
-  last read the saved text.
-- Before the project index is built, or when its build failed, closing an
-  edited document whose file is not named `.php` rebuilds the complexity
-  view from its saved file.
+  last read the saved text and no update of the document is pending.
+- When the project index's build failed, closing a document whose file is
+  not named `.php` rebuilds the complexity view without the closed buffer
+  when the view read anything but the saved file.
 - With no rule reading flow summaries or the complexity view, closing a
   document whose declarations the index holds differently from its saved
   file (an unsaved buffer, or a file changed on disk while open) puts the

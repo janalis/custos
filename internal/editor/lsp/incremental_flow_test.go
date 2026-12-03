@@ -1098,6 +1098,50 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	if s.flowEpoch == reverted {
 		t.Fatal("closing after a body read at a pause was reverted built nothing again")
 	}
+	// Saved, read as saved, but an update for the document is still queued:
+	// it may read an older buffer, so everything is built again.
+	for _, queue := range []func(){
+		func() { s.flowPending[uri] = true },
+		func() { s.flowAfter = map[string]bool{uri: true} },
+		func() { s.reflowQueue = map[string]bool{uri: true} },
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved), revision: 1}
+		s.indexDoc(uri)
+		s.reindexDoc(uri)
+		s.mu.Lock()
+		if s.flowPending == nil {
+			s.flowPending = map[string]bool{}
+		}
+		queue()
+		queued := s.flowEpoch
+		s.mu.Unlock()
+		s.close(uri)
+		s.mu.Lock()
+		moved := s.flowEpoch != queued
+		delete(s.flowPending, uri)
+		s.flowAfter, s.reflowQueue = nil, nil
+		s.mu.Unlock()
+		if !moved {
+			t.Fatal("closing with an update queued built nothing again")
+		}
+	}
+	// Saved, read as saved, but an edit of the document is owed on the
+	// build's chain (its update was canceled): the next update would do it.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved), revision: 1}
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := s.flowBuild.Update(canceled, map[string][]byte{path: []byte(saved + " // edited")}, s.index); ok || !s.flowBuild.Owes(path) {
+		t.Fatal("no edit owed")
+	}
+	s.mu.Lock()
+	owing := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	if s.flowEpoch == owing {
+		t.Fatal("closing with an edit owed built nothing again")
+	}
 	// Declarations typed and typed back before closing: answers may rest on
 	// them, so everything is built again.
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved)}
@@ -1458,5 +1502,23 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 		if rebuilt != tc.rebuild {
 			t.Fatalf("view read %q: closing built it again %v", tc.read, rebuilt)
 		}
+	}
+	// While an index build runs, which analyzes every document once it
+	// ends, closing analyzes nothing.
+	other := filepath.Join(root, "other.php")
+	uother := "file://" + other
+	s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " // edited"), revision: 1}
+	s.refreshComplexity()
+	s.mu.Lock()
+	s.docs[uri].text = []byte(saved)
+	s.indexing = true
+	s.mu.Unlock()
+	s.close(uri)
+	s.mu.Lock()
+	s.indexing = false
+	s.mu.Unlock()
+	if s.docs[uother].analyzed != -1 {
+		t.Fatal("closing during an index build analyzed the documents")
 	}
 }
