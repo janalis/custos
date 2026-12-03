@@ -100,7 +100,7 @@ func (s *Server) close(uri string) {
 		}
 	}
 	// Read again as a disk change, after the file events queued before it.
-	s.queueFileChanges([]fileChange{{URI: uri, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: uri, Type: 2, closed: true}})
 }
 
 // closeUnsummarized puts back the saved declarations of a document closed

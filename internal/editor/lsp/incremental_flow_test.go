@@ -1737,3 +1737,31 @@ func TestFileEventsCoalesce(t *testing.T) {
 		t.Fatalf("%d flow builds for a burst of 5 batches", n)
 	}
 }
+
+// A document closed then reopened before its close applies, with no rule
+// reading summaries (nothing installs the reopened buffer): the close reads
+// its file again all the same.
+func TestReopenedBeforeItsCloseApplies(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	uri := "file://" + path
+	addSource(s.index, s.cfg, path, []byte("<?php class Unsaved {}")) // a buffer indexed before
+	s.diskMu.Lock()                                                   // the worker is busy
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
+	s.close(uri)
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class OnDisk {}")}
+	s.mu.Unlock()
+	s.diskMu.Unlock()
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "OnDisk" {
+		t.Fatal("a close applied after the document reopened left the closed buffer's declarations")
+	}
+}

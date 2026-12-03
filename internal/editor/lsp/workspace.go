@@ -204,6 +204,10 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 type fileChange struct {
 	URI  string `json:"uri"`
 	Type int    `json:"type"` // 1 created, 2 changed, 3 deleted
+	// closed marks the change a document's close queues: its file is read
+	// again even when the document opened since, whose buffer a flow build
+	// installs again, and which the disk holds otherwise.
+	closed bool
 }
 
 // watchedFilesChanged updates the project index for files changed on disk
@@ -266,7 +270,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
 		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
-		case php && !opened[path]:
+		case php && (!opened[path] || ch.closed):
 			touched = append(touched, ch)
 		case !php:
 			other = true
