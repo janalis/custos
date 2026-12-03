@@ -102,11 +102,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   in the project index: the editor puts the saved file's declarations back
   (none when it was never saved). When the closed text differed from the
   saved file, or the flow summaries or the complexity view last read
-  something else than the saved text (an edit not saved, or an update still
+  something other than the saved text (an edit not saved, or an update still
   pending), it also rebuilds them and analyzes the open documents again.
 - A file event handled out of order (a delete after the file was created
-  again) no longer removes a file that exists from the project index: the
-  editor reads the disk for every event.
+  again, or batches handled side by side) no longer leaves the project index
+  different from the disk: the editor reads and indexes the file as the disk
+  holds it for every event, one file at a time, and a file renamed to
+  another case leaves its old name even where the filesystem ignores case.
 - When the project index's build fails, the editor replays the changes
   held back during the build (a closed document, a file changed on disk)
   and analyzes the open documents again, as a finished build does; they

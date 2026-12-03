@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1630,5 +1632,78 @@ func TestLateDeleteEvent(t *testing.T) {
 	defer s.mu.Unlock()
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
 		t.Fatal("a late delete event removed a file on disk")
+	}
+}
+
+// A file renamed to another case: the old name leaves the index even where
+// the filesystem ignores case (it then still opens the file).
+func TestRenamedToAnotherCase(t *testing.T) {
+	root := t.TempDir()
+	old, renamed := filepath.Join(root, "a.php"), filepath.Join(root, "A.php")
+	if err := os.WriteFile(old, []byte("<?php class Back {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.Rename(old, renamed); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + old, Type: 3}, {URI: "file://" + renamed, Type: 1}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index.Symbols(old) != nil || s.index.Symbols(renamed) == nil {
+		t.Fatal("the index does not hold the file under its new name only")
+	}
+}
+
+// Events for one file handled side by side leave the index as the disk is:
+// a delete handled while a create's read is indexed waits for it, then reads
+// the disk as it is.
+func TestConcurrentFileEvents(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class Flip {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	old := readDisk
+	t.Cleanup(func() { readDisk = old })
+	read, deleted := make(chan struct{}), make(chan struct{})
+	var calls atomic.Int32
+	readDisk = func(p string) ([]byte, bool) {
+		src, ok := old(p)
+		if calls.Add(1) == 1 {
+			close(read)
+			// The delete runs meanwhile, unless it waits for this read to
+			// be indexed.
+			select {
+			case <-deleted:
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		return src, ok
+	}
+	var wg sync.WaitGroup
+	wg.Go(func() { s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 1}}) })
+	<-read
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	wg.Go(func() {
+		s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
+		close(deleted)
+	})
+	wg.Wait()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index.Symbols(path) != nil {
+		t.Fatal("a create read before the delete was indexed after it")
 	}
 }

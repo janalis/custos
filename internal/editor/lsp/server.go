@@ -106,6 +106,8 @@ type Server struct {
 	// one step (see installBuffer).
 	flowStates uint64
 	installMu  sync.Mutex
+	// diskMu makes reading a file changed on disk and indexing it one step.
+	diskMu sync.Mutex
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.

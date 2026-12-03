@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -218,21 +219,24 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			other = true
 		}
 	}
+	// The disk as it is now, whatever the event says, read and indexed in
+	// one step per file: events handled out of order (each batch on its own
+	// goroutine, or replayed after an index build) then leave the index as
+	// the disk is.
+	s.diskMu.Lock()
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
 		if ix == nil {
 			continue
 		}
-		// The disk as it is now, whatever the event says: events handled out
-		// of order (each on its own goroutine, or replayed after an index
-		// build) then leave the index as the disk is.
-		src, err := project.ReadSource(path)
-		if err != nil {
+		src, ok := readDisk(path)
+		if !ok {
 			ix.Remove(path)
 			continue
 		}
 		addSource(ix, cfg, path, src)
 	}
+	s.diskMu.Unlock()
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
 		// update that started before, which read none or part of it, is no
@@ -262,6 +266,20 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.refreshFlow()
 	}
 	s.reanalyzeAll()
+}
+
+// readExact reads the file at path when its directory lists that exact
+// name: on a filesystem ignoring case, the old name of a file renamed to
+// another case opens the new one.
+func readExact(path string) ([]byte, bool) {
+	src, err := project.ReadSource(path)
+	if err != nil {
+		return nil, false
+	}
+	// A directory that cannot be listed tells no name: not found exactly.
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	base := filepath.Base(path)
+	return src, slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == base })
 }
 
 // formatConfigChanged reports whether changes touch a file the format
@@ -787,6 +805,8 @@ func indexWorkspace(ctx context.Context, root string, files []string, opt syntax
 var (
 	// readSaved reads the saved file of an open document.
 	readSaved = project.ReadSource
+	// readDisk reads a file changed on disk (see readExact).
+	readDisk = readExact
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover
