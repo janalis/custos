@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/semantic/infer"
 	"github.com/janalis/custos/internal/testing/testbudget"
 
 	"github.com/janalis/custos/internal/inspection/rules/possiblynullaccess"
@@ -1527,22 +1528,85 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	}
 }
 
-// An index build that fails analyzes the open documents again, as one that
-// succeeds does once it ends: a close it held back is not lost.
+// An index build that fails or panics replays the changes queued meanwhile
+// and analyzes the open documents again, as one that succeeds does once it
+// ends, on a goroutine of its own.
 func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
-	root := t.TempDir()
-	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
-	old := discoverIndexFiles
-	t.Cleanup(func() { discoverIndexFiles = old })
-	discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
-	path := filepath.Join(root, "a.php")
-	uri := "file://" + path
-	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
-	if !s.beginIndexing() {
-		t.Fatal("index not requested")
-	}
-	s.buildIndex()
-	if s.indexing || s.docs[uri].analyzed == -1 {
-		t.Fatal("a failed index build left the documents unanalyzed")
+	for _, tc := range []struct {
+		name    string
+		breakIt func()
+	}{
+		{"discovery fails", func() {
+			discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+		}},
+		{"the build panics", func() {
+			buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
+				panic("index")
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte("<?php class Saved {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			// A first build: the index holds an unsaved buffer.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			uri := "file://" + path
+			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
+			s.indexDoc(uri)
+			other := filepath.Join(root, "other.php")
+			uother := "file://" + other
+			s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+			discover, symbols := discoverIndexFiles, buildIndexSymbols
+			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols = discover, symbols })
+			tc.breakIt()
+			// Closed during a build that fails: the close is replayed.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.close(uri)
+			s.buildIndex()
+			deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+			for {
+				s.mu.Lock()
+				analyzed := s.docs[uother].analyzed
+				fs := s.index.Symbols(path)
+				indexing := s.indexing
+				s.mu.Unlock()
+				if !indexing && analyzed != -1 && fs != nil && len(fs.Classes) == 1 && fs.Classes[0].FQN == "Saved" {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("indexing %v, analyzed %d, index %v", indexing, analyzed, fs)
+				}
+				time.Sleep(time.Millisecond)
+			}
+			// Nothing queued: the documents are analyzed again all the same.
+			s.mu.Lock()
+			s.docs[uother].analyzed = -1
+			s.mu.Unlock()
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			for {
+				s.mu.Lock()
+				analyzed := s.docs[uother].analyzed
+				s.mu.Unlock()
+				if analyzed != -1 {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("a failed build with nothing queued analyzed nothing again")
+				}
+				time.Sleep(time.Millisecond)
+			}
+		})
 	}
 }

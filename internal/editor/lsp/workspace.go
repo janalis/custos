@@ -37,20 +37,31 @@ func (s *Server) beginIndexing() bool {
 	return true
 }
 
-// abandonIndex ends a failed index build, unless a later one replaced it:
-// analyses go on without a project index, the open documents analyzed again
-// as the build would have once it ended (changes queued meanwhile, such as
-// a document closed, are dropped).
+// abandonIndex ends a failed index build, unless a later one replaced it
+// or it ended already: analyses go on without the project index it was to
+// build. As a finished build does, it replays the changes queued meanwhile
+// (a document closed, a file changed on disk) and analyzes the open
+// documents again, on a goroutine guarded on its own: it may run in a
+// recover handler.
 func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	s.mu.Lock()
-	abandoned := s.indexGeneration == generation && s.engine == e
+	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
+	var queued []fileChange
 	if abandoned {
+		queued = s.pending
 		s.indexing, s.pending = false, nil
 	}
 	s.mu.Unlock()
-	if abandoned {
-		s.reanalyzeAll()
+	if !abandoned || s.lifetime().Err() != nil {
+		return
 	}
+	go func() {
+		defer s.guard("index recovery", nil)
+		if len(queued) > 0 {
+			s.watchedFilesChanged(queued)
+		}
+		s.reanalyzeAll()
+	}()
 }
 
 // buildIndex indexes the workspace (and vendor) after beginIndexing, then
