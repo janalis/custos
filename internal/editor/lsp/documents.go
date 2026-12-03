@@ -88,26 +88,25 @@ func (s *Server) close(uri string) {
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})
 		return d
 	}()
-	if !s.flowEnabled() {
-		if d != nil {
+	// The index held the buffer, which nothing tells an update was closed
+	// when the file is not named .php: disk events do not read it. Its saved
+	// file is read with no lock held. A PHP file is read again as a disk
+	// change, ordered with the others.
+	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
+		if s.flowEnabled() {
+			s.closeUnwatched(d.path, d.text, d.revision, typed)
+		} else {
 			s.closeUnsummarized(d.path)
 		}
-		return
-	}
-	// The index held the buffer, which nothing tells an update was closed
-	// when the file is not named .php: it is not read again from disk. Its
-	// saved file is read with no lock held.
-	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
-		s.closeUnwatched(d.path, d.text, d.revision, typed)
 	}
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
 // closeUnsummarized puts back the saved declarations of a document closed
-// while no rule reads summaries, when the index holds others for it (its
-// buffer, or a file changed on disk while open, which no disk event read),
-// and analyzes the open documents against them. A file the index does not
-// hold stays out.
+// whose file no disk event reads, while no rule reads summaries, when the
+// index holds others for it (its buffer, or a file changed on disk while
+// open), and analyzes the open documents against them. A file the index
+// does not hold stays out.
 func (s *Server) closeUnsummarized(path string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg

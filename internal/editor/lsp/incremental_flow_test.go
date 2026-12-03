@@ -1257,7 +1257,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 // declarations back into the index.
 func TestClosingWithoutFlow(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(root, "a.php")
+	path := filepath.Join(root, "a.inc")
 	if err := os.WriteFile(path, []byte("<?php class Saved {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1297,7 +1297,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 		t.Fatal("closing a file changed on disk while open kept the old declarations")
 	}
 	// A file the index does not hold stays out.
-	outside := filepath.Join(t.TempDir(), "Outside.php")
+	outside := filepath.Join(t.TempDir(), "Outside.inc")
 	if err := os.WriteFile(outside, []byte("<?php class Outside {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1307,13 +1307,25 @@ func TestClosingWithoutFlow(t *testing.T) {
 	if s.index.Symbols(outside) != nil {
 		t.Fatal("closing a file the index did not hold indexed it")
 	}
+	// A PHP file created on disk while open is read on close, as a disk
+	// change.
+	created := filepath.Join(root, "Created.php")
+	if err := os.WriteFile(created, []byte("<?php class Created {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ucreated := "file://" + created
+	s.docs[ucreated] = &document{uri: ucreated, path: created, text: []byte("<?php class Created {}")}
+	s.close(ucreated)
+	if fs := s.index.Symbols(created); fs == nil || len(fs.Classes) != 1 {
+		t.Fatal("closing a PHP file created while open did not index it")
+	}
 }
 
 // A file whose inferred returns rest on a project function, closed as
 // saved, keeps its entry: the saved declarations are compared as indexed.
 func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(root, "a.php")
+	path := filepath.Join(root, "a.inc")
 	// The inference takes strlen for the global function; the project
 	// declares N\strlen.
 	const text = `<?php namespace N; class Saved { function m() { return strlen("x"); } }`
