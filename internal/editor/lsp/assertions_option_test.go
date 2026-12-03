@@ -221,8 +221,9 @@ func TestIndexBuildCrashLeavesTheServerServing(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, unescapedhtmloutput.New())
-	oldBuild := buildIndexSymbols
-	defer func() { buildIndexSymbols = oldBuild }()
+	oldBuild, oldRecover := buildIndexSymbols, recoverIndex
+	defer func() { buildIndexSymbols, recoverIndex = oldBuild, oldRecover }()
+	recoverIndex = func(run func()) { run() } // done before the test ends
 	buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
 		panic("index bug")
 	}
@@ -230,7 +231,6 @@ func TestIndexBuildCrashLeavesTheServerServing(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	waitRecovered(t, s)
 	s.mu.Lock()
 	indexing, ix := s.indexing, s.index
 	s.mu.Unlock()

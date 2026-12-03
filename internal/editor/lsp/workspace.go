@@ -39,18 +39,21 @@ func (s *Server) beginIndexing() bool {
 
 // abandonIndex ends a failed index build, unless a later one replaced it
 // or it ended already: analyses go on without the project index it was to
-// build. As a finished build does, it replays the changes queued meanwhile
-// (a document closed, a file changed on disk) and analyzes the open
-// documents again, on a goroutine guarded on its own: it may run in a
-// recover handler. Changes keep being queued until that goroutine takes
-// them, so they replay in order.
+// build. As a finished build does, it takes the changes queued meanwhile (a
+// document closed, a file changed on disk), then replays them and analyzes
+// the open documents again on a goroutine guarded on its own: it may run in
+// a recover handler.
 func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	s.mu.Lock()
-	current := func() bool { return s.indexing && s.indexGeneration == generation && s.engine == e }
-	abandoned := current()
-	if abandoned && s.indexCancel != nil {
-		s.indexCancel() // nothing reads the build's context any longer
-		s.indexCancel = nil
+	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
+	var queued []fileChange
+	if abandoned {
+		queued = s.pending
+		s.indexing, s.pending = false, nil
+		if s.indexCancel != nil {
+			s.indexCancel() // nothing reads the build's context any longer
+			s.indexCancel = nil
+		}
 	}
 	stopping := s.lifetime().Err() != nil
 	s.mu.Unlock()
@@ -59,14 +62,6 @@ func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	}
 	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
-		s.mu.Lock()
-		if !current() {
-			s.mu.Unlock()
-			return // a later build replays what is queued
-		}
-		queued := s.pending
-		s.indexing, s.pending = false, nil
-		s.mu.Unlock()
 		if len(queued) > 0 {
 			s.watchedFilesChanged(queued)
 		}
