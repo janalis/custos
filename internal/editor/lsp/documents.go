@@ -89,15 +89,8 @@ func (s *Server) close(uri string) {
 		return d
 	}()
 	if !s.flowEnabled() {
-		// Nothing summarized the buffer: the index takes the saved file
-		// back, which no disk event reads again.
 		if d != nil {
-			s.mu.Lock()
-			ix, cfg := s.index, s.cfg
-			s.mu.Unlock()
-			if ix != nil {
-				putSaved(ix, cfg, d.path)
-			}
+			s.closeUnsummarized(d.path)
 		}
 		return
 	}
@@ -105,16 +98,40 @@ func (s *Server) close(uri string) {
 	// when the file is not named .php: it is not read again from disk. Its
 	// saved file is read with no lock held.
 	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
-		s.closeUnwatched(d.path, d.text, typed)
+		s.closeUnwatched(d.path, d.text, d.revision, typed)
 	}
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
-// putSaved indexes the declarations of the saved file at path in place of
-// those indexed for it, none when it cannot be read.
-func putSaved(ix *index.Index, cfg *config.Config, path string) {
+// closeUnsummarized puts back the saved declarations of a document closed
+// while no rule reads summaries, when the index holds others for it (a
+// buffer indexed before such rules were turned off), and analyzes the open
+// documents against them. A file the index does not hold stays out.
+func (s *Server) closeUnsummarized(path string) {
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	s.mu.Unlock()
+	if ix == nil {
+		return
+	}
+	held := ix.Symbols(path)
+	if held == nil {
+		return
+	}
 	saved, err := readSaved(path)
+	if index.Fingerprint(held) == index.Fingerprint(savedSymbols(cfg, path, saved, err == nil)) {
+		return
+	}
 	putSource(ix, cfg, path, saved, err == nil)
+	s.reanalyzeAll()
+}
+
+// savedSymbols is the declarations of saved for path when ok, none otherwise.
+func savedSymbols(cfg *config.Config, path string, saved []byte, ok bool) *index.FileSymbols {
+	if ok {
+		return extractSource(cfg, path, saved)
+	}
+	return &index.FileSymbols{Path: path}
 }
 
 // putSource indexes saved for path when ok, nothing otherwise.
@@ -128,12 +145,13 @@ func putSource(ix *index.Index, cfg *config.Config, path string, saved []byte, o
 
 // closeUnwatched puts back into the index the saved declarations of a
 // document closed whose file no disk event reads again (none when not
-// saved). Unless nothing built may rest on the buffer of text (its saved
-// file holds the same text, or none is saved and the flow build does not
-// hold it; no state typed since the last pause, nor the declarations the
-// summaries were made with, differs), everything is built and analyzed
-// again (see restoreClosed): summaries read bodies too.
-func (s *Server) closeUnwatched(path string, text []byte, typed []typedState) {
+// saved), and builds and analyzes everything again (see restoreClosed)
+// unless nothing built may rest on the buffer: never edited, it holds its
+// saved file (or, never saved, declares nothing and no build holds it), and
+// the index, the summaries and every state typed since the last pause hold
+// the saved declarations. Summaries read bodies too, which
+// declarations do not tell.
+func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed []typedState) {
 	s.mu.Lock()
 	ix, cfg, build, built := s.index, s.cfg, s.flowBuild, s.flowSymbols[path]
 	s.mu.Unlock()
@@ -141,18 +159,24 @@ func (s *Server) closeUnwatched(path string, text []byte, typed []typedState) {
 		return
 	}
 	saved, err := readSaved(path)
-	target := &index.FileSymbols{Path: path}
-	if err == nil {
-		target = extractSource(cfg, path, saved)
-	}
+	target := savedSymbols(cfg, path, saved, err == nil)
 	print := index.Fingerprint(target)
-	same := err == nil && bytes.Equal(saved, text) || err != nil && (build == nil || !slices.Contains(build.Files(), path))
-	if !same || built != nil && index.Fingerprint(built) != print || slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) {
+	held := ix.Symbols(path)
+	if held == nil {
+		held = &index.FileSymbols{Path: path}
+	}
+	inert := revision == 0 && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+		(built == nil || index.Fingerprint(built) == print) &&
+		(err == nil && bytes.Equal(saved, text) || err != nil && (build == nil || !build.Has(path)))
+	if !inert {
 		s.restoreClosed(ix, cfg, path, saved, err == nil)
 		return
 	}
-	// Nothing rests on what changes.
 	putSource(ix, cfg, path, saved, err == nil)
+	// A build in progress that read the buffer is not published.
+	s.mu.Lock()
+	s.flowEpoch++
+	s.mu.Unlock()
 }
 
 // restoreClosed puts back into the index the declarations of the saved

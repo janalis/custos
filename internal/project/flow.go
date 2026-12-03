@@ -106,6 +106,12 @@ var sourceSeed = maphash.MakeSeed()
 // Files returns the files the build summarized, in build order.
 func (b *FlowBuild) Files() []string { return b.files }
 
+// Has reports whether the build summarized path.
+func (b *FlowBuild) Has(path string) bool {
+	_, file := b.at[path]
+	return file
+}
+
 // FromDisk reports whether the build summarized path as read from disk: it
 // is one of its files and no source was supplied for it.
 func (b *FlowBuild) FromDisk(path string) bool {

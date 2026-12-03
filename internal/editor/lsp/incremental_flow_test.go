@@ -1049,7 +1049,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	}{
 		{saved, 0, false},                    // opened as saved, closed untouched
 		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
-		{saved, 1, false},                    // edited, back to the declarations saved
+		{saved, 1, true},                     // edited, then back: a body read may have differed
 		{saved + " // edited", 1, true},      // a body edited: summaries read it
 	} {
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
@@ -1068,8 +1068,10 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
 		s.mu.Unlock()
-		// A build of all files follows the epoch moved.
-		if moved != tc.moves || moved && builds == 0 {
+		// The epoch always moves, so a build in progress that read the
+		// buffer is not published; all files are built again only when
+		// something built may rest on the buffer.
+		if !moved || builds > 0 != tc.moves {
 			t.Fatalf("%q, %d edits: closing moved the epoch %v, builds %d", tc.text, tc.edits, moved, builds)
 		}
 		// The index holds the saved file again.
@@ -1232,15 +1234,23 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
-	s.mu.Lock()
-	epoch := s.flowEpoch
-	s.mu.Unlock()
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
+	s.indexDoc(uri)
+	builds := 0
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
 	s.close(uri)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.flowEpoch != epoch || s.index.Symbols(path) != nil {
-		t.Fatal("closing a buffer that declared nothing built again, or left an entry")
+	s.setFlowBuilder(nil)
+	if builds != 0 || s.index.Symbols(path) != nil {
+		t.Fatalf("closing a buffer that declared nothing built %d times, or left an entry", builds)
+	}
+	// Closed before its first install: the index holds nothing for it.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
+	s.close(uri)
+	if s.index.Symbols(path) != nil {
+		t.Fatal("closing a buffer never installed left an entry")
 	}
 }
 
@@ -1264,5 +1274,19 @@ func TestClosingWithoutFlow(t *testing.T) {
 	s.close(uri)
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 		t.Fatal("the index kept the closed buffer's declarations")
+	}
+	// Closed again as saved: nothing changes.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}")}
+	s.close(uri)
+	// A file the index does not hold stays out.
+	outside := filepath.Join(t.TempDir(), "Outside.php")
+	if err := os.WriteFile(outside, []byte("<?php class Outside {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	uoutside := "file://" + outside
+	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}")}
+	s.close(uoutside)
+	if s.index.Symbols(outside) != nil {
+		t.Fatal("closing a file the index did not hold indexed it")
 	}
 }
