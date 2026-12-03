@@ -293,34 +293,39 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 // tell (see typedChanges).
 func (s *Server) indexDoc(uri string) {
 	s.mu.Lock()
-	d, ok := s.docs[uri]
 	ix, cfg := s.index, s.cfg
-	var text []byte
-	var path string
-	if ok {
-		text, path = d.text, d.path
-	}
 	s.mu.Unlock()
-	if !ok || ix == nil {
-		return
+	if ix != nil {
+		s.installBuffer(ix, cfg, uri)
 	}
-	s.installBuffer(ix, cfg, path, text)
 }
 
-// installBuffer indexes the declarations of the buffer of path read from
-// text in place of those the index holds, and returns them, recording
-// those it replaces (see typedChanges): a flow update or build may have
-// read them.
-func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string, text []byte) *index.FileSymbols {
+// installBuffer indexes the declarations of the buffer of the open
+// document uri as it is now in place of those the index holds, and returns
+// them with the text read, recording those it replaces (see typedChanges):
+// a flow update or build may have read them. ok is false, and nothing is
+// installed, when the document is closed: the index holds its file.
+func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok bool) {
 	// Two installs at once would both record the same declarations
-	// replaced, and lose those the first installed.
+	// replaced, and lose those the first installed; a close (see close)
+	// waits for the install in progress.
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
+	s.mu.Lock()
+	d, ok := s.docs[uri]
+	var path string
+	if ok {
+		path, text = d.path, d.text
+	}
+	s.mu.Unlock()
+	if !ok {
+		return nil, nil, false
+	}
 	was := ix.Symbols(path)
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
-	fs := addSource(ix, cfg, path, text)
+	fs = addSource(ix, cfg, path, text)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0
@@ -337,7 +342,7 @@ func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string,
 		s.flowSince = map[string]typedSince{}
 	}
 	s.flowSince[path] = typedSince{s.flowRuns, running}
-	return fs
+	return fs, text, true
 }
 
 // typedChanges makes the dependency answers of the build in use forget, at
@@ -458,16 +463,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	}
 	// The buffer as it is now: an edit since this pause began is
 	// indexed, not taken back.
-	s.mu.Lock()
-	d, ok = s.docs[uri]
-	if ok {
-		text = d.text
-	}
-	s.mu.Unlock()
+	fs, text, ok := s.installBuffer(ix, cfg, uri)
 	if !ok {
 		return false // closed meanwhile: its file is what the index holds
 	}
-	fs := s.installBuffer(ix, cfg, path, text)
 	typed := s.typedChanges(ix, path, fs)
 	s.mu.Lock()
 	// The update after this pause reads them: a later state replacing
@@ -569,6 +568,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 					}
 				}
 				symbols[path] = fs
+				delete(s.flowEdited, path) // done, even for a file the build lacks
 				s.flowBuild, s.flowSymbols, s.flow = next, symbols, next.Snapshot
 				next.Published()
 				if changed {
@@ -606,19 +606,25 @@ func (s *Server) refreshFlow() {
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
-		path string
-		src  []byte
+		uri, path string
+		src       []byte
 	}
 	buffers := []buffer{}
-	for _, d := range s.docs {
-		buffers = append(buffers, buffer{d.path, d.text})
+	for uri, d := range s.docs {
+		buffers = append(buffers, buffer{uri, d.path, d.text})
 	}
 	s.mu.Unlock()
 	sort.Slice(buffers, func(i, j int) bool { return buffers[i].path < buffers[j].path })
 	built := make(map[string]*index.FileSymbols, len(buffers))
+	open := buffers[:0]
 	for _, b := range buffers {
-		built[b.path] = s.installBuffer(ix, cfg, b.path, b.src)
+		// A document closed since is left out: the index holds its file.
+		if fs, text, ok := s.installBuffer(ix, cfg, b.uri); ok {
+			built[b.path], b.src = fs, text
+			open = append(open, b)
+		}
 	}
+	buffers = open
 	paths := []string{}
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))

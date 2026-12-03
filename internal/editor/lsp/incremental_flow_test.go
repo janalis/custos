@@ -1037,16 +1037,22 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	s.buildIndex()
 	path := filepath.Join(root, "view.phtml")
 	uri := "file://" + path
-	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Typed {}")}
-	s.indexDoc(uri)
-	s.mu.Lock()
-	epoch := s.flowEpoch
-	s.mu.Unlock()
-	s.close(uri)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.flowEpoch == epoch {
-		t.Fatal("closing the document left the build to update")
+	for _, edited := range []bool{false, true} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Typed {}")}
+		if edited {
+			s.docs[uri].revision = 1
+		}
+		s.indexDoc(uri)
+		s.mu.Lock()
+		epoch := s.flowEpoch
+		s.mu.Unlock()
+		s.close(uri)
+		s.mu.Lock()
+		moved := s.flowEpoch != epoch
+		s.mu.Unlock()
+		if moved != edited {
+			t.Fatalf("edited %v: closing moved the epoch %v", edited, moved)
+		}
 	}
 }
 

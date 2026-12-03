@@ -47,9 +47,10 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // When change may reach any question, or the build does not record what
 // its summaries asked or which files read what (see BuildFlowRecorded), the
 // update builds every file from none, from a new provider: so do the
-// updates of the build after, until one is published. ok is false when the
-// build does not record, or a changed path is not one of its files. A nil
-// change is Update.
+// updates of the build after, until one is published. A changed file the
+// build lacks (a new one) is not summarized, a build of all files does it,
+// but the declarations it changed reach the build's files. ok is false
+// when the build does not record. A nil change is Update.
 func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
 	if change == nil {
 		return b.Update(ctx, changed, ix)

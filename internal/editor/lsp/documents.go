@@ -62,6 +62,10 @@ func (s *Server) change(p didChangeParams) {
 
 func (s *Server) close(uri string) {
 	func() {
+		// An install of the buffer in progress ends first (see
+		// installBuffer): none follows.
+		s.installMu.Lock()
+		defer s.installMu.Unlock()
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if d, ok := s.docs[uri]; ok {
@@ -71,7 +75,7 @@ func (s *Server) close(uri string) {
 			// The index held the buffer edited, which nothing tells an
 			// update was closed when the file is not named .php: it is not
 			// read again from disk.
-			if _, edited := s.flowSince[d.path]; edited && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
+			if d.revision > 0 && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
 				s.flowEpoch++
 			}
 			delete(s.flowTypedStates, d.path)
