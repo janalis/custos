@@ -581,7 +581,7 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 		dir := filepath.Join(root, strings.Split(name, "/")[0])
-		if got := formatConfigChanged(root, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
+		if got := formatConfigChanged(nil, root, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
 			t.Errorf("%s created: format settings changed %v, want %v", name, got, want)
 		}
 	}
@@ -597,7 +597,7 @@ func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "styled", ".editorconfig"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
+	if !formatConfigChanged(nil, root, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
 		t.Fatal("a folder created with format settings in a project under vendor/ is ignored")
 	}
 }
@@ -700,8 +700,13 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 				if s.indexGeneration != builds {
 					t.Fatal("a folder still missing the project path built the index again")
 				}
+				// The path there, another still missing: as well.
 				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
 					t.Fatal(err)
+				}
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib", "src"), Type: 1}})
+				if s.indexGeneration != builds {
+					t.Fatal("a project path created while another is missing built the index again")
 				}
 				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","lib/src"]}`), 0o644); err != nil {
 					t.Fatal(err)
@@ -747,10 +752,10 @@ func TestFileReportedTwice(t *testing.T) {
 	if reads != 1 {
 		t.Fatalf("a file reported twice was read %d times", reads)
 	}
-	if formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
+	if formatConfigChanged(nil, root, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
 		t.Fatal("a dependency's format settings count as the project's")
 	}
-	if !formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
+	if !formatConfigChanged(nil, root, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
 		t.Fatal("the project's format settings do not count")
 	}
 }
@@ -809,7 +814,7 @@ func TestFolderChangedAndVendorNames(t *testing.T) {
 		t.Fatal("a change reported on a folder walked it")
 	}
 	for name, want := range map[string]bool{"src/.editorconfig": true, "vendor/.editorconfig": false, "deps/acme/.editorconfig": false, "vendor-bin/cs/vendor/x/.editorconfig": false} {
-		if got := formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
+		if got := formatConfigChanged(nil, root, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
 			t.Errorf("%s changed: format settings changed %v, want %v", name, got, want)
 		}
 	}
@@ -821,18 +826,27 @@ func TestDependenciesOfOddRoots(t *testing.T) {
 	root := t.TempDir()
 	t.Chdir(root)
 	abs, _ := filepath.Abs(".")
-	if !dependencies(".")(filepath.Join(abs, "node_modules", "x", ".editorconfig")) {
+	if !dependencies(nil, ".")(filepath.Join(abs, "node_modules", "x", ".editorconfig")) {
 		t.Fatal("node_modules is not a dependency with root \".\"")
 	}
 	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"."}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if dependencies(root)(filepath.Join(abs, ".editorconfig")) {
+	if dependencies(nil, root)(filepath.Join(abs, ".editorconfig")) {
 		t.Fatal("a vendor-dir of \".\" makes the project a dependency")
 	}
-	// Outside the workspace, nothing is told a dependency: an .editorconfig
-	// above the project applies to it.
-	if dependencies(root)(filepath.Join(filepath.Dir(abs), "vendor", ".editorconfig")) {
-		t.Fatal("a path outside the workspace is a dependency")
+	// Above the workspace an .editorconfig applies to it; another
+	// workspace folder's dependencies are not the project's.
+	if dependencies(nil, root)(filepath.Join(filepath.Dir(abs), ".editorconfig")) || !dependencies(nil, root)(filepath.Join(filepath.Dir(abs), "other", "node_modules", ".editorconfig")) {
+		t.Fatal("paths outside the workspace told wrong")
+	}
+	// A project path below a folder named vendor is the project's; the
+	// vendor directory Composer names at the configuration root is not.
+	cfg := &config.Config{Root: root, Paths: []string{"packages/vendor/acme"}}
+	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"deps"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if dependencies(cfg, filepath.Join(root, "app"))(filepath.Join(abs, "packages", "vendor", "acme", ".editorconfig")) || !dependencies(cfg, filepath.Join(root, "app"))(filepath.Join(abs, "deps", "x", ".editorconfig")) {
+		t.Fatal("project paths or Composer's directory told wrong")
 	}
 }

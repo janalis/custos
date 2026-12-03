@@ -270,10 +270,13 @@ func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 		path := filepath.Clean(uriToPath(ch.URI))
 		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool {
 			p = filepath.Join(cfg.Root, p)
-			_, err := os.Stat(p) // there now: the build may succeed
-			return err == nil && (p == path || strings.HasPrefix(p, path+string(filepath.Separator)))
+			return p == path || strings.HasPrefix(p, path+string(filepath.Separator))
 		}) {
-			return true
+			// Every project path there now: the build may succeed.
+			return !slices.ContainsFunc(cfg.Paths, func(p string) bool {
+				_, err := os.Stat(filepath.Join(cfg.Root, p))
+				return err != nil
+			})
 		}
 	}
 	return false
@@ -325,7 +328,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
-	if touches(configInputs(cfg, root), changes) || formatConfigChanged(root, changes) {
+	if touches(configInputs(cfg, root), changes) || formatConfigChanged(cfg, root, changes) {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
@@ -477,8 +480,8 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 
 // formatConfigChanged reports whether changes touch a file the format
 // settings read: an .editorconfig, or another formatter's configuration.
-func formatConfigChanged(root string, changes []fileChange) bool {
-	dependency := dependencies(root)
+func formatConfigChanged(cfg *config.Config, root string, changes []fileChange) bool {
+	dependency := dependencies(cfg, root)
 	created := map[string]bool{}
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
@@ -505,28 +508,38 @@ func formatConfigChanged(root string, changes []fileChange) bool {
 }
 
 // dependencies returns whether a path lies in, or is, a dependency or
-// version-control folder of the workspace root, whose format settings are
-// not the project's: a folder named vendor (discovery skips them all),
-// Composer's vendor directory, node_modules, .git. Composer's directory is
-// resolved when a path first asks.
-func dependencies(root string) func(path string) bool {
+// version-control folder, whose format settings are not the project's: a
+// folder named vendor, node_modules or .git below the project path holding
+// it, or below the workspace root (or beside it: another workspace
+// folder), or Composer's vendor directory, resolved when a path first asks.
+func dependencies(cfg *config.Config, root string) func(path string) bool {
 	root, _ = filepath.Abs(root)
+	base, paths := root, []string(nil)
+	if cfg != nil {
+		base = cfg.Root
+		for _, p := range cfg.Paths {
+			paths = append(paths, filepath.Join(cfg.Root, p))
+		}
+	}
 	vendor := ""
 	return func(path string) bool {
-		rel, err := filepath.Rel(root, path)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return false // outside the workspace
+		from := root
+		for _, p := range paths {
+			if strings.HasPrefix(path, p+string(filepath.Separator)) && len(p) > len(from) {
+				from = p // a project path below a folder named vendor is read
+			}
 		}
+		rel, _ := filepath.Rel(from, path) // both absolute
 		if slices.ContainsFunc(strings.Split(filepath.ToSlash(rel), "/"), func(name string) bool {
 			return name == "vendor" || name == "node_modules" || name == ".git"
 		}) {
 			return true
 		}
 		if vendor == "" {
-			vendor = project.VendorPath(root)
+			vendor = project.VendorPath(base)
 		}
 		// A vendor-dir of "." would make the whole project a dependency.
-		return vendor != root && (path == vendor || strings.HasPrefix(path, vendor+string(filepath.Separator)))
+		return vendor != base && (path == vendor || strings.HasPrefix(path, vendor+string(filepath.Separator)))
 	}
 }
 
