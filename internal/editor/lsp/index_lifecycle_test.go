@@ -16,6 +16,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/project/config"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
@@ -571,7 +572,7 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 	if !touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rules"), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rul"), Type: 3}}) {
 		t.Fatal("a folder holding a configuration input is not one of its changes")
 	}
-	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/vendor/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
+	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/node_modules/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -656,14 +657,14 @@ func TestFolderRecreated(t *testing.T) {
 // A build that failed for a missing project path is tried again when the
 // path comes, or when the project paths change.
 func TestFailedBuildTriedAgain(t *testing.T) {
-	for _, fix := range []string{"create", "configure"} {
+	for _, fix := range []string{"create", "create its folder", "configure"} {
 		t.Run(fix, func(t *testing.T) {
 			root := t.TempDir()
 			console := filepath.Join(root, "bin", "console")
 			if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","bin/console"]}`), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","bin/console","lib/src"]}`), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
@@ -679,6 +680,9 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 			}
 			switch fix {
 			case "create":
+				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
+					t.Fatal(err)
+				}
 				if err := os.MkdirAll(filepath.Dir(console), 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -686,6 +690,17 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 					t.Fatal(err)
 				}
 				s.watchedFilesChanged([]fileChange{{URI: "file://" + console, Type: 1}})
+			case "create its folder":
+				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","lib/src"]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				s.mu.Lock()
+				s.cfg.Paths = []string{"src", "lib/src"}
+				s.mu.Unlock()
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib"), Type: 1}})
 			case "configure":
 				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src"]}`), 0o644); err != nil {
 					t.Fatal(err)
@@ -728,5 +743,65 @@ func TestFileReportedTwice(t *testing.T) {
 	}
 	if !formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
 		t.Fatal("the project's format settings do not count")
+	}
+}
+
+// A configuration stored while the watchers are being registered is the
+// one whose names they watch.
+func TestWatchersRegisteredDuringAConfiguration(t *testing.T) {
+	root := t.TempDir()
+	var out strings.Builder
+	s := whiteBox(t, root, &out, untrustedshellcommand.New())
+	old := watchedNames
+	t.Cleanup(func() { watchedNames = old })
+	calls := 0
+	watchedNames = func(cfg *config.Config, root string) []string {
+		calls++
+		if calls == 1 { // configure stores another configuration meanwhile
+			s.mu.Lock()
+			next := *s.cfg
+			next.Paths = []string{".", "bin/console"}
+			s.cfg = &next
+			s.mu.Unlock()
+		}
+		return old(cfg, root)
+	}
+	s.registerWatchers()
+	if !strings.Contains(out.String(), `"**/console"`) {
+		t.Fatalf("the watchers follow the configuration read before: %s", out.String())
+	}
+}
+
+// A change reported on a folder (some clients do) walks nothing; format
+// settings under Composer's vendor directory are a dependency's, under a
+// project folder merely named vendor the project's.
+func TestFolderChangedAndVendorNames(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"deps"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	old := walkCreated
+	t.Cleanup(func() { walkCreated = old })
+	walks := 0
+	walkCreated = func(scope *project.Scope, dir string) []string {
+		walks++
+		return old(scope, dir)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 2}})
+	if walks != 0 {
+		t.Fatal("a change reported on a folder walked it")
+	}
+	for name, want := range map[string]bool{"vendor/.editorconfig": true, "deps/acme/.editorconfig": false} {
+		if got := formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
+			t.Errorf("%s changed: format settings changed %v, want %v", name, got, want)
+		}
 	}
 }

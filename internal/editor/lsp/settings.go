@@ -147,18 +147,30 @@ func (s *Server) registerWatchers() {
 	// event worker: the names sent last are those recorded.
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
-	s.mu.Lock()
-	cfg, root, previous := s.cfg, s.root, s.watched
-	s.mu.Unlock()
-	bases := watchedBases(cfg, root) // stats the project paths: no lock held
+	var bases, previous []string
+	for {
+		s.mu.Lock()
+		cfg, root := s.cfg, s.root
+		s.mu.Unlock()
+		bases = watchedNames(cfg, root) // stats the project paths: no lock held
+		s.mu.Lock()
+		// A configuration stored meanwhile: its names, not these. Once
+		// watched is set, configure registers again on its own.
+		current := s.cfg == cfg
+		if current {
+			previous, s.watched = s.watched, bases
+		}
+		s.mu.Unlock()
+		if current {
+			break
+		}
+	}
 	if previous != nil && slices.Equal(previous, bases) {
 		return
 	}
-	s.mu.Lock()
-	s.watched = bases
-	s.mu.Unlock()
 	// The new watchers are registered before the old ones go, so that no
-	// change goes unreported meanwhile (one reported twice is read once).
+	// change goes unreported meanwhile (one reported by both is applied
+	// twice at worst).
 	const method = "workspace/didChangeWatchedFiles"
 	s.watchID++
 	id, old := fmt.Sprintf("custos-watch-%d", s.watchID), fmt.Sprintf("custos-watch-%d", s.watchID-1)
@@ -173,6 +185,9 @@ func (s *Server) registerWatchers() {
 		_ = s.c.request("client/unregisterCapability", map[string]any{"unregisterations": []any{map[string]any{"id": old, "method": method}}})
 	}
 }
+
+// watchedNames is watchedBases (a test seam).
+var watchedNames = watchedBases
 
 // watchedBases returns the base names, besides PHP and JSON files, of the
 // files the client is asked to report: the format settings, the baseline

@@ -263,11 +263,15 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 	return files
 }
 
-// createsProjectPath reports whether changes create a project path.
+// createsProjectPath reports whether changes create a project path, or a
+// folder holding one.
 func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool { return filepath.Join(cfg.Root, p) == path }) {
+		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool {
+			p = filepath.Join(cfg.Root, p)
+			return p == path || strings.HasPrefix(p, path+string(filepath.Separator))
+		}) {
 			return true
 		}
 	}
@@ -356,10 +360,8 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Unlock()
 	// A build that failed (a project path missing) is tried again once a
 	// project path comes.
-	if failed && createsProjectPath(cfg, changes) {
-		if s.beginIndexing() {
-			go s.buildIndex()
-		}
+	if failed && createsProjectPath(cfg, changes) && s.beginIndexing() {
+		go s.buildIndex() // reads every other change from disk too
 		return false, false
 	}
 	// Without an index (its build failed or has not started), PHP files on
@@ -392,7 +394,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		}
 		// A folder there now, deleted first in the batch or not, holds what
 		// the walk finds in it.
-		if kinds[i] == folder {
+		if kinds[i] == folder && ch.Type != 2 {
 			created[filepath.Clean(path)] = true
 		}
 	}
@@ -475,11 +477,11 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // formatConfigChanged reports whether changes touch a file the format
 // settings read: an .editorconfig, or another formatter's configuration.
 func formatConfigChanged(root string, changes []fileChange) bool {
+	dependency := dependencies(root)
 	created := map[string]bool{}
 	for _, ch := range changes {
-		path := uriToPath(ch.URI)
-		rel, err := filepath.Rel(root, path)
-		if err != nil || dependencyFolder(rel) {
+		path := filepath.Clean(uriToPath(ch.URI))
+		if dependency(path) {
 			continue // not the project's settings
 		}
 		if formatConfigName(filepath.Base(path)) {
@@ -487,27 +489,34 @@ func formatConfigChanged(root string, changes []fileChange) bool {
 		}
 		if ch.Type == 1 {
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
-				created[filepath.Clean(path)] = true
+				created[path] = true
 			}
 		}
 	}
 	// A folder created as one event, with such a file in it; one created
 	// with its parent is walked with it.
 	for dir := range created {
-		if !createdAbove(created, dir) && holdsFormatConfig(dir) {
+		if !createdAbove(created, dir) && holdsFormatConfig(dir, dependency) {
 			return true
 		}
 	}
 	return false
 }
 
-// dependencyFolder reports whether path, relative to the workspace, lies in
-// or is a dependency or version-control folder, whose format settings are
-// not the project's.
-func dependencyFolder(path string) bool {
-	return slices.ContainsFunc(strings.Split(filepath.ToSlash(path), "/"), func(name string) bool {
-		return name == "vendor" || name == "node_modules" || name == ".git"
-	})
+// dependencies returns whether a path lies in, or is, a dependency or
+// version-control folder of the workspace root, whose format settings are
+// not the project's: Composer's vendor directory, node_modules, .git.
+func dependencies(root string) func(path string) bool {
+	vendor := project.VendorPath(root)
+	return func(path string) bool {
+		if path == vendor || strings.HasPrefix(path, vendor+string(filepath.Separator)) {
+			return true
+		}
+		rel, err := filepath.Rel(root, path)
+		return err == nil && slices.ContainsFunc(strings.Split(filepath.ToSlash(rel), "/"), func(name string) bool {
+			return name == "node_modules" || name == ".git"
+		})
+	}
 }
 
 // formatConfigName reports whether a file named base sets format settings.
@@ -521,14 +530,14 @@ func formatConfigName(base string) bool {
 
 // holdsFormatConfig reports whether a file below dir sets format settings,
 // past dependency and version-control folders.
-func holdsFormatConfig(dir string) bool {
+func holdsFormatConfig(dir string, dependency func(string) bool) bool {
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		switch {
 		case err == nil && !d.IsDir() && formatConfigName(d.Name()):
 			found = true
 			return filepath.SkipAll
-		case err == nil && d.IsDir() && dependencyFolder(d.Name()):
+		case err == nil && d.IsDir() && dependency(path):
 			return filepath.SkipDir
 		}
 		return err // an unreadable folder ends the walk

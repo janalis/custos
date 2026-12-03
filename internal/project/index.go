@@ -107,6 +107,11 @@ func absoluteFrom(cwd, path string) string {
 	return filepath.Join(cwd, path)
 }
 
+// VendorPath returns the absolute path of root's Composer vendor directory.
+func VendorPath(root string) string {
+	return absolute(filepath.Join(root, vendorDir(root)))
+}
+
 // vendorDir returns composer.json's `config.vendor-dir` (Joomla:
 // `libraries/vendor`) when it is a path inside root, else "vendor".
 func vendorDir(root string) string {
