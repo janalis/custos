@@ -1,11 +1,12 @@
 package lsp
 
 import (
-	"bytes"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/janalis/custos/internal/semantic/index"
 
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -62,6 +63,7 @@ func (s *Server) change(p didChangeParams) {
 }
 
 func (s *Server) close(uri string) {
+	var typed []typedState
 	d := func() *document {
 		// An install of the buffer in progress ends first (see
 		// installBuffer): none follows.
@@ -74,6 +76,7 @@ func (s *Server) close(uri string) {
 			if d.timer != nil {
 				d.timer.Stop()
 			}
+			typed = s.flowTypedStates[d.path]
 			delete(s.flowTypedStates, d.path)
 			delete(s.flowSince, d.path)
 			delete(s.flowEdited, d.path)
@@ -89,11 +92,43 @@ func (s *Server) close(uri string) {
 	// when the file is not named .php: it is not read again from disk. Its
 	// saved file is read with no lock held.
 	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
-		if saved, err := readSaved(d.path); d.revision > 0 || err != nil || !bytes.Equal(saved, d.text) {
-			s.restoreClosed(d.path, saved, err == nil)
-		}
+		s.closeUnwatched(d.path, typed)
 	}
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+}
+
+// closeUnwatched puts back into the index the saved declarations of a
+// document closed whose file no disk event reads again (none when not
+// saved). When they differ from those the index held, or from a state
+// typed since the last pause (typed), which summaries or answers may rest
+// on, everything is built and analyzed again (see restoreClosed).
+func (s *Server) closeUnwatched(path string, typed []typedState) {
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	s.mu.Unlock()
+	if ix == nil {
+		return
+	}
+	saved, err := readSaved(path)
+	target := &index.FileSymbols{Path: path}
+	if err == nil {
+		target = extractSource(cfg, path, saved)
+	}
+	held := ix.Symbols(path)
+	if held == nil {
+		held = &index.FileSymbols{Path: path}
+	}
+	print := index.Fingerprint(target)
+	if index.Fingerprint(held) != print || slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) {
+		s.restoreClosed(path, saved, err == nil)
+		return
+	}
+	// The same declarations: nothing rests on what changes.
+	if err == nil {
+		addSource(ix, cfg, path, saved)
+	} else {
+		ix.Remove(path)
+	}
 }
 
 // restoreClosed puts back into the index the declarations of the saved

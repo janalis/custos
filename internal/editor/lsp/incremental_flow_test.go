@@ -1048,10 +1048,11 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	}{
 		{saved, 0, false},                    // opened as saved, closed untouched
 		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
-		{saved, 1, true},                     // edited
+		{saved, 1, false},                    // edited, back to the declarations saved
 	} {
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
 		s.indexDoc(uri)
+		s.reindexDoc(uri) // the pause after opening
 		s.mu.Lock()
 		epoch := s.flowEpoch
 		s.mu.Unlock()
@@ -1073,6 +1074,24 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 			t.Fatalf("%q: the index does not hold the saved file", tc.text)
 		}
+	}
+	// Declarations typed and typed back before closing: answers may rest on
+	// them, so everything is built again.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved)}
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	for _, text := range []string{"<?php class Saved {} class Typed {}", saved} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	s.mu.Lock()
+	epoch := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	if s.flowEpoch == epoch {
+		t.Fatal("closing after declarations typed back built nothing again")
 	}
 	// The other open documents are analyzed again against the file saved.
 	other := filepath.Join(root, "other.php")
@@ -1194,5 +1213,31 @@ func TestEqualStatesTypedInARow(t *testing.T) {
 	}
 	if n := len(s.flowTypedStates[path]); n != 1 {
 		t.Fatalf("states %d", n)
+	}
+}
+
+// Closing a buffer the index never held, declaring nothing and never saved,
+// builds nothing again; before the project is indexed, there is nothing to
+// put back.
+func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "untitled.inc")
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
+	s.close(uri) // no index yet
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
+	s.mu.Lock()
+	epoch := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowEpoch != epoch || s.index.Symbols(path) != nil {
+		t.Fatal("closing a buffer that declared nothing built again, or left an entry")
 	}
 }
