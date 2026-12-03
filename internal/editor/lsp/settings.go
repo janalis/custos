@@ -3,6 +3,7 @@ package lsp
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -139,6 +140,15 @@ func watchedBases(cfg *config.Config, root string) []string {
 	for _, p := range configInputs(cfg, root) {
 		if !strings.HasSuffix(p, ".json") {
 			bases = append(bases, filepath.Base(p))
+		}
+	}
+	// A file a project path names, which the index build reads as such.
+	if cfg != nil {
+		for _, p := range cfg.Paths {
+			path := filepath.Join(cfg.Root, p)
+			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() && !strings.HasSuffix(path, ".php") && !strings.HasSuffix(path, ".json") {
+				bases = append(bases, filepath.Base(path))
+			}
 		}
 	}
 	return bases

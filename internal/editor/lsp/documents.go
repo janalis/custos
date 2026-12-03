@@ -124,7 +124,7 @@ func (s *Server) closeUnsummarized(path string) {
 		return
 	}
 	saved, err := readSaved(path)
-	indexed := err == nil && indexScope(cfg)(path)
+	indexed := err == nil && indexScope(cfg).Holds(path)
 	target := savedSymbols(ix, cfg, path, saved, indexed)
 	if index.Fingerprint(held) == index.Fingerprint(target) {
 		return
@@ -135,7 +135,7 @@ func (s *Server) closeUnsummarized(path string) {
 
 // indexScope reports which files the index build of cfg reads (see
 // project.IndexScope).
-func indexScope(cfg *config.Config) func(path string) bool {
+func indexScope(cfg *config.Config) *project.Scope {
 	paths := make([]string, 0, len(cfg.Paths))
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))
@@ -201,7 +201,8 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	}
 	saved, err := readSaved(path)
 	// A file the index build never reads (a template) leaves it.
-	indexed := err == nil && indexScope(cfg)(path)
+	inScope := indexScope(cfg).Holds(path)
+	indexed := err == nil && inScope
 	target := savedSymbols(ix, cfg, path, saved, indexed)
 	print := index.Fingerprint(target)
 	held := ix.Symbols(path)
@@ -214,9 +215,13 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	savedRead := err == nil && bytes.Equal(saved, text) && !running &&
 		(!needsFlow || build != nil && !build.Owes(path) && readSavedBy(build, path, saved)) &&
 		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
-	inert := (revision == 0 || savedRead) && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
-		(built == nil || index.Fingerprint(built) == print) &&
-		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
+	declared := !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+		(built == nil || index.Fingerprint(built) == print)
+	// A file the index build never reads, declaring nothing whatever its
+	// text: no other file read anything of it.
+	template := !inScope && print == index.Fingerprint(&index.FileSymbols{Path: path})
+	inert := declared && (template || (revision == 0 || savedRead) &&
+		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
 	if !inert {
 		s.restoreClosed(ix, target, indexed)
 		return

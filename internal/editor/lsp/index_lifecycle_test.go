@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // A flow publication during an index rebuild (the old index still in use)
@@ -295,16 +297,23 @@ func TestClosingATemplateDeclaringNothing(t *testing.T) {
 		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 	})
 	defer s.setFlowBuilder(nil)
-	// Opened untouched, or edited, saved and read saved at a pause.
-	for _, edits := range []uint64{0, 1} {
-		s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), revision: edits}
+	// Opened untouched, edited, saved and read saved at a pause, changed on
+	// disk while open, or edited and not saved.
+	for _, tc := range []struct {
+		buffer, disk string
+		edits        uint64
+	}{{text, text, 0}, {text, text, 1}, {text, text + "<p>checkout</p>", 0}, {text + "<p>unsaved</p>", text, 1}} {
+		if err := os.WriteFile(path, []byte(tc.disk), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.buffer), revision: tc.edits}
 		s.indexDoc(uri)
 		s.reindexDoc(uri)
 		builds = 0
 		s.close(uri)
 		waitFileChanges(t, s)
 		if builds != 0 {
-			t.Fatalf("%d edits: closing a template declaring nothing ran %d flow builds", edits, builds)
+			t.Fatalf("%+v: closing a template declaring nothing ran %d flow builds", tc, builds)
 		}
 	}
 }
@@ -405,6 +414,9 @@ func TestListedFileChanged(t *testing.T) {
 	if err := os.WriteFile(path, []byte("<?php function after() {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if !slices.Contains(watchedBases(s.cfg, root), "helpers.inc") {
+		t.Fatal("the client is not asked to report the listed file")
+	}
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 2}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -435,17 +447,88 @@ func TestScopeChangeRebuildsTheIndex(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.configure(); err != nil {
+	s.mu.Lock()
+	before := s.index
+	s.mu.Unlock()
+	if err := s.configure(); err != nil { // builds it again on its own
 		t.Fatal(err)
 	}
-	s.mu.Lock()
-	indexing := s.indexing
-	s.mu.Unlock()
-	if !indexing {
-		t.Fatal("excluding a folder did not build the index again")
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		s.mu.Lock()
+		ix, indexing := s.index, s.indexing
+		s.mu.Unlock()
+		if ix != before && !indexing {
+			if ix.Symbols(path) != nil {
+				t.Fatal("the rebuilt index holds an excluded file")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("excluding a folder did not build the index again")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A folder created with its parent in one batch is walked with it, and one
+// the index build never reads is not walked at all.
+func TestCreatedFoldersWalkedOnce(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	if s.index.Symbols(path) != nil {
-		t.Fatal("the rebuilt index holds an excluded file")
+	for _, dir := range []string{"app/deep", "node_modules/pkg"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, dir, "a.php"), []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := discoverUnder
+	t.Cleanup(func() { discoverUnder = old })
+	var walked []string
+	discoverUnder = func(paths, exclude []string) ([]string, error) {
+		walked = append(walked, paths...)
+		return old(paths, exclude)
+	}
+	var changes []fileChange
+	for _, dir := range []string{"app", "app/deep", "node_modules", "node_modules/pkg"} {
+		changes = append(changes, fileChange{URI: "file://" + filepath.Join(root, dir), Type: 1})
+	}
+	s.watchedFilesChanged(changes)
+	if len(walked) != 1 || walked[0] != filepath.Join(root, "app") {
+		t.Fatalf("walked %v", walked)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index.Symbols(filepath.Join(root, "app", "deep", "a.php")) == nil || s.index.Symbols(filepath.Join(root, "node_modules", "pkg", "a.php")) != nil {
+		t.Fatal("the files created under the folders are not those the build reads")
+	}
+}
+
+// A folder created or deleted as one event, holding what the configuration
+// or the format settings read, counts as a change of it.
+func TestFolderHoldingConfiguration(t *testing.T) {
+	root := t.TempDir()
+	rules := filepath.Join(root, "rules", "custom.rules")
+	if !touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rules"), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rul"), Type: 3}}) {
+		t.Fatal("a folder holding a configuration input is not one of its changes")
+	}
+	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/vendor/x/.editorconfig": false} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(root, strings.Split(name, "/")[0])
+		if got := formatConfigChanged([]fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
+			t.Errorf("%s created: format settings changed %v, want %v", name, got, want)
+		}
 	}
 }

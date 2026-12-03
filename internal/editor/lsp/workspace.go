@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -235,7 +236,7 @@ const (
 
 // changedKind tells what the change ch at path names: a file the index
 // build reads (were it in scope), a folder, or anything else.
-func changedKind(ix *index.Index, inScope func(string) bool, ch fileChange, path string) int {
+func changedKind(ix *index.Index, scope *project.Scope, ch fileChange, path string) int {
 	if strings.HasSuffix(strings.ToLower(path), ".php") {
 		return indexedFile
 	}
@@ -243,7 +244,7 @@ func changedKind(ix *index.Index, inScope func(string) bool, ch fileChange, path
 	switch {
 	case err == nil && info.IsDir():
 		return folder
-	case inScope(path) && (err == nil || ch.Type == 3 && ix != nil && ix.Symbols(path) != nil):
+	case scope.Holds(path) && (err == nil || ch.Type == 3 && ix != nil && ix.Symbols(path) != nil):
 		return indexedFile // listed, as a file
 	}
 	return otherPath
@@ -251,9 +252,19 @@ func changedKind(ix *index.Index, inScope func(string) bool, ch fileChange, path
 
 // filesUnder returns the PHP files the index build reads under the folder
 // dir.
-func filesUnder(cfg *config.Config, inScope func(string) bool, dir string) []string {
-	found, _ := project.Discover([]string{dir}, cfg.Exclude)
-	return slices.DeleteFunc(found, func(path string) bool { return !inScope(path) })
+func filesUnder(cfg *config.Config, scope *project.Scope, dir string) []string {
+	found, _ := discoverUnder([]string{dir}, cfg.Exclude)
+	return slices.DeleteFunc(found, func(path string) bool { return !scope.Holds(path) })
+}
+
+// createdAbove reports whether a folder holding path is among created.
+func createdAbove(created map[string]bool, path string) bool {
+	for dir := filepath.Dir(filepath.Clean(path)); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if created[dir] {
+			return true
+		}
+	}
+	return false
 }
 
 // file returns the path of the file the change names.
@@ -302,12 +313,8 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		cfg = s.cfg
 		s.mu.Unlock()
 	}
-	bl := baselinePath(cfg)
-	for _, ch := range changes {
-		if bl != "" && filepath.Clean(uriToPath(ch.URI)) == bl {
-			s.reloadBaseline()
-			break
-		}
+	if bl := baselinePath(cfg); bl != "" && touches([]string{bl}, changes) {
+		s.reloadBaseline()
 	}
 	// The index world follows Composer's metadata: build the index again,
 	// which reads every other change from disk too.
@@ -344,11 +351,31 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	// it is counted too; the rest (a log file deleted) is not.
 	var touched []fileChange
 	other := false
-	inScope := indexScope(cfg)
-	for _, ch := range changes {
+	scope := indexScope(cfg)
+	// The folders deleted: the files the index holds under them, all in one
+	// pass. The folders created: one created with its parent is walked with
+	// it.
+	kinds := make([]int, len(changes))
+	var gone []string
+	created := map[string]bool{}
+	for i, ch := range changes {
 		path := uriToPath(ch.URI)
-		switch kind := changedKind(ix, inScope, ch, path); {
-		case kind == indexedFile && !inScope(path):
+		kinds[i] = changedKind(ix, scope, ch, path)
+		switch {
+		case ch.Type == 3 && kinds[i] != indexedFile:
+			gone = append(gone, path)
+		case ch.Type == 1 && kinds[i] == folder:
+			created[filepath.Clean(path)] = true
+		}
+	}
+	var under map[string][]string
+	if ix != nil && len(gone) > 0 {
+		under = ix.PathsUnder(gone)
+	}
+	for i, ch := range changes {
+		path := uriToPath(ch.URI)
+		switch kind := kinds[i]; {
+		case kind == indexedFile && !scope.Holds(path):
 			if ch.closed || !opened[path] && ix != nil && ix.Symbols(path) != nil {
 				touched = append(touched, fileChange{URI: ch.URI, Type: 3, closed: ch.closed})
 			}
@@ -356,15 +383,18 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 			if !opened[path] || ch.closed {
 				touched = append(touched, ch)
 			}
-		case ch.Type == 3 && ix != nil && len(ix.PathsUnder(path)) > 0:
+		case ch.Type == 3 && len(under[filepath.Clean(path)]) > 0:
 			other = true
-			for _, under := range ix.PathsUnder(path) {
-				touched = append(touched, fileChange{Type: 3, path: under})
+			for _, file := range under[filepath.Clean(path)] {
+				touched = append(touched, fileChange{Type: 3, path: file})
 			}
 		case ch.Type == 1 && kind == folder:
-			for _, under := range filesUnder(cfg, inScope, path) {
+			if createdAbove(created, path) || !scope.Reaches(path) {
+				break
+			}
+			for _, file := range filesUnder(cfg, scope, path) {
 				other = true
-				touched = append(touched, fileChange{Type: 1, path: under})
+				touched = append(touched, fileChange{Type: 1, path: file})
 			}
 		case ch.Type == 2 || ix == nil || watchedName(cfg, root, path):
 			other = true
@@ -405,18 +435,50 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // settings read: an .editorconfig, or another formatter's configuration.
 func formatConfigChanged(changes []fileChange) bool {
 	for _, ch := range changes {
-		switch filepath.Base(uriToPath(ch.URI)) {
-		case ".editorconfig", "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
+		path := uriToPath(ch.URI)
+		if formatConfigName(filepath.Base(path)) {
+			return true
+		}
+		// A folder created as one event, with such a file in it.
+		if info, err := os.Stat(path); ch.Type == 1 && err == nil && info.IsDir() && holdsFormatConfig(path) {
 			return true
 		}
 	}
 	return false
 }
 
-// touches reports whether changes name one of paths.
+// formatConfigName reports whether a file named base sets format settings.
+func formatConfigName(base string) bool {
+	switch base {
+	case ".editorconfig", "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
+		return true
+	}
+	return false
+}
+
+// holdsFormatConfig reports whether a file below dir sets format settings,
+// past dependency and version-control folders.
+func holdsFormatConfig(dir string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err == nil && !d.IsDir() && formatConfigName(d.Name()):
+			found = true
+			return filepath.SkipAll
+		case err == nil && d.IsDir() && path != dir && slices.Contains([]string{"vendor", "node_modules", ".git"}, d.Name()):
+			return filepath.SkipDir
+		}
+		return err // an unreadable folder ends the walk
+	})
+	return found
+}
+
+// touches reports whether changes name one of paths, or a folder holding
+// one (created or deleted as one event).
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
-		if slices.Contains(paths, filepath.Clean(uriToPath(ch.URI))) {
+		changed := filepath.Clean(uriToPath(ch.URI))
+		if slices.ContainsFunc(paths, func(p string) bool { return p == changed || strings.HasPrefix(p, changed+string(filepath.Separator)) }) {
 			return true
 		}
 	}
@@ -969,6 +1031,8 @@ var (
 	readSaved = project.ReadSource
 	// readChanged reads a file a file event names.
 	readChanged = project.ReadSource
+	// discoverUnder walks a folder created for the PHP files it holds.
+	discoverUnder = project.Discover
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover

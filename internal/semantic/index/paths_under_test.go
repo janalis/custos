@@ -13,14 +13,22 @@ func TestPathsUnder(t *testing.T) {
 	for _, p := range []string{"/p/legacy/b.php", "/p/legacy/a.php", "/p/legacy/deep/c.php", "/p/legacyx/d.php", "/p/other.php"} {
 		ix.Add(&FileSymbols{Path: filepath.FromSlash(p)})
 	}
-	want := []string{filepath.FromSlash("/p/legacy/a.php"), filepath.FromSlash("/p/legacy/b.php"), filepath.FromSlash("/p/legacy/deep/c.php")}
-	for _, dir := range []string{"/p/legacy", "/p/legacy/"} {
-		if got := ix.PathsUnder(filepath.FromSlash(dir)); !slices.Equal(got, want) {
-			t.Errorf("PathsUnder(%q) = %v, want %v", dir, got, want)
+	f := filepath.FromSlash
+	under := ix.PathsUnder([]string{f("/p/legacy/"), f("/p/legacy/deep"), f("/p/none")})
+	want := map[string][]string{
+		f("/p/legacy"):      {f("/p/legacy/a.php"), f("/p/legacy/b.php"), f("/p/legacy/deep/c.php")},
+		f("/p/legacy/deep"): {f("/p/legacy/deep/c.php")},
+	}
+	if len(under) != len(want) {
+		t.Fatalf("PathsUnder = %v, want %v", under, want)
+	}
+	for dir, paths := range want {
+		if !slices.Equal(under[dir], paths) {
+			t.Errorf("under %s: %v, want %v", dir, under[dir], paths)
 		}
 	}
 	ix.Freeze()
-	if got := ix.PathsUnder(filepath.FromSlash("/p/none")); got != nil {
+	if got := ix.PathsUnder([]string{f("/p/none")}); got != nil {
 		t.Errorf("PathsUnder of a folder no file is under = %v", got)
 	}
 }
