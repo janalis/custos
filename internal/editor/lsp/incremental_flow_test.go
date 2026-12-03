@@ -1049,7 +1049,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	}{
 		{saved, 0, false},                    // opened as saved, closed untouched
 		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
-		{saved, 1, true},                     // edited, then back: a body read may have differed
+		{saved, 1, false},                    // edited, saved and read as saved by both views
 		{saved + " // edited", 1, true},      // a body edited: summaries read it
 	} {
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
@@ -1077,6 +1077,26 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 			t.Fatalf("%q: the index does not hold the saved file", tc.text)
 		}
+	}
+	// A body edited and read at a pause, then reverted with no pause: the
+	// summaries rest on the edit, so everything is built again.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " function body() { return 1; }"), revision: 1}
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte(saved + " function body() { return 2; }")
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte(saved)
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.mu.Lock()
+	reverted := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	if s.flowEpoch == reverted {
+		t.Fatal("closing after a body read at a pause was reverted built nothing again")
 	}
 	// Declarations typed and typed back before closing: answers may rest on
 	// them, so everything is built again.
@@ -1345,5 +1365,98 @@ func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 	s.close(uri)
 	if s.index.Symbols(path) != held {
 		t.Fatal("closing an unchanged file replaced its entry")
+	}
+}
+
+// Closing an edited document builds again unless the complexity view, as
+// the summaries, last read the file saved.
+func TestClosingAfterTheComplexityViewRead(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	const saved = "<?php function f($s) { return $s; }"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New(), repeatedunicodeprefixscan.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if !s.engine.NeedsFlow() || !s.engine.NeedsComplexity() {
+		t.Fatal("the rules do not read both views: the test proves nothing")
+	}
+	uri := "file://" + path
+	set := func(text string) {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	for _, tc := range []struct {
+		read    string
+		rebuild bool
+	}{
+		{saved + " // edited", true}, // the view read the edit, the summaries the file saved
+		{saved, false},               // both read the file saved
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved), revision: 1}
+		s.indexDoc(uri)
+		s.reindexDoc(uri)
+		set(tc.read)
+		s.refreshComplexity()
+		set(saved)
+		s.mu.Lock()
+		epoch := s.flowEpoch
+		s.mu.Unlock()
+		s.close(uri)
+		s.mu.Lock()
+		moved := s.flowEpoch != epoch
+		s.mu.Unlock()
+		if moved != tc.rebuild {
+			t.Fatalf("view read %q: closing built again %v", tc.read, moved)
+		}
+	}
+}
+
+// Without an index (not built yet, or its build failed), closing an edited
+// document builds the complexity view again unless it read the file saved.
+func TestClosingWithoutAnIndex(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	const saved = "<?php function f($s) { return $s; }"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	if s.index != nil || !s.engine.NeedsComplexity() {
+		t.Fatal("an index, or no complexity view: the test proves nothing")
+	}
+	uri := "file://" + path
+	for _, tc := range []struct {
+		read    string
+		rebuild bool
+	}{
+		{saved + " // edited", true},
+		{saved, false},
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.read), revision: 1}
+		s.refreshComplexity()
+		s.mu.Lock()
+		s.docs[uri].text = []byte(saved)
+		built := s.complexityBuilt
+		s.mu.Unlock()
+		s.close(uri)
+		s.mu.Lock()
+		rebuilt := s.complexityBuilt != built
+		s.mu.Unlock()
+		if rebuilt != tc.rebuild {
+			t.Fatalf("view read %q: closing built it again %v", tc.read, rebuilt)
+		}
 	}
 }

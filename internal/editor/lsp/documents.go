@@ -159,8 +159,22 @@ func putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
 func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed []typedState) {
 	s.mu.Lock()
 	ix, cfg, build, built, refreshing := s.index, s.cfg, s.flowBuild, s.flowSymbols[path], s.flowRefreshing > 0
+	running := refreshing || s.reflowing
+	needsFlow := s.engine != nil && s.engine.NeedsFlow()
+	needsComplexity := s.engine != nil && s.engine.NeedsComplexity()
+	var costs []byte
+	costsRead := false
+	if s.complexityBuilt != nil {
+		costs, costsRead = s.complexityBuilt.sources[path]
+	}
 	s.mu.Unlock()
 	if ix == nil {
+		// No index: only the complexity view may have read the buffer.
+		if needsComplexity && costsRead {
+			if saved, err := readSaved(path); err != nil || !bytes.Equal(costs, saved) {
+				s.reanalyzeAll() // builds the view again first
+			}
+		}
 		return
 	}
 	saved, err := readSaved(path)
@@ -170,7 +184,13 @@ func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed
 	if held == nil {
 		held = &index.FileSymbols{Path: path}
 	}
-	inert := revision == 0 && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+	// Edited, then saved: nothing built rests on the edits when what the
+	// summaries and the complexity view last read is the file saved, and no
+	// update reading an older buffer is in progress.
+	savedRead := err == nil && bytes.Equal(saved, text) && !running &&
+		(!needsFlow || build != nil && readAs(build.Source(path))(saved)) &&
+		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
+	inert := (revision == 0 || savedRead) && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
 		(built == nil || index.Fingerprint(built) == print) &&
 		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
 	if !inert {
@@ -179,6 +199,12 @@ func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed
 	}
 	// What a build may have read of the buffer is what it reads now.
 	putSymbols(ix, target, err == nil)
+}
+
+// readAs reports, for a source a build was given (src, ok), whether it is
+// saved.
+func readAs(src []byte, ok bool) func(saved []byte) bool {
+	return func(saved []byte) bool { return ok && bytes.Equal(src, saved) }
 }
 
 // restoreClosed puts back into the index the declarations of the saved
