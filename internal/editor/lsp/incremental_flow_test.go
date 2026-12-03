@@ -1521,9 +1521,10 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	s.mu.Unlock()
 	s.close(uri)
 	s.mu.Lock()
-	s.indexing = false
+	s.indexing, s.pending = false, nil
+	analyzed := s.docs[uother].analyzed
 	s.mu.Unlock()
-	if s.docs[uother].analyzed != -1 {
+	if analyzed != -1 {
 		t.Fatal("closing during an index build analyzed the documents")
 	}
 }
@@ -1608,5 +1609,26 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 				time.Sleep(time.Millisecond)
 			}
 		})
+	}
+}
+
+// A delete event handled after the file was created again (events handled
+// out of order) leaves the file indexed: the disk is read, not the event.
+func TestLateDeleteEvent(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class Back {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
+		t.Fatal("a late delete event removed a file on disk")
 	}
 }

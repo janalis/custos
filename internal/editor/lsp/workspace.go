@@ -223,10 +223,9 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if ix == nil {
 			continue
 		}
-		if ch.Type == 3 {
-			ix.Remove(path)
-			continue
-		}
+		// The disk as it is now, whatever the event says: events handled out
+		// of order (each on its own goroutine, or replayed after an index
+		// build) then leave the index as the disk is.
 		src, err := project.ReadSource(path)
 		if err != nil {
 			ix.Remove(path)

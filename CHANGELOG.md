@@ -101,11 +101,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   `.inc` file, an unsaved buffer) no longer leaves its unsaved declarations
   in the project index: the editor puts the saved file's declarations back
   (none when it was never saved). When the closed text differed from the
-  saved file or was edited, it also rebuilds the flow summaries and the
-  complexity view and analyzes the open documents again.
-- Closing an edited document whose file is not named `.php` after saving it
-  no longer rebuilds the flow summaries and the complexity view when both
-  last read the saved text and no update of the document is pending.
+  saved file, or the flow summaries or the complexity view last read
+  something else than the saved text (an edit not saved, or an update still
+  pending), it also rebuilds them and analyzes the open documents again.
+- A file event handled out of order (a delete after the file was created
+  again) no longer removes a file that exists from the project index: the
+  editor reads the disk for every event.
 - When the project index's build fails, the editor replays the changes
   held back during the build (a closed document, a file changed on disk)
   and analyzes the open documents again, as a finished build does; they
