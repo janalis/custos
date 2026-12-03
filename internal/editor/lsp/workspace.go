@@ -250,11 +250,23 @@ func changedKind(ix *index.Index, scope *project.Scope, ch fileChange, path stri
 	return otherPath
 }
 
-// filesUnder returns the PHP files the index build reads under the folder
-// dir.
-func filesUnder(cfg *config.Config, scope *project.Scope, dir string) []string {
-	found, _ := discoverUnder([]string{dir}, cfg.Exclude)
-	return slices.DeleteFunc(found, func(path string) bool { return !scope.Holds(path) })
+// filesUnder returns the files the index build reads under the folders
+// created: those its own walk of the project finds there, so that a folder
+// renamed or moved holds what a build would read of it. The project is
+// walked once, and only when one of the folders lies on its way.
+func filesUnder(cfg *config.Config, scope *project.Scope, created map[string]bool) []string {
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(created)), scope.Reaches) {
+		return nil
+	}
+	paths := make([]string, 0, len(cfg.Paths))
+	for _, p := range cfg.Paths {
+		paths = append(paths, filepath.Join(cfg.Root, p))
+	}
+	files := indexSources(cfg.Root, nil, paths, cfg.Exclude)
+	return slices.DeleteFunc(files, func(file string) bool {
+		file, _ = filepath.Abs(file)
+		return !createdAbove(created, file)
+	})
 }
 
 // createdAbove reports whether a folder holding path is among created.
@@ -352,6 +364,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	var touched []fileChange
 	other := false
 	scope := indexScope(cfg)
+	bases := watchedBases(cfg, root)
 	// The folders deleted: the files the index holds under them, all in one
 	// pass. The folders created: one created with its parent is walked with
 	// it.
@@ -389,16 +402,14 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 				touched = append(touched, fileChange{Type: 3, path: file})
 			}
 		case ch.Type == 1 && kind == folder:
-			if createdAbove(created, path) || !scope.Reaches(path) {
-				break
-			}
-			for _, file := range filesUnder(cfg, scope, path) {
-				other = true
-				touched = append(touched, fileChange{Type: 1, path: file})
-			}
-		case ch.Type == 2 || ix == nil || watchedName(cfg, root, path):
+			// Below: the files the build reads under the folders created.
+		case ch.Type == 2 || ix == nil || watchedName(bases, path):
 			other = true
 		}
+	}
+	for _, file := range filesUnder(cfg, scope, created) {
+		other = true
+		touched = append(touched, fileChange{Type: 1, path: file})
 	}
 	for _, ch := range touched {
 		if ix == nil {
@@ -434,17 +445,34 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // formatConfigChanged reports whether changes touch a file the format
 // settings read: an .editorconfig, or another formatter's configuration.
 func formatConfigChanged(changes []fileChange) bool {
+	created := map[string]bool{}
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
 		if formatConfigName(filepath.Base(path)) {
 			return true
 		}
-		// A folder created as one event, with such a file in it.
-		if info, err := os.Stat(path); ch.Type == 1 && err == nil && info.IsDir() && holdsFormatConfig(path) {
+		if ch.Type == 1 && !dependencyFolder(path) {
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
+				created[filepath.Clean(path)] = true
+			}
+		}
+	}
+	// A folder created as one event, with such a file in it; one created
+	// with its parent is walked with it.
+	for dir := range created {
+		if !createdAbove(created, dir) && holdsFormatConfig(dir) {
 			return true
 		}
 	}
 	return false
+}
+
+// dependencyFolder reports whether path lies in, or is, a dependency or
+// version-control folder, whose format settings are not the project's.
+func dependencyFolder(path string) bool {
+	return slices.ContainsFunc(strings.Split(filepath.ToSlash(path), "/"), func(name string) bool {
+		return name == "vendor" || name == "node_modules" || name == ".git"
+	})
 }
 
 // formatConfigName reports whether a file named base sets format settings.
@@ -465,7 +493,7 @@ func holdsFormatConfig(dir string) bool {
 		case err == nil && !d.IsDir() && formatConfigName(d.Name()):
 			found = true
 			return filepath.SkipAll
-		case err == nil && d.IsDir() && path != dir && slices.Contains([]string{"vendor", "node_modules", ".git"}, d.Name()):
+		case err == nil && d.IsDir() && dependencyFolder(d.Name()):
 			return filepath.SkipDir
 		}
 		return err // an unreadable folder ends the walk
@@ -1031,8 +1059,9 @@ var (
 	readSaved = project.ReadSource
 	// readChanged reads a file a file event names.
 	readChanged = project.ReadSource
-	// discoverUnder walks a folder created for the PHP files it holds.
-	discoverUnder = project.Discover
+	// indexSources walks the project as the index build does (see
+	// filesUnder).
+	indexSources = project.IndexSources
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover

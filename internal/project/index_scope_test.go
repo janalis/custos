@@ -71,7 +71,7 @@ func TestIndexScopeReaches(t *testing.T) {
 	scope := IndexScope(root, []string{filepath.Join(root, "app", "src")}, []string{"generated"})
 	for dir, want := range map[string]bool{
 		"app": true, "app/src": true, "app/src/deep": true, "vendor/acme": true, ".": true,
-		"app/src/generated": false, "app/other": false, "node_modules": false, "app/src/.cache": false,
+		"app/other": false, "node_modules": false,
 	} {
 		if got := scope.Reaches(filepath.Join(root, dir)); got != want {
 			t.Errorf("Reaches(%s) = %v, want %v", dir, got, want)

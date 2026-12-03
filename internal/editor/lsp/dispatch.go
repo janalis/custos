@@ -15,28 +15,7 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 		return s.initialize(m.Params)
 	case "initialized":
 		if s.watchDynamic {
-			// Ask the client to report PHP file changes so the project index
-			// follows edits made outside open buffers (git checkout, codegen…),
-			// baseline changes so regenerating it takes effect, and Composer
-			// metadata changes so the index world follows installs.
-			// JSON covers Composer's metadata, custos.json and the custom rule
-			// files, including those the configuration lists later.
-			// .editorconfig files and the other formatters' configuration
-			// set the format settings.
-			// Folders come and go as one event each, which no glob of
-			// files matches: every creation and deletion is reported (kind
-			// 1|4), and those naming none of these files nor a folder are
-			// ignored (see applyChanges).
-			watchers := []any{map[string]any{"globPattern": "**/*.php"}, map[string]any{"globPattern": "**/*.json"}, map[string]any{"globPattern": "**/*", "kind": 5}}
-			s.mu.Lock()
-			for _, base := range watchedBases(s.cfg, s.root) {
-				watchers = append(watchers, map[string]any{"globPattern": "**/" + base})
-			}
-			s.mu.Unlock()
-			_ = s.c.request("client/registerCapability", map[string]any{"registrations": []any{map[string]any{
-				"id": "custos-php-watch", "method": "workspace/didChangeWatchedFiles",
-				"registerOptions": map[string]any{"watchers": watchers},
-			}}})
+			s.registerWatchers()
 		}
 		if s.beginIndexing() {
 			go s.buildIndex()

@@ -131,6 +131,9 @@ type Server struct {
 	resolve  bool // client supports codeAction/resolve
 	// watchDynamic: client supports dynamic registration of file watchers.
 	watchDynamic bool
+	// watched holds the names watchedBases gave when the watchers were
+	// registered, nil before.
+	watched []string
 	// indexing is true while the initial project index is being built;
 	// file changes arriving meanwhile are queued in pending and replayed.
 	indexing        bool

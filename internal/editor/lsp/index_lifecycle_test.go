@@ -471,42 +471,77 @@ func TestScopeChangeRebuildsTheIndex(t *testing.T) {
 	}
 }
 
-// A folder created with its parent in one batch is walked with it, and one
-// the index build never reads is not walked at all.
-func TestCreatedFoldersWalkedOnce(t *testing.T) {
+// The folders created in a batch take what the index build reads under
+// them, from one walk of the project as the build walks it: a project path
+// whose name is excluded elsewhere, a declaration stub; not a dependency.
+func TestCreatedFolders(t *testing.T) {
 	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","modules/lib"],"exclude":["lib"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"src", "modules/lib"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	for _, dir := range []string{"app/deep", "node_modules/pkg"} {
-		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+	held := map[string]bool{"modules/lib/inner/a.php": true, "src/app/deep/b.php": true, "src/app/ext.stub.php": true, "src/app/lib/c.php": false, "node_modules/pkg/d.php": false}
+	for name := range held {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, dir, "a.php"), []byte("<?php"), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	old := discoverUnder
-	t.Cleanup(func() { discoverUnder = old })
-	var walked []string
-	discoverUnder = func(paths, exclude []string) ([]string, error) {
-		walked = append(walked, paths...)
-		return old(paths, exclude)
+	old := indexSources
+	t.Cleanup(func() { indexSources = old })
+	walks := 0
+	indexSources = func(root string, files, paths, exclude []string) []string {
+		walks++
+		return old(root, files, paths, exclude)
 	}
 	var changes []fileChange
-	for _, dir := range []string{"app", "app/deep", "node_modules", "node_modules/pkg"} {
+	for _, dir := range []string{"modules/lib/inner", "src/app", "src/app/deep", "src/app/lib", "node_modules", "node_modules/pkg"} {
 		changes = append(changes, fileChange{URI: "file://" + filepath.Join(root, dir), Type: 1})
 	}
 	s.watchedFilesChanged(changes)
-	if len(walked) != 1 || walked[0] != filepath.Join(root, "app") {
-		t.Fatalf("walked %v", walked)
+	if walks != 1 {
+		t.Fatalf("the project was walked %d times for one batch", walks)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.index.Symbols(filepath.Join(root, "app", "deep", "a.php")) == nil || s.index.Symbols(filepath.Join(root, "node_modules", "pkg", "a.php")) != nil {
-		t.Fatal("the files created under the folders are not those the build reads")
+	for name, want := range held {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != want {
+			t.Errorf("%s indexed: %v, want %v", name, got, want)
+		}
+	}
+}
+
+// The names watched follow the configuration: a file listed later is
+// watched from then on.
+func TestWatchersFollowTheConfiguration(t *testing.T) {
+	root := t.TempDir()
+	var out strings.Builder
+	s := whiteBox(t, root, &out, untrustedshellcommand.New())
+	s.registerWatchers()
+	s.registerWatchers() // the same names: nothing sent
+	if n := strings.Count(out.String(), "client/registerCapability"); n != 1 || strings.Contains(out.String(), "helpers.inc") {
+		t.Fatalf("registered %d times: %s", n, out.String())
+	}
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","lib/helpers.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "client/unregisterCapability") || !strings.Contains(out.String(), `"**/helpers.inc"`) {
+		t.Fatalf("a file listed later is not watched: %s", out.String())
 	}
 }
 
@@ -518,7 +553,7 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 	if !touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rules"), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rul"), Type: 3}}) {
 		t.Fatal("a folder holding a configuration input is not one of its changes")
 	}
-	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/vendor/x/.editorconfig": false} {
+	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/vendor/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)

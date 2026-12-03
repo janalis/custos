@@ -61,15 +61,12 @@ func (sc *Scope) Holds(path string) bool {
 	return false
 }
 
-// Reaches reports whether the build may read a file below the folder dir:
-// one in scope there, or a project path or the vendor directory below it.
+// Reaches reports whether the folder dir lies on the way to what the build
+// reads: in or below a project path or the vendor directory, or above one.
 func (sc *Scope) Reaches(dir string) bool {
 	dir = absolute(dir)
-	if sc.Holds(filepath.Join(dir, "x.php")) {
-		return true
-	}
 	for _, p := range append([]string{sc.vendor}, sc.project...) {
-		if p == dir || within(p, dir) {
+		if p == dir || within(p, dir) || within(dir, p) {
 			return true
 		}
 	}
