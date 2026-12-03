@@ -399,8 +399,8 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 }
 
 // openBuffer returns the buffer of a document open on path: the one under
-// uri, else the one with the smallest URI, so that two spellings open at
-// once always give the same; s.mu held.
+// uri, else the one with the smallest URI, so that file changes take the
+// same one whatever the map order; s.mu held.
 func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
 	if d, ok := s.docs[uri]; ok && d.path == path {
 		return d.text, true

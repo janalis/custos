@@ -1838,6 +1838,27 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
 		t.Fatalf("the index does not hold the buffer opened meanwhile: %v", fs)
 	}
+	// Deleted on disk while a document opened again on it.
+	s.mu.Lock()
+	delete(s.docs, uri)
+	s.mu.Unlock()
+	addSource(s.index, s.cfg, path, []byte("<?php class Generated {}"))
+	readChanged = func(string) ([]byte, error) { t.Fatal("a delete read the disk"); return nil, nil }
+	s.mu.Lock()
+	ix := s.index
+	s.mu.Unlock()
+	s.installMu.Lock()
+	go func() {
+		s.mu.Lock()
+		const text = "<?php class Reopened {}"
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
+		s.mu.Unlock()
+		s.installMu.Unlock()
+	}()
+	s.installChange(ix, s.cfg, fileChange{URI: uri, Type: 3}, path)
+	if fs := ix.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Reopened" {
+		t.Fatalf("a delete removed the buffer of a document open on the file: %v", fs)
+	}
 }
 
 // A file open under two spellings of its URI: a change takes the buffer
@@ -1847,6 +1868,8 @@ func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
 	s.docs["file://localhost/p/a.php"] = &document{path: "/p/a.php", text: []byte("B")}
 	s.docs["file:///p/b.php"] = &document{path: "/p/b.php", text: []byte("other")}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	for range 20 {
 		if text, open := s.openBuffer("file://localhost/p/a.php", "/p/a.php"); !open || string(text) != "B" {
 			t.Fatalf("not the buffer under the change's URI: %q", text)
