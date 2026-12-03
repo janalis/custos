@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1614,27 +1612,6 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 	}
 }
 
-// A delete event handled after the file was created again (events handled
-// out of order) leaves the file indexed: the disk is read, not the event.
-func TestLateDeleteEvent(t *testing.T) {
-	root := t.TempDir()
-	path := filepath.Join(root, "a.php")
-	if err := os.WriteFile(path, []byte("<?php class Back {}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
-	if !s.beginIndexing() {
-		t.Fatal("index not requested")
-	}
-	s.buildIndex()
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
-		t.Fatal("a late delete event removed a file on disk")
-	}
-}
-
 // A file renamed to another case: the old name leaves the index even where
 // the filesystem ignores case (it then still opens the file).
 func TestRenamedToAnotherCase(t *testing.T) {
@@ -1659,13 +1636,12 @@ func TestRenamedToAnotherCase(t *testing.T) {
 	}
 }
 
-// Events for one file handled side by side leave the index as the disk is:
-// a delete handled while a create's read is indexed waits for it, then reads
-// the disk as it is.
-func TestConcurrentFileEvents(t *testing.T) {
+// Watched-file batches apply in the order they arrive: a delete, then the
+// file created again, leaves it indexed.
+func TestFileEventsInOrder(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
-	if err := os.WriteFile(path, []byte("<?php class Flip {}"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("<?php class Back {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
@@ -1673,37 +1649,34 @@ func TestConcurrentFileEvents(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	old := readDisk
-	t.Cleanup(func() { readDisk = old })
-	read, deleted := make(chan struct{}), make(chan struct{})
-	var calls atomic.Int32
-	readDisk = func(p string) ([]byte, bool) {
-		src, ok := old(p)
-		if calls.Add(1) == 1 {
-			close(read)
-			// The delete runs meanwhile, unless it waits for this read to
-			// be indexed.
-			select {
-			case <-deleted:
-			case <-time.After(100 * time.Millisecond):
+	for range 50 {
+		// The worker may not start before both are queued.
+		s.diskMu.Lock()
+		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 3}})
+		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
+		s.diskMu.Unlock()
+		deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+		for {
+			s.diskQueueMu.Lock()
+			idle := !s.diskWorking
+			s.diskQueueMu.Unlock()
+			if idle {
+				break
 			}
+			if time.Now().After(deadline) {
+				t.Fatal("the file events were never applied")
+			}
+			time.Sleep(time.Millisecond)
 		}
-		return src, ok
-	}
-	var wg sync.WaitGroup
-	wg.Go(func() { s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 1}}) })
-	<-read
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	wg.Go(func() {
-		s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
-		close(deleted)
-	})
-	wg.Wait()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.index.Symbols(path) != nil {
-		t.Fatal("a create read before the delete was indexed after it")
+		// However they were applied, none is still applying.
+		time.Sleep(testbudget.Of(10 * time.Millisecond))
+		s.diskMu.Lock()
+		s.mu.Lock()
+		held := s.index.Symbols(path) != nil
+		s.mu.Unlock()
+		s.diskMu.Unlock()
+		if !held {
+			t.Fatal("a delete applied after the create that followed it")
+		}
 	}
 }

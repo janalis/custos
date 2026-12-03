@@ -106,8 +106,14 @@ type Server struct {
 	// one step (see installBuffer).
 	flowStates uint64
 	installMu  sync.Mutex
-	// diskMu makes reading a file changed on disk and indexing it one step.
-	diskMu sync.Mutex
+	// diskMu is held while file changes are applied: by the worker for one
+	// batch of watched-file events, and by an index build while it takes
+	// and replays the changes queued during it, so they apply in the order
+	// they arrived. diskQueue holds the batches the worker has yet to apply.
+	diskMu      sync.Mutex
+	diskQueueMu sync.Mutex
+	diskQueue   [][]fileChange
+	diskWorking bool
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.

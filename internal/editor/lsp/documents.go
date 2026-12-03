@@ -99,6 +99,9 @@ func (s *Server) close(uri string) {
 			s.closeUnsummarized(d.path)
 		}
 	}
+	// After the file events queued before it (see diskMu).
+	s.diskMu.Lock()
+	defer s.diskMu.Unlock()
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 

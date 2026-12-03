@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -41,10 +40,11 @@ func (s *Server) beginIndexing() bool {
 // abandonIndex ends a failed index build, unless a later one replaced it
 // or it ended already: analyses go on without the project index it was to
 // build. As a finished build does, it takes the changes queued meanwhile (a
-// document closed, a file changed on disk), then replays them and analyzes
-// the open documents again on a goroutine guarded on its own: it may run in
-// a recover handler.
+// document closed, a file changed on disk) and replays them before any file
+// event arriving after them (see diskMu), then analyzes the open documents
+// again, on a goroutine guarded on its own: it may run in a recover handler.
 func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
+	s.diskMu.Lock()
 	s.mu.Lock()
 	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
 	var queued []fileChange
@@ -59,15 +59,53 @@ func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	stopping := s.lifetime().Err() != nil
 	s.mu.Unlock()
 	if !abandoned || stopping {
+		s.diskMu.Unlock()
 		return
 	}
 	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
-		if len(queued) > 0 {
-			s.watchedFilesChanged(queued)
-		}
+		func() {
+			defer s.diskMu.Unlock()
+			if len(queued) > 0 {
+				s.watchedFilesChanged(queued)
+			}
+		}()
 		s.reanalyzeAll()
 	})
+}
+
+// queueFileChanges applies a batch of watched-file events after those
+// queued before it, on the worker it starts when none runs.
+func (s *Server) queueFileChanges(changes []fileChange) {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskQueue = append(s.diskQueue, changes)
+	if !s.diskWorking {
+		s.diskWorking = true
+		go s.applyFileChanges()
+	}
+}
+
+// applyFileChanges applies the queued batches of watched-file events in
+// order, until none is left.
+func (s *Server) applyFileChanges() {
+	for {
+		s.diskQueueMu.Lock()
+		if len(s.diskQueue) == 0 {
+			s.diskWorking = false
+			s.diskQueueMu.Unlock()
+			return
+		}
+		batch := s.diskQueue[0]
+		s.diskQueue = s.diskQueue[1:]
+		s.diskQueueMu.Unlock()
+		func() {
+			defer s.guard("file changes", nil)
+			s.diskMu.Lock()
+			defer s.diskMu.Unlock()
+			s.watchedFilesChanged(batch)
+		}()
+	}
 }
 
 // buildIndex indexes the workspace (and vendor) after beginIndexing, then
@@ -108,23 +146,33 @@ func (s *Server) buildIndex() {
 	for d, text := range buffers {
 		parsed[d] = extractSource(cfg, d.path, text)
 	}
-	s.mu.Lock()
-	if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
-		// Replaced (its index may be incomplete) or the server stops.
+	// The changes queued meanwhile replay before any file event arriving
+	// after them (see diskMu).
+	published := func() bool {
+		s.diskMu.Lock()
+		defer s.diskMu.Unlock()
+		s.mu.Lock()
+		if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
+			// Replaced (its index may be incomplete) or the server stops.
+			s.mu.Unlock()
+			return false
+		}
+		indexBuffers(ix, cfg, s.docs, buffers, parsed)
+		s.engine = e.WithIndex(ix)
+		s.index, s.worldKey = ix, worldKey
+		s.flowEpoch++ // the build in use read the index replaced
+		s.flowTypedStates = nil
+		s.indexing = false
+		queued := s.pending
+		s.pending = nil
 		s.mu.Unlock()
+		if len(queued) > 0 {
+			s.watchedFilesChanged(queued) // replays and re-analyses
+		}
+		return true
+	}()
+	if !published {
 		return
-	}
-	indexBuffers(ix, cfg, s.docs, buffers, parsed)
-	s.engine = e.WithIndex(ix)
-	s.index, s.worldKey = ix, worldKey
-	s.flowEpoch++ // the build in use read the index replaced
-	s.flowTypedStates = nil
-	s.indexing = false
-	queued := s.pending
-	s.pending = nil
-	s.mu.Unlock()
-	if len(queued) > 0 {
-		s.watchedFilesChanged(queued) // replays and re-analyses
 	}
 	// One flow build, over the final index and the open buffers.
 	s.refreshFlow()
@@ -219,24 +267,22 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 			other = true
 		}
 	}
-	// The disk as it is now, whatever the event says, read and indexed in
-	// one step per file: events handled out of order (each batch on its own
-	// goroutine, or replayed after an index build) then leave the index as
-	// the disk is.
-	s.diskMu.Lock()
 	for _, ch := range touched {
 		path := uriToPath(ch.URI)
 		if ix == nil {
 			continue
 		}
-		src, ok := readDisk(path)
-		if !ok {
+		if ch.Type == 3 {
+			ix.Remove(path)
+			continue
+		}
+		src, err := project.ReadSource(path)
+		if err != nil {
 			ix.Remove(path)
 			continue
 		}
 		addSource(ix, cfg, path, src)
 	}
-	s.diskMu.Unlock()
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
 		// update that started before, which read none or part of it, is no
@@ -266,20 +312,6 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.refreshFlow()
 	}
 	s.reanalyzeAll()
-}
-
-// readExact reads the file at path when its directory lists that exact
-// name: on a filesystem ignoring case, the old name of a file renamed to
-// another case opens the new one.
-func readExact(path string) ([]byte, bool) {
-	src, err := project.ReadSource(path)
-	if err != nil {
-		return nil, false
-	}
-	// A directory that cannot be listed tells no name: not found exactly.
-	entries, _ := os.ReadDir(filepath.Dir(path))
-	base := filepath.Base(path)
-	return src, slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.Name() == base })
 }
 
 // formatConfigChanged reports whether changes touch a file the format
@@ -805,8 +837,6 @@ func indexWorkspace(ctx context.Context, root string, files []string, opt syntax
 var (
 	// readSaved reads the saved file of an open document.
 	readSaved = project.ReadSource
-	// readDisk reads a file changed on disk (see readExact).
-	readDisk = readExact
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover

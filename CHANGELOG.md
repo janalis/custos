@@ -104,11 +104,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   saved file, or the flow summaries or the complexity view last read
   something other than the saved text (an edit not saved, or an update still
   pending), it also rebuilds them and analyzes the open documents again.
-- A file event handled out of order (a delete after the file was created
-  again, or batches handled side by side) no longer leaves the project index
-  different from the disk: the editor reads and indexes the file as the disk
-  holds it for every event, one file at a time, and a file renamed to
-  another case leaves its old name even where the filesystem ignores case.
+- The editor applies file events in the order they arrive, and replays
+  those held back during a project index build before any later one: a
+  file deleted then created again no longer drops out of the index when the
+  events were handled out of order.
 - When the project index's build fails, the editor replays the changes
   held back during the build (a closed document, a file changed on disk)
   and analyzes the open documents again, as a finished build does; they
