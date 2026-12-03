@@ -2,6 +2,8 @@ package flow
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -136,5 +138,192 @@ func TestOptionsPrintWithoutProvider(t *testing.T) {
 	}
 	if (*Snapshot)(nil).Options() != (Options{}) {
 		t.Fatal("snapshot options")
+	}
+}
+
+// changeOf replaces the declarations of the file at path in ix and returns
+// the change.
+func changeOf(t *testing.T, ix *index.Index, path, src string) *index.Change {
+	t.Helper()
+	was := ix.Symbols(path)
+	now := index.Extract(syntax.Parse(path, []byte("<?php "+src), syntax.Options{Version: phpversion.Max}))
+	ix.Add(now)
+	return ix.Change(was, now)
+}
+
+// A recording provider forgets the answers that asked what a declaration
+// change reaches (through the file declaring them, or their file's
+// summaries), and those alone.
+func TestVendorDrop(t *testing.T) {
+	files := map[string]string{
+		"vendor/lib/f.php": `namespace Lib; function pass($x) { return (new \Proj)->m($x); } function same($x) { return $x; }`,
+		"vendor/lib/g.php": `namespace Lib; function apart($x) { return $x; }`,
+	}
+	e, _, vendor, _ := vendorEnvironment(t, `class Proj { function m($x) { return $x; } }`, files)
+	ix := e.types.Index
+	changeOf(t, ix, "src/more.php", `namespace Lib;`)
+	rec := vendor.Recording()
+	if vendor.Records() || !rec.Records() {
+		t.Fatal("recording")
+	}
+	for _, key := range []string{`lib\pass`, `lib\same`, `lib\apart`, `lib\missing`} {
+		rec.lookup(key)
+	}
+	pendingKeys := func() []string {
+		keys := slices.Collect(maps.Keys(rec.Pending()))
+		slices.Sort(keys)
+		return keys
+	}
+	rec.Drop(changeOf(t, ix, "src/app.php", `class Proj { function m($x) { return 1; } function n() {} }`))
+	if got := pendingKeys(); !slices.Equal(got, []string{`lib\pass`, `lib\same`}) {
+		t.Fatalf("pending %v", got)
+	}
+	if _, ok := rec.lookup(`lib\pass`); !ok {
+		t.Fatal("a dropped answer is not answered again")
+	}
+	// Settling what Pending told settles but the keys forgotten since.
+	pending := rec.Pending()
+	rec.Drop(changeOf(t, ix, "src/app.php", `class Proj { function m($x) { return 1; } function n() {} function o() {} }`))
+	rec.Settle(pending)
+	if got := pendingKeys(); !slices.Equal(got, []string{`lib\pass`}) {
+		t.Fatalf("pending after settling %v", got)
+	}
+	rec.Settle(rec.Pending())
+	// Declaring the missing function changes where it is declared.
+	rec.Drop(changeOf(t, ix, "src/more.php", `namespace Lib; function missing() {}`))
+	if got := pendingKeys(); !slices.Equal(got, []string{`lib\missing`}) {
+		t.Fatalf("pending %v", got)
+	}
+	// A provider that does not record forgets every answer, none pending:
+	// its builds summarize every file again.
+	vendor.lookup(`lib\apart`)
+	vendor.Drop(changeOf(t, ix, "src/more.php", `namespace Lib;`))
+	if vendor.answers.Len() != 0 || len(vendor.Pending()) != 0 {
+		t.Fatalf("answers %d, pending %v", vendor.answers.Len(), vendor.Pending())
+	}
+}
+
+// An answer computed across a Drop may rest on what it forgot: it is
+// computed again.
+func TestVendorAnswerAcrossDrop(t *testing.T) {
+	ix := index.New(stubs.Index())
+	ix.Add(index.Extract(syntax.Parse("vendor/lib/f.php", []byte(`<?php namespace Lib; function pass($x) { return $x; }`), syntax.Options{Version: phpversion.Max})))
+	changeOf(t, ix, "src/app.php", `function one() {}`)
+	var rec *Vendor
+	reads := 0
+	read := func(string) ([]byte, error) {
+		if reads++; reads == 1 {
+			rec.Drop(changeOf(t, ix, "src/app.php", `function other() {}`))
+		}
+		return []byte(`<?php namespace Lib; function pass($x) { return \one($x); }`), nil
+	}
+	rec = NewVendor(ix, syntax.Options{Version: phpversion.Max}, false, func(path string) bool { return strings.HasPrefix(path, "vendor/") }, read).Recording()
+	if _, ok := rec.lookup(`lib\pass`); !ok {
+		t.Fatal("unanswered")
+	}
+	// The file was summarized after the Drop: computed again, the answer
+	// takes it as it is, and is kept.
+	if reads != 1 || rec.answers.Len() != 1 {
+		t.Fatalf("reads %d, answers %d", reads, rec.answers.Len())
+	}
+}
+
+// An answer computed across a Drop at every try is given, not kept.
+func TestVendorAnswerAcrossEveryDrop(t *testing.T) {
+	ix := index.New(stubs.Index())
+	ix.Add(index.Extract(syntax.Parse("vendor/lib/f.php", []byte(`<?php namespace Lib; function pass($x) { return $x; }`), syntax.Options{Version: phpversion.Max})))
+	var rec *Vendor
+	tries := 0
+	within := func(path string) bool {
+		tries++
+		rec.Drop(changeOf(t, ix, "src/app.php", []string{`function other() {}`, `function one() {}`}[tries%2]))
+		return strings.HasPrefix(path, "vendor/")
+	}
+	read := func(string) ([]byte, error) {
+		return []byte(`<?php namespace Lib; function pass($x) { return $x; }`), nil
+	}
+	rec = NewVendor(ix, syntax.Options{Version: phpversion.Max}, false, within, read).Recording()
+	if _, ok := rec.lookup(`lib\pass`); !ok {
+		t.Fatal("unanswered")
+	}
+	if tries != lookupTries || rec.answers.Len() != 0 {
+		t.Fatalf("tries %d, answers %d", tries, rec.answers.Len())
+	}
+}
+
+// Lookups and Drops run side by side.
+func TestVendorDropConcurrently(t *testing.T) {
+	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function a($x) { return $x; } function b($x) { return a($x); }`}
+	e, _, vendor, _ := vendorEnvironment(t, ``, files)
+	rec := vendor.Recording()
+	change := e.types.Index.Change(nil, nil)
+	var wg sync.WaitGroup
+	for i := range 32 {
+		wg.Go(func() {
+			if i%4 == 0 {
+				rec.Drop(change)
+			} else {
+				rec.lookup([]string{`lib\a`, `lib\b`}[i%2])
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// BenchmarkVendorLookup times a dependency answer found (hit) and computed
+// (miss: a new provider each time), by a provider that records what its
+// answers ask and by one that does not (go test -bench VendorLookup
+// -benchmem).
+func BenchmarkVendorLookup(b *testing.B) {
+	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function pass($x) { return $x; }`}
+	_, _, vendor, _ := vendorEnvironment(b, ``, files)
+	for _, tc := range []struct {
+		name string
+		make func() *Vendor
+	}{{"plain", func() *Vendor { return vendor.Recording().plain() }}, {"recording", vendor.Recording}} {
+		b.Run(tc.name+"/hit", func(b *testing.B) {
+			v := tc.make()
+			v.lookup(`lib\pass`)
+			for b.Loop() {
+				v.lookup(`lib\pass`)
+			}
+		})
+		b.Run(tc.name+"/miss", func(b *testing.B) {
+			for b.Loop() {
+				tc.make().lookup(`lib\pass`)
+			}
+		})
+	}
+}
+
+// plain returns a provider answering as v that records nothing.
+func (v *Vendor) plain() *Vendor {
+	return NewVendor(v.index, v.parse, v.assert, v.within, v.read)
+}
+
+// ConsultedKeys yields what Consulted returns, and stops when told.
+func TestConsultedKeys(t *testing.T) {
+	f := &File{held: []string{"a", "b"}, served: map[string]bool{"c": true}}
+	got := slices.Sorted(f.ConsultedKeys)
+	if want := slices.Sorted(slices.Values(f.Consulted())); !slices.Equal(got, want) {
+		t.Fatalf("keys %v, want %v", got, want)
+	}
+	for _, stop := range []string{"a", "c"} {
+		var seen []string
+		for key := range f.ConsultedKeys {
+			seen = append(seen, key)
+			if key == stop {
+				break
+			}
+		}
+		if seen[len(seen)-1] != stop {
+			t.Fatalf("did not stop at %s: %v", stop, seen)
+		}
+	}
+}
+
+func TestPendingWithoutProvider(t *testing.T) {
+	if (*Vendor)(nil).Pending() != nil {
+		t.Fatal("no provider has pending answers")
 	}
 }

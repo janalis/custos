@@ -1,6 +1,7 @@
 package index
 
 import (
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -359,5 +360,112 @@ func TestSameInheritance(t *testing.T) {
 	imported := &Class{TypeImports: map[string]TypeImport{"x": {From: "I"}}}
 	if !sameInheritance([]*Class{versioned}, []*Class{versioned}) || sameInheritance([]*Class{versioned}, []*Class{imported}) {
 		t.Fatal("interfaces of other versions compared like imported types")
+	}
+}
+
+// Reads meet a change holding one of their keys, whichever holds more, and
+// a union holds the keys of both.
+func TestMeetsAndUnion(t *testing.T) {
+	r := NewReads()
+	for _, n := range []string{"a", "b", "c"} {
+		r.add(readClass, n)
+	}
+	small := &Change{keys: map[ReadKey]struct{}{{readClass, "b"}: {}}}
+	other := &Change{keys: map[ReadKey]struct{}{{readClass, "z"}: {}}}
+	if !r.Meets(small) || r.Meets(other) {
+		t.Fatal("reads meet a change by its keys")
+	}
+	big := &Change{keys: map[ReadKey]struct{}{}}
+	for _, n := range []string{"w", "x", "y", "z"} {
+		big.add(readClass, n)
+	}
+	if r.Meets(big) {
+		t.Fatal("reads met a larger change holding none of their keys")
+	}
+	big.add(readClass, "c")
+	if !r.Meets(big) {
+		t.Fatal("reads did not meet a larger change holding one of their keys")
+	}
+	u := small.Union(other)
+	if !u.Holds(ReadKey{readClass, "b"}) || !u.Holds(ReadKey{readClass, "z"}) || u.All() || len(small.keys) != 1 {
+		t.Fatal("a union does not hold both changes' keys, or changed one")
+	}
+	if NewReads().Meets(&Change{all: true}) {
+		t.Fatal("reads recording nothing met a change of every question")
+	}
+	if !small.Union(&Change{all: true}).All() {
+		t.Fatal("a union with a change of every question is not one")
+	}
+}
+
+// Changes from several earlier declarations holds the keys of each.
+func TestChanges(t *testing.T) {
+	ix := New(nil)
+	ix.Add(extract(t, "others.php", `<?php namespace App; class Child extends Base {}`))
+	first := extract(t, "edited.php", `<?php namespace App; class Base { function a() {} }`)
+	second := extract(t, "edited.php", `<?php namespace App; function f() {}`)
+	now := extract(t, "edited.php", `<?php namespace App; class Base {}`)
+	ix.Add(now)
+	c := ix.Changes([]*FileSymbols{first, second}, now)
+	for _, k := range []ReadKey{{readClass, "app\\child"}, {readFunction, "app\\f"}} {
+		if !c.Holds(k) {
+			t.Fatalf("keys %q", keysOf(c))
+		}
+	}
+}
+
+// BenchmarkChanges times the change from several states of a file typed
+// one after another, the classes of the index walked once (go test -bench
+// Changes -benchmem).
+func BenchmarkChanges(b *testing.B) {
+	ix := New(nil)
+	for i := range 2000 {
+		ix.Add(extract(b, fmt.Sprintf("c%d.php", i), fmt.Sprintf(`<?php class C%d extends Base {}`, i)))
+	}
+	var states []*FileSymbols
+	for i := range 10 {
+		states = append(states, extract(b, "edited.php", fmt.Sprintf(`<?php class Base { function m%d() {} }`, i)))
+	}
+	now := extract(b, "edited.php", `<?php class Base {}`)
+	ix.Add(now)
+	b.Run("changes", func(b *testing.B) {
+		for b.Loop() {
+			ix.Changes(states, now)
+		}
+	})
+	b.Run("each", func(b *testing.B) {
+		for b.Loop() {
+			for _, s := range states {
+				ix.Change(s, now)
+			}
+		}
+	})
+}
+
+func TestUnionOfAChangeWithoutKeys(t *testing.T) {
+	c := (&Change{all: true}).Union(&Change{keys: map[ReadKey]struct{}{{readClass, "a"}: {}}})
+	if !c.All() || !c.Holds(ReadKey{readClass, "b"}) {
+		t.Fatal("union")
+	}
+}
+
+// BenchmarkMeets times reads met by changes of a few keys and of many, the
+// smaller side walked (go test -bench Meets -benchmem).
+func BenchmarkMeets(b *testing.B) {
+	reads := NewReads()
+	for i := range 200 {
+		reads.add(readClass, fmt.Sprintf("r%d", i))
+	}
+	few := &Change{keys: map[ReadKey]struct{}{{readClass, "x"}: {}, {readFunction, "y"}: {}}}
+	many := &Change{keys: map[ReadKey]struct{}{}}
+	for i := range 2000 {
+		many.add(readClass, fmt.Sprintf("c%d", i))
+	}
+	for name, c := range map[string]*Change{"few": few, "many": many} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				reads.Meets(c)
+			}
+		})
 	}
 }

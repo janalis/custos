@@ -13,6 +13,8 @@ import (
 
 	"github.com/janalis/custos/internal/testing/testbudget"
 
+	"github.com/janalis/custos/internal/inspection/rules/possiblynullaccess"
+	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
@@ -462,5 +464,886 @@ func TestOpenedSavedDocumentWithStaleInferredReturns(t *testing.T) {
 	s.docs[uri] = &document{path: path, text: []byte(src)}
 	if !s.reindexDoc(uri) || builds != 1 {
 		t.Fatalf("builds %d", builds)
+	}
+}
+
+// Files changed on disk change the index in place, which no update is
+// told: the build in use is no longer updated, and no update or build that
+// started before is published, until the full build that follows is.
+func TestFlowEpoch(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path, other := filepath.Join(root, "wrapper.php"), filepath.Join(root, "other.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	for p, text := range map[string]string{path: src, other: "<?php function other() {}"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	current := func() bool {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.flowEpoch == s.flowBuildEpoch && s.flowEpoch > 0
+	}
+	if !current() {
+		t.Fatal("the build of the index is not current")
+	}
+	uri := "file://" + path
+	s.docs[uri] = &document{path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	updates, builds := 0, 0
+	var during []bool
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		updates++
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		during = append(during, current())
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	if err := os.WriteFile(other, []byte("<?php function other($a) {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + other, Type: 2}})
+	if builds != 1 || during[0] || !current() {
+		t.Fatalf("builds %d, current while building %v, after %v", builds, during, current())
+	}
+	edit := func(text string) {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.reindexDoc(uri)
+	}
+	// A build of an epoch past is built again rather than updated.
+	s.mu.Lock()
+	s.flowEpoch++
+	s.mu.Unlock()
+	edit(src + " // one")
+	if updates != 0 || builds != 2 || !current() {
+		t.Fatalf("updates %d, builds %d", updates, builds)
+	}
+	// An update a full build superseded is not published.
+	s.mu.Lock()
+	published := s.flowBuild
+	s.mu.Unlock()
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := b.Update(ctx, changed, ix)
+		s.mu.Lock()
+		s.flowCancel()
+		s.mu.Unlock()
+		return next, ok
+	})
+	edit(src + " // two")
+	s.mu.Lock()
+	if s.flowBuild != published || !s.flowAfter[uri] {
+		t.Fatal("an update a full build superseded was published, or its document not kept for after it")
+	}
+	s.mu.Unlock()
+	// Nor is a full build during which declarations were typed: its
+	// provider of its own did not forget what they reach.
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		s.mu.Lock()
+		s.flowTyped++
+		s.mu.Unlock()
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("a full build during which declarations were typed was published")
+	}
+	s.mu.Unlock()
+	// Nor is a full build that read an index changed meanwhile.
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		s.mu.Lock()
+		s.flowEpoch++
+		s.mu.Unlock()
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("a full build that read an index changed meanwhile was published")
+	}
+	s.mu.Unlock()
+	// Nor is a full build a later one superseded.
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		s.mu.Lock()
+		s.flowCancel()
+		s.mu.Unlock()
+		return project.BuildFlowRecorded(context.Background(), files, srcs, opt, ix, options, order)
+	})
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuild != published {
+		t.Fatal("a full build a later one superseded was published")
+	}
+	s.mu.Unlock()
+}
+
+// When no build can tell the project's files, the summaries stay as they
+// are, and none is updated, until a build can.
+func TestFlowEpochWithoutDiscovery(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "src")
+	if err := os.MkdirAll(src, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(src, "wrapper.php")
+	for p, text := range map[string]string{filepath.Join(root, "custos.json"): `{"paths":["src"]}`, path: "<?php function invoke($arg) { system($arg); }"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.RemoveAll(src); err != nil {
+		t.Fatal(err)
+	}
+	// A build asked for in the epoch of the build in use (a declaration
+	// change refused) keeps it to update.
+	s.refreshFlow()
+	s.mu.Lock()
+	if s.flowBuildEpoch != s.flowEpoch {
+		s.mu.Unlock()
+		t.Fatal("a failed discovery in the build's epoch stopped its updates")
+	}
+	s.mu.Unlock()
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowBuildEpoch == s.flowEpoch {
+		t.Fatal("a failed discovery left a build to update")
+	}
+}
+
+// Declarations typed between pauses replace those the dependency answers
+// were looked up against, which the update after the pause does not tell
+// when they are typed back: at the pause, the answers resting on any of
+// them are forgotten.
+func TestTypedDeclarationsDropDependencyAnswers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	files := map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; function pass($x) { return \\App\\make($x); }",
+		"src/make.php":     "<?php namespace App; function make($x) { return $x; }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+	}
+	for name, text := range files {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.mu.Lock()
+	vendor := s.flow.Options().Vendor
+	ix := s.index
+	s.mu.Unlock()
+	if vendor == nil || !vendor.Records() {
+		t.Fatal("the editor's dependency summaries do not record")
+	}
+	make := filepath.Join(root, "src/make.php")
+	uri := "file://" + make
+	type0 := func(text string) {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	s.docs[uri] = &document{uri: uri, path: make, text: []byte(files["src/make.php"])}
+	s.reindexDoc(uri)
+	// A signature typed, then typed back before the pause.
+	type0("<?php namespace App; function make($x, $y = 0) { return $x; }")
+	type0("<?php namespace App; function make($x, $y = 0, $z = 1) { return $x; }")
+	type0(files["src/make.php"])
+	if len(vendor.Pending()) != 0 {
+		t.Fatal("answers forgotten before the pause")
+	}
+	s.typedChanges(ix, make, ix.Symbols(make))
+	if _, ok := vendor.Pending()[`lib\pass`]; !ok {
+		t.Fatalf("pending %v", vendor.Pending())
+	}
+	// The update after the pause summarizes the caller again, which looks
+	// the answer up again, and settles it.
+	s.reindexDoc(uri)
+	if len(vendor.Pending()) != 0 {
+		t.Fatalf("pending after the update %v", vendor.Pending())
+	}
+	// A buffer the index did not hold declaring the dependency's function
+	// too: where it is declared changes.
+	fresh := filepath.Join(root, "src/fresh.php")
+	ufresh := "file://" + fresh
+	s.docs[ufresh] = &document{uri: ufresh, path: fresh, text: []byte("<?php namespace Lib; function pass($x) { return $x; }")}
+	s.indexDoc(ufresh)
+	s.typedChanges(ix, fresh, ix.Symbols(fresh))
+	if _, ok := vendor.Pending()[`lib\pass`]; !ok {
+		t.Fatalf("a new buffer forgot nothing: pending %v", vendor.Pending())
+	}
+}
+
+// An update published after earlier ones were not records, for each file
+// whose edit it did, the declarations of that edit, not those typed since.
+func TestPublishedUpdateRecordsEditedDeclarations(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for p, text := range map[string]string{a: "<?php function fa() {}", b: "<?php function fb($c) { system($c); }"} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	ua, ub := "file://"+a, "file://"+b
+	s.docs[ua] = &document{uri: ua, path: a, text: []byte("<?php function fa() {}")}
+	s.docs[ub] = &document{uri: ub, path: b, text: []byte("<?php function fb($c) { system($c); }")}
+	s.reindexDoc(ua)
+	s.reindexDoc(ub)
+	defer s.setFlowUpdater(nil)
+	calls := 0
+	s.setFlowUpdater(func(ctx context.Context, build *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := build.UpdateDeclarations(ctx, changed, ix, change)
+		if calls++; calls == 1 {
+			// A full build starts meanwhile: the update is not published,
+			// and what it did stays owed.
+			s.mu.Lock()
+			s.flowCancel()
+			s.flowCtx, s.flowCancel = context.WithCancel(s.lifetime())
+			s.mu.Unlock()
+		}
+		return next, ok
+	})
+	edited := "<?php function fa($x = 0) {}"
+	s.mu.Lock()
+	s.docs[ua].text = []byte(edited)
+	s.mu.Unlock()
+	s.reindexDoc(ua)
+	// The buffer of a.php changes again before the next pause.
+	s.mu.Lock()
+	s.docs[ua].text = []byte("<?php function fa($x = 0, $y = 1) {}")
+	s.mu.Unlock()
+	s.indexDoc(ua)
+	s.mu.Lock()
+	s.docs[ub].text = []byte("<?php function fb($c) { system($c); } // edited")
+	s.mu.Unlock()
+	s.reindexDoc(ub)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !index.SameDeclarations(s.flowSymbols[a], extractSource(s.cfg, a, []byte(edited))) {
+		t.Fatal("the declarations recorded are not those of the edit the update did")
+	}
+}
+
+// A pause while the full build of the current epoch runs does not restart
+// it: the document is updated once it ends. Closing a document forgets the
+// declarations typed into it.
+func TestPauseDuringRefresh(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "wrapper.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	builds := 0
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.mu.Lock()
+	s.flowEpoch++
+	s.flowRefreshing = s.flowEpoch
+	ctx := s.flowCtx
+	s.mu.Unlock()
+	if s.reindexDoc(uri) || builds != 0 || !s.flowAfter[uri] {
+		t.Fatalf("builds %d, after %v", builds, s.flowAfter)
+	}
+	s.refreshEnded(context.Background()) // a build a later one replaced
+	if s.flowRefreshing == 0 {
+		t.Fatal("a build replaced ended the one in progress")
+	}
+	s.refreshEnded(ctx)
+	if s.flowRefreshing != 0 || s.flowAfter != nil || !s.flowPending[uri] {
+		t.Fatalf("refreshing %d, after %v, pending %v", s.flowRefreshing, s.flowAfter, s.flowPending)
+	}
+	s.mu.Lock()
+	s.docs[uri].text = []byte("<?php function invoke($arg, $b = 0) { system($arg); }")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	if len(s.flowTypedStates[path]) == 0 {
+		t.Fatal("the declarations replaced were not recorded")
+	}
+	epoch := s.flowEpoch
+	s.close(uri)
+	if len(s.flowTypedStates[path]) != 0 || s.flowSince[path] != (typedSince{}) || s.flowEdited[path] != nil || s.flowEpoch == epoch {
+		t.Fatal("closing the document kept the declarations typed into it, or left the build to update")
+	}
+}
+
+// A declaration typed, then typed back, before the pause reaches the
+// summaries a flow update or build made meanwhile against it: the update
+// is told the change. Without one, a body edit stays one.
+func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	var changes []*index.Change
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	typeBack := func(run bool) {
+		for i, text := range []string{"<?php function fa($c) { system($c); } class Typed {}", src} {
+			s.mu.Lock()
+			s.docs[uri].text = []byte(text)
+			s.mu.Unlock()
+			s.indexDoc(uri)
+			if i == 0 && run {
+				// A build runs while the index holds the declarations.
+				s.mu.Lock()
+				s.flowRuns++
+				s.mu.Unlock()
+			}
+		}
+		s.reindexDoc(uri)
+	}
+	typeBack(false)
+	if len(changes) != 1 || changes[0] != nil {
+		t.Fatalf("declarations no run read made a change: %v", changes)
+	}
+	typeBack(true)
+	if len(changes) != 2 || changes[1] == nil || !changes[1].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+		t.Fatalf("the update was not told the declarations typed back: %v", changes)
+	}
+	// Of two states typed, only the one a run read is told.
+	for i, text := range []string{"<?php function fa($c) { system($c); } class Unread {}", "<?php function fa($c) { system($c); } class Read {}", src} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+		if i == 1 {
+			s.mu.Lock()
+			s.flowRuns++
+			s.mu.Unlock()
+		}
+	}
+	s.reindexDoc(uri)
+	last := changes[len(changes)-1]
+	if last == nil || !last.Holds(index.ReadKey{Kind: 'c', Name: "read"}) || last.Holds(index.ReadKey{Kind: 'c', Name: "unread"}) {
+		t.Fatalf("the update was told states no run read: %v", last)
+	}
+}
+
+// A document just opened as saved, whose declarations were typed and typed
+// back while a flow run read them, is updated with that change.
+func TestOpenedSavedDocumentWithTypedDeclarations(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	var changes []*index.Change
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " class Typed {}")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.flowRuns++ // a run reads the declarations typed
+	s.docs[uri].text = []byte(src)
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+		t.Fatalf("the document opened as saved was not updated with what was typed: %v", changes)
+	}
+}
+
+// An update a full build superseded, which ended already, has its document
+// updated at the next pause.
+func TestSupersededUpdateAfterTheBuildEnded(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		next, ok := b.Update(ctx, changed, ix)
+		// A full build started, and ended, meanwhile.
+		s.mu.Lock()
+		s.flowCancel()
+		s.flowCtx, s.flowCancel = context.WithCancel(s.lifetime())
+		s.mu.Unlock()
+		return next, ok
+	})
+	s.mu.Lock()
+	s.docs[uri].text = []byte(src + " // edited")
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.flowPending[uri] || s.flowAfter[uri] {
+		t.Fatalf("pending %v, after %v", s.flowPending, s.flowAfter)
+	}
+}
+
+// The update after a pause reading a buffer newer than the declarations
+// indexed last records those as typed: a run read them.
+func TestUpdateRecordsTheDeclarationsItReplaces(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	var changes []*index.Change
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		changes = append(changes, change)
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	s.mu.Lock()
+	s.docs[uri].text = []byte(src + " class Typed {}")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.flowRuns++                   // a run reads the declarations typed
+	s.docs[uri].text = []byte(src) // typed back, not indexed before the pause
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	if len(changes) != 1 || changes[0] == nil || !changes[0].Holds(index.ReadKey{Kind: 'c', Name: "typed"}) {
+		t.Fatalf("the declarations the update replaced were not recorded: %v", changes)
+	}
+	// A full build published reads every buffer: the states typed before
+	// it are forgotten.
+	s.mu.Lock()
+	s.docs[uri].text = []byte(src + " class Again {}")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.refreshFlow()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.flowTypedStates[path]) != 0 {
+		t.Fatalf("states typed before a published build kept: %d", len(s.flowTypedStates[path]))
+	}
+}
+
+// Without a rule reading flow summaries, the declarations typed are only
+// forgotten.
+func TestTypedChangesWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	for p, text := range map[string]string{filepath.Join(root, "custos.json"): `{"php":"8.4","rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`, path: "<?php function fa() {}"} {
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.engine.NeedsFlow() {
+		t.Fatal("the rule reads flow summaries: the test proves nothing")
+	}
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php function fa() {} class Typed {}")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte("<?php function fa() {}")
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	if s.typedChanges(s.index, path, s.index.Symbols(path)) != nil || len(s.flowTypedStates[path]) != 0 {
+		t.Fatal("declarations typed made a change without flow")
+	}
+}
+
+// Closing a document whose file is not named .php, which no disk event
+// reads again, leaves the build in use no longer updated.
+func TestClosingANonPHPFileDocument(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	path := filepath.Join(root, "view.phtml")
+	uri := "file://" + path
+	const saved = "<?php class Saved {}"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		text  string
+		edits uint64
+		moves bool
+	}{
+		{saved, 0, false},                    // opened as saved, closed untouched
+		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
+		{saved, 1, true},                     // edited, then back: a body read may have differed
+		{saved + " // edited", 1, true},      // a body edited: summaries read it
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
+		s.indexDoc(uri)
+		s.reindexDoc(uri) // the pause after opening
+		s.mu.Lock()
+		epoch := s.flowEpoch
+		s.mu.Unlock()
+		builds := 0
+		s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+			builds++
+			return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+		})
+		s.close(uri)
+		s.setFlowBuilder(nil)
+		s.mu.Lock()
+		moved := s.flowEpoch != epoch
+		s.mu.Unlock()
+		// All files are built again, after the epoch moved, only when
+		// something built may rest on the buffer.
+		if moved != tc.moves || builds > 0 != tc.moves {
+			t.Fatalf("%q, %d edits: closing moved the epoch %v, builds %d", tc.text, tc.edits, moved, builds)
+		}
+		// The index holds the saved file again.
+		if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
+			t.Fatalf("%q: the index does not hold the saved file", tc.text)
+		}
+	}
+	// Declarations typed and typed back before closing: answers may rest on
+	// them, so everything is built again.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved)}
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	for _, text := range []string{"<?php class Saved {} class Typed {}", saved} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	s.mu.Lock()
+	epoch := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	if s.flowEpoch == epoch {
+		t.Fatal("closing after declarations typed back built nothing again")
+	}
+	// The other open documents are analyzed again against the file saved.
+	other := filepath.Join(root, "other.php")
+	uother := "file://" + other
+	s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php function o() {}"), lines: syntax.NewLineIndex([]byte("<?php function o() {}")), analyzed: -1}
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Edited {}"), revision: 1}
+	s.indexDoc(uri)
+	s.close(uri)
+	if s.docs[uother].analyzed == -1 {
+		t.Fatal("closing an edited document did not analyze the others again")
+	}
+	delete(s.docs, uother)
+	// A buffer whose file is not saved leaves no declarations behind.
+	unsaved := filepath.Join(root, "unsaved.inc")
+	uunsaved := "file://" + unsaved
+	s.docs[uunsaved] = &document{uri: uunsaved, path: unsaved, text: []byte("<?php class Gone {}"), revision: 1}
+	s.indexDoc(uunsaved)
+	s.close(uunsaved)
+	if s.index.Symbols(unsaved) != nil {
+		t.Fatal("a closed buffer never saved left its declarations")
+	}
+}
+
+// A document closed while its pause reads the saved file is not indexed
+// back: the index holds its file.
+func TestDocumentClosedDuringItsPause(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " class Unsaved {}")}
+	old := readSaved
+	t.Cleanup(func() { readSaved = old })
+	readSaved = func(p string) ([]byte, error) {
+		s.mu.Lock()
+		delete(s.docs, uri)
+		s.mu.Unlock()
+		return old(p)
+	}
+	if s.reindexDoc(uri) {
+		t.Fatal("a document closed during its pause was updated")
+	}
+	if fs := s.index.Symbols(path); fs != nil && len(fs.Classes) != 0 {
+		t.Fatal("the closed buffer's declarations were indexed back")
+	}
+}
+
+// A document opened as saved updates the build when dependency answers are
+// pending: the summaries that consulted them are made again.
+func TestOpenedSavedDocumentWithPendingAnswers(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	files := map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; function pass($x) { return \\App\\make($x); }",
+		"src/make.php":     "<?php namespace App; function make($x) { return $x; }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+	}
+	for name, text := range files {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	updates := 0
+	defer s.setFlowUpdater(nil)
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		updates++
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	make := filepath.Join(root, "src/make.php")
+	uri := "file://" + make
+	// Opened as saved, a signature typed and typed back while nothing ran.
+	s.docs[uri] = &document{uri: uri, path: make, text: []byte("<?php namespace App; function make($x, $y = 0) { return $x; }")}
+	s.indexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte(files["src/make.php"])
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	if updates != 1 {
+		t.Fatalf("updates %d", updates)
+	}
+}
+
+// Equal declarations typed in a row are one state.
+func TestEqualStatesTypedInARow(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php function fa() {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php function fa() {}")}
+	for _, text := range []string{"<?php function fa() { $a = 1; }", "<?php function fa() { $a = 2; }", "<?php function fa() { $a = 3; }"} {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	if n := len(s.flowTypedStates[path]); n != 1 {
+		t.Fatalf("states %d", n)
+	}
+}
+
+// Closing a buffer the index never held, declaring nothing and never saved,
+// builds nothing again; before the project is indexed, there is nothing to
+// put back.
+func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "untitled.inc")
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
+	s.close(uri) // no index yet
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
+	s.indexDoc(uri)
+	builds := 0
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.close(uri)
+	s.setFlowBuilder(nil)
+	if builds != 0 || s.index.Symbols(path) != nil {
+		t.Fatalf("closing a buffer that declared nothing built %d times, or left an entry", builds)
+	}
+	// Closed before its first install: the index holds nothing for it.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
+	s.close(uri)
+	if s.index.Symbols(path) != nil {
+		t.Fatal("closing a buffer never installed left an entry")
+	}
+}
+
+// Without rules reading summaries, closing a document still takes its saved
+// declarations back into the index.
+func TestClosingWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.inc")
+	if err := os.WriteFile(path, []byte("<?php class Saved {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	uri := "file://" + path
+	// Before any index, closing puts nothing back.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
+	s.close(uri)
+	// An index kept from rules turned off since.
+	s.index = index.New(nil)
+	if s.flowEnabled() {
+		t.Fatal("the rule reads summaries: the test proves nothing")
+	}
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
+	s.indexDoc(uri)
+	s.close(uri)
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
+		t.Fatal("the index kept the closed buffer's declarations")
+	}
+	// Closed again as saved, edited or not: the entry stays.
+	for _, revision := range []uint64{0, 1} {
+		held := s.index.Symbols(path)
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}"), revision: revision}
+		s.close(uri)
+		if s.index.Symbols(path) != held {
+			t.Fatalf("closing as saved (revision %d) replaced the entry", revision)
+		}
+	}
+	// Changed on disk while open, closed unedited: the index takes the
+	// file as saved.
+	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}")}
+	s.close(uri)
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "OnDisk" {
+		t.Fatal("closing a file changed on disk while open kept the old declarations")
+	}
+	// A file the index does not hold stays out.
+	outside := filepath.Join(t.TempDir(), "Outside.inc")
+	if err := os.WriteFile(outside, []byte("<?php class Outside {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	uoutside := "file://" + outside
+	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}"), revision: 1}
+	s.close(uoutside)
+	if s.index.Symbols(outside) != nil {
+		t.Fatal("closing a file the index did not hold indexed it")
+	}
+	// A PHP file created on disk while open is read on close, as a disk
+	// change.
+	created := filepath.Join(root, "Created.php")
+	if err := os.WriteFile(created, []byte("<?php class Created {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ucreated := "file://" + created
+	s.docs[ucreated] = &document{uri: ucreated, path: created, text: []byte("<?php class Created {}")}
+	s.close(ucreated)
+	if fs := s.index.Symbols(created); fs == nil || len(fs.Classes) != 1 {
+		t.Fatal("closing a PHP file created while open did not index it")
+	}
+}
+
+// A file whose inferred returns rest on a project function, closed as
+// saved, keeps its entry: the saved declarations are compared as indexed.
+func TestClosingKeepsSettledInferredReturns(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.inc")
+	// The inference takes strlen for the global function; the project
+	// declares N\strlen.
+	const text = `<?php namespace N; class Saved { function m() { return strlen("x"); } }`
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	addSource(s.index, s.cfg, filepath.Join(root, "b.php"), []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
+	addSource(s.index, s.cfg, path, []byte(text))
+	if !s.index.InferredOnDeclared(extractSource(s.cfg, path, []byte(text))) {
+		t.Fatal("the inferred return does not rest on N\\strlen: the test proves nothing")
+	}
+	held := s.index.Symbols(path)
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), revision: 1}
+	s.close(uri)
+	if s.index.Symbols(path) != held {
+		t.Fatal("closing an unchanged file replaced its entry")
 	}
 }

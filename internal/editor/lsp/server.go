@@ -48,6 +48,24 @@ type document struct {
 	timer          *time.Timer
 }
 
+// typedState is declarations the index held for a buffer between two
+// pauses, and whether a flow update or build ran meanwhile, which read them.
+type typedState struct {
+	fs   *index.FileSymbols
+	seen bool
+	// seq orders the states recorded (see Server.flowStates); print is the
+	// fingerprint of fs.
+	seq   uint64
+	print [32]byte
+}
+
+// typedSince is when the index took a buffer's declarations: the runs
+// started then, and whether one was running.
+type typedSince struct {
+	runs    uint64
+	running bool
+}
+
 // Server is the custos language server.
 type Server struct {
 	// ctx ends when the server stops: background builds stop with it.
@@ -62,11 +80,42 @@ type Server struct {
 	flowCancel  context.CancelFunc
 	flowBuilder flowBuilder
 	flowUpdater flowUpdater
-	c           *conn
-	mu          sync.Mutex
-	docs        map[string]*document
-	engine      *analysis.Engine
-	cfg         *config.Config
+	// flowEpoch counts the changes of the index no flow update is told
+	// (files changed on disk, the index replaced); flowBuildEpoch is the
+	// epoch the build in use started at, 0 when no build could tell the
+	// project's files. Only a build of the current epoch is updated, and an
+	// update or build is published only while the epoch it started at is
+	// current.
+	flowEpoch      uint64
+	flowBuildEpoch uint64
+	// flowTyped counts the pauses after which declarations typed into a
+	// buffer had replaced others in the index: the dependency answers of the
+	// build in use forget what they reach (see reindexDoc), but those of a
+	// build with a provider of its own, in progress meanwhile, do not, so it
+	// is not published. flowTypedStates holds, by path, the declarations
+	// indexDoc replaced since the last pause.
+	flowTyped       uint64
+	flowTypedStates map[string][]typedState
+	// flowRuns counts the flow updates and builds started; flowSince holds,
+	// by path, its value when the index took the declarations it holds for
+	// it, and whether one ran then: a run meanwhile read them.
+	flowRuns  uint64
+	flowSince map[string]typedSince
+	// flowStates counts the typed states recorded; installMu makes taking
+	// a buffer's declarations into the index and recording those replaced
+	// one step (see installBuffer).
+	flowStates uint64
+	installMu  sync.Mutex
+	// flowRefreshing is the epoch of the full build in progress, 0 for
+	// none; flowAfter holds the documents edited meanwhile, whose pause it
+	// did not restart: they are updated once it ends.
+	flowRefreshing uint64
+	flowAfter      map[string]bool
+	c              *conn
+	mu             sync.Mutex
+	docs           map[string]*document
+	engine         *analysis.Engine
+	cfg            *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage
@@ -90,6 +139,10 @@ type Server struct {
 	// buffer's declarations updates the build instead of redoing it.
 	flowBuild   *project.FlowBuild
 	flowSymbols map[string]*index.FileSymbols
+	// flowEdited holds the declarations of the last buffer of each document
+	// handed to a flow update not published since: an update published
+	// later may do that edit too (see project.FlowBuild.Settles).
+	flowEdited map[string]*index.FileSymbols
 	// complexityBuilt is what the published complexity scope was built
 	// from; diskGeneration counts the file changes the client reported.
 	// complexityUnseen is set while documents other than the one it was

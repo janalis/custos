@@ -68,6 +68,16 @@ type FlowBuild struct {
 	// hold while the index answers those questions alike (see
 	// UpdateDeclarations).
 	asked []*index.Reads
+	// owed is what the declaration updates of the chain of builds this one
+	// belongs to left owed (see Published), shared along the chain; nil for
+	// a build that does not record reads. settles is what this build, an
+	// update, did of it.
+	owed    *owed
+	settles *settled
+	// reached and dropped count, for an update after a declaration change,
+	// the files it summarized again for the change alone and the dependency
+	// answers it made the provider forget.
+	reached, dropped int
 	// made counts the summaries the build made instead of taking them from
 	// its priors.
 	made atomic.Int64
@@ -95,6 +105,12 @@ var sourceSeed = maphash.MakeSeed()
 
 // Files returns the files the build summarized, in build order.
 func (b *FlowBuild) Files() []string { return b.files }
+
+// Has reports whether the build summarized path.
+func (b *FlowBuild) Has(path string) bool {
+	_, file := b.at[path]
+	return file
+}
 
 // FromDisk reports whether the build summarized path as read from disk: it
 // is one of its files and no source was supplied for it.
@@ -165,10 +181,10 @@ func BuildFlowRecorded(ctx context.Context, files []string, srcs [][]byte, opt s
 // record tells. A file with a tree in trees
 // (parsed from its source in srcs) is summarized from it instead of being
 // parsed again.
-func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, change *index.Change, record flowRecording, trees []*syntax.File) *FlowBuild {
+func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int, earlier *FlowBuild, r *reach, record flowRecording, trees []*syntax.File) *FlowBuild {
 	// A build recording what its summaries ask the index records what the
 	// dependency summaries ask too.
-	if record == recordReads && options.Vendor != nil && options.Vendor.Reads() == nil {
+	if record == recordReads && options.Vendor != nil && !options.Vendor.Records() {
 		options.Vendor = options.Vendor.Recording()
 	}
 	// Sources are read once. Without trees, each summary parses its file
@@ -206,12 +222,12 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	if record != recordNothing {
 		b.steps, b.hashes = make([][]flowStep, len(files)), make([]uint64, len(files))
 		if record == recordReads {
-			b.asked = make([]*index.Reads, len(files))
+			b.asked, b.owed = make([]*index.Reads, len(files)), &owed{}
 		}
 		for i, src := range read {
 			b.hashes[i] = maphash.Bytes(sourceSeed, src)
 		}
-		b.seed(earlier, readable, change)
+		b.seed(earlier, readable, r)
 	}
 	tree := func(i int) *syntax.File {
 		if i < len(trees) && trees[i] != nil {
@@ -374,18 +390,6 @@ func flowComponents(edges [][]int, in []bool) [][]int {
 		}
 	}
 	return components
-}
-
-// parseFlowSource parses src, or the file at path when src is nil; nil
-// when it cannot be read.
-func parseFlowSource(path string, src []byte, opt syntax.Options) *syntax.File {
-	if src == nil {
-		var err error
-		if src, err = ReadSource(path); err != nil {
-			return nil
-		}
-	}
-	return syntax.ParseBest(path, src, opt)
 }
 
 // maxRounds bounds the rounds of compose. A round redoes only the files
@@ -667,7 +671,7 @@ func keepLimit() int64 {
 // seed takes as priors the steps earlier recorded for the files whose
 // source this build reads unchanged (the same hash), but those whose index
 // reads change reaches.
-func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, change *index.Change) {
+func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, r *reach) {
 	if earlier == nil {
 		return
 	}
@@ -675,8 +679,8 @@ func (b *FlowBuild) seed(earlier *FlowBuild, readable []bool, change *index.Chan
 	for i, path := range b.files {
 		if j, ok := earlier.at[path]; ok && readable[i] && earlier.hashes[j] == b.hashes[i] {
 			b.priors[i] = earlier.steps[j]
-			if change != nil {
-				b.priors[i] = slices.DeleteFunc(slices.Clone(b.priors[i]), func(step flowStep) bool { return step.reads.Meets(change) })
+			if r != nil {
+				b.priors[i] = slices.DeleteFunc(slices.Clone(b.priors[i]), r.step)
 			}
 		}
 	}

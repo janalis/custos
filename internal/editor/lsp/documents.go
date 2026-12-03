@@ -1,10 +1,15 @@
 package lsp
 
 import (
+	"bytes"
 	"maps"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/janalis/custos/internal/project/config"
+
+	"github.com/janalis/custos/internal/semantic/index"
 
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -61,18 +66,135 @@ func (s *Server) change(p didChangeParams) {
 }
 
 func (s *Server) close(uri string) {
-	func() {
+	var typed []typedState
+	d := func() *document {
+		// An install of the buffer in progress ends first (see
+		// installBuffer): none follows.
+		s.installMu.Lock()
+		defer s.installMu.Unlock()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if d, ok := s.docs[uri]; ok && d.timer != nil {
-			d.timer.Stop()
+		d, ok := s.docs[uri]
+		if ok {
+			if d.timer != nil {
+				d.timer.Stop()
+			}
+			typed = s.flowTypedStates[d.path]
+			delete(s.flowTypedStates, d.path)
+			delete(s.flowSince, d.path)
+			delete(s.flowEdited, d.path)
 		}
 		delete(s.docs, uri)
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})
+		return d
 	}()
-	if s.flowEnabled() {
-		s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+	// The index held the buffer, which nothing tells an update was closed
+	// when the file is not named .php: disk events do not read it. Its saved
+	// file is read with no lock held. A PHP file is read again as a disk
+	// change, ordered with the others.
+	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
+		if s.flowEnabled() {
+			s.closeUnwatched(d.path, d.text, d.revision, typed)
+		} else {
+			s.closeUnsummarized(d.path)
+		}
 	}
+	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+}
+
+// closeUnsummarized puts back the saved declarations of a document closed
+// whose file no disk event reads, while no rule reads summaries, when the
+// index holds others for it (its buffer, or a file changed on disk while
+// open), and analyzes the open documents against them. A file the index
+// does not hold stays out.
+func (s *Server) closeUnsummarized(path string) {
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	s.mu.Unlock()
+	if ix == nil {
+		return
+	}
+	held := ix.Symbols(path)
+	if held == nil {
+		return
+	}
+	saved, err := readSaved(path)
+	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	if index.Fingerprint(held) == index.Fingerprint(target) {
+		return
+	}
+	putSymbols(ix, target, err == nil)
+	s.reanalyzeAll()
+}
+
+// savedSymbols is the declarations of saved for path when ok, none
+// otherwise, as addSource would index them.
+func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte, ok bool) *index.FileSymbols {
+	if !ok {
+		return &index.FileSymbols{Path: path}
+	}
+	fs := extractSource(cfg, path, saved)
+	ix.Settle(fs)
+	return fs
+}
+
+// putSymbols indexes fs (from savedSymbols) when its file was saved (ok),
+// nothing for its path otherwise.
+func putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
+	if ok {
+		ix.Add(fs)
+	} else {
+		ix.Remove(fs.Path)
+	}
+}
+
+// closeUnwatched puts back into the index the saved declarations of a
+// document closed whose file no disk event reads again (none when not
+// saved), and builds and analyzes everything again (see restoreClosed)
+// unless nothing built may rest on the buffer: never edited, it holds its
+// saved file (or, never saved, declares nothing and no build holds it), and
+// the index, the summaries and every state typed since the last pause hold
+// the saved declarations. Summaries read bodies too, which
+// declarations do not tell.
+func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed []typedState) {
+	s.mu.Lock()
+	ix, cfg, build, built, refreshing := s.index, s.cfg, s.flowBuild, s.flowSymbols[path], s.flowRefreshing > 0
+	s.mu.Unlock()
+	if ix == nil {
+		return
+	}
+	saved, err := readSaved(path)
+	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	print := index.Fingerprint(target)
+	held := ix.Symbols(path)
+	if held == nil {
+		held = &index.FileSymbols{Path: path}
+	}
+	inert := revision == 0 && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+		(built == nil || index.Fingerprint(built) == print) &&
+		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
+	if !inert {
+		s.restoreClosed(ix, target, err == nil)
+		return
+	}
+	// What a build may have read of the buffer is what it reads now.
+	putSymbols(ix, target, err == nil)
+}
+
+// restoreClosed puts back into the index the declarations of the saved
+// file of a document closed (none when not saved), as a disk change would,
+// then builds the flow summaries and the complexity view again and
+// analyzes the open documents against them.
+func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bool) {
+	putSymbols(ix, target, ok)
+	// Once the index holds it: a build that read part of it is not
+	// published.
+	s.mu.Lock()
+	s.flowEpoch++
+	s.mu.Unlock()
+	s.refreshFlow()
+	s.refreshComplexity()
+	s.reanalyzeAll()
 }
 
 // complexityEnabled reports, under the server lock, whether rules read the

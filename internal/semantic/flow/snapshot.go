@@ -91,6 +91,20 @@ func (f *File) Consulted() []string {
 	return keys
 }
 
+// ConsultedKeys yields the keys Consulted returns, without collecting them.
+func (f *File) ConsultedKeys(yield func(string) bool) {
+	for _, key := range f.held {
+		if !yield(key) {
+			return
+		}
+	}
+	for key := range f.served {
+		if !yield(key) {
+			return
+		}
+	}
+}
+
 // Current reports that the summaries, extracted under the earlier snapshot,
 // would come out the same under s: no contract they were computed from
 // differs between the two. When s holds these very summaries, those the

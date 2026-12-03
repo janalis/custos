@@ -103,3 +103,33 @@ func BenchmarkMapLoad(b *testing.B) {
 		}
 	})
 }
+
+func TestMapDeleteFunc(t *testing.T) {
+	var m Map[string, int]
+	if got := m.DeleteFunc(func(string, int) bool { return true }); got != nil {
+		t.Fatalf("deleted %v from an empty map", got)
+	}
+	for i, k := range []string{"a", "b", "c"} {
+		m.Store(k, i)
+	}
+	m.Load("x") // one miss: the entries stay in the locked map
+	if got := m.DeleteFunc(func(k string, _ int) bool { return k == "b" }); len(got) != 1 || got[0] != "b" {
+		t.Fatalf("deleted %v", got)
+	}
+	if _, ok := m.Load("b"); ok || m.Len() != 2 {
+		t.Fatal("b still stored")
+	}
+	if !m.Store("b", 7) {
+		t.Fatal("a deleted key cannot be stored again")
+	}
+	if v, _ := m.Load("b"); v != 7 {
+		t.Fatalf("b=%d", v)
+	}
+	// From promoted entries, deleting nothing keeps them.
+	for range 4 {
+		m.Load("y")
+	}
+	if got := m.DeleteFunc(func(string, int) bool { return false }); got != nil || m.Len() != 3 {
+		t.Fatalf("deleted %v, %d left", got, m.Len())
+	}
+}

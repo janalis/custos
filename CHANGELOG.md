@@ -37,15 +37,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Edits that change a file's declarations no longer make the editor rebuild
   every cross-file flow summary: it summarizes again the edited file and the
   files whose summaries asked the project index about what the edit changed
-  (a class and its subclasses, a function, a constant), and rebuilds only
-  when a dependency summary depends on it, when the edit changes
-  autoloaders, class_alias() calls it cannot read, or what decides whether
-  another file's aliases and constants exist, or when a document is opened
-  whose inferred return types rest on a namespaced function the project
-  declares. On laravel, with every Complexity rule enabled, the
-  update after an edit declaring a function went from about 5.8 s to 1.3 s
-  (CPU from about 16 s to 2.6 s); body edits and command-line runs cost the
-  same.
+  (a class and its subclasses, a function, a constant), with the dependency
+  summaries resting on it and the files reading them. It rebuilds only when
+  the edit changes autoloaders, class_alias() calls it cannot read, or what
+  decides whether another file's aliases and constants exist, or when a
+  document is opened whose inferred return types rest on a namespaced
+  function the project declares; an edit reaching more than a third of the
+  files is summarized from none, taking the others' earlier summaries. On
+  laravel, edits to the most used classes (the Eloquent model and builder,
+  the container, collections), which dependency summaries read, no longer
+  rebuild every summary either. With every
+  Complexity rule enabled, the update after an edit declaring a function
+  went from about 5.8 s to 1.3 s (CPU from about 16 s to 2.6 s); body edits
+  and command-line runs cost the same.
 - Edits that add, remove, rename or change functions, methods, properties or
   parent classes no longer make the editor rebuild the whole complexity view:
   it analyzes again the edited functions, those whose calls the edit resolves
@@ -93,6 +97,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Closing an edited document whose file is not named `.php` (a `.phtml` or
+  `.inc` file, an unsaved buffer) no longer leaves its unsaved declarations
+  in the project index: the editor puts the saved file's declarations back
+  (none when it was never saved). When the closed text differed from the
+  saved file or was edited, it also rebuilds the flow summaries and the
+  complexity view and analyzes the open documents again.
+- With no rule reading flow summaries or the complexity view, closing a
+  document whose declarations the index holds differently from its saved
+  file (an unsaved buffer, or a file changed on disk while open) puts the
+  saved declarations back and analyzes the open documents again.
 - The editor refreshes complexity findings when a PHP file changes on disk
   while the project index is unavailable, for example after its build failed.
 - When several files were edited before a pause, the editor rebuilt the

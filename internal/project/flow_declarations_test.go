@@ -156,14 +156,12 @@ func TestDeclarationUpdateOracle(t *testing.T) {
 				}
 			}
 			next, ok = build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(edited)}, ix, change)
-			if os.Getenv("CUSTOS_ORACLE_WHY") != "" && !ok {
-				var met []string
-				for _, k := range build.options.Vendor.Reads().Keys() {
-					if change.Holds(k) {
-						met = append(met, string(k.Kind)+k.Name)
-					}
+			if os.Getenv("CUSTOS_ORACLE_WHY") != "" {
+				if !ok {
+					t.Logf("refused: all %v, change %v", change.All(), change.Keys())
+				} else {
+					t.Logf("reached %d files, %d dependency answers dropped", next.reached, next.dropped)
 				}
-				t.Logf("refused: all %v, vendor keys met %v, change %v", change.All(), met, change.Keys())
 			}
 		}
 		srcs := make([][]byte, len(files))
@@ -178,6 +176,9 @@ func TestDeclarationUpdateOracle(t *testing.T) {
 			next = BuildFlowRecorded(context.Background(), files, srcs, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
 		}
 		took := time.Since(start)
+		if ok {
+			next.Published() // as the language server does
+		}
 		start = time.Now()
 		full := BuildFlowOrdered(context.Background(), files, srcs, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
 		t.Logf("edit %d %s %s: %s %v, full %v", n, rel(root, path), kind, update, took.Round(time.Millisecond), time.Since(start).Round(time.Millisecond))
@@ -302,13 +303,15 @@ func TestUpdateDeclarationsInRecursion(t *testing.T) {
 		if slices.ContainsFunc(next.steps[loop], func(step flowStep) bool { return step.reads == index.UnknownReads() }) {
 			t.Fatalf("%s: loop.php keeps a summary the change reaches", edit.file)
 		}
+		next.Published()
 		build = next
 	}
 }
 
 // An update cannot tell what a build that did not record its summaries'
-// questions reaches, nor what a change of every question or one the
-// dependency summaries asked does.
+// questions reaches: it refuses. A change of every question, or a provider
+// that does not record what the dependency summaries asked, builds every
+// file from none, as a full build, from a new provider and chain.
 func TestUpdateDeclarationsRefuses(t *testing.T) {
 	paths, files, ix := rescopeProject(t)
 	opt := syntax.Options{Version: phpversion.Default}
@@ -320,22 +323,24 @@ func TestUpdateDeclarationsRefuses(t *testing.T) {
 	}
 	options := flow.Options{Vendor: flow.NewVendor(ix, opt, false, func(string) bool { return false }, nil)}
 	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
-	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)); ok {
-		t.Fatal("a change of every question updated")
+	fromNone := func(next *FlowBuild, ok bool) {
+		t.Helper()
+		if !ok || next.owed == build.owed || next.options.Vendor == build.options.Vendor {
+			t.Fatalf("update ok=%v: not built from none on a chain and provider of its own", ok)
+		}
+		if diff := firstDifference(next, fullBuild(build, map[string]string{path: src}, ix)); diff != "" {
+			t.Fatal(diff)
+		}
 	}
-	if options.Vendor.Reads() != nil || build.options.Vendor.Reads() == nil {
+	fromNone(build.UpdateDeclarations(context.Background(), edit, ix, index.New(nil).Change(nil, nil)))
+	if options.Vendor.Records() || !build.options.Vendor.Records() {
 		t.Fatal("the recorded build's dependency summaries do not record, or the command line's do")
 	}
-	ix.Recording(build.options.Vendor.Reads()).Function("shell", 0)
-	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
-		t.Fatal("a change the dependency summaries asked about updated")
-	}
+	build = BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
 	build.options.Vendor = options.Vendor
-	if _, ok := build.UpdateDeclarations(context.Background(), edit, ix, change); ok {
-		t.Fatal("dependency summaries that recorded nothing updated")
-	}
-	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok {
-		t.Fatal("an unknown file updated")
+	fromNone(build.UpdateDeclarations(context.Background(), edit, ix, change))
+	if _, ok := build.Update(context.Background(), map[string][]byte{"unknown.php": nil}, ix); ok {
+		t.Fatal("a body edit of an unknown file updated")
 	}
 }
 
@@ -411,5 +416,310 @@ func TestUpdateDeclarationsDropsReachedSteps(t *testing.T) {
 	}
 	if len(next.steps[loop]) != 1 || next.steps[loop][0].reads == stale.reads {
 		t.Fatalf("steps of loop.php: %d", len(next.steps[loop]))
+	}
+}
+
+// A dependency answer resting on a project declaration is forgotten when
+// the declaration changes, and the files that read it summarized again.
+func TestUpdateDeclarationsDropsDependencyAnswers(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; class A { function go($c) { return $c; } } class B { function go($c) { return 'safe'; } } function pass($x) { $h = \\App\\make(); return $h->go($x); }",
+		"src/make.php":     "<?php namespace App; function make(): \\Lib\\A { return factory(); }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(paths[name]), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, paths[name], src)
+	}
+	files := []string{paths["src/caller.php"], paths["src/make.php"]}
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(append(slices.Clone(files), paths["vendor/lib/f.php"]), opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	src := "<?php namespace App; function make(): \\Lib\\B { return factory(); }"
+	change := declare(t, ix, paths["src/make.php"], src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(src)}, ix, change)
+	if !ok || next.dropped == 0 || next.reached == 0 {
+		t.Fatalf("update ok=%v, dropped %d, reached %d", ok, next.dropped, next.reached)
+	}
+	caller := build.at[paths["src/caller.php"]]
+	if reflect.DeepEqual(build.results[caller].Summaries, next.results[caller].Summaries) {
+		t.Fatal("the edit changed nothing the caller summarizes: the test proves nothing")
+	}
+	full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(src)}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(next, full); diff != "" {
+		t.Fatal(diff)
+	}
+	// Without a record of what each file consulted, the readers of the
+	// answers forgotten are unknown: the update builds from none.
+	next.traced = false
+	back := "<?php namespace App; function make(): \\Lib\\A { return factory(); }"
+	change = declare(t, ix, paths["src/make.php"], back, opt)
+	again, ok := next.UpdateDeclarations(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(back)}, ix, change)
+	if !ok || again.owed == next.owed {
+		t.Fatal("an update without records of the files' reads did not build from none")
+	}
+	full = BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(back)}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(again, full); diff != "" {
+		t.Fatal(diff)
+	}
+}
+
+// A change reaching more than a third of the files summarizes every file
+// from none, taking the others' earlier summaries, as a full build would.
+func TestUpdateDeclarationsReachingManyFiles(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"helper.php": "<?php class Helper { function go($c) { return $c; } }",
+		"a.php":      "<?php function a() { $h = new Helper; system($h->go($_GET['x'])); }",
+		"b.php":      "<?php function b() { $h = new Helper; echo $h->go($_GET['y']); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		writeFile(t, paths[name], src)
+	}
+	files := slices.Sorted(maps.Values(paths))
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(files, opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	src := "<?php class Helper { function go($c): int { return (int) $c; } }"
+	change := declare(t, ix, paths["helper.php"], src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{paths["helper.php"]: []byte(src)}, ix, change)
+	if !ok || next.reached*reachedShare <= len(files) {
+		t.Fatalf("update ok=%v, reached %d of %d", ok, next.reached, len(files))
+	}
+	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["helper.php"]: src}, ix)); diff != "" {
+		t.Fatal(diff)
+	}
+}
+
+// What a failed declaration update owed (the files its change reaches,
+// the dependency answers it forgot) stays owed: the next update, of a body
+// alone, does it, and publishing that update settles it.
+func TestOwedByFailedUpdates(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"vendor/lib/f.php": "<?php namespace Lib; class A { function go($c) { return $c; } } class B { function go($c) { return 'safe'; } } function pass($x) { $h = \\App\\make(); return $h->go($x); }",
+		"src/make.php":     "<?php namespace App; function make(): \\Lib\\A { return factory(); }",
+		"src/caller.php":   "<?php function run() { system(\\Lib\\pass($_GET['x'])); }",
+		"src/other.php":    "<?php function other($x) { return $x; }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(paths[name]), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, paths[name], src)
+	}
+	files := []string{paths["src/caller.php"], paths["src/make.php"], paths["src/other.php"]}
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(append(slices.Clone(files), paths["vendor/lib/f.php"]), opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	src := "<?php namespace App; function make(): \\Lib\\B { return factory(); }"
+	change := declare(t, ix, paths["src/make.php"], src, opt)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := build.UpdateDeclarations(canceled, map[string][]byte{paths["src/make.php"]: []byte(src)}, ix, change); ok {
+		t.Fatal("a canceled update completed")
+	}
+	if len(build.options.Vendor.Pending()) == 0 {
+		t.Fatal("the answers a failed update forgot are not pending")
+	}
+	if owedChanges(build) != 1 {
+		t.Fatal("the change a failed update made is not owed")
+	}
+	if _, ok := build.Update(context.Background(), map[string][]byte{"unknown.php": nil}, ix); ok {
+		t.Fatal("an unknown file updated")
+	}
+	// An update of another file does it too, with the source the change
+	// was made with.
+	elsewhere, ok := build.Update(context.Background(), map[string][]byte{paths["src/other.php"]: []byte("<?php function other($x) { return $x; } // edited")}, ix)
+	if !ok || string(elsewhere.sources[paths["src/make.php"]]) != src {
+		t.Fatalf("update ok=%v lost the source of the change owed", ok)
+	}
+	full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(src), []byte("<?php function other($x) { return $x; } // edited")}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+	if diff := firstDifference(elsewhere, full); diff != "" {
+		t.Fatal(diff)
+	}
+	body := src + " // edited"
+	var last *FlowBuild
+	for range 2 {
+		// An update not published leaves it owed: the next does it again.
+		next, ok := build.Update(context.Background(), map[string][]byte{paths["src/make.php"]: []byte(body)}, ix)
+		if !ok || next.reached == 0 || len(build.options.Vendor.Pending()) == 0 {
+			t.Fatalf("update ok=%v, reached %d, pending %v", ok, next.reached, build.options.Vendor.Pending())
+		}
+		full := BuildFlowOrdered(context.Background(), files, [][]byte{nil, []byte(body), nil}, opt, ix, WithVendorFlow(root, ix, opt, flow.Options{}), nil)
+		if diff := firstDifference(next, full); diff != "" {
+			t.Fatal(diff)
+		}
+		if next.owed != build.owed {
+			t.Fatal("an update does not continue the chain")
+		}
+		build.Published() // nothing settled: build did none of it
+		if owedChanges(build) != 1 {
+			t.Fatal("publishing a build that did nothing settled what is owed")
+		}
+		if next.settles == nil {
+			t.Fatal("the update records nothing it did")
+		}
+		last = next
+	}
+	if settled, declarations := last.Settles(); !declarations || !slices.Contains(settled, paths["src/make.php"]) || !slices.Contains(settled, paths["src/other.php"]) {
+		t.Fatalf("settles %v, declarations %v", settled, declarations)
+	}
+	last.Published()
+	if settled, _ := last.Settles(); settled != nil {
+		t.Fatal("a published update still settles")
+	}
+	if owedChanges(build) != 0 || len(build.options.Vendor.Pending()) != 0 {
+		t.Fatal("publishing the update did not settle what it did")
+	}
+}
+
+// Once published, what an update did is no longer owed.
+func TestPublishedSettles(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	path, src := paths["shell.php"], "<?php function shell($c, $d = 0) { system($c); }"
+	change := declare(t, ix, path, src, opt)
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, change)
+	if !ok || owedChanges(build) != 1 {
+		t.Fatalf("update ok=%v, owed %d", ok, owedChanges(build))
+	}
+	next.Published()
+	if owedChanges(build) != 0 || next.settles != nil {
+		t.Fatal("publishing did not settle what the update did")
+	}
+	next.Published()
+	// A change no update can do is owed until a build from none: every
+	// update of the chain builds from none, with the sources edited.
+	for _, update := range []func() (*FlowBuild, bool){
+		func() (*FlowBuild, bool) {
+			return next.UpdateDeclarations(context.Background(), map[string][]byte{path: []byte(src)}, ix, index.New(nil).Change(nil, nil))
+		},
+		func() (*FlowBuild, bool) {
+			return next.Update(context.Background(), map[string][]byte{paths["loop.php"]: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // edited")}, ix)
+		},
+	} {
+		built, ok := update()
+		if !ok || built.owed == next.owed || !next.owed.refused {
+			t.Fatal("an update of a refused chain did not build from none")
+		}
+		if got := string(built.sources[path]); got != src {
+			t.Fatalf("the source edited with the change refused is lost: %q", got)
+		}
+		if settled, declarations := built.Settles(); !slices.Contains(settled, path) || !declarations {
+			t.Fatalf("a build from none settles %v, declarations %v", settled, declarations)
+		}
+	}
+	// A file the build lacks is summarized by a build of all files: the
+	// update refuses, but the change is owed, not the chain refused.
+	other := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": []byte(src)}, ix, change); ok || other.owed.refused || owedChanges(other) != 1 {
+		t.Fatal("a change of a file the build lacks updated, or is not owed")
+	}
+	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": []byte(src)}, ix, index.New(nil).Change(nil, nil)); ok || !other.owed.refused {
+		t.Fatal("a change of every question of a file the build lacks did not refuse the chain")
+	}
+	// A build that does not record knows nothing owed.
+	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	if _, ok := plain.Update(context.Background(), map[string][]byte{path: []byte(src)}, ix); !ok {
+		t.Fatal("a body update of a build that does not record refused")
+	}
+	plain.Published()
+}
+
+// owedChanges counts the declaration changes b's chain owes.
+func owedChanges(b *FlowBuild) int {
+	b.owed.mu.Lock()
+	defer b.owed.mu.Unlock()
+	n := 0
+	for _, e := range b.owed.edits {
+		if e.change != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// Every update owes its edits until a build doing them is published: a
+// body edit whose update failed is done by the next, and of the sources
+// edited, the newest wins, the chain refused or not.
+func TestOwedEditsInOrder(t *testing.T) {
+	paths, files, ix := rescopeProject(t)
+	opt := syntax.Options{Version: phpversion.Default}
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	shell, loop := paths["shell.php"], paths["loop.php"]
+	// A body edit whose update failed.
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	body := "<?php function shell($c) { passthru($c); }"
+	if _, ok := build.Update(canceled, map[string][]byte{shell: []byte(body)}, ix); ok {
+		t.Fatal("a canceled update completed")
+	}
+	next, ok := build.Update(context.Background(), map[string][]byte{loop: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // edited")}, ix)
+	if !ok || string(next.sources[shell]) != body {
+		t.Fatalf("update ok=%v lost the body edit owed", ok)
+	}
+	// A refused edit, then a newer one of the same file.
+	build = BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	older := "<?php function shell($c, $d = 0) { system($c); }"
+	if _, ok := build.UpdateDeclarations(canceled, map[string][]byte{shell: []byte(older)}, ix, index.New(nil).Change(nil, nil)); ok {
+		t.Fatal("a canceled update completed")
+	}
+	newer := "<?php function shell($c, $d = 0, $e = 1) { system($c); }"
+	change := declare(t, ix, shell, newer, opt)
+	if _, ok := build.UpdateDeclarations(canceled, map[string][]byte{shell: []byte(newer)}, ix, change); ok {
+		t.Fatal("a canceled update completed")
+	}
+	next, ok = build.Update(context.Background(), map[string][]byte{loop: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // again")}, ix)
+	if !ok || string(next.sources[shell]) != newer {
+		t.Fatalf("update ok=%v took %q", ok, next.sources[shell])
+	}
+}
+
+// The declarations of a file the build lacks (a new, unsaved one) reach,
+// should the build of all files not be published, the build's files whose
+// summaries asked the index about them.
+func TestUpdateDeclarationsOfAFileTheBuildLacks(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"a.php":      "<?php class A { function go($c) { return $c; } }",
+		"b.php":      "<?php class B { function go($c) { return 'safe'; } }",
+		"helper.php": "<?php function make(): A { return factory(); }",
+		"caller.php": "<?php function run($x) { $h = make(); return $h->go($x); } function sink() { system(run($_GET['x'])); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		writeFile(t, paths[name], src)
+	}
+	files := slices.Sorted(maps.Values(paths))
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(files, opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{Vendor: flow.NewVendor(ix, opt, false, func(string) bool { return false }, nil)}, nil)
+	fresh := filepath.Join(root, "fresh.php")
+	src := "<?php function make(): B { return factory(); }"
+	now := ExtractSymbols(fresh, []byte(src), opt, infer.Options{})
+	ix.Add(now)
+	// As the language server compares a file the index did not hold.
+	change := ix.Change(&index.FileSymbols{Path: fresh}, now)
+	if change.All() {
+		t.Fatal("the change reaches every question")
+	}
+	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{fresh: []byte(src)}, ix, change); ok {
+		t.Fatal("a change of a file the build lacks updated")
+	}
+	body := map[string][]byte{paths["a.php"]: []byte("<?php class A { function go($c) { return $c; } } // edited")}
+	next, ok := build.Update(context.Background(), body, ix)
+	if !ok || next.reached == 0 {
+		t.Fatalf("update ok=%v reached %d", ok, next.reached)
+	}
+	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["a.php"]: string(body[paths["a.php"]])}, ix)); diff != "" {
+		t.Fatal(diff)
 	}
 }

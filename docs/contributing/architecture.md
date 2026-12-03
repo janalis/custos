@@ -555,7 +555,12 @@ open documents.
   whose metadata is asked) alone, without a snapshot or further provider, and
   memoizes per file and per key. Results therefore never depend on which
   lookup comes first. Snapshots built with different providers are
-  incompatible; `Engine.WithFlow` adopts the snapshot's provider.
+  incompatible; `Engine.WithFlow` adopts the snapshot's provider. The
+  editor's provider records what each answer and each file's summaries asked
+  the index: after a declaration change, `Drop` forgets in place those the
+  change reaches (a lookup computed across a `Drop` is computed again), and
+  keeps their keys pending until a published build summarized again the
+  files that consulted them (`Pending`, `Settle`, `FlowBuild.Published`).
 - Expression depth counts nesting, not fluent links: a call or property fetch
   used as the receiver of the next link is evaluated at the same depth (parsing
   already bounds tree depth). Each evaluated call memoizes what its operands

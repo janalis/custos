@@ -1,6 +1,7 @@
 package index
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -44,6 +45,15 @@ func (c *Change) Keys() []ReadKey {
 
 func (c *Change) add(kind byte, name string) { c.keys[ReadKey{kind, name}] = struct{}{} }
 
+// Union returns a change holding the keys of c and o: lookups either may
+// make answer differently.
+func (c *Change) Union(o *Change) *Change {
+	out := &Change{all: c.all || o.all, keys: make(map[ReadKey]struct{}, len(c.keys)+len(o.keys))}
+	maps.Copy(out.keys, c.keys)
+	maps.Copy(out.keys, o.keys)
+	return out
+}
+
 // Change returns what replacing before, the declarations of a file, by
 // after (which ix holds now) may make lookups answer differently:
 //   - each class-like, function and constant declared differently, a
@@ -59,9 +69,53 @@ func (c *Change) add(kind byte, name string) { c.keys[ReadKey{kind, name}] = str
 // aliases) makes it All.
 func (ix *Index) Change(before, after *FileSymbols) *Change {
 	c := &Change{keys: map[ReadKey]struct{}{}}
+	ix.change(c, before, after, ix.newHierarchy())
+	return c
+}
+
+// Changes is Change from each of befores (earlier declarations of the
+// file) to after, in one: lookups any of them may make answer differently.
+func (ix *Index) Changes(befores []*FileSymbols, after *FileSymbols) *Change {
+	h := ix.newHierarchy()
+	c := &Change{keys: map[ReadKey]struct{}{}}
+	for _, before := range befores {
+		ix.change(c, before, after, h)
+	}
+	return c
+}
+
+// hierarchy answers, for the changes of one call, which class-likes
+// inherit from one: every class of the index is walked once, the first
+// time it is asked, and each answer kept.
+type hierarchy struct {
+	ix         *Index
+	inheritors map[string][]string
+	inheriting map[string][]string
+}
+
+func (ix *Index) newHierarchy() *hierarchy {
+	return &hierarchy{ix: &Index{store: ix.store}, inheriting: map[string][]string{}}
+}
+
+// of returns k with the keys inheriting from it (see Index.inheriting).
+func (h *hierarchy) of(k string) []string {
+	if names, ok := h.inheriting[k]; ok {
+		return names
+	}
+	if h.inheritors == nil {
+		h.inheritors = h.ix.inheritors()
+	}
+	names := h.ix.inheriting(k, h.inheritors)
+	h.inheriting[k] = names
+	return names
+}
+
+// change adds to c what Change(before, after) holds, which classes
+// inherit from one told by h.
+func (ix *Index) change(c *Change, before, after *FileSymbols, h *hierarchy) {
 	if before == nil || after == nil || otherDeclarations(before) != otherDeclarations(after) || !sameFallbacks(before, after) {
 		c.all = true
-		return c
+		return
 	}
 	changed := map[string][2][]*Class{}
 	for side, fs := range []*FileSymbols{before, after} {
@@ -72,7 +126,6 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 			changed[k] = v
 		}
 	}
-	inheritors := ix.inheritors()
 	plain := &Index{store: ix.store}
 	for k, v := range changed {
 		if fingerprintClasses(v[0]) == fingerprintClasses(v[1]) {
@@ -82,7 +135,7 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 		if present {
 			c.add(readClassPresence, k)
 		}
-		for _, name := range plain.inheriting(k, inheritors) {
+		for _, name := range h.of(k) {
 			c.add(readClass, name)
 		}
 		// The classes extending another change when a class appears,
@@ -110,7 +163,7 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 			if !slices.Contains(before.ClassAliases, a) || !slices.Contains(after.ClassAliases, a) {
 				// The alias, and the classes inheriting from it by that
 				// name, now resolve elsewhere.
-				for _, name := range plain.inheriting(key(a[0]), inheritors) {
+				for _, name := range h.of(key(a[0])) {
 					c.add(readClass, name)
 				}
 				// The classes extending the original and its ancestors
@@ -142,7 +195,7 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 			// appear or go.
 			if short := k[strings.LastIndexByte(k, '\\')+1:]; short == "class_alias" || short == "define" {
 				c.all = true
-				return c
+				return
 			}
 		}
 	}
@@ -153,7 +206,6 @@ func (ix *Index) Change(before, after *FileSymbols) *Change {
 			c.add(readGlobals, "")
 		}
 	}
-	return c
 }
 
 // samePresence reports whether a and b declare the same number of
