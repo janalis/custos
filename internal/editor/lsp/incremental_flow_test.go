@@ -1069,6 +1069,19 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		if moved != tc.moves || moved && builds == 0 {
 			t.Fatalf("%q, %d edits: closing moved the epoch %v, builds %d", tc.text, tc.edits, moved, builds)
 		}
+		// The index holds the saved file again.
+		if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
+			t.Fatalf("%q: the index does not hold the saved file", tc.text)
+		}
+	}
+	// A buffer whose file is not saved leaves no declarations behind.
+	unsaved := filepath.Join(root, "unsaved.inc")
+	uunsaved := "file://" + unsaved
+	s.docs[uunsaved] = &document{uri: uunsaved, path: unsaved, text: []byte("<?php class Gone {}"), revision: 1}
+	s.indexDoc(uunsaved)
+	s.close(uunsaved)
+	if s.index.Symbols(unsaved) != nil {
+		t.Fatal("a closed buffer never saved left its declarations")
 	}
 }
 

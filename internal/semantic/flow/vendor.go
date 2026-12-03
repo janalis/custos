@@ -101,6 +101,9 @@ func (v *Vendor) Drop(change *index.Change) {
 	// A lookup in progress, whose reads are not known yet, may rest on what
 	// changed: it is computed again.
 	v.drops++
+	if !v.records {
+		return // its builds summarize every file again: none settles them
+	}
 	for _, key := range keys {
 		if v.pending == nil {
 			v.pending = map[string]uint64{}

@@ -90,6 +90,17 @@ func (s *Server) close(uri string) {
 	// saved file is read with no lock held.
 	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") && (d.revision > 0 || !savedAs(d.path, d.text)) {
 		s.mu.Lock()
+		ix, cfg := s.index, s.cfg
+		s.mu.Unlock()
+		// The index takes the saved file back, as a disk change would.
+		if ix != nil {
+			if saved, err := readSaved(d.path); err == nil {
+				addSource(ix, cfg, d.path, saved)
+			} else {
+				ix.Remove(d.path)
+			}
+		}
+		s.mu.Lock()
 		s.flowEpoch++
 		s.mu.Unlock()
 		s.refreshFlow()

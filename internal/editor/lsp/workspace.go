@@ -363,18 +363,23 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 // (see flowTyped). It returns the change from those a flow update or build
 // read to fs, nil for none: the summaries it made rest on them.
 func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbols) *index.Change {
+	final := index.Fingerprint(fs)
 	s.mu.Lock()
 	states := s.flowTypedStates[path]
 	delete(s.flowTypedStates, path)
 	vendor := s.flow.Options().Vendor
 	needed := s.engine != nil && s.engine.NeedsFlow()
+	// A build of its own provider in progress is not published from now
+	// on: the states it may have read are taken.
+	if needed && slices.ContainsFunc(states, func(st typedState) bool { return st.print != final }) {
+		s.flowTyped++
+	}
 	s.mu.Unlock()
 	if !needed {
 		return nil // no summary or answer rests on them
 	}
 	// One state per distinct declarations differing from fs.
 	var differing, read []*index.FileSymbols
-	final := index.Fingerprint(fs)
 	distinct, readPrints := map[[32]byte]bool{final: true}, map[[32]byte]bool{final: true}
 	for _, st := range states {
 		print := st.print
@@ -391,9 +396,6 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 		return nil
 	}
 	change := ix.Changes(differing, fs)
-	s.mu.Lock()
-	s.flowTyped++
-	s.mu.Unlock()
 	if vendor != nil {
 		vendor.Drop(change)
 	}
@@ -553,7 +555,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			// project.FlowBuild.Published); should it not be, the document
 			// is updated once it ends, or now when it ended already (a
 			// later context replaced this one: not when the server stops).
-			ended := s.flowRefreshing == 0 && s.flowCtx != ctx
+			ended := s.flowRefreshing == 0 && s.flowCtx != ctx && s.lifetime().Err() == nil
 			if !ended {
 				if s.flowAfter == nil {
 					s.flowAfter = map[string]bool{}

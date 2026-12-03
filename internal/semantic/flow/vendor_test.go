@@ -194,11 +194,12 @@ func TestVendorDrop(t *testing.T) {
 	if got := pendingKeys(); !slices.Equal(got, []string{`lib\missing`}) {
 		t.Fatalf("pending %v", got)
 	}
-	// A provider that does not record forgets every answer.
+	// A provider that does not record forgets every answer, none pending:
+	// its builds summarize every file again.
 	vendor.lookup(`lib\apart`)
 	vendor.Drop(changeOf(t, ix, "src/more.php", `namespace Lib;`))
-	if got := slices.Collect(maps.Keys(vendor.Pending())); !slices.Equal(got, []string{`lib\apart`}) {
-		t.Fatalf("pending %v", got)
+	if vendor.answers.Len() != 0 || len(vendor.Pending()) != 0 {
+		t.Fatalf("answers %d, pending %v", vendor.answers.Len(), vendor.Pending())
 	}
 }
 
