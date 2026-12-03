@@ -47,10 +47,11 @@ func (b *FlowBuild) Update(ctx context.Context, changed map[string][]byte, ix *i
 // When change may reach any question, or the build does not record what
 // its summaries asked or which files read what (see BuildFlowRecorded), the
 // update builds every file from none, from a new provider: so do the
-// updates of the build after, until one is published. A changed file the
-// build lacks (a new one) is not summarized, a build of all files does it,
-// but the declarations it changed reach the build's files. ok is false
-// when the build does not record. A nil change is Update.
+// updates of the build after, until one is published. ok is false when the
+// build does not record, or a changed file is not the build's (a new one):
+// a build of all files summarizes it, and should it not be published, the
+// updates of the chain reach what its declarations changed. A nil change
+// is Update.
 func (b *FlowBuild) UpdateDeclarations(ctx context.Context, changed map[string][]byte, ix *index.Index, change *index.Change) (*FlowBuild, bool) {
 	if change == nil {
 		return b.Update(ctx, changed, ix)
@@ -107,14 +108,20 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 	}
 	declares := change != nil && (change.All() || len(change.Keys()) > 0)
 	if !b.has(changed) {
-		if change == nil {
-			return nil, false
+		// A file the build lacks is summarized by a build of all files,
+		// which the caller makes. Should it not be published, the updates
+		// of the chain reach what its declarations change.
+		if change != nil && !change.All() && b.asked != nil && (v == nil || v.Records() && b.traced) {
+			known := maps.Clone(changed)
+			maps.DeleteFunc(known, func(path string, _ []byte) bool { _, ok := b.at[path]; return !ok })
+			b.owed.record(&owedEdit{change: change, sources: known, declares: declares}, false)
+			if v != nil {
+				v.Drop(change)
+			}
+		} else if change != nil {
+			b.owed.record(&owedEdit{declares: declares}, true)
 		}
-		// A file the build lacks: its declarations reach the build's
-		// files, which are updated; it is summarized by a build of all.
-		known := maps.Clone(changed)
-		maps.DeleteFunc(known, func(path string, _ []byte) bool { _, ok := b.at[path]; return !ok })
-		changed = known
+		return nil, false
 	}
 	edit := &owedEdit{sources: maps.Clone(changed), declares: declares}
 	// Nothing is forgotten unless the change can be done incrementally.
@@ -324,8 +331,9 @@ func (b *FlowBuild) update(ctx context.Context, changed map[string][]byte, r *re
 		if !ok {
 			src := next.sources[b.files[i]]
 			if src == nil {
-				src, _ = ReadSource(b.files[i])
-				if src != nil {
+				// A read that fails partway is no source.
+				if disk, err := ReadSource(b.files[i]); err == nil {
+					src = disk
 					mu.Lock()
 					read[i] = maphash.Bytes(sourceSeed, src)
 					mu.Unlock()

@@ -62,22 +62,17 @@ func (s *Server) change(p didChangeParams) {
 }
 
 func (s *Server) close(uri string) {
-	func() {
+	d := func() *document {
 		// An install of the buffer in progress ends first (see
 		// installBuffer): none follows.
 		s.installMu.Lock()
 		defer s.installMu.Unlock()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if d, ok := s.docs[uri]; ok {
+		d, ok := s.docs[uri]
+		if ok {
 			if d.timer != nil {
 				d.timer.Stop()
-			}
-			// The index held the buffer edited, which nothing tells an
-			// update was closed when the file is not named .php: it is not
-			// read again from disk.
-			if !strings.HasSuffix(strings.ToLower(d.path), ".php") && (d.revision > 0 || !savedAs(d.path, d.text)) {
-				s.flowEpoch++
 			}
 			delete(s.flowTypedStates, d.path)
 			delete(s.flowSince, d.path)
@@ -85,10 +80,21 @@ func (s *Server) close(uri string) {
 		}
 		delete(s.docs, uri)
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})
+		return d
 	}()
-	if s.flowEnabled() {
-		s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+	if !s.flowEnabled() {
+		return
 	}
+	// The index held the buffer, which nothing tells an update was closed
+	// when the file is not named .php: it is not read again from disk. Its
+	// saved file is read with no lock held.
+	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") && (d.revision > 0 || !savedAs(d.path, d.text)) {
+		s.mu.Lock()
+		s.flowEpoch++
+		s.mu.Unlock()
+		s.refreshFlow()
+	}
+	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
 // savedAs reports whether the file at path holds text.

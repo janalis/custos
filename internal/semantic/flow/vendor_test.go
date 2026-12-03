@@ -297,3 +297,9 @@ func TestConsultedKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestPendingWithoutProvider(t *testing.T) {
+	if (*Vendor)(nil).Pending() != nil {
+		t.Fatal("no provider has pending answers")
+	}
+}

@@ -1055,12 +1055,19 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		s.mu.Lock()
 		epoch := s.flowEpoch
 		s.mu.Unlock()
+		builds := 0
+		s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+			builds++
+			return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+		})
 		s.close(uri)
+		s.setFlowBuilder(nil)
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
 		s.mu.Unlock()
-		if moved != tc.moves {
-			t.Fatalf("%q, %d edits: closing moved the epoch %v", tc.text, tc.edits, moved)
+		// A build of all files follows the epoch moved.
+		if moved != tc.moves || moved && builds == 0 {
+			t.Fatalf("%q, %d edits: closing moved the epoch %v, builds %d", tc.text, tc.edits, moved, builds)
 		}
 	}
 }

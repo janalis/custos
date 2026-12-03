@@ -617,11 +617,14 @@ func TestPublishedSettles(t *testing.T) {
 			t.Fatalf("a build from none settles %v, declarations %v", settled, declarations)
 		}
 	}
-	// The declarations of a file the build lacks reach its files, which are
-	// updated; the file is summarized by a build of all.
+	// A file the build lacks is summarized by a build of all files: the
+	// update refuses, but the change is owed, not the chain refused.
 	other := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
-	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": []byte(src)}, ix, change); !ok || other.owed.refused {
-		t.Fatal("a change of a file the build lacks did not update its files")
+	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": []byte(src)}, ix, change); ok || other.owed.refused || owedChanges(other) != 1 {
+		t.Fatal("a change of a file the build lacks updated, or is not owed")
+	}
+	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": []byte(src)}, ix, index.New(nil).Change(nil, nil)); ok || !other.owed.refused {
+		t.Fatal("a change of every question of a file the build lacks did not refuse the chain")
 	}
 	// A build that does not record knows nothing owed.
 	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
@@ -680,8 +683,9 @@ func TestOwedEditsInOrder(t *testing.T) {
 	}
 }
 
-// The declarations of a file the build lacks (a new, unsaved one) reach the
-// build's files whose summaries asked the index about them.
+// The declarations of a file the build lacks (a new, unsaved one) reach,
+// should the build of all files not be published, the build's files whose
+// summaries asked the index about them.
 func TestUpdateDeclarationsOfAFileTheBuildLacks(t *testing.T) {
 	root := t.TempDir()
 	paths := map[string]string{}
@@ -697,7 +701,7 @@ func TestUpdateDeclarationsOfAFileTheBuildLacks(t *testing.T) {
 	files := slices.Sorted(maps.Values(paths))
 	opt := syntax.Options{Version: phpversion.Default}
 	ix := BuildIndex(files, opt, infer.Options{})
-	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{Vendor: flow.NewVendor(ix, opt, false, func(string) bool { return false }, nil)}, nil)
 	fresh := filepath.Join(root, "fresh.php")
 	src := "<?php function make(): B { return factory(); }"
 	now := ExtractSymbols(fresh, []byte(src), opt, infer.Options{})
@@ -707,11 +711,15 @@ func TestUpdateDeclarationsOfAFileTheBuildLacks(t *testing.T) {
 	if change.All() {
 		t.Fatal("the change reaches every question")
 	}
-	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{fresh: []byte(src)}, ix, change)
+	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{fresh: []byte(src)}, ix, change); ok {
+		t.Fatal("a change of a file the build lacks updated")
+	}
+	body := map[string][]byte{paths["a.php"]: []byte("<?php class A { function go($c) { return $c; } } // edited")}
+	next, ok := build.Update(context.Background(), body, ix)
 	if !ok || next.reached == 0 {
 		t.Fatalf("update ok=%v reached %d", ok, next.reached)
 	}
-	if diff := firstDifference(next, fullBuild(build, nil, ix)); diff != "" {
+	if diff := firstDifference(next, fullBuild(build, map[string]string{paths["a.php"]: string(body[paths["a.php"]])}, ix)); diff != "" {
 		t.Fatal(diff)
 	}
 }
