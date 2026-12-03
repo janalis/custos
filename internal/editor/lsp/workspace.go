@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -43,10 +42,11 @@ func (s *Server) beginIndexing() bool {
 // document closed, a file changed on disk) and replays them before any file
 // event arriving after them (see diskMu), then analyzes the open documents
 // again, on a goroutine guarded on its own: it may run in a recover handler.
-func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
+func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	s.diskMu.Lock()
 	s.mu.Lock()
-	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
+	// A flow or cost publication meanwhile swaps the engine, not the build.
+	abandoned := s.indexing && s.indexGeneration == generation && s.cfg == cfg
 	var queued []fileChange
 	if abandoned {
 		queued = s.pending
@@ -64,14 +64,24 @@ func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	}
 	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
-		func() {
+		reflow := func() bool {
 			defer s.diskMu.Unlock()
-			if len(queued) > 0 {
-				s.watchedFilesChanged(queued)
-			}
+			return s.replay(queued)
 		}()
-		s.reanalyzeAll()
+		s.refreshAfter(true, reflow)
 	})
+}
+
+// replay applies the file changes held back during an index build, and
+// reports whether the flow summaries need a build: a panic applying them
+// is logged, and the build and analysis that follow run all the same.
+func (s *Server) replay(queued []fileChange) (reflow bool) {
+	if len(queued) == 0 {
+		return false
+	}
+	defer s.guard("replaying file changes", func() { reflow = true })
+	_, reflow = s.applyChanges(queued)
+	return reflow
 }
 
 // queueFileChanges applies a batch of watched-file events after those
@@ -115,10 +125,10 @@ func (s *Server) buildIndex() {
 	s.mu.Lock()
 	// beginIndexing set indexCtx: it ends when a later build replaces this
 	// one, or when the server stops.
-	e, cfg, generation, ctx := s.engine, s.cfg, s.indexGeneration, s.indexCtx
+	cfg, generation, ctx := s.cfg, s.indexGeneration, s.indexCtx
 	s.mu.Unlock()
 	// It runs on its own goroutine, outside the request guards.
-	defer s.guard("index", func() { s.abandonIndex(e, generation) })
+	defer s.guard("index", func() { s.abandonIndex(cfg, generation) })
 	start := time.Now()
 	worldKey := project.ComposerWorldKey(cfg.Root)
 	var paths []string
@@ -128,7 +138,7 @@ func (s *Server) buildIndex() {
 	files, err := discoverIndexFiles(paths, cfg.Exclude)
 	if err != nil {
 		s.logf("index: %v", err)
-		s.abandonIndex(e, generation)
+		s.abandonIndex(cfg, generation)
 		return
 	}
 	indexed, skipped := project.IndexSourcesSkipping(cfg.Root, files, paths, cfg.Exclude)
@@ -155,11 +165,13 @@ func (s *Server) buildIndex() {
 		queued, ok := func() ([]fileChange, bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock() // a panic here leaves no lock held
-			if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
+			// A flow or cost publication on the old index meanwhile swapped
+			// the engine: the index replaces it all the same.
+			if ctx.Err() != nil || s.cfg != cfg || s.indexGeneration != generation {
 				return nil, false // replaced (its index may be incomplete) or the server stops
 			}
 			indexBuffers(ix, cfg, s.docs, buffers, parsed)
-			s.engine = e.WithIndex(ix)
+			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey = ix, worldKey
 			s.flowEpoch++ // the build in use read the index replaced
 			s.flowTypedStates = nil
@@ -171,9 +183,9 @@ func (s *Server) buildIndex() {
 		if !ok {
 			return false
 		}
-		if len(queued) > 0 {
-			s.watchedFilesChanged(queued) // replays and re-analyses
-		}
+		// Replayed once the index is published; the build and analysis
+		// below follow them, even after a panic replaying them.
+		s.replay(queued)
 		return true
 	}()
 	if !published {
@@ -208,12 +220,42 @@ type fileChange struct {
 	// its file from disk, or, when the document opened again since, its
 	// buffer.
 	closed bool
+	// path, when set, names the file in place of URI: a file the index held
+	// under a folder deleted (see applyChanges).
+	path string
+}
+
+// file returns the path of the file the change names.
+func (ch fileChange) file() string {
+	if ch.path != "" {
+		return ch.path
+	}
+	return uriToPath(ch.URI)
 }
 
 // watchedFilesChanged updates the project index for files changed on disk
 // and re-analyses open documents (their semantic findings may depend on them).
 // Changes arriving while the initial index is built are queued and replayed.
 func (s *Server) watchedFilesChanged(changes []fileChange) {
+	refresh, reflow := s.applyChanges(changes)
+	s.refreshAfter(refresh, reflow)
+}
+
+// refreshAfter rebuilds the flow summaries (reflow) and analyzes the open
+// documents again (refresh) after file changes applied.
+func (s *Server) refreshAfter(refresh, reflow bool) {
+	if reflow {
+		s.refreshFlow()
+	}
+	if refresh {
+		s.reanalyzeAll()
+	}
+}
+
+// applyChanges applies file changes to the index and the views' inputs,
+// and reports whether the open documents need analyzing again and the flow
+// summaries a build (see watchedFilesChanged).
+func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Lock()
 	cfg, root := s.cfg, s.root
 	s.mu.Unlock()
@@ -241,13 +283,13 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if s.beginIndexing() {
 			go s.buildIndex()
 		}
-		return
+		return false, false
 	}
 	s.mu.Lock()
 	if s.indexing {
 		s.pending = append(s.pending, changes...)
 		s.mu.Unlock()
-		return
+		return false, false
 	}
 	ix, cfg := s.index, s.cfg
 	// An open document's buffer, not the disk, holds its declarations.
@@ -259,7 +301,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	// Without an index (its build failed or has not started), PHP files on
 	// disk still feed the complexity view.
 	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
-		return
+		return false, false
 	}
 	// Saving an open document changes nothing the views read: its buffer
 	// overrides the disk. Other PHP files are indexed again; any other
@@ -267,21 +309,33 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	// read, so it is counted too.
 	var touched []fileChange
 	other := false
+	// What the index build left out (an excluded folder, a vendor test)
+	// stays out: a change to it only drops what the index holds of it.
+	inScope := indexScope(cfg)
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
 		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
+		case php && !inScope(path):
+			if ch.closed || ix != nil && ix.Symbols(path) != nil {
+				touched = append(touched, fileChange{URI: ch.URI, Type: 3, closed: ch.closed})
+			}
 		case php && (!opened[path] || ch.closed):
 			touched = append(touched, ch)
 		case !php:
 			other = true
+			// A folder deleted is one event: the files under it go too.
+			if ch.Type == 3 && ix != nil {
+				for _, under := range ix.PathsUnder(path) {
+					touched = append(touched, fileChange{Type: 3, path: under})
+				}
+			}
 		}
 	}
 	for _, ch := range touched {
-		path := uriToPath(ch.URI)
 		if ix == nil {
 			continue
 		}
-		s.installChange(ix, cfg, ch, path)
+		s.installChange(ix, cfg, ch, ch.file())
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -292,7 +346,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.mu.Unlock()
 	}
 	if len(touched) == 0 && !other {
-		return
+		return false, false
 	}
 	// Counted once the index holds the change: a view built against it is
 	// then never recorded as older.
@@ -302,16 +356,10 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.diskTouched = map[string]uint64{}
 	}
 	for _, ch := range touched {
-		s.diskTouched[uriToPath(ch.URI)] = s.diskGeneration
+		s.diskTouched[ch.file()] = s.diskGeneration
 	}
 	s.mu.Unlock()
-	if len(touched) == 0 {
-		return
-	}
-	if ix != nil {
-		s.refreshFlow()
-	}
-	s.reanalyzeAll()
+	return len(touched) > 0, len(touched) > 0 && ix != nil
 }
 
 // formatConfigChanged reports whether changes touch a file the format

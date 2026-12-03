@@ -1,0 +1,298 @@
+package lsp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
+	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/infer"
+)
+
+// A flow publication during an index rebuild (the old index still in use)
+// does not leave the rebuild in progress forever, whether it finishes or
+// fails.
+func TestRebuildAfterAFlowPublication(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "finishes", true: "fails"}[fail], func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte("<?php class A {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			discover, symbols, recovery := discoverIndexFiles, buildIndexSymbols, recoverIndex
+			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols, recoverIndex = discover, symbols, recovery })
+			recoverIndex = func(run func()) { run() }
+			// An update published while the rebuild runs, on the old index.
+			publish := func() {
+				s.mu.Lock()
+				s.engine = s.engine.WithFlow(s.flow)
+				s.mu.Unlock()
+			}
+			if fail {
+				discoverIndexFiles = func([]string, []string) ([]string, error) {
+					publish()
+					return nil, errors.New("unreadable")
+				}
+			} else {
+				buildIndexSymbols = func(ctx context.Context, root string, files []string, opt syntax.Options, io infer.Options) (*index.Index, []string) {
+					publish()
+					return symbols(ctx, root, files, opt, io)
+				}
+			}
+			// A Composer change: the rebuild starts, the old index stays.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			created := filepath.Join(root, "b.php")
+			if err := os.WriteFile(created, []byte("<?php class B {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + created, Type: 1}})
+			s.buildIndex()
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.indexing || len(s.pending) != 0 {
+				t.Fatalf("the rebuild is still in progress: indexing %v, %d changes held back", s.indexing, len(s.pending))
+			}
+			if fs := s.index.Symbols(created); fs == nil {
+				t.Fatal("the change held back during the rebuild was not applied")
+			}
+		})
+	}
+}
+
+// An index build replaying a change held back analyzes each open document
+// once, whether it finishes or fails.
+func TestReplayAnalyzesOnce(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "finishes", true: "fails"}[fail], func(t *testing.T) {
+			root := t.TempDir()
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			discover, recovery, slot := discoverIndexFiles, recoverIndex, acquireSlot
+			t.Cleanup(func() { discoverIndexFiles, recoverIndex, acquireSlot = discover, recovery, slot })
+			recoverIndex = func(run func()) { run() }
+			if fail {
+				discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+			}
+			open := filepath.Join(root, "open.php")
+			uri := "file://" + open
+			s.docs[uri] = &document{uri: uri, path: open, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			created := filepath.Join(root, "b.php")
+			if err := os.WriteFile(created, []byte("<?php class B {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + created, Type: 1}})
+			analyses := 0
+			acquireSlot = func(s *Server) { analyses++; slot(s) }
+			s.buildIndex()
+			if analyses != 1 {
+				t.Fatalf("the open document was analyzed %d times", analyses)
+			}
+		})
+	}
+}
+
+// A panic replaying the changes held back during an index build still
+// leaves the open documents analyzed again, whether it finishes or fails.
+func TestReplayPanicStillAnalyzes(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "finishes", true: "fails"}[fail], func(t *testing.T) {
+			root := t.TempDir()
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			discover, recovery, read := discoverIndexFiles, recoverIndex, readChanged
+			t.Cleanup(func() { discoverIndexFiles, recoverIndex, readChanged = discover, recovery, read })
+			recoverIndex = func(run func()) { run() }
+			if fail {
+				discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+			}
+			open := filepath.Join(root, "open.php")
+			uri := "file://" + open
+			s.docs[uri] = &document{uri: uri, path: open, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "b.php"), Type: 1}})
+			readChanged = func(string) ([]byte, error) { panic("read") }
+			s.buildIndex()
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.docs[uri].analyzed == -1 || s.indexing {
+				t.Fatalf("a panic replaying the changes left the documents unanalyzed (indexing %v)", s.indexing)
+			}
+		})
+	}
+}
+
+// A folder deleted is one event, for the folder: the files the index held
+// under it leave it, but not those of a sibling sharing its name's prefix.
+func TestFolderDeleted(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"legacy/a.php", "legacy/deep/b.php", "legacyx/c.php"} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("<?php class C"+strings.ReplaceAll(filepath.Base(name), ".php", "")+" {}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.RemoveAll(filepath.Join(root, "legacy")); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "legacy"), Type: 3}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, held := range map[string]bool{"legacy/a.php": false, "legacy/deep/b.php": false, "legacyx/c.php": true} {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != held {
+			t.Errorf("%s indexed: %v, want %v", name, got, held)
+		}
+	}
+}
+
+// A file the index build leaves out (an excluded or hidden folder, a
+// vendor test) stays out when it changes on disk; a vendor class does not.
+func TestExcludedFileChanged(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	held := map[string]bool{
+		"generated/a.php":             false,
+		"src/generated/b.php":         false,
+		".hidden/c.php":               false,
+		"vendor/acme/lib/tests/d.php": false,
+		"vendor/acme/lib/src/e.php":   true,
+		"src/f.php":                   true,
+	}
+	var changes []fileChange
+	for name := range held {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		changes = append(changes, fileChange{URI: "file://" + path, Type: 1})
+	}
+	s.watchedFilesChanged(changes)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, want := range held {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != want {
+			t.Errorf("%s indexed: %v, want %v", name, got, want)
+		}
+	}
+}
+
+// A document the index build never reads (a template, a file in an excluded
+// folder) leaves the index when it closes, saved or not, whatever rules run.
+func TestClosedOutOfScopeLeavesTheIndex(t *testing.T) {
+	for _, name := range []string{"view.phtml", "generated/a.php"} {
+		for _, flow := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s flow %v", name, flow), func(t *testing.T) {
+				root := t.TempDir()
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(root, name)
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				const text = "<?php class Template {}"
+				if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				rules := map[bool]analysis.Rule{false: unknownFuncRule{}, true: untrustedshellcommand.New()}
+				s := whiteBox(t, root, io.Discard, rules[flow])
+				uri := "file://" + path
+				s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
+				if !s.beginIndexing() {
+					t.Fatal("index not requested")
+				}
+				s.buildIndex() // indexes the open buffer
+				if s.index.Symbols(path) == nil {
+					t.Fatal("the open buffer was not indexed: the test proves nothing")
+				}
+				s.close(uri)
+				waitFileChanges(t, s)
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if s.index.Symbols(path) != nil {
+					t.Fatal("a closed document the build never reads stayed in the index")
+				}
+			})
+		}
+	}
+}
+
+// Closing a template the index build never reads, which declares nothing,
+// builds nothing again: no other file can have read anything of it.
+func TestClosingATemplateDeclaringNothing(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	path := filepath.Join(root, "view.phtml")
+	const text = "<?php echo $title; ?><p>body</p>"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text)}
+	s.indexDoc(uri)
+	s.reindexDoc(uri) // the pause after opening
+	builds := 0
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	defer s.setFlowBuilder(nil)
+	s.close(uri)
+	waitFileChanges(t, s)
+	if builds != 0 {
+		t.Fatalf("closing a template declaring nothing ran %d flow builds", builds)
+	}
+}

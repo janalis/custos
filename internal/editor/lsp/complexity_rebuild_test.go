@@ -174,9 +174,12 @@ func TestDiskChangesWithinTheViewUpdateIt(t *testing.T) {
 	if !last() {
 		t.Fatalf("closing a saved document rebuilt the view: %v", reused)
 	}
+	// A file outside the project, which the index build never reads,
+	// changes nothing.
+	builds := len(reused)
 	write(filepath.Join(t.TempDir(), "outside.php"), `<?php function outside(){}`)
-	if last() {
-		t.Fatalf("a file outside the view updated it: %v", reused)
+	if len(reused) != builds {
+		t.Fatalf("a file outside the project rebuilt the view: %v", reused)
 	}
 	write(filepath.Join(root, "created.php"), `<?php function created(){}`)
 	if last() {

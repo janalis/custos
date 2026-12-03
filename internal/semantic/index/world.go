@@ -151,6 +151,22 @@ func (ix *Index) Symbols(path string) *FileSymbols {
 	return nil
 }
 
+// PathsUnder returns, sorted, the paths of the files this index (not its
+// base) holds under the directory dir: those Remove can drop.
+func (ix *Index) PathsUnder(dir string) []string {
+	prefix := strings.TrimSuffix(dir, string(filepath.Separator)) + string(filepath.Separator)
+	locked := ix.rlock()
+	defer ix.runlock(locked)
+	var paths []string
+	for path := range ix.files {
+		if strings.HasPrefix(path, prefix) {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
+	return paths
+}
+
 type dynamicAliasesKey struct{}
 
 // DynamicAliases reports whether an indexed file calls class_alias() with

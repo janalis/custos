@@ -2,11 +2,14 @@ package lsp
 
 import (
 	"bytes"
+	"errors"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
 
 	"github.com/janalis/custos/internal/semantic/index"
@@ -120,13 +123,36 @@ func (s *Server) closeUnsummarized(path string) {
 	if held == nil {
 		return
 	}
-	saved, err := readSaved(path)
+	saved, err := readIndexed(cfg, path)
 	target := savedSymbols(ix, cfg, path, saved, err == nil)
 	if index.Fingerprint(held) == index.Fingerprint(target) {
 		return
 	}
 	putSymbols(ix, target, err == nil)
 	s.reanalyzeAll()
+}
+
+// errNotIndexed is readIndexed's error for a file the index build never
+// reads.
+var errNotIndexed = errors.New("not read by the index build")
+
+// readIndexed reads the saved file at path as the index build would: a file
+// it never reads (a template, a file in an excluded folder) is not there.
+func readIndexed(cfg *config.Config, path string) ([]byte, error) {
+	if !indexScope(cfg)(path) {
+		return nil, errNotIndexed
+	}
+	return readSaved(path)
+}
+
+// indexScope reports which files the index build of cfg reads (see
+// project.IndexScope).
+func indexScope(cfg *config.Config) func(path string) bool {
+	paths := make([]string, 0, len(cfg.Paths))
+	for _, p := range cfg.Paths {
+		paths = append(paths, filepath.Join(cfg.Root, p))
+	}
+	return project.IndexScope(cfg.Root, paths, cfg.Exclude)
 }
 
 // savedSymbols is the declarations of saved for path when ok, none
@@ -185,7 +211,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		}
 		return
 	}
-	saved, err := readSaved(path)
+	saved, err := readIndexed(cfg, path)
 	target := savedSymbols(ix, cfg, path, saved, err == nil)
 	print := index.Fingerprint(target)
 	held := ix.Symbols(path)
@@ -196,11 +222,14 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	// summaries and the complexity view last read is the file saved, and no
 	// update reading an older buffer is in progress.
 	savedRead := err == nil && bytes.Equal(saved, text) && !running &&
-		(!needsFlow || build != nil && !build.Owes(path) && readAs(build.Source(path))(saved)) &&
+		(!needsFlow || build != nil && !build.Owes(path) && readSavedBy(build, path, saved)) &&
 		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
 	inert := (revision == 0 || savedRead) && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
 		(built == nil || index.Fingerprint(built) == print) &&
-		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
+		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)) ||
+			// A file the index build never reads declaring nothing: no
+			// other file read anything of it.
+			errors.Is(err, errNotIndexed) && print == index.Fingerprint(&index.FileSymbols{Path: path}))
 	if !inert {
 		s.restoreClosed(ix, target, err == nil)
 		return
@@ -209,10 +238,14 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	putSymbols(ix, target, err == nil)
 }
 
-// readAs reports, for a source a build was given (src, ok), whether it is
-// saved.
-func readAs(src []byte, ok bool) func(saved []byte) bool {
-	return func(saved []byte) bool { return ok && bytes.Equal(src, saved) }
+// readSavedBy reports whether build read the file saved at path: the
+// buffer it was given is that text, or, given none, it read the file from
+// disk (a change on disk since moves the epoch, see watchedFilesChanged).
+func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
+	if src, ok := build.Source(path); ok {
+		return bytes.Equal(src, saved)
+	}
+	return build.Has(path)
 }
 
 // restoreClosed puts back into the index the declarations of the saved

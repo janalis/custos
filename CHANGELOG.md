@@ -97,10 +97,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The editor no longer stays stuck "indexing" after a Composer change when
+  flow summaries were published during the rebuild: file events kept
+  piling up and were never applied until the settings changed.
+- A failed or finished project index build replaying the file changes held
+  back during it analyzes the open documents once, and still analyzes them
+  when replaying a change fails.
+- A folder deleted while the editor runs takes the files under it out of
+  the project index.
+- File events no longer index what the index build leaves out (an excluded
+  or hidden folder, a vendor package's tests, a file outside the project
+  paths), and a closed excluded file leaves the index as a fresh build
+  would.
 - Closing an edited document whose file is not named `.php` (a `.phtml` or
   `.inc` file, an unsaved buffer) no longer leaves its unsaved declarations
   in the project index: the editor puts the saved file's declarations back
-  (none when it was never saved). When the closed text differed from the
+  when the index build reads that file (none when it was never saved, or
+  when the build never reads it, as for a template). When the closed text differed from the
   saved file, or the flow summaries or the complexity view last read
   something other than the saved text (an edit not saved, or an update still
   pending), it also rebuilds them and analyzes the open documents again.
