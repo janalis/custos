@@ -555,6 +555,12 @@ func TestWatchersFollowTheConfiguration(t *testing.T) {
 	if !strings.Contains(out.String(), "client/unregisterCapability") || !strings.Contains(out.String(), `"**/helpers.inc"`) || !strings.Contains(out.String(), `"**/console"`) {
 		t.Fatalf("a file listed later is not watched: %s", out.String())
 	}
+	// The new watchers come before the old ones go.
+	sent := out.String()
+	register, unregister := strings.LastIndex(sent, "client/registerCapability"), strings.Index(sent, "client/unregisterCapability")
+	if register > unregister || !strings.Contains(sent[register:], `"id":"custos-watch-2"`) || !strings.Contains(sent[unregister:], `"id":"custos-watch-1"`) {
+		t.Fatalf("watchers replaced out of order: %s", sent)
+	}
 }
 
 // A folder created or deleted as one event, holding what the configuration
@@ -592,5 +598,135 @@ func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
 	}
 	if !formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
 		t.Fatal("a folder created with format settings in a project under vendor/ is ignored")
+	}
+}
+
+// waitIndex waits for a background index build to publish an index.
+func waitIndex(t *testing.T, s *Server) *index.Index {
+	t.Helper()
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		s.mu.Lock()
+		ix, indexing := s.index, s.indexing
+		s.mu.Unlock()
+		if ix != nil && !indexing {
+			return ix
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no index was built")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A folder deleted and created again in one batch holds what is on disk
+// now: its files stay, and one gone with the old folder goes.
+func TestFolderRecreated(t *testing.T) {
+	root := t.TempDir()
+	gen := filepath.Join(root, "gen")
+	if err := os.MkdirAll(gen, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.php", "b.php"} {
+		if err := os.WriteFile(filepath.Join(gen, name), []byte("<?php function "+strings.TrimSuffix(name, ".php")+"(){}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.Remove(filepath.Join(gen, "b.php")); err != nil {
+		t.Fatal(err)
+	}
+	// Both events in one batch, or the deletion reported after the
+	// creation was applied: the folder there now holds what is on disk.
+	for _, batch := range [][]fileChange{{{URI: "file://" + gen, Type: 3}, {URI: "file://" + gen, Type: 1}}, {{URI: "file://" + gen, Type: 3}}} {
+		s.watchedFilesChanged(batch)
+		s.mu.Lock()
+		held := s.index.Symbols(filepath.Join(gen, "a.php")) != nil && s.index.Symbols(filepath.Join(gen, "b.php")) == nil
+		s.mu.Unlock()
+		if !held {
+			t.Fatalf("%v: a folder there again does not hold what is on disk", batch)
+		}
+	}
+}
+
+// A build that failed for a missing project path is tried again when the
+// path comes, or when the project paths change.
+func TestFailedBuildTriedAgain(t *testing.T) {
+	for _, fix := range []string{"create", "configure"} {
+		t.Run(fix, func(t *testing.T) {
+			root := t.TempDir()
+			console := filepath.Join(root, "bin", "console")
+			if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","bin/console"]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			s.mu.Lock()
+			failed := s.index == nil && s.indexFailed
+			s.mu.Unlock()
+			if !failed {
+				t.Fatal("a missing project path did not fail the build")
+			}
+			switch fix {
+			case "create":
+				if err := os.MkdirAll(filepath.Dir(console), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(console, []byte("<?php function console(){}"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + console, Type: 1}})
+			case "configure":
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src"]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.configure(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			waitIndex(t, s)
+		})
+	}
+}
+
+// A file reported twice in a batch (by two watchers) is read once; format
+// settings of a dependency are not the project's.
+func TestFileReportedTwice(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php function a(){}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	reads := 0
+	readChanged = func(p string) ([]byte, error) {
+		reads++
+		return old(p)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 1}, {URI: "file://" + path, Type: 1}})
+	if reads != 1 {
+		t.Fatalf("a file reported twice was read %d times", reads)
+	}
+	if formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
+		t.Fatal("a dependency's format settings count as the project's")
+	}
+	if !formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
+		t.Fatal("the project's format settings do not count")
 	}
 }

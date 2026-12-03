@@ -83,7 +83,7 @@ func (s *Server) configure() error {
 	s.mu.Lock()
 	modeChanged := s.cfg != nil && s.cfg.Flow != cfg.Flow
 	// The files the index build reads changed: built again.
-	scopeChanged := s.cfg != nil && s.index != nil && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
+	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
 	restart := modeChanged || scopeChanged || s.indexing
 	if restart {
 		s.indexGeneration++
@@ -148,20 +148,20 @@ func (s *Server) registerWatchers() {
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
 	s.mu.Lock()
-	bases := watchedBases(s.cfg, s.root)
-	previous := s.watched
-	same := previous != nil && slices.Equal(previous, bases)
-	if !same {
-		s.watched = bases
-	}
+	cfg, root, previous := s.cfg, s.root, s.watched
 	s.mu.Unlock()
-	if same {
+	bases := watchedBases(cfg, root) // stats the project paths: no lock held
+	if previous != nil && slices.Equal(previous, bases) {
 		return
 	}
-	const id, method = "custos-php-watch", "workspace/didChangeWatchedFiles"
-	if previous != nil {
-		_ = s.c.request("client/unregisterCapability", map[string]any{"unregisterations": []any{map[string]any{"id": id, "method": method}}})
-	}
+	s.mu.Lock()
+	s.watched = bases
+	s.mu.Unlock()
+	// The new watchers are registered before the old ones go, so that no
+	// change goes unreported meanwhile (one reported twice is read once).
+	const method = "workspace/didChangeWatchedFiles"
+	s.watchID++
+	id, old := fmt.Sprintf("custos-watch-%d", s.watchID), fmt.Sprintf("custos-watch-%d", s.watchID-1)
 	watchers := []any{map[string]any{"globPattern": "**/*.php"}, map[string]any{"globPattern": "**/*.json"}, map[string]any{"globPattern": "**/*", "kind": 5}}
 	for _, base := range bases {
 		watchers = append(watchers, map[string]any{"globPattern": "**/" + base})
@@ -169,6 +169,9 @@ func (s *Server) registerWatchers() {
 	_ = s.c.request("client/registerCapability", map[string]any{"registrations": []any{map[string]any{
 		"id": id, "method": method, "registerOptions": map[string]any{"watchers": watchers},
 	}}})
+	if previous != nil {
+		_ = s.c.request("client/unregisterCapability", map[string]any{"unregisterations": []any{map[string]any{"id": old, "method": method}}})
+	}
 }
 
 // watchedBases returns the base names, besides PHP and JSON files, of the

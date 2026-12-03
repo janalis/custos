@@ -29,7 +29,7 @@ func (s *Server) beginIndexing() bool {
 	if s.engine == nil || !s.engine.NeedsIndex() {
 		return false
 	}
-	s.indexing = true
+	s.indexing, s.indexFailed = true, false
 	s.indexGeneration++
 	if s.indexCancel != nil {
 		s.indexCancel() // superseded: stop indexing for it
@@ -52,7 +52,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	var queued []fileChange
 	if abandoned {
 		queued = s.pending
-		s.indexing, s.pending = false, nil
+		s.indexing, s.indexFailed, s.pending = false, true, nil
 		if s.indexCancel != nil {
 			s.indexCancel() // nothing reads the build's context any longer
 			s.indexCancel = nil
@@ -263,6 +263,17 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 	return files
 }
 
+// createsProjectPath reports whether changes create a project path.
+func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
+	for _, ch := range changes {
+		path := filepath.Clean(uriToPath(ch.URI))
+		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool { return filepath.Join(cfg.Root, p) == path }) {
+			return true
+		}
+	}
+	return false
+}
+
 // createdAbove reports whether a folder holding path is among created.
 func createdAbove(created map[string]bool, path string) bool {
 	for dir := filepath.Dir(filepath.Clean(path)); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
@@ -336,13 +347,21 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		s.mu.Unlock()
 		return false, false
 	}
-	ix, cfg := s.index, s.cfg
+	ix, cfg, failed := s.index, s.cfg, s.indexFailed
 	// An open document's buffer, not the disk, holds its declarations.
 	opened := make(map[string]bool, len(s.docs))
 	for _, d := range s.docs {
 		opened[d.path] = true
 	}
 	s.mu.Unlock()
+	// A build that failed (a project path missing) is tried again once a
+	// project path comes.
+	if failed && createsProjectPath(cfg, changes) {
+		if s.beginIndexing() {
+			go s.buildIndex()
+		}
+		return false, false
+	}
 	// Without an index (its build failed or has not started), PHP files on
 	// disk still feed the complexity view.
 	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
@@ -368,10 +387,12 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	for i, ch := range changes {
 		path := uriToPath(ch.URI)
 		kinds[i] = changedKind(ix, scope, ch, path)
-		switch {
-		case ch.Type == 3 && kinds[i] != indexedFile:
+		if ch.Type == 3 && kinds[i] != indexedFile {
 			gone = append(gone, path)
-		case ch.Type == 1 && kinds[i] == folder:
+		}
+		// A folder there now, deleted first in the batch or not, holds what
+		// the walk finds in it.
+		if kinds[i] == folder {
 			created[filepath.Clean(path)] = true
 		}
 	}
@@ -401,11 +422,19 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 			other = true
 		}
 	}
-	// A file reported on its own as well is read once.
+	// A file reported on its own as well (by two watchers, or with its
+	// folder) is read once; a deletion before it does not count.
 	listed := map[string]bool{}
-	for _, ch := range touched {
-		listed[ch.file()] = true
-	}
+	touched = slices.DeleteFunc(touched, func(ch fileChange) bool {
+		key := ch.file()
+		if ch.Type == 3 {
+			delete(listed, key)
+			return false
+		}
+		seen := listed[key]
+		listed[key] = true
+		return seen
+	})
 	for _, file := range filesUnder(scope, created) {
 		other = true
 		if !listed[file] {
@@ -449,10 +478,14 @@ func formatConfigChanged(root string, changes []fileChange) bool {
 	created := map[string]bool{}
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
+		rel, err := filepath.Rel(root, path)
+		if err != nil || dependencyFolder(rel) {
+			continue // not the project's settings
+		}
 		if formatConfigName(filepath.Base(path)) {
 			return true
 		}
-		if rel, err := filepath.Rel(root, path); ch.Type == 1 && err == nil && !dependencyFolder(rel) {
+		if ch.Type == 1 {
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[filepath.Clean(path)] = true
 			}

@@ -109,7 +109,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   go. A folder holding the configuration's files or format settings counts
   as a change of them.
 - Changing `paths` or `exclude` in `custos.json` builds the project index
-  again.
+  again, also after a build that failed; creating a missing project path
+  builds it again too.
 - File events no longer index what the index build leaves out (an excluded
   or hidden folder, a vendor package's tests, a file outside the project
   paths, a project path or vendor directory that is a symbolic link), a

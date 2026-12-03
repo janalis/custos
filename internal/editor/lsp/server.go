@@ -140,9 +140,15 @@ type Server struct {
 	// file changes arriving meanwhile are queued in pending and replayed.
 	indexing        bool
 	indexGeneration uint64
-	nextSnapshot    uint64
-	pending         []fileChange
-	index           *index.Index
+	// indexFailed: the last index build was abandoned, and none began
+	// since; a change of the project paths, or one created, builds again.
+	indexFailed bool
+	// watchID numbers the watcher registrations (see registerWatchers),
+	// under watchMu.
+	watchID      int
+	nextSnapshot uint64
+	pending      []fileChange
+	index        *index.Index
 	// worldKey summarizes the composer.json the index world was built
 	// from (see project.ComposerWorldKey).
 	worldKey string
