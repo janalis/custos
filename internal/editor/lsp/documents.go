@@ -89,7 +89,7 @@ func (s *Server) close(uri string) {
 		return d
 	}()
 	if !s.flowEnabled() {
-		if d != nil && d.revision > 0 {
+		if d != nil {
 			s.closeUnsummarized(d.path)
 		}
 		return
@@ -103,10 +103,11 @@ func (s *Server) close(uri string) {
 	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
 }
 
-// closeUnsummarized puts back the saved declarations of a document edited
-// and closed while no rule reads summaries, when the index holds others for
-// it (a buffer indexed before such rules were turned off), and analyzes the
-// open documents against them. A file the index does not hold stays out.
+// closeUnsummarized puts back the saved declarations of a document closed
+// while no rule reads summaries, when the index holds others for it (its
+// buffer, or a file changed on disk while open, which no disk event read),
+// and analyzes the open documents against them. A file the index does not
+// hold stays out.
 func (s *Server) closeUnsummarized(path string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
@@ -119,10 +120,11 @@ func (s *Server) closeUnsummarized(path string) {
 		return
 	}
 	saved, err := readSaved(path)
-	if index.Fingerprint(held) == index.Fingerprint(savedSymbols(ix, cfg, path, saved, err == nil)) {
+	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	if index.Fingerprint(held) == index.Fingerprint(target) {
 		return
 	}
-	putSource(ix, cfg, path, saved, err == nil)
+	putSymbols(ix, target, err == nil)
 	s.reanalyzeAll()
 }
 
@@ -137,12 +139,13 @@ func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte
 	return fs
 }
 
-// putSource indexes saved for path when ok, nothing otherwise.
-func putSource(ix *index.Index, cfg *config.Config, path string, saved []byte, ok bool) {
+// putSymbols indexes fs (from savedSymbols) when its file was saved (ok),
+// nothing for its path otherwise.
+func putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
 	if ok {
-		addSource(ix, cfg, path, saved)
+		ix.Add(fs)
 	} else {
-		ix.Remove(path)
+		ix.Remove(fs.Path)
 	}
 }
 
@@ -172,19 +175,19 @@ func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed
 		(built == nil || index.Fingerprint(built) == print) &&
 		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
 	if !inert {
-		s.restoreClosed(ix, cfg, path, saved, err == nil)
+		s.restoreClosed(ix, target, err == nil)
 		return
 	}
 	// What a build may have read of the buffer is what it reads now.
-	putSource(ix, cfg, path, saved, err == nil)
+	putSymbols(ix, target, err == nil)
 }
 
 // restoreClosed puts back into the index the declarations of the saved
 // file of a document closed (none when not saved), as a disk change would,
 // then builds the flow summaries and the complexity view again and
 // analyzes the open documents against them.
-func (s *Server) restoreClosed(ix *index.Index, cfg *config.Config, path string, saved []byte, ok bool) {
-	putSource(ix, cfg, path, saved, ok)
+func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bool) {
+	putSymbols(ix, target, ok)
 	// Once the index holds it: a build that read part of it is not
 	// published.
 	s.mu.Lock()

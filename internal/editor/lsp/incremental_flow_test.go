@@ -1286,18 +1286,15 @@ func TestClosingWithoutFlow(t *testing.T) {
 			t.Fatalf("closing as saved (revision %d) replaced the entry", revision)
 		}
 	}
-	// Closing a document never edited reads nothing.
-	old := readSaved
-	t.Cleanup(func() { readSaved = old })
-	reads := 0
-	readSaved = func(p string) ([]byte, error) {
-		reads++
-		return old(p)
+	// Changed on disk while open, closed unedited: the index takes the
+	// file as saved.
+	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}")}
 	s.close(uri)
-	if reads != 0 {
-		t.Fatalf("closing a document never edited read its saved file %d times", reads)
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "OnDisk" {
+		t.Fatal("closing a file changed on disk while open kept the old declarations")
 	}
 	// A file the index does not hold stays out.
 	outside := filepath.Join(t.TempDir(), "Outside.php")

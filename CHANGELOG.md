@@ -102,10 +102,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   in the project index: the editor puts the saved file's declarations back
   (none when it was never saved). When the closed text differed from the
   saved file or was edited, it also rebuilds the flow summaries and the
-  complexity view and analyzes the open documents again. With no rule
-  reading flow summaries or the complexity view, closing an edited document
-  whose declarations the index holds differently puts its saved
-  declarations back.
+  complexity view and analyzes the open documents again.
+- With no rule reading flow summaries or the complexity view, closing a
+  document whose declarations the index holds differently from its saved
+  file (an unsaved buffer, or a file changed on disk while open) puts the
+  saved declarations back and analyzes the open documents again.
 - The editor refreshes complexity findings when a PHP file changes on disk
   while the project index is unavailable, for example after its build failed.
 - When several files were edited before a pause, the editor rebuilt the
