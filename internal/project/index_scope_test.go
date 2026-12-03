@@ -71,10 +71,51 @@ func TestIndexScopeReaches(t *testing.T) {
 	scope := IndexScope(root, []string{filepath.Join(root, "app", "src")}, []string{"generated"})
 	for dir, want := range map[string]bool{
 		"app": true, "app/src": true, "app/src/deep": true, "vendor/acme": true, ".": true,
-		"app/other": false, "node_modules": false,
+		"app/other": false, "node_modules": false, "app/src/generated": false, "app/src/deep/generated": false, "app/src/.cache": false,
+		"vendor/acme/tests": false, "vendor/janalis/custos": false,
 	} {
 		if got := scope.Reaches(filepath.Join(root, dir)); got != want {
 			t.Errorf("Reaches(%s) = %v, want %v", dir, got, want)
 		}
+	}
+}
+
+// FilesUnder lists what the build reads below a folder, without entering
+// what it leaves out.
+func TestIndexScopeFilesUnder(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"src/mod/a.php", "src/mod/ext.stub.php", "src/mod/view.phtml", "src/mod/generated/b.php", "src/mod/.cache/c.php"} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	outside := filepath.Join(t.TempDir(), "x.php")
+	if err := os.WriteFile(outside, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "src", "mod", "x.php")); err != nil {
+		t.Fatal(err)
+	}
+	// An unreadable folder walked first leaves the rest listed.
+	locked := filepath.Join(root, "src", "mod", "0locked")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	scope := IndexScope(root, []string{filepath.Join(root, "src")}, []string{"generated"})
+	got := scope.FilesUnder(filepath.Join(root, "src", "mod"))
+	want := []string{filepath.Join(root, "src", "mod", "a.php"), filepath.Join(root, "src", "mod", "ext.stub.php")}
+	if !slices.Equal(got, want) {
+		t.Fatalf("FilesUnder = %v, want %v", got, want)
+	}
+	if !scope.Reaches(filepath.Join(root, "src", "mod")) {
+		t.Fatal("a folder holding a link to a file outside is not reached")
+	}
+	if got := scope.FilesUnder(filepath.Join(root, "missing")); got != nil {
+		t.Fatalf("FilesUnder of a missing folder = %v", got)
 	}
 }

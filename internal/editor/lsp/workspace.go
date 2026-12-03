@@ -251,22 +251,16 @@ func changedKind(ix *index.Index, scope *project.Scope, ch fileChange, path stri
 }
 
 // filesUnder returns the files the index build reads under the folders
-// created: those its own walk of the project finds there, so that a folder
-// renamed or moved holds what a build would read of it. The project is
-// walked once, and only when one of the folders lies on its way.
-func filesUnder(cfg *config.Config, scope *project.Scope, created map[string]bool) []string {
-	if !slices.ContainsFunc(slices.Collect(maps.Keys(created)), scope.Reaches) {
-		return nil
+// created, walking each one not created with its parent, as far as the
+// build would.
+func filesUnder(scope *project.Scope, created map[string]bool) []string {
+	var files []string
+	for _, dir := range slices.Sorted(maps.Keys(created)) {
+		if !createdAbove(created, dir) && scope.Reaches(dir) {
+			files = append(files, walkCreated(scope, dir)...)
+		}
 	}
-	paths := make([]string, 0, len(cfg.Paths))
-	for _, p := range cfg.Paths {
-		paths = append(paths, filepath.Join(cfg.Root, p))
-	}
-	files := indexSources(cfg.Root, nil, paths, cfg.Exclude)
-	return slices.DeleteFunc(files, func(file string) bool {
-		file, _ = filepath.Abs(file)
-		return !createdAbove(created, file)
-	})
+	return files
 }
 
 // createdAbove reports whether a folder holding path is among created.
@@ -315,7 +309,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
-	if touches(configInputs(cfg, root), changes) || formatConfigChanged(changes) {
+	if touches(configInputs(cfg, root), changes) || formatConfigChanged(root, changes) {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
@@ -407,9 +401,16 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 			other = true
 		}
 	}
-	for _, file := range filesUnder(cfg, scope, created) {
+	// A file reported on its own as well is read once.
+	listed := map[string]bool{}
+	for _, ch := range touched {
+		listed[ch.file()] = true
+	}
+	for _, file := range filesUnder(scope, created) {
 		other = true
-		touched = append(touched, fileChange{Type: 1, path: file})
+		if !listed[file] {
+			touched = append(touched, fileChange{Type: 1, path: file})
+		}
 	}
 	for _, ch := range touched {
 		if ix == nil {
@@ -444,14 +445,14 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 
 // formatConfigChanged reports whether changes touch a file the format
 // settings read: an .editorconfig, or another formatter's configuration.
-func formatConfigChanged(changes []fileChange) bool {
+func formatConfigChanged(root string, changes []fileChange) bool {
 	created := map[string]bool{}
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
 		if formatConfigName(filepath.Base(path)) {
 			return true
 		}
-		if ch.Type == 1 && !dependencyFolder(path) {
+		if rel, err := filepath.Rel(root, path); ch.Type == 1 && err == nil && !dependencyFolder(rel) {
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[filepath.Clean(path)] = true
 			}
@@ -467,8 +468,9 @@ func formatConfigChanged(changes []fileChange) bool {
 	return false
 }
 
-// dependencyFolder reports whether path lies in, or is, a dependency or
-// version-control folder, whose format settings are not the project's.
+// dependencyFolder reports whether path, relative to the workspace, lies in
+// or is a dependency or version-control folder, whose format settings are
+// not the project's.
 func dependencyFolder(path string) bool {
 	return slices.ContainsFunc(strings.Split(filepath.ToSlash(path), "/"), func(name string) bool {
 		return name == "vendor" || name == "node_modules" || name == ".git"
@@ -1059,9 +1061,8 @@ var (
 	readSaved = project.ReadSource
 	// readChanged reads a file a file event names.
 	readChanged = project.ReadSource
-	// indexSources walks the project as the index build does (see
-	// filesUnder).
-	indexSources = project.IndexSources
+	// walkCreated lists what the build reads below a folder created.
+	walkCreated = (*project.Scope).FilesUnder
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover

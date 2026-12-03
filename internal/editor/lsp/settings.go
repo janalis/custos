@@ -143,6 +143,10 @@ func configInputs(cfg *config.Config, root string) []string {
 // deletion is reported (kind 1|4), and those naming none of these files nor
 // a folder are ignored (see applyChanges).
 func (s *Server) registerWatchers() {
+	// One registration at a time, from the dispatch goroutine or the file
+	// event worker: the names sent last are those recorded.
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
 	s.mu.Lock()
 	bases := watchedBases(s.cfg, s.root)
 	previous := s.watched
@@ -181,11 +185,11 @@ func watchedBases(cfg *config.Config, root string) []string {
 		}
 	}
 	// A file a project path names, which the index build reads as such,
-	// whether it exists yet or not: a name with an extension.
+	// whether it exists yet or not.
 	if cfg != nil {
 		for _, p := range cfg.Paths {
 			path := filepath.Join(cfg.Root, p)
-			if info, err := os.Stat(path); (err != nil && filepath.Ext(path) != "" || err == nil && info.Mode().IsRegular()) && !strings.HasSuffix(path, ".php") && !strings.HasSuffix(path, ".json") {
+			if info, err := os.Stat(path); (err != nil || info.Mode().IsRegular()) && !strings.HasSuffix(path, ".php") && !strings.HasSuffix(path, ".json") {
 				bases = append(bases, filepath.Base(path))
 			}
 		}

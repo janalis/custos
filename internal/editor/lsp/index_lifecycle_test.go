@@ -472,8 +472,9 @@ func TestScopeChangeRebuildsTheIndex(t *testing.T) {
 }
 
 // The folders created in a batch take what the index build reads under
-// them, from one walk of the project as the build walks it: a project path
-// whose name is excluded elsewhere, a declaration stub; not a dependency.
+// them, each walked once with its parent and only as far as the build
+// walks: a project path whose name is excluded elsewhere, a declaration
+// stub; not a dependency.
 func TestCreatedFolders(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","modules/lib"],"exclude":["lib"]}`), 0o644); err != nil {
@@ -499,20 +500,31 @@ func TestCreatedFolders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	old := indexSources
-	t.Cleanup(func() { indexSources = old })
-	walks := 0
-	indexSources = func(root string, files, paths, exclude []string) []string {
-		walks++
-		return old(root, files, paths, exclude)
+	oldWalk, oldRead := walkCreated, readChanged
+	t.Cleanup(func() { walkCreated, readChanged = oldWalk, oldRead })
+	var walked []string
+	walkCreated = func(scope *project.Scope, dir string) []string {
+		walked = append(walked, strings.TrimPrefix(dir, root+string(filepath.Separator)))
+		return oldWalk(scope, dir)
+	}
+	reads := map[string]int{}
+	readChanged = func(path string) ([]byte, error) {
+		reads[path]++
+		return oldRead(path)
 	}
 	var changes []fileChange
 	for _, dir := range []string{"modules/lib/inner", "src/app", "src/app/deep", "src/app/lib", "node_modules", "node_modules/pkg"} {
 		changes = append(changes, fileChange{URI: "file://" + filepath.Join(root, dir), Type: 1})
 	}
+	// The client may report a file created with its folder on its own too.
+	deep := filepath.Join(root, "src", "app", "deep", "b.php")
+	changes = append(changes, fileChange{URI: "file://" + deep, Type: 1})
 	s.watchedFilesChanged(changes)
-	if walks != 1 {
-		t.Fatalf("the project was walked %d times for one batch", walks)
+	if !slices.Equal(walked, []string{"modules/lib/inner", "src/app"}) {
+		t.Fatalf("walked %v", walked)
+	}
+	if reads[deep] != 1 {
+		t.Fatalf("a file reported with its folder was read %d times", reads[deep])
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -534,13 +546,13 @@ func TestWatchersFollowTheConfiguration(t *testing.T) {
 	if n := strings.Count(out.String(), "client/registerCapability"); n != 1 || strings.Contains(out.String(), "helpers.inc") {
 		t.Fatalf("registered %d times: %s", n, out.String())
 	}
-	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","lib/helpers.inc"]}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","lib/helpers.inc","bin/console"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.configure(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "client/unregisterCapability") || !strings.Contains(out.String(), `"**/helpers.inc"`) {
+	if !strings.Contains(out.String(), "client/unregisterCapability") || !strings.Contains(out.String(), `"**/helpers.inc"`) || !strings.Contains(out.String(), `"**/console"`) {
 		t.Fatalf("a file listed later is not watched: %s", out.String())
 	}
 }
@@ -562,8 +574,23 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 		dir := filepath.Join(root, strings.Split(name, "/")[0])
-		if got := formatConfigChanged([]fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
+		if got := formatConfigChanged(root, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
 			t.Errorf("%s created: format settings changed %v, want %v", name, got, want)
 		}
+	}
+}
+
+// A project that lies itself under a folder named vendor still follows its
+// format settings.
+func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "vendor", "acme", "pkg")
+	if err := os.MkdirAll(filepath.Join(root, "styled"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "styled", ".editorconfig"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
+		t.Fatal("a folder created with format settings in a project under vendor/ is ignored")
 	}
 }

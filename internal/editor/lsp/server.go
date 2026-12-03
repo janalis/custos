@@ -134,6 +134,8 @@ type Server struct {
 	// watched holds the names watchedBases gave when the watchers were
 	// registered, nil before.
 	watched []string
+	// watchMu serializes registerWatchers.
+	watchMu sync.Mutex
 	// indexing is true while the initial project index is being built;
 	// file changes arriving meanwhile are queued in pending and replayed.
 	indexing        bool

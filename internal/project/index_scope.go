@@ -61,16 +61,46 @@ func (sc *Scope) Holds(path string) bool {
 	return false
 }
 
-// Reaches reports whether the folder dir lies on the way to what the build
-// reads: in or below a project path or the vendor directory, or above one.
+// Reaches reports whether the build may read a file below the folder dir:
+// dir lies above a project path or the vendor directory, or is one a walk
+// of them enters (no excluded, hidden or linked folder on the way).
 func (sc *Scope) Reaches(dir string) bool {
 	dir = absolute(dir)
+	if dir == sc.vendor || within(dir, sc.vendor) {
+		return !sc.vendorLinked && dir != sc.self && !within(dir, sc.self) && entered(sc.vendor, dir, sc.vendorExclude)
+	}
 	for _, p := range append([]string{sc.vendor}, sc.project...) {
-		if p == dir || within(p, dir) || within(dir, p) {
+		if p == dir || within(p, dir) {
+			return true
+		}
+	}
+	for _, p := range sc.project {
+		if within(dir, p) && !sc.linked[p] && entered(p, dir, sc.exclude) {
 			return true
 		}
 	}
 	return false
+}
+
+// FilesUnder returns the files below the folder dir the build reads,
+// entering only the folders it may read files under. A folder it cannot
+// read (removed meanwhile) is passed over, the rest still listed.
+func (sc *Scope) FilesUnder(dir string) []string {
+	var files []string
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return nil // an unreadable folder: WalkDir skips it
+		case d.IsDir():
+			if !sc.Reaches(path) {
+				return filepath.SkipDir
+			}
+		case sc.Holds(path):
+			files = append(files, path)
+		}
+		return nil
+	})
+	return files
 }
 
 // within reports whether path lies below the directory dir.
@@ -78,14 +108,16 @@ func within(path, dir string) bool {
 	return strings.HasPrefix(path, dir+string(filepath.Separator))
 }
 
-// walked reports whether a walk of root reaches file: no folder between
-// them is excluded, hidden or a symbolic link (never entered), and file, a
-// link, resolves inside root.
+// walked reports whether a walk of root reaches file: it enters the folder
+// holding it, and file, a link, resolves inside root.
 func walked(root, file string, exclude []string) bool {
-	if isLink(file) && !linkInside(root, file) {
-		return false
-	}
-	rel, _ := filepath.Rel(root, filepath.Dir(file))
+	return (!isLink(file) || linkInside(root, file)) && entered(root, filepath.Dir(file), exclude)
+}
+
+// entered reports whether a walk of root enters the folder dir below it: no
+// folder from root's child to dir is excluded, hidden or a symbolic link.
+func entered(root, dir string, exclude []string) bool {
+	rel, _ := filepath.Rel(root, dir)
 	if rel == "." {
 		return true
 	}
