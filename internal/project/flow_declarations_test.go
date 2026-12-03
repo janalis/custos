@@ -528,6 +528,9 @@ func TestOwedByFailedUpdates(t *testing.T) {
 	if len(build.options.Vendor.Pending()) == 0 {
 		t.Fatal("the answers a failed update forgot are not pending")
 	}
+	if !build.Owes(paths["src/make.php"]) || build.Owes(paths["src/other.php"]) || (&FlowBuild{}).Owes(paths["src/make.php"]) {
+		t.Fatal("Owes does not tell the file a failed update left owed")
+	}
 	if owedChanges(build) != 1 {
 		t.Fatal("the change a failed update made is not owed")
 	}

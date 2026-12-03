@@ -106,6 +106,26 @@ var sourceSeed = maphash.MakeSeed()
 // Files returns the files the build summarized, in build order.
 func (b *FlowBuild) Files() []string { return b.files }
 
+// Source returns the unsaved source the build was given for path, if any.
+func (b *FlowBuild) Source(path string) ([]byte, bool) {
+	src, ok := b.sources[path]
+	return src, ok
+}
+
+// Owes reports whether an edit of path that no published build has done
+// yet is owed on the build's chain: an update from it does that edit.
+func (b *FlowBuild) Owes(path string) bool {
+	if b.owed == nil {
+		return false
+	}
+	b.owed.mu.Lock()
+	defer b.owed.mu.Unlock()
+	return slices.ContainsFunc(b.owed.edits, func(e *owedEdit) bool {
+		_, ok := e.sources[path]
+		return ok
+	})
+}
+
 // Has reports whether the build summarized path.
 func (b *FlowBuild) Has(path string) bool {
 	_, file := b.at[path]

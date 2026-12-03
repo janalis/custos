@@ -90,16 +90,18 @@ func (s *Server) close(uri string) {
 	}()
 	// The index held the buffer, which nothing tells an update was closed
 	// when the file is not named .php: disk events do not read it. Its saved
-	// file is read with no lock held. A PHP file is read again as a disk
-	// change, ordered with the others.
+	// file is read with no lock held. A PHP file is indexed again as a disk
+	// change, ordered with the others: its saved file, or its buffer when
+	// the document opened again before that change applies.
 	if d != nil && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
 		if s.flowEnabled() {
-			s.closeUnwatched(d.path, d.text, d.revision, typed)
+			s.closeUnwatched(uri, d.path, d.text, d.revision, typed)
 		} else {
 			s.closeUnsummarized(d.path)
 		}
 	}
-	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+	// Indexed again after the file events queued before it (see installChange).
+	s.queueFileChanges([]fileChange{{URI: uri, Type: 2, closed: true}})
 }
 
 // closeUnsummarized puts back the saved declarations of a document closed
@@ -151,16 +153,36 @@ func putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
 // closeUnwatched puts back into the index the saved declarations of a
 // document closed whose file no disk event reads again (none when not
 // saved), and builds and analyzes everything again (see restoreClosed)
-// unless nothing built may rest on the buffer: never edited, it holds its
-// saved file (or, never saved, declares nothing and no build holds it), and
-// the index, the summaries and every state typed since the last pause hold
-// the saved declarations. Summaries read bodies too, which
+// unless nothing built may rest on the buffer: never edited, or edited and
+// saved with the summaries and the complexity view last reading the saved
+// text and no update of it owed or queued, it holds its saved file (or,
+// never saved, declares nothing and no build holds it), and the index, the
+// summaries and every state typed since the last pause hold the saved
+// declarations. Summaries read bodies too, which
 // declarations do not tell.
-func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed []typedState) {
+func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, typed []typedState) {
 	s.mu.Lock()
 	ix, cfg, build, built, refreshing := s.index, s.cfg, s.flowBuild, s.flowSymbols[path], s.flowRefreshing > 0
+	// An update in progress or queued for the document (a pause pending, or
+	// one queued after a build of all files) may read an older buffer.
+	running := refreshing || s.reflowing || s.flowPending[uri] || s.flowAfter[uri] || s.reflowQueue[uri]
+	indexing := s.indexing
+	needsFlow := s.engine != nil && s.engine.NeedsFlow()
+	needsComplexity := s.engine != nil && s.engine.NeedsComplexity()
+	var costs []byte
+	costsRead := false
+	if s.complexityBuilt != nil {
+		costs, costsRead = s.complexityBuilt.sources[path]
+	}
 	s.mu.Unlock()
 	if ix == nil {
+		// No index: only the complexity view may have read the buffer.
+		// An index build in progress analyzes every document once it ends.
+		if needsComplexity && costsRead && !indexing {
+			if saved, err := readSaved(path); err != nil || !bytes.Equal(costs, saved) {
+				s.reanalyzeAll() // builds the view again first
+			}
+		}
 		return
 	}
 	saved, err := readSaved(path)
@@ -170,7 +192,13 @@ func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed
 	if held == nil {
 		held = &index.FileSymbols{Path: path}
 	}
-	inert := revision == 0 && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+	// Edited, then saved: nothing built rests on the edits when what the
+	// summaries and the complexity view last read is the file saved, and no
+	// update reading an older buffer is in progress.
+	savedRead := err == nil && bytes.Equal(saved, text) && !running &&
+		(!needsFlow || build != nil && !build.Owes(path) && readAs(build.Source(path))(saved)) &&
+		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
+	inert := (revision == 0 || savedRead) && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
 		(built == nil || index.Fingerprint(built) == print) &&
 		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
 	if !inert {
@@ -179,6 +207,12 @@ func (s *Server) closeUnwatched(path string, text []byte, revision uint64, typed
 	}
 	// What a build may have read of the buffer is what it reads now.
 	putSymbols(ix, target, err == nil)
+}
+
+// readAs reports, for a source a build was given (src, ok), whether it is
+// saved.
+func readAs(src []byte, ok bool) func(saved []byte) bool {
+	return func(saved []byte) bool { return ok && bytes.Equal(src, saved) }
 }
 
 // restoreClosed puts back into the index the declarations of the saved

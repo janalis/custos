@@ -3,16 +3,21 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/semantic/infer"
 	"github.com/janalis/custos/internal/testing/testbudget"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/rules/possiblynullaccess"
 	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
@@ -803,6 +808,7 @@ func TestPauseDuringRefresh(t *testing.T) {
 	}
 	epoch := s.flowEpoch
 	s.close(uri)
+	waitFileChanges(t, s)
 	if len(s.flowTypedStates[path]) != 0 || s.flowSince[path] != (typedSince{}) || s.flowEdited[path] != nil || s.flowEpoch == epoch {
 		t.Fatal("closing the document kept the declarations typed into it, or left the build to update")
 	}
@@ -1030,6 +1036,9 @@ func TestTypedChangesWithoutFlow(t *testing.T) {
 // Closing a document whose file is not named .php, which no disk event
 // reads again, leaves the build in use no longer updated.
 func TestClosingANonPHPFileDocument(t *testing.T) {
+	// Pauses run only when the test calls them: none outlives a step.
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	if !s.beginIndexing() {
@@ -1049,7 +1058,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	}{
 		{saved, 0, false},                    // opened as saved, closed untouched
 		{"<?php class Restored {}", 0, true}, // a buffer restored unsaved
-		{saved, 1, true},                     // edited, then back: a body read may have differed
+		{saved, 1, false},                    // edited, saved and read as saved by both views
 		{saved + " // edited", 1, true},      // a body edited: summaries read it
 	} {
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.text), revision: tc.edits}
@@ -1064,6 +1073,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 			return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 		})
 		s.close(uri)
+		waitFileChanges(t, s)
 		s.setFlowBuilder(nil)
 		s.mu.Lock()
 		moved := s.flowEpoch != epoch
@@ -1077,6 +1087,73 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 			t.Fatalf("%q: the index does not hold the saved file", tc.text)
 		}
+	}
+	// A body edited and read at a pause, then reverted with no pause: the
+	// summaries rest on the edit, so everything is built again.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " function body() { return 1; }"), revision: 1}
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte(saved + " function body() { return 2; }")
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	s.mu.Lock()
+	s.docs[uri].text = []byte(saved)
+	s.mu.Unlock()
+	s.indexDoc(uri)
+	s.mu.Lock()
+	reverted := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	waitFileChanges(t, s)
+	if s.flowEpoch == reverted {
+		t.Fatal("closing after a body read at a pause was reverted built nothing again")
+	}
+	// Saved, read as saved, but an update for the document is still queued:
+	// it may read an older buffer, so everything is built again.
+	for _, queue := range []func(){
+		func() { s.flowPending[uri] = true },
+		func() { s.flowAfter = map[string]bool{uri: true} },
+		func() { s.reflowQueue = map[string]bool{uri: true} },
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved), revision: 1}
+		s.indexDoc(uri)
+		s.reindexDoc(uri)
+		s.mu.Lock()
+		if s.flowPending == nil {
+			s.flowPending = map[string]bool{}
+		}
+		queue()
+		queued := s.flowEpoch
+		s.mu.Unlock()
+		s.close(uri)
+		waitFileChanges(t, s)
+		s.mu.Lock()
+		moved := s.flowEpoch != queued
+		delete(s.flowPending, uri)
+		s.flowAfter, s.reflowQueue = nil, nil
+		s.mu.Unlock()
+		if !moved {
+			t.Fatal("closing with an update queued built nothing again")
+		}
+	}
+	// Saved, read as saved, but an edit of the document is owed on the
+	// build's chain (its update was canceled): the next update would do it.
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved), revision: 1}
+	s.indexDoc(uri)
+	s.reindexDoc(uri)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := s.flowBuild.Update(canceled, map[string][]byte{path: []byte(saved + " // edited")}, s.index); ok || !s.flowBuild.Owes(path) {
+		t.Fatal("no edit owed")
+	}
+	s.mu.Lock()
+	owing := s.flowEpoch
+	s.mu.Unlock()
+	s.close(uri)
+	waitFileChanges(t, s)
+	if s.flowEpoch == owing {
+		t.Fatal("closing with an edit owed built nothing again")
 	}
 	// Declarations typed and typed back before closing: answers may rest on
 	// them, so everything is built again.
@@ -1093,6 +1170,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	epoch := s.flowEpoch
 	s.mu.Unlock()
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.flowEpoch == epoch {
 		t.Fatal("closing after declarations typed back built nothing again")
 	}
@@ -1103,6 +1181,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Edited {}"), revision: 1}
 	s.indexDoc(uri)
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.docs[uother].analyzed == -1 {
 		t.Fatal("closing an edited document did not analyze the others again")
 	}
@@ -1113,6 +1192,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	s.docs[uunsaved] = &document{uri: uunsaved, path: unsaved, text: []byte("<?php class Gone {}"), revision: 1}
 	s.indexDoc(uunsaved)
 	s.close(uunsaved)
+	waitFileChanges(t, s)
 	if s.index.Symbols(unsaved) != nil {
 		t.Fatal("a closed buffer never saved left its declarations")
 	}
@@ -1229,6 +1309,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 	uri := "file://" + path
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
 	s.close(uri) // no index yet
+	waitFileChanges(t, s)
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
 	}
@@ -1241,6 +1322,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 	})
 	s.close(uri)
+	waitFileChanges(t, s)
 	s.setFlowBuilder(nil)
 	if builds != 0 || s.index.Symbols(path) != nil {
 		t.Fatalf("closing a buffer that declared nothing built %d times, or left an entry", builds)
@@ -1248,6 +1330,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 	// Closed before its first install: the index holds nothing for it.
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.index.Symbols(path) != nil {
 		t.Fatal("closing a buffer never installed left an entry")
 	}
@@ -1266,6 +1349,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	// Before any index, closing puts nothing back.
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
 	s.close(uri)
+	waitFileChanges(t, s)
 	// An index kept from rules turned off since.
 	s.index = index.New(nil)
 	if s.flowEnabled() {
@@ -1274,6 +1358,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
 	s.indexDoc(uri)
 	s.close(uri)
+	waitFileChanges(t, s)
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
 		t.Fatal("the index kept the closed buffer's declarations")
 	}
@@ -1282,6 +1367,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 		held := s.index.Symbols(path)
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}"), revision: revision}
 		s.close(uri)
+		waitFileChanges(t, s)
 		if s.index.Symbols(path) != held {
 			t.Fatalf("closing as saved (revision %d) replaced the entry", revision)
 		}
@@ -1293,6 +1379,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	}
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Saved {}")}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "OnDisk" {
 		t.Fatal("closing a file changed on disk while open kept the old declarations")
 	}
@@ -1304,6 +1391,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	uoutside := "file://" + outside
 	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}"), revision: 1}
 	s.close(uoutside)
+	waitFileChanges(t, s)
 	if s.index.Symbols(outside) != nil {
 		t.Fatal("closing a file the index did not hold indexed it")
 	}
@@ -1316,6 +1404,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	ucreated := "file://" + created
 	s.docs[ucreated] = &document{uri: ucreated, path: created, text: []byte("<?php class Created {}")}
 	s.close(ucreated)
+	waitFileChanges(t, s)
 	if fs := s.index.Symbols(created); fs == nil || len(fs.Classes) != 1 {
 		t.Fatal("closing a PHP file created while open did not index it")
 	}
@@ -1343,7 +1432,441 @@ func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 	uri := "file://" + path
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), revision: 1}
 	s.close(uri)
+	waitFileChanges(t, s)
 	if s.index.Symbols(path) != held {
 		t.Fatal("closing an unchanged file replaced its entry")
+	}
+}
+
+// Closing an edited document builds again unless the complexity view, as
+// the summaries, last read the file saved.
+func TestClosingAfterTheComplexityViewRead(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	const saved = "<?php function f($s) { return $s; }"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New(), repeatedunicodeprefixscan.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if !s.engine.NeedsFlow() || !s.engine.NeedsComplexity() {
+		t.Fatal("the rules do not read both views: the test proves nothing")
+	}
+	uri := "file://" + path
+	set := func(text string) {
+		s.mu.Lock()
+		s.docs[uri].text = []byte(text)
+		s.mu.Unlock()
+		s.indexDoc(uri)
+	}
+	for _, tc := range []struct {
+		read    string
+		rebuild bool
+	}{
+		{saved + " // edited", true}, // the view read the edit, the summaries the file saved
+		{saved, false},               // both read the file saved
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved), revision: 1}
+		s.indexDoc(uri)
+		s.reindexDoc(uri)
+		set(tc.read)
+		s.refreshComplexity()
+		set(saved)
+		s.mu.Lock()
+		epoch := s.flowEpoch
+		s.mu.Unlock()
+		s.close(uri)
+		waitFileChanges(t, s)
+		s.mu.Lock()
+		moved := s.flowEpoch != epoch
+		s.mu.Unlock()
+		if moved != tc.rebuild {
+			t.Fatalf("view read %q: closing built again %v", tc.read, moved)
+		}
+	}
+}
+
+// Without an index (not built yet, or its build failed), closing an edited
+// document builds the complexity view again unless it read the file saved.
+func TestClosingWithoutAnIndex(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	const saved = "<?php function f($s) { return $s; }"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	if s.index != nil || !s.engine.NeedsComplexity() {
+		t.Fatal("an index, or no complexity view: the test proves nothing")
+	}
+	uri := "file://" + path
+	for _, tc := range []struct {
+		read    string
+		rebuild bool
+	}{
+		{saved + " // edited", true},
+		{saved, false},
+	} {
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.read), revision: 1}
+		s.refreshComplexity()
+		s.mu.Lock()
+		s.docs[uri].text = []byte(saved)
+		built := s.complexityBuilt
+		s.mu.Unlock()
+		s.close(uri)
+		waitFileChanges(t, s)
+		s.mu.Lock()
+		rebuilt := s.complexityBuilt != built
+		s.mu.Unlock()
+		if rebuilt != tc.rebuild {
+			t.Fatalf("view read %q: closing built it again %v", tc.read, rebuilt)
+		}
+	}
+	// While an index build runs, which analyzes every document once it
+	// ends, closing analyzes nothing.
+	other := filepath.Join(root, "other.php")
+	uother := "file://" + other
+	s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " // edited"), revision: 1}
+	s.refreshComplexity()
+	s.mu.Lock()
+	s.docs[uri].text = []byte(saved)
+	s.indexing = true
+	s.mu.Unlock()
+	s.close(uri)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	held := len(s.pending)
+	s.indexing, s.pending = false, nil
+	analyzed := s.docs[uother].analyzed
+	s.mu.Unlock()
+	if held != 1 || analyzed != -1 {
+		t.Fatal("closing during an index build analyzed the documents")
+	}
+}
+
+// An index build that fails or panics replays the changes queued meanwhile
+// and analyzes the open documents again, as one that succeeds does once it
+// ends, on a goroutine of its own.
+func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		breakIt func()
+	}{
+		{"discovery fails", func() {
+			discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+		}},
+		{"the build panics", func() {
+			buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
+				panic("index")
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte("<?php class Saved {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			// A first build: the index holds an unsaved buffer.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			uri := "file://" + path
+			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
+			s.indexDoc(uri)
+			other := filepath.Join(root, "other.php")
+			uother := "file://" + other
+			s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+			discover, symbols, recovery := discoverIndexFiles, buildIndexSymbols, recoverIndex
+			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols, recoverIndex = discover, symbols, recovery })
+			recoverIndex = func(run func()) { run() } // done when the build returns
+			tc.breakIt()
+			// Closed during a build that fails: the close is replayed.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.close(uri)
+			waitFileChanges(t, s) // held back: the build is in progress
+			s.buildIndex()
+			s.mu.Lock()
+			analyzed := s.docs[uother].analyzed
+			fs := s.index.Symbols(path)
+			indexing := s.indexing
+			s.mu.Unlock()
+			if indexing || analyzed == -1 || fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Saved" {
+				t.Fatalf("indexing %v, analyzed %d, index %v", indexing, analyzed, fs)
+			}
+			// Nothing queued: the documents are analyzed again all the same.
+			s.mu.Lock()
+			s.docs[uother].analyzed = -1
+			s.mu.Unlock()
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			s.mu.Lock()
+			analyzed = s.docs[uother].analyzed
+			s.mu.Unlock()
+			if analyzed == -1 {
+				t.Fatal("a failed build with nothing queued analyzed nothing again")
+			}
+		})
+	}
+}
+
+// A file renamed to another case: the old name leaves the index even where
+// the filesystem ignores case (it then still opens the file).
+func TestRenamedToAnotherCase(t *testing.T) {
+	root := t.TempDir()
+	old, renamed := filepath.Join(root, "a.php"), filepath.Join(root, "A.php")
+	if err := os.WriteFile(old, []byte("<?php class Back {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.Rename(old, renamed); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + old, Type: 3}, {URI: "file://" + renamed, Type: 1}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index.Symbols(old) != nil || s.index.Symbols(renamed) == nil {
+		t.Fatal("the index does not hold the file under its new name only")
+	}
+}
+
+// Watched-file batches apply in the order they arrive: a delete, then the
+// file created again, leaves it indexed.
+func TestFileEventsInOrder(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class Back {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	for range 50 {
+		// The worker may not start before both are queued.
+		s.diskMu.Lock()
+		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 3}})
+		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
+		s.diskMu.Unlock()
+		waitFileChanges(t, s)
+		s.mu.Lock()
+		held := s.index.Symbols(path) != nil
+		s.mu.Unlock()
+		if !held {
+			t.Fatal("a delete applied after the create that followed it")
+		}
+	}
+}
+
+// waitFileChanges waits until the file events queued are applied.
+func waitFileChanges(t testing.TB, s *Server) {
+	t.Helper()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.diskQueueMu.Lock()
+		idle := !s.diskWorking
+		s.diskQueueMu.Unlock()
+		if idle {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the file events were never applied")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A burst of file-event batches is applied in one pass: one flow build, not
+// one per batch.
+func TestFileEventsCoalesce(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	var builds atomic.Int32
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds.Add(1)
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.diskMu.Lock()
+	for i := range 5 {
+		path := filepath.Join(root, fmt.Sprintf("f%d.php", i))
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
+	}
+	s.diskMu.Unlock()
+	waitFileChanges(t, s)
+	// The worker may have taken the first batch alone before the others.
+	if n := builds.Load(); n == 0 || n > 2 {
+		t.Fatalf("%d flow builds for a burst of 5 batches", n)
+	}
+}
+
+// A document closed then reopened before its close applies: the index takes
+// the reopened buffer's declarations, whatever rules run.
+func TestReopenedBeforeItsCloseApplies(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		config string
+		rule   analysis.Rule
+		build  bool
+	}{
+		{"no flow", "", possiblynullaccess.New(), false},
+		{"complexity only", `{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`, repeatedunicodeprefixscan.New(), true},
+		// The flow build ending the handler installs every buffer again too:
+		// this case holds the end result, the two above the close itself.
+		{"flow", "", untrustedshellcommand.New(), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			if tc.config != "" {
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(tc.config), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, tc.rule)
+			if tc.build {
+				if !s.beginIndexing() {
+					t.Fatal("index not requested")
+				}
+				s.buildIndex()
+			} else {
+				s.index = index.New(nil)
+			}
+			uri := "file://" + path
+			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Closed {}"), revision: 1}
+			addSource(s.index, s.cfg, path, []byte("<?php class Closed {}"))
+			s.diskMu.Lock() // the worker is busy
+			s.close(uri)
+			s.mu.Lock()
+			// Reopened under another spelling of its URI.
+			reopened := "file://localhost" + path
+			s.docs[reopened] = &document{uri: reopened, path: path, text: []byte("<?php class Reopened {}"), lines: syntax.NewLineIndex([]byte("<?php class Reopened {}")), analyzed: -1}
+			s.mu.Unlock()
+			s.diskMu.Unlock()
+			waitFileChanges(t, s)
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Reopened" {
+				t.Fatalf("the index does not hold the reopened buffer: %v", fs)
+			}
+		})
+	}
+}
+
+// A document closed whose file is gone leaves the index.
+func TestClosingADeletedFile(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "gone.php")
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Gone {}"), revision: 1}
+	addSource(s.index, s.cfg, path, []byte("<?php class Gone {}"))
+	s.close(uri)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.index.Symbols(path) != nil {
+		t.Fatal("a closed document whose file is gone stayed in the index")
+	}
+}
+
+// A file change decides from the open documents as they are when it
+// applies: a file created, then opened and edited after its batch started,
+// has the buffer indexed, whatever rules run.
+func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php class Generated {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
+	s.index = index.New(nil)
+	uri := "file://" + path
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	readChanged = func(p string) ([]byte, error) {
+		const text = "<?php class Edited {}"
+		s.mu.Lock()
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
+		s.mu.Unlock()
+		return old(p)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 1}})
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Fatalf("the index does not hold the buffer opened meanwhile: %v", fs)
+	}
+	// Deleted on disk while a document opened again on it.
+	s.mu.Lock()
+	delete(s.docs, uri)
+	s.mu.Unlock()
+	addSource(s.index, s.cfg, path, []byte("<?php class Generated {}"))
+	readChanged = func(string) ([]byte, error) { t.Fatal("a delete read the disk"); return nil, nil }
+	s.mu.Lock()
+	ix := s.index
+	s.mu.Unlock()
+	s.installMu.Lock()
+	go func() {
+		s.mu.Lock()
+		const text = "<?php class Reopened {}"
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
+		s.mu.Unlock()
+		s.installMu.Unlock()
+	}()
+	s.installChange(ix, s.cfg, fileChange{URI: uri, Type: 3}, path)
+	if fs := ix.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Reopened" {
+		t.Fatalf("a delete removed the buffer of a document open on the file: %v", fs)
+	}
+}
+
+// A file open under two spellings of its URI: a change takes the buffer
+// under its own URI, else always the same one.
+func TestOpenBufferUnderTwoURIs(t *testing.T) {
+	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
+	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
+	s.docs["file://localhost/p/a.php"] = &document{path: "/p/a.php", text: []byte("B")}
+	s.docs["file:///p/b.php"] = &document{path: "/p/b.php", text: []byte("other")}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for range 20 {
+		if text, open := s.openBuffer("file://localhost/p/a.php", "/p/a.php"); !open || string(text) != "B" {
+			t.Fatalf("not the buffer under the change's URI: %q", text)
+		}
+		if text, open := s.openBuffer("file:///P/a.php", "/p/a.php"); !open || string(text) != "A" {
+			t.Fatalf("not the buffer with the smallest URI: %q", text)
+		}
+	}
+	if _, open := s.openBuffer("file:///p/c.php", "/p/c.php"); open {
+		t.Fatal("a file no document holds is open")
 	}
 }

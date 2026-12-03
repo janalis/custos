@@ -68,6 +68,7 @@ func TestAnalysisCannotReplaceReopenedDocument(t *testing.T) {
 	go func() { defer close(done); openFresh(s, uri, "<?php ;") }()
 	waitFreshness(t, rule.started)
 	s.close(uri)
+	waitFileChanges(t, s)
 	openFresh(s, uri, "<?php ;;")
 	s.mu.Lock()
 	snapshot := s.docs[uri].snapshot
@@ -87,6 +88,7 @@ func TestActionsRequireCurrentAnalysisSnapshot(t *testing.T) {
 	openFresh(s, uri, "<?php ;")
 	old := firstFreshAction(t, s, uri)
 	s.close(uri)
+	waitFileChanges(t, s)
 	openFresh(s, uri, "<?php ;")
 	if s.buildEdit(old) != nil {
 		t.Fatal("reopened document accepted old action")
@@ -128,6 +130,7 @@ func TestLazyFixRevalidatesAfterComputation(t *testing.T) {
 			switch replacement {
 			case "document":
 				s.close(uri)
+				waitFileChanges(t, s)
 				openFresh(s, uri, "<?php ;")
 			case "engine":
 				s.mu.Lock()
@@ -161,6 +164,7 @@ func TestFixCommandRevalidatesAfterComputation(t *testing.T) {
 	}()
 	waitFreshness(t, rule.started)
 	s.close(uri)
+	waitFileChanges(t, s)
 	openFresh(s, uri, "<?php ;;")
 	close(rule.release)
 	waitFreshness(t, done)
@@ -197,6 +201,7 @@ func TestCurrentSnapshotRejectsUnmatchedFix(t *testing.T) {
 		t.Fatal("unmatched suppression accepted")
 	}
 	s.close(uri)
+	waitFileChanges(t, s)
 	openFresh(s, uri, "<?php return 1;")
 	s.mu.Lock()
 	snapshot := s.docs[uri].snapshot

@@ -37,13 +37,75 @@ func (s *Server) beginIndexing() bool {
 	return true
 }
 
-// abandonIndex ends a failed index build, unless a later one replaced it:
-// analyses go on without a project index.
+// abandonIndex ends a failed index build, unless a later one replaced it
+// or it ended already: analyses go on without the project index it was to
+// build. As a finished build does, it takes the changes queued meanwhile (a
+// document closed, a file changed on disk) and replays them before any file
+// event arriving after them (see diskMu), then analyzes the open documents
+// again, on a goroutine guarded on its own: it may run in a recover handler.
 func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
+	s.diskMu.Lock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.indexGeneration == generation && s.engine == e {
+	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
+	var queued []fileChange
+	if abandoned {
+		queued = s.pending
 		s.indexing, s.pending = false, nil
+		if s.indexCancel != nil {
+			s.indexCancel() // nothing reads the build's context any longer
+			s.indexCancel = nil
+		}
+	}
+	stopping := s.lifetime().Err() != nil
+	s.mu.Unlock()
+	if !abandoned || stopping {
+		s.diskMu.Unlock()
+		return
+	}
+	recoverIndex(func() {
+		defer s.guard("index recovery", nil)
+		func() {
+			defer s.diskMu.Unlock()
+			if len(queued) > 0 {
+				s.watchedFilesChanged(queued)
+			}
+		}()
+		s.reanalyzeAll()
+	})
+}
+
+// queueFileChanges applies a batch of watched-file events after those
+// queued before it, on the worker it starts when none runs.
+func (s *Server) queueFileChanges(changes []fileChange) {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskQueue = append(s.diskQueue, changes)
+	if !s.diskWorking {
+		s.diskWorking = true
+		go s.applyFileChanges()
+	}
+}
+
+// applyFileChanges applies the queued batches of file events in order,
+// until none is left: all those queued at once in one pass, so a burst of
+// batches costs one flow build and one analysis of the open documents.
+func (s *Server) applyFileChanges() {
+	for {
+		s.diskQueueMu.Lock()
+		if len(s.diskQueue) == 0 {
+			s.diskWorking = false
+			s.diskQueueMu.Unlock()
+			return
+		}
+		batch := slices.Concat(s.diskQueue...)
+		s.diskQueue = nil
+		s.diskQueueMu.Unlock()
+		func() {
+			defer s.guard("file changes", nil)
+			s.diskMu.Lock()
+			defer s.diskMu.Unlock()
+			s.watchedFilesChanged(batch)
+		}()
 	}
 }
 
@@ -85,23 +147,37 @@ func (s *Server) buildIndex() {
 	for d, text := range buffers {
 		parsed[d] = extractSource(cfg, d.path, text)
 	}
-	s.mu.Lock()
-	if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
-		// Replaced (its index may be incomplete) or the server stops.
-		s.mu.Unlock()
+	// The changes queued meanwhile replay before any file event arriving
+	// after them (see diskMu).
+	published := func() bool {
+		s.diskMu.Lock()
+		defer s.diskMu.Unlock()
+		queued, ok := func() ([]fileChange, bool) {
+			s.mu.Lock()
+			defer s.mu.Unlock() // a panic here leaves no lock held
+			if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
+				return nil, false // replaced (its index may be incomplete) or the server stops
+			}
+			indexBuffers(ix, cfg, s.docs, buffers, parsed)
+			s.engine = e.WithIndex(ix)
+			s.index, s.worldKey = ix, worldKey
+			s.flowEpoch++ // the build in use read the index replaced
+			s.flowTypedStates = nil
+			s.indexing = false
+			queued := s.pending
+			s.pending = nil
+			return queued, true
+		}()
+		if !ok {
+			return false
+		}
+		if len(queued) > 0 {
+			s.watchedFilesChanged(queued) // replays and re-analyses
+		}
+		return true
+	}()
+	if !published {
 		return
-	}
-	indexBuffers(ix, cfg, s.docs, buffers, parsed)
-	s.engine = e.WithIndex(ix)
-	s.index, s.worldKey = ix, worldKey
-	s.flowEpoch++ // the build in use read the index replaced
-	s.flowTypedStates = nil
-	s.indexing = false
-	queued := s.pending
-	s.pending = nil
-	s.mu.Unlock()
-	if len(queued) > 0 {
-		s.watchedFilesChanged(queued) // replays and re-analyses
 	}
 	// One flow build, over the final index and the open buffers.
 	s.refreshFlow()
@@ -128,6 +204,10 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 type fileChange struct {
 	URI  string `json:"uri"`
 	Type int    `json:"type"` // 1 created, 2 changed, 3 deleted
+	// closed marks the change a document's close queues: the index takes
+	// its file from disk, or, when the document opened again since, its
+	// buffer.
+	closed bool
 }
 
 // watchedFilesChanged updates the project index for files changed on disk
@@ -190,7 +270,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)
 		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
-		case php && !opened[path]:
+		case php && (!opened[path] || ch.closed):
 			touched = append(touched, ch)
 		case !php:
 			other = true
@@ -201,16 +281,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if ix == nil {
 			continue
 		}
-		if ch.Type == 3 {
-			ix.Remove(path)
-			continue
-		}
-		src, err := project.ReadSource(path)
-		if err != nil {
-			ix.Remove(path)
-			continue
-		}
-		addSource(ix, cfg, path, src)
+		s.installChange(ix, cfg, ch, path)
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -298,6 +369,49 @@ func (s *Server) indexDoc(uri string) {
 	if ix != nil {
 		s.installBuffer(ix, cfg, uri)
 	}
+}
+
+// installChange applies one file change to the index. Under installMu,
+// which buffer installs take, a document open on the path when it applies
+// has its buffer indexed as it is then, as for any open document (a reopen
+// or an edit installed meanwhile is never overwritten); with none open, the
+// saved file, read first with no lock held, is indexed, or removed when
+// deleted or unreadable.
+func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) {
+	var src []byte
+	var err error
+	if ch.Type != 3 {
+		src, err = readChanged(path)
+	}
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	s.mu.Lock()
+	buffer, open := s.openBuffer(ch.URI, path)
+	s.mu.Unlock()
+	switch {
+	case open:
+		addSource(ix, cfg, path, buffer)
+	case ch.Type == 3 || err != nil:
+		ix.Remove(path)
+	default:
+		addSource(ix, cfg, path, src)
+	}
+}
+
+// openBuffer returns the buffer of a document open on path: the one under
+// uri, else the one with the smallest URI, so that file changes take the
+// same one whatever the map order; s.mu held.
+func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
+	if d, ok := s.docs[uri]; ok && d.path == path {
+		return d.text, true
+	}
+	best := ""
+	for u, d := range s.docs {
+		if d.path == path && (!open || u < best) {
+			best, text, open = u, d.text, true
+		}
+	}
+	return text, open
 }
 
 // installBuffer indexes the declarations of the buffer of the open
@@ -765,7 +879,11 @@ func indexWorkspace(ctx context.Context, root string, files []string, opt syntax
 // Test seams also keep each build's filesystem/index operations explicit.
 var (
 	// readSaved reads the saved file of an open document.
-	readSaved          = project.ReadSource
+	readSaved = project.ReadSource
+	// readChanged reads a file a file event names.
+	readChanged = project.ReadSource
+	// recoverIndex runs the recovery of an abandoned index build.
+	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover
 	buildIndexSymbols  = indexWorkspace
 )

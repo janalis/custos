@@ -50,10 +50,7 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			Changes []fileChange `json:"changes"`
 		}
 		_ = json.Unmarshal(m.Params, &p)
-		go func() {
-			defer s.guard("file changes", nil)
-			s.watchedFilesChanged(p.Changes)
-		}()
+		s.queueFileChanges(p.Changes)
 		return nil, nil
 	case "textDocument/didSave":
 		var p struct {

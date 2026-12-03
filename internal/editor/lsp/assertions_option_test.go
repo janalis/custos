@@ -221,8 +221,9 @@ func TestIndexBuildCrashLeavesTheServerServing(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, unescapedhtmloutput.New())
-	oldBuild := buildIndexSymbols
-	defer func() { buildIndexSymbols = oldBuild }()
+	oldBuild, oldRecover := buildIndexSymbols, recoverIndex
+	defer func() { buildIndexSymbols, recoverIndex = oldBuild, oldRecover }()
+	recoverIndex = func(run func()) { run() } // done before the test ends
 	buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
 		panic("index bug")
 	}
