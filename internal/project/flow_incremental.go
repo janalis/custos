@@ -106,10 +106,14 @@ func (b *FlowBuild) updateOwed(ctx context.Context, changed map[string][]byte, c
 	}
 	declares := change != nil && (change.All() || len(change.Keys()) > 0)
 	if !b.has(changed) {
-		if change != nil {
-			b.owed.record(&owedEdit{sources: maps.Clone(changed), declares: declares}, true)
+		if change == nil {
+			return nil, false
 		}
-		return nil, false
+		// A file the build lacks: its declarations reach the build's
+		// files, which are updated; it is summarized by a build of all.
+		known := maps.Clone(changed)
+		maps.DeleteFunc(known, func(path string, _ []byte) bool { _, ok := b.at[path]; return !ok })
+		changed = known
 	}
 	edit := &owedEdit{sources: maps.Clone(changed), declares: declares}
 	// Nothing is forgotten unless the change can be done incrementally.

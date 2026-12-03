@@ -1049,3 +1049,35 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		t.Fatal("closing the document left the build to update")
 	}
 }
+
+// A document closed while its pause reads the saved file is not indexed
+// back: the index holds its file.
+func TestDocumentClosedDuringItsPause(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "a.php")
+	src := "<?php function fa($c) { system($c); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " class Unsaved {}")}
+	old := readSaved
+	t.Cleanup(func() { readSaved = old })
+	readSaved = func(p string) ([]byte, error) {
+		s.mu.Lock()
+		delete(s.docs, uri)
+		s.mu.Unlock()
+		return old(p)
+	}
+	if s.reindexDoc(uri) {
+		t.Fatal("a document closed during its pause was updated")
+	}
+	if fs := s.index.Symbols(path); fs != nil && len(fs.Classes) != 0 {
+		t.Fatal("the closed buffer's declarations were indexed back")
+	}
+}

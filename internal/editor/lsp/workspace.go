@@ -358,13 +358,16 @@ func (s *Server) typedChanges(ix *index.Index, path string, fs *index.FileSymbol
 	}
 	// One state per distinct declarations differing from fs.
 	var differing, read []*index.FileSymbols
-	distinct := map[[32]byte]bool{index.Fingerprint(fs): true}
+	final := index.Fingerprint(fs)
+	distinct, readPrints := map[[32]byte]bool{final: true}, map[[32]byte]bool{final: true}
 	for _, st := range states {
-		if print := index.Fingerprint(st.fs); !distinct[print] {
+		print := index.Fingerprint(st.fs)
+		if !distinct[print] {
 			distinct[print] = true
 			differing = append(differing, st.fs)
 		}
-		if st.seen && !index.SameDeclarations(st.fs, fs) {
+		if st.seen && !readPrints[print] {
+			readPrints[print] = true
 			read = append(read, st.fs)
 		}
 	}
@@ -444,7 +447,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	var saved []byte
 	reread := false
 	if build != nil && prev == nil && build.FromDisk(path) {
-		if disk, err := project.ReadSource(path); err == nil {
+		if disk, err := readSaved(path); err == nil {
 			saved = disk
 			if !bytes.Equal(disk, text) {
 				// Settled as addSource settles the buffer's.
@@ -456,10 +459,14 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// The buffer as it is now: an edit since this pause began is
 	// indexed, not taken back.
 	s.mu.Lock()
-	if d, ok := s.docs[uri]; ok {
+	d, ok = s.docs[uri]
+	if ok {
 		text = d.text
 	}
 	s.mu.Unlock()
+	if !ok {
+		return false // closed meanwhile: its file is what the index holds
+	}
 	fs := s.installBuffer(ix, cfg, path, text)
 	typed := s.typedChanges(ix, path, fs)
 	s.mu.Lock()
@@ -710,6 +717,8 @@ func indexWorkspace(ctx context.Context, root string, files []string, opt syntax
 
 // Test seams also keep each build's filesystem/index operations explicit.
 var (
+	// readSaved reads the saved file of an open document.
+	readSaved          = project.ReadSource
 	discoverIndexFiles = project.Discover
 	buildIndexSymbols  = indexWorkspace
 )

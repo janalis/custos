@@ -68,12 +68,15 @@ func (s *Server) close(uri string) {
 			if d.timer != nil {
 				d.timer.Stop()
 			}
+			// The index held the buffer edited, which nothing tells an
+			// update was closed when the file is not named .php: it is not
+			// read again from disk.
+			if _, edited := s.flowSince[d.path]; edited && !strings.HasSuffix(strings.ToLower(d.path), ".php") {
+				s.flowEpoch++
+			}
 			delete(s.flowTypedStates, d.path)
 			delete(s.flowSince, d.path)
 			delete(s.flowEdited, d.path)
-			// The index held the buffer, which nothing tells an update
-			// was closed (a file not named .php is not read again).
-			s.flowEpoch++
 		}
 		delete(s.docs, uri)
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})

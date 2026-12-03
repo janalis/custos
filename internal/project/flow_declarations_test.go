@@ -339,8 +339,8 @@ func TestUpdateDeclarationsRefuses(t *testing.T) {
 	build = BuildFlowRecorded(context.Background(), files, nil, opt, ix, options, nil)
 	build.options.Vendor = options.Vendor
 	fromNone(build.UpdateDeclarations(context.Background(), edit, ix, change))
-	if _, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok {
-		t.Fatal("an unknown file updated")
+	if _, ok := build.Update(context.Background(), map[string][]byte{"unknown.php": nil}, ix); ok {
+		t.Fatal("a body edit of an unknown file updated")
 	}
 }
 
@@ -617,10 +617,11 @@ func TestPublishedSettles(t *testing.T) {
 			t.Fatalf("a build from none settles %v, declarations %v", settled, declarations)
 		}
 	}
-	// So is a change of a file the build lacks.
+	// The declarations of a file the build lacks reach its files, which are
+	// updated; the file is summarized by a build of all.
 	other := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
-	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": nil}, ix, change); ok || !other.owed.refused {
-		t.Fatal("a change of a file the build lacks updated, or is not owed")
+	if _, ok := other.UpdateDeclarations(context.Background(), map[string][]byte{"unknown.php": []byte(src)}, ix, change); !ok || other.owed.refused {
+		t.Fatal("a change of a file the build lacks did not update its files")
 	}
 	// A build that does not record knows nothing owed.
 	plain := BuildFlowOrdered(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
@@ -676,5 +677,41 @@ func TestOwedEditsInOrder(t *testing.T) {
 	next, ok = build.Update(context.Background(), map[string][]byte{loop: []byte("<?php function loop($n) { if ($n) { loop($n - 1); } } // again")}, ix)
 	if !ok || string(next.sources[shell]) != newer {
 		t.Fatalf("update ok=%v took %q", ok, next.sources[shell])
+	}
+}
+
+// The declarations of a file the build lacks (a new, unsaved one) reach the
+// build's files whose summaries asked the index about them.
+func TestUpdateDeclarationsOfAFileTheBuildLacks(t *testing.T) {
+	root := t.TempDir()
+	paths := map[string]string{}
+	for name, src := range map[string]string{
+		"a.php":      "<?php class A { function go($c) { return $c; } }",
+		"b.php":      "<?php class B { function go($c) { return 'safe'; } }",
+		"helper.php": "<?php function make(): A { return factory(); }",
+		"caller.php": "<?php function run($x) { $h = make(); return $h->go($x); } function sink() { system(run($_GET['x'])); }",
+	} {
+		paths[name] = filepath.Join(root, name)
+		writeFile(t, paths[name], src)
+	}
+	files := slices.Sorted(maps.Values(paths))
+	opt := syntax.Options{Version: phpversion.Default}
+	ix := BuildIndex(files, opt, infer.Options{})
+	build := BuildFlowRecorded(context.Background(), files, nil, opt, ix, flow.Options{}, nil)
+	fresh := filepath.Join(root, "fresh.php")
+	src := "<?php function make(): B { return factory(); }"
+	now := ExtractSymbols(fresh, []byte(src), opt, infer.Options{})
+	ix.Add(now)
+	// As the language server compares a file the index did not hold.
+	change := ix.Change(&index.FileSymbols{Path: fresh}, now)
+	if change.All() {
+		t.Fatal("the change reaches every question")
+	}
+	next, ok := build.UpdateDeclarations(context.Background(), map[string][]byte{fresh: []byte(src)}, ix, change)
+	if !ok || next.reached == 0 {
+		t.Fatalf("update ok=%v reached %d", ok, next.reached)
+	}
+	if diff := firstDifference(next, fullBuild(build, nil, ix)); diff != "" {
+		t.Fatal(diff)
 	}
 }

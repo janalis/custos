@@ -36,14 +36,13 @@ type Vendor struct {
 
 	mu    sync.Mutex
 	files map[string]*vendorFile
-	// generation counts the Drops: an answer computed across one, maybe
-	// from what it dropped, is computed again.
-	generation uint64
-	// pending holds the keys Drop forgot that no build has settled yet (see
-	// Settle), with the Drop that last forgot each (drops counts them): the
-	// summaries that consulted them may rest on what was forgotten.
-	pending map[string]uint64
+	// drops counts the Drops: an answer computed across one, maybe from
+	// what it dropped, is computed again. pending holds the keys Drop
+	// forgot that no build has settled yet (see Settle), with the Drop that
+	// last forgot each: the summaries that consulted them may rest on what
+	// was forgotten.
 	drops   uint64
+	pending map[string]uint64
 	// answers memoizes lookups by key: flow asks the same contracts and class
 	// metadata for every call.
 	answers readmap.Map[string, *vendorAnswer]
@@ -101,7 +100,6 @@ func (v *Vendor) Drop(change *index.Change) {
 	})
 	// A lookup in progress, whose reads are not known yet, may rest on what
 	// changed: it is computed again.
-	v.generation++
 	v.drops++
 	for _, key := range keys {
 		if v.pending == nil {
@@ -143,13 +141,13 @@ func (v *Vendor) lookup(key string) (Summary, bool) {
 	}
 	for {
 		v.mu.Lock()
-		generation := v.generation
+		drops := v.drops
 		v.mu.Unlock()
 		answer := v.answer(key)
 		v.mu.Lock()
 		// An answer computed across a Drop may rest on what changed: it is
 		// computed again.
-		if generation == v.generation {
+		if drops == v.drops {
 			v.answers.Store(key, answer)
 			v.mu.Unlock()
 			return answer.summary, answer.ok
