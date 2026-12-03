@@ -1737,35 +1737,3 @@ func TestFileEventsCoalesce(t *testing.T) {
 		t.Fatalf("%d flow builds for a burst of 5 batches", n)
 	}
 }
-
-// A document reopened while its file event is applied keeps its buffer's
-// declarations: the event finds it open when it installs.
-func TestReopenedWhileItsEventApplies(t *testing.T) {
-	root := t.TempDir()
-	path := filepath.Join(root, "a.php")
-	if err := os.WriteFile(path, []byte("<?php class OnDisk {}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// No rule reads summaries: nothing installs the buffers again after.
-	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
-	s.index = index.New(nil)
-	uri := "file://" + path
-	s.installMu.Lock()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
-	}()
-	// The event counted the file closed; it waits to install.
-	time.Sleep(testbudget.Of(20 * time.Millisecond))
-	s.mu.Lock()
-	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Buffer {}")}
-	ix, cfg := s.index, s.cfg
-	s.mu.Unlock()
-	addSource(ix, cfg, path, []byte("<?php class Buffer {}"))
-	s.installMu.Unlock()
-	<-done
-	if fs := ix.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Buffer" {
-		t.Fatal("the file event replaced a reopened buffer's declarations")
-	}
-}

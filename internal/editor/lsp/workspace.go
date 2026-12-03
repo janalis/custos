@@ -277,12 +277,16 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if ix == nil {
 			continue
 		}
-		var src []byte
-		var err error
-		if ch.Type != 3 {
-			src, err = project.ReadSource(path)
+		if ch.Type == 3 {
+			ix.Remove(path)
+			continue
 		}
-		s.installDisk(ix, cfg, path, src, ch.Type != 3 && err == nil)
+		src, err := project.ReadSource(path)
+		if err != nil {
+			ix.Remove(path)
+			continue
+		}
+		addSource(ix, cfg, path, src)
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -313,24 +317,6 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.refreshFlow()
 	}
 	s.reanalyzeAll()
-}
-
-// installDisk indexes src for path (removes it when not ok) unless the
-// document opened since the change was counted: its buffer, installed under
-// the same lock (see installBuffer), holds its declarations.
-func (s *Server) installDisk(ix *index.Index, cfg *config.Config, path string, src []byte, ok bool) {
-	s.installMu.Lock()
-	defer s.installMu.Unlock()
-	s.mu.Lock()
-	open := slices.ContainsFunc(slices.Collect(maps.Values(s.docs)), func(d *document) bool { return d.path == path })
-	s.mu.Unlock()
-	switch {
-	case open:
-	case ok:
-		addSource(ix, cfg, path, src)
-	default:
-		ix.Remove(path)
-	}
 }
 
 // formatConfigChanged reports whether changes touch a file the format
