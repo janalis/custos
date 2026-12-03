@@ -108,8 +108,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   them: the editor now asks the client to report folders as they come and
   go. A folder deleted and created again holds what is on disk. A folder
   holding the configuration's files or format settings counts as a change
-  of them; format settings in Composer's vendor directory, `node_modules`
-  or `.git` do not, as they are not the project's.
+  of them; format settings in a `vendor` folder (Composer's, whatever its
+  name), `node_modules` or `.git` do not, as they are not the project's.
 - Changing `paths` or `exclude` in `custos.json` builds the project index
   again, also after a build that failed; creating a missing project path
   builds it again too.

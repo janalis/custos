@@ -572,7 +572,7 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 	if !touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rules"), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rul"), Type: 3}}) {
 		t.Fatal("a folder holding a configuration input is not one of its changes")
 	}
-	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/node_modules/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
+	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/node_modules/x/.editorconfig": false, "deps/vendor/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -691,6 +691,15 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 				}
 				s.watchedFilesChanged([]fileChange{{URI: "file://" + console, Type: 1}})
 			case "create its folder":
+				// Its parent alone: the build would fail again.
+				if err := os.MkdirAll(filepath.Join(root, "lib"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				builds := s.indexGeneration
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib"), Type: 1}})
+				if s.indexGeneration != builds {
+					t.Fatal("a folder still missing the project path built the index again")
+				}
 				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
 					t.Fatal(err)
 				}
@@ -773,8 +782,8 @@ func TestWatchersRegisteredDuringAConfiguration(t *testing.T) {
 }
 
 // A change reported on a folder (some clients do) walks nothing; format
-// settings under Composer's vendor directory are a dependency's, under a
-// project folder merely named vendor the project's.
+// settings under Composer's vendor directory, or any folder named vendor,
+// are a dependency's.
 func TestFolderChangedAndVendorNames(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"deps"}}`), 0o644); err != nil {
@@ -799,9 +808,31 @@ func TestFolderChangedAndVendorNames(t *testing.T) {
 	if walks != 0 {
 		t.Fatal("a change reported on a folder walked it")
 	}
-	for name, want := range map[string]bool{"vendor/.editorconfig": true, "deps/acme/.editorconfig": false} {
+	for name, want := range map[string]bool{"src/.editorconfig": true, "vendor/.editorconfig": false, "deps/acme/.editorconfig": false, "vendor-bin/cs/vendor/x/.editorconfig": false} {
 		if got := formatConfigChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
 			t.Errorf("%s changed: format settings changed %v, want %v", name, got, want)
 		}
+	}
+}
+
+// With no workspace folder (root "."), or a Composer vendor-dir of ".",
+// dependencies are still told from the project.
+func TestDependenciesOfOddRoots(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	abs, _ := filepath.Abs(".")
+	if !dependencies(".")(filepath.Join(abs, "node_modules", "x", ".editorconfig")) {
+		t.Fatal("node_modules is not a dependency with root \".\"")
+	}
+	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"."}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if dependencies(root)(filepath.Join(abs, ".editorconfig")) {
+		t.Fatal("a vendor-dir of \".\" makes the project a dependency")
+	}
+	// Outside the workspace, nothing is told a dependency: an .editorconfig
+	// above the project applies to it.
+	if dependencies(root)(filepath.Join(filepath.Dir(abs), "vendor", ".editorconfig")) {
+		t.Fatal("a path outside the workspace is a dependency")
 	}
 }

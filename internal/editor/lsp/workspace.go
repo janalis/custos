@@ -270,7 +270,8 @@ func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 		path := filepath.Clean(uriToPath(ch.URI))
 		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool {
 			p = filepath.Join(cfg.Root, p)
-			return p == path || strings.HasPrefix(p, path+string(filepath.Separator))
+			_, err := os.Stat(p) // there now: the build may succeed
+			return err == nil && (p == path || strings.HasPrefix(p, path+string(filepath.Separator)))
 		}) {
 			return true
 		}
@@ -505,17 +506,27 @@ func formatConfigChanged(root string, changes []fileChange) bool {
 
 // dependencies returns whether a path lies in, or is, a dependency or
 // version-control folder of the workspace root, whose format settings are
-// not the project's: Composer's vendor directory, node_modules, .git.
+// not the project's: a folder named vendor (discovery skips them all),
+// Composer's vendor directory, node_modules, .git. Composer's directory is
+// resolved when a path first asks.
 func dependencies(root string) func(path string) bool {
-	vendor := project.VendorPath(root)
+	root, _ = filepath.Abs(root)
+	vendor := ""
 	return func(path string) bool {
-		if path == vendor || strings.HasPrefix(path, vendor+string(filepath.Separator)) {
+		rel, err := filepath.Rel(root, path)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return false // outside the workspace
+		}
+		if slices.ContainsFunc(strings.Split(filepath.ToSlash(rel), "/"), func(name string) bool {
+			return name == "vendor" || name == "node_modules" || name == ".git"
+		}) {
 			return true
 		}
-		rel, err := filepath.Rel(root, path)
-		return err == nil && slices.ContainsFunc(strings.Split(filepath.ToSlash(rel), "/"), func(name string) bool {
-			return name == "node_modules" || name == ".git"
-		})
+		if vendor == "" {
+			vendor = project.VendorPath(root)
+		}
+		// A vendor-dir of "." would make the whole project a dependency.
+		return vendor != root && (path == vendor || strings.HasPrefix(path, vendor+string(filepath.Separator)))
 	}
 }
 
