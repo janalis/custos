@@ -521,20 +521,37 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Lock()
+	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
+	s.mu.Unlock()
+	// With no .editorconfig read, no look runs (see formatEpoch).
+	look := reads && slices.ContainsFunc(changes, changesALook) // stats: no lock held
+	s.mu.Lock()
+	if look {
+		s.formatEpoch++
+	}
 	cfg, root := s.cfg, s.root
 	open := make([]string, 0, len(s.docs))
 	for _, d := range s.docs {
 		open = append(open, filepath.Clean(d.path))
 	}
+	// Only a folder deleted reads them (see formatConfigChanged).
+	var held []string
+	if cfg != nil && cfg.ReadsEditorConfig() && slices.ContainsFunc(changes, func(ch fileChange) bool { return ch.Type == 3 }) {
+		for dir, ec := range s.formatRead {
+			if ec {
+				held = append(held, dir)
+			}
+		}
+	}
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
-	formatChanged, unread := false, []string(nil)
+	formatChanged, unread, unheld := false, []string(nil), []string(nil)
 	if cfg != nil {
-		formatChanged, unread = formatConfigChanged(cfg, open, changes)
+		formatChanged, unread, unheld = formatConfigChanged(cfg, open, held, changes)
 	}
-	if !formatChanged && len(unread) > 0 {
-		formatChanged = s.markUnread(unread)
+	if !formatChanged && len(unread)+len(unheld) > 0 {
+		formatChanged = s.markUnread(unread, unheld)
 	}
 	inputs := touches(configInputs(cfg, root), changes)
 	if formatChanged && !inputs {
@@ -728,16 +745,45 @@ func (s *Server) reconfigureStale(force bool) {
 	}
 }
 
+// changesALook reports whether ch may change what a look in a folder
+// found (see formatEpoch): an .editorconfig changed, or a folder created
+// (one replaced, with an .editorconfig maybe). A folder deleted alone
+// cannot: gone before the look, the look holds it; after, nothing read it.
+func changesALook(ch fileChange) bool {
+	path := uriToPath(ch.URI)
+	if filepath.Base(path) == ".editorconfig" {
+		return true
+	}
+	if ch.Type != 1 {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
 // markUnread records the folders of .editorconfig files changed where no
 // file analyzed read them (see formatStale), and reports whether a document
 // lies below one now: opened since the documents were listed, it saw no
 // record (open checks under the same lock), and the change is read now.
-func (s *Server) markUnread(unread []string) bool {
+// The folders gone, deleted above open documents and holding no
+// .editorconfig they read, are recorded whatever lies below: a file closed
+// since may have read one below them, which a folder created again in
+// their place may hold.
+func (s *Server) markUnread(unread, gone []string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Never read since the configuration was built (open reads the folders
 	// above a document first): no setting rests on it.
-	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { return !s.formatRead[dir] })
+	isRead := func(dir string) bool { _, ok := s.formatRead[dir]; return ok }
+	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { return !isRead(dir) })
+	for _, dir := range gone {
+		if isRead(dir) {
+			if s.formatStale == nil {
+				s.formatStale = map[string]bool{}
+			}
+			s.formatStale[dir] = true
+		}
+	}
 	for _, d := range s.docs {
 		path := filepath.Clean(d.path)
 		if slices.ContainsFunc(read, func(dir string) bool { return below(path, dir) }) {
@@ -778,11 +824,13 @@ func below(path, dir string) bool {
 // settings read: another formatter's configuration at the configuration
 // root, or, when .editorconfig files are read, one where a file analyzed
 // may read it, an open document (wherever it lies) or a file the analysis
-// walk reaches, or a folder deleted above an open document. Else it
-// returns the folders of the .editorconfig files changed, and the paths
-// created or deleted (folders maybe), where nothing open reads them (see
-// markUnread).
-func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) (bool, []string) {
+// walk reaches, or a folder deleted above an open document when it, or a
+// folder below it, held an .editorconfig when read (one above a document
+// closed since counts too: a rare extra configuring). Else it returns the
+// folders of the .editorconfig files changed, and the paths created or
+// deleted (folders maybe), where nothing open reads them, then the folders
+// deleted above open documents holding none (see markUnread).
+func formatConfigChanged(cfg *config.Config, open, held []string, changes []fileChange) (bool, []string, []string) {
 	var scope *project.Scope // built when a change may need it
 	applies := func(dir string) bool {
 		if scope == nil {
@@ -794,7 +842,7 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 	}
 	editor := cfg.ReadsEditorConfig()
 	created := map[string]bool{}
-	var unread []string
+	var unread, gone []string
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
 		switch base := filepath.Base(path); {
@@ -803,18 +851,22 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 				continue
 			}
 			if applies(filepath.Dir(path)) {
-				return true, nil
+				return true, nil, nil
 			}
 			unread = append(unread, filepath.Dir(path))
 		case otherFormatterName(base):
 			if filepath.Dir(path) == cfg.Root {
-				return true, nil
+				return true, nil, nil
 			}
 		case !editor:
 		case ch.Type == 3 && slices.ContainsFunc(open, func(doc string) bool { return below(doc, path) }):
 			// Gone with its folder, an .editorconfig above the document
-			// may be: it cannot be read any more to tell.
-			return true, nil
+			// held when it was opened changes its settings; with none, they
+			// stay (and a document opened below later configures again).
+			if slices.ContainsFunc(held, func(dir string) bool { return dir == path || below(dir, path) }) {
+				return true, nil, nil
+			}
+			gone = append(gone, path)
 		case ch.Type == 1 && applies(path):
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true
@@ -830,10 +882,10 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 	// with its parent is walked with it.
 	for dir := range created {
 		if !createdAbove(created, dir) && holdsFormatConfig(dir, applies) {
-			return true, nil
+			return true, nil, nil
 		}
 	}
-	return false, unread
+	return false, unread, gone
 }
 
 // otherFormatterName reports whether a file named base configures another

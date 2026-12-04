@@ -3,9 +3,11 @@ package lsp
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -210,17 +212,17 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	dir := filepath.Join(string(filepath.Separator), "p", "tests")
-	s.readAbove(filepath.Join(dir, "a.php"))
-	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}) || s.formatStale != nil {
+	s.readAbove(filepath.Join(dir, "a.php"), nil)
+	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}, nil) || s.formatStale != nil {
 		t.Fatal("a folder never read was recorded")
 	}
-	if s.markUnread([]string{dir}) || !s.formatStale[dir] {
+	if s.markUnread([]string{dir}, nil) || !s.formatStale[dir] {
 		t.Fatal("a folder nothing open lies below was not recorded")
 	}
 	s.formatStale = nil
 	// Not cleaned (a URI spelled with //): the same path.
 	s.docs["a"] = &document{path: string(filepath.Separator) + "p" + string(filepath.Separator) + string(filepath.Separator) + "tests" + string(filepath.Separator) + "a.php"}
-	if !s.markUnread([]string{dir}) || s.formatStale != nil {
+	if !s.markUnread([]string{dir}, nil) || s.formatStale != nil {
 		t.Error("a document opened meanwhile below the folder leaves the change unread")
 	}
 }
@@ -726,5 +728,469 @@ func TestAfterIndexWithNoRecordLeft(t *testing.T) {
 	waitFileChanges(t, s)
 	if currentCfg(s) != before {
 		t.Error("configured again with no record left and no format change")
+	}
+}
+
+// A folder deleted above an open document that held no .editorconfig,
+// nor any folder below it above the document: nothing reconfigures.
+func TestDeletedFolderWithoutEditorConfigKeepsTheConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"legacy/old/a.php":     "<?php\n",
+		"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"styled/b.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "legacy", "old", "a.php"))
+	openDoc(s, filepath.Join(root, "styled", "b.php"))
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "legacy")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "legacy"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Error("a folder that held no .editorconfig reconfigured")
+	}
+}
+
+// An .editorconfig created after the document below it was opened, then
+// deleted with its folder: the settings drop it.
+func TestDeletedFolderWithAnEditorConfigCreatedSince(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json": "{}",
+		"styled/a.php":  "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "styled", "a.php")
+	openDoc(s, doc)
+	ec := filepath.Join(root, "styled", ".editorconfig")
+	writeTree(t, root, map[string]string{"styled/.editorconfig": "[*.php]\nindent_size = 2\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 1}})
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("created: indent %d, want 2", got)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 4 {
+		t.Errorf("deleted: indent %d, want 4", got)
+	}
+}
+
+// An .editorconfig the settings cannot read (a folder so named) makes them
+// fail below it: deleting its folder reconfigures as for one read.
+func TestDeletedFolderWithAnUnreadableEditorConfig(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":             "{}",
+		"styled/.editorconfig/keep": "",
+		"styled/a.php":              "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "styled", "a.php"))
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Error("the folder deleted held an .editorconfig failing the settings: not reconfigured")
+	}
+}
+
+// With .editorconfig files not read, opening looks for none.
+func TestReadAboveWithEditorConfigOff(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"custos.json":          `{"format":{"editorconfig":false}}`,
+		"styled/.editorconfig": "root = true\n",
+		"styled/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "styled", "a.php"))
+	s.mu.Lock()
+	held, read := s.formatRead[filepath.Join(root, "styled")]
+	epoch := s.formatEpoch
+	s.mu.Unlock()
+	if !read || held {
+		t.Errorf("read %v, held %v", read, held)
+	}
+	// Nor does a folder created change a look.
+	writeTree(t, root, map[string]string{"made/a.php": "<?php\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "made"), Type: 1}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.formatEpoch != epoch {
+		t.Error("a folder created moved the epoch with .editorconfig files not read")
+	}
+}
+
+// A folder deleted holding, below it, the folder of an .editorconfig
+// above an open document reconfigures.
+func TestDeletedFolderAboveTheOneHoldingAnEditorConfig(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":     "{}",
+		"a/b/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"a/b/c.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "a", "b", "c.php")
+	openDoc(s, doc)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "a")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "a"), Type: 3}})
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 4 {
+		t.Errorf("deleted: indent %d, want 4", got)
+	}
+}
+
+// A dangling .editorconfig link counts as held (its target may come before
+// the settings read it): deleting its folder reconfigures.
+func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "styled/a.php": "<?php\n"})
+	if err := os.Symlink(filepath.Join(root, "missing"), filepath.Join(root, "styled", ".editorconfig")); err != nil {
+		t.Skip(err)
+	}
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "styled", "a.php"))
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Error("a dangling link, its target maybe read, did not reconfigure")
+	}
+}
+
+// A folder read counts as holding an .editorconfig until looked in: a
+// delete meanwhile configures again.
+func TestFolderHeldUntilLookedIn(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	dir := filepath.Join(root, "plain")
+	s.mu.Lock()
+	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php"), nil), s.formatEpoch
+	s.mu.Unlock()
+	if !heldNow(s, dir) {
+		t.Fatal("a folder not looked in yet counts as holding none")
+	}
+	s.lookHeld(fresh, epoch)
+	if heldNow(s, dir) {
+		t.Error("a folder holding no .editorconfig counts as holding one")
+	}
+}
+
+// A folder deleted above an open document, holding no .editorconfig, then
+// created again with one where a file closed meanwhile read none: opening
+// that file again takes it.
+func TestDeletedFolderCreatedAgainWithAnEditorConfig(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json": "{}",
+		"custos.json":   `{"exclude":["d"]}`,
+		"d/a.php":       "<?php\n",
+		"d/sub/c.php":   "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "d", "a.php"))
+	c := filepath.Join(root, "d", "sub", "c.php")
+	openDoc(s, c)
+	if got := engineIndent(t, s, c); got != 4 {
+		t.Fatalf("before: indent %d, want 4", got)
+	}
+	s.close("file://" + c)
+	waitFileChanges(t, s)
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "d")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "d"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Fatal("a folder holding no .editorconfig configured again")
+	}
+	writeTree(t, root, map[string]string{
+		"d/a.php":             "<?php\n",
+		"d/sub/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"d/sub/c.php":         "<?php\n",
+	})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "d"), Type: 1}})
+	waitFileChanges(t, s)
+	openDoc(s, c)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, c); got != 2 {
+		t.Errorf("created again: indent %d, want 2", got)
+	}
+}
+
+// A folder deleted before it was looked in stays held: its delete
+// configures again. A path not absolute (an untitled buffer) reads none.
+func TestFolderDeletedBeforeLookedInStaysHeld(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "styled/.editorconfig": "root = true\n", "styled/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	dir := filepath.Join(root, "styled")
+	s.mu.Lock()
+	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php"), nil), s.formatEpoch
+	untitled := s.readAbove("untitled:Untitled-1", nil)
+	s.mu.Unlock()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	s.lookHeld(fresh, epoch)
+	if !heldNow(s, dir) {
+		t.Error("a folder deleted before it was looked in counts as holding none")
+	}
+	s.mu.Lock()
+	_, dot := s.formatRead["."]
+	s.mu.Unlock()
+	if untitled != nil || dot {
+		t.Errorf("an untitled buffer read folders: %v", untitled)
+	}
+}
+
+func heldNow(s *Server, dir string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.formatRead[dir]
+}
+
+// The folders above a document are looked in before anything may read
+// their .editorconfig: on open, before the document is added; on
+// configuring, before the configuration is installed. A folder deleted
+// and created again after that sends events.
+func TestFoldersLookedInBeforeTheyAreRead(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"styled/.editorconfig": "root = true\n",
+		"styled/a.php":         "<?php\n",
+		"plain/b.php":          "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	styled, plain := filepath.Join(root, "styled"), filepath.Join(root, "plain")
+	uri := "file://" + filepath.Join(styled, "a.php")
+	var late []string
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	var before any
+	lookFolders = func(dirs []string) map[string]bool {
+		s.mu.Lock()
+		_, added := s.docs[uri]
+		stored := s.cfg != before
+		s.mu.Unlock()
+		if slices.Contains(dirs, styled) && (before == nil && added || before != nil && stored) {
+			late = append(late, "looked in after")
+		}
+		return seam(dirs)
+	}
+	openDoc(s, filepath.Join(styled, "a.php"))
+	openDoc(s, filepath.Join(plain, "b.php"))
+	if len(late) > 0 || !heldNow(s, styled) || heldNow(s, plain) {
+		t.Fatalf("open: %v, held %v %v", late, heldNow(s, styled), heldNow(s, plain))
+	}
+	before = currentCfg(s)
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if len(late) > 0 || !heldNow(s, styled) || heldNow(s, plain) {
+		t.Errorf("configure: %v, held %v %v", late, heldNow(s, styled), heldNow(s, plain))
+	}
+}
+
+// Configured while an open looked in its folders: they are held until
+// looked in again, then recorded. A path not absolute has none above it.
+func TestOpenLookedInBeforeAConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	plain := filepath.Join(root, "plain")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	calls := 0
+	lookFolders = func(dirs []string) map[string]bool {
+		calls++
+		if calls == 1 {
+			s.mu.Lock()
+			s.formatEpoch++ // a configuration meanwhile
+			s.mu.Unlock()
+		}
+		return seam(dirs)
+	}
+	openDoc(s, filepath.Join(plain, "a.php"))
+	if calls != 2 || heldNow(s, plain) {
+		t.Errorf("looked in %d times, held %v", calls, heldNow(s, plain))
+	}
+	if got := foldersAbove([]string{"untitled:Untitled-1"}, func(string) bool { return false }); got != nil {
+		t.Errorf("an untitled buffer has folders: %v", got)
+	}
+}
+
+// A file event that may change what a look found, applied while the look
+// ran (or a configuration meanwhile): the folders stay held until looked in
+// again, after it.
+func TestFileEventWhileLookingInKeepsTheFoldersHeld(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/acme/x.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	acme := filepath.Join(root, "vendor", "acme")
+	ec := filepath.Join(acme, ".editorconfig")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	first := true
+	lookFolders = func(dirs []string) map[string]bool {
+		got := seam(dirs)
+		if first && slices.Contains(dirs, acme) {
+			first = false
+			writeTree(t, root, map[string]string{"vendor/acme/.editorconfig": "root = true\n"})
+			s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 1}})
+			waitFileChanges(t, s)
+		}
+		return got
+	}
+	openDoc(s, filepath.Join(acme, "x.php"))
+	if !heldNow(s, acme) {
+		t.Fatal("open: a look begun before an .editorconfig was created recorded none")
+	}
+	first = true
+	if err := os.Remove(ec); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	// The event of the file created during configure's look: it is there.
+	if !heldNow(s, acme) {
+		t.Error("configure: a look begun before an .editorconfig was created recorded none")
+	}
+	for _, c := range []struct {
+		path string
+		typ  int
+		want bool
+	}{{ec, 2, true}, {filepath.Join(acme, "x.php"), 1, false}, {filepath.Join(root, "vendor"), 1, true}, {filepath.Join(root, "missing"), 1, false}, {acme, 3, false}, {acme, 2, false}} {
+		if got := changesALook(fileChange{URI: "file://" + c.path, Type: c.typ}); got != c.want {
+			t.Errorf("%s %d: %v", c.path, c.typ, got)
+		}
+	}
+}
+
+// A folder named like a PHP or JSON file, created again with an
+// .editorconfig while a look ran: the look is dropped.
+func TestFolderNamedLikeAFileCreatedWhileLookingIn(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "lib.json/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	lib := filepath.Join(root, "lib.json")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	first := true
+	lookFolders = func(dirs []string) map[string]bool {
+		got := seam(dirs)
+		if first && slices.Contains(dirs, lib) {
+			first = false
+			if err := os.RemoveAll(lib); err != nil {
+				t.Fatal(err)
+			}
+			writeTree(t, root, map[string]string{"lib.json/.editorconfig": "root = true\n", "lib.json/a.php": "<?php\n"})
+			s.queueFileChanges([]fileChange{{URI: "file://" + lib, Type: 3}, {URI: "file://" + lib, Type: 1}})
+			waitFileChanges(t, s)
+		}
+		return got
+	}
+	openDoc(s, filepath.Join(lib, "a.php"))
+	if !heldNow(s, lib) {
+		t.Error("a look begun before its folder was created again recorded none")
+	}
+	if !rooted(string(filepath.Separator)+"share") || rooted("untitled:Untitled-1") {
+		t.Error("rooted")
+	}
+}
+
+// The look check of a batch a checkout sends: a thousand PHP files
+// created, one stat each.
+func BenchmarkChangesALook(b *testing.B) {
+	dir := b.TempDir()
+	changes := make([]fileChange, 1000)
+	for i := range changes {
+		path := filepath.Join(dir, fmt.Sprintf("f%d.php", i))
+		if err := os.WriteFile(path, []byte("<?php\n"), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		changes[i] = fileChange{URI: "file://" + path, Type: 1}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if slices.ContainsFunc(changes, changesALook) {
+			b.Fatal("a file created changes a look")
+		}
+	}
+}
+
+// A look the epoch moved past is done again; one moved past every time
+// leaves the folders held.
+func TestLookHeldLooksAgain(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	plain := filepath.Join(root, "plain")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	for _, c := range []struct {
+		moves int
+		held  bool
+	}{{1, false}, {lookTries, true}} {
+		calls := 0
+		lookFolders = func(dirs []string) map[string]bool {
+			calls++
+			if calls <= c.moves {
+				s.mu.Lock()
+				s.formatEpoch++ // a folder created meanwhile
+				s.mu.Unlock()
+			}
+			return seam(dirs)
+		}
+		s.mu.Lock()
+		s.formatRead = map[string]bool{plain: true}
+		epoch := s.formatEpoch
+		s.mu.Unlock()
+		s.lookHeld([]string{plain}, epoch)
+		if heldNow(s, plain) != c.held {
+			t.Errorf("epoch moved %d times: held %v", c.moves, !c.held)
+		}
+	}
+}
+
+// configure's looks above many open documents, as deep as a vendor tree.
+func BenchmarkConfigureLooks(b *testing.B) {
+	root := b.TempDir()
+	paths := make([]string, 100)
+	for i := range paths {
+		paths[i] = filepath.Join(root, "vendor", fmt.Sprintf("p%d", i/10), "src", "a", "b", fmt.Sprintf("f%d.php", i))
+		if err := os.MkdirAll(filepath.Dir(paths[i]), 0o755); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		lookIn(foldersAbove(paths, func(string) bool { return false }))
 	}
 }

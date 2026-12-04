@@ -176,13 +176,23 @@ type Server struct {
 	// since; a change of the project paths, or one created, builds again.
 	indexFailed bool
 	// formatRead holds the folders whose .editorconfig the format settings
-	// resolved since the configuration was built may have read: those
-	// above the documents opened. formatStale holds those of them changed
-	// (an .editorconfig, or the folder created or deleted) while no
-	// document open read them: a document opened below one takes the
-	// configuration again (the settings of a path resolve once a
-	// configuration, and each folder's file is read once).
+	// resolved since the configuration was built may have read: those above
+	// the documents opened, each true when it may hold one (looked in and
+	// holding one, or not looked in yet; a folder deleted can no longer tell),
+	// false when looked in and holding none or with .editorconfig files not
+	// read. formatStale holds those of them changed (an .editorconfig, or the
+	// folder created or deleted) while no document open read them, and those
+	// deleted above open documents holding none (a file closed since may have
+	// read one below): a document opened below one takes the configuration
+	// again (the settings of a path resolve once a configuration, and each
+	// folder's file is read once).
 	formatRead, formatStale map[string]bool
+	// formatEpoch counts the configurations' resets of formatRead and the
+	// file events that may change what a look in a folder finds (an
+	// .editorconfig changed, or a folder created; see changesALook): a look
+	// begun before one records nothing, its folders held until looked in
+	// again (see lookAbove, lookHeld).
+	formatEpoch uint64
 	// reconfigureLater: a configuration a stale open asked for waits for
 	// the index build running (configuring would start it again).
 	reconfigureLater bool

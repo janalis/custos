@@ -1713,6 +1713,6 @@ func TestOpeningAViewAgainKeepsHowLongItIsOpen(t *testing.T) {
 
 // formatChanges reports whether changes reconfigure the format settings.
 func formatChanges(cfg *config.Config, open []string, changes []fileChange) bool {
-	changed, _ := formatConfigChanged(cfg, open, changes)
+	changed, _, _ := formatConfigChanged(cfg, open, nil, changes)
 	return changed
 }

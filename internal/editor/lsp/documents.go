@@ -2,7 +2,10 @@ package lsp
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,6 +24,8 @@ func (s *Server) open(p didOpenParams) {
 	}
 	d := &document{uri: p.TextDocument.URI, path: uriToPath(p.TextDocument.URI), version: p.TextDocument.Version, text: []byte(p.TextDocument.Text), analyzed: -1}
 	d.lines = syntax.NewLineIndex(d.text)
+	// Its folders are looked in before it is added, which analyzes it.
+	looked, lookedEpoch := s.lookAbove(d.path)
 	s.mu.Lock()
 	// A path open already keeps the buffer indexed (edited maybe, unsaved):
 	// an edit of this one switches.
@@ -52,8 +57,12 @@ func (s *Server) open(p didOpenParams) {
 		// analyzed meanwhile as it is.
 		s.reconfigureLater, stale = true, false
 	}
-	s.readAbove(d.path)
+	if s.formatEpoch != lookedEpoch {
+		looked = nil // configured since: held until looked in
+	}
+	fresh, epoch := s.readAbove(d.path, looked), s.formatEpoch
 	s.mu.Unlock()
+	s.lookHeld(fresh, epoch)
 	// An .editorconfig above it changed while no file analyzed read it: the
 	// settings resolved for the path before are stale. The worker configures
 	// again (in order with the configuration's own changes), then analyzes
@@ -77,20 +86,138 @@ func (s *Server) indexOpened(uri string) {
 	s.reflowLater(uri)
 }
 
-// readAbove adds the folders above path to formatRead; s.mu is held.
-func (s *Server) readAbove(path string) {
+// readAbove adds the folders above path to formatRead, as looked records
+// them (see lookIn), and returns the others, held until looked in (see
+// lookHeld), none with .editorconfig files not read (or for a path not
+// absolute, an untitled buffer: no folder above it); s.mu is held.
+func (s *Server) readAbove(path string, looked map[string]bool) []string {
+	if !rooted(path) {
+		return nil
+	}
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
 	}
-	for dir := filepath.Dir(path); !s.formatRead[dir]; {
-		s.formatRead[dir] = true
+	look := s.cfg != nil && s.cfg.ReadsEditorConfig()
+	var fresh []string
+	for dir := filepath.Dir(path); ; {
+		if _, read := s.formatRead[dir]; read {
+			return fresh
+		}
+		held, ok := looked[dir]
+		switch {
+		case ok:
+			s.formatRead[dir] = held
+		case look:
+			s.formatRead[dir] = true
+			fresh = append(fresh, dir)
+		default:
+			s.formatRead[dir] = false
+		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return
+			return fresh
 		}
 		dir = parent
 	}
 }
+
+// lookAbove looks in the folders above path formatRead does not hold yet,
+// with no lock held, before the document is added (nothing else analyzed
+// reads them): what readAbove records for them, valid while formatEpoch
+// is the one returned.
+func (s *Server) lookAbove(path string) (map[string]bool, uint64) {
+	s.mu.Lock()
+	epoch := s.formatEpoch
+	var dirs []string
+	if s.cfg != nil && s.cfg.ReadsEditorConfig() {
+		dirs = foldersAbove([]string{path}, func(dir string) bool { _, read := s.formatRead[dir]; return read })
+	}
+	s.mu.Unlock()
+	return lookFolders(dirs), epoch
+}
+
+// rooted reports whether path names a file from a root: absolute, or a
+// UNC path without its host (see uriToPath); not an untitled buffer's.
+func rooted(path string) bool {
+	return filepath.IsAbs(path) || strings.HasPrefix(path, string(filepath.Separator))
+}
+
+// foldersAbove returns the folders above the rooted paths, once each,
+// up to one known (excluded).
+func foldersAbove(paths []string, known func(string) bool) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, path := range paths {
+		if !rooted(path) {
+			continue
+		}
+		for dir := filepath.Dir(path); !seen[dir] && !known(dir); {
+			seen[dir] = true
+			out = append(out, dir)
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return out
+}
+
+// lookFolders is lookIn (a test seam).
+var lookFolders = lookIn
+
+// lookIn reports, for each of dirs, whether it holds an .editorconfig the
+// settings may read: anything there, a link even dangling (its target may
+// come before the settings read it; an extra configuring costs less than
+// stale settings), or one unreadable (the settings fail below it). A folder
+// gone already holds one (the settings may have read it before): its
+// delete configures again. formatRead relies on the events of .editorconfig
+// files to learn of one created later (an open below configures again); a
+// link's target changing is not followed.
+func lookIn(dirs []string) map[string]bool {
+	out := make(map[string]bool, len(dirs))
+	for _, dir := range dirs {
+		held := true
+		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); errors.Is(err, fs.ErrNotExist) {
+			info, err := os.Stat(dir)
+			held = err != nil || !info.IsDir()
+		}
+		out[dir] = held
+	}
+	return out
+}
+
+// lookHeld looks in dirs, held by formatRead under formatEpoch epoch until
+// looked in, and records those holding none. A look the epoch moved past
+// is done again (a few times: then they stay held, a delete of one
+// configuring again needlessly at worst).
+func (s *Server) lookHeld(dirs []string, epoch uint64) {
+	for range lookTries {
+		if len(dirs) == 0 {
+			return
+		}
+		looked := lookFolders(dirs)
+		s.mu.Lock()
+		if s.formatEpoch == epoch {
+			for dir, held := range looked {
+				if _, read := s.formatRead[dir]; read && !held {
+					s.formatRead[dir] = false
+				}
+			}
+			s.mu.Unlock()
+			return
+		}
+		// Still held (read again since maybe, by a configuration): looked
+		// in again.
+		epoch = s.formatEpoch
+		dirs = slices.DeleteFunc(dirs, func(dir string) bool { return !s.formatRead[dir] })
+		s.mu.Unlock()
+	}
+}
+
+// lookTries bounds the looks lookHeld does again.
+const lookTries = 3
 
 // formatStaleAbove reports whether a folder above path is in formatStale;
 // s.mu is held.
