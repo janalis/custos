@@ -908,11 +908,13 @@ func (ix *Index) inferredOnDeclared(fs *FileSymbols, except string) bool {
 	return false
 }
 
-// Settle applies to fs, declarations not added, what Add would apply to
-// them: inferred returns resting on a function the index declares are
-// dropped, and the type aliases its classes import linked.
+// Settle applies to fs, declarations not added, what adding them in place
+// of the entry of their path would apply to them: inferred returns resting
+// on a function the index declares in another file are dropped (see
+// DropStaleInferredReplacing), and the type aliases its classes import
+// linked.
 func (ix *Index) Settle(fs *FileSymbols) {
-	ix.DropStaleInferred(fs)
+	ix.DropStaleInferredReplacing(fs)
 	ix.linkAliases(fs)
 }
 

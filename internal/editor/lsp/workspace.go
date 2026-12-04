@@ -221,9 +221,7 @@ func (s *Server) buildIndex() {
 	}
 	// Before the build below reads them.
 	s.installMu.Lock()
-	for _, ch := range changes {
-		s.resettle(ix, cfg, ch[0], ch[1])
-	}
+	s.resettle(ix, cfg, changes...)
 	s.installMu.Unlock()
 	// One flow build, over the final index and the open buffers.
 	s.refreshFlow()
@@ -250,25 +248,20 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 }
 
 // resettle extracts and adds again, read with source, the files whose
-// settled symbols rest on what changed from before to after (see
-// index.Dependents), then those resting on what that changed of them (read
-// anew, a file may differ from what the index held: saved, or a buffer,
-// before its own change is applied); it reports whether it added any.
-func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols, source func(path string) ([]byte, bool)) bool {
-	type change struct{ before, after *index.FileSymbols }
-	queue := []change{{before, after}}
-	// Each file once: the one changed too, when a file read anew changed
-	// what it rests on.
-	done := map[string]bool{}
+// settled symbols rest on what changes (before, after) changed (see
+// index.Dependents), then those resting on what reading them anew changed:
+// a file may differ from what the index held (saved, or a buffer, before
+// its own change is applied); it reports whether it added any. Read again
+// from the same text, a file differs only in what it derives from others
+// (inferred returns, linked types), which no file rests on: each changes
+// what others rest on once at most, and the work ends.
+func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbols, source func(path string) ([]byte, bool)) bool {
+	queue := slices.Clone(changes)
 	added := false
 	for len(queue) > 0 {
 		ch := queue[0]
 		queue = queue[1:]
-		for _, path := range ix.Dependents(ch.before, ch.after) {
-			if done[path] {
-				continue
-			}
-			done[path] = true
+		for _, path := range ix.Dependents(ch[0], ch[1]) {
 			src, ok := source(path)
 			if !ok {
 				continue // gone: a disk event removes it
@@ -278,7 +271,7 @@ func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymb
 			if index.Fingerprint(was) == index.Fingerprint(now) {
 				continue // read the same: nothing built on it changes
 			}
-			queue = append(queue, change{was, now})
+			queue = append(queue, [2]*index.FileSymbols{was, now})
 			added = true
 		}
 	}
@@ -291,7 +284,7 @@ func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymb
 // and parsed (a change others rest on is rare). Files added again may have
 // been read by summaries built: the caller builds them again (see
 // resettled) unless it does anyway.
-func (s *Server) resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols) bool {
+func (s *Server) resettle(ix *index.Index, cfg *config.Config, changes ...[2]*index.FileSymbols) bool {
 	source := func(path string) ([]byte, bool) {
 		s.mu.Lock()
 		buffer, open := s.openBuffer("", path)
@@ -302,7 +295,7 @@ func (s *Server) resettle(ix *index.Index, cfg *config.Config, before, after *in
 		src, err := readChanged(path)
 		return src, err == nil
 	}
-	return resettle(ix, cfg, before, after, source)
+	return resettle(ix, cfg, changes, source)
 }
 
 // resettled has the flow summaries built again, none built before
@@ -552,11 +545,20 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 			touched = append(touched, fileChange{Type: 1, path: file})
 		}
 	}
+	var installed [][2]*index.FileSymbols
 	for _, ch := range touched {
 		if ix == nil {
 			continue
 		}
-		s.installChange(ix, cfg, ch, ch.file())
+		installed = append(installed, s.installChange(ix, cfg, ch, ch.file()))
+	}
+	// Once the batch is installed, the files resting on it are read with
+	// their own changes applied; the batch builds the summaries again and
+	// analyzes every document.
+	if len(installed) > 0 {
+		s.installMu.Lock()
+		s.resettle(ix, cfg, installed...)
+		s.installMu.Unlock()
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -726,7 +728,7 @@ func (s *Server) indexPlain(uri string) bool {
 	}
 	fs := addSource(ix, cfg, path, text)
 	// No summaries: analyzing every document again is enough.
-	resettled := s.resettle(ix, cfg, before, fs)
+	resettled := s.resettle(ix, cfg, [2]*index.FileSymbols{before, fs})
 	return resettled || index.Fingerprint(fs) != index.Fingerprint(was)
 }
 
@@ -736,7 +738,7 @@ func (s *Server) indexPlain(uri string) bool {
 // or an edit installed meanwhile is never overwritten); with none open, the
 // saved file, read first with no lock held, is indexed, or removed when
 // deleted or unreadable.
-func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) {
+func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) [2]*index.FileSymbols {
 	var src []byte
 	var err error
 	if ch.Type != 3 {
@@ -757,8 +759,7 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	default:
 		after = addSource(ix, cfg, path, src)
 	}
-	// The batch builds the summaries again and analyzes every document.
-	s.resettle(ix, cfg, before, after)
+	return [2]*index.FileSymbols{before, after}
 }
 
 // openBuffer returns the buffer of a document open on path: the one under
@@ -812,7 +813,7 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
 	fs = addSource(ix, cfg, path, text)
-	resettled = s.resettle(ix, cfg, before, fs)
+	resettled = s.resettle(ix, cfg, [2]*index.FileSymbols{before, fs})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0
@@ -1155,6 +1156,11 @@ func (s *Server) refreshFlow() {
 		}
 	}
 	buffers = open
+	// An install may have settled again a buffer installed before it: the
+	// build reads what the index holds.
+	for p := range built {
+		built[p] = ix.Symbols(p)
+	}
 	paths := []string{}
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))

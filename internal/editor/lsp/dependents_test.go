@@ -54,7 +54,7 @@ func runStaleCase(t *testing.T, tc staleCase) {
 	}
 	before := incremental.Symbols(a)
 	after := addSource(incremental, s.cfg, a, []byte(tc.edited))
-	resettle(incremental, s.cfg, before, after, func(path string) ([]byte, bool) {
+	resettle(incremental, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(path string) ([]byte, bool) {
 		src, err := os.ReadFile(path)
 		return src, err == nil
 	})
@@ -589,7 +589,7 @@ func TestResettleSkipsAGoneDependent(t *testing.T) {
 	ix.Add(held)
 	before := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function other() {}`))
 	after := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
-	if resettle(ix, s.cfg, before, after, func(string) ([]byte, bool) { return nil, false }) {
+	if resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) { return nil, false }) {
 		t.Fatal("a file gone was added again")
 	}
 	if ix.Symbols(b) != held {
@@ -728,7 +728,115 @@ func TestResettleReadingTheSameIsNoChange(t *testing.T) {
 	addSource(ix, s.cfg, b, bsrc)
 	before := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
 	after := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function other() {}`))
-	if resettle(ix, s.cfg, before, after, func(string) ([]byte, bool) { return bsrc, true }) {
+	if resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) { return bsrc, true }) {
 		t.Fatal("b, read the same, was reported changed")
+	}
+}
+
+// A file read again before one it rests on, which reads anew differently,
+// is read again after it: d imports from E an alias E builds on A's, and
+// e's saved file, its event not applied yet, changes E's alias.
+func TestResettleReadsAgainWhatALaterFileChanged(t *testing.T) {
+	root := t.TempDir()
+	path := func(name string) string { return filepath.Join(root, name) }
+	write := func(files map[string]string) {
+		t.Helper()
+		for name, text := range files {
+			if err := os.WriteFile(path(name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	write(map[string]string{
+		"a.php": `<?php /** @phpstan-type Id int */ class A {}`,
+		"d.php": `<?php /** @phpstan-import-type X from E */ class D { /** @return X */ function m() { return 1; } }`,
+		"e.php": `<?php /** @phpstan-import-type Id from A
+ * @phpstan-type X Id */ class E {}`,
+	})
+	s := whiteBox(t, root, io.Discard)
+	files := []string{path("a.php"), path("d.php"), path("e.php")}
+	ix := project.BuildIndex(files, s.cfg.Parse(), s.cfg.Infer())
+	write(map[string]string{
+		"a.php": `<?php /** @phpstan-type Id string */ class A {}`,
+		"e.php": `<?php /** @phpstan-import-type Id from A
+ * @phpstan-type X Id|null */ class E {}`,
+	})
+	src, _ := os.ReadFile(path("a.php"))
+	before := ix.Symbols(path("a.php"))
+	after := addSource(ix, s.cfg, path("a.php"), src)
+	resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(p string) ([]byte, bool) {
+		src, err := os.ReadFile(p)
+		return src, err == nil
+	})
+	fresh := project.BuildIndex(files, s.cfg.Parse(), s.cfg.Infer())
+	got, want := ix.FindMethod("D", "m", 0), fresh.FindMethod("D", "m", 0)
+	if got == nil || want == nil || got.DocReturn != want.DocReturn {
+		t.Fatalf("D::m returns %+v, a fresh build %+v", got, want)
+	}
+}
+
+// Closing a template whose buffer declared a function its saved file only
+// calls puts back the saved file's inferred returns: the buffer's entry,
+// replaced, declares nothing they rest on.
+func TestClosingKeepsTheSavedFilesReturns(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","a.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := filepath.Join(root, "a.inc")
+	saved := `<?php namespace N; function f() { return strlen("x"); }`
+	if err := os.WriteFile(a, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + a
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: saved + ` function strlen($s) { return "s"; }`}})
+	s.indexPlain(uri)
+	s.close(uri)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if f := s.index.Function(`N\f`, 0); f == nil || f.Inferred != "int" {
+		t.Fatalf("after the close, N\\f infers %+v, not int", f)
+	}
+}
+
+// The full flow build records, for each open buffer, what the index holds
+// once every buffer is installed: installing c settles again b, open and
+// installed before it.
+func TestFlowBuildRecordsBuffersSettledAgain(t *testing.T) {
+	root := t.TempDir()
+	b, c := filepath.Join(root, "b.php"), filepath.Join(root, "c.php")
+	for p, text := range map[string]string{
+		b: `<?php namespace N; function b() { return strlen("x"); }`,
+		c: `<?php namespace N; function c() {}`,
+	} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	for p, text := range map[string]string{
+		b: `<?php namespace N; function b() { return strlen("y"); }`,
+		c: `<?php namespace N; function strlen($s) { return "s"; }`,
+	} {
+		s.docs["file://"+p] = &document{uri: "file://" + p, path: p, text: []byte(text), revision: 1}
+	}
+	s.mu.Unlock()
+	s.refreshFlow()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if index.Fingerprint(s.flowSymbols[b]) != index.Fingerprint(s.index.Symbols(b)) {
+		t.Fatal("the build records b as installed before c settled it again")
 	}
 }

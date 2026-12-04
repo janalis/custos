@@ -136,7 +136,7 @@ func (s *Server) closeUnsummarized(path string) {
 	switch {
 	case open:
 		target = addSource(ix, cfg, path, buffer)
-		resettled = s.resettle(ix, cfg, held, target)
+		resettled = s.resettle(ix, cfg, [2]*index.FileSymbols{held, target})
 	case index.Fingerprint(held) != index.Fingerprint(target):
 		resettled = s.putSymbols(ix, cfg, target, indexed)
 	}
@@ -182,7 +182,7 @@ func (s *Server) putSymbols(ix *index.Index, cfg *config.Config, fs *index.FileS
 	if ok {
 		after = fs
 	}
-	return s.resettle(ix, cfg, before, after)
+	return s.resettle(ix, cfg, [2]*index.FileSymbols{before, after})
 }
 
 // closeUnwatched puts back into the index the saved declarations of a
@@ -226,6 +226,9 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	indexed := err == nil && inScope
 	target := savedSymbols(ix, cfg, path, saved, indexed)
 	print := index.Fingerprint(target)
+	// What the index holds, and the install below, are one step: no install
+	// lands between them.
+	s.installMu.Lock()
 	held := ix.Symbols(path)
 	if held == nil {
 		held = &index.FileSymbols{Path: path}
@@ -244,13 +247,13 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	inert := declared && (template || (revision == 0 || savedRead) &&
 		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
 	if !inert {
+		s.installMu.Unlock()
 		s.restoreClosed(ix, cfg, target, indexed)
 		return
 	}
 	// What a build may have read of the buffer is what it reads now; the
-	// index held these declarations already, so no other file rests on a
+	// index holds these declarations already, so no other file rests on a
 	// change.
-	s.installMu.Lock()
 	s.putSymbols(ix, cfg, target, indexed)
 	s.installMu.Unlock()
 }
