@@ -63,10 +63,12 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 		changed = before.Path
 	}
 	out := map[string]bool{}
-	// A file found resting on a change: its classes, and the aliases naming
-	// them, are changed in turn (an alias imported from one of them links
-	// through the change).
-	var queue []string
+	// Imports name a class or an alias of it: the aliases of a class changed
+	// are changed too. A file importing from one changed: its classes, and
+	// the aliases naming them, are changed in turn (an alias imported from
+	// one of them links through the change). Inferred returns are no part of
+	// what an import links to.
+	queue := slices.Collect(maps.Keys(classes))
 	mark := func(k string) {
 		if !classes[k] {
 			classes[k] = true
@@ -79,7 +81,7 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 				continue
 			}
 			out[path] = true
-			if fs := ix.Symbols(path); fs != nil {
+			if fs := ix.Symbols(path); !fn && fs != nil {
 				for _, c := range fs.Classes {
 					mark(key(c.FQN))
 				}
@@ -89,9 +91,6 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 	for k := range functions {
 		found(true, k)
 	}
-	// Imports name a class or an alias of it: the aliases of a class changed
-	// are changed too.
-	queue = append(queue, slices.Collect(maps.Keys(classes))...)
 	for len(queue) > 0 {
 		k := queue[0]
 		queue = queue[1:]

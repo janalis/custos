@@ -104,11 +104,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   through other classes' imports, are indexed again, from their open
   buffer if any: before, they kept what they had read until the next full
   index build.
-- In the editor, an index rebuild or a full flow build of a file open
-  under two URIs (a symlink, `localhost` in the URI) indexes the buffer
-  file changes on disk take: which one it took could change from one
-  build to the next. Closing one of the two URIs of a file other than
-  `.php` keeps the other's buffer indexed, rules reading summaries on.
+- In the editor, a file open under two URIs (a symlink, `localhost` in the
+  URI) is indexed from the buffer an edit or an open indexed last, by
+  every later install: an index rebuild, a full flow build, a file read
+  again or a close of the other. Before, which one an install took could
+  change from one to the next, or drop the edits of the other. Closing
+  one of the two URIs of a file other than `.php` keeps the other's
+  buffer indexed, rules reading summaries on.
 - In the editor, closing a document whose file is not named `.php` no
   longer keeps the whole saved text in memory until the next index
   build: only the names its declarations hold are kept.

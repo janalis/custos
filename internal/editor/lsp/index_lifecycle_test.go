@@ -1227,8 +1227,9 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 }
 
 // One path open under two URIs with different texts: the full flow build
-// and an index rebuild index the buffer every change takes (the smallest
-// URI's), whatever the map order.
+// and an index rebuild index the buffer every change takes (the one an
+// edit or an open indexed last, else the smallest URI's), whatever the map
+// order.
 func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
 	old := FlowDelay
 	FlowDelay = time.Hour
@@ -1264,8 +1265,8 @@ func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
 			seen[s.index.Symbols(path).Classes[0].FQN]++
 			s.mu.Unlock()
 		}
-		if len(seen) != 1 || seen["First"] != 40 {
-			t.Errorf("flow %v: indexed %v; every change takes First", flowOn, seen)
+		if len(seen) != 1 {
+			t.Errorf("flow %v: indexed %v; every change takes the same buffer", flowOn, seen)
 		}
 	}
 }
@@ -1330,5 +1331,36 @@ func TestDiskEventIndexesTheBufferOthersTake(t *testing.T) {
 	defer s.mu.Unlock()
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
 		t.Errorf("indexed %+v, want the buffer of %s", fs, first)
+	}
+}
+
+// One path open under two URIs: once an edit indexed one buffer, every
+// later install of the path (a file read again, a close's change, a
+// rebuild) takes that buffer, not the other.
+func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
+	s.indexPlain(second)
+	s.mu.Lock()
+	text, _ := s.openBuffer("", path)
+	uris := s.bufferURIs()
+	s.mu.Unlock()
+	if string(text) != "<?php class Second {}" {
+		t.Errorf("a file read again takes %q, not the buffer edited", text)
+	}
+	if uris[path] != second {
+		t.Errorf("a rebuild takes %s, not the buffer edited", uris[path])
 	}
 }

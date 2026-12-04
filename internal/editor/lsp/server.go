@@ -126,8 +126,11 @@ type Server struct {
 	c              *conn
 	mu             sync.Mutex
 	docs           map[string]*document
-	engine         *analysis.Engine
-	cfg            *config.Config
+	// edited maps a path open under several URIs to the one whose buffer
+	// an edit or an open indexed last (see openBuffer).
+	edited map[string]string
+	engine *analysis.Engine
+	cfg    *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage

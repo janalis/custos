@@ -87,6 +87,9 @@ func (s *Server) close(uri string) {
 			delete(s.flowEdited, d.path)
 		}
 		delete(s.docs, uri)
+		if ok && s.edited[d.path] == uri {
+			delete(s.edited, d.path)
+		}
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})
 		return d
 	}()
@@ -130,17 +133,16 @@ func (s *Server) closeUnsummarized(path string) {
 		if held == nil {
 			return
 		}
-		target := savedSymbols(ix, cfg, path, saved, indexed)
 		s.mu.Lock()
 		// Still open under another URI: its buffer stays indexed.
 		buffer, open := s.openBuffer("", path)
 		s.mu.Unlock()
+		var target *index.FileSymbols
 		resettled := false
-		switch {
-		case open:
-			target = addSource(ix, cfg, path, buffer)
+		if open {
+			target = addKept(ix, cfg, path, buffer)
 			resettled = s.resettle(ix, cfg, [2]*index.FileSymbols{held, target})
-		case index.Fingerprint(held) != index.Fingerprint(target):
+		} else if target = savedSymbols(ix, cfg, path, saved, indexed); index.Fingerprint(held) != index.Fingerprint(target) {
 			resettled = s.putSymbols(ix, cfg, target, indexed)
 		}
 		changed = resettled || index.Fingerprint(held) != index.Fingerprint(target)
@@ -239,7 +241,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		s.mu.Unlock()
 		if open {
 			held := ix.Symbols(path)
-			s.resettle(ix, cfg, [2]*index.FileSymbols{held, addSource(ix, cfg, path, buffer)})
+			s.resettle(ix, cfg, [2]*index.FileSymbols{held, addKept(ix, cfg, path, buffer)})
 			return
 		}
 		target := savedSymbols(ix, cfg, path, saved, indexed)

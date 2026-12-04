@@ -198,7 +198,7 @@ func (s *Server) buildIndex() {
 			if ctx.Err() != nil || s.cfg != cfg || s.indexGeneration != generation {
 				return nil, false // replaced (its index may be incomplete) or the server stops
 			}
-			changes = indexBuffers(ix, cfg, s.docs, buffers, parsed)
+			changes = indexBuffers(ix, cfg, s.docs, s.bufferURIs(), buffers, parsed)
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey = ix, worldKey
 			s.flowEpoch++ // the build in use read the index replaced
@@ -231,8 +231,8 @@ func (s *Server) buildIndex() {
 // indexBuffers adds the declarations of the open documents docs to ix:
 // those parsed from buffers when a document still holds that text, else
 // parsed again (an edit or an open landed meanwhile).
-func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) (changes [][2]*index.FileSymbols) {
-	for _, uri := range firstByPath(docs) {
+func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, uris map[string]string, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) (changes [][2]*index.FileSymbols) {
+	for _, uri := range uris {
 		d := docs[uri]
 		fs, ok := parsed[d]
 		if !ok || !bytes.Equal(buffers[d], d.text) {
@@ -246,16 +246,37 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 	return changes
 }
 
-// firstByPath returns, by path open, the URI of the document openBuffer
-// takes: the smallest.
-func firstByPath(docs map[string]*document) map[string]string {
-	first := make(map[string]string, len(docs))
-	for uri, d := range docs {
-		if f, ok := first[d.path]; !ok || uri < f {
-			first[d.path] = uri
+// bufferURIs returns, by path open, the URI of the document openBuffer
+// takes; s.mu held.
+func (s *Server) bufferURIs() map[string]string {
+	uris := make(map[string]string, len(s.docs))
+	for uri, d := range s.docs {
+		if u, ok := uris[d.path]; !ok || s.preferred(uri, u, d.path) {
+			uris[d.path] = uri
 		}
 	}
-	return first
+	return uris
+}
+
+// preferred reports whether the buffer of uri is taken for path over that
+// of other: the one an edit indexed last, else the smallest URI; s.mu held.
+func (s *Server) preferred(uri, other, path string) bool {
+	switch s.edited[path] {
+	case uri:
+		return true
+	case other:
+		return false
+	}
+	return uri < other
+}
+
+// indexedFrom records that the buffer of uri is the one indexed for path;
+// s.mu held.
+func (s *Server) indexedFrom(path, uri string) {
+	if s.edited == nil {
+		s.edited = map[string]string{}
+	}
+	s.edited[path] = uri
 }
 
 // resettle extracts and adds again, read with source, the files whose
@@ -308,9 +329,7 @@ func readAgain(ix *index.Index, cfg *config.Config, path string, source func(pat
 		return ch, false, nil // gone: a disk event removes it
 	}
 	was := ix.Symbols(path)
-	now := extractKept(cfg, path, src)
-	ix.DropStaleInferredReplacing(now)
-	ix.Add(now)
+	now := addKept(ix, cfg, path, src)
 	// Read the same: nothing built on it changes.
 	return [2]*index.FileSymbols{was, now}, index.Fingerprint(was) != index.Fingerprint(now), nil
 }
@@ -753,6 +772,7 @@ func (s *Server) indexPlain(uri string) bool {
 	var text []byte
 	if ok {
 		path, text = d.path, d.text // an edit replaces them, under s.mu
+		s.indexedFrom(path, uri)
 	}
 	s.mu.Unlock()
 	if ix == nil || !ok {
@@ -808,7 +828,7 @@ func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
 	}
 	best := ""
 	for u, d := range s.docs {
-		if d.path == path && (!open || u < best) {
+		if d.path == path && (!open || s.preferred(u, best, path)) {
 			best, text, open = u, d.text, true
 		}
 	}
@@ -839,6 +859,7 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 	var path string
 	if ok {
 		path, text = d.path, d.text
+		s.indexedFrom(path, uri)
 	}
 	s.mu.Unlock()
 	if !ok {
@@ -960,6 +981,14 @@ func extractKept(cfg *config.Config, path string, src []byte) *index.FileSymbols
 	opt := cfg.Parse()
 	opt.CopyText = true
 	return project.ExtractSymbols(path, src, opt, cfg.Infer())
+}
+
+// addKept is addSource for a text the index outlives (see extractKept).
+func addKept(ix *index.Index, cfg *config.Config, path string, src []byte) *index.FileSymbols {
+	fs := extractKept(cfg, path, src)
+	ix.DropStaleInferredReplacing(fs)
+	ix.Add(fs)
+	return fs
 }
 
 // addSource indexes the declarations of path read from src in place of
@@ -1194,7 +1223,7 @@ func (s *Server) refreshFlow() {
 		src       []byte
 	}
 	buffers := []buffer{}
-	for path, uri := range firstByPath(s.docs) {
+	for path, uri := range s.bufferURIs() {
 		buffers = append(buffers, buffer{uri, path, s.docs[uri].text})
 	}
 	s.mu.Unlock()

@@ -155,3 +155,17 @@ func TestDependentsSeesEachDeclaration(t *testing.T) {
 		t.Errorf("first alias renamed: Dependents = %v, want [/e.php]", got)
 	}
 }
+
+// A file resting on a function changed is read again, not the files
+// importing type aliases from its classes: what it declares does not
+// change.
+func TestDependentsLeavesImportersOfAFunctionDependent(t *testing.T) {
+	ix := New(nil)
+	ix.Add(&FileSymbols{Path: "/f.php", ReturnDeps: []string{`N\strlen`}, Classes: []*Class{{FQN: "C", TypeAliases: map[string]string{"Id": "int"}}}})
+	ix.Add(&FileSymbols{Path: "/g.php", Classes: []*Class{{FQN: "G", TypeImports: map[string]TypeImport{"Id": {From: "C", Name: "Id"}}}}})
+	before := &FileSymbols{Path: "/a.php"}
+	after := &FileSymbols{Path: "/a.php", Functions: []*Function{{FQN: `N\strlen`}}}
+	if got := ix.Dependents(before, after); !slices.Equal(got, []string{"/f.php"}) {
+		t.Errorf("Dependents = %v, want [/f.php]", got)
+	}
+}
