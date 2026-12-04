@@ -1599,6 +1599,9 @@ func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
 // text: it keeps its rank (the view edited last stays the one indexed) and
 // its edits.
 func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
+	old := Debounce
+	Debounce = time.Hour
+	t.Cleanup(func() { Debounce = old })
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
 	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
@@ -1638,7 +1641,8 @@ func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 }
 
 // A view never edited opened again with the same text counts as never
-// edited; with another text, as edited, and indexed.
+// edited, and leaves the view indexed as it was; with another text, it
+// counts as edited, and is indexed.
 func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
@@ -1662,7 +1666,7 @@ func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
 	if same != 0 {
 		t.Error("a view opened again with the same text counts as edited")
 	}
-	if held != nil && len(held.Classes) != 0 {
+	if held == nil || len(held.Classes) != 0 {
 		t.Errorf("a view opened again with the same text took the index: %+v", held)
 	}
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 3, Text: "<?php class Changed {}"}})
