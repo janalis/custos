@@ -596,7 +596,10 @@ func TestReconfigureStaleWaitsForABuildBegunSince(t *testing.T) {
 	s.mu.Lock()
 	s.indexing = true
 	s.mu.Unlock()
-	s.reconfigureStale()
+	s.mu.Lock()
+	s.formatStale = map[string]bool{root: true}
+	s.mu.Unlock()
+	s.reconfigureStale(false)
 	s.mu.Lock()
 	waiting := s.reconfigureLater
 	s.indexing = false
@@ -613,22 +616,62 @@ func TestReconfigureStaleAfterAConfigurationSince(t *testing.T) {
 	writeTree(t, root, map[string]string{"composer.json": "{}"})
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	before := currentCfg(s)
-	s.reconfigureStale() // formatStale empty
+	s.reconfigureStale(false) // formatStale empty
 	if currentCfg(s) != before {
 		t.Error("configured again with no record left")
 	}
 }
 
-// Created or deleted PHP files are no folders holding settings: none is
-// returned as unread.
-func TestUnreadSkipsPHPFiles(t *testing.T) {
+// An .editorconfig change arriving during an index build with a change of
+// the Composer world (the build starts again, the batch not replayed) is
+// taken once the build ends.
+func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
 	root := t.TempDir()
-	cfg := testConfig(root, "src")
-	_, unread := formatConfigChanged(cfg, nil, []fileChange{
-		{URI: "file://" + filepath.Join(root, "tests", "A.php"), Type: 1},
-		{URI: "file://" + filepath.Join(root, "tests", "gone"), Type: 3},
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"styled/a.php":         "<?php\n",
 	})
-	if len(unread) != 1 || unread[0] != filepath.Join(root, "tests", "gone") {
-		t.Errorf("unread %v", unread)
+	s := whiteBox(t, root, io.Discard, formatting.New(), abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	doc := filepath.Join(root, "styled", "a.php")
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	s.mu.Lock()
+	s.index = nil
+	s.mu.Unlock()
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	writeTree(t, root, map[string]string{
+		"styled/.editorconfig": "[*.php]\nindent_size = 3\n",
+		"composer.json":        `{"autoload":{"psr-4":{"App\\":"styled/"}}}`,
+	})
+	s.queueFileChanges([]fileChange{
+		{URI: "file://" + filepath.Join(root, "styled", ".editorconfig"), Type: 2},
+		{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2},
+	})
+	waitFileChanges(t, s)
+	s.buildIndex()
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("after the build: indent %d, want 3", got)
+	}
+}
+
+// A stale request a configuration since already answered is not put off
+// until a build running ends.
+func TestReconfigureStaleDoneIsNotPutOff(t *testing.T) {
+	s := &Server{indexing: true}
+	s.reconfigureStale(false)
+	if s.reconfigureLater {
+		t.Error("an answered request waits for the build")
 	}
 }

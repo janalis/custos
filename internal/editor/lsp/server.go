@@ -137,6 +137,9 @@ type Server struct {
 	// diskReconfigure asks the worker to configure again first (see
 	// queueReconfigure).
 	diskReconfigure bool
+	// diskForce: one asked for configures even with no stale record left
+	// (a format change taken after an index build).
+	diskForce bool
 	// plainInstalls numbers the buffers indexPlain installs, under
 	// installMu.
 	plainInstalls uint64

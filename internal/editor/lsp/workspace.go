@@ -115,8 +115,8 @@ func (s *Server) applyFileChanges() {
 		if s.diskStale || len(batch) > 0 {
 			fresh = nil // something else changed: every document is analyzed
 		}
-		reconfigure := s.diskReconfigure
-		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskReconfigure = nil, false, false, false
+		reconfigure, force := s.diskReconfigure, s.diskForce
+		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskReconfigure, s.diskForce = nil, false, false, false, false
 		// diskFreshSeq stays: a request of an earlier install arriving late
 		// may have read the index before a later one.
 		s.diskFresh, s.diskStale = nil, false
@@ -127,7 +127,7 @@ func (s *Server) applyFileChanges() {
 			// Changes applied before a panic are followed by a rebuild.
 			defer s.guard("file changes", func() { refresh, reflow = true, true })
 			if reconfigure {
-				s.reconfigureStale()
+				s.reconfigureStale(force)
 			}
 			changed, rebuild := s.applyChanges(batch)
 			refresh, reflow = refresh || changed, reflow || rebuild
@@ -154,10 +154,11 @@ func (s *Server) queueRefresh(reflow bool) {
 
 // queueReconfigure has the file event worker configure again, then
 // analyze every document.
-func (s *Server) queueReconfigure() {
+func (s *Server) queueReconfigure(force bool) {
 	s.diskQueueMu.Lock()
 	defer s.diskQueueMu.Unlock()
 	s.diskReconfigure, s.diskStale = true, true
+	s.diskForce = s.diskForce || force
 	s.queueRefreshLocked(false)
 }
 
@@ -705,16 +706,15 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // reconfigureStale configures again for a document opened below a folder
 // formatStale holds. A failure is logged, and the records dropped: the next
 // configuration built reads every .editorconfig again.
-func (s *Server) reconfigureStale() {
+func (s *Server) reconfigureStale(force bool) {
 	s.mu.Lock()
-	later, done := s.indexing, len(s.formatStale) == 0
+	// Configured since a stale open asked for it: every record dropped.
+	done := !force && len(s.formatStale) == 0
+	later := !done && s.indexing
 	s.reconfigureLater = s.reconfigureLater || later
 	s.mu.Unlock()
-	switch {
-	case later:
-		return // after the build (see afterIndex)
-	case done:
-		return // configured since it was asked for: every record dropped
+	if done || later {
+		return // later: after the build (see afterIndex)
 	}
 	if err := s.configure(); err != nil {
 		s.logf("configuration: %v", err)
@@ -757,7 +757,7 @@ func (s *Server) afterIndex() {
 	s.reconfigureLater = false
 	s.mu.Unlock()
 	if later {
-		s.queueReconfigure()
+		s.queueReconfigure(true) // a format change may have asked for it
 	}
 }
 
@@ -776,8 +776,8 @@ func below(path, dir string) bool {
 // may read it, an open document (wherever it lies) or a file the analysis
 // walk reaches, or a folder deleted above an open document. Else it
 // returns the folders of the .editorconfig files changed, and the paths
-// created or deleted other than PHP files (folders maybe), where nothing
-// open reads them (see markUnread).
+// created or deleted (folders maybe), where nothing open reads them (see
+// markUnread).
 func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) (bool, []string) {
 	var scope *project.Scope // built when a change may need it
 	applies := func(dir string) bool {
@@ -815,10 +815,10 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true
 			}
-		case (ch.Type == 1 || ch.Type == 3) && !strings.EqualFold(filepath.Ext(path), ".php"):
-			// A folder created or deleted as one event, with nothing open
-			// below: settings resolved there before may be stale (a PHP
-			// file holds no settings).
+		case ch.Type == 1 || ch.Type == 3:
+			// A folder created or deleted as one event (a deleted path
+			// cannot tell), with nothing open below: settings resolved
+			// there before may be stale. markUnread keeps the folders read.
 			unread = append(unread, path)
 		}
 	}
