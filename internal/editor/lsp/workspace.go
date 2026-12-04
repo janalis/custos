@@ -327,7 +327,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	cfg, root := s.cfg, s.root
 	open := make([]string, 0, len(s.docs))
 	for _, d := range s.docs {
-		open = append(open, d.path)
+		open = append(open, filepath.Clean(d.path))
 	}
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
@@ -504,12 +504,12 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 			if applies(filepath.Dir(path)) {
 				return true
 			}
-		case formatConfigName(base):
+		case otherFormatterName(base):
 			if filepath.Dir(path) == cfg.Root {
 				return true
 			}
-		case ch.Type == 1:
-			if info, err := os.Stat(path); err == nil && info.IsDir() && applies(path) {
+		case ch.Type == 1 && applies(path):
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true
 			}
 		}
@@ -524,10 +524,11 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 	return false
 }
 
-// formatConfigName reports whether a file named base sets format settings.
-func formatConfigName(base string) bool {
+// otherFormatterName reports whether a file named base configures another
+// formatter, whose settings custos imports from the configuration root.
+func otherFormatterName(base string) bool {
 	switch base {
-	case ".editorconfig", "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
+	case "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
 		return true
 	}
 	return false
