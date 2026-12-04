@@ -1862,8 +1862,8 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	}
 }
 
-// A file open under two spellings of its URI: every install takes the
-// buffer preferred (see preferred), else always the same one.
+// A file open under two spellings of its URI: with no view touched, every
+// install takes the smallest URI's buffer; once one is, that one's.
 func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
 	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
@@ -1876,7 +1876,7 @@ func TestOpenBufferUnderTwoURIs(t *testing.T) {
 			t.Fatalf("not the buffer with the smallest URI: %q", text)
 		}
 	}
-	s.indexedFrom("/p/a.php", "file://localhost/p/a.php")
+	s.touch(s.docs["file://localhost/p/a.php"])
 	for range 20 {
 		if text, open := s.openBuffer("/p/a.php"); !open || string(text) != "B" {
 			t.Fatalf("not the buffer edited last: %q", text)
@@ -1950,7 +1950,7 @@ func TestComplexityViewOfAPathOpenTwice(t *testing.T) {
 	s.mu.Lock()
 	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php // first")}
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php // second")}
-	s.indexedFrom(path, second)
+	s.touch(s.docs[second])
 	s.mu.Unlock()
 	if !s.refreshComplexity() {
 		t.Fatal("the view of a path open twice is not published")

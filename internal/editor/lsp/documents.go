@@ -26,7 +26,7 @@ func (s *Server) open(p didOpenParams) {
 	// A path open already keeps the buffer indexed (edited maybe, unsaved):
 	// an edit of this one switches.
 	if _, open := s.openBuffer(d.path); !open {
-		s.indexedFrom(d.path, d.uri)
+		s.touch(d)
 	}
 	s.docs[d.uri] = d
 	s.mu.Unlock()
@@ -64,7 +64,7 @@ func (s *Server) change(p didChangeParams) {
 	d.revision++
 	d.analyzed = -1
 	d.version = p.TextDocument.Version
-	s.indexedFrom(d.path, d.uri)
+	s.touch(d)
 	if d.timer != nil {
 		d.timer.Stop()
 	}
@@ -87,9 +87,6 @@ func (s *Server) close(uri string) {
 		if ok {
 			if d.timer != nil {
 				d.timer.Stop()
-			}
-			if s.edited[d.path] == uri {
-				delete(s.edited, d.path)
 			}
 			// What the path's buffer was read as stays while another URI
 			// holds it open.

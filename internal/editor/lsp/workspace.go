@@ -251,33 +251,28 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 func (s *Server) bufferURIs() map[string]string {
 	uris := make(map[string]string, len(s.docs))
 	for uri, d := range s.docs {
-		if u, ok := uris[d.path]; !ok || s.preferred(uri, u, d.path) {
+		if u, ok := uris[d.path]; !ok || s.preferred(uri, u) {
 			uris[d.path] = uri
 		}
 	}
 	return uris
 }
 
-// preferred reports whether the buffer of uri is taken for path over that
-// of other: the one edited last, or opened first, while that view stays
-// open, else the smallest URI; s.mu held.
-func (s *Server) preferred(uri, other, path string) bool {
-	switch s.edited[path] {
-	case uri:
-		return true
-	case other:
-		return false
+// preferred reports whether the buffer of uri, open on the path of other,
+// is taken over that of other: of the views open, the one touched last
+// (edited, or opened first on the path), else the smallest URI; s.mu held.
+func (s *Server) preferred(uri, other string) bool {
+	if a, b := s.docs[uri].touched, s.docs[other].touched; a != b {
+		return a > b
 	}
 	return uri < other
 }
 
-// indexedFrom records that the buffer of uri, edited (or opened first on
-// path), is the one indexed for path from now on; s.mu held.
-func (s *Server) indexedFrom(path, uri string) {
-	if s.edited == nil {
-		s.edited = map[string]string{}
-	}
-	s.edited[path] = uri
+// touch marks d the view of its path edited, or opened first, last;
+// s.mu held.
+func (s *Server) touch(d *document) {
+	s.touches++
+	d.touched = s.touches
 }
 
 // resettle extracts and adds again, read with source, the files whose
@@ -833,7 +828,7 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 func (s *Server) openBuffer(path string) (text []byte, open bool) {
 	best := ""
 	for u, d := range s.docs {
-		if d.path == path && (!open || s.preferred(u, best, path)) {
+		if d.path == path && (!open || s.preferred(u, best)) {
 			best, text, open = u, d.text, true
 		}
 	}

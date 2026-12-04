@@ -1434,7 +1434,7 @@ func TestTwoURIsKeepTheBufferEditedWithoutFlow(t *testing.T) {
 	s.mu.Lock()
 	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
-	s.indexedFrom(path, first)
+	s.touch(s.docs[first])
 	s.mu.Unlock()
 	s.indexPlain(first)
 	s.indexPlain(second)
@@ -1513,5 +1513,45 @@ func TestClosingOneURIKeepsThePathsFlowState(t *testing.T) {
 	_, since := s.flowSince[path]
 	if len(s.flowTypedStates[path]) != 1 || !since || s.flowEdited[path] == nil {
 		t.Error("closing one URI dropped the flow state of the path the other holds")
+	}
+}
+
+// Views of one path opened, edited, closed and opened again: the buffer
+// indexed is that of the view still open edited (or opened first) last.
+func TestClosingTheViewEditedLastFallsBackToTheOneBefore(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	a, b := "file://localhost"+path, "file://"+path
+	edit := func(uri, text string) {
+		var p didChangeParams
+		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
+		p.ContentChanges = append(p.ContentChanges, struct {
+			Range *lspRange `json:"range"`
+			Text  string    `json:"text"`
+		}{Text: text})
+		s.change(p)
+	}
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit(a, "<?php class Edited {}")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit(b, "<?php class Other {}")
+	s.close(b)
+	waitFileChanges(t, s)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	text, _ := s.openBuffer(path)
+	s.mu.Unlock()
+	if string(text) != "<?php class Edited {}" {
+		t.Errorf("the buffer taken is %q, not the one of the view edited last still open", text)
 	}
 }
