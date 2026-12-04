@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // quiet waits for a debounce timer fired whose function still runs: none
@@ -51,7 +52,7 @@ func TestQuietWaitsForAFiredTimer(t *testing.T) {
 	s.change(p)
 	select {
 	case <-entered:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testbudget.Of(5 * time.Second)):
 		t.Fatal("the debounce callback never ran")
 	}
 	done := make(chan struct{})

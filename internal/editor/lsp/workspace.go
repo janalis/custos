@@ -518,14 +518,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		formatChanged, unread = formatConfigChanged(cfg, open, changes)
 	}
 	if !formatChanged && len(unread) > 0 {
-		s.mu.Lock()
-		if s.formatStale == nil {
-			s.formatStale = map[string]bool{}
-		}
-		for _, dir := range unread {
-			s.formatStale[dir] = true
-		}
-		s.mu.Unlock()
+		formatChanged = s.markUnread(unread)
 	}
 	if touches(configInputs(cfg, root), changes) || formatChanged {
 		if err := s.configure(); err != nil {
@@ -682,6 +675,27 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	}
 	s.mu.Unlock()
 	return len(touched) > 0, len(touched) > 0 && ix != nil
+}
+
+// markUnread records the folders of .editorconfig files changed where no
+// file analyzed read them (see formatStale), and reports whether a document
+// lies below one now: opened since the documents were listed, it saw no
+// record (open checks under the same lock), and the change is read now.
+func (s *Server) markUnread(unread []string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, d := range s.docs {
+		if slices.ContainsFunc(unread, func(dir string) bool { return strings.HasPrefix(d.path, dir+string(filepath.Separator)) }) {
+			return true
+		}
+	}
+	if s.formatStale == nil {
+		s.formatStale = map[string]bool{}
+	}
+	for _, dir := range unread {
+		s.formatStale[dir] = true
+	}
+	return false
 }
 
 // formatConfigChanged reports whether changes touch a file the format

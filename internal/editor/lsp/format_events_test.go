@@ -184,8 +184,82 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 		t.Errorf("the configuration error was not logged: %q", log.String())
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.cfg != before || s.docs[uri].analyzed != 1 {
 		t.Errorf("configuration replaced %v, analyzed version %d", s.cfg != before, s.docs[uri].analyzed)
+	}
+	s.mu.Unlock()
+	// Tried once: another document there does not load it again.
+	writeTree(t, root, map[string]string{"tests/b.php": "<?php\n"})
+	openDoc(s, filepath.Join(root, "tests", "b.php"))
+	if n := strings.Count(log.String(), "configuration:"); n != 1 {
+		t.Errorf("the configuration was loaded again: %d errors logged", n)
+	}
+}
+
+// A document opened while a batch was applied, below an .editorconfig the
+// batch changed, makes the change read: no record is left for it.
+func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
+	s := &Server{docs: map[string]*document{}}
+	dir := filepath.Join(string(filepath.Separator), "p", "tests")
+	if s.markUnread([]string{dir}) || !s.formatStale[dir] {
+		t.Fatal("a folder nothing open lies below was not recorded")
+	}
+	s.formatStale = nil
+	s.docs["a"] = &document{path: filepath.Join(dir, "a.php")}
+	if !s.markUnread([]string{dir}) || s.formatStale != nil {
+		t.Error("a document opened meanwhile below the folder leaves the change unread")
+	}
+}
+
+// Reconfigured on an open, the other documents are analyzed with the new
+// engine (quick-fixes go by it).
+func TestReopenReconfiguringAnalyzesTheOthers(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	other := openDoc(s, filepath.Join(root, "src", "x.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	before := currentCfg(s)
+	openDoc(s, filepath.Join(root, "tests", "a.php"))
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg == before {
+		t.Fatal("the open did not reconfigure: the test proves nothing")
+	}
+	if s.docs[other].analysisEngine != s.engine {
+		t.Error("the other document kept the engine replaced")
+	}
+}
+
+// An analysis begun before another that published already publishes
+// nothing: its findings may miss what the index read since holds.
+func TestOlderAnalysisDoesNotPublishOverANewer(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	uri := openDoc(s, filepath.Join(root, "a.php"))
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	s.docs[uri].begun = s.analyses + 2 // begun after the next one
+	snap := s.docs[uri].snapshot
+	s.mu.Unlock()
+	if got := s.analyzeNow(uri); got != 0 {
+		t.Errorf("published snapshot %d over a newer analysis", got)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs[uri].snapshot != snap {
+		t.Error("the newer analysis' findings were replaced")
 	}
 }

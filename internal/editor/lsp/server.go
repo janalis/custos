@@ -38,7 +38,9 @@ type document struct {
 	analysisStatus string
 	analysisEngine *analysis.Engine
 	snapshot       uint64
-	revision       uint64
+	// begun numbers when the analysis published began (see analyzeNow).
+	begun    uint64
+	revision uint64
 	// touched and opened order the views of one path (see preferred):
 	// touched is set when it is edited, or opened on a path no other view
 	// holds (0 for a view opened beside another and never edited), opened
@@ -176,8 +178,10 @@ type Server struct {
 	// under watchMu.
 	watchID      int
 	nextSnapshot uint64
-	pending      []fileChange
-	index        *index.Index
+	// analyses numbers the analyses as they begin reading.
+	analyses uint64
+	pending  []fileChange
+	index    *index.Index
 	// worldKey summarizes the composer.json the index world was built
 	// from (see project.ComposerWorldKey).
 	worldKey string

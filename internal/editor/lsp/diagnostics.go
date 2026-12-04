@@ -57,6 +57,8 @@ func (s *Server) analyzeNow(uri string) uint64 {
 	acquireSlot(s)
 	s.mu.Lock()
 	waited := !current()
+	s.analyses++
+	begun := s.analyses
 	s.mu.Unlock()
 	if waited {
 		// Changed while waiting for a slot: a later analysis covers it.
@@ -80,9 +82,12 @@ func (s *Server) analyzeNow(uri string) uint64 {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !current() {
+	// An analysis begun later, which read the index as it is since,
+	// published already: this one would put older findings back.
+	if !current() || d.begun > begun {
 		return 0
 	}
+	d.begun = begun
 	statusChanged := d.analysisStatus != status
 	d.analysisStatus = status
 	s.nextSnapshot++

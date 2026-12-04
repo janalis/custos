@@ -55,6 +55,13 @@ func (s *Server) open(p didOpenParams) {
 	if stale {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
+			// Tried: the next configuration built reads them all again.
+			s.mu.Lock()
+			s.formatStale = nil
+			s.mu.Unlock()
+		} else {
+			// The others take the new engine too (their quick-fixes go by it).
+			defer s.queueRefresh(false)
 		}
 	}
 	s.analyzeChanged(d.uri)
