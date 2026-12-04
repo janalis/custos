@@ -10,8 +10,9 @@ import (
 // changed from before to after (either nil for a file added or removed):
 // inferred returns resting on a function one of them declares and the
 // other not (see ReturnDeps), or type aliases imported from a class whose
-// aliases differ (see TypeImports). Adding or removing a file settles its
-// own symbols only: these are to be extracted and added again.
+// aliases differ (see TypeImports), directly, through class_alias names or
+// through the imports of other classes. Adding or removing a file settles
+// its own symbols only: these are to be extracted and added again.
 func (ix *Index) Dependents(before, after *FileSymbols) []string {
 	functions := map[string]bool{}
 	was, is := declared(before), declared(after)
@@ -37,6 +38,18 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 			classes[k] = true
 		}
 	}
+	// An alias named for another class now: imports from it link to that.
+	wasNamed, isNamed := named(before), named(after)
+	for k, o := range wasNamed {
+		if isNamed[k] != o {
+			classes[k] = true
+		}
+	}
+	for k, o := range isNamed {
+		if wasNamed[k] != o {
+			classes[k] = true
+		}
+	}
 	if len(functions) == 0 && len(classes) == 0 {
 		return nil
 	}
@@ -46,6 +59,10 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 	} else if before != nil {
 		changed = before.Path
 	}
+	// Imports name a class or an alias of it: the aliases of the classes
+	// changed are changed too.
+	targets := ix.aliasTargets(len(classes) > 0)
+	widen(classes, targets)
 	var out, importers []string
 	held := map[string]*FileSymbols{}
 	for layer := ix; layer != nil; layer = layer.base {
@@ -79,7 +96,7 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 	// linked through both: the classes of a file resting on one changed are
 	// changed in turn.
 	for _, path := range out {
-		mark(held[path], classes)
+		mark(held[path], classes, targets)
 	}
 	for grew := true; grew; {
 		grew = false
@@ -87,7 +104,7 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 		for _, path := range importers {
 			if fs := held[path]; rests(fs, nil, classes) {
 				out = append(out, path)
-				mark(fs, classes)
+				mark(fs, classes, targets)
 				grew = true
 			} else {
 				rest = append(rest, path)
@@ -183,9 +200,52 @@ func imports(fs *FileSymbols) bool {
 	return false
 }
 
-// mark adds the classes of fs to classes.
-func mark(fs *FileSymbols, classes map[string]bool) {
+// mark adds the classes of fs to classes, and the aliases naming them.
+func mark(fs *FileSymbols, classes map[string]bool, targets map[string][]string) {
 	for _, c := range fs.Classes {
 		classes[key(c.FQN)] = true
+	}
+	widen(classes, targets)
+}
+
+// named returns, by alias key, the key of the class each class_alias call
+// of fs (nil for none) names.
+func named(fs *FileSymbols) map[string]string {
+	out := map[string]string{}
+	if fs != nil {
+		for _, a := range fs.ClassAliases {
+			out[key(a[0])] = key(a[1])
+		}
+	}
+	return out
+}
+
+// aliasTargets returns, when wanted, the keys of the classes each alias of
+// the index and its bases may name, by alias key.
+func (ix *Index) aliasTargets(wanted bool) map[string][]string {
+	out := map[string][]string{}
+	for layer := ix; wanted && layer != nil; layer = layer.base {
+		locked := layer.rlock()
+		for k, list := range layer.aliases {
+			for _, a := range list {
+				out[k] = append(out[k], key(a.original))
+			}
+		}
+		layer.runlock(locked)
+	}
+	return out
+}
+
+// widen adds to classes the aliases naming one of them, and those naming
+// these in turn.
+func widen(classes map[string]bool, targets map[string][]string) {
+	for grew := true; grew; {
+		grew = false
+		for alias, originals := range targets {
+			if !classes[alias] && slices.ContainsFunc(originals, func(o string) bool { return classes[o] }) {
+				classes[alias] = true
+				grew = true
+			}
+		}
 	}
 }

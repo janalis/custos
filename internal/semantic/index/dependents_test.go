@@ -32,6 +32,9 @@ func TestDependents(t *testing.T) {
 	ix.Add(&FileSymbols{Path: "/p/a.php", ReturnDeps: []string{`N\strlen`}})
 	// C imports from B, which imports from A; E from an unrelated class.
 	ix.Add(&FileSymbols{Path: "/p/chain.php", Classes: []*Class{{FQN: "C", TypeImports: map[string]TypeImport{"Id": {From: "B", Name: "Id"}}}}})
+	// D imports from Bl, an alias of B (which imports from A).
+	ix.Add(&FileSymbols{Path: "/p/bl.php", ClassAliases: [][2]string{{"Bl", "B"}}})
+	ix.Add(&FileSymbols{Path: "/p/viaalias.php", Classes: []*Class{{FQN: "D", TypeImports: map[string]TypeImport{"Id": {From: "Bl", Name: "Id"}}}}})
 	ix.Add(&FileSymbols{Path: "/p/unrelated.php", Classes: []*Class{{FQN: "E", TypeImports: map[string]TypeImport{"Id": {From: "Z", Name: "Id"}}}}})
 
 	for _, tc := range []struct {
@@ -45,11 +48,11 @@ func TestDependents(t *testing.T) {
 		{"file removed", declares("/p/a.php", `N\strlen`), nil, []string{"/p/calls.php", "/v/dep.php"}},
 		{"same functions", declares("/p/a.php", `N\strlen`), declares("/p/a.php", `n\STRLEN`), nil},
 		{"function nobody rests on", declares("/p/a.php"), declares("/p/a.php", `N\unused`), nil},
-		{"alias changed", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "string"}), []string{"/p/chain.php", "/p/imports.php"}},
-		{"alias added", aliasing("/p/a.php", "A", nil), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), []string{"/p/chain.php", "/p/imports.php"}},
-		{"alias removed", aliasing("/p/a.php", "a", map[string]string{"Id": "int"}), nil, []string{"/p/chain.php", "/p/imports.php"}},
-		{"import moved", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", "Y"), []string{"/p/chain.php", "/p/imports.php"}},
-		{"import added", nil, importing("/p/a.php", "A", "X"), []string{"/p/chain.php", "/p/imports.php"}},
+		{"alias changed", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "string"}), []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
+		{"alias added", aliasing("/p/a.php", "A", nil), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
+		{"alias removed", aliasing("/p/a.php", "a", map[string]string{"Id": "int"}), nil, []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
+		{"import moved", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", "Y"), []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
+		{"import added", nil, importing("/p/a.php", "A", "X"), []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
 		{"same import", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", `\x`), nil},
 		{"same aliases", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), nil},
 		{"nothing either side", nil, nil, nil},

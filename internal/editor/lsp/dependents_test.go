@@ -190,6 +190,42 @@ func TestEditResettlesDependents(t *testing.T) {
 				return m.DocReturn
 			},
 		},
+		{
+			name: "f_alias_through_class_alias",
+			before: map[string]string{
+				"a.php": `<?php /** @phpstan-type Id int */ class A {}`,
+				// Named in another file: only the index tells the alias.
+				"al.php": `<?php class_alias('A', 'Al');`,
+				"b.php":  `<?php /** @phpstan-import-type Id from Al */ class B { /** @return Id */ function m() { return 1; } }`,
+				"c.php":  `<?php (new B)->m();`,
+			},
+			edited: `<?php /** @phpstan-type Id string */ class A {}`,
+			query: func(t *testing.T, ix *index.Index, c *syntax.File, s *Server) string {
+				m := ix.FindMethod("B", "m", 0)
+				if m == nil {
+					return "<no method>"
+				}
+				return m.DocReturn
+			},
+		},
+		{
+			name: "f2_class_alias_moved",
+			before: map[string]string{
+				"x.php": `<?php /** @phpstan-type Id int */ class X {}`,
+				"y.php": `<?php /** @phpstan-type Id string */ class Y {}`,
+				"a.php": `<?php class_alias('X', 'Al');`,
+				"b.php": `<?php /** @phpstan-import-type Id from Al */ class B { /** @return Id */ function m() { return 1; } }`,
+				"c.php": `<?php (new B)->m();`,
+			},
+			edited: `<?php class_alias('Y', 'Al');`,
+			query: func(t *testing.T, ix *index.Index, c *syntax.File, s *Server) string {
+				m := ix.FindMethod("B", "m", 0)
+				if m == nil {
+					return "<no method>"
+				}
+				return m.DocReturn
+			},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { runStaleCase(t, tc) })
@@ -268,6 +304,38 @@ func TestServerResettlesDependents(t *testing.T) {
 			},
 		},
 		{
+			name: "f_alias_through_class_alias",
+			before: map[string]string{
+				"a.php": `<?php /** @phpstan-type Id int */ class A {}`,
+				// Named in another file: only the index tells the alias.
+				"al.php": `<?php class_alias('A', 'Al');`,
+				"b.php":  `<?php /** @phpstan-import-type Id from Al */ class B { /** @return Id */ function m() { return 1; } }`,
+			},
+			edited: `<?php /** @phpstan-type Id string */ class A {}`,
+			query: func(ix *index.Index) string {
+				if m := ix.FindMethod("B", "m", 0); m != nil {
+					return m.DocReturn
+				}
+				return "<none>"
+			},
+		},
+		{
+			name: "f2_class_alias_moved",
+			before: map[string]string{
+				"x.php": `<?php /** @phpstan-type Id int */ class X {}`,
+				"y.php": `<?php /** @phpstan-type Id string */ class Y {}`,
+				"a.php": `<?php class_alias('X', 'Al');`,
+				"b.php": `<?php /** @phpstan-import-type Id from Al */ class B { /** @return Id */ function m() { return 1; } }`,
+			},
+			edited: `<?php class_alias('Y', 'Al');`,
+			query: func(ix *index.Index) string {
+				if m := ix.FindMethod("B", "m", 0); m != nil {
+					return m.DocReturn
+				}
+				return "<none>"
+			},
+		},
+		{
 			name: "e2_type_alias_declared_later",
 			before: map[string]string{
 				"a.php": `<?php class A {}`,
@@ -305,6 +373,20 @@ func TestServerResettlesDependents(t *testing.T) {
 			epoch := s.flowEpoch
 			s.mu.Unlock()
 			s.reindexDoc(uri)
+			s.mu.Lock()
+			moved := s.flowEpoch != epoch
+			s.mu.Unlock()
+			if !moved {
+				t.Error("summaries built on the files settled again may be published")
+			}
+		},
+		"flow edit": func(t *testing.T, s *Server, a, edited string) {
+			uri := "file://" + a
+			s.docs[uri] = &document{uri: uri, path: a, text: []byte(edited), revision: 1}
+			s.mu.Lock()
+			epoch := s.flowEpoch
+			s.mu.Unlock()
+			s.indexDoc(uri)
 			s.mu.Lock()
 			moved := s.flowEpoch != epoch
 			s.mu.Unlock()
@@ -500,5 +582,83 @@ func TestResettleSkipsAGoneDependent(t *testing.T) {
 	}
 	if ix.Symbols(b) != held {
 		t.Fatal("a file gone was replaced")
+	}
+}
+
+// A batch changing on disk a file and one resting on it, the first applied
+// first: the second, read anew when the first is applied, changed what a
+// third rests on, which is settled again then (its own event changes no
+// more of the index).
+func TestBatchResettlesWhatADependentChanged(t *testing.T) {
+	root := t.TempDir()
+	a, b, e := filepath.Join(root, "a.php"), filepath.Join(root, "b.php"), filepath.Join(root, "e.php")
+	write := func(files map[string]string) {
+		t.Helper()
+		for p, text := range files {
+			if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	write(map[string]string{
+		// a also rests on N\trim, which b comes to declare: it is reached
+		// again, and left as installed.
+		a: `<?php namespace N; function other() { return trim(" "); }`,
+		b: `<?php namespace N; function b() { return strlen("x"); }`,
+		// e rests on both: reached from a's change and from b's.
+		e: `<?php namespace N; function e() { return trim(" "); } function e2() { return strlen(" "); }`,
+	})
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	write(map[string]string{
+		a: `<?php namespace N; function strlen($s) { return "s"; } function other() { return trim(" "); }`,
+		b: `<?php namespace N; function b() { return strlen("x"); } function trim($s) { return 1; }`,
+	})
+	s.queueFileChanges([]fileChange{{URI: "file://" + a, Type: 2}, {URI: "file://" + b, Type: 2}})
+	waitFileChanges(t, s)
+	fresh := project.BuildIndex([]string{a, b, e}, s.cfg.Parse(), s.cfg.Infer())
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, fn := range []string{`N\e`, `N\e2`, `N\other`, `N\b`} {
+		got, want := s.index.Function(fn, 0), fresh.Function(fn, 0)
+		if got == nil || want == nil || got.Inferred != want.Inferred {
+			t.Errorf("%s: the index infers %+v, a fresh build %+v", fn, got, want)
+		}
+	}
+}
+
+// The full flow build installs the open buffers; files settled again then
+// are read by that build, which is published.
+func TestFlowBuildInstallingADeclarationChangeIsPublished(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for p, text := range map[string]string{
+		a: `<?php namespace N; function other() {}`,
+		b: `<?php namespace N; function b() { return strlen("x"); }`,
+	} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	uri := "file://" + a
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: a, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
+	built := s.flowBuild
+	s.mu.Unlock()
+	s.refreshFlow()
+	s.mu.Lock()
+	published := s.flowBuild != built
+	s.mu.Unlock()
+	if !published {
+		t.Fatal("the build settling files again was not published")
 	}
 }

@@ -138,7 +138,7 @@ func (s *Server) closeUnsummarized(path string) {
 		target = addSource(ix, cfg, path, buffer)
 		resettled = s.resettle(ix, cfg, held, target)
 	case index.Fingerprint(held) != index.Fingerprint(target):
-		resettled = s.putSymbols(ix, target, indexed)
+		resettled = s.putSymbols(ix, cfg, target, indexed)
 	}
 	s.installMu.Unlock()
 	// No summaries: analyzing every document again is enough.
@@ -171,16 +171,13 @@ func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte
 // putSymbols indexes fs (from savedSymbols) when its file was saved (ok),
 // nothing for its path otherwise, then the files resting on the change
 // (see resettle, which reports whether there were any); installMu held.
-func (s *Server) putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) (resettled bool) {
+func (s *Server) putSymbols(ix *index.Index, cfg *config.Config, fs *index.FileSymbols, ok bool) (resettled bool) {
 	before := ix.Symbols(fs.Path)
 	if ok {
 		ix.Add(fs)
 	} else {
 		ix.Remove(fs.Path)
 	}
-	s.mu.Lock()
-	cfg := s.cfg
-	s.mu.Unlock()
 	var after *index.FileSymbols
 	if ok {
 		after = fs
@@ -247,14 +244,14 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	inert := declared && (template || (revision == 0 || savedRead) &&
 		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
 	if !inert {
-		s.restoreClosed(ix, target, indexed)
+		s.restoreClosed(ix, cfg, target, indexed)
 		return
 	}
 	// What a build may have read of the buffer is what it reads now; the
 	// index held these declarations already, so no other file rests on a
 	// change.
 	s.installMu.Lock()
-	s.putSymbols(ix, target, indexed)
+	s.putSymbols(ix, cfg, target, indexed)
 	s.installMu.Unlock()
 }
 
@@ -272,9 +269,9 @@ func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
 // file of a document closed (none when not saved), as a disk change would,
 // then builds the flow summaries and the complexity view again and
 // analyzes the open documents against them.
-func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bool) {
+func (s *Server) restoreClosed(ix *index.Index, cfg *config.Config, target *index.FileSymbols, ok bool) {
 	s.installMu.Lock()
-	s.putSymbols(ix, target, ok)
+	s.putSymbols(ix, cfg, target, ok)
 	s.installMu.Unlock()
 	// Once the index holds it: a build that read part of it is not
 	// published.

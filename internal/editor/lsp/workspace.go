@@ -251,16 +251,32 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 
 // resettle extracts and adds again, read with source, the files whose
 // settled symbols rest on what changed from before to after (see
-// index.Dependents); it reports whether it added any.
+// index.Dependents), then those resting on what that changed of them (read
+// anew, a file may differ from what the index held: saved, or a buffer,
+// before its own change is applied); it reports whether it added any.
 func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols, source func(path string) ([]byte, bool)) bool {
+	type change struct{ before, after *index.FileSymbols }
+	queue := []change{{before, after}}
+	// Each file once: the one changed too, when a file read anew changed
+	// what it rests on.
+	done := map[string]bool{}
 	added := false
-	for _, path := range ix.Dependents(before, after) {
-		src, ok := source(path)
-		if !ok {
-			continue // gone: a disk event removes it
+	for len(queue) > 0 {
+		ch := queue[0]
+		queue = queue[1:]
+		for _, path := range ix.Dependents(ch.before, ch.after) {
+			if done[path] {
+				continue
+			}
+			done[path] = true
+			src, ok := source(path)
+			if !ok {
+				continue // gone: a disk event removes it
+			}
+			was := ix.Symbols(path)
+			queue = append(queue, change{was, addSource(ix, cfg, path, src)})
+			added = true
 		}
-		addSource(ix, cfg, path, src)
-		added = true
 	}
 	return added
 }
@@ -675,7 +691,9 @@ func (s *Server) indexDoc(uri string) {
 	ix, cfg := s.index, s.cfg
 	s.mu.Unlock()
 	if ix != nil {
-		s.installBuffer(ix, cfg, uri)
+		if _, _, _, resettled := s.installBuffer(ix, cfg, uri); resettled {
+			s.resettled()
+		}
 	}
 }
 
@@ -760,7 +778,7 @@ func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
 // them with the text read, recording those it replaces (see typedChanges):
 // a flow update or build may have read them. ok is false, and nothing is
 // installed, when the document is closed: the index holds its file.
-func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok bool) {
+func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	// Two installs at once would both record the same declarations
 	// replaced, and lose those the first installed; a close (see close)
 	// waits for the install in progress.
@@ -769,8 +787,11 @@ func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) 
 	return s.installLocked(ix, cfg, uri)
 }
 
-// installLocked is installBuffer, installMu held.
-func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok bool) {
+// installLocked is installBuffer, installMu held; resettled reports
+// whether files resting on the buffer's declarations were settled again
+// (see resettle): summaries built on them are built again unless the
+// caller builds them all anyway.
+func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	s.mu.Lock()
 	d, ok := s.docs[uri]
 	var path string
@@ -779,7 +800,7 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 	}
 	s.mu.Unlock()
 	if !ok {
-		return nil, nil, false
+		return nil, nil, false, false
 	}
 	before := ix.Symbols(path)
 	was := before
@@ -787,9 +808,7 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
 	fs = addSource(ix, cfg, path, text)
-	if s.resettle(ix, cfg, before, fs) {
-		s.resettled()
-	}
+	resettled = s.resettle(ix, cfg, before, fs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0
@@ -812,7 +831,7 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 		s.flowSince = map[string]typedSince{}
 	}
 	s.flowSince[path] = typedSince{s.flowRuns, running}
-	return fs, text, true
+	return fs, text, true, resettled
 }
 
 // typedChanges makes the dependency answers of the build in use forget, at
@@ -957,10 +976,13 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// indexed, not taken back.
 	// The install and what it records are one step a close waits for.
 	s.installMu.Lock()
-	fs, text, ok := s.installLocked(ix, cfg, uri)
+	fs, text, ok, resettled := s.installLocked(ix, cfg, uri)
 	if !ok {
 		s.installMu.Unlock()
 		return false // closed meanwhile: its file is what the index holds
+	}
+	if resettled {
+		defer s.resettled() // once installMu is released
 	}
 	take := s.takeTyped(path, fs)
 	s.mu.Lock()
@@ -1119,7 +1141,8 @@ func (s *Server) refreshFlow() {
 	open := buffers[:0]
 	for _, b := range buffers {
 		// A document closed since is left out: the index holds its file.
-		if fs, text, ok := s.installBuffer(ix, cfg, b.uri); ok {
+		// This build reads the files settled again too.
+		if fs, text, ok, _ := s.installBuffer(ix, cfg, b.uri); ok {
 			built[b.path], b.src = fs, text
 			open = append(open, b)
 		}
