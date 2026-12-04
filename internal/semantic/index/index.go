@@ -893,9 +893,15 @@ func (ix *Index) Stats() (files, classes, functions, constants int) {
 // function the index declares (see FileSymbols.ReturnDeps): DropStaleInferred
 // drops them.
 func (ix *Index) InferredOnDeclared(fs *FileSymbols) bool {
+	return ix.inferredOnDeclared(fs, "")
+}
+
+// inferredOnDeclared is InferredOnDeclared counting no function the file
+// at except declares.
+func (ix *Index) inferredOnDeclared(fs *FileSymbols, except string) bool {
 	defer ix.runlock(ix.rlock())
 	for _, d := range fs.ReturnDeps {
-		if len(ix.functions[key(d)]) > 0 {
+		if slices.ContainsFunc(ix.functions[key(d)], func(f *Function) bool { return except == "" || f.File != except }) {
 			return true
 		}
 	}
@@ -914,7 +920,20 @@ func (ix *Index) Settle(fs *FileSymbols) {
 // index declares one of its ReturnDeps (a namespaced function the inference
 // took for the global one). Call it before fs is shared with readers.
 func (ix *Index) DropStaleInferred(fs *FileSymbols) {
-	if !ix.InferredOnDeclared(fs) {
+	ix.dropStaleInferred(fs, "")
+}
+
+// DropStaleInferredReplacing is DropStaleInferred for fs about to replace
+// the entry of its path: the functions that entry declares, which fs may
+// declare no more, count not.
+func (ix *Index) DropStaleInferredReplacing(fs *FileSymbols) {
+	ix.dropStaleInferred(fs, fs.Path)
+}
+
+// dropStaleInferred is DropStaleInferred counting no function the file at
+// except declares.
+func (ix *Index) dropStaleInferred(fs *FileSymbols, except string) {
+	if !ix.inferredOnDeclared(fs, except) {
 		return
 	}
 	for _, f := range fs.Functions {

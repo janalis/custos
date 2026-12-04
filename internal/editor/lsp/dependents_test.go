@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -188,6 +189,17 @@ func TestEditResettlesDependents(t *testing.T) {
 					return "<no method>"
 				}
 				return m.DocReturn
+			},
+		},
+		{
+			name: "g_own_function_no_longer_declared",
+			before: map[string]string{
+				"a.php": `<?php namespace N; function strlen($s) { return "x"; } function f() { return strlen("x"); }`,
+				"c.php": `<?php N\f();`,
+			},
+			edited: `<?php namespace N; function f() { return strlen("x"); }`,
+			query: func(t *testing.T, ix *index.Index, c *syntax.File, s *Server) string {
+				return bodyReturnFor(ix, c, s, `N\f`)
 			},
 		},
 		{
@@ -660,5 +672,63 @@ func TestFlowBuildInstallingADeclarationChangeIsPublished(t *testing.T) {
 	s.mu.Unlock()
 	if !published {
 		t.Fatal("the build settling files again was not published")
+	}
+}
+
+// A pause settling other files again moves the epoch before its flow
+// update runs: the update, told only of the edited file, is not published.
+func TestPauseSettlingFilesDiscardsItsUpdate(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for p, text := range map[string]string{
+		a: `<?php namespace N; function other() {}`,
+		b: `<?php namespace N; function b() { return strlen("x"); }`,
+	} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	uri := "file://" + a
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: a, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
+	epoch := s.flowEpoch
+	s.mu.Unlock()
+	ran, moved := false, false
+	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
+		s.mu.Lock()
+		ran, moved = true, s.flowEpoch != epoch
+		s.mu.Unlock()
+		return b.UpdateDeclarations(ctx, changed, ix, change)
+	})
+	s.reindexDoc(uri)
+	waitFileChanges(t, s)
+	if !ran {
+		t.Fatal("no flow update ran")
+	}
+	if !moved {
+		t.Fatal("the update ran at the epoch it would be published at")
+	}
+}
+
+// A file resting on the change but read again the same (another file
+// declares the function too) is no change: nothing is built again.
+func TestResettleReadingTheSameIsNoChange(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard)
+	a, b, c := filepath.Join(root, "a.php"), filepath.Join(root, "b.php"), filepath.Join(root, "c.php")
+	ix := index.New(nil)
+	addSource(ix, s.cfg, c, []byte(`<?php namespace N; function strlen($s) { return 1; }`))
+	bsrc := []byte(`<?php namespace N; function b() { return strlen("x"); }`)
+	addSource(ix, s.cfg, b, bsrc)
+	before := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
+	after := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function other() {}`))
+	if resettle(ix, s.cfg, before, after, func(string) ([]byte, bool) { return bsrc, true }) {
+		t.Fatal("b, read the same, was reported changed")
 	}
 }

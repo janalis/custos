@@ -242,7 +242,7 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 			fs = extractSource(cfg, d.path, d.text)
 		}
 		before := ix.Symbols(d.path)
-		ix.DropStaleInferred(fs)
+		ix.DropStaleInferredReplacing(fs)
 		ix.Add(fs)
 		changes = append(changes, [2]*index.FileSymbols{before, fs})
 	}
@@ -274,7 +274,11 @@ func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymb
 				continue // gone: a disk event removes it
 			}
 			was := ix.Symbols(path)
-			queue = append(queue, change{was, addSource(ix, cfg, path, src)})
+			now := addSource(ix, cfg, path, src)
+			if index.Fingerprint(was) == index.Fingerprint(now) {
+				continue // read the same: nothing built on it changes
+			}
+			queue = append(queue, change{was, now})
 			added = true
 		}
 	}
@@ -915,7 +919,7 @@ func extractSource(cfg *config.Config, path string, src []byte) *index.FileSymbo
 // those indexed for it, and returns them.
 func addSource(ix *index.Index, cfg *config.Config, path string, src []byte) *index.FileSymbols {
 	fs := extractSource(cfg, path, src)
-	ix.DropStaleInferred(fs)
+	ix.DropStaleInferredReplacing(fs)
 	ix.Add(fs)
 	return fs
 }
@@ -981,9 +985,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		s.installMu.Unlock()
 		return false // closed meanwhile: its file is what the index holds
 	}
-	if resettled {
-		defer s.resettled() // once installMu is released
-	}
+
 	take := s.takeTyped(path, fs)
 	s.mu.Lock()
 	// The update after this pause reads them: a later state replacing
@@ -991,6 +993,11 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	s.flowSince[path] = typedSince{runs: s.flowRuns}
 	s.mu.Unlock()
 	s.installMu.Unlock()
+	if resettled {
+		// Before the update below: it reads them as the change does not
+		// tell, and is not published.
+		s.resettled()
+	}
 	// The change of the states taken is computed with no install waiting.
 	typed := s.typedChange(ix, fs, take)
 	pending := len(take.vendor.Pending()) > 0
