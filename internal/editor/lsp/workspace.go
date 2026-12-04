@@ -542,7 +542,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		// again for nothing; they are taken once it ends (see afterIndex).
 		s.mu.Lock()
 		if s.indexing {
-			s.reconfigureLater, formatChanged = true, false
+			s.reconfigureLater, s.formatLater, formatChanged = true, true, false
 		}
 		s.mu.Unlock()
 	}
@@ -704,8 +704,11 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 }
 
 // reconfigureStale configures again for a document opened below a folder
-// formatStale holds. A failure is logged, and the records dropped: the next
-// configuration built reads every .editorconfig again.
+// formatStale holds, unless a configuration since dropped every record, or,
+// forced, for a format change an index build put off (it recorded
+// nothing). During a build it waits for it (see afterIndex). A failure is
+// logged, and the records dropped: the next configuration built reads
+// every .editorconfig again.
 func (s *Server) reconfigureStale(force bool) {
 	s.mu.Lock()
 	// Configured since a stale open asked for it: every record dropped.
@@ -753,11 +756,11 @@ func (s *Server) markUnread(unread []string) bool {
 // open asked for it meanwhile (see reconfigureStale).
 func (s *Server) afterIndex() {
 	s.mu.Lock()
-	later := s.reconfigureLater
-	s.reconfigureLater = false
+	later, force := s.reconfigureLater, s.formatLater
+	s.reconfigureLater, s.formatLater = false, false
 	s.mu.Unlock()
 	if later {
-		s.queueReconfigure(true) // a format change may have asked for it
+		s.queueReconfigure(force) // a stale open's: only while records stand
 	}
 }
 

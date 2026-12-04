@@ -15,6 +15,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
 	"github.com/janalis/custos/internal/inspection/rules/formatting"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // How the server follows format settings across file events and reopens.
@@ -658,9 +659,22 @@ func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
 		{URI: "file://" + filepath.Join(root, "styled", ".editorconfig"), Type: 2},
 		{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2},
 	})
-	waitFileChanges(t, s)
-	s.buildIndex()
-	waitFileChanges(t, s)
+	// The world change started the build again on its own goroutine.
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		waitFileChanges(t, s)
+		s.mu.Lock()
+		done := !s.indexing && s.index != nil
+		s.mu.Unlock()
+		if done {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the build started again never ended")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	waitFileChanges(t, s) // the configuring it put off
 	if got := engineIndent(t, s, doc); got != 3 {
 		t.Errorf("after the build: indent %d, want 3", got)
 	}
@@ -673,5 +687,22 @@ func TestReconfigureStaleDoneIsNotPutOff(t *testing.T) {
 	s.reconfigureStale(false)
 	if s.reconfigureLater {
 		t.Error("an answered request waits for the build")
+	}
+}
+
+// A stale open put off by a build, whose records a configuration since
+// dropped, configures nothing once the build ends.
+func TestAfterIndexWithNoRecordLeft(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.mu.Lock()
+	s.reconfigureLater = true
+	s.mu.Unlock()
+	s.afterIndex()
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Error("configured again with no record left and no format change")
 	}
 }
