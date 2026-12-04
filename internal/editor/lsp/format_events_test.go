@@ -845,3 +845,24 @@ func TestDeletedFolderAboveTheOneHoldingAnEditorConfig(t *testing.T) {
 		t.Errorf("deleted: indent %d, want 4", got)
 	}
 }
+
+// A dangling .editorconfig link is no file the settings read: deleting its
+// folder leaves the configuration alone.
+func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "styled/a.php": "<?php\n"})
+	if err := os.Symlink(filepath.Join(root, "missing"), filepath.Join(root, "styled", ".editorconfig")); err != nil {
+		t.Skip(err)
+	}
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "styled", "a.php"))
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Error("a dangling link reconfigured")
+	}
+}

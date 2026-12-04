@@ -526,10 +526,13 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	for _, d := range s.docs {
 		open = append(open, filepath.Clean(d.path))
 	}
+	// Only a folder deleted reads them (see formatConfigChanged).
 	var held []string
-	for dir, ec := range s.formatRead {
-		if ec {
-			held = append(held, dir)
+	if cfg != nil && cfg.ReadsEditorConfig() && slices.ContainsFunc(changes, func(ch fileChange) bool { return ch.Type == 3 }) {
+		for dir, ec := range s.formatRead {
+			if ec {
+				held = append(held, dir)
+			}
 		}
 	}
 	s.mu.Unlock()

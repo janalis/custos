@@ -107,14 +107,15 @@ func (s *Server) readAbove(path string) []string {
 }
 
 // lookHeld records which of dirs hold an .editorconfig the settings read
-// (anything there but nothing: one unreadable makes them fail), looked
+// (anything they would read, links followed: one unreadable makes them
+// fail), looked
 // for with no lock held. A folder deleted meanwhile holds none, as for the
 // settings. formatRead relies on the events of .editorconfig files to
 // learn of one created later (an open below configures again).
 func (s *Server) lookHeld(dirs []string) {
 	var held []string
 	for _, dir := range dirs {
-		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); !errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(filepath.Join(dir, ".editorconfig")); !errors.Is(err, fs.ErrNotExist) {
 			held = append(held, dir)
 		}
 	}
