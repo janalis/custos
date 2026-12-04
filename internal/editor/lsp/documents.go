@@ -24,6 +24,8 @@ func (s *Server) open(p didOpenParams) {
 	}
 	d := &document{uri: p.TextDocument.URI, path: uriToPath(p.TextDocument.URI), version: p.TextDocument.Version, text: []byte(p.TextDocument.Text), analyzed: -1}
 	d.lines = syntax.NewLineIndex(d.text)
+	// Its folders are looked in before it is added, which analyzes it.
+	looked, lookedEpoch := s.lookAbove(d.path)
 	s.mu.Lock()
 	// A path open already keeps the buffer indexed (edited maybe, unsaved):
 	// an edit of this one switches.
@@ -55,7 +57,10 @@ func (s *Server) open(p didOpenParams) {
 		// analyzed meanwhile as it is.
 		s.reconfigureLater, stale = true, false
 	}
-	fresh, epoch := s.readAbove(d.path), s.formatEpoch
+	if s.formatEpoch != lookedEpoch {
+		looked = nil // configured since: held until looked in
+	}
+	fresh, epoch := s.readAbove(d.path, looked), s.formatEpoch
 	s.mu.Unlock()
 	s.lookHeld(fresh, epoch)
 	// An .editorconfig above it changed while no file analyzed read it: the
@@ -81,13 +86,13 @@ func (s *Server) indexOpened(uri string) {
 	s.reflowLater(uri)
 }
 
-// readAbove adds the folders above path to formatRead and returns those
-// new to look in (see lookHeld): held until looked in (a folder deleted
-// meanwhile changes the settings, maybe resolved already), none with
-// .editorconfig files not read (or for a path not absolute); s.mu is held.
-func (s *Server) readAbove(path string) []string {
+// readAbove adds the folders above path to formatRead, as looked records
+// them (see lookIn), and returns the others, held until looked in (see
+// lookHeld), none with .editorconfig files not read (or for a path not
+// absolute, an untitled buffer: no folder above it); s.mu is held.
+func (s *Server) readAbove(path string, looked map[string]bool) []string {
 	if !filepath.IsAbs(path) {
-		return nil // no file (an untitled buffer): no folder above it
+		return nil
 	}
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
@@ -98,9 +103,15 @@ func (s *Server) readAbove(path string) []string {
 		if _, read := s.formatRead[dir]; read {
 			return fresh
 		}
-		s.formatRead[dir] = look
-		if look {
+		held, ok := looked[dir]
+		switch {
+		case ok:
+			s.formatRead[dir] = held
+		case look:
+			s.formatRead[dir] = true
 			fresh = append(fresh, dir)
+		default:
+			s.formatRead[dir] = false
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -110,34 +121,82 @@ func (s *Server) readAbove(path string) []string {
 	}
 }
 
-// lookHeld records which of dirs, read under formatEpoch epoch, hold no
-// .editorconfig, looked for with no lock held. Anything there holds one: a
-// link even dangling (its target may come before the settings read it; an
-// extra configuring costs less than stale settings), or one unreadable
-// (the settings fail below it). formatRead relies on the events of
-// .editorconfig files to learn of one created later (an open below
-// configures again); a link's target changing is not followed.
-func (s *Server) lookHeld(dirs []string, epoch uint64) {
-	var none []string
-	for _, dir := range dirs {
-		// A folder deleted already keeps the settings read in it, maybe:
-		// held, its delete configures again.
-		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); errors.Is(err, fs.ErrNotExist) {
-			if info, err := os.Stat(dir); err == nil && info.IsDir() {
-				none = append(none, dir)
+// lookAbove looks in the folders above path formatRead does not hold yet,
+// with no lock held, before the document is added (nothing else analyzed
+// reads them): what readAbove records for them, valid while formatEpoch
+// is the one returned.
+func (s *Server) lookAbove(path string) (map[string]bool, uint64) {
+	s.mu.Lock()
+	epoch := s.formatEpoch
+	var dirs []string
+	if s.cfg != nil && s.cfg.ReadsEditorConfig() {
+		dirs = foldersAbove([]string{path}, func(dir string) bool { _, read := s.formatRead[dir]; return read })
+	}
+	s.mu.Unlock()
+	return lookFolders(dirs), epoch
+}
+
+// foldersAbove returns the folders above the absolute paths, once each,
+// up to one known (excluded).
+func foldersAbove(paths []string, known func(string) bool) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, path := range paths {
+		if !filepath.IsAbs(path) {
+			continue
+		}
+		for dir := filepath.Dir(path); !seen[dir] && !known(dir); {
+			seen[dir] = true
+			out = append(out, dir)
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
 			}
+			dir = parent
 		}
 	}
-	if len(none) == 0 {
+	return out
+}
+
+// lookFolders is lookIn (a test seam).
+var lookFolders = lookIn
+
+// lookIn reports, for each of dirs, whether it holds an .editorconfig the
+// settings may read: anything there, a link even dangling (its target may
+// come before the settings read it; an extra configuring costs less than
+// stale settings), or one unreadable (the settings fail below it). A folder
+// gone already holds one (the settings may have read it before): its
+// delete configures again. formatRead relies on the events of .editorconfig
+// files to learn of one created later (an open below configures again); a
+// link's target changing is not followed.
+func lookIn(dirs []string) map[string]bool {
+	out := make(map[string]bool, len(dirs))
+	for _, dir := range dirs {
+		held := true
+		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); errors.Is(err, fs.ErrNotExist) {
+			info, err := os.Stat(dir)
+			held = err != nil || !info.IsDir()
+		}
+		out[dir] = held
+	}
+	return out
+}
+
+// lookHeld looks in dirs, held by formatRead under formatEpoch epoch until
+// looked in (a document opened while the configuration was built again),
+// and records those holding none, unless read again since.
+func (s *Server) lookHeld(dirs []string, epoch uint64) {
+	if len(dirs) == 0 {
 		return
 	}
+	looked := lookFolders(dirs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.formatEpoch != epoch {
-		return // read again since, looked in again
+		return
 	}
-	for _, dir := range none {
-		if _, read := s.formatRead[dir]; read {
+	for dir, held := range looked {
+		if _, read := s.formatRead[dir]; read && !held {
 			s.formatRead[dir] = false
 		}
 	}

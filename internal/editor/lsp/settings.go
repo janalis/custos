@@ -80,6 +80,18 @@ func (s *Server) configure() error {
 		return err
 	}
 	bl := s.loadBaseline(cfg)
+	// The folders above the open documents are looked in before the engine
+	// reading their .editorconfig files is installed (see readAbove).
+	var looked map[string]bool
+	if cfg.ReadsEditorConfig() {
+		s.mu.Lock()
+		paths := make([]string, 0, len(s.docs))
+		for _, d := range s.docs {
+			paths = append(paths, d.path)
+		}
+		s.mu.Unlock()
+		looked = lookFolders(foldersAbove(paths, func(string) bool { return false }))
+	}
 	s.mu.Lock()
 	// The flow options, or how files parse (the PHP version, short open
 	// tags), changed: the index and the summaries read the old way.
@@ -114,7 +126,7 @@ func (s *Server) configure() error {
 	epoch := s.formatEpoch
 	var fresh []string
 	for _, d := range s.docs {
-		fresh = append(fresh, s.readAbove(d.path)...)
+		fresh = append(fresh, s.readAbove(d.path, looked)...) // opened since: looked in after
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()

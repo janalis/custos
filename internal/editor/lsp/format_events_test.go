@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -210,7 +211,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	dir := filepath.Join(string(filepath.Separator), "p", "tests")
-	s.readAbove(filepath.Join(dir, "a.php"))
+	s.readAbove(filepath.Join(dir, "a.php"), nil)
 	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}, nil) || s.formatStale != nil {
 		t.Fatal("a folder never read was recorded")
 	}
@@ -876,18 +877,17 @@ func TestFolderHeldUntilLookedIn(t *testing.T) {
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	dir := filepath.Join(root, "plain")
 	s.mu.Lock()
-	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php")), s.formatEpoch
-	pending := s.formatRead[dir]
+	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php"), nil), s.formatEpoch
 	s.mu.Unlock()
-	if !pending {
+	if !heldNow(s, dir) {
 		t.Fatal("a folder not looked in yet counts as holding none")
 	}
 	s.lookHeld(fresh, epoch+1)
-	if !s.formatRead[dir] {
+	if !heldNow(s, dir) {
 		t.Fatal("a look begun before the folders were read again recorded")
 	}
 	s.lookHeld(fresh, epoch)
-	if s.formatRead[dir] {
+	if heldNow(s, dir) {
 		t.Error("a folder holding no .editorconfig counts as holding one")
 	}
 }
@@ -943,17 +943,97 @@ func TestFolderDeletedBeforeLookedInStaysHeld(t *testing.T) {
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	dir := filepath.Join(root, "styled")
 	s.mu.Lock()
-	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php")), s.formatEpoch
-	untitled := s.readAbove("untitled:Untitled-1")
+	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php"), nil), s.formatEpoch
+	untitled := s.readAbove("untitled:Untitled-1", nil)
 	s.mu.Unlock()
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
 	s.lookHeld(fresh, epoch)
-	if !s.formatRead[dir] {
+	if !heldNow(s, dir) {
 		t.Error("a folder deleted before it was looked in counts as holding none")
 	}
-	if untitled != nil || s.formatRead["."] {
+	s.mu.Lock()
+	_, dot := s.formatRead["."]
+	s.mu.Unlock()
+	if untitled != nil || dot {
 		t.Errorf("an untitled buffer read folders: %v", untitled)
+	}
+}
+
+func heldNow(s *Server, dir string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.formatRead[dir]
+}
+
+// The folders above a document are looked in before anything may read
+// their .editorconfig: on open, before the document is added; on
+// configuring, before the configuration is installed. A folder deleted
+// and created again after that sends events.
+func TestFoldersLookedInBeforeTheyAreRead(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"styled/.editorconfig": "root = true\n",
+		"styled/a.php":         "<?php\n",
+		"plain/b.php":          "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	styled, plain := filepath.Join(root, "styled"), filepath.Join(root, "plain")
+	uri := "file://" + filepath.Join(styled, "a.php")
+	var late []string
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	var before any
+	lookFolders = func(dirs []string) map[string]bool {
+		s.mu.Lock()
+		_, added := s.docs[uri]
+		stored := s.cfg != before
+		s.mu.Unlock()
+		if slices.Contains(dirs, styled) && (before == nil && added || before != nil && stored) {
+			late = append(late, "looked in after")
+		}
+		return seam(dirs)
+	}
+	openDoc(s, filepath.Join(styled, "a.php"))
+	openDoc(s, filepath.Join(plain, "b.php"))
+	if len(late) > 0 || !heldNow(s, styled) || heldNow(s, plain) {
+		t.Fatalf("open: %v, held %v %v", late, heldNow(s, styled), heldNow(s, plain))
+	}
+	before = currentCfg(s)
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if len(late) > 0 || !heldNow(s, styled) || heldNow(s, plain) {
+		t.Errorf("configure: %v, held %v %v", late, heldNow(s, styled), heldNow(s, plain))
+	}
+}
+
+// Configured while an open looked in its folders: they are held until
+// looked in again, then recorded. A path not absolute has none above it.
+func TestOpenLookedInBeforeAConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	plain := filepath.Join(root, "plain")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	calls := 0
+	lookFolders = func(dirs []string) map[string]bool {
+		calls++
+		if calls == 1 {
+			s.mu.Lock()
+			s.formatEpoch++ // a configuration meanwhile
+			s.mu.Unlock()
+		}
+		return seam(dirs)
+	}
+	openDoc(s, filepath.Join(plain, "a.php"))
+	if calls != 2 || heldNow(s, plain) {
+		t.Errorf("looked in %d times, held %v", calls, heldNow(s, plain))
+	}
+	if got := foldersAbove([]string{"untitled:Untitled-1"}, func(string) bool { return false }); got != nil {
+		t.Errorf("an untitled buffer has folders: %v", got)
 	}
 }
