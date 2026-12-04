@@ -56,10 +56,10 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 			case path == changed:
 			case rests(fs, functions, classes):
 				found = append(found, path)
-				held[path] = fs
+				hold(held, path, fs)
 			case len(classes) > 0 && imports(fs):
 				importing = append(importing, path)
-				held[path] = fs
+				hold(held, path, fs)
 			}
 		}
 		layer.runlock(locked)
@@ -128,17 +128,35 @@ func declared(fs *FileSymbols) map[string]bool {
 	return out
 }
 
-// aliases returns the type aliases of fs's classes, by class key.
+// aliases returns, by class key, the type aliases fs's classes declare
+// and import (where from), for those that declare or import any: what an
+// alias imported from one of them is linked to.
 func aliases(fs *FileSymbols) map[string]map[string]string {
 	out := map[string]map[string]string{}
 	if fs != nil {
 		for _, c := range fs.Classes {
-			if len(c.TypeAliases) > 0 {
-				out[key(c.FQN)] = c.TypeAliases
+			if len(c.TypeAliases) == 0 && len(c.TypeImports) == 0 {
+				continue
 			}
+			a := make(map[string]string, len(c.TypeAliases)+len(c.TypeImports))
+			for name, def := range c.TypeAliases {
+				a["="+name] = def
+			}
+			for name, im := range c.TypeImports {
+				a["<"+name] = key(im.From) + "::" + im.Name
+			}
+			out[key(c.FQN)] = a
 		}
 	}
 	return out
+}
+
+// hold records fs as the file at path the scan reads, unless a layer above,
+// scanned first, gave one: that one hides it.
+func hold(held map[string]*FileSymbols, path string, fs *FileSymbols) {
+	if _, ok := held[path]; !ok {
+		held[path] = fs
+	}
 }
 
 // shadows reports whether a layer from ix down to, but not including,

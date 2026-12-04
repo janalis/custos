@@ -17,9 +17,14 @@ func TestDependents(t *testing.T) {
 	aliasing := func(path, class string, aliases map[string]string) *FileSymbols {
 		return &FileSymbols{Path: path, Classes: []*Class{{FQN: class, TypeAliases: aliases}}}
 	}
+	importing := func(path, class, from string) *FileSymbols {
+		return &FileSymbols{Path: path, Classes: []*Class{{FQN: class, TypeImports: map[string]TypeImport{"Id": {From: from, Name: "Id"}}}}}
+	}
 	base := New(nil)
 	base.Add(&FileSymbols{Path: "/v/dep.php", ReturnDeps: []string{`N\strlen`}})
 	base.Add(&FileSymbols{Path: "/p/shadowed.php", ReturnDeps: []string{`N\strlen`}})
+	// A copy hidden by the layer above, importing from an unrelated class.
+	base.Add(&FileSymbols{Path: "/p/chain.php", Classes: []*Class{{FQN: "C", TypeImports: map[string]TypeImport{"Id": {From: "Z", Name: "Id"}}}}})
 	ix := New(base)
 	ix.Add(&FileSymbols{Path: "/p/shadowed.php"}) // rests on nothing now
 	ix.Add(&FileSymbols{Path: "/p/calls.php", ReturnDeps: []string{`n\STRLEN`, `N\other`}})
@@ -43,6 +48,9 @@ func TestDependents(t *testing.T) {
 		{"alias changed", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "string"}), []string{"/p/chain.php", "/p/imports.php"}},
 		{"alias added", aliasing("/p/a.php", "A", nil), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), []string{"/p/chain.php", "/p/imports.php"}},
 		{"alias removed", aliasing("/p/a.php", "a", map[string]string{"Id": "int"}), nil, []string{"/p/chain.php", "/p/imports.php"}},
+		{"import moved", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", "Y"), []string{"/p/chain.php", "/p/imports.php"}},
+		{"import added", nil, importing("/p/a.php", "A", "X"), []string{"/p/chain.php", "/p/imports.php"}},
+		{"same import", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", `\x`), nil},
 		{"same aliases", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), nil},
 		{"nothing either side", nil, nil, nil},
 	} {

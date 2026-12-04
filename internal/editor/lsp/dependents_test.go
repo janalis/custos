@@ -301,7 +301,16 @@ func TestServerResettlesDependents(t *testing.T) {
 		"flow pause": func(t *testing.T, s *Server, a, edited string) {
 			uri := "file://" + a
 			s.docs[uri] = &document{uri: uri, path: a, text: []byte(edited), revision: 1}
+			s.mu.Lock()
+			epoch := s.flowEpoch
+			s.mu.Unlock()
 			s.reindexDoc(uri)
+			s.mu.Lock()
+			moved := s.flowEpoch != epoch
+			s.mu.Unlock()
+			if !moved {
+				t.Error("summaries built on the files settled again may be published")
+			}
 		},
 		"plain pause": func(t *testing.T, s *Server, a, edited string) {
 			uri := "file://" + a

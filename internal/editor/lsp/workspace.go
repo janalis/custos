@@ -184,6 +184,9 @@ func (s *Server) buildIndex() {
 	}
 	// The changes queued meanwhile replay before any file event arriving
 	// after them (see diskMu).
+	// What the open buffers changed of the files built: those resting on it
+	// are settled again once the lock is released (see indexBuffers).
+	var changes [][2]*index.FileSymbols
 	published := func() bool {
 		s.diskMu.Lock()
 		defer s.diskMu.Unlock()
@@ -195,7 +198,7 @@ func (s *Server) buildIndex() {
 			if ctx.Err() != nil || s.cfg != cfg || s.indexGeneration != generation {
 				return nil, false // replaced (its index may be incomplete) or the server stops
 			}
-			indexBuffers(ix, cfg, s.docs, buffers, parsed)
+			changes = indexBuffers(ix, cfg, s.docs, buffers, parsed)
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey = ix, worldKey
 			s.flowEpoch++ // the build in use read the index replaced
@@ -216,6 +219,12 @@ func (s *Server) buildIndex() {
 	if !published {
 		return
 	}
+	// Before the build below reads them.
+	s.installMu.Lock()
+	for _, ch := range changes {
+		s.resettle(ix, cfg, ch[0], ch[1])
+	}
+	s.installMu.Unlock()
 	// One flow build, over the final index and the open buffers.
 	s.refreshFlow()
 	n, _, _, _ := ix.Stats()
@@ -226,18 +235,7 @@ func (s *Server) buildIndex() {
 // indexBuffers adds the declarations of the open documents docs to ix:
 // those parsed from buffers when a document still holds that text, else
 // parsed again (an edit or an open landed meanwhile).
-func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) {
-	open := make(map[string][]byte, len(docs))
-	for _, d := range docs {
-		open[d.path] = d.text
-	}
-	source := func(path string) ([]byte, bool) {
-		if text, ok := open[path]; ok {
-			return text, true
-		}
-		src, err := readChanged(path)
-		return src, err == nil
-	}
+func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) (changes [][2]*index.FileSymbols) {
 	for _, d := range docs {
 		fs, ok := parsed[d]
 		if !ok || !bytes.Equal(buffers[d], d.text) {
@@ -246,8 +244,9 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 		before := ix.Symbols(d.path)
 		ix.DropStaleInferred(fs)
 		ix.Add(fs)
-		resettle(ix, cfg, before, fs, source)
+		changes = append(changes, [2]*index.FileSymbols{before, fs})
 	}
+	return changes
 }
 
 // resettle extracts and adds again, read with source, the files whose
@@ -266,10 +265,13 @@ func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymb
 	return added
 }
 
-// resettle is resettle reading open buffers first, then the disk. Files
-// added again may be read by summaries built: a build of them all is
-// queued, and none built before published (see flowEpoch).
-func (s *Server) resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols) {
+// resettle is resettle reading open buffers first, then the disk; it is
+// called with installMu held, so a pause installing a dependent's buffer
+// meanwhile is not taken back, and holds it while the dependents are read
+// and parsed (a change others rest on is rare). Files added again may have
+// been read by summaries built: the caller builds them again (see
+// resettled) unless it does anyway.
+func (s *Server) resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols) bool {
 	source := func(path string) ([]byte, bool) {
 		s.mu.Lock()
 		buffer, open := s.openBuffer("", path)
@@ -280,9 +282,13 @@ func (s *Server) resettle(ix *index.Index, cfg *config.Config, before, after *in
 		src, err := readChanged(path)
 		return src, err == nil
 	}
-	if !resettle(ix, cfg, before, after, source) {
-		return
-	}
+	return resettle(ix, cfg, before, after, source)
+}
+
+// resettled has the flow summaries built again, none built before
+// published (see flowEpoch), and every document analyzed again, after
+// files were settled again.
+func (s *Server) resettled() {
 	s.mu.Lock()
 	s.flowEpoch++
 	s.mu.Unlock()
@@ -697,8 +703,9 @@ func (s *Server) indexPlain(uri string) bool {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
 	fs := addSource(ix, cfg, path, text)
-	s.resettle(ix, cfg, before, fs)
-	return index.Fingerprint(fs) != index.Fingerprint(was)
+	// No summaries: analyzing every document again is enough.
+	resettled := s.resettle(ix, cfg, before, fs)
+	return resettled || index.Fingerprint(fs) != index.Fingerprint(was)
 }
 
 // installChange applies one file change to the index. Under installMu,
@@ -728,6 +735,7 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	default:
 		after = addSource(ix, cfg, path, src)
 	}
+	// The batch builds the summaries again and analyzes every document.
 	s.resettle(ix, cfg, before, after)
 }
 
@@ -779,7 +787,9 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
 	fs = addSource(ix, cfg, path, text)
-	s.resettle(ix, cfg, before, fs)
+	if s.resettle(ix, cfg, before, fs) {
+		s.resettled()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0

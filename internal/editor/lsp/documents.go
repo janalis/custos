@@ -132,15 +132,17 @@ func (s *Server) closeUnsummarized(path string) {
 	// Still open under another URI: its buffer stays indexed.
 	buffer, open := s.openBuffer("", path)
 	s.mu.Unlock()
+	resettled := false
 	switch {
 	case open:
 		target = addSource(ix, cfg, path, buffer)
-		s.resettle(ix, cfg, held, target)
+		resettled = s.resettle(ix, cfg, held, target)
 	case index.Fingerprint(held) != index.Fingerprint(target):
-		s.putSymbols(ix, target, indexed)
+		resettled = s.putSymbols(ix, target, indexed)
 	}
 	s.installMu.Unlock()
-	if index.Fingerprint(held) != index.Fingerprint(target) {
+	// No summaries: analyzing every document again is enough.
+	if resettled || index.Fingerprint(held) != index.Fingerprint(target) {
 		s.queueRefresh(false)
 	}
 }
@@ -167,8 +169,9 @@ func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte
 }
 
 // putSymbols indexes fs (from savedSymbols) when its file was saved (ok),
-// nothing for its path otherwise.
-func (s *Server) putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
+// nothing for its path otherwise, then the files resting on the change
+// (see resettle, which reports whether there were any); installMu held.
+func (s *Server) putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) (resettled bool) {
 	before := ix.Symbols(fs.Path)
 	if ok {
 		ix.Add(fs)
@@ -182,7 +185,7 @@ func (s *Server) putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
 	if ok {
 		after = fs
 	}
-	s.resettle(ix, cfg, before, after)
+	return s.resettle(ix, cfg, before, after)
 }
 
 // closeUnwatched puts back into the index the saved declarations of a
@@ -247,8 +250,12 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		s.restoreClosed(ix, target, indexed)
 		return
 	}
-	// What a build may have read of the buffer is what it reads now.
+	// What a build may have read of the buffer is what it reads now; the
+	// index held these declarations already, so no other file rests on a
+	// change.
+	s.installMu.Lock()
 	s.putSymbols(ix, target, indexed)
+	s.installMu.Unlock()
 }
 
 // readSavedBy reports whether build read the file saved at path: the
@@ -266,7 +273,9 @@ func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
 // then builds the flow summaries and the complexity view again and
 // analyzes the open documents against them.
 func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bool) {
+	s.installMu.Lock()
 	s.putSymbols(ix, target, ok)
+	s.installMu.Unlock()
 	// Once the index holds it: a build that read part of it is not
 	// published.
 	s.mu.Lock()

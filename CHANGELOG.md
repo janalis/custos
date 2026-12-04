@@ -98,10 +98,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - In the editor, when a file starts or stops declaring a namespaced
-  function, or changes the type aliases it declares (`@phpstan-type`,
-  `@psalm-type`), the files whose inferred return types or imported aliases
-  rest on them are indexed again, from their open buffer if any: before,
-  they kept what they had read until the next full index build.
+  function, or changes the type aliases its classes declare or import
+  (`@phpstan-type`, `@phpstan-import-type` and their psalm forms), the
+  files whose inferred return types or imported aliases rest on them, even
+  through other classes' imports, are indexed again, from their open
+  buffer if any: before, they kept what they had read until the next full
+  index build.
 - In the editor, with semantic rules but no flow or complexity rule, an
   open document's edits now reach the project index at each analysis, and
   the other open documents are analyzed again, in the background after it,
