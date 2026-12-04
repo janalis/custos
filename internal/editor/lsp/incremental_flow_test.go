@@ -1862,8 +1862,8 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	}
 }
 
-// A file open under two spellings of its URI: a change takes the buffer
-// under its own URI, else always the same one.
+// A file open under two spellings of its URI: every install takes the
+// buffer opened or edited last, else always the same one.
 func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
 	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
@@ -1872,14 +1872,17 @@ func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for range 20 {
-		if text, open := s.openBuffer("file://localhost/p/a.php", "/p/a.php"); !open || string(text) != "B" {
-			t.Fatalf("not the buffer under the change's URI: %q", text)
-		}
-		if text, open := s.openBuffer("file:///P/a.php", "/p/a.php"); !open || string(text) != "A" {
+		if text, open := s.openBuffer("/p/a.php"); !open || string(text) != "A" {
 			t.Fatalf("not the buffer with the smallest URI: %q", text)
 		}
 	}
-	if _, open := s.openBuffer("file:///p/c.php", "/p/c.php"); open {
+	s.indexedFrom("/p/a.php", "file://localhost/p/a.php")
+	for range 20 {
+		if text, open := s.openBuffer("/p/a.php"); !open || string(text) != "B" {
+			t.Fatalf("not the buffer edited last: %q", text)
+		}
+	}
+	if _, open := s.openBuffer("/p/c.php"); open {
 		t.Fatal("a file no document holds is open")
 	}
 }

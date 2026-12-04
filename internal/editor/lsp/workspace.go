@@ -351,7 +351,7 @@ func (s *Server) installing(f func()) {
 func (s *Server) resettle(ix *index.Index, cfg *config.Config, changes ...[2]*index.FileSymbols) bool {
 	source := func(path string) ([]byte, bool) {
 		s.mu.Lock()
-		buffer, open := s.openBuffer("", path)
+		buffer, open := s.openBuffer(path)
 		s.mu.Unlock()
 		if open {
 			return buffer, true
@@ -772,7 +772,10 @@ func (s *Server) indexPlain(uri string) bool {
 	var path string
 	var text []byte
 	if ok {
-		path, text = d.path, d.text // an edit replaces them, under s.mu
+		// The buffer the path is indexed from (an edit replaces it, under
+		// s.mu): opened or edited last, under this URI or another.
+		path = d.path
+		text, _ = s.openBuffer(path)
 	}
 	s.mu.Unlock()
 	if ix == nil || !ok {
@@ -804,7 +807,7 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
 	s.mu.Lock()
-	buffer, open := s.openBuffer("", path)
+	buffer, open := s.openBuffer(path)
 	s.mu.Unlock()
 	before := ix.Symbols(path)
 	var after *index.FileSymbols
@@ -819,13 +822,10 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	return [2]*index.FileSymbols{before, after}
 }
 
-// openBuffer returns the buffer of a document open on path: the one under
-// uri, else the one with the smallest URI, so that file changes take the
-// same one whatever the map order; s.mu held.
-func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
-	if d, ok := s.docs[uri]; ok && d.path == path {
-		return d.text, true
-	}
+// openBuffer returns the buffer of a document open on path: the one opened
+// or edited last, else the one with the smallest URI (see preferred), so
+// that every install takes the same one whatever the map order; s.mu held.
+func (s *Server) openBuffer(path string) (text []byte, open bool) {
 	best := ""
 	for u, d := range s.docs {
 		if d.path == path && (!open || s.preferred(u, best, path)) {
@@ -858,7 +858,10 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 	d, ok := s.docs[uri]
 	var path string
 	if ok {
-		path, text = d.path, d.text
+		// The buffer the path is indexed from: opened or edited last, under
+		// this URI or another.
+		path = d.path
+		text, _ = s.openBuffer(path)
 	}
 	s.mu.Unlock()
 	if !ok {
@@ -1245,7 +1248,7 @@ func (s *Server) refreshFlow() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		for _, b := range buffers {
-			if text, open := s.openBuffer("", b.path); open && bytes.Equal(text, b.src) {
+			if text, open := s.openBuffer(b.path); open && bytes.Equal(text, b.src) {
 				built[b.path] = ix.Symbols(b.path)
 			}
 		}

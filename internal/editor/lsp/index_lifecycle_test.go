@@ -1227,9 +1227,8 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 }
 
 // One path open under two URIs with different texts: the full flow build
-// and an index rebuild index the buffer every change takes (the one an
-// edit or an open indexed last, else the smallest URI's), whatever the map
-// order.
+// and an index rebuild index the buffer every change takes (the one opened
+// or edited last, else the smallest URI's), whatever the map order.
 func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
 	old := FlowDelay
 	FlowDelay = time.Hour
@@ -1306,8 +1305,8 @@ func TestClosingOneURIKeepsTheOtherBufferWithFlow(t *testing.T) {
 }
 
 // The change a close of one of two URIs queues, applied once that URI is
-// open again, indexes the buffer every other install takes (the smallest
-// URI's), not the one it names.
+// open again, indexes the buffer every other install takes (none opened
+// or edited here: the smallest URI's), not the one it names.
 func TestDiskEventIndexesTheBufferOthersTake(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
@@ -1354,7 +1353,7 @@ func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
 	s.indexPlain(second)
 	s.mu.Lock()
-	text, _ := s.openBuffer("", path)
+	text, _ := s.openBuffer(path)
 	uris := s.bufferURIs()
 	s.mu.Unlock()
 	if string(text) != "<?php class Second {}" {
@@ -1400,9 +1399,41 @@ func TestTwoURIsKeepTheBufferEditedAfterThePause(t *testing.T) {
 	s.reindexDoc(first)
 	s.reindexDoc(second)
 	s.mu.Lock()
-	text, _ := s.openBuffer("", path)
+	text, _ := s.openBuffer(path)
 	s.mu.Unlock()
 	if string(text) != "<?php class First {}" {
 		t.Errorf("after the pause a file read again takes %q, not the buffer edited last", text)
+	}
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
+		t.Errorf("after the pause the index holds %+v, not the buffer edited last", fs)
+	}
+}
+
+// With no summary rule, the installs of a path open under two URIs, in any
+// order, index the buffer edited last.
+func TestTwoURIsKeepTheBufferEditedWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
+	s.indexedFrom(path, first)
+	s.mu.Unlock()
+	s.indexPlain(first)
+	s.indexPlain(second)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
+		t.Errorf("the index holds %+v, not the buffer edited last", fs)
 	}
 }

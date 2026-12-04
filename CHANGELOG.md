@@ -104,8 +104,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   through other classes' imports, are indexed again, from their open
   buffer if any: before, they kept what they had read until the next full
   index build.
-- In the editor, a file open under two URIs (a symlink, `localhost` in the
-  URI) is indexed from the buffer opened or edited last, by every install:
+- In the editor, a file open under two URIs (`localhost` in one, or
+  another spelling of the same path) is indexed from the buffer opened or edited last, by every install:
   an edit, a pause, an index rebuild, a full flow build, a file read again
   or a close of the other. Before, which one an install took could change
   from one to the next, or drop the edits of the other. Closing one of

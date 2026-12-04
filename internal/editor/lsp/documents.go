@@ -137,7 +137,7 @@ func (s *Server) closeUnsummarized(path string) {
 		}
 		s.mu.Lock()
 		// Still open under another URI: its buffer stays indexed.
-		buffer, open := s.openBuffer("", path)
+		buffer, open := s.openBuffer(path)
 		s.mu.Unlock()
 		var target *index.FileSymbols
 		resettled := false
@@ -239,7 +239,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		s.mu.Lock()
 		// Still open under another URI: its buffer stays indexed, and what
 		// was built on the closed one is built again.
-		buffer, open := s.openBuffer("", path)
+		buffer, open := s.openBuffer(path)
 		s.mu.Unlock()
 		if open {
 			held := ix.Symbols(path)
