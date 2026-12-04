@@ -189,24 +189,35 @@ func lookIn(dirs []string) map[string]bool {
 }
 
 // lookHeld looks in dirs, held by formatRead under formatEpoch epoch until
-// looked in (a document opened while the configuration was built again),
-// and records those holding none, unless read again since.
+// looked in, and records those holding none. A look the epoch moved past
+// is done again (a few times: then they stay held, a delete of one
+// configuring again needlessly at worst).
 func (s *Server) lookHeld(dirs []string, epoch uint64) {
-	if len(dirs) == 0 {
-		return
-	}
-	looked := lookFolders(dirs)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.formatEpoch != epoch {
-		return
-	}
-	for dir, held := range looked {
-		if _, read := s.formatRead[dir]; read && !held {
-			s.formatRead[dir] = false
+	for range lookTries {
+		if len(dirs) == 0 {
+			return
 		}
+		looked := lookFolders(dirs)
+		s.mu.Lock()
+		if s.formatEpoch == epoch {
+			for dir, held := range looked {
+				if _, read := s.formatRead[dir]; read && !held {
+					s.formatRead[dir] = false
+				}
+			}
+			s.mu.Unlock()
+			return
+		}
+		// Still held (read again since maybe, by a configuration): looked
+		// in again.
+		epoch = s.formatEpoch
+		dirs = slices.DeleteFunc(dirs, func(dir string) bool { return !s.formatRead[dir] })
+		s.mu.Unlock()
 	}
 }
+
+// lookTries bounds the looks lookHeld does again.
+const lookTries = 3
 
 // formatStaleAbove reports whether a folder above path is in formatStale;
 // s.mu is held.

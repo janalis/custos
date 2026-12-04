@@ -182,15 +182,16 @@ type Server struct {
 	// longer tell), false when looked in and holding none or with
 	// .editorconfig files not read. formatStale holds those of them changed
 	// (an .editorconfig, or the folder created or deleted) while no
-	// document open read them: a document opened below one takes the
-	// configuration again (the settings of a path resolve once a
+	// document open read them, and those deleted above open documents
+	// holding none (a file closed since may have read one below): a
+	// document opened below one takes the configuration again (the settings of a path resolve once a
 	// configuration, and each folder's file is read once).
 	formatRead, formatStale map[string]bool
 	// formatEpoch counts the configurations' resets of formatRead and the
 	// file events that may change what a look in a folder finds (an
-	// .editorconfig, or a path created or deleted other than a PHP or JSON
-	// file): a look begun before one records nothing, its folders held
-	// until looked in again (see lookAbove, lookHeld).
+	// .editorconfig changed, or a folder created; see changesALook): a look
+	// begun before one records nothing, its folders held until looked in
+	// again (see lookAbove, lookHeld).
 	formatEpoch uint64
 	// reconfigureLater: a configuration a stale open asked for waits for
 	// the index build running (configuring would start it again).

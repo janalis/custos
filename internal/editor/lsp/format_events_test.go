@@ -870,8 +870,7 @@ func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
 }
 
 // A folder read counts as holding an .editorconfig until looked in: a
-// delete meanwhile configures again. A look begun before the folders were
-// read again records nothing.
+// delete meanwhile configures again.
 func TestFolderHeldUntilLookedIn(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
@@ -882,10 +881,6 @@ func TestFolderHeldUntilLookedIn(t *testing.T) {
 	s.mu.Unlock()
 	if !heldNow(s, dir) {
 		t.Fatal("a folder not looked in yet counts as holding none")
-	}
-	s.lookHeld(fresh, epoch+1)
-	if !heldNow(s, dir) {
-		t.Fatal("a look begun before the folders were read again recorded")
 	}
 	s.lookHeld(fresh, epoch)
 	if heldNow(s, dir) {
@@ -1136,5 +1131,55 @@ func BenchmarkChangesALook(b *testing.B) {
 		if slices.ContainsFunc(changes, changesALook) {
 			b.Fatal("a file created changes a look")
 		}
+	}
+}
+
+// A look the epoch moved past is done again; one moved past every time
+// leaves the folders held.
+func TestLookHeldLooksAgain(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	plain := filepath.Join(root, "plain")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	for _, c := range []struct {
+		moves int
+		held  bool
+	}{{1, false}, {lookTries, true}} {
+		calls := 0
+		lookFolders = func(dirs []string) map[string]bool {
+			calls++
+			if calls <= c.moves {
+				s.mu.Lock()
+				s.formatEpoch++ // a folder created meanwhile
+				s.mu.Unlock()
+			}
+			return seam(dirs)
+		}
+		s.mu.Lock()
+		s.formatRead = map[string]bool{plain: true}
+		epoch := s.formatEpoch
+		s.mu.Unlock()
+		s.lookHeld([]string{plain}, epoch)
+		if heldNow(s, plain) != c.held {
+			t.Errorf("epoch moved %d times: held %v", c.moves, !c.held)
+		}
+	}
+}
+
+// configure's looks above many open documents, as deep as a vendor tree.
+func BenchmarkConfigureLooks(b *testing.B) {
+	root := b.TempDir()
+	paths := make([]string, 100)
+	for i := range paths {
+		paths[i] = filepath.Join(root, "vendor", fmt.Sprintf("p%d", i/10), "src", "a", "b", fmt.Sprintf("f%d.php", i))
+		if err := os.MkdirAll(filepath.Dir(paths[i]), 0o755); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		lookIn(foldersAbove(paths, func(string) bool { return false }))
 	}
 }
