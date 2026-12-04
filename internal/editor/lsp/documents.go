@@ -130,7 +130,7 @@ func (s *Server) closeUnsummarized(path string) {
 		return
 	}
 	putSymbols(ix, target, indexed)
-	s.reanalyzeAll()
+	s.queueRefresh(false)
 }
 
 // indexScope reports which files the index build of cfg reads (see
@@ -194,7 +194,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		// An index build in progress analyzes every document once it ends.
 		if needsComplexity && costsRead && !indexing {
 			if saved, err := readSaved(path); err != nil || !bytes.Equal(costs, saved) {
-				s.queueRefresh() // builds the view again first
+				s.queueRefresh(false) // builds the view again first
 			}
 		}
 		return
@@ -251,9 +251,7 @@ func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bo
 	s.mu.Lock()
 	s.flowEpoch++
 	s.mu.Unlock()
-	s.refreshFlow()
-	s.refreshComplexity()
-	s.reanalyzeAll()
+	s.queueRefresh(true) // the complexity view is built again first
 }
 
 // complexityEnabled reports, under the server lock, whether rules read the
@@ -282,8 +280,11 @@ func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
 		// The index alone serves the semantic rules: the buffer replaces
 		// the file there, with no summary to update.
-		s.indexPlain(uri)
-		s.analyzeNow(uri)
+		if s.indexPlain(uri) {
+			s.reanalyzeAll() // the other documents read its declarations
+		} else {
+			s.analyzeNow(uri)
+		}
 		return
 	}
 	s.indexDoc(uri)

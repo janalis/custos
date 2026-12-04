@@ -982,3 +982,98 @@ func TestBufferIndexedWithoutFlow(t *testing.T) {
 		t.Fatalf("flow states recorded with no flow: %v", s.flowTypedStates)
 	}
 }
+
+// Without flow, a buffer edit that changes declarations analyzes the other
+// open documents again (they read them); one that does not, only itself.
+func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for path, text := range map[string]string{a: "<?php class A {}", b: "<?php new A;"} {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + b, LanguageID: "php", Version: 1, Text: "<?php new A;"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + a, LanguageID: "php", Version: 1, Text: "<?php class A {}"}})
+	for _, tc := range []struct {
+		text  string
+		again bool
+	}{{"<?php class A { /* body */ }", false}, {"<?php abstract class A {}", true}} {
+		s.mu.Lock()
+		s.docs["file://"+b].analyzed = -5
+		s.docs["file://"+a].text = []byte(tc.text)
+		s.mu.Unlock()
+		s.analyzeChanged("file://" + a)
+		s.mu.Lock()
+		again := s.docs["file://"+b].analyzed != -5
+		s.mu.Unlock()
+		if again != tc.again {
+			t.Fatalf("%q: the other document analyzed again %v, want %v", tc.text, again, tc.again)
+		}
+	}
+}
+
+// With an index, closing a document whose edits the index held (a file
+// the build reads, not named .php) returns before the documents are
+// analyzed again.
+func TestClosingAnEditedTemplateReturnsFirst(t *testing.T) {
+	for name, rule := range map[string]analysis.Rule{"semantic": abstractclassinstantiation.New(), "flow": untrustedshellcommand.New()} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.inc"]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(root, "view.inc")
+			if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, rule)
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			uri, other := "file://"+path, "file://"+filepath.Join(root, "other.php")
+			s.open(didOpenParams{TextDocument: textDocumentItem{URI: other, LanguageID: "php", Version: 1, Text: "<?php"}})
+			s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
+			s.mu.Lock()
+			s.docs[other].analyzed = -5
+			s.mu.Unlock()
+			release := make(chan struct{})
+			released := false
+			old := acquireSlot
+			t.Cleanup(func() {
+				if !released {
+					close(release)
+				}
+				acquireSlot = old
+			})
+			acquireSlot = func(s *Server) {
+				<-release
+				old(s)
+			}
+			closed := make(chan struct{})
+			go func() {
+				s.close(uri)
+				close(closed)
+			}()
+			select {
+			case <-closed:
+			case <-time.After(testbudget.Of(5 * time.Second)):
+				t.Fatal("closing waited for the documents to be analyzed again")
+			}
+			close(release)
+			released = true
+			waitFileChanges(t, s)
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.docs[other].analyzed == -5 || s.index.Symbols(path) != nil && len(s.index.Symbols(path).Classes) != 0 {
+				t.Fatal("the close did not restore the index and analyze the documents again")
+			}
+		})
+	}
+}

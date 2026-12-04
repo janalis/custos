@@ -1902,8 +1902,14 @@ func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
 	s.docs[other] = &document{uri: other, path: filepath.Join(root, "other.php"), text: []byte("<?php"), analyzed: -1}
 	s.refreshComplexity()
 	release := make(chan struct{})
+	released := false
 	old := acquireSlot
-	t.Cleanup(func() { acquireSlot = old })
+	t.Cleanup(func() {
+		if !released {
+			close(release) // a failure leaves no worker waiting
+		}
+		acquireSlot = old
+	})
 	acquireSlot = func(s *Server) {
 		<-release // the analysis after the close waits
 		old(s)
@@ -1919,6 +1925,7 @@ func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
 		t.Fatal("closing waited for the documents to be analyzed again")
 	}
 	close(release)
+	released = true
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
