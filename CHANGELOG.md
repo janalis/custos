@@ -108,9 +108,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   them: the editor now asks the client to report folders as they come and
   go. A folder deleted and created again holds what is on disk. A folder
   holding the configuration's files or format settings counts as a change
-  of them; format settings in any folder named `vendor` (unless a project
-  path lies below it), in Composer's vendor directory whatever its name, in
-  `node_modules` or in `.git` do not, as they are not the project's.
+  of them. Format settings count only where the analysis reads files: in a
+  folder holding a project path, or one the analysis enters (not a `vendor`,
+  `node_modules`, hidden or excluded folder).
 - Changing `paths` or `exclude` in `custos.json` builds the project index
   again, also after a build that failed; creating a missing project path
   builds it again too.

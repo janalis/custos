@@ -82,6 +82,22 @@ func (sc *Scope) Reaches(dir string) bool {
 	return false
 }
 
+// Formats reports whether the analysis of a project file may read format
+// settings in the folder dir: dir holds a project path (an .editorconfig
+// applies below it), or the analysis walk of one enters dir (no excluded,
+// hidden or linked folder on the way; vendor and node_modules are among
+// the default exclusions). Settings elsewhere, in a dependency, are not the
+// project's.
+func (sc *Scope) Formats(dir string) bool {
+	dir = absolute(dir)
+	for _, p := range sc.project {
+		if p == dir || within(p, dir) || within(dir, p) && !sc.linked[p] && entered(p, dir, sc.exclude) {
+			return true
+		}
+	}
+	return false
+}
+
 // FilesUnder returns the files below the folder dir the build reads,
 // entering only the folders it may read files under. A folder it cannot
 // read (removed meanwhile) is passed over, the rest still listed.
