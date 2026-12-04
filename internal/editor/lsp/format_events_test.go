@@ -1,0 +1,730 @@
+package lsp
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/format"
+	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
+	"github.com/janalis/custos/internal/inspection/rules/formatting"
+	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
+	"github.com/janalis/custos/internal/testing/testbudget"
+)
+
+// How the server follows format settings across file events and reopens.
+
+// engineIndent returns the indent size the analysis engine gives path (the
+// settings the Formatting rule reads), -1 when the file is not formatted.
+func engineIndent(t *testing.T, s *Server, path string) int {
+	t.Helper()
+	s.mu.Lock()
+	e := s.engine
+	s.mu.Unlock()
+	v, ok := e.Config().Format(path)
+	if !ok {
+		return -1
+	}
+	return v.(*format.Settings).IndentSize
+}
+
+func openDoc(s *Server, path string) string {
+	uri := "file://" + path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php\n"}})
+	return uri
+}
+
+func currentCfg(s *Server) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg
+}
+
+// A folder holding an .editorconfig deleted as one event: the settings of
+// the documents under it drop it, as a delete of the file itself does.
+func TestDeletedFolderDropsItsEditorConfig(t *testing.T) {
+	for _, tc := range []struct{ name, event string }{
+		{"file event (control)", "styled/.editorconfig"},
+		{"folder event", "styled"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeTree(t, root, map[string]string{
+				"composer.json":        "{}",
+				".editorconfig":        "root = true\n",
+				"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+				"styled/a.php":         "<?php\n",
+			})
+			s := whiteBox(t, root, io.Discard, formatting.New())
+			doc := filepath.Join(root, "styled", "a.php")
+			openDoc(s, doc)
+			if got := engineIndent(t, s, doc); got != 2 {
+				t.Fatalf("before: indent %d, want 2", got)
+			}
+			if tc.event == "styled" {
+				if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+					t.Fatal(err)
+				}
+			} else if err := os.Remove(filepath.Join(root, "styled", ".editorconfig")); err != nil {
+				t.Fatal(err)
+			}
+			s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, tc.event), Type: 3}})
+			waitFileChanges(t, s)
+			if got := engineIndent(t, s, doc); got != 4 {
+				t.Fatalf("after deleting %s: indent %d, want 4 (the deleted .editorconfig still applies)", tc.event, got)
+			}
+		})
+	}
+}
+
+// An .editorconfig changed while its document is closed: reopened, the
+// document takes the new settings, in the project paths or not.
+func TestReopenTakesEditorConfigChangedWhileClosed(t *testing.T) {
+	for _, tc := range []struct{ name, dir string }{
+		{"in project paths", "src"},
+		{"outside project paths", "tests"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeTree(t, root, map[string]string{
+				"composer.json":           "{}",
+				"custos.json":             `{"paths":["src"]}`,
+				".editorconfig":           "root = true\n",
+				"src/x.php":               "<?php\n",
+				tc.dir + "/.editorconfig": "[*.php]\nindent_size = 2\n",
+				tc.dir + "/a.php":         "<?php\n",
+			})
+			s := whiteBox(t, root, io.Discard, formatting.New())
+			doc := filepath.Join(root, tc.dir, "a.php")
+			uri := openDoc(s, doc)
+			if got := engineIndent(t, s, doc); got != 2 {
+				t.Fatalf("before: indent %d, want 2", got)
+			}
+			s.close(uri)
+			waitFileChanges(t, s)
+			ec := filepath.Join(root, tc.dir, ".editorconfig")
+			if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+			waitFileChanges(t, s)
+			uri = openDoc(s, doc)
+			waitFileChanges(t, s) // the worker configures again
+			if got := engineIndent(t, s, doc); got != 3 {
+				t.Fatalf("reopened: indent %d, want 3 (stale settings)", got)
+			}
+			// Configured again, the settings are fresh: another open keeps it.
+			configured := currentCfg(s)
+			s.close(uri)
+			waitFileChanges(t, s)
+			openDoc(s, doc)
+			if currentCfg(s) != configured {
+				t.Error("a document opened again reconfigured with nothing changed")
+			}
+		})
+	}
+}
+
+// With format.editorconfig false, an .editorconfig change neither
+// reconfigures nor analyzes again.
+func TestEditorConfigDisabledIgnoresItsChanges(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json": "{}",
+		"custos.json":   `{"format":{"editorconfig":false}}`,
+		".editorconfig": "root = true\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "a.php")
+	openDoc(s, doc)
+	before := currentCfg(s)
+	slot := acquireSlot
+	t.Cleanup(func() { acquireSlot = slot })
+	var analyses atomic.Int32
+	acquireSlot = func(s *Server) { analyses.Add(1); slot(s) }
+	ec := filepath.Join(root, ".editorconfig")
+	if err := os.WriteFile(ec, []byte("root = true\n[*.php]\nindent_size = 2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	reconfigured := currentCfg(s) != before
+	if reconfigured || analyses.Load() != 0 {
+		t.Fatalf("editorconfig disabled: reconfigured %v, %d analyses (want false, 0)", reconfigured, analyses.Load())
+	}
+}
+
+// A document opened below an .editorconfig changed unread, with the
+// configuration broken meanwhile: the error is logged and the document
+// analyzed with the configuration in use.
+func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	var log bytes.Buffer // conn writes lock
+	s := whiteBox(t, root, &log, formatting.New())
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := currentCfg(s)
+	doc := filepath.Join(root, "tests", "a.php")
+	uri := openDoc(s, doc)
+	waitFileChanges(t, s)
+	if !strings.Contains(log.String(), "configuration:") {
+		t.Errorf("the configuration error was not logged: %q", log.String())
+	}
+	s.mu.Lock()
+	if s.cfg != before || s.docs[uri].analyzed != 1 {
+		t.Errorf("configuration replaced %v, analyzed version %d", s.cfg != before, s.docs[uri].analyzed)
+	}
+	s.mu.Unlock()
+	// Tried once: another document there does not load it again.
+	writeTree(t, root, map[string]string{"tests/b.php": "<?php\n"})
+	openDoc(s, filepath.Join(root, "tests", "b.php"))
+	waitFileChanges(t, s)
+	if n := strings.Count(log.String(), "configuration:"); n != 1 {
+		t.Errorf("the configuration was loaded again: %d errors logged", n)
+	}
+}
+
+// A document opened while a batch was applied, below an .editorconfig the
+// batch changed, makes the change read: no record is left for it.
+func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
+	s := &Server{docs: map[string]*document{}}
+	dir := filepath.Join(string(filepath.Separator), "p", "tests")
+	s.readAbove(filepath.Join(dir, "a.php"))
+	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}) || s.formatStale != nil {
+		t.Fatal("a folder never read was recorded")
+	}
+	if s.markUnread([]string{dir}) || !s.formatStale[dir] {
+		t.Fatal("a folder nothing open lies below was not recorded")
+	}
+	s.formatStale = nil
+	// Not cleaned (a URI spelled with //): the same path.
+	s.docs["a"] = &document{path: string(filepath.Separator) + "p" + string(filepath.Separator) + string(filepath.Separator) + "tests" + string(filepath.Separator) + "a.php"}
+	if !s.markUnread([]string{dir}) || s.formatStale != nil {
+		t.Error("a document opened meanwhile below the folder leaves the change unread")
+	}
+}
+
+// Reconfigured on an open, the other documents are analyzed with the new
+// engine (quick-fixes go by it).
+func TestReopenReconfiguringAnalyzesTheOthers(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	other := openDoc(s, filepath.Join(root, "src", "x.php"))
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	before := currentCfg(s)
+	openDoc(s, filepath.Join(root, "tests", "a.php"))
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg == before {
+		t.Fatal("the open did not reconfigure: the test proves nothing")
+	}
+	if s.docs[other].analysisEngine != s.engine {
+		t.Error("the other document kept the engine replaced")
+	}
+}
+
+// An analysis begun before another that published already publishes
+// nothing: its findings may miss what the index read since holds.
+func TestOlderAnalysisDoesNotPublishOverANewer(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	uri := openDoc(s, filepath.Join(root, "a.php"))
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	s.docs[uri].begun = s.analyses + 2 // begun after the next one
+	snap := s.docs[uri].snapshot
+	s.mu.Unlock()
+	if got := s.analyzeNow(uri); got != 0 {
+		t.Errorf("published snapshot %d over a newer analysis", got)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs[uri].snapshot != snap {
+		t.Error("the newer analysis' findings were replaced")
+	}
+}
+
+// The configuration an open asks for is built by the file event worker,
+// in order with the changes of the configuration itself.
+func TestReopenReconfiguresOnTheWorker(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	before := currentCfg(s)
+	s.diskQueueMu.Lock()
+	s.diskWorking = true // held
+	s.diskQueueMu.Unlock()
+	uri := openDoc(s, filepath.Join(root, "tests", "a.php"))
+	if currentCfg(s) != before {
+		t.Fatal("the open configured again on the request goroutine")
+	}
+	s.mu.Lock()
+	early := s.docs[uri].analyzed != -1
+	s.mu.Unlock()
+	if early {
+		t.Error("the document was analyzed with the settings replaced")
+	}
+	s.applyFileChanges()
+	if currentCfg(s) == before {
+		t.Error("the worker did not configure again")
+	}
+}
+
+// A folder deleted and created again as single events, outside the
+// project paths with nothing open below: a document opened there again
+// takes the settings of the new folder.
+func TestReopenInAFolderCreatedAgain(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":           "{}",
+		"custos.json":             `{"paths":["src"]}`,
+		"src/x.php":               "<?php\n",
+		"tests/pkg/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/pkg/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "tests", "pkg", "a.php")
+	uri := openDoc(s, doc)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	s.close(uri)
+	waitFileChanges(t, s)
+	pkg := filepath.Join(root, "tests", "pkg")
+	if err := os.RemoveAll(pkg); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + pkg, Type: 3}})
+	waitFileChanges(t, s)
+	writeTree(t, root, map[string]string{"tests/pkg/.editorconfig": "[*.php]\nindent_size = 3\n", "tests/pkg/a.php": "<?php\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + pkg, Type: 1}})
+	waitFileChanges(t, s)
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("reopened: indent %d, want 3 (the folder created again)", got)
+	}
+}
+
+// A folder recorded stale counts for the documents at any depth below it,
+// and for no other.
+func TestFormatStaleAbove(t *testing.T) {
+	sep := string(filepath.Separator)
+	top := filepath.Join(sep, "p", "tests")
+	s := &Server{}
+	if s.formatStaleAbove(filepath.Join(top, "a.php")) {
+		t.Error("stale with nothing recorded")
+	}
+	s.formatStale = map[string]bool{top: true}
+	if !s.formatStaleAbove(filepath.Join(top, "unit", "deep", "a.php")) {
+		t.Error("a document two folders below is not stale")
+	}
+	if s.formatStaleAbove(filepath.Join(sep, "p", "src", "a.php")) {
+		t.Error("a document beside the folder is stale")
+	}
+}
+
+// readOnce opens and closes path: the settings resolved read the folders
+// above it.
+func readOnce(t *testing.T, s *Server, path string) {
+	t.Helper()
+	s.close(openDoc(s, path))
+	waitFileChanges(t, s)
+}
+
+// Configured again while a document is open, the folders above it count
+// as read by the new configuration: an .editorconfig there changed once
+// it is closed is taken when it is opened again.
+func TestReconfiguredWhileOpenKeepsItsFoldersRead(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "tests", "a.php")
+	uri := openDoc(s, doc)
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	s.reanalyzeAll() // as every caller does: the new engine reads its settings
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	s.close(uri)
+	waitFileChanges(t, s)
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("reopened: indent %d, want 3", got)
+	}
+}
+
+// With summaries read, a document opened below a stale folder is indexed
+// and its summaries queued as an edit's are; the worker analyzes it.
+func TestStaleOpenWithFlowIndexesTheBuffer(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	d := FlowDelay
+	FlowDelay = time.Hour
+	t.Cleanup(func() { FlowDelay = d })
+	s := whiteBox(t, root, io.Discard, formatting.New(), untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	doc := filepath.Join(root, "tests", "a.php")
+	s.mu.Lock()
+	clear(s.flowPending) // queued by the first open
+	s.mu.Unlock()
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + doc, LanguageID: "php", Version: 1, Text: "<?php class Opened {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	pending := s.flowPending["file://"+doc]
+	fs := s.index.Symbols(doc)
+	s.mu.Unlock()
+	if !pending || fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Opened" {
+		t.Errorf("summaries queued %v, index holds %+v", pending, fs)
+	}
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("indent %d, want 3", got)
+	}
+}
+
+// A stale open while the index builds configures once the build ends: the
+// build is not started again.
+func TestStaleOpenWaitsForTheIndexBuild(t *testing.T) {
+	for _, fails := range []bool{false, true} {
+		t.Run(map[bool]string{false: "built", true: "abandoned"}[fails], func(t *testing.T) { staleOpenDuringBuild(t, fails) })
+	}
+}
+
+func staleOpenDuringBuild(t *testing.T, fails bool) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New(), abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	s.index = nil // a build of the world again
+	s.mu.Unlock()
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.mu.Lock()
+	generation := s.indexGeneration
+	s.mu.Unlock()
+	before := currentCfg(s)
+	other := openDoc(s, filepath.Join(root, "src", "x.php"))
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	seen := s.docs[other].snapshot
+	s.mu.Unlock()
+	doc := filepath.Join(root, "tests", "a.php")
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	restarted, waiting := s.indexGeneration != generation, s.reconfigureLater
+	again := s.docs[other].snapshot != seen
+	s.mu.Unlock()
+	if again {
+		t.Error("the open analyzed the others again with the settings replaced")
+	}
+	if restarted || currentCfg(s) != before || !waiting {
+		t.Fatalf("during the build: restarted %v, configured %v, waiting %v", restarted, currentCfg(s) != before, waiting)
+	}
+	if fails {
+		old := discoverIndexFiles
+		discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+		t.Cleanup(func() { discoverIndexFiles = old })
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Fatal("not configured after the build")
+	}
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("indent %d, want 3", got)
+	}
+}
+
+// A folder deleted above an open document while the index builds: the
+// settings are taken once the build ends, which does not start again.
+func TestFolderDeletedDuringTheIndexBuild(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"styled/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New(), abstractclassinstantiation.New())
+	doc := filepath.Join(root, "styled", "a.php")
+	openDoc(s, doc)
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.mu.Lock()
+	generation := s.indexGeneration
+	s.mu.Unlock()
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	restarted := s.indexGeneration != generation
+	s.mu.Unlock()
+	if restarted || currentCfg(s) != before {
+		t.Fatalf("during the build: restarted %v, configured %v", restarted, currentCfg(s) != before)
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 4 {
+		t.Errorf("after the build: indent %d, want 4", got)
+	}
+}
+
+// below holds for the paths inside a folder, the filesystem root's too.
+func TestBelow(t *testing.T) {
+	sep := string(filepath.Separator)
+	for _, tc := range []struct {
+		path, dir string
+		want      bool
+	}{
+		{sep + "a.php", sep, true},
+		{sep + "p" + sep + "a.php", sep + "p", true},
+		{sep + "p", sep + "p", false},
+		{sep + "pq" + sep + "a.php", sep + "p", false},
+	} {
+		if got := below(tc.path, tc.dir); got != tc.want {
+			t.Errorf("below(%q, %q) = %v", tc.path, tc.dir, got)
+		}
+	}
+}
+
+// A build begun between a stale open and the worker's configuring makes
+// the configuring wait for it too.
+func TestReconfigureStaleWaitsForABuildBegunSince(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.mu.Lock()
+	s.indexing = true
+	s.mu.Unlock()
+	s.mu.Lock()
+	s.formatStale = map[string]bool{root: true}
+	s.mu.Unlock()
+	s.reconfigureStale(false)
+	s.mu.Lock()
+	waiting := s.reconfigureLater
+	s.indexing = false
+	s.mu.Unlock()
+	if !waiting || currentCfg(s) != before {
+		t.Errorf("waiting %v, configured %v", waiting, currentCfg(s) != before)
+	}
+}
+
+// A configuration built since a stale open asked for one dropped every
+// record: the worker does not configure again.
+func TestReconfigureStaleAfterAConfigurationSince(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.reconfigureStale(false) // formatStale empty
+	if currentCfg(s) != before {
+		t.Error("configured again with no record left")
+	}
+}
+
+// An .editorconfig change arriving during an index build with a change of
+// the Composer world (the build starts again, the batch not replayed) is
+// taken once the build ends.
+func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"styled/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New(), abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	doc := filepath.Join(root, "styled", "a.php")
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	s.mu.Lock()
+	s.index = nil
+	s.mu.Unlock()
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	writeTree(t, root, map[string]string{
+		"styled/.editorconfig": "[*.php]\nindent_size = 3\n",
+		"composer.json":        `{"autoload":{"psr-4":{"App\\":"styled/"}}}`,
+	})
+	s.queueFileChanges([]fileChange{
+		{URI: "file://" + filepath.Join(root, "styled", ".editorconfig"), Type: 2},
+		{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2},
+	})
+	// The world change started the build again on its own goroutine; once
+	// it ends (its analysis too), the configuring it put off runs.
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for engineIndent(t, s, doc) != 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("after the build: indent %d, want 3", engineIndent(t, s, doc))
+		}
+		waitFileChanges(t, s)
+		time.Sleep(time.Millisecond)
+	}
+	s.mu.Lock()
+	built := !s.indexing && s.index != nil
+	s.mu.Unlock()
+	if !built {
+		t.Error("the build started again published no index")
+	}
+}
+
+// A forced configuring met by another build stays forced after it, and
+// configures once that build ends.
+func TestForcedReconfigureMetByABuild(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.mu.Lock()
+	s.indexing = true
+	s.mu.Unlock()
+	s.reconfigureStale(true)
+	s.mu.Lock()
+	later, forced := s.reconfigureLater, s.formatLater
+	s.indexing = false
+	s.mu.Unlock()
+	if !later || !forced || currentCfg(s) != before {
+		t.Fatalf("put off %v, still forced %v, configured %v", later, forced, currentCfg(s) != before)
+	}
+	s.afterIndex() // the build ended
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Error("not configured once the build ended")
+	}
+}
+
+// A stale request a configuration since already answered is not put off
+// until a build running ends.
+func TestReconfigureStaleDoneIsNotPutOff(t *testing.T) {
+	s := &Server{indexing: true}
+	s.reconfigureStale(false)
+	if s.reconfigureLater {
+		t.Error("an answered request waits for the build")
+	}
+}
+
+// A stale open put off by a build, whose records a configuration since
+// dropped, configures nothing once the build ends.
+func TestAfterIndexWithNoRecordLeft(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.mu.Lock()
+	s.reconfigureLater = true
+	s.mu.Unlock()
+	s.afterIndex()
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Error("configured again with no record left and no format change")
+	}
+}

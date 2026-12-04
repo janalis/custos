@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -47,8 +46,66 @@ func (s *Server) open(p didOpenParams) {
 		d.opened = s.opens
 	}
 	s.docs[d.uri] = d
+	stale := s.formatStaleAbove(d.path)
+	if stale && s.indexing {
+		// Taken once the build ends (configuring would start it again):
+		// analyzed meanwhile as it is.
+		s.reconfigureLater, stale = true, false
+	}
+	s.readAbove(d.path)
 	s.mu.Unlock()
+	// An .editorconfig above it changed while no file analyzed read it: the
+	// settings resolved for the path before are stale. The worker configures
+	// again (in order with the configuration's own changes), then analyzes
+	// every document with the new engine: the buffer is only indexed here.
+	if stale {
+		s.indexOpened(d.uri) // first: the worker analyzes the others reading it
+		s.queueReconfigure(false)
+		return
+	}
 	s.analyzeChanged(d.uri)
+}
+
+// indexOpened indexes the buffer of uri as analyzeChanged does, leaving
+// its analysis to a refresh queued.
+func (s *Server) indexOpened(uri string) {
+	if !s.flowEnabled() {
+		s.indexPlain(uri)
+		return
+	}
+	s.indexDoc(uri)
+	s.reflowLater(uri)
+}
+
+// readAbove adds the folders above path to formatRead; s.mu is held.
+func (s *Server) readAbove(path string) {
+	if s.formatRead == nil {
+		s.formatRead = map[string]bool{}
+	}
+	for dir := filepath.Dir(path); !s.formatRead[dir]; {
+		s.formatRead[dir] = true
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return
+		}
+		dir = parent
+	}
+}
+
+// formatStaleAbove reports whether a folder above path is in formatStale;
+// s.mu is held.
+func (s *Server) formatStaleAbove(path string) bool {
+	for dir := filepath.Dir(path); len(s.formatStale) > 0; {
+		if s.formatStale[dir] {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+	return false
 }
 
 func isPHP(td textDocumentItem) bool {
@@ -87,7 +144,7 @@ func (s *Server) change(p didChangeParams) {
 		d.timer.Stop()
 	}
 	uri := d.uri
-	d.timer = time.AfterFunc(Debounce, func() { s.analyzeChanged(uri) })
+	d.timer = s.afterFunc(Debounce, func() { s.analyzeChanged(uri) })
 	s.mu.Unlock()
 }
 
@@ -347,10 +404,10 @@ func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
 		// The index alone serves the semantic rules: the buffer replaces
 		// the file there, with no summary to update.
-		changed := s.indexPlain(uri)
-		s.analyzeNow(uri) // first: the document edited
+		changed, seq := s.indexPlain(uri)
+		snapshot := s.analyzeNow(uri) // first: the document edited
 		if changed {
-			s.queueRefresh(false) // the others read its declarations
+			s.queueRefreshAfter(seq, uri, snapshot) // the others read its declarations
 		}
 		return
 	}
@@ -373,7 +430,7 @@ func (s *Server) reflowLater(uri string) {
 	if s.flowTimer != nil {
 		s.flowTimer.Stop()
 	}
-	s.flowTimer = time.AfterFunc(FlowDelay, s.reflowPending)
+	s.flowTimer = s.afterFunc(FlowDelay, s.reflowPending)
 }
 
 // reflowPending updates the flow summaries of the documents reflowLater

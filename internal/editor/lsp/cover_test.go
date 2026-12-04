@@ -526,7 +526,7 @@ func quiet(t testing.TB, s *Server) {
 		busy := s.diskWorking
 		s.diskQueueMu.Unlock()
 		s.mu.Lock()
-		busy = busy || s.reflowing || s.flowRefreshing != 0
+		busy = busy || s.reflowing || s.flowRefreshing != 0 || s.timers.Load() != 0
 		s.mu.Unlock()
 		if !armed && !busy {
 			return
