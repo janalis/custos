@@ -107,6 +107,7 @@ func (s *Server) configure() error {
 		}
 	}
 	s.cfg, s.engine, s.baseline = cfg, e, bl
+	s.formatStale = nil // a new configuration reads every .editorconfig again
 	registered := s.watched != nil
 	s.mu.Unlock()
 	if registered {

@@ -320,3 +320,17 @@ func TestEditorValuesBounds(t *testing.T) {
 		t.Errorf("values: %v", v)
 	}
 }
+
+// Whether the format settings read .editorconfig files: by default, built
+// by hand or loaded, unless the "format" section turns them off.
+func TestReadsEditorConfig(t *testing.T) {
+	if !(&Config{}).ReadsEditorConfig() {
+		t.Error("a Config built by hand reads no .editorconfig")
+	}
+	if c, _ := loadFormat(t, map[string]string{}); !c.ReadsEditorConfig() {
+		t.Error("the default configuration reads no .editorconfig")
+	}
+	if c, _ := loadFormat(t, map[string]string{FileName: `{"format":{"editorconfig":false}}`}); c.ReadsEditorConfig() {
+		t.Error("format.editorconfig false still reads .editorconfig")
+	}
+}

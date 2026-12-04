@@ -9,12 +9,20 @@ import (
 	"github.com/janalis/custos/internal/project"
 )
 
-func (s *Server) reanalyzeAll() {
+func (s *Server) reanalyzeAll() { s.reanalyzeBut(nil) }
+
+// reanalyzeBut analyzes every document again but the one fresh holds, when
+// its analysis is still the one published, of the text, with the engine in
+// use.
+func (s *Server) reanalyzeBut(fresh *freshAnalysis) {
 	s.refreshComplexity()
 	s.mu.Lock()
 	s.complexityUnseen = false
 	uris := make([]string, 0, len(s.docs))
-	for u := range s.docs {
+	for u, d := range s.docs {
+		if fresh != nil && u == fresh.uri && d == fresh.doc && d.snapshot == fresh.snapshot && d.analyzed == d.version && d.analysisEngine == s.engine {
+			continue
+		}
 		uris = append(uris, u)
 	}
 	s.mu.Unlock()
@@ -27,13 +35,14 @@ func (s *Server) reanalyzeAll() {
 var acquireSlot = func(s *Server) { s.sem <- struct{}{} }
 
 // analyzeNow analyzes the current text of uri and publishes diagnostics if
-// the document did not change meanwhile.
-func (s *Server) analyzeNow(uri string) {
+// the document did not change meanwhile; it returns the snapshot published,
+// 0 for none.
+func (s *Server) analyzeNow(uri string) uint64 {
 	s.mu.Lock()
 	d, ok := s.docs[uri]
 	if !ok || s.engine == nil {
 		s.mu.Unlock()
-		return
+		return 0
 	}
 	original, revision := d, d.revision
 	text, version, path, e, cfg, bl, lines := d.text, d.version, d.path, s.engine, s.cfg, s.baseline, d.lines
@@ -52,7 +61,7 @@ func (s *Server) analyzeNow(uri string) {
 	if waited {
 		// Changed while waiting for a slot: a later analysis covers it.
 		<-s.sem
-		return
+		return 0
 	}
 	analyzer := withBaseline(e, bl)
 	result := s.guardedAnalysis(path, func() diagnostic.FileResult {
@@ -72,7 +81,7 @@ func (s *Server) analyzeNow(uri string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !current() {
-		return
+		return 0
 	}
 	statusChanged := d.analysisStatus != status
 	d.analysisStatus = status
@@ -89,6 +98,7 @@ func (s *Server) analyzeNow(uri string) {
 	// Keep validation and publication ordered with document/model replacement.
 	v := version
 	_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Version: &v, Diagnostics: diags})
+	return d.snapshot
 }
 
 func toRange(lines *syntax.LineIndex, sp syntax.Span) lspRange {

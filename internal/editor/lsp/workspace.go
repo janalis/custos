@@ -70,7 +70,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 			defer s.diskMu.Unlock()
 			return s.replay(queued)
 		}()
-		s.refreshAfter(true, reflow)
+		s.refreshAfter(true, reflow, nil)
 	})
 }
 
@@ -110,7 +110,14 @@ func (s *Server) applyFileChanges() {
 			return
 		}
 		batch, refresh, reflow := slices.Concat(s.diskQueue...), s.diskRefresh, s.diskReflow
+		fresh := s.diskFresh
+		if s.diskStale || len(batch) > 0 {
+			fresh = nil // something else changed: every document is analyzed
+		}
 		s.diskQueue, s.diskRefresh, s.diskReflow = nil, false, false
+		// diskFreshSeq stays: a request of an earlier install arriving late
+		// may have read the index before a later one.
+		s.diskFresh, s.diskStale = nil, false
 		s.diskQueueMu.Unlock()
 		func() {
 			s.diskMu.Lock()
@@ -124,7 +131,7 @@ func (s *Server) applyFileChanges() {
 		// does: an index build ending meanwhile publishes without waiting.
 		func() {
 			defer s.guard("analyzing again", nil)
-			s.refreshAfter(refresh, reflow)
+			s.refreshAfter(refresh, reflow, fresh)
 		}()
 	}
 }
@@ -136,6 +143,31 @@ func (s *Server) applyFileChanges() {
 func (s *Server) queueRefresh(reflow bool) {
 	s.diskQueueMu.Lock()
 	defer s.diskQueueMu.Unlock()
+	s.diskStale = true
+	s.queueRefreshLocked(reflow)
+}
+
+// queueRefreshAfter queues the refresh an edit of uri installed (plain
+// install seq) asks for, its own analysis published as snapshot (0 for
+// none): when only edits ask for the refresh, the document of the latest
+// install is left as it is if that analysis still stands (it read the
+// index with every plain install up to its own; one coming later asks for
+// a refresh of its own).
+func (s *Server) queueRefreshAfter(seq uint64, uri string, snapshot uint64) {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	if seq > s.diskFreshSeq {
+		// Not published (0), it never matches the document's (see
+		// reanalyzeBut).
+		s.mu.Lock()
+		s.diskFreshSeq, s.diskFresh = seq, &freshAnalysis{uri: uri, doc: s.docs[uri], snapshot: snapshot}
+		s.mu.Unlock()
+	}
+	s.queueRefreshLocked(false)
+}
+
+// queueRefreshLocked queues a refresh; s.diskQueueMu is held.
+func (s *Server) queueRefreshLocked(reflow bool) {
 	s.diskRefresh = true
 	s.diskReflow = s.diskReflow || reflow
 	if !s.diskWorking {
@@ -454,17 +486,17 @@ func (ch fileChange) file() string {
 // Changes arriving while the initial index is built are queued and replayed.
 func (s *Server) watchedFilesChanged(changes []fileChange) {
 	refresh, reflow := s.applyChanges(changes)
-	s.refreshAfter(refresh, reflow)
+	s.refreshAfter(refresh, reflow, nil)
 }
 
 // refreshAfter rebuilds the flow summaries (reflow) and analyzes the open
 // documents again (refresh) after file changes applied.
-func (s *Server) refreshAfter(refresh, reflow bool) {
+func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 	if reflow {
 		s.refreshFlow()
 	}
 	if refresh {
-		s.reanalyzeAll()
+		s.reanalyzeBut(fresh)
 	}
 }
 
@@ -481,7 +513,21 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
-	if touches(configInputs(cfg, root), changes) || cfg != nil && formatConfigChanged(cfg, open, changes) {
+	formatChanged, unread := false, []string(nil)
+	if cfg != nil {
+		formatChanged, unread = formatConfigChanged(cfg, open, changes)
+	}
+	if !formatChanged && len(unread) > 0 {
+		s.mu.Lock()
+		if s.formatStale == nil {
+			s.formatStale = map[string]bool{}
+		}
+		for _, dir := range unread {
+			s.formatStale[dir] = true
+		}
+		s.mu.Unlock()
+	}
+	if touches(configInputs(cfg, root), changes) || formatChanged {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
@@ -640,9 +686,12 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 
 // formatConfigChanged reports whether changes touch a file the format
 // settings read: another formatter's configuration at the configuration
-// root, or an .editorconfig where a file analyzed may read it, an open
-// document (wherever it lies) or a file the analysis walk reaches.
-func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) bool {
+// root, or, when .editorconfig files are read, one where a file analyzed
+// may read it, an open document (wherever it lies) or a file the analysis
+// walk reaches, or a folder deleted above an open document. Else it
+// returns the folders of the .editorconfig files changed where no file
+// analyzed reads them.
+func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) (bool, []string) {
 	var scope *project.Scope // built when a change may need it
 	applies := func(dir string) bool {
 		if scope == nil {
@@ -652,18 +701,29 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 			return filepath.Dir(doc) == dir || strings.HasPrefix(doc, dir+string(filepath.Separator))
 		})
 	}
+	editor := cfg.ReadsEditorConfig()
 	created := map[string]bool{}
+	var unread []string
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
 		switch base := filepath.Base(path); {
 		case base == ".editorconfig":
-			if applies(filepath.Dir(path)) {
-				return true
+			if !editor {
+				continue
 			}
+			if applies(filepath.Dir(path)) {
+				return true, nil
+			}
+			unread = append(unread, filepath.Dir(path))
 		case otherFormatterName(base):
 			if filepath.Dir(path) == cfg.Root {
-				return true
+				return true, nil
 			}
+		case !editor:
+		case ch.Type == 3 && slices.ContainsFunc(open, func(doc string) bool { return strings.HasPrefix(doc, path+string(filepath.Separator)) }):
+			// Gone with its folder, an .editorconfig above the document
+			// may be: it cannot be read any more to tell.
+			return true, nil
 		case ch.Type == 1 && applies(path):
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true
@@ -674,10 +734,10 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 	// with its parent is walked with it.
 	for dir := range created {
 		if !createdAbove(created, dir) && holdsFormatConfig(dir, applies) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, unread
 }
 
 // otherFormatterName reports whether a file named base configures another
@@ -768,9 +828,11 @@ func (s *Server) indexDoc(uri string) {
 // indexPlain installs uri's buffer in the index, if built, with none of
 // the bookkeeping flow summaries need (see installBuffer), and reports
 // whether its declarations changed.
-func (s *Server) indexPlain(uri string) bool {
+func (s *Server) indexPlain(uri string) (bool, uint64) {
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
+	s.plainInstalls++
+	seq := s.plainInstalls
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
 	d, ok := s.docs[uri]
@@ -784,7 +846,7 @@ func (s *Server) indexPlain(uri string) bool {
 	}
 	s.mu.Unlock()
 	if ix == nil || !ok {
-		return false
+		return false, seq
 	}
 	before := ix.Symbols(path)
 	was := before
@@ -794,7 +856,7 @@ func (s *Server) indexPlain(uri string) bool {
 	fs := addSource(ix, cfg, path, text)
 	// No summaries: analyzing every document again is enough.
 	resettled := s.resettle(ix, cfg, [2]*index.FileSymbols{before, fs})
-	return resettled || index.Fingerprint(fs) != index.Fingerprint(was)
+	return resettled || index.Fingerprint(fs) != index.Fingerprint(was), seq
 }
 
 // installChange applies one file change to the index. Under installMu,

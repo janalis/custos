@@ -582,7 +582,7 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 		dir := filepath.Join(root, strings.Split(name, "/")[0])
-		if got := formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
+		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
 			t.Errorf("%s created: format settings changed %v, want %v", name, got, want)
 		}
 	}
@@ -598,7 +598,7 @@ func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "styled", ".editorconfig"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
+	if !formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
 		t.Fatal("a folder created with format settings in a project under vendor/ is ignored")
 	}
 }
@@ -753,10 +753,10 @@ func TestFileReportedTwice(t *testing.T) {
 	if reads != 1 {
 		t.Fatalf("a file reported twice was read %d times", reads)
 	}
-	if formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
+	if formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
 		t.Fatal("a dependency's format settings count as the project's")
 	}
-	if !formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
+	if !formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
 		t.Fatal("the project's format settings do not count")
 	}
 }
@@ -815,7 +815,7 @@ func TestFolderChangedAndVendorNames(t *testing.T) {
 		t.Fatal("a change reported on a folder walked it")
 	}
 	for name, want := range map[string]bool{"src/.editorconfig": true, "vendor/.editorconfig": false, "deps/acme/.editorconfig": true, "vendor-bin/cs/vendor/x/.editorconfig": false} {
-		if got := formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
+		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
 			t.Errorf("%s changed: format settings changed %v, want %v", name, got, want)
 		}
 	}
@@ -850,7 +850,7 @@ func TestFormatSettingsOfProjectPaths(t *testing.T) {
 		{[]string{"."}, "lib/.git/.editorconfig", false},
 	} {
 		path := filepath.Join(root, filepath.FromSlash(tc.changed))
-		if got := formatConfigChanged(testConfig(root, tc.paths...), nil, []fileChange{{URI: "file://" + path, Type: 2}}); got != tc.want {
+		if got := formatChanges(testConfig(root, tc.paths...), nil, []fileChange{{URI: "file://" + path, Type: 2}}); got != tc.want {
 			t.Errorf("paths %v, %s changed: %v, want %v", tc.paths, tc.changed, got, tc.want)
 		}
 	}
@@ -865,7 +865,7 @@ func TestFormatSettingsOfProjectPaths(t *testing.T) {
 			if err := os.WriteFile(path, nil, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if got := formatConfigChanged(testConfig(root, "packages/vendor/acme"), nil, []fileChange{{URI: "file://" + filepath.Join(root, "packages"), Type: 1}}); got != want {
+			if got := formatChanges(testConfig(root, "packages/vendor/acme"), nil, []fileChange{{URI: "file://" + filepath.Join(root, "packages"), Type: 1}}); got != want {
 				t.Fatalf("packages created holding %s: %v, want %v", name, got, want)
 			}
 		})
@@ -882,10 +882,10 @@ func TestFormatSettingsOfOpenDocuments(t *testing.T) {
 	change := func(name string) []fileChange {
 		return []fileChange{{URI: "file://" + filepath.Join(root, filepath.FromSlash(name)), Type: 2}}
 	}
-	if formatConfigChanged(cfg, nil, change("tests/.editorconfig")) || !formatConfigChanged(cfg, []string{doc}, change("tests/.editorconfig")) {
+	if formatChanges(cfg, nil, change("tests/.editorconfig")) || !formatChanges(cfg, []string{doc}, change("tests/.editorconfig")) {
 		t.Fatal("settings above an open document outside the paths told wrong")
 	}
-	if !formatConfigChanged(cfg, nil, change("pint.json")) || formatConfigChanged(cfg, nil, change("src/pint.json")) {
+	if !formatChanges(cfg, nil, change("pint.json")) || formatChanges(cfg, nil, change("src/pint.json")) {
 		t.Fatal("another formatter's settings told wrong")
 	}
 	// A folder created holding one: walked down to the open document.
@@ -896,7 +896,7 @@ func TestFormatSettingsOfOpenDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	created := []fileChange{{URI: "file://" + filepath.Join(root, "tests"), Type: 1}}
-	if formatConfigChanged(cfg, nil, created) || !formatConfigChanged(cfg, []string{filepath.Join(root, "tests", "unit", "A.php")}, created) {
+	if formatChanges(cfg, nil, created) || !formatChanges(cfg, []string{filepath.Join(root, "tests", "unit", "A.php")}, created) {
 		t.Fatal("a folder created above an open document told wrong")
 	}
 }
@@ -1708,4 +1708,10 @@ func TestOpeningAViewAgainKeepsHowLongItIsOpen(t *testing.T) {
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Older" {
 		t.Errorf("the index holds %+v, not the view open longer", fs)
 	}
+}
+
+// formatChanges reports whether changes reconfigure the format settings.
+func formatChanges(cfg *config.Config, open []string, changes []fileChange) bool {
+	changed, _ := formatConfigChanged(cfg, open, changes)
+	return changed
 }

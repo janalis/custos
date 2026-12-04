@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -47,7 +46,17 @@ func (s *Server) open(p didOpenParams) {
 		d.opened = s.opens
 	}
 	s.docs[d.uri] = d
+	stale := slices.ContainsFunc(slices.Collect(maps.Keys(s.formatStale)), func(dir string) bool {
+		return strings.HasPrefix(d.path, dir+string(filepath.Separator))
+	})
 	s.mu.Unlock()
+	// An .editorconfig above it changed while no file analyzed read it:
+	// the settings resolved for the path before are stale.
+	if stale {
+		if err := s.configure(); err != nil {
+			s.logf("configuration: %v", err)
+		}
+	}
 	s.analyzeChanged(d.uri)
 }
 
@@ -87,7 +96,7 @@ func (s *Server) change(p didChangeParams) {
 		d.timer.Stop()
 	}
 	uri := d.uri
-	d.timer = time.AfterFunc(Debounce, func() { s.analyzeChanged(uri) })
+	d.timer = s.afterFunc(Debounce, func() { s.analyzeChanged(uri) })
 	s.mu.Unlock()
 }
 
@@ -347,10 +356,10 @@ func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
 		// The index alone serves the semantic rules: the buffer replaces
 		// the file there, with no summary to update.
-		changed := s.indexPlain(uri)
-		s.analyzeNow(uri) // first: the document edited
+		changed, seq := s.indexPlain(uri)
+		snapshot := s.analyzeNow(uri) // first: the document edited
 		if changed {
-			s.queueRefresh(false) // the others read its declarations
+			s.queueRefreshAfter(seq, uri, snapshot) // the others read its declarations
 		}
 		return
 	}
@@ -373,7 +382,7 @@ func (s *Server) reflowLater(uri string) {
 	if s.flowTimer != nil {
 		s.flowTimer.Stop()
 	}
-	s.flowTimer = time.AfterFunc(FlowDelay, s.reflowPending)
+	s.flowTimer = s.afterFunc(FlowDelay, s.reflowPending)
 }
 
 // reflowPending updates the flow summaries of the documents reflowLater

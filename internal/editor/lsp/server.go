@@ -8,6 +8,7 @@ import (
 	"io"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -51,7 +52,7 @@ type document struct {
 	lines           *syntax.LineIndex
 	findings        []diagnostic.Finding // for analyzedVersion
 	analyzed        int                  // version the findings belong to (-1 = none)
-	timer           *time.Timer
+	timer           *pendingTimer
 }
 
 // typedState is declarations the index held for a buffer between two
@@ -124,6 +125,16 @@ type Server struct {
 	// takes (see queueRefresh).
 	diskRefresh, diskReflow bool
 	diskWorking             bool
+	// diskFresh is the analysis of an edited document a refresh queued only
+	// after edits (see queueRefreshAfter) may leave as it is: the one of
+	// the latest plain install any refresh asked for, diskFreshSeq;
+	// diskStale is set when any other refresh is queued.
+	diskFresh    *freshAnalysis
+	diskFreshSeq uint64
+	diskStale    bool
+	// plainInstalls numbers the buffers indexPlain installs, under
+	// installMu.
+	plainInstalls uint64
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.
@@ -156,6 +167,11 @@ type Server struct {
 	// indexFailed: the last index build was abandoned, and none began
 	// since; a change of the project paths, or one created, builds again.
 	indexFailed bool
+	// formatStale holds the folders of the .editorconfig files changed
+	// since the configuration was built where no file analyzed read them:
+	// a document opened below one takes the configuration again (the
+	// format settings of a path are resolved once a configuration).
+	formatStale map[string]bool
 	// watchID numbers the watcher registrations (see registerWatchers),
 	// under watchMu.
 	watchID      int
@@ -191,8 +207,11 @@ type Server struct {
 	reflowQueue map[string]bool
 	// flowPending holds the documents edited since flowTimer was set.
 	flowPending map[string]bool
-	flowTimer   *time.Timer
-	shutdown    bool
+	flowTimer   *pendingTimer
+	// timers counts the timers armed (see afterFunc), until each one's
+	// function returns or it is stopped.
+	timers   atomic.Int64
+	shutdown bool
 	// sem bounds concurrent analyses.
 	sem chan struct{}
 }
@@ -258,4 +277,38 @@ func (s *Server) guard(what string, onPanic func()) {
 
 func (s *Server) logf(format string, args ...any) {
 	_ = s.c.notify("window/logMessage", map[string]any{"type": 3, "message": "custos: " + fmt.Sprintf(format, args...)})
+}
+
+// pendingTimer is a timer counted in Server.timers until its function
+// returns or it is stopped.
+type pendingTimer struct {
+	t      *time.Timer
+	timers *atomic.Int64
+}
+
+// afterFunc runs f after d, counted in s.timers from now until f returns:
+// a timer fired whose function still runs counts.
+func (s *Server) afterFunc(d time.Duration, f func()) *pendingTimer {
+	s.timers.Add(1)
+	return &pendingTimer{t: time.AfterFunc(d, func() {
+		defer s.timers.Add(-1)
+		f()
+	}), timers: &s.timers}
+}
+
+// Stop stops the timer, and reports whether it did before it fired.
+func (p *pendingTimer) Stop() bool {
+	if p.t.Stop() {
+		p.timers.Add(-1)
+		return true
+	}
+	return false
+}
+
+// freshAnalysis is an analysis published of a document after its buffer
+// was installed (see analyzeNow).
+type freshAnalysis struct {
+	uri      string
+	doc      *document
+	snapshot uint64
 }

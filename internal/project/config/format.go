@@ -175,6 +175,12 @@ func (c *Config) FormatResolver(flags FormatFlags) (*FormatResolver, error) {
 	return r, nil
 }
 
+// ReadsEditorConfig reports whether the format settings read .editorconfig
+// files (a Config built by hand does, as the default "format" section).
+func (c *Config) ReadsEditorConfig() bool {
+	return c.Format.imported == nil || c.Format.EditorConfig
+}
+
 // FormatSettings returns the format settings of the file path.
 func (c *Config) FormatSettings(path string, flags FormatFlags) (*format.Resolved, error) {
 	r, err := c.FormatResolver(flags)
