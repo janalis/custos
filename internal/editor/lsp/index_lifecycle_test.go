@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
@@ -897,5 +898,87 @@ func TestFormatSettingsOfOpenDocuments(t *testing.T) {
 	created := []fileChange{{URI: "file://" + filepath.Join(root, "tests"), Type: 1}}
 	if formatConfigChanged(cfg, nil, created) || !formatConfigChanged(cfg, []string{filepath.Join(root, "tests", "unit", "A.php")}, created) {
 		t.Fatal("a folder created above an open document told wrong")
+	}
+}
+
+// A change of how files parse (the PHP version, short open tags) builds the
+// index and the summaries again: those in use were read the old way.
+func TestParseOptionsChangeRebuildsTheIndex(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "legacy.php")
+	if err := os.WriteFile(path, []byte("<? function legacy() {} ?>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"shortOpenTag":false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.mu.Lock()
+	before := s.index
+	s.flow = &flow.Snapshot{} // summaries read the old way
+	s.mu.Unlock()
+	if fs := before.Symbols(path); fs != nil && len(fs.Functions) != 0 {
+		t.Fatal("short open tags read as PHP while off")
+	}
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"shortOpenTag":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	stale := s.flow != nil
+	s.mu.Unlock()
+	if stale {
+		t.Fatal("summaries read the old way stay in use")
+	}
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		s.mu.Lock()
+		ix, indexing := s.index, s.indexing
+		s.mu.Unlock()
+		if ix != nil && ix != before && !indexing {
+			if fs := ix.Symbols(path); fs == nil || len(fs.Functions) != 1 {
+				t.Fatal("the rebuilt index does not read short open tags")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("turning short open tags on did not build the index again")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// With no flow nor complexity rule, the index still serves the semantic
+// rules: an open document's buffer is indexed at each analysis, with no
+// flow bookkeeping left behind.
+func TestBufferIndexedWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php function before(){}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if s.flowEnabled() {
+		t.Fatal("the rule runs flow")
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php function after(){}"}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Functions) != 1 || fs.Functions[0].FQN != "after" {
+		t.Fatal("the buffer is not indexed")
+	}
+	if len(s.flowTypedStates) != 0 {
+		t.Fatalf("flow states recorded with no flow: %v", s.flowTypedStates)
 	}
 }

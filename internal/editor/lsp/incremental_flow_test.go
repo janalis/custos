@@ -1883,3 +1883,46 @@ func TestOpenBufferUnderTwoURIs(t *testing.T) {
 		t.Fatal("a file no document holds is open")
 	}
 }
+
+// Building the complexity view again after such a close takes seconds on a
+// large project: the close returns first, the file event worker does it.
+func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	const saved = "<?php function f($s) { return $s; }"
+	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	uri, other := "file://"+path, "file://"+filepath.Join(root, "other.php")
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " // edited"), revision: 1}
+	s.docs[other] = &document{uri: other, path: filepath.Join(root, "other.php"), text: []byte("<?php"), analyzed: -1}
+	s.refreshComplexity()
+	release := make(chan struct{})
+	old := acquireSlot
+	t.Cleanup(func() { acquireSlot = old })
+	acquireSlot = func(s *Server) {
+		<-release // the analysis after the close waits
+		old(s)
+	}
+	closed := make(chan struct{})
+	go func() {
+		s.close(uri)
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(testbudget.Of(5 * time.Second)):
+		t.Fatal("closing waited for the documents to be analyzed again")
+	}
+	close(release)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs[other].analyzed == -1 {
+		t.Fatal("the documents were not analyzed again")
+	}
+}

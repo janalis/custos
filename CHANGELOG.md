@@ -97,6 +97,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, with semantic rules but no flow or complexity rule, an
+  open document's edits now reach the project index at each analysis:
+  before, other files kept reading the declarations it had when the index
+  was built.
+- Changing the PHP version or `shortOpenTag` while the editor runs builds
+  the project index and the flow summaries again; before, they kept the
+  files as read the old way (code after `<?` stayed unseen).
+- Closing an edited document, when no project index is built, no longer
+  blocks the editor's requests while the complexity view is built again
+  (seconds on a large project): it happens in the background.
 - The editor no longer stays stuck "indexing" after a Composer change when
   flow summaries were published during the rebuild: file events kept
   piling up and were never applied until the settings changed.

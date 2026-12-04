@@ -113,6 +113,9 @@ type Server struct {
 	diskMu      sync.Mutex
 	diskQueueMu sync.Mutex
 	diskQueue   [][]fileChange
+	// diskRefresh asks the worker to analyze every document again after
+	// the batch it takes (see queueRefresh).
+	diskRefresh bool
 	diskWorking bool
 	// flowRefreshing is the epoch of the full build in progress, 0 for
 	// none; flowAfter holds the documents edited meanwhile, whose pause it

@@ -194,7 +194,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		// An index build in progress analyzes every document once it ends.
 		if needsComplexity && costsRead && !indexing {
 			if saved, err := readSaved(path); err != nil || !bytes.Equal(costs, saved) {
-				s.reanalyzeAll() // builds the view again first
+				s.queueRefresh() // builds the view again first
 			}
 		}
 		return
@@ -280,6 +280,9 @@ func (s *Server) flowEnabled() bool {
 // edited document's scan facts come from its own text.
 func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
+		// The index alone serves the semantic rules: the buffer replaces
+		// the file there, with no summary to update.
+		s.indexPlain(uri)
 		s.analyzeNow(uri)
 		return
 	}

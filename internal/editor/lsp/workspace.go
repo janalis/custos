@@ -104,13 +104,13 @@ func (s *Server) queueFileChanges(changes []fileChange) {
 func (s *Server) applyFileChanges() {
 	for {
 		s.diskQueueMu.Lock()
-		if len(s.diskQueue) == 0 {
+		if len(s.diskQueue) == 0 && !s.diskRefresh {
 			s.diskWorking = false
 			s.diskQueueMu.Unlock()
 			return
 		}
-		batch := slices.Concat(s.diskQueue...)
-		s.diskQueue = nil
+		batch, refresh := slices.Concat(s.diskQueue...), s.diskRefresh
+		s.diskQueue, s.diskRefresh = nil, false
 		s.diskQueueMu.Unlock()
 		func() {
 			defer s.guard("file changes", nil)
@@ -118,6 +118,25 @@ func (s *Server) applyFileChanges() {
 			defer s.diskMu.Unlock()
 			s.watchedFilesChanged(batch)
 		}()
+		if refresh {
+			func() {
+				defer s.guard("analyzing again", nil)
+				s.reanalyzeAll()
+			}()
+		}
+	}
+}
+
+// queueRefresh has the file event worker analyze every document again
+// (building the views they read first), off the goroutine dispatching
+// requests: on a large project that takes seconds.
+func (s *Server) queueRefresh() {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskRefresh = true
+	if !s.diskWorking {
+		s.diskWorking = true
+		go s.applyFileChanges()
 	}
 }
 
@@ -595,6 +614,20 @@ func (s *Server) indexDoc(uri string) {
 	s.mu.Unlock()
 	if ix != nil {
 		s.installBuffer(ix, cfg, uri)
+	}
+}
+
+// indexPlain installs uri's buffer in the index, if built, with none of
+// the bookkeeping flow summaries need (see installBuffer).
+func (s *Server) indexPlain(uri string) {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	d, ok := s.docs[uri]
+	s.mu.Unlock()
+	if ix != nil && ok {
+		addSource(ix, cfg, d.path, d.text)
 	}
 }
 
