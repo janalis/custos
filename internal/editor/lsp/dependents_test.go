@@ -1077,3 +1077,40 @@ func TestReadAgainCopiesNames(t *testing.T) {
 		t.Error("the class name read again points into its source")
 	}
 }
+
+// A file changed on disk is indexed with no reference to the text read:
+// the index outlives it.
+func TestDiskChangeCopiesNames(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "b.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	src := []byte(`<?php class Bee {}`)
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	readChanged = func(p string) ([]byte, error) {
+		if p == path {
+			return src, nil
+		}
+		return old(p)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 2}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	fs := s.index.Symbols(path)
+	s.mu.Unlock()
+	if fs == nil || len(fs.Classes) != 1 {
+		t.Fatalf("indexed %+v", fs)
+	}
+	start := uintptr(unsafe.Pointer(&src[0]))
+	if p := uintptr(unsafe.Pointer(unsafe.StringData(fs.Classes[0].FQN))); p >= start && p < start+uintptr(len(src)) {
+		t.Error("the class name indexed points into the text read")
+	}
+}

@@ -1350,7 +1350,14 @@ func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
 	waitFileChanges(t, s)
 	first, second := "file://"+path, "file://localhost"+path
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	var p didChangeParams
+	p.TextDocument = versionedTextDocumentIdentifierInt{URI: second, Version: 2}
+	p.ContentChanges = append(p.ContentChanges, struct {
+		Range *lspRange `json:"range"`
+		Text  string    `json:"text"`
+	}{Text: "<?php class Second {}"})
+	s.change(p)
 	s.indexPlain(second)
 	s.mu.Lock()
 	text, _ := s.openBuffer(path)
@@ -1435,5 +1442,76 @@ func TestTwoURIsKeepTheBufferEditedWithoutFlow(t *testing.T) {
 	defer s.mu.Unlock()
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
 		t.Errorf("the index holds %+v, not the buffer edited last", fs)
+	}
+}
+
+// A full flow build installs a path still open under another URI once the
+// URI it listed closed: the build reads that buffer, not the disk.
+func TestFlowBuildInstallsAPathByAnyURI(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	second := "file://localhost" + path
+	s.mu.Lock()
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
+	s.mu.Unlock()
+	fs, text, ok, _ := s.installBuffer(s.index, s.cfg, path)
+	if !ok || string(text) != "<?php class Second {}" || len(fs.Classes) != 1 {
+		t.Fatalf("installed %v %q, want the buffer of %s", ok, text, second)
+	}
+}
+
+// Opening a file again under another URI (a peek at its saved text) keeps
+// indexed the buffer already open, edited and unsaved: only an edit
+// switches.
+func TestOpeningASecondViewKeepsTheBufferEdited(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class Edited {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Errorf("the index holds %+v, not the buffer open first", fs)
+	}
+}
+
+// Closing one of two URIs of a path keeps what the path's buffer was read
+// as (typed states, the runs since): the other URI holds it open.
+func TestClosingOneURIKeepsThePathsFlowState(t *testing.T) {
+	s := whiteBox(t, t.TempDir(), io.Discard, untrustedshellcommand.New())
+	path := "/p/a.inc"
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php")}
+	s.flowTypedStates = map[string][]typedState{path: {{}}}
+	s.flowSince = map[string]typedSince{path: {runs: 1}}
+	s.flowEdited = map[string]*index.FileSymbols{path: {Path: path}}
+	s.mu.Unlock()
+	s.close(first)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, since := s.flowSince[path]
+	if len(s.flowTypedStates[path]) != 1 || !since || s.flowEdited[path] == nil {
+		t.Error("closing one URI dropped the flow state of the path the other holds")
 	}
 }

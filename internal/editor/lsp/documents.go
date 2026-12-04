@@ -23,8 +23,12 @@ func (s *Server) open(p didOpenParams) {
 	d := &document{uri: p.TextDocument.URI, path: uriToPath(p.TextDocument.URI), version: p.TextDocument.Version, text: []byte(p.TextDocument.Text), analyzed: -1}
 	d.lines = syntax.NewLineIndex(d.text)
 	s.mu.Lock()
+	// A path open already keeps the buffer indexed (edited maybe, unsaved):
+	// an edit of this one switches.
+	if _, open := s.openBuffer(d.path); !open {
+		s.indexedFrom(d.path, d.uri)
+	}
 	s.docs[d.uri] = d
-	s.indexedFrom(d.path, d.uri)
 	s.mu.Unlock()
 	s.analyzeChanged(d.uri)
 }
@@ -79,18 +83,22 @@ func (s *Server) close(uri string) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		d, ok := s.docs[uri]
+		delete(s.docs, uri)
 		if ok {
 			if d.timer != nil {
 				d.timer.Stop()
 			}
-			typed = s.flowTypedStates[d.path]
-			delete(s.flowTypedStates, d.path)
-			delete(s.flowSince, d.path)
-			delete(s.flowEdited, d.path)
-		}
-		delete(s.docs, uri)
-		if ok && s.edited[d.path] == uri {
-			delete(s.edited, d.path)
+			if s.edited[d.path] == uri {
+				delete(s.edited, d.path)
+			}
+			// What the path's buffer was read as stays while another URI
+			// holds it open.
+			if _, open := s.openBuffer(d.path); !open {
+				typed = s.flowTypedStates[d.path]
+				delete(s.flowTypedStates, d.path)
+				delete(s.flowSince, d.path)
+				delete(s.flowEdited, d.path)
+			}
 		}
 		_ = s.c.notify("textDocument/publishDiagnostics", publishDiagnosticsParams{URI: uri, Diagnostics: []protocolDiagnostic{}})
 		return d

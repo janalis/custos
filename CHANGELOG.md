@@ -110,8 +110,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   or a close of the other. Before, which one an install took could change
   from one to the next, or drop the edits of the other. Closing one of
   the two URIs of a file other than `.php` keeps the other's buffer
-  indexed, rules reading summaries on. The complexity view, which was
-  never published while a file was open twice, reads that buffer too.
+  indexed, rules reading summaries on. Opening a second view of a file
+  keeps the first one's unsaved buffer indexed until the second is
+  edited. The complexity view, which was never published while a file was
+  open twice, reads that buffer too.
 - In the editor, closing a document whose file is not named `.php` no
   longer keeps the whole saved text in memory until the next index
   build: only the names its declarations hold are kept.

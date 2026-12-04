@@ -747,9 +747,13 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 func (s *Server) indexDoc(uri string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
+	path := ""
+	if d, ok := s.docs[uri]; ok {
+		path = d.path
+	}
 	s.mu.Unlock()
 	if ix != nil {
-		if _, _, _, resettled := s.installBuffer(ix, cfg, uri); resettled {
+		if _, _, _, resettled := s.installBuffer(ix, cfg, path); resettled {
 			// Files settled again, which no update is told: the build in use
 			// is no longer updated, and the pause after the edit builds the
 			// summaries again (once, not at each analysis).
@@ -817,7 +821,7 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	case ch.Type == 3 || err != nil:
 		ix.Remove(path)
 	default:
-		after = addSource(ix, cfg, path, src)
+		after = addKept(ix, cfg, path, src) // the index outlives src
 	}
 	return [2]*index.FileSymbols{before, after}
 }
@@ -840,29 +844,24 @@ func (s *Server) openBuffer(path string) (text []byte, open bool) {
 // them with the text read, recording those it replaces (see typedChanges):
 // a flow update or build may have read them. ok is false, and nothing is
 // installed, when the document is closed: the index holds its file.
-func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
+func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	// Two installs at once would both record the same declarations
 	// replaced, and lose those the first installed; a close (see close)
 	// waits for the install in progress.
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
-	return s.installLocked(ix, cfg, uri)
+	return s.installLocked(ix, cfg, path)
 }
 
 // installLocked is installBuffer, installMu held; resettled reports
 // whether files resting on the buffer's declarations were settled again
 // (see resettle): summaries built on them are built again unless the
 // caller builds them all anyway.
-func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
+func (s *Server) installLocked(ix *index.Index, cfg *config.Config, path string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	s.mu.Lock()
-	d, ok := s.docs[uri]
-	var path string
-	if ok {
-		// The buffer the path is indexed from: opened or edited last, under
-		// this URI or another.
-		path = d.path
-		text, _ = s.openBuffer(path)
-	}
+	// The buffer the path is indexed from: opened or edited last, under
+	// whichever URI.
+	text, ok = s.openBuffer(path)
 	s.mu.Unlock()
 	if !ok {
 		return nil, nil, false, false
@@ -1019,7 +1018,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	var path string
 	var prev *index.FileSymbols
 	if ok {
-		text, path, prev = d.text, d.path, s.flowSymbols[d.path]
+		// The buffer the path is indexed from, which the install below
+		// takes (see installLocked).
+		path, prev = d.path, s.flowSymbols[d.path]
+		text, _ = s.openBuffer(path)
 	}
 	epoch := s.flowEpoch
 	if s.flowBuildEpoch != epoch {
@@ -1061,7 +1063,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	var resettled bool
 	var take typedTake
 	s.installing(func() {
-		fs, text, ok, resettled = s.installLocked(ix, cfg, uri)
+		fs, text, ok, resettled = s.installLocked(ix, cfg, path)
 		if !ok {
 			return
 		}
@@ -1221,21 +1223,22 @@ func (s *Server) refreshFlow() {
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
-		uri, path string
-		src       []byte
+		path string
+		src  []byte
 	}
 	buffers := []buffer{}
 	for path, uri := range s.bufferURIs() {
-		buffers = append(buffers, buffer{uri, path, s.docs[uri].text})
+		buffers = append(buffers, buffer{path, s.docs[uri].text})
 	}
 	s.mu.Unlock()
 	sort.Slice(buffers, func(i, j int) bool { return buffers[i].path < buffers[j].path })
 	built := make(map[string]*index.FileSymbols, len(buffers))
 	open := buffers[:0]
 	for _, b := range buffers {
-		// A document closed since is left out: the index holds its file.
-		// This build reads the files settled again too.
-		if fs, text, ok, _ := s.installBuffer(ix, cfg, b.uri); ok {
+		// A path no longer open is left out: the index holds its file. A
+		// path still open under another URI takes that buffer. This build
+		// reads the files settled again too.
+		if fs, text, ok, _ := s.installBuffer(ix, cfg, b.path); ok {
 			built[b.path], b.src = fs, text
 			open = append(open, b)
 		}
