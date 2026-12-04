@@ -25,11 +25,21 @@ func (s *Server) open(p didOpenParams) {
 	s.mu.Lock()
 	// A path open already keeps the buffer indexed (edited maybe, unsaved):
 	// an edit of this one switches.
-	if _, open := s.openBuffer(d.path); !open {
-		s.touch(d)
+	switch old, again := s.docs[d.uri]; {
+	case again && old.path == d.path:
+		// Opened again with no close (outside the protocol): the view keeps
+		// its rank, and its debounce no longer fires.
+		d.touched, d.opened = old.touched, old.opened
+		if old.timer != nil {
+			old.timer.Stop()
+		}
+	default:
+		if _, open := s.openBuffer(d.path); !open {
+			s.touch(d)
+		}
+		s.opens++
+		d.opened = s.opens
 	}
-	s.opens++
-	d.opened = s.opens
 	s.docs[d.uri] = d
 	s.mu.Unlock()
 	s.analyzeChanged(d.uri)

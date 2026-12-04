@@ -1866,8 +1866,8 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 // install takes the smallest URI's buffer; once one is, that one's.
 func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
-	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
-	s.docs["file://localhost/p/a.php"] = &document{path: "/p/a.php", text: []byte("B")}
+	s.docs["file:///p/a.php"] = &document{uri: "file:///p/a.php", path: "/p/a.php", text: []byte("A")}
+	s.docs["file://localhost/p/a.php"] = &document{uri: "file://localhost/p/a.php", path: "/p/a.php", text: []byte("B")}
 	s.docs["file:///p/b.php"] = &document{path: "/p/b.php", text: []byte("other")}
 	s.mu.Lock()
 	defer s.mu.Unlock()

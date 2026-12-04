@@ -1594,3 +1594,37 @@ func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
 		t.Errorf("the index holds %+v, not the view open longer", fs)
 	}
 }
+
+// A view opened again with no close (outside the protocol) keeps its rank:
+// the view edited last stays the one indexed.
+func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	a, b := "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php class Edited {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
+	// An edit pending its debounce, which the open again replaces.
+	var p didChangeParams
+	p.TextDocument = versionedTextDocumentIdentifierInt{URI: a, Version: 2}
+	p.ContentChanges = append(p.ContentChanges, struct {
+		Range *lspRange `json:"range"`
+		Text  string    `json:"text"`
+	}{Text: "<?php class Pending {}"})
+	s.change(p)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 3, Text: "<?php class Again {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Again" {
+		t.Errorf("the index holds %+v, not the view opened again", fs)
+	}
+}
