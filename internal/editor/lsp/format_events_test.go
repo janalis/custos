@@ -1037,3 +1037,51 @@ func TestOpenLookedInBeforeAConfiguration(t *testing.T) {
 		t.Errorf("an untitled buffer has folders: %v", got)
 	}
 }
+
+// A file event that may change what a look found, applied while the look
+// ran (or a configuration meanwhile): the folders stay held until looked in
+// again, after it.
+func TestFileEventWhileLookingInKeepsTheFoldersHeld(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/acme/x.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	acme := filepath.Join(root, "vendor", "acme")
+	ec := filepath.Join(acme, ".editorconfig")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	first := true
+	lookFolders = func(dirs []string) map[string]bool {
+		got := seam(dirs)
+		if first && slices.Contains(dirs, acme) {
+			first = false
+			writeTree(t, root, map[string]string{"vendor/acme/.editorconfig": "root = true\n"})
+			s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 1}})
+			waitFileChanges(t, s)
+		}
+		return got
+	}
+	openDoc(s, filepath.Join(acme, "x.php"))
+	if !heldNow(s, acme) {
+		t.Fatal("open: a look begun before an .editorconfig was created recorded none")
+	}
+	first = true
+	if err := os.Remove(ec); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	// The event of the file created during configure's look: it is there.
+	if !heldNow(s, acme) {
+		t.Error("configure: a look begun before an .editorconfig was created recorded none")
+	}
+	for _, c := range []struct {
+		path string
+		typ  int
+		want bool
+	}{{ec, 2, true}, {filepath.Join(acme, "a.php"), 1, false}, {filepath.Join(acme, "c.json"), 3, false}, {filepath.Join(acme, "a.php"), 2, false}, {acme, 3, true}} {
+		if got := changesALook(fileChange{URI: "file://" + c.path, Type: c.typ}); got != c.want {
+			t.Errorf("%s %d: %v", c.path, c.typ, got)
+		}
+	}
+}

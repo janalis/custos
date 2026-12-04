@@ -521,6 +521,9 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Lock()
+	if slices.ContainsFunc(changes, changesALook) {
+		s.formatEpoch++
+	}
 	cfg, root := s.cfg, s.root
 	open := make([]string, 0, len(s.docs))
 	for _, d := range s.docs {
@@ -735,6 +738,19 @@ func (s *Server) reconfigureStale(force bool) {
 		s.formatStale = nil
 		s.mu.Unlock()
 	}
+}
+
+// changesALook reports whether ch may change what a look in a folder
+// found (see formatEpoch).
+func changesALook(ch fileChange) bool {
+	path := uriToPath(ch.URI)
+	switch {
+	case filepath.Base(path) == ".editorconfig":
+		return true
+	case ch.Type == 2, strings.HasSuffix(path, ".php"), strings.HasSuffix(path, ".json"):
+		return false
+	}
+	return true
 }
 
 // markUnread records the folders of .editorconfig files changed where no
