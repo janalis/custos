@@ -63,9 +63,10 @@ func (s *Server) refreshComplexity() bool {
 		s.mu.Unlock()
 		return false
 	}
+	// A path open under several URIs: the buffer the index takes.
 	sources := map[string][]byte{}
-	for _, d := range s.docs {
-		sources[d.path] = d.text
+	for path, uri := range s.bufferURIs() {
+		sources[path] = s.docs[uri].text
 	}
 	inputs := complexityInputs{ix: ix, cfg: cfg, disk: s.diskGeneration, sources: sources}
 	if ix != nil {
@@ -98,11 +99,12 @@ func (s *Server) refreshComplexity() bool {
 	// index and config the costs were built against.
 	// A disk change counted meanwhile may have landed partly in this build:
 	// the refresh that follows it builds again.
-	if s.engine == nil || s.index != ix || s.cfg != cfg || s.diskGeneration != inputs.disk || len(s.docs) != len(sources) {
+	uris := s.bufferURIs()
+	if s.engine == nil || s.index != ix || s.cfg != cfg || s.diskGeneration != inputs.disk || len(uris) != len(sources) {
 		return false
 	}
-	for _, d := range s.docs {
-		if captured, ok := sources[d.path]; !ok || !bytes.Equal(captured, d.text) {
+	for path, uri := range uris {
+		if captured, ok := sources[path]; !ok || !bytes.Equal(captured, s.docs[uri].text) {
 			return false
 		}
 	}

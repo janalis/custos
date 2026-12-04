@@ -597,7 +597,7 @@ func TestIndexBuffersParsesLateEdits(t *testing.T) {
 	}
 	edited.text = []byte("<?php\nfunction after() {}\n")
 	ix := index.New(nil)
-	indexBuffers(ix, s.cfg, map[string]*document{"k": kept, "e": edited, "o": opened}, buffers, parsed)
+	indexBuffers(ix, s.cfg, map[string]*document{"k": kept, "e": edited, "o": opened}, map[string]string{kept.path: "k", edited.path: "e", opened.path: "o"}, buffers, parsed)
 	for name, want := range map[string]bool{"kept": true, "after": true, "opened": true, "before": false} {
 		if got := ix.Function(name, phpversion.Default) != nil; got != want {
 			t.Errorf("%s indexed: %v", name, got)

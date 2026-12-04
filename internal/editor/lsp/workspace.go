@@ -173,8 +173,10 @@ func (s *Server) buildIndex() {
 	// The disk holds no unsaved edit: index the open buffers again, parsed
 	// outside the lock.
 	s.mu.Lock()
+	// One view a path: the one installed (see indexBuffers).
 	buffers := make(map[*document][]byte, len(s.docs))
-	for _, d := range s.docs {
+	for _, uri := range s.bufferURIs() {
+		d := s.docs[uri]
 		buffers[d] = d.text
 	}
 	s.mu.Unlock()
@@ -184,6 +186,9 @@ func (s *Server) buildIndex() {
 	}
 	// The changes queued meanwhile replay before any file event arriving
 	// after them (see diskMu).
+	// What the open buffers changed of the files built: those resting on it
+	// are settled again once the lock is released (see indexBuffers).
+	var changes [][2]*index.FileSymbols
 	published := func() bool {
 		s.diskMu.Lock()
 		defer s.diskMu.Unlock()
@@ -195,7 +200,7 @@ func (s *Server) buildIndex() {
 			if ctx.Err() != nil || s.cfg != cfg || s.indexGeneration != generation {
 				return nil, false // replaced (its index may be incomplete) or the server stops
 			}
-			indexBuffers(ix, cfg, s.docs, buffers, parsed)
+			changes = indexBuffers(ix, cfg, s.docs, s.bufferURIs(), buffers, parsed)
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey = ix, worldKey
 			s.flowEpoch++ // the build in use read the index replaced
@@ -216,6 +221,8 @@ func (s *Server) buildIndex() {
 	if !published {
 		return
 	}
+	// Before the build below reads them.
+	s.installing(func() { s.resettle(ix, cfg, changes...) })
 	// One flow build, over the final index and the open buffers.
 	s.refreshFlow()
 	n, _, _, _ := ix.Stats()
@@ -226,15 +233,134 @@ func (s *Server) buildIndex() {
 // indexBuffers adds the declarations of the open documents docs to ix:
 // those parsed from buffers when a document still holds that text, else
 // parsed again (an edit or an open landed meanwhile).
-func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) {
-	for _, d := range docs {
+func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, uris map[string]string, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) (changes [][2]*index.FileSymbols) {
+	for _, uri := range uris {
+		d := docs[uri]
 		fs, ok := parsed[d]
 		if !ok || !bytes.Equal(buffers[d], d.text) {
 			fs = extractSource(cfg, d.path, d.text)
 		}
-		ix.DropStaleInferred(fs)
+		before := ix.Symbols(d.path)
+		ix.DropStaleInferredReplacing(fs)
 		ix.Add(fs)
+		changes = append(changes, [2]*index.FileSymbols{before, fs})
 	}
+	return changes
+}
+
+// bufferURIs returns, by path open, the URI of the document openBuffer
+// takes; s.mu held.
+func (s *Server) bufferURIs() map[string]string {
+	uris := make(map[string]string, len(s.docs))
+	for uri, d := range s.docs {
+		if u, ok := uris[d.path]; !ok || preferred(d, s.docs[u]) {
+			uris[d.path] = uri
+		}
+	}
+	return uris
+}
+
+// preferred reports whether the buffer of d, open on the path of o, is
+// taken over that of o: of the views open, the one touched last (edited,
+// or opened first on the path), else the one open longest (else, for
+// documents set by hand, the smallest URI).
+func preferred(d, o *document) bool {
+	if d.touched != o.touched {
+		return d.touched > o.touched
+	}
+	if d.opened != o.opened {
+		return d.opened < o.opened
+	}
+	return d.uri < o.uri
+}
+
+// touch marks d the view of its path edited, or opened first, last;
+// s.mu held.
+func (s *Server) touch(d *document) {
+	s.touches++
+	d.touched = s.touches
+}
+
+// resettle extracts and adds again, read with source, the files whose
+// settled symbols rest on what changes (before, after) changed (see
+// index.Dependents), then those resting on what reading them anew changed:
+// a file may differ from what the index held (saved, or a buffer, before
+// its own change is applied); it reports whether it added any. Read again
+// from the same text, a file differs only in what it derives from others
+// (inferred returns, linked types), which no file rests on: each changes
+// what others rest on once at most, and the work ends.
+func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbols, source func(path string) ([]byte, bool), logf func(format string, args ...any)) bool {
+	added := false
+	for len(changes) > 0 {
+		// The files resting on any change of this round, each read once.
+		var paths []string
+		for _, ch := range changes {
+			paths = append(paths, ix.Dependents(ch[0], ch[1])...)
+		}
+		slices.Sort(paths)
+		changes = nil
+		for _, path := range slices.Compact(paths) {
+			ch, changed, failed := readAgain(ix, cfg, path, source)
+			if failed != nil {
+				// Left as the index holds it, maybe resting on what changed:
+				// what was built on it is built again all the same.
+				logf("reading %s again failed: %v", path, failed)
+				added = true
+			}
+			if changed {
+				changes = append(changes, ch)
+				added = true
+			}
+		}
+	}
+	return added
+}
+
+// readAgain extracts and adds again, read with source, the file at path,
+// and returns the change when it differs from what the index held. A file
+// gone, or whose reading panics (failed), is left as the index holds it:
+// the other files resting on a change are read all the same.
+func readAgain(ix *index.Index, cfg *config.Config, path string, source func(path string) ([]byte, bool)) (ch [2]*index.FileSymbols, changed bool, failed any) {
+	defer func() {
+		if r := recover(); r != nil {
+			changed, failed = false, r
+		}
+	}()
+	src, ok := source(path)
+	if !ok {
+		return ch, false, nil // gone: a disk event removes it
+	}
+	was := ix.Symbols(path)
+	now := addKept(ix, cfg, path, src)
+	// Read the same: nothing built on it changes.
+	return [2]*index.FileSymbols{was, now}, index.Fingerprint(was) != index.Fingerprint(now), nil
+}
+
+// installing runs f with installMu held, released even when f panics.
+func (s *Server) installing(f func()) {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	f()
+}
+
+// resettle is resettle reading open buffers first, then the disk; it is
+// called with installMu held, so a pause installing a dependent's buffer
+// meanwhile is not taken back, and holds it while the dependents are read
+// and parsed (a change others rest on is rare). Files added again may have
+// been read by summaries built: the caller moves the epoch, and builds
+// them again or has the next pause do it.
+func (s *Server) resettle(ix *index.Index, cfg *config.Config, changes ...[2]*index.FileSymbols) bool {
+	source := func(path string) ([]byte, bool) {
+		s.mu.Lock()
+		buffer, open := s.openBuffer(path)
+		s.mu.Unlock()
+		if open {
+			return buffer, true
+		}
+		src, err := readChanged(path)
+		return src, err == nil
+	}
+	return resettle(ix, cfg, changes, source, s.logf)
 }
 
 // fileChange is one workspace/didChangeWatchedFiles event.
@@ -474,11 +600,18 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 			touched = append(touched, fileChange{Type: 1, path: file})
 		}
 	}
+	var installed [][2]*index.FileSymbols
 	for _, ch := range touched {
 		if ix == nil {
 			continue
 		}
-		s.installChange(ix, cfg, ch, ch.file())
+		installed = append(installed, s.installChange(ix, cfg, ch, ch.file()))
+	}
+	// Once the batch is installed, the files resting on it are read with
+	// their own changes applied; the batch builds the summaries again and
+	// analyzes every document.
+	if len(installed) > 0 {
+		s.installing(func() { s.resettle(ix, cfg, installed...) })
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -615,9 +748,20 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 func (s *Server) indexDoc(uri string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
+	path := ""
+	if d, ok := s.docs[uri]; ok {
+		path = d.path
+	}
 	s.mu.Unlock()
 	if ix != nil {
-		s.installBuffer(ix, cfg, uri)
+		if _, _, _, resettled := s.installBuffer(ix, cfg, path); resettled {
+			// Files settled again, which no update is told: the build in use
+			// is no longer updated, and the pause after the edit builds the
+			// summaries again (once, not at each analysis).
+			s.mu.Lock()
+			s.flowEpoch++
+			s.mu.Unlock()
+		}
 	}
 }
 
@@ -633,17 +777,24 @@ func (s *Server) indexPlain(uri string) bool {
 	var path string
 	var text []byte
 	if ok {
-		path, text = d.path, d.text // an edit replaces them, under s.mu
+		// The buffer the path is indexed from (an edit replaces it, under
+		// s.mu): see preferred, under this URI or another.
+		path = d.path
+		text, _ = s.openBuffer(path)
 	}
 	s.mu.Unlock()
 	if ix == nil || !ok {
 		return false
 	}
-	was := ix.Symbols(path)
+	before := ix.Symbols(path)
+	was := before
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
-	return index.Fingerprint(addSource(ix, cfg, path, text)) != index.Fingerprint(was)
+	fs := addSource(ix, cfg, path, text)
+	// No summaries: analyzing every document again is enough.
+	resettled := s.resettle(ix, cfg, [2]*index.FileSymbols{before, fs})
+	return resettled || index.Fingerprint(fs) != index.Fingerprint(was)
 }
 
 // installChange applies one file change to the index. Under installMu,
@@ -652,7 +803,7 @@ func (s *Server) indexPlain(uri string) bool {
 // or an edit installed meanwhile is never overwritten); with none open, the
 // saved file, read first with no lock held, is indexed, or removed when
 // deleted or unreadable.
-func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) {
+func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChange, path string) [2]*index.FileSymbols {
 	var src []byte
 	var err error
 	if ch.Type != 3 {
@@ -661,28 +812,29 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
 	s.mu.Lock()
-	buffer, open := s.openBuffer(ch.URI, path)
+	buffer, open := s.openBuffer(path)
 	s.mu.Unlock()
+	before := ix.Symbols(path)
+	var after *index.FileSymbols
 	switch {
 	case open:
-		addSource(ix, cfg, path, buffer)
+		after = addSource(ix, cfg, path, buffer)
 	case ch.Type == 3 || err != nil:
 		ix.Remove(path)
 	default:
-		addSource(ix, cfg, path, src)
+		after = addKept(ix, cfg, path, src) // the index outlives src
 	}
+	return [2]*index.FileSymbols{before, after}
 }
 
-// openBuffer returns the buffer of a document open on path: the one under
-// uri, else the one with the smallest URI, so that file changes take the
-// same one whatever the map order; s.mu held.
-func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
-	if d, ok := s.docs[uri]; ok && d.path == path {
-		return d.text, true
-	}
+// openBuffer returns the buffer of a document open on path, the one
+// preferred (edited last, or opened first, while that view stays open, else
+// the smallest URI's), so that every install takes the same one whatever
+// the map order; s.mu held.
+func (s *Server) openBuffer(path string) (text []byte, open bool) {
 	best := ""
 	for u, d := range s.docs {
-		if d.path == path && (!open || u < best) {
+		if d.path == path && (!open || preferred(d, s.docs[best])) {
 			best, text, open = u, d.text, true
 		}
 	}
@@ -694,32 +846,35 @@ func (s *Server) openBuffer(uri, path string) (text []byte, open bool) {
 // them with the text read, recording those it replaces (see typedChanges):
 // a flow update or build may have read them. ok is false, and nothing is
 // installed, when the document is closed: the index holds its file.
-func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok bool) {
+func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	// Two installs at once would both record the same declarations
 	// replaced, and lose those the first installed; a close (see close)
 	// waits for the install in progress.
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
-	return s.installLocked(ix, cfg, uri)
+	return s.installLocked(ix, cfg, path)
 }
 
-// installLocked is installBuffer, installMu held.
-func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) (fs *index.FileSymbols, text []byte, ok bool) {
+// installLocked is installBuffer, installMu held; resettled reports
+// whether files resting on the buffer's declarations were settled again
+// (see resettle): summaries built on them are built again unless the
+// caller builds them all anyway.
+func (s *Server) installLocked(ix *index.Index, cfg *config.Config, path string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	s.mu.Lock()
-	d, ok := s.docs[uri]
-	var path string
-	if ok {
-		path, text = d.path, d.text
-	}
+	// The buffer the path is indexed from (see preferred), under
+	// whichever URI.
+	text, ok = s.openBuffer(path)
 	s.mu.Unlock()
 	if !ok {
-		return nil, nil, false
+		return nil, nil, false, false
 	}
-	was := ix.Symbols(path)
+	before := ix.Symbols(path)
+	was := before
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
 	fs = addSource(ix, cfg, path, text)
+	resettled = s.resettle(ix, cfg, [2]*index.FileSymbols{before, fs})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0
@@ -742,7 +897,7 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 		s.flowSince = map[string]typedSince{}
 	}
 	s.flowSince[path] = typedSince{s.flowRuns, running}
-	return fs, text, true
+	return fs, text, true, resettled
 }
 
 // typedChanges makes the dependency answers of the build in use forget, at
@@ -822,11 +977,28 @@ func extractSource(cfg *config.Config, path string, src []byte) *index.FileSymbo
 	return project.ExtractSymbols(path, src, cfg.Parse(), cfg.Infer())
 }
 
+// extractKept is extractSource for a text the index outlives (a file read
+// from disk, a buffer of another document): the names it holds are copied
+// out of src, which they would pin otherwise.
+func extractKept(cfg *config.Config, path string, src []byte) *index.FileSymbols {
+	opt := cfg.Parse()
+	opt.CopyText = true
+	return project.ExtractSymbols(path, src, opt, cfg.Infer())
+}
+
+// addKept is addSource for a text the index outlives (see extractKept).
+func addKept(ix *index.Index, cfg *config.Config, path string, src []byte) *index.FileSymbols {
+	fs := extractKept(cfg, path, src)
+	ix.DropStaleInferredReplacing(fs)
+	ix.Add(fs)
+	return fs
+}
+
 // addSource indexes the declarations of path read from src in place of
 // those indexed for it, and returns them.
 func addSource(ix *index.Index, cfg *config.Config, path string, src []byte) *index.FileSymbols {
 	fs := extractSource(cfg, path, src)
-	ix.DropStaleInferred(fs)
+	ix.DropStaleInferredReplacing(fs)
 	ix.Add(fs)
 	return fs
 }
@@ -848,7 +1020,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	var path string
 	var prev *index.FileSymbols
 	if ok {
-		text, path, prev = d.text, d.path, s.flowSymbols[d.path]
+		// The buffer the path is indexed from, which the install below
+		// takes (see installLocked).
+		path, prev = d.path, s.flowSymbols[d.path]
+		text, _ = s.openBuffer(path)
 	}
 	epoch := s.flowEpoch
 	if s.flowBuildEpoch != epoch {
@@ -886,26 +1061,39 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// The buffer as it is now: an edit since this pause began is
 	// indexed, not taken back.
 	// The install and what it records are one step a close waits for.
-	s.installMu.Lock()
-	fs, text, ok := s.installLocked(ix, cfg, uri)
+	var fs *index.FileSymbols
+	var resettled bool
+	var take typedTake
+	s.installing(func() {
+		fs, text, ok, resettled = s.installLocked(ix, cfg, path)
+		if !ok {
+			return
+		}
+		take = s.takeTyped(path, fs)
+		s.mu.Lock()
+		// The update after this pause reads them: a later state replacing
+		// them was not read but by a run after it.
+		s.flowSince[path] = typedSince{runs: s.flowRuns}
+		s.mu.Unlock()
+	})
 	if !ok {
-		s.installMu.Unlock()
 		return false // closed meanwhile: its file is what the index holds
 	}
-	take := s.takeTyped(path, fs)
-	s.mu.Lock()
-	// The update after this pause reads them: a later state replacing
-	// them was not read but by a run after it.
-	s.flowSince[path] = typedSince{runs: s.flowRuns}
-	s.mu.Unlock()
-	s.installMu.Unlock()
+	if resettled {
+		// Files settled again, which the change does not tell: a build or
+		// update in progress is not published, and the summaries are built
+		// again below, not updated.
+		s.mu.Lock()
+		s.flowEpoch++
+		s.mu.Unlock()
+	}
 	// The change of the states taken is computed with no install waiting.
 	typed := s.typedChange(ix, fs, take)
 	pending := len(take.vendor.Pending()) > 0
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
-	if saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
+	if !resettled && saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
 		if typed != nil || pending {
 			// The buffer is what the build read, but summaries were made
 			// meanwhile against declarations typed, or rest on dependency
@@ -922,10 +1110,11 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			return false
 		}
 	}
-	// Inferred returns resting on a function the project declares are
-	// dropped from saved declarations read again as the index holds them
-	// now, maybe not as the build read them: the summaries are built again.
-	if build != nil && prev != nil && !(reread && (ix.InferredOnDeclared(prev) || ix.InferredOnDeclared(fs))) {
+	// Saved declarations read again whose inferred returns rest on a
+	// function the project declares (the buffer's own count: the build may
+	// have read the saved file's returns while the buffer declared it) may
+	// not be as the build read them: the summaries are built again.
+	if !resettled && build != nil && prev != nil && !(reread && (ix.InferredOnDeclared(prev) || ix.InferredOnDeclared(fs))) {
 		// Summarize again only what the buffer's summaries reach and, when
 		// its declarations changed, the files whose summaries asked the
 		// index what the change answers differently.
@@ -1036,25 +1225,39 @@ func (s *Server) refreshFlow() {
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
-		uri, path string
-		src       []byte
+		path string
+		src  []byte
 	}
 	buffers := []buffer{}
-	for uri, d := range s.docs {
-		buffers = append(buffers, buffer{uri, d.path, d.text})
+	for path, uri := range s.bufferURIs() {
+		buffers = append(buffers, buffer{path, s.docs[uri].text})
 	}
 	s.mu.Unlock()
 	sort.Slice(buffers, func(i, j int) bool { return buffers[i].path < buffers[j].path })
 	built := make(map[string]*index.FileSymbols, len(buffers))
 	open := buffers[:0]
 	for _, b := range buffers {
-		// A document closed since is left out: the index holds its file.
-		if fs, text, ok := s.installBuffer(ix, cfg, b.uri); ok {
+		// A path no longer open is left out: the index holds its file. A
+		// path still open under another URI takes that buffer. This build
+		// reads the files settled again too.
+		if fs, text, ok, _ := s.installBuffer(ix, cfg, b.path); ok {
 			built[b.path], b.src = fs, text
 			open = append(open, b)
 		}
 	}
 	buffers = open
+	// An install may have settled again a buffer installed before it: the
+	// build records what the index holds for it, read from the text it
+	// builds (not when an edit since was read instead).
+	s.installing(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, b := range buffers {
+			if text, open := s.openBuffer(b.path); open && bytes.Equal(text, b.src) {
+				built[b.path] = ix.Symbols(b.path)
+			}
+		}
+	})
 	paths := []string{}
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))

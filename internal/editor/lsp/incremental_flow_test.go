@@ -1862,24 +1862,27 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	}
 }
 
-// A file open under two spellings of its URI: a change takes the buffer
-// under its own URI, else always the same one.
+// A file open under two spellings of its URI: with no view touched, every
+// install takes the smallest URI's buffer; once one is, that one's.
 func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
-	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}
-	s.docs["file://localhost/p/a.php"] = &document{path: "/p/a.php", text: []byte("B")}
+	s.docs["file:///p/a.php"] = &document{uri: "file:///p/a.php", path: "/p/a.php", text: []byte("A")}
+	s.docs["file://localhost/p/a.php"] = &document{uri: "file://localhost/p/a.php", path: "/p/a.php", text: []byte("B")}
 	s.docs["file:///p/b.php"] = &document{path: "/p/b.php", text: []byte("other")}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for range 20 {
-		if text, open := s.openBuffer("file://localhost/p/a.php", "/p/a.php"); !open || string(text) != "B" {
-			t.Fatalf("not the buffer under the change's URI: %q", text)
-		}
-		if text, open := s.openBuffer("file:///P/a.php", "/p/a.php"); !open || string(text) != "A" {
+		if text, open := s.openBuffer("/p/a.php"); !open || string(text) != "A" {
 			t.Fatalf("not the buffer with the smallest URI: %q", text)
 		}
 	}
-	if _, open := s.openBuffer("file:///p/c.php", "/p/c.php"); open {
+	s.touch(s.docs["file://localhost/p/a.php"])
+	for range 20 {
+		if text, open := s.openBuffer("/p/a.php"); !open || string(text) != "B" {
+			t.Fatalf("not the buffer edited last: %q", text)
+		}
+	}
+	if _, open := s.openBuffer("/p/c.php"); open {
 		t.Fatal("a file no document holds is open")
 	}
 }
@@ -1931,5 +1934,30 @@ func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.docs[other].analyzed == -1 {
 		t.Fatal("the documents were not analyzed again")
+	}
+}
+
+// One path open under two URIs: the complexity view is published, built
+// from the buffer the index takes.
+func TestComplexityViewOfAPathOpenTwice(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "a.php")
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php // first")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php // second")}
+	s.touch(s.docs[second])
+	s.mu.Unlock()
+	if !s.refreshComplexity() {
+		t.Fatal("the view of a path open twice is not published")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if got := string(s.complexityBuilt.sources[path]); got != "<?php // second" {
+		t.Errorf("the view read %q, not the buffer the index takes", got)
 	}
 }

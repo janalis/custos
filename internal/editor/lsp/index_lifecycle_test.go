@@ -1225,3 +1225,487 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 		t.Fatal("the buffer indexed is not the last one written")
 	}
 }
+
+// One path open under two URIs with different texts: the full flow build
+// and an index rebuild index the buffer every change takes (see
+// preferred), whatever the map order.
+func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
+	old := FlowDelay
+	FlowDelay = time.Hour
+	t.Cleanup(func() { FlowDelay = old })
+	for _, flowOn := range []bool{true, false} {
+		root := t.TempDir()
+		path := filepath.Join(root, "a.php")
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rules := []analysis.Rule{abstractclassinstantiation.New()}
+		if flowOn {
+			rules = []analysis.Rule{untrustedshellcommand.New()}
+		}
+		s := whiteBox(t, root, io.Discard, rules...)
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + path, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://localhost" + path, LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
+		seen := map[string]int{}
+		for range 40 {
+			if flowOn {
+				if s.index == nil {
+					s.beginIndexing()
+					s.buildIndex()
+				}
+				s.refreshFlow()
+			} else {
+				if !s.beginIndexing() {
+					t.Fatal("index not requested")
+				}
+				s.buildIndex()
+			}
+			s.mu.Lock()
+			seen[s.index.Symbols(path).Classes[0].FQN]++
+			s.mu.Unlock()
+		}
+		if len(seen) != 1 {
+			t.Errorf("flow %v: indexed %v; every change takes the same buffer", flowOn, seen)
+		}
+	}
+}
+
+// With summaries, closing one of two URIs of a file no disk event reads
+// keeps indexed the buffer the other holds, unsaved.
+func TestClosingOneURIKeepsTheOtherBufferWithFlow(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.reindexDoc(first)
+	// The second buffer changes, not indexed yet: the close comes first.
+	s.mu.Lock()
+	s.docs[second].text = []byte("<?php class Unsaved {}")
+	s.mu.Unlock()
+	s.close(first)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
+		t.Fatal("closing one URI dropped the buffer the other holds")
+	}
+}
+
+// The change a close of one of two URIs queues, applied once that URI is
+// open again, indexes the buffer every other install takes (none opened
+// or edited here: the smallest URI's), not the one it names.
+func TestDiskEventIndexesTheBufferOthersTake(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
+	s.mu.Unlock()
+	s.queueFileChanges([]fileChange{{URI: second, Type: 2, closed: true}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
+		t.Errorf("indexed %+v, want the buffer of %s", fs, first)
+	}
+}
+
+// One path open under two URIs: once an edit indexed one buffer, every
+// later install of the path (a file read again, a close's change, a
+// rebuild) takes that buffer, not the other.
+func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	var p didChangeParams
+	p.TextDocument = versionedTextDocumentIdentifierInt{URI: second, Version: 2}
+	p.ContentChanges = append(p.ContentChanges, struct {
+		Range *lspRange `json:"range"`
+		Text  string    `json:"text"`
+	}{Text: "<?php class Second {}"})
+	s.change(p)
+	s.indexPlain(second)
+	s.mu.Lock()
+	text, _ := s.openBuffer(path)
+	uris := s.bufferURIs()
+	s.mu.Unlock()
+	if string(text) != "<?php class Second {}" {
+		t.Errorf("a file read again takes %q, not the buffer edited", text)
+	}
+	if uris[path] != second {
+		t.Errorf("a rebuild takes %s, not the buffer edited", uris[path])
+	}
+}
+
+// One path open under two URIs: the buffer edited last stays the one taken
+// after the pause installs both again, whatever the order of their URIs.
+func TestTwoURIsKeepTheBufferEditedAfterThePause(t *testing.T) {
+	old := FlowDelay
+	FlowDelay = time.Hour
+	t.Cleanup(func() { FlowDelay = old })
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit := func(uri, text string) {
+		var p didChangeParams
+		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
+		p.ContentChanges = append(p.ContentChanges, struct {
+			Range *lspRange `json:"range"`
+			Text  string    `json:"text"`
+		}{Text: text})
+		s.change(p)
+	}
+	edit(second, "<?php class Second {}")
+	edit(first, "<?php class First {}")
+	// The pause installs the documents in the order of their URIs.
+	s.reindexDoc(first)
+	s.reindexDoc(second)
+	s.mu.Lock()
+	text, _ := s.openBuffer(path)
+	s.mu.Unlock()
+	if string(text) != "<?php class First {}" {
+		t.Errorf("after the pause a file read again takes %q, not the buffer edited last", text)
+	}
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
+		t.Errorf("after the pause the index holds %+v, not the buffer edited last", fs)
+	}
+}
+
+// With no summary rule, the installs of a path open under two URIs, in any
+// order, index the buffer edited last.
+func TestTwoURIsKeepTheBufferEditedWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
+	s.touch(s.docs[first])
+	s.mu.Unlock()
+	s.indexPlain(first)
+	s.indexPlain(second)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
+		t.Errorf("the index holds %+v, not the buffer edited last", fs)
+	}
+}
+
+// A full flow build installs a path still open under another URI once the
+// URI it listed closed: the build reads that buffer, not the disk.
+func TestFlowBuildInstallsAPathByAnyURI(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	second := "file://localhost" + path
+	s.mu.Lock()
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
+	s.mu.Unlock()
+	fs, text, ok, _ := s.installBuffer(s.index, s.cfg, path)
+	if !ok || string(text) != "<?php class Second {}" || len(fs.Classes) != 1 {
+		t.Fatalf("installed %v %q, want the buffer of %s", ok, text, second)
+	}
+}
+
+// Opening a file again under another URI (a peek at its saved text) keeps
+// indexed the buffer already open, edited and unsaved: only an edit
+// switches.
+func TestOpeningASecondViewKeepsTheBufferEdited(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class Edited {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Errorf("the index holds %+v, not the buffer open first", fs)
+	}
+}
+
+// Closing one of two URIs of a path keeps what the path's buffer was read
+// as (typed states, the runs since): the other URI holds it open.
+func TestClosingOneURIKeepsThePathsFlowState(t *testing.T) {
+	s := whiteBox(t, t.TempDir(), io.Discard, untrustedshellcommand.New())
+	path := "/p/a.inc"
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php")}
+	s.flowTypedStates = map[string][]typedState{path: {{}}}
+	s.flowSince = map[string]typedSince{path: {runs: 1}}
+	s.flowEdited = map[string]*index.FileSymbols{path: {Path: path}}
+	s.mu.Unlock()
+	s.close(first)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, since := s.flowSince[path]
+	if len(s.flowTypedStates[path]) != 1 || !since || s.flowEdited[path] == nil {
+		t.Error("closing one URI dropped the flow state of the path the other holds")
+	}
+}
+
+// Views of one path opened, edited, closed and opened again: the buffer
+// indexed is that of the view still open edited (or opened first) last.
+func TestClosingTheViewEditedLastFallsBackToTheOneBefore(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	a, b := "file://localhost"+path, "file://"+path
+	edit := func(uri, text string) {
+		var p didChangeParams
+		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
+		p.ContentChanges = append(p.ContentChanges, struct {
+			Range *lspRange `json:"range"`
+			Text  string    `json:"text"`
+		}{Text: text})
+		s.change(p)
+	}
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit(a, "<?php class Edited {}")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit(b, "<?php class Other {}")
+	s.close(b)
+	waitFileChanges(t, s)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	text, _ := s.openBuffer(path)
+	s.mu.Unlock()
+	if string(text) != "<?php class Edited {}" {
+		t.Errorf("the buffer taken is %q, not the one of the view edited last still open", text)
+	}
+	s.mu.Lock()
+	fs := s.index.Symbols(path)
+	s.mu.Unlock()
+	if fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Errorf("the index holds %+v, not the view edited last still open", fs)
+	}
+}
+
+// The first view of a path closed, a view opened beside the remaining one
+// stays below it: the one open longer keeps its buffer indexed.
+func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	x, y := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
+	s.close(x)
+	waitFileChanges(t, s)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	text, _ := s.openBuffer(path)
+	fs := s.index.Symbols(path)
+	s.mu.Unlock()
+	if string(text) != "<?php class Unsaved {}" {
+		t.Errorf("the buffer taken is %q, not the one of the view open longer", text)
+	}
+	if fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Unsaved" {
+		t.Errorf("the index holds %+v, not the view open longer", fs)
+	}
+}
+
+// A view opened again with no close (outside the protocol), with the same
+// text: it keeps its rank (the view edited last stays the one indexed) and
+// its edits.
+func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
+	old := Debounce
+	Debounce = time.Hour
+	t.Cleanup(func() { Debounce = old })
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	a, b := "file://localhost"+path, "file://"+path
+	edit := func(uri, text string) {
+		var p didChangeParams
+		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
+		p.ContentChanges = append(p.ContentChanges, struct {
+			Range *lspRange `json:"range"`
+			Text  string    `json:"text"`
+		}{Text: text})
+		s.change(p)
+	}
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit(b, "<?php class Other {}")
+	// Edited last, a debounce pending when the view is opened again.
+	edit(a, "<?php class Edited {}")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 3, Text: "<?php class Edited {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Errorf("the index holds %+v, not the view edited last, opened again", fs)
+	}
+	if s.docs[a].revision == 0 {
+		t.Error("a view edited, then opened again with its text, counts as never edited")
+	}
+}
+
+// A view never edited opened again with the same text counts as never
+// edited, and leaves the view indexed as it was; with another text, it
+// counts as edited, and is indexed.
+func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	a, b := "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php class B {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 2, Text: "<?php class B {}"}})
+	s.mu.Lock()
+	same := s.docs[b].revision
+	held := s.index.Symbols(path)
+	s.mu.Unlock()
+	if same != 0 {
+		t.Error("a view opened again with the same text counts as edited")
+	}
+	if held == nil || len(held.Classes) != 0 {
+		t.Errorf("a view opened again with the same text took the index: %+v", held)
+	}
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 3, Text: "<?php class Changed {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs[b].revision == 0 {
+		t.Error("a view opened again with another text counts as never edited")
+	}
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Changed" {
+		t.Errorf("the index holds %+v, not the view opened again with another text", fs)
+	}
+}
+
+// Views never edited tie on touched: one opened again with its text keeps
+// how long it is open, and stays above a view opened after it.
+func TestOpeningAViewAgainKeepsHowLongItIsOpen(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	x, y, z := "file://first"+path, "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 1, Text: "<?php class Older {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: z, LanguageID: "php", Version: 1, Text: "<?php class Newer {}"}})
+	s.close(x)
+	waitFileChanges(t, s)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 2, Text: "<?php class Older {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Older" {
+		t.Errorf("the index holds %+v, not the view open longer", fs)
+	}
+}

@@ -97,6 +97,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, when a file starts or stops declaring a namespaced
+  function, or changes the type aliases its classes declare or import
+  (`@phpstan-type`, `@phpstan-import-type` and their psalm forms), the
+  files whose inferred return types or imported aliases rest on them, even
+  through other classes' imports, are indexed again, from their open
+  buffer if any: before, they kept what they had read until the next full
+  index build.
+- In the editor, a file open under two URIs (`localhost` in one, or
+  another spelling of the same path) is indexed, by every install (an
+  edit, a pause, an index rebuild, a full flow build, a file read again or
+  a close of another view), from the view edited last, or opened first,
+  among those still open, else from the one open longest. A view opened
+  again with no close keeps its place, and another text is an edit of it.
+  Before, which one an install took could change from one to the next, or
+  drop the edits of the other. Closing one of the two URIs of a file other
+  than `.php` keeps the other's buffer indexed, rules reading summaries
+  on. The complexity view, which was never published while a file was open
+  twice, reads that buffer too.
+- In the editor, closing a document whose file is not named `.php` no
+  longer keeps the whole saved text in memory until the next index
+  build: only the names its declarations hold are kept.
 - In the editor, with semantic rules but no flow or complexity rule, an
   open document's edits now reach the project index at each analysis, and
   the other open documents are analyzed again, in the background after it,

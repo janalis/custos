@@ -43,6 +43,10 @@ type store struct {
 	// users (lower trait FQN -> class-likes using it).
 	users     atomic.Pointer[map[string][]string]
 	aliasedBy atomic.Pointer[map[string][]string]
+	// restsOnFunction and restsOnClass (lower function or class FQN -> the
+	// paths of the files resting on it, see Dependents).
+	restsOnFunction atomic.Pointer[map[string][]string]
+	restsOnClass    atomic.Pointer[map[string][]string]
 	// extending caches Extending by name, valid for the generation stored.
 	extending sync.Map
 
@@ -872,6 +876,8 @@ func (ix *Index) dropTables() {
 	ix.selfOut.Store(nil)
 	ix.users.Store(nil)
 	ix.aliasedBy.Store(nil)
+	ix.restsOnFunction.Store(nil)
+	ix.restsOnClass.Store(nil)
 }
 
 // Stats returns symbol counts (project layer only).
@@ -893,20 +899,28 @@ func (ix *Index) Stats() (files, classes, functions, constants int) {
 // function the index declares (see FileSymbols.ReturnDeps): DropStaleInferred
 // drops them.
 func (ix *Index) InferredOnDeclared(fs *FileSymbols) bool {
+	return ix.inferredOnDeclared(fs, "")
+}
+
+// inferredOnDeclared is InferredOnDeclared counting no function the file
+// at except declares.
+func (ix *Index) inferredOnDeclared(fs *FileSymbols, except string) bool {
 	defer ix.runlock(ix.rlock())
 	for _, d := range fs.ReturnDeps {
-		if len(ix.functions[key(d)]) > 0 {
+		if slices.ContainsFunc(ix.functions[key(d)], func(f *Function) bool { return except == "" || f.File != except }) {
 			return true
 		}
 	}
 	return false
 }
 
-// Settle applies to fs, declarations not added, what Add would apply to
-// them: inferred returns resting on a function the index declares are
-// dropped, and the type aliases its classes import linked.
+// Settle applies to fs, declarations not added, what adding them in place
+// of the entry of their path would apply to them: inferred returns resting
+// on a function the index declares in another file are dropped (see
+// DropStaleInferredReplacing), and the type aliases its classes import
+// linked.
 func (ix *Index) Settle(fs *FileSymbols) {
-	ix.DropStaleInferred(fs)
+	ix.DropStaleInferredReplacing(fs)
 	ix.linkAliases(fs)
 }
 
@@ -914,7 +928,20 @@ func (ix *Index) Settle(fs *FileSymbols) {
 // index declares one of its ReturnDeps (a namespaced function the inference
 // took for the global one). Call it before fs is shared with readers.
 func (ix *Index) DropStaleInferred(fs *FileSymbols) {
-	if !ix.InferredOnDeclared(fs) {
+	ix.dropStaleInferred(fs, "")
+}
+
+// DropStaleInferredReplacing is DropStaleInferred for fs about to replace
+// the entry of its path: the functions that entry declares, which fs may
+// declare no more, count not.
+func (ix *Index) DropStaleInferredReplacing(fs *FileSymbols) {
+	ix.dropStaleInferred(fs, fs.Path)
+}
+
+// dropStaleInferred is DropStaleInferred counting no function the file at
+// except declares.
+func (ix *Index) dropStaleInferred(fs *FileSymbols, except string) {
+	if !ix.inferredOnDeclared(fs, except) {
 		return
 	}
 	for _, f := range fs.Functions {
