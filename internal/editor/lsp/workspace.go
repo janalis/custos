@@ -308,7 +308,9 @@ func readAgain(ix *index.Index, cfg *config.Config, path string, source func(pat
 		return ch, false, nil // gone: a disk event removes it
 	}
 	was := ix.Symbols(path)
-	now := addSource(ix, cfg, path, src)
+	now := extractKept(cfg, path, src)
+	ix.DropStaleInferredReplacing(now)
+	ix.Add(now)
 	// Read the same: nothing built on it changes.
 	return [2]*index.FileSymbols{was, now}, index.Fingerprint(was) != index.Fingerprint(now), nil
 }
@@ -782,7 +784,7 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	s.installMu.Lock()
 	defer s.installMu.Unlock()
 	s.mu.Lock()
-	buffer, open := s.openBuffer(ch.URI, path)
+	buffer, open := s.openBuffer("", path)
 	s.mu.Unlock()
 	before := ix.Symbols(path)
 	var after *index.FileSymbols
@@ -949,6 +951,15 @@ func (s *Server) typedChange(ix *index.Index, fs *index.FileSymbols, t typedTake
 // extractSource returns the declarations of path read from src.
 func extractSource(cfg *config.Config, path string, src []byte) *index.FileSymbols {
 	return project.ExtractSymbols(path, src, cfg.Parse(), cfg.Infer())
+}
+
+// extractKept is extractSource for a text the index outlives (a file read
+// from disk, a buffer of another document): the names it holds are copied
+// out of src, which they would pin otherwise.
+func extractKept(cfg *config.Config, path string, src []byte) *index.FileSymbols {
+	opt := cfg.Parse()
+	opt.CopyText = true
+	return project.ExtractSymbols(path, src, opt, cfg.Infer())
 }
 
 // addSource indexes the declarations of path read from src in place of

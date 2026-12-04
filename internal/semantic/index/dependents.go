@@ -3,6 +3,7 @@ package index
 import (
 	"maps"
 	"slices"
+	"strconv"
 )
 
 // Dependents returns, sorted, the paths of the files of this index and its
@@ -177,21 +178,29 @@ func declared(fs *FileSymbols) map[string]bool {
 	return out
 }
 
-// aliases returns, by key of each class of fs, the type aliases it
-// declares and imports (where from): what an alias imported from it is
-// linked to.
+// aliases returns, by key of each class of fs, the type aliases its
+// declarations (several in one file, conditional) declare and import
+// (where from), each one's prefixed with its position: what an alias
+// imported from it is linked to.
 func aliases(fs *FileSymbols) map[string]map[string]string {
 	out := map[string]map[string]string{}
 	if fs != nil {
+		seen := map[string]int{}
 		for _, c := range fs.Classes {
-			a := make(map[string]string, len(c.TypeAliases)+len(c.TypeImports))
+			k := key(c.FQN)
+			n := strconv.Itoa(seen[k])
+			seen[k]++
+			a := out[k]
+			if a == nil {
+				a = make(map[string]string, len(c.TypeAliases)+len(c.TypeImports))
+				out[k] = a
+			}
 			for name, def := range c.TypeAliases {
-				a["="+name] = def
+				a[n+"="+name] = def
 			}
 			for name, im := range c.TypeImports {
-				a["<"+name] = key(im.From) + "::" + im.Name
+				a[n+"<"+name] = key(im.From) + "::" + im.Name
 			}
-			out[key(c.FQN)] = a
 		}
 	}
 	return out
@@ -211,13 +220,13 @@ func (ix *Index) shadows(below *Index, path string) bool {
 	return false
 }
 
-// named returns, by alias key, the key of the class each class_alias call
-// of fs (nil for none) names.
+// named returns, by alias key, the keys of the classes the class_alias
+// calls of fs (nil for none) name for it, in order.
 func named(fs *FileSymbols) map[string]string {
 	out := map[string]string{}
 	if fs != nil {
 		for _, a := range fs.ClassAliases {
-			out[key(a[0])] = key(a[1])
+			out[key(a[0])] += key(a[1]) + ";"
 		}
 	}
 	return out

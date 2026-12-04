@@ -136,3 +136,22 @@ func TestDependentsFindsAFileOnce(t *testing.T) {
 		t.Errorf("Dependents = %v, want [/b.php]", got)
 	}
 }
+
+// A file declaring a class, or naming an alias, twice (conditionally): a
+// change of either declaration is a change.
+func TestDependentsSeesEachDeclaration(t *testing.T) {
+	ix := New(nil)
+	ix.Add(&FileSymbols{Path: "/d.php", Classes: []*Class{{FQN: "D", TypeImports: map[string]TypeImport{"Id": {From: "A", Name: "Id"}}}}})
+	ix.Add(&FileSymbols{Path: "/e.php", Classes: []*Class{{FQN: "E", TypeImports: map[string]TypeImport{"Id": {From: "Al", Name: "Id"}}}}})
+	class := func(def string) *Class { return &Class{FQN: "A", TypeAliases: map[string]string{"Id": def}} }
+	before := &FileSymbols{Path: "/a.php", Classes: []*Class{class("int"), class("int")}, ClassAliases: [][2]string{{"Al", "A"}, {"Al", "B"}}}
+	ix.Add(before)
+	first := &FileSymbols{Path: "/a.php", Classes: []*Class{class("string"), class("int")}, ClassAliases: before.ClassAliases}
+	if got := ix.Dependents(before, first); !slices.Equal(got, []string{"/d.php", "/e.php"}) {
+		t.Errorf("first declaration changed: Dependents = %v, want [/d.php /e.php]", got)
+	}
+	aliased := &FileSymbols{Path: "/a.php", Classes: before.Classes, ClassAliases: [][2]string{{"Al", "C"}, {"Al", "B"}}}
+	if got := ix.Dependents(before, aliased); !slices.Equal(got, []string{"/e.php"}) {
+		t.Errorf("first alias renamed: Dependents = %v, want [/e.php]", got)
+	}
+}

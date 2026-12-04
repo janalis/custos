@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/testing/testbudget"
@@ -1051,5 +1052,28 @@ func TestResettleCountsAFailedRead(t *testing.T) {
 	}
 	if len(logged) != 1 || !strings.Contains(logged[0], "b.php") {
 		t.Errorf("logged %q, want the failure reading b.php", logged)
+	}
+}
+
+// A file read again keeps no reference to the text it was read from: the
+// index outlives it.
+func TestReadAgainCopiesNames(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	ix := s.index
+	path := filepath.Join(root, "b.php")
+	src := []byte(`<?php class Bee {}`)
+	ch, _, failed := readAgain(ix, s.cfg, path, func(string) ([]byte, bool) { return src, true })
+	if failed != nil || ch[1] == nil || len(ch[1].Classes) != 1 {
+		t.Fatalf("read again: %v, %+v", failed, ch[1])
+	}
+	name := unsafe.StringData(ch[1].Classes[0].FQN)
+	start := uintptr(unsafe.Pointer(&src[0]))
+	if p := uintptr(unsafe.Pointer(name)); p >= start && p < start+uintptr(len(src)) {
+		t.Error("the class name read again points into its source")
 	}
 }

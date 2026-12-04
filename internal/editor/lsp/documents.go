@@ -167,7 +167,7 @@ func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte
 	if !ok {
 		return &index.FileSymbols{Path: path}
 	}
-	fs := extractSource(cfg, path, saved)
+	fs := extractKept(cfg, path, saved)
 	ix.Settle(fs)
 	return fs
 }

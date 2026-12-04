@@ -1303,3 +1303,32 @@ func TestClosingOneURIKeepsTheOtherBufferWithFlow(t *testing.T) {
 		t.Fatal("closing one URI dropped the buffer the other holds")
 	}
 }
+
+// The change a close of one of two URIs queues, applied once that URI is
+// open again, indexes the buffer every other install takes (the smallest
+// URI's), not the one it names.
+func TestDiskEventIndexesTheBufferOthersTake(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
+	s.mu.Unlock()
+	s.queueFileChanges([]fileChange{{URI: second, Type: 2, closed: true}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "First" {
+		t.Errorf("indexed %+v, want the buffer of %s", fs, first)
+	}
+}
