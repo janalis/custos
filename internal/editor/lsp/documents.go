@@ -24,6 +24,7 @@ func (s *Server) open(p didOpenParams) {
 	d.lines = syntax.NewLineIndex(d.text)
 	s.mu.Lock()
 	s.docs[d.uri] = d
+	s.indexedFrom(d.path, d.uri)
 	s.mu.Unlock()
 	s.analyzeChanged(d.uri)
 }
@@ -59,6 +60,7 @@ func (s *Server) change(p didChangeParams) {
 	d.revision++
 	d.analyzed = -1
 	d.version = p.TextDocument.Version
+	s.indexedFrom(d.path, d.uri)
 	if d.timer != nil {
 		d.timer.Stop()
 	}

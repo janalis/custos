@@ -259,7 +259,8 @@ func (s *Server) bufferURIs() map[string]string {
 }
 
 // preferred reports whether the buffer of uri is taken for path over that
-// of other: the one an edit indexed last, else the smallest URI; s.mu held.
+// of other: the one opened or edited last, else the smallest URI; s.mu
+// held.
 func (s *Server) preferred(uri, other, path string) bool {
 	switch s.edited[path] {
 	case uri:
@@ -270,8 +271,8 @@ func (s *Server) preferred(uri, other, path string) bool {
 	return uri < other
 }
 
-// indexedFrom records that the buffer of uri is the one indexed for path;
-// s.mu held.
+// indexedFrom records that the buffer of uri, opened or edited, is the one
+// indexed for path from now on; s.mu held.
 func (s *Server) indexedFrom(path, uri string) {
 	if s.edited == nil {
 		s.edited = map[string]string{}
@@ -772,7 +773,6 @@ func (s *Server) indexPlain(uri string) bool {
 	var text []byte
 	if ok {
 		path, text = d.path, d.text // an edit replaces them, under s.mu
-		s.indexedFrom(path, uri)
 	}
 	s.mu.Unlock()
 	if ix == nil || !ok {
@@ -859,7 +859,6 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 	var path string
 	if ok {
 		path, text = d.path, d.text
-		s.indexedFrom(path, uri)
 	}
 	s.mu.Unlock()
 	if !ok {

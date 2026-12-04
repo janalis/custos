@@ -1364,3 +1364,45 @@ func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
 		t.Errorf("a rebuild takes %s, not the buffer edited", uris[path])
 	}
 }
+
+// One path open under two URIs: the buffer edited last stays the one taken
+// after the pause installs both again, whatever the order of their URIs.
+func TestTwoURIsKeepTheBufferEditedAfterThePause(t *testing.T) {
+	old := FlowDelay
+	FlowDelay = time.Hour
+	t.Cleanup(func() { FlowDelay = old })
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	edit := func(uri, text string) {
+		var p didChangeParams
+		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
+		p.ContentChanges = append(p.ContentChanges, struct {
+			Range *lspRange `json:"range"`
+			Text  string    `json:"text"`
+		}{Text: text})
+		s.change(p)
+	}
+	edit(second, "<?php class Second {}")
+	edit(first, "<?php class First {}")
+	// The pause installs the documents in the order of their URIs.
+	s.reindexDoc(first)
+	s.reindexDoc(second)
+	s.mu.Lock()
+	text, _ := s.openBuffer("", path)
+	s.mu.Unlock()
+	if string(text) != "<?php class First {}" {
+		t.Errorf("after the pause a file read again takes %q, not the buffer edited last", text)
+	}
+}

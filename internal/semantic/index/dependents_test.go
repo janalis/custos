@@ -169,3 +169,28 @@ func TestDependentsLeavesImportersOfAFunctionDependent(t *testing.T) {
 		t.Errorf("Dependents = %v, want [/f.php]", got)
 	}
 }
+
+// A file resting both on a function and on a class changed in one edit:
+// the files importing from its classes are read again too.
+func TestDependentsChainsAFileFoundFirstByAFunction(t *testing.T) {
+	ix := New(nil)
+	ix.Add(&FileSymbols{Path: "/p.php", ReturnDeps: []string{`N\strlen`}, Classes: []*Class{{FQN: "P", TypeImports: map[string]TypeImport{"Id": {From: "A", Name: "Id"}}}}})
+	ix.Add(&FileSymbols{Path: "/q.php", Classes: []*Class{{FQN: "Q", TypeImports: map[string]TypeImport{"Id": {From: "P", Name: "Id"}}}}})
+	before := &FileSymbols{Path: "/a.php", Classes: []*Class{{FQN: "A", TypeAliases: map[string]string{"Id": "int"}}}}
+	after := &FileSymbols{Path: "/a.php", Classes: []*Class{{FQN: "A", TypeAliases: map[string]string{"Id": "string"}}}, Functions: []*Function{{FQN: `N\strlen`}}}
+	if got := ix.Dependents(before, after); !slices.Equal(got, []string{"/p.php", "/q.php"}) {
+		t.Errorf("Dependents = %v, want [/p.php /q.php]", got)
+	}
+}
+
+// A file importing from two classes changed is found, and chained, once.
+func TestDependentsChainsAFileOnce(t *testing.T) {
+	ix := New(nil)
+	ix.Add(&FileSymbols{Path: "/p.php", Classes: []*Class{{FQN: "P", TypeImports: map[string]TypeImport{"X": {From: "A", Name: "X"}, "Y": {From: "B", Name: "Y"}}}}})
+	ix.Add(&FileSymbols{Path: "/q.php", Classes: []*Class{{FQN: "Q", TypeImports: map[string]TypeImport{"X": {From: "P", Name: "X"}}}}})
+	before := &FileSymbols{Path: "/a.php"}
+	after := &FileSymbols{Path: "/a.php", Classes: []*Class{{FQN: "A"}, {FQN: "B"}}}
+	if got := ix.Dependents(before, after); !slices.Equal(got, []string{"/p.php", "/q.php"}) {
+		t.Errorf("Dependents = %v, want [/p.php /q.php]", got)
+	}
+}

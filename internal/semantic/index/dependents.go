@@ -75,13 +75,17 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 			queue = append(queue, k)
 		}
 	}
+	chained := map[string]bool{}
 	found := func(fn bool, k string) {
 		for _, path := range ix.resting(fn, k, changed) {
-			if out[path] {
+			out[path] = true
+			// Found by a function first, a file's classes are chained once
+			// it is found importing from a class changed.
+			if fn || chained[path] {
 				continue
 			}
-			out[path] = true
-			if fs := ix.Symbols(path); !fn && fs != nil {
+			chained[path] = true
+			if fs := ix.Symbols(path); fs != nil {
 				for _, c := range fs.Classes {
 					mark(key(c.FQN))
 				}

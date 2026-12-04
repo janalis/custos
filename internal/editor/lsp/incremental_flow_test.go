@@ -1933,3 +1933,28 @@ func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
 		t.Fatal("the documents were not analyzed again")
 	}
 }
+
+// One path open under two URIs: the complexity view is published, built
+// from the buffer the index takes.
+func TestComplexityViewOfAPathOpenTwice(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "a.php")
+	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
+	first, second := "file://"+path, "file://localhost"+path
+	s.mu.Lock()
+	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php // first")}
+	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php // second")}
+	s.indexedFrom(path, second)
+	s.mu.Unlock()
+	if !s.refreshComplexity() {
+		t.Fatal("the view of a path open twice is not published")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if got := string(s.complexityBuilt.sources[path]); got != "<?php // second" {
+		t.Errorf("the view read %q, not the buffer the index takes", got)
+	}
+}
