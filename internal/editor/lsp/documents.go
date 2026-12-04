@@ -84,8 +84,11 @@ func (s *Server) indexOpened(uri string) {
 // readAbove adds the folders above path to formatRead and returns those
 // new to look in (see lookHeld): held until looked in (a folder deleted
 // meanwhile changes the settings, maybe resolved already), none with
-// .editorconfig files not read; s.mu is held.
+// .editorconfig files not read (or for a path not absolute); s.mu is held.
 func (s *Server) readAbove(path string) []string {
+	if !filepath.IsAbs(path) {
+		return nil // no file (an untitled buffer): no folder above it
+	}
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
 	}
@@ -117,8 +120,12 @@ func (s *Server) readAbove(path string) []string {
 func (s *Server) lookHeld(dirs []string, epoch uint64) {
 	var none []string
 	for _, dir := range dirs {
+		// A folder deleted already keeps the settings read in it, maybe:
+		// held, its delete configures again.
 		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); errors.Is(err, fs.ErrNotExist) {
-			none = append(none, dir)
+			if info, err := os.Stat(dir); err == nil && info.IsDir() {
+				none = append(none, dir)
+			}
 		}
 	}
 	if len(none) == 0 {

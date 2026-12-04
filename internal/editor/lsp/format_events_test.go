@@ -934,3 +934,26 @@ func TestDeletedFolderCreatedAgainWithAnEditorConfig(t *testing.T) {
 		t.Errorf("created again: indent %d, want 2", got)
 	}
 }
+
+// A folder deleted before it was looked in stays held: its delete
+// configures again. A path not absolute (an untitled buffer) reads none.
+func TestFolderDeletedBeforeLookedInStaysHeld(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "styled/.editorconfig": "root = true\n", "styled/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	dir := filepath.Join(root, "styled")
+	s.mu.Lock()
+	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php")), s.formatEpoch
+	untitled := s.readAbove("untitled:Untitled-1")
+	s.mu.Unlock()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	s.lookHeld(fresh, epoch)
+	if !s.formatRead[dir] {
+		t.Error("a folder deleted before it was looked in counts as holding none")
+	}
+	if untitled != nil || s.formatRead["."] {
+		t.Errorf("an untitled buffer read folders: %v", untitled)
+	}
+}
