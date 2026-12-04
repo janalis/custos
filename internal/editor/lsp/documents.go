@@ -46,25 +46,32 @@ func (s *Server) open(p didOpenParams) {
 		d.opened = s.opens
 	}
 	s.docs[d.uri] = d
-	stale := slices.ContainsFunc(slices.Collect(maps.Keys(s.formatStale)), func(dir string) bool {
-		return strings.HasPrefix(d.path, dir+string(filepath.Separator))
-	})
+	stale := s.formatStaleAbove(d.path)
 	s.mu.Unlock()
-	// An .editorconfig above it changed while no file analyzed read it:
-	// the settings resolved for the path before are stale.
+	// An .editorconfig above it changed while no file analyzed read it: the
+	// settings resolved for the path before are stale. The worker configures
+	// again (in order with the configuration's own changes), then analyzes
+	// every document with the new engine; the buffer is indexed meanwhile.
 	if stale {
-		if err := s.configure(); err != nil {
-			s.logf("configuration: %v", err)
-			// Tried: the next configuration built reads them all again.
-			s.mu.Lock()
-			s.formatStale = nil
-			s.mu.Unlock()
-		} else {
-			// The others take the new engine too (their quick-fixes go by it).
-			defer s.queueRefresh(false)
-		}
+		s.queueReconfigure()
 	}
 	s.analyzeChanged(d.uri)
+}
+
+// formatStaleAbove reports whether a folder above path is in formatStale;
+// s.mu is held.
+func (s *Server) formatStaleAbove(path string) bool {
+	for dir := filepath.Dir(path); len(s.formatStale) > 0; {
+		if s.formatStale[dir] {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
+	return false
 }
 
 func isPHP(td textDocumentItem) bool {

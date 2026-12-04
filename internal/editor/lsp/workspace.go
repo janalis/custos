@@ -114,7 +114,8 @@ func (s *Server) applyFileChanges() {
 		if s.diskStale || len(batch) > 0 {
 			fresh = nil // something else changed: every document is analyzed
 		}
-		s.diskQueue, s.diskRefresh, s.diskReflow = nil, false, false
+		reconfigure := s.diskReconfigure
+		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskReconfigure = nil, false, false, false
 		// diskFreshSeq stays: a request of an earlier install arriving late
 		// may have read the index before a later one.
 		s.diskFresh, s.diskStale = nil, false
@@ -124,6 +125,9 @@ func (s *Server) applyFileChanges() {
 			defer s.diskMu.Unlock()
 			// Changes applied before a panic are followed by a rebuild.
 			defer s.guard("file changes", func() { refresh, reflow = true, true })
+			if reconfigure {
+				s.reconfigureStale()
+			}
 			changed, rebuild := s.applyChanges(batch)
 			refresh, reflow = refresh || changed, reflow || rebuild
 		}()
@@ -145,6 +149,15 @@ func (s *Server) queueRefresh(reflow bool) {
 	defer s.diskQueueMu.Unlock()
 	s.diskStale = true
 	s.queueRefreshLocked(reflow)
+}
+
+// queueReconfigure has the file event worker configure again, then
+// analyze every document.
+func (s *Server) queueReconfigure() {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskReconfigure, s.diskStale = true, true
+	s.queueRefreshLocked(false)
 }
 
 // queueRefreshAfter queues the refresh an edit of uri installed (plain
@@ -677,6 +690,18 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	return len(touched) > 0, len(touched) > 0 && ix != nil
 }
 
+// reconfigureStale configures again for a document opened below a folder
+// formatStale holds. A failure is logged, and the records dropped: the next
+// configuration built reads every .editorconfig again.
+func (s *Server) reconfigureStale() {
+	if err := s.configure(); err != nil {
+		s.logf("configuration: %v", err)
+		s.mu.Lock()
+		s.formatStale = nil
+		s.mu.Unlock()
+	}
+}
+
 // markUnread records the folders of .editorconfig files changed where no
 // file analyzed read them (see formatStale), and reports whether a document
 // lies below one now: opened since the documents were listed, it saw no
@@ -742,6 +767,10 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true
 			}
+		case ch.Type == 1 || ch.Type == 3:
+			// A folder created or deleted as one event, with nothing open
+			// below: settings resolved there before may be stale.
+			unread = append(unread, path)
 		}
 	}
 	// A folder created as one event, with such a file in it; one created

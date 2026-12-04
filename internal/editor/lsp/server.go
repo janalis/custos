@@ -134,6 +134,9 @@ type Server struct {
 	diskFresh    *freshAnalysis
 	diskFreshSeq uint64
 	diskStale    bool
+	// diskReconfigure asks the worker to configure again first (see
+	// queueReconfigure).
+	diskReconfigure bool
 	// plainInstalls numbers the buffers indexPlain installs, under
 	// installMu.
 	plainInstalls uint64

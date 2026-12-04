@@ -110,6 +110,7 @@ func TestReopenTakesEditorConfigChangedWhileClosed(t *testing.T) {
 			s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
 			waitFileChanges(t, s)
 			uri = openDoc(s, doc)
+			waitFileChanges(t, s) // the worker configures again
 			if got := engineIndent(t, s, doc); got != 3 {
 				t.Fatalf("reopened: indent %d, want 3 (stale settings)", got)
 			}
@@ -180,6 +181,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 	before := currentCfg(s)
 	doc := filepath.Join(root, "tests", "a.php")
 	uri := openDoc(s, doc)
+	waitFileChanges(t, s)
 	if !strings.Contains(log.String(), "configuration:") {
 		t.Errorf("the configuration error was not logged: %q", log.String())
 	}
@@ -191,6 +193,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 	// Tried once: another document there does not load it again.
 	writeTree(t, root, map[string]string{"tests/b.php": "<?php\n"})
 	openDoc(s, filepath.Join(root, "tests", "b.php"))
+	waitFileChanges(t, s)
 	if n := strings.Count(log.String(), "configuration:"); n != 1 {
 		t.Errorf("the configuration was loaded again: %d errors logged", n)
 	}
@@ -261,5 +264,88 @@ func TestOlderAnalysisDoesNotPublishOverANewer(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.docs[uri].snapshot != snap {
 		t.Error("the newer analysis' findings were replaced")
+	}
+}
+
+// The configuration an open asks for is built by the file event worker,
+// in order with the changes of the configuration itself.
+func TestReopenReconfiguresOnTheWorker(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	before := currentCfg(s)
+	s.diskQueueMu.Lock()
+	s.diskWorking = true // held
+	s.diskQueueMu.Unlock()
+	openDoc(s, filepath.Join(root, "tests", "a.php"))
+	if currentCfg(s) != before {
+		t.Fatal("the open configured again on the request goroutine")
+	}
+	s.applyFileChanges()
+	if currentCfg(s) == before {
+		t.Error("the worker did not configure again")
+	}
+}
+
+// A folder deleted and created again as single events, outside the
+// project paths with nothing open below: a document opened there again
+// takes the settings of the new folder.
+func TestReopenInAFolderCreatedAgain(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":           "{}",
+		"custos.json":             `{"paths":["src"]}`,
+		"src/x.php":               "<?php\n",
+		"tests/pkg/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/pkg/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "tests", "pkg", "a.php")
+	uri := openDoc(s, doc)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	s.close(uri)
+	waitFileChanges(t, s)
+	pkg := filepath.Join(root, "tests", "pkg")
+	if err := os.RemoveAll(pkg); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + pkg, Type: 3}})
+	waitFileChanges(t, s)
+	writeTree(t, root, map[string]string{"tests/pkg/.editorconfig": "[*.php]\nindent_size = 3\n", "tests/pkg/a.php": "<?php\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + pkg, Type: 1}})
+	waitFileChanges(t, s)
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("reopened: indent %d, want 3 (the folder created again)", got)
+	}
+}
+
+// A folder recorded stale counts for the documents at any depth below it,
+// and for no other.
+func TestFormatStaleAbove(t *testing.T) {
+	sep := string(filepath.Separator)
+	top := filepath.Join(sep, "p", "tests")
+	s := &Server{}
+	if s.formatStaleAbove(filepath.Join(top, "a.php")) {
+		t.Error("stale with nothing recorded")
+	}
+	s.formatStale = map[string]bool{top: true}
+	if !s.formatStaleAbove(filepath.Join(top, "unit", "deep", "a.php")) {
+		t.Error("a document two folders below is not stale")
+	}
+	if s.formatStaleAbove(filepath.Join(sep, "p", "src", "a.php")) {
+		t.Error("a document beside the folder is stale")
 	}
 }
