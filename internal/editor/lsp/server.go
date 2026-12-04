@@ -186,8 +186,10 @@ type Server struct {
 	// reconfigureLater: a configuration a stale open asked for waits for
 	// the index build running (configuring would start it again).
 	reconfigureLater bool
-	// formatLater: a format change put off with it, which recorded nothing
-	// stale: the configuring is forced.
+	// formatLater: the configuring put off is forced, for a format change
+	// put off by a build (applyChanges; it recorded nothing stale) or a
+	// forced configuring met by another build (reconfigureStale). One a
+	// configuration since made needless still runs: a rare extra cost.
 	formatLater bool
 	// watchID numbers the watcher registrations (see registerWatchers),
 	// under watchMu.

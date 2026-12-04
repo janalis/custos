@@ -669,14 +669,36 @@ func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
 		waitFileChanges(t, s)
 		time.Sleep(time.Millisecond)
 	}
+	s.mu.Lock()
+	built := !s.indexing && s.index != nil
+	s.mu.Unlock()
+	if !built {
+		t.Error("the build started again published no index")
+	}
 }
 
-// A forced configuring met by another build stays forced after it.
+// A forced configuring met by another build stays forced after it, and
+// configures once that build ends.
 func TestForcedReconfigureMetByABuild(t *testing.T) {
-	s := &Server{indexing: true}
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.mu.Lock()
+	s.indexing = true
+	s.mu.Unlock()
 	s.reconfigureStale(true)
-	if !s.reconfigureLater || !s.formatLater {
-		t.Errorf("put off %v, still forced %v", s.reconfigureLater, s.formatLater)
+	s.mu.Lock()
+	later, forced := s.reconfigureLater, s.formatLater
+	s.indexing = false
+	s.mu.Unlock()
+	if !later || !forced || currentCfg(s) != before {
+		t.Fatalf("put off %v, still forced %v, configured %v", later, forced, currentCfg(s) != before)
+	}
+	s.afterIndex() // the build ended
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Error("not configured once the build ended")
 	}
 }
 
