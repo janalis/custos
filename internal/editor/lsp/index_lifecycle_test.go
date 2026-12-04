@@ -1269,3 +1269,37 @@ func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
 		}
 	}
 }
+
+// With summaries, closing one of two URIs of a file no disk event reads
+// keeps indexed the buffer the other holds, unsaved.
+func TestClosingOneURIKeepsTheOtherBufferWithFlow(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	first, second := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.reindexDoc(first)
+	// The second buffer changes, not indexed yet: the close comes first.
+	s.mu.Lock()
+	s.docs[second].text = []byte("<?php class Unsaved {}")
+	s.mu.Unlock()
+	s.close(first)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
+		t.Fatal("closing one URI dropped the buffer the other holds")
+	}
+}

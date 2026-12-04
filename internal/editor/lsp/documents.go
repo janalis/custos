@@ -124,28 +124,29 @@ func (s *Server) closeUnsummarized(path string) {
 	indexed := err == nil && indexScope(cfg).Holds(path)
 	// Settled against, and compared with, the index as no install changes
 	// it until the saved file is put back.
-	s.installMu.Lock()
-	held := ix.Symbols(path)
-	if held == nil {
-		s.installMu.Unlock()
-		return
-	}
-	target := savedSymbols(ix, cfg, path, saved, indexed)
-	s.mu.Lock()
-	// Still open under another URI: its buffer stays indexed.
-	buffer, open := s.openBuffer("", path)
-	s.mu.Unlock()
-	resettled := false
-	switch {
-	case open:
-		target = addSource(ix, cfg, path, buffer)
-		resettled = s.resettle(ix, cfg, [2]*index.FileSymbols{held, target})
-	case index.Fingerprint(held) != index.Fingerprint(target):
-		resettled = s.putSymbols(ix, cfg, target, indexed)
-	}
-	s.installMu.Unlock()
+	changed := false
+	s.installing(func() {
+		held := ix.Symbols(path)
+		if held == nil {
+			return
+		}
+		target := savedSymbols(ix, cfg, path, saved, indexed)
+		s.mu.Lock()
+		// Still open under another URI: its buffer stays indexed.
+		buffer, open := s.openBuffer("", path)
+		s.mu.Unlock()
+		resettled := false
+		switch {
+		case open:
+			target = addSource(ix, cfg, path, buffer)
+			resettled = s.resettle(ix, cfg, [2]*index.FileSymbols{held, target})
+		case index.Fingerprint(held) != index.Fingerprint(target):
+			resettled = s.putSymbols(ix, cfg, target, indexed)
+		}
+		changed = resettled || index.Fingerprint(held) != index.Fingerprint(target)
+	})
 	// No summaries: analyzing every document again is enough.
-	if resettled || index.Fingerprint(held) != index.Fingerprint(target) {
+	if changed {
 		s.queueRefresh(false)
 	}
 }
@@ -229,35 +230,45 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	indexed := err == nil && inScope
 	// What the index holds, the saved file settled against it, and the
 	// install below are one step: no install lands between them.
-	s.installMu.Lock()
-	target := savedSymbols(ix, cfg, path, saved, indexed)
-	print := index.Fingerprint(target)
-	held := ix.Symbols(path)
-	if held == nil {
-		held = &index.FileSymbols{Path: path}
-	}
-	// Edited, then saved: nothing built rests on the edits when what the
-	// summaries and the complexity view last read is the file saved, and no
-	// update reading an older buffer is in progress.
-	savedRead := err == nil && bytes.Equal(saved, text) && !running &&
-		(!needsFlow || build != nil && !build.Owes(path) && readSavedBy(build, path, saved)) &&
-		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
-	declared := !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
-		(built == nil || index.Fingerprint(built) == print)
-	// A file the index build never reads, declaring nothing whatever its
-	// text: no other file read anything of it.
-	template := !inScope && print == index.Fingerprint(&index.FileSymbols{Path: path})
-	inert := declared && (template || (revision == 0 || savedRead) &&
-		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
+	inert := false
+	s.installing(func() {
+		s.mu.Lock()
+		// Still open under another URI: its buffer stays indexed, and what
+		// was built on the closed one is built again.
+		buffer, open := s.openBuffer("", path)
+		s.mu.Unlock()
+		if open {
+			held := ix.Symbols(path)
+			s.resettle(ix, cfg, [2]*index.FileSymbols{held, addSource(ix, cfg, path, buffer)})
+			return
+		}
+		target := savedSymbols(ix, cfg, path, saved, indexed)
+		print := index.Fingerprint(target)
+		held := ix.Symbols(path)
+		if held == nil {
+			held = &index.FileSymbols{Path: path}
+		}
+		// Edited, then saved: nothing built rests on the edits when what the
+		// summaries and the complexity view last read is the file saved, and
+		// no update reading an older buffer is in progress.
+		savedRead := err == nil && bytes.Equal(saved, text) && !running &&
+			(!needsFlow || build != nil && !build.Owes(path) && readSavedBy(build, path, saved)) &&
+			(!needsComplexity || costsRead && bytes.Equal(costs, saved))
+		declared := !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+			(built == nil || index.Fingerprint(built) == print)
+		// A file the index build never reads, declaring nothing whatever its
+		// text: no other file read anything of it.
+		template := !inScope && print == index.Fingerprint(&index.FileSymbols{Path: path})
+		inert = declared && (template || (revision == 0 || savedRead) &&
+			(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
+		// Inert, what a build may have read of the buffer is what it reads
+		// now; the index holds these declarations already, so no other file
+		// rests on a change.
+		s.putSymbols(ix, cfg, target, indexed)
+	})
 	if !inert {
-		s.restoreClosed(ix, cfg, target, indexed)
-		return
+		s.restoreClosed()
 	}
-	// What a build may have read of the buffer is what it reads now; the
-	// index holds these declarations already, so no other file rests on a
-	// change.
-	s.putSymbols(ix, cfg, target, indexed)
-	s.installMu.Unlock()
 }
 
 // readSavedBy reports whether build read the file saved at path: the
@@ -270,14 +281,11 @@ func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
 	return build.Has(path)
 }
 
-// restoreClosed puts back into the index the declarations of the saved
-// file of a document closed (none when not saved), as a disk change would,
-// then builds the flow summaries and the complexity view again and
-// analyzes the open documents against them. installMu is held, from the
-// caller's look at the index to the install, and released.
-func (s *Server) restoreClosed(ix *index.Index, cfg *config.Config, target *index.FileSymbols, ok bool) {
-	s.putSymbols(ix, cfg, target, ok)
-	s.installMu.Unlock()
+// restoreClosed, once the declarations of the saved file of a document
+// closed are back in the index (see closeUnwatched), builds the flow summaries
+// and the complexity view again, as a disk change would, and analyzes the
+// open documents against them.
+func (s *Server) restoreClosed() {
 	// Once the index holds it: a build that read part of it is not
 	// published.
 	s.mu.Lock()

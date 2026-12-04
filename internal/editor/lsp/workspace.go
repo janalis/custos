@@ -220,9 +220,7 @@ func (s *Server) buildIndex() {
 		return
 	}
 	// Before the build below reads them.
-	s.installMu.Lock()
-	s.resettle(ix, cfg, changes...)
-	s.installMu.Unlock()
+	s.installing(func() { s.resettle(ix, cfg, changes...) })
 	// One flow build, over the final index and the open buffers.
 	s.refreshFlow()
 	n, _, _, _ := ix.Stats()
@@ -268,7 +266,7 @@ func firstByPath(docs map[string]*document) map[string]string {
 // from the same text, a file differs only in what it derives from others
 // (inferred returns, linked types), which no file rests on: each changes
 // what others rest on once at most, and the work ends.
-func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbols, source func(path string) ([]byte, bool)) bool {
+func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbols, source func(path string) ([]byte, bool), logf func(format string, args ...any)) bool {
 	added := false
 	for len(changes) > 0 {
 		// The files resting on any change of this round, each read once.
@@ -279,7 +277,14 @@ func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbo
 		slices.Sort(paths)
 		changes = nil
 		for _, path := range slices.Compact(paths) {
-			if ch, ok := readAgain(ix, cfg, path, source); ok {
+			ch, changed, failed := readAgain(ix, cfg, path, source)
+			if failed != nil {
+				// Left as the index holds it, maybe resting on what changed:
+				// what was built on it is built again all the same.
+				logf("reading %s again failed: %v", path, failed)
+				added = true
+			}
+			if changed {
 				changes = append(changes, ch)
 				added = true
 			}
@@ -290,22 +295,29 @@ func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbo
 
 // readAgain extracts and adds again, read with source, the file at path,
 // and returns the change when it differs from what the index held. A file
-// gone, or whose reading panics, is left as the index holds it: callers
-// hold installMu, which a panic would leave held.
-func readAgain(ix *index.Index, cfg *config.Config, path string, source func(path string) ([]byte, bool)) (ch [2]*index.FileSymbols, changed bool) {
+// gone, or whose reading panics (failed), is left as the index holds it:
+// the other files resting on a change are read all the same.
+func readAgain(ix *index.Index, cfg *config.Config, path string, source func(path string) ([]byte, bool)) (ch [2]*index.FileSymbols, changed bool, failed any) {
 	defer func() {
 		if r := recover(); r != nil {
-			changed = false
+			changed, failed = false, r
 		}
 	}()
 	src, ok := source(path)
 	if !ok {
-		return ch, false // gone: a disk event removes it
+		return ch, false, nil // gone: a disk event removes it
 	}
 	was := ix.Symbols(path)
 	now := addSource(ix, cfg, path, src)
 	// Read the same: nothing built on it changes.
-	return [2]*index.FileSymbols{was, now}, index.Fingerprint(was) != index.Fingerprint(now)
+	return [2]*index.FileSymbols{was, now}, index.Fingerprint(was) != index.Fingerprint(now), nil
+}
+
+// installing runs f with installMu held, released even when f panics.
+func (s *Server) installing(f func()) {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	f()
 }
 
 // resettle is resettle reading open buffers first, then the disk; it is
@@ -325,7 +337,7 @@ func (s *Server) resettle(ix *index.Index, cfg *config.Config, changes ...[2]*in
 		src, err := readChanged(path)
 		return src, err == nil
 	}
-	return resettle(ix, cfg, changes, source)
+	return resettle(ix, cfg, changes, source, s.logf)
 }
 
 // fileChange is one workspace/didChangeWatchedFiles event.
@@ -576,9 +588,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	// their own changes applied; the batch builds the summaries again and
 	// analyzes every document.
 	if len(installed) > 0 {
-		s.installMu.Lock()
-		s.resettle(ix, cfg, installed...)
-		s.installMu.Unlock()
+		s.installing(func() { s.resettle(ix, cfg, installed...) })
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -1005,20 +1015,24 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// The buffer as it is now: an edit since this pause began is
 	// indexed, not taken back.
 	// The install and what it records are one step a close waits for.
-	s.installMu.Lock()
-	fs, text, ok, resettled := s.installLocked(ix, cfg, uri)
+	var fs *index.FileSymbols
+	var resettled bool
+	var take typedTake
+	s.installing(func() {
+		fs, text, ok, resettled = s.installLocked(ix, cfg, uri)
+		if !ok {
+			return
+		}
+		take = s.takeTyped(path, fs)
+		s.mu.Lock()
+		// The update after this pause reads them: a later state replacing
+		// them was not read but by a run after it.
+		s.flowSince[path] = typedSince{runs: s.flowRuns}
+		s.mu.Unlock()
+	})
 	if !ok {
-		s.installMu.Unlock()
 		return false // closed meanwhile: its file is what the index holds
 	}
-
-	take := s.takeTyped(path, fs)
-	s.mu.Lock()
-	// The update after this pause reads them: a later state replacing
-	// them was not read but by a run after it.
-	s.flowSince[path] = typedSince{runs: s.flowRuns}
-	s.mu.Unlock()
-	s.installMu.Unlock()
 	if resettled {
 		// Files settled again, which the change does not tell: a build or
 		// update in progress is not published, and the summaries are built
@@ -1188,15 +1202,15 @@ func (s *Server) refreshFlow() {
 	// An install may have settled again a buffer installed before it: the
 	// build records what the index holds for it, read from the text it
 	// builds (not when an edit since was read instead).
-	s.installMu.Lock()
-	s.mu.Lock()
-	for _, b := range buffers {
-		if text, open := s.openBuffer("", b.path); open && bytes.Equal(text, b.src) {
-			built[b.path] = ix.Symbols(b.path)
+	s.installing(func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, b := range buffers {
+			if text, open := s.openBuffer("", b.path); open && bytes.Equal(text, b.src) {
+				built[b.path] = ix.Symbols(b.path)
+			}
 		}
-	}
-	s.mu.Unlock()
-	s.installMu.Unlock()
+	})
 	paths := []string{}
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))

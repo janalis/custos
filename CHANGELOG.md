@@ -107,7 +107,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - In the editor, an index rebuild or a full flow build of a file open
   under two URIs (a symlink, `localhost` in the URI) indexes the buffer
   file changes on disk take: which one it took could change from one
-  build to the next.
+  build to the next. Closing one of the two URIs of a file other than
+  `.php` keeps the other's buffer indexed, rules reading summaries on.
 - In the editor, with semantic rules but no flow or complexity rule, an
   open document's edits now reach the project index at each analysis, and
   the other open documents are analyzed again, in the background after it,

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,7 +63,7 @@ func runStaleCase(t *testing.T, tc staleCase) {
 	resettle(incremental, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(path string) ([]byte, bool) {
 		src, err := os.ReadFile(path)
 		return src, err == nil
-	})
+	}, t.Logf)
 	fresh := project.BuildIndex(files, opt, iopt)
 
 	cpath := filepath.Join(root, "c.php")
@@ -630,7 +631,7 @@ func TestResettleSkipsAGoneDependent(t *testing.T) {
 	ix.Add(held)
 	before := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function other() {}`))
 	after := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
-	if resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) { return nil, false }) {
+	if resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) { return nil, false }, t.Logf) {
 		t.Fatal("a file gone was added again")
 	}
 	if ix.Symbols(b) != held {
@@ -772,7 +773,7 @@ func TestResettleReadingTheSameIsNoChange(t *testing.T) {
 	addSource(ix, s.cfg, b, bsrc)
 	before := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
 	after := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function other() {}`))
-	if resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) { return bsrc, true }) {
+	if resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) { return bsrc, true }, t.Logf) {
 		t.Fatal("b, read the same, was reported changed")
 	}
 }
@@ -811,7 +812,7 @@ func TestResettleReadsAgainWhatALaterFileChanged(t *testing.T) {
 	resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(p string) ([]byte, bool) {
 		src, err := os.ReadFile(p)
 		return src, err == nil
-	})
+	}, t.Logf)
 	fresh := project.BuildIndex(files, s.cfg.Parse(), s.cfg.Infer())
 	got, want := ix.FindMethod("D", "m", 0), fresh.FindMethod("D", "m", 0)
 	if got == nil || want == nil || got.DocReturn != want.DocReturn {
@@ -953,7 +954,7 @@ func TestBatchReadsASharedDependentOnce(t *testing.T) {
 			reads++
 		}
 		return src, true
-	})
+	}, t.Logf)
 	if reads != 1 {
 		t.Fatalf("the shared file was read %d times", reads)
 	}
@@ -1002,5 +1003,53 @@ func TestResettlePanicReleasesInstalls(t *testing.T) {
 	case <-done:
 	case <-time.After(testbudget.Of(5 * time.Second)):
 		t.Fatal("installMu stayed held after a panic reading a dependent")
+	}
+}
+
+// A panic in an install section (a parse of a saved file, a scan of the
+// index) releases installMu: the next install does not wait.
+func TestInstallingReleasesOnPanic(t *testing.T) {
+	s := &Server{}
+	func() {
+		defer func() { _ = recover() }()
+		s.installing(func() { panic("parsing") })
+	}()
+	if !s.installMu.TryLock() {
+		t.Fatal("installMu stayed held after a panic in an install section")
+	}
+	s.installMu.Unlock()
+}
+
+// A file resting on a change whose reading panics is logged, and counts as
+// settled again: what was built on it is built again.
+func TestResettleCountsAFailedRead(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for p, text := range map[string]string{
+		a: `<?php namespace N; function other() {}`,
+		b: `<?php namespace N; function b() { return strlen("x"); }`,
+	} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	ix := s.index
+	before := ix.Symbols(a)
+	after := addSource(ix, s.cfg, a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`))
+	var logged []string
+	added := resettle(ix, s.cfg, [][2]*index.FileSymbols{{before, after}}, func(string) ([]byte, bool) {
+		panic("reading b")
+	}, func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) })
+	if !added {
+		t.Error("a file left resting on a change counts as settled")
+	}
+	if len(logged) != 1 || !strings.Contains(logged[0], "b.php") {
+		t.Errorf("logged %q, want the failure reading b.php", logged)
 	}
 }

@@ -67,22 +67,72 @@ func TestDependents(t *testing.T) {
 	}
 }
 
-// BenchmarkDependents is the scan after an edit declaring a function, over
-// an index of 30,000 files (a large project with its dependencies).
+// BenchmarkDependents is the lookup after an edit declaring a function: a
+// project layer of 3,000 files, whose tables the edit dropped (cold) or
+// built since (warm), over 30,000 files of dependencies.
 func BenchmarkDependents(b *testing.B) {
-	base, ix := New(nil), (*Index)(nil)
-	for i := range 30000 {
-		fs := &FileSymbols{Path: fmt.Sprintf("/p/f%d.php", i), ReturnDeps: []string{`N\trim`}}
-		if i%10 == 0 {
-			fs.Classes = []*Class{{FQN: fmt.Sprintf("C%d", i), TypeImports: map[string]TypeImport{"Id": {From: "A", Name: "Id"}}}}
+	base := New(nil)
+	add := func(ix *Index, prefix string, n int) {
+		for i := range n {
+			fs := &FileSymbols{Path: fmt.Sprintf("/%s/f%d.php", prefix, i), ReturnDeps: []string{`N\trim`}}
+			if i%10 == 0 {
+				fs.Classes = []*Class{{FQN: fmt.Sprintf("C%s%d", prefix, i), TypeImports: map[string]TypeImport{"Id": {From: "A", Name: "Id"}}}}
+			}
+			ix.Add(fs)
 		}
-		base.Add(fs)
 	}
-	ix = New(base)
+	add(base, "v", 30000)
+	ix := New(base)
+	add(ix, "p", 3000)
 	before := &FileSymbols{Path: "/p/a.php"}
 	after := &FileSymbols{Path: "/p/a.php", Functions: []*Function{{FQN: `N\strlen`}}}
-	b.ReportAllocs()
-	for b.Loop() {
-		ix.Dependents(before, after)
+	b.Run("warm", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			ix.Dependents(before, after)
+		}
+	})
+	b.Run("cold", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			ix.restsOnFunction.Store(nil)
+			ix.restsOnClass.Store(nil)
+			ix.Dependents(before, after)
+		}
+	})
+}
+
+// A file added after a lookup rests on what changes as the first ones do:
+// the next lookup finds it.
+func TestDependentsSeesFilesAddedSince(t *testing.T) {
+	ix := New(nil)
+	ix.Add(&FileSymbols{Path: "/b.php", ReturnDeps: []string{`N\strlen`}})
+	before := &FileSymbols{Path: "/a.php"}
+	after := &FileSymbols{Path: "/a.php", Functions: []*Function{{FQN: `N\strlen`}}}
+	if got := ix.Dependents(before, after); !slices.Equal(got, []string{"/b.php"}) {
+		t.Fatalf("Dependents = %v, want [/b.php]", got)
+	}
+	withClass := &FileSymbols{Path: "/a.php", Classes: []*Class{{FQN: "A"}}}
+	if got := ix.Dependents(before, withClass); len(got) != 0 {
+		t.Fatalf("Dependents = %v, want none", got)
+	}
+	ix.Add(&FileSymbols{Path: "/c.php", ReturnDeps: []string{`N\strlen`}})
+	ix.Add(&FileSymbols{Path: "/d.php", Classes: []*Class{{FQN: "D", TypeImports: map[string]TypeImport{"Id": {From: "A", Name: "Id"}}}}})
+	if got := ix.Dependents(before, after); !slices.Equal(got, []string{"/b.php", "/c.php"}) {
+		t.Errorf("Dependents = %v, want [/b.php /c.php]", got)
+	}
+	if got := ix.Dependents(before, withClass); !slices.Equal(got, []string{"/d.php"}) {
+		t.Errorf("Dependents = %v, want [/d.php]", got)
+	}
+}
+
+// A file resting on two functions changed is found once.
+func TestDependentsFindsAFileOnce(t *testing.T) {
+	ix := New(nil)
+	ix.Add(&FileSymbols{Path: "/b.php", ReturnDeps: []string{`N\strlen`, `N\trim`}, Classes: []*Class{{FQN: "B"}}})
+	before := &FileSymbols{Path: "/a.php"}
+	after := &FileSymbols{Path: "/a.php", Functions: []*Function{{FQN: `N\strlen`}, {FQN: `N\trim`}}}
+	if got := ix.Dependents(before, after); !slices.Equal(got, []string{"/b.php"}) {
+		t.Errorf("Dependents = %v, want [/b.php]", got)
 	}
 }

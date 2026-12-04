@@ -43,6 +43,10 @@ type store struct {
 	// users (lower trait FQN -> class-likes using it).
 	users     atomic.Pointer[map[string][]string]
 	aliasedBy atomic.Pointer[map[string][]string]
+	// restsOnFunction and restsOnClass (lower function or class FQN -> the
+	// paths of the files resting on it, see Dependents).
+	restsOnFunction atomic.Pointer[map[string][]string]
+	restsOnClass    atomic.Pointer[map[string][]string]
 	// extending caches Extending by name, valid for the generation stored.
 	extending sync.Map
 
@@ -872,6 +876,8 @@ func (ix *Index) dropTables() {
 	ix.selfOut.Store(nil)
 	ix.users.Store(nil)
 	ix.aliasedBy.Store(nil)
+	ix.restsOnFunction.Store(nil)
+	ix.restsOnClass.Store(nil)
 }
 
 // Stats returns symbol counts (project layer only).
