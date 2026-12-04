@@ -126,11 +126,20 @@ func (s *Server) closeUnsummarized(path string) {
 	saved, err := readSaved(path)
 	indexed := err == nil && indexScope(cfg).Holds(path)
 	target := savedSymbols(ix, cfg, path, saved, indexed)
-	if index.Fingerprint(held) == index.Fingerprint(target) {
-		return
+	s.installMu.Lock()
+	s.mu.Lock()
+	// Still open under another URI: its buffer stays indexed.
+	buffer, open := s.openBuffer("", path)
+	s.mu.Unlock()
+	if open {
+		target = addSource(ix, cfg, path, buffer)
+	} else if index.Fingerprint(held) != index.Fingerprint(target) {
+		putSymbols(ix, target, indexed)
 	}
-	putSymbols(ix, target, indexed)
-	s.queueRefresh(false)
+	s.installMu.Unlock()
+	if index.Fingerprint(held) != index.Fingerprint(target) {
+		s.queueRefresh(false)
+	}
 }
 
 // indexScope reports which files the index build of cfg reads (see

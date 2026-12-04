@@ -1163,3 +1163,58 @@ func TestFileChangesPanicStillAnalyzes(t *testing.T) {
 		t.Fatal("a batch that panicked left the documents as analyzed before")
 	}
 }
+
+// Without flow, closing a template open under two URIs keeps the buffer
+// the other one holds indexed, not the saved file.
+func TestClosingOneOfTwoURIsWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "view.inc")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	first, second := "file://"+path, "file://localhost"+path
+	for _, uri := range []string{first, second} {
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
+	}
+	s.close(first)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
+		t.Fatal("closing one URI dropped the buffer the other holds")
+	}
+}
+
+// An edit replacing a document's text under s.mu alone races with no
+// install reading it (run under -race).
+func TestIndexPlainReadsTheTextLocked(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + filepath.Join(root, "a.php")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class A {}"}})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := range 200 {
+			s.mu.Lock()
+			s.docs[uri].text = []byte(fmt.Sprintf("<?php class A%d {}", i))
+			s.mu.Unlock()
+		}
+	}()
+	for range 200 {
+		s.indexPlain(uri)
+	}
+	<-done
+}

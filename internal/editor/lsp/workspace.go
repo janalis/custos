@@ -630,15 +630,20 @@ func (s *Server) indexPlain(uri string) bool {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
 	d, ok := s.docs[uri]
+	var path string
+	var text []byte
+	if ok {
+		path, text = d.path, d.text // an edit replaces them, under s.mu
+	}
 	s.mu.Unlock()
 	if ix == nil || !ok {
 		return false
 	}
-	was := ix.Symbols(d.path)
+	was := ix.Symbols(path)
 	if was == nil {
-		was = &index.FileSymbols{Path: d.path} // a file the index did not hold
+		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
-	return index.Fingerprint(addSource(ix, cfg, d.path, d.text)) != index.Fingerprint(was)
+	return index.Fingerprint(addSource(ix, cfg, path, text)) != index.Fingerprint(was)
 }
 
 // installChange applies one file change to the index. Under installMu,
