@@ -64,7 +64,6 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		s.diskMu.Unlock()
 		return
 	}
-	defer s.afterIndex()
 	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
 		reflow := func() bool {
@@ -72,6 +71,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 			return s.replay(queued)
 		}()
 		s.refreshAfter(true, reflow, nil)
+		s.afterIndex() // once the documents are analyzed
 	})
 }
 
@@ -535,7 +535,17 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	if !formatChanged && len(unread) > 0 {
 		formatChanged = s.markUnread(unread)
 	}
-	if touches(configInputs(cfg, root), changes) || formatChanged {
+	inputs := touches(configInputs(cfg, root), changes)
+	if formatChanged && !inputs {
+		// The format settings alone: an index build running would start
+		// again for nothing; they are taken once it ends (see afterIndex).
+		s.mu.Lock()
+		if s.indexing {
+			s.reconfigureLater, formatChanged = true, false
+		}
+		s.mu.Unlock()
+	}
+	if inputs || formatChanged {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
@@ -723,7 +733,7 @@ func (s *Server) markUnread(unread []string) bool {
 	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { return !s.formatRead[dir] })
 	for _, d := range s.docs {
 		path := filepath.Clean(d.path)
-		if slices.ContainsFunc(read, func(dir string) bool { return strings.HasPrefix(path, dir+string(filepath.Separator)) }) {
+		if slices.ContainsFunc(read, func(dir string) bool { return below(path, dir) }) {
 			return true
 		}
 	}
@@ -748,6 +758,15 @@ func (s *Server) afterIndex() {
 	}
 }
 
+// below reports whether path lies below the folder dir (the filesystem or
+// a drive root included).
+func below(path, dir string) bool {
+	if !strings.HasSuffix(dir, string(filepath.Separator)) {
+		dir += string(filepath.Separator)
+	}
+	return len(path) > len(dir) && strings.HasPrefix(path, dir)
+}
+
 // formatConfigChanged reports whether changes touch a file the format
 // settings read: another formatter's configuration at the configuration
 // root, or, when .editorconfig files are read, one where a file analyzed
@@ -762,7 +781,7 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 			scope = indexScope(cfg)
 		}
 		return scope.Formats(dir) || slices.ContainsFunc(open, func(doc string) bool {
-			return filepath.Dir(doc) == dir || strings.HasPrefix(doc, dir+string(filepath.Separator))
+			return below(doc, dir)
 		})
 	}
 	editor := cfg.ReadsEditorConfig()
@@ -784,7 +803,7 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 				return true, nil
 			}
 		case !editor:
-		case ch.Type == 3 && slices.ContainsFunc(open, func(doc string) bool { return strings.HasPrefix(doc, path+string(filepath.Separator)) }):
+		case ch.Type == 3 && slices.ContainsFunc(open, func(doc string) bool { return below(doc, path) }):
 			// Gone with its folder, an .editorconfig above the document
 			// may be: it cannot be read any more to tell.
 			return true, nil

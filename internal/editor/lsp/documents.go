@@ -47,6 +47,11 @@ func (s *Server) open(p didOpenParams) {
 	}
 	s.docs[d.uri] = d
 	stale := s.formatStaleAbove(d.path)
+	if stale && s.indexing {
+		// Taken once the build ends (configuring would start it again):
+		// analyzed meanwhile as it is.
+		s.reconfigureLater, stale = true, false
+	}
 	s.readAbove(d.path)
 	s.mu.Unlock()
 	// An .editorconfig above it changed while no file analyzed read it: the

@@ -498,12 +498,21 @@ func staleOpenDuringBuild(t *testing.T, fails bool) {
 	generation := s.indexGeneration
 	s.mu.Unlock()
 	before := currentCfg(s)
+	other := openDoc(s, filepath.Join(root, "src", "x.php"))
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	seen := s.docs[other].snapshot
+	s.mu.Unlock()
 	doc := filepath.Join(root, "tests", "a.php")
 	openDoc(s, doc)
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	restarted, waiting := s.indexGeneration != generation, s.reconfigureLater
+	again := s.docs[other].snapshot != seen
 	s.mu.Unlock()
+	if again {
+		t.Error("the open analyzed the others again with the settings replaced")
+	}
 	if restarted || currentCfg(s) != before || !waiting {
 		t.Fatalf("during the build: restarted %v, configured %v, waiting %v", restarted, currentCfg(s) != before, waiting)
 	}
@@ -519,5 +528,80 @@ func staleOpenDuringBuild(t *testing.T, fails bool) {
 	}
 	if got := engineIndent(t, s, doc); got != 3 {
 		t.Errorf("indent %d, want 3", got)
+	}
+}
+
+// A folder deleted above an open document while the index builds: the
+// settings are taken once the build ends, which does not start again.
+func TestFolderDeletedDuringTheIndexBuild(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"styled/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New(), abstractclassinstantiation.New())
+	doc := filepath.Join(root, "styled", "a.php")
+	openDoc(s, doc)
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.mu.Lock()
+	generation := s.indexGeneration
+	s.mu.Unlock()
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	restarted := s.indexGeneration != generation
+	s.mu.Unlock()
+	if restarted || currentCfg(s) != before {
+		t.Fatalf("during the build: restarted %v, configured %v", restarted, currentCfg(s) != before)
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 4 {
+		t.Errorf("after the build: indent %d, want 4", got)
+	}
+}
+
+// below holds for the paths inside a folder, the filesystem root's too.
+func TestBelow(t *testing.T) {
+	sep := string(filepath.Separator)
+	for _, tc := range []struct {
+		path, dir string
+		want      bool
+	}{
+		{sep + "a.php", sep, true},
+		{sep + "p" + sep + "a.php", sep + "p", true},
+		{sep + "p", sep + "p", false},
+		{sep + "pq" + sep + "a.php", sep + "p", false},
+	} {
+		if got := below(tc.path, tc.dir); got != tc.want {
+			t.Errorf("below(%q, %q) = %v", tc.path, tc.dir, got)
+		}
+	}
+}
+
+// A build begun between a stale open and the worker's configuring makes
+// the configuring wait for it too.
+func TestReconfigureStaleWaitsForABuildBegunSince(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.mu.Lock()
+	s.indexing = true
+	s.mu.Unlock()
+	s.reconfigureStale()
+	s.mu.Lock()
+	waiting := s.reconfigureLater
+	s.indexing = false
+	s.mu.Unlock()
+	if !waiting || currentCfg(s) != before {
+		t.Errorf("waiting %v, configured %v", waiting, currentCfg(s) != before)
 	}
 }
