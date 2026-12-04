@@ -120,14 +120,17 @@ func (s *Server) closeUnsummarized(path string) {
 	if ix == nil {
 		return
 	}
-	held := ix.Symbols(path)
-	if held == nil {
-		return
-	}
 	saved, err := readSaved(path)
 	indexed := err == nil && indexScope(cfg).Holds(path)
-	target := savedSymbols(ix, cfg, path, saved, indexed)
+	// Settled against, and compared with, the index as no install changes
+	// it until the saved file is put back.
 	s.installMu.Lock()
+	held := ix.Symbols(path)
+	if held == nil {
+		s.installMu.Unlock()
+		return
+	}
+	target := savedSymbols(ix, cfg, path, saved, indexed)
 	s.mu.Lock()
 	// Still open under another URI: its buffer stays indexed.
 	buffer, open := s.openBuffer("", path)
@@ -224,11 +227,11 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	// A file the index build never reads (a template) leaves it.
 	inScope := indexScope(cfg).Holds(path)
 	indexed := err == nil && inScope
+	// What the index holds, the saved file settled against it, and the
+	// install below are one step: no install lands between them.
+	s.installMu.Lock()
 	target := savedSymbols(ix, cfg, path, saved, indexed)
 	print := index.Fingerprint(target)
-	// What the index holds, and the install below, are one step: no install
-	// lands between them.
-	s.installMu.Lock()
 	held := ix.Symbols(path)
 	if held == nil {
 		held = &index.FileSymbols{Path: path}

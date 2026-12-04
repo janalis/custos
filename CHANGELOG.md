@@ -104,9 +104,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   through other classes' imports, are indexed again, from their open
   buffer if any: before, they kept what they had read until the next full
   index build.
-- In the editor, a file open under two URIs (a symlink, `localhost` in the
-  URI) is indexed from the same buffer every time: after a rebuild, the
-  one picked could change at random.
+- In the editor, an index rebuild or a full flow build of a file open
+  under two URIs (a symlink, `localhost` in the URI) indexes the buffer
+  file changes on disk take: which one it took could change from one
+  build to the next.
 - In the editor, with semantic rules but no flow or complexity rule, an
   open document's edits now reach the project index at each analysis, and
   the other open documents are analyzed again, in the background after it,

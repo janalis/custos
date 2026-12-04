@@ -8,6 +8,10 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/testing/testbudget"
 
 	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
@@ -417,12 +421,30 @@ func TestServerResettlesDependents(t *testing.T) {
 			s.mu.Lock()
 			epoch := s.flowEpoch
 			s.mu.Unlock()
+			builds := 0
+			s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+				builds++
+				return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+			})
 			s.indexDoc(uri)
+			waitFileChanges(t, s)
+			s.setFlowBuilder(nil)
 			s.mu.Lock()
 			moved := s.flowEpoch != epoch
 			s.mu.Unlock()
 			if !moved {
 				t.Error("summaries built on the files settled again may be published")
+			}
+			if builds != 0 {
+				t.Errorf("an edit built the summaries %d times: the pause builds them", builds)
+			}
+			// The pause builds them, at the epoch the edit moved to.
+			s.reindexDoc(uri)
+			s.mu.Lock()
+			current := s.flowBuildEpoch == s.flowEpoch
+			s.mu.Unlock()
+			if !current {
+				t.Error("the pause after the edit published no build of the current epoch")
 			}
 		},
 		"plain pause": func(t *testing.T, s *Server, a, edited string) {
@@ -934,5 +956,51 @@ func TestBatchReadsASharedDependentOnce(t *testing.T) {
 	})
 	if reads != 1 {
 		t.Fatalf("the shared file was read %d times", reads)
+	}
+}
+
+// Reading a file resting on a change panicking leaves it as the index
+// holds it, and installMu released: the next install does not wait.
+func TestResettlePanicReleasesInstalls(t *testing.T) {
+	root := t.TempDir()
+	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	for p, text := range map[string]string{
+		a: `<?php namespace N; function other() {}`,
+		b: `<?php namespace N; function b() { return strlen("x"); }`,
+	} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	readChanged = func(path string) ([]byte, error) {
+		if path == b {
+			panic("reading b")
+		}
+		return old(path)
+	}
+	if err := os.WriteFile(a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + a, Type: 2}})
+	waitFileChanges(t, s)
+	readChanged = old
+	done := make(chan struct{})
+	go func() {
+		s.installMu.Lock()
+		defer s.installMu.Unlock()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(testbudget.Of(5 * time.Second)):
+		t.Fatal("installMu stayed held after a panic reading a dependent")
 	}
 }

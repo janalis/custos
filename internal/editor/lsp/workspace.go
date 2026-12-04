@@ -279,28 +279,41 @@ func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbo
 		slices.Sort(paths)
 		changes = nil
 		for _, path := range slices.Compact(paths) {
-			src, ok := source(path)
-			if !ok {
-				continue // gone: a disk event removes it
+			if ch, ok := readAgain(ix, cfg, path, source); ok {
+				changes = append(changes, ch)
+				added = true
 			}
-			was := ix.Symbols(path)
-			now := addSource(ix, cfg, path, src)
-			if index.Fingerprint(was) == index.Fingerprint(now) {
-				continue // read the same: nothing built on it changes
-			}
-			changes = append(changes, [2]*index.FileSymbols{was, now})
-			added = true
 		}
 	}
 	return added
+}
+
+// readAgain extracts and adds again, read with source, the file at path,
+// and returns the change when it differs from what the index held. A file
+// gone, or whose reading panics, is left as the index holds it: callers
+// hold installMu, which a panic would leave held.
+func readAgain(ix *index.Index, cfg *config.Config, path string, source func(path string) ([]byte, bool)) (ch [2]*index.FileSymbols, changed bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			changed = false
+		}
+	}()
+	src, ok := source(path)
+	if !ok {
+		return ch, false // gone: a disk event removes it
+	}
+	was := ix.Symbols(path)
+	now := addSource(ix, cfg, path, src)
+	// Read the same: nothing built on it changes.
+	return [2]*index.FileSymbols{was, now}, index.Fingerprint(was) != index.Fingerprint(now)
 }
 
 // resettle is resettle reading open buffers first, then the disk; it is
 // called with installMu held, so a pause installing a dependent's buffer
 // meanwhile is not taken back, and holds it while the dependents are read
 // and parsed (a change others rest on is rare). Files added again may have
-// been read by summaries built: the caller builds them again (see
-// resettled) unless it does anyway.
+// been read by summaries built: the caller moves the epoch, and builds
+// them again or has the next pause do it.
 func (s *Server) resettle(ix *index.Index, cfg *config.Config, changes ...[2]*index.FileSymbols) bool {
 	source := func(path string) ([]byte, bool) {
 		s.mu.Lock()
@@ -313,16 +326,6 @@ func (s *Server) resettle(ix *index.Index, cfg *config.Config, changes ...[2]*in
 		return src, err == nil
 	}
 	return resettle(ix, cfg, changes, source)
-}
-
-// resettled has the flow summaries built again, none built before
-// published (see flowEpoch), and every document analyzed again, after
-// files were settled again.
-func (s *Server) resettled() {
-	s.mu.Lock()
-	s.flowEpoch++
-	s.mu.Unlock()
-	s.queueRefresh(true)
 }
 
 // fileChange is one workspace/didChangeWatchedFiles event.
@@ -715,7 +718,12 @@ func (s *Server) indexDoc(uri string) {
 	s.mu.Unlock()
 	if ix != nil {
 		if _, _, _, resettled := s.installBuffer(ix, cfg, uri); resettled {
-			s.resettled()
+			// Files settled again, which no update is told: the build in use
+			// is no longer updated, and the pause after the edit builds the
+			// summaries again (once, not at each analysis).
+			s.mu.Lock()
+			s.flowEpoch++
+			s.mu.Unlock()
 		}
 	}
 }
@@ -1183,7 +1191,7 @@ func (s *Server) refreshFlow() {
 	s.installMu.Lock()
 	s.mu.Lock()
 	for _, b := range buffers {
-		if text, _ := s.openBuffer("", b.path); bytes.Equal(text, b.src) {
+		if text, open := s.openBuffer("", b.path); open && bytes.Equal(text, b.src) {
 			built[b.path] = ix.Symbols(b.path)
 		}
 	}
