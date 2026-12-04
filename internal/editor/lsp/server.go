@@ -126,8 +126,8 @@ type Server struct {
 	c              *conn
 	mu             sync.Mutex
 	docs           map[string]*document
-	// edited maps a path open under several URIs to the one opened or
-	// edited last, whose buffer is indexed (see openBuffer).
+	// edited maps a path open under several URIs to the one edited last,
+	// else opened first, whose buffer is indexed (see openBuffer).
 	edited map[string]string
 	engine *analysis.Engine
 	cfg    *config.Config

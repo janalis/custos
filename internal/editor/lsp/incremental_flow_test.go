@@ -1863,7 +1863,7 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 }
 
 // A file open under two spellings of its URI: every install takes the
-// buffer opened or edited last, else always the same one.
+// buffer edited last, else opened first, else always the same one.
 func TestOpenBufferUnderTwoURIs(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, possiblynullaccess.New())
 	s.docs["file:///p/a.php"] = &document{path: "/p/a.php", text: []byte("A")}

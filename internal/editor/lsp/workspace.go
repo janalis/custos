@@ -259,7 +259,7 @@ func (s *Server) bufferURIs() map[string]string {
 }
 
 // preferred reports whether the buffer of uri is taken for path over that
-// of other: the one opened or edited last, else the smallest URI; s.mu
+// of other: the one edited last, else opened first, else the smallest URI; s.mu
 // held.
 func (s *Server) preferred(uri, other, path string) bool {
 	switch s.edited[path] {
@@ -271,8 +271,8 @@ func (s *Server) preferred(uri, other, path string) bool {
 	return uri < other
 }
 
-// indexedFrom records that the buffer of uri, opened or edited, is the one
-// indexed for path from now on; s.mu held.
+// indexedFrom records that the buffer of uri, edited (or opened first on
+// path), is the one indexed for path from now on; s.mu held.
 func (s *Server) indexedFrom(path, uri string) {
 	if s.edited == nil {
 		s.edited = map[string]string{}
@@ -777,7 +777,7 @@ func (s *Server) indexPlain(uri string) bool {
 	var text []byte
 	if ok {
 		// The buffer the path is indexed from (an edit replaces it, under
-		// s.mu): opened or edited last, under this URI or another.
+		// s.mu): edited last, else opened first, under this URI or another.
 		path = d.path
 		text, _ = s.openBuffer(path)
 	}
@@ -826,9 +826,10 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	return [2]*index.FileSymbols{before, after}
 }
 
-// openBuffer returns the buffer of a document open on path: the one opened
-// or edited last, else the one with the smallest URI (see preferred), so
-// that every install takes the same one whatever the map order; s.mu held.
+// openBuffer returns the buffer of a document open on path: the one edited
+// last, else opened first, else the one with the smallest URI (see
+// preferred), so that every install takes the same one whatever the map
+// order; s.mu held.
 func (s *Server) openBuffer(path string) (text []byte, open bool) {
 	best := ""
 	for u, d := range s.docs {
@@ -859,7 +860,7 @@ func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string)
 // caller builds them all anyway.
 func (s *Server) installLocked(ix *index.Index, cfg *config.Config, path string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	s.mu.Lock()
-	// The buffer the path is indexed from: opened or edited last, under
+	// The buffer the path is indexed from: edited last, else opened first, under
 	// whichever URI.
 	text, ok = s.openBuffer(path)
 	s.mu.Unlock()

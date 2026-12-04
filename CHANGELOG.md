@@ -105,7 +105,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   buffer if any: before, they kept what they had read until the next full
   index build.
 - In the editor, a file open under two URIs (`localhost` in one, or
-  another spelling of the same path) is indexed from the buffer opened or edited last, by every install:
+  another spelling of the same path) is indexed from the buffer edited last, else opened first, by every install:
   an edit, a pause, an index rebuild, a full flow build, a file read again
   or a close of the other. Before, which one an install took could change
   from one to the next, or drop the edits of the other. Closing one of
