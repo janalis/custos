@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -1079,9 +1080,61 @@ func TestFileEventWhileLookingInKeepsTheFoldersHeld(t *testing.T) {
 		path string
 		typ  int
 		want bool
-	}{{ec, 2, true}, {filepath.Join(acme, "a.php"), 1, false}, {filepath.Join(acme, "c.json"), 3, false}, {filepath.Join(acme, "a.php"), 2, false}, {acme, 3, true}} {
+	}{{ec, 2, true}, {filepath.Join(acme, "x.php"), 1, false}, {filepath.Join(root, "vendor"), 1, true}, {filepath.Join(root, "missing"), 1, false}, {acme, 3, false}, {acme, 2, false}} {
 		if got := changesALook(fileChange{URI: "file://" + c.path, Type: c.typ}); got != c.want {
 			t.Errorf("%s %d: %v", c.path, c.typ, got)
+		}
+	}
+}
+
+// A folder named like a PHP or JSON file, created again with an
+// .editorconfig while a look ran: the look is dropped.
+func TestFolderNamedLikeAFileCreatedWhileLookingIn(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "lib.json/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	lib := filepath.Join(root, "lib.json")
+	seam := lookFolders
+	t.Cleanup(func() { lookFolders = seam })
+	first := true
+	lookFolders = func(dirs []string) map[string]bool {
+		got := seam(dirs)
+		if first && slices.Contains(dirs, lib) {
+			first = false
+			if err := os.RemoveAll(lib); err != nil {
+				t.Fatal(err)
+			}
+			writeTree(t, root, map[string]string{"lib.json/.editorconfig": "root = true\n", "lib.json/a.php": "<?php\n"})
+			s.queueFileChanges([]fileChange{{URI: "file://" + lib, Type: 3}, {URI: "file://" + lib, Type: 1}})
+			waitFileChanges(t, s)
+		}
+		return got
+	}
+	openDoc(s, filepath.Join(lib, "a.php"))
+	if !heldNow(s, lib) {
+		t.Error("a look begun before its folder was created again recorded none")
+	}
+	if !rooted(string(filepath.Separator)+"share") || rooted("untitled:Untitled-1") {
+		t.Error("rooted")
+	}
+}
+
+// The look check of a batch a checkout sends: a thousand PHP files
+// created, one stat each.
+func BenchmarkChangesALook(b *testing.B) {
+	dir := b.TempDir()
+	changes := make([]fileChange, 1000)
+	for i := range changes {
+		path := filepath.Join(dir, fmt.Sprintf("f%d.php", i))
+		if err := os.WriteFile(path, []byte("<?php\n"), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		changes[i] = fileChange{URI: "file://" + path, Type: 1}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if slices.ContainsFunc(changes, changesALook) {
+			b.Fatal("a file created changes a look")
 		}
 	}
 }

@@ -520,8 +520,9 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
+	look := slices.ContainsFunc(changes, changesALook) // stats: no lock held
 	s.mu.Lock()
-	if slices.ContainsFunc(changes, changesALook) {
+	if look {
 		s.formatEpoch++
 	}
 	cfg, root := s.cfg, s.root
@@ -741,16 +742,19 @@ func (s *Server) reconfigureStale(force bool) {
 }
 
 // changesALook reports whether ch may change what a look in a folder
-// found (see formatEpoch).
+// found (see formatEpoch): an .editorconfig changed, or a folder created
+// (one replaced, with an .editorconfig maybe). A folder deleted alone
+// cannot: gone before the look, the look holds it; after, nothing read it.
 func changesALook(ch fileChange) bool {
 	path := uriToPath(ch.URI)
-	switch {
-	case filepath.Base(path) == ".editorconfig":
+	if filepath.Base(path) == ".editorconfig" {
 		return true
-	case ch.Type == 2, strings.HasSuffix(path, ".php"), strings.HasSuffix(path, ".json"):
+	}
+	if ch.Type != 1 {
 		return false
 	}
-	return true
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // markUnread records the folders of .editorconfig files changed where no

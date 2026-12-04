@@ -91,7 +91,7 @@ func (s *Server) indexOpened(uri string) {
 // lookHeld), none with .editorconfig files not read (or for a path not
 // absolute, an untitled buffer: no folder above it); s.mu is held.
 func (s *Server) readAbove(path string, looked map[string]bool) []string {
-	if !filepath.IsAbs(path) {
+	if !rooted(path) {
 		return nil
 	}
 	if s.formatRead == nil {
@@ -136,13 +136,19 @@ func (s *Server) lookAbove(path string) (map[string]bool, uint64) {
 	return lookFolders(dirs), epoch
 }
 
-// foldersAbove returns the folders above the absolute paths, once each,
+// rooted reports whether path names a file from a root: absolute, or a
+// UNC path without its host (see uriToPath); not an untitled buffer's.
+func rooted(path string) bool {
+	return filepath.IsAbs(path) || strings.HasPrefix(path, string(filepath.Separator))
+}
+
+// foldersAbove returns the folders above the rooted paths, once each,
 // up to one known (excluded).
 func foldersAbove(paths []string, known func(string) bool) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, path := range paths {
-		if !filepath.IsAbs(path) {
+		if !rooted(path) {
 			continue
 		}
 		for dir := filepath.Dir(path); !seen[dir] && !known(dir); {
