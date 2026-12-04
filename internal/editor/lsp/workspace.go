@@ -173,8 +173,10 @@ func (s *Server) buildIndex() {
 	// The disk holds no unsaved edit: index the open buffers again, parsed
 	// outside the lock.
 	s.mu.Lock()
+	// One view a path: the one installed (see indexBuffers).
 	buffers := make(map[*document][]byte, len(s.docs))
-	for _, d := range s.docs {
+	for _, uri := range s.bufferURIs() {
+		d := s.docs[uri]
 		buffers[d] = d.text
 	}
 	s.mu.Unlock()
