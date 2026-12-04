@@ -250,11 +250,8 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		buffer, open := s.openBuffer(path)
 		s.mu.Unlock()
 		if open {
-			// The same text: what the index and every build read stays.
-			if inert = bytes.Equal(buffer, text); !inert {
-				held := ix.Symbols(path)
-				s.resettle(ix, cfg, [2]*index.FileSymbols{held, addKept(ix, cfg, path, buffer)})
-			}
+			held := ix.Symbols(path)
+			s.resettle(ix, cfg, [2]*index.FileSymbols{held, addKept(ix, cfg, path, buffer)})
 			return
 		}
 		target := savedSymbols(ix, cfg, path, saved, indexed)

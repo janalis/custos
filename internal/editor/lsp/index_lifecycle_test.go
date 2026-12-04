@@ -1227,9 +1227,8 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 }
 
 // One path open under two URIs with different texts: the full flow build
-// and an index rebuild index the buffer every change takes (the one edited
-// last, else opened first, else the smallest URI's), whatever the map
-// order.
+// and an index rebuild index the buffer every change takes (see
+// preferred), whatever the map order.
 func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
 	old := FlowDelay
 	FlowDelay = time.Hour
@@ -1514,43 +1513,5 @@ func TestClosingOneURIKeepsThePathsFlowState(t *testing.T) {
 	_, since := s.flowSince[path]
 	if len(s.flowTypedStates[path]) != 1 || !since || s.flowEdited[path] == nil {
 		t.Error("closing one URI dropped the flow state of the path the other holds")
-	}
-}
-
-// Closing one of two views of a file no disk event reads, both holding the
-// same text, builds nothing again: what every build read stays.
-func TestClosingASameTextViewIsInert(t *testing.T) {
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.inc"]}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(root, "view.inc")
-	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
-	if !s.beginIndexing() {
-		t.Fatal("index not requested")
-	}
-	s.buildIndex()
-	waitFileChanges(t, s)
-	first, second := "file://"+path, "file://localhost"+path
-	for _, uri := range []string{first, second} {
-		s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
-	}
-	s.reindexDoc(first)
-	waitFileChanges(t, s)
-	s.mu.Lock()
-	epoch := s.flowEpoch
-	s.mu.Unlock()
-	s.close(second)
-	waitFileChanges(t, s)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.flowEpoch != epoch {
-		t.Error("closing a view holding the same text as the other built everything again")
-	}
-	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 {
-		t.Error("closing one view dropped the buffer the other holds")
 	}
 }

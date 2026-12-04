@@ -105,15 +105,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   buffer if any: before, they kept what they had read until the next full
   index build.
 - In the editor, a file open under two URIs (`localhost` in one, or
-  another spelling of the same path) is indexed from the buffer edited last, else opened first, by every install:
-  an edit, a pause, an index rebuild, a full flow build, a file read again
-  or a close of the other. Before, which one an install took could change
-  from one to the next, or drop the edits of the other. Closing one of
-  the two URIs of a file other than `.php` keeps the other's buffer
-  indexed, rules reading summaries on. Opening a second view of a file
-  keeps the first one's unsaved buffer indexed until the second is
-  edited. The complexity view, which was never published while a file was
-  open twice, reads that buffer too.
+  another spelling of the same path) is indexed from the buffer edited
+  last (or opened first) while that view stays open, else the smallest
+  URI's, by every install: an edit, a pause, an index rebuild, a full flow
+  build, a file read again or a close of the other. Before, which one an
+  install took could change from one to the next, or drop the edits of the
+  other. Closing one of the two URIs of a file other than `.php` keeps the
+  other's buffer indexed, rules reading summaries on. Opening a second
+  view of a file keeps the first one's unsaved buffer indexed until the
+  second is edited. The complexity view, which was never published while a
+  file was open twice, reads that buffer too.
 - In the editor, closing a document whose file is not named `.php` no
   longer keeps the whole saved text in memory until the next index
   build: only the names its declarations hold are kept.

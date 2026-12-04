@@ -259,8 +259,8 @@ func (s *Server) bufferURIs() map[string]string {
 }
 
 // preferred reports whether the buffer of uri is taken for path over that
-// of other: the one edited last, else opened first, else the smallest URI; s.mu
-// held.
+// of other: the one edited last, or opened first, while that view stays
+// open, else the smallest URI; s.mu held.
 func (s *Server) preferred(uri, other, path string) bool {
 	switch s.edited[path] {
 	case uri:
@@ -777,7 +777,7 @@ func (s *Server) indexPlain(uri string) bool {
 	var text []byte
 	if ok {
 		// The buffer the path is indexed from (an edit replaces it, under
-		// s.mu): edited last, else opened first, under this URI or another.
+		// s.mu): see preferred, under this URI or another.
 		path = d.path
 		text, _ = s.openBuffer(path)
 	}
@@ -826,10 +826,10 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	return [2]*index.FileSymbols{before, after}
 }
 
-// openBuffer returns the buffer of a document open on path: the one edited
-// last, else opened first, else the one with the smallest URI (see
-// preferred), so that every install takes the same one whatever the map
-// order; s.mu held.
+// openBuffer returns the buffer of a document open on path, the one
+// preferred (edited last, or opened first, while that view stays open, else
+// the smallest URI's), so that every install takes the same one whatever
+// the map order; s.mu held.
 func (s *Server) openBuffer(path string) (text []byte, open bool) {
 	best := ""
 	for u, d := range s.docs {
@@ -860,7 +860,7 @@ func (s *Server) installBuffer(ix *index.Index, cfg *config.Config, path string)
 // caller builds them all anyway.
 func (s *Server) installLocked(ix *index.Index, cfg *config.Config, path string) (fs *index.FileSymbols, text []byte, ok, resettled bool) {
 	s.mu.Lock()
-	// The buffer the path is indexed from: edited last, else opened first, under
+	// The buffer the path is indexed from (see preferred), under
 	// whichever URI.
 	text, ok = s.openBuffer(path)
 	s.mu.Unlock()
