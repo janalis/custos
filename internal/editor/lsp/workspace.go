@@ -104,20 +104,43 @@ func (s *Server) queueFileChanges(changes []fileChange) {
 func (s *Server) applyFileChanges() {
 	for {
 		s.diskQueueMu.Lock()
-		if len(s.diskQueue) == 0 {
+		if len(s.diskQueue) == 0 && !s.diskRefresh {
 			s.diskWorking = false
 			s.diskQueueMu.Unlock()
 			return
 		}
-		batch := slices.Concat(s.diskQueue...)
-		s.diskQueue = nil
+		batch, refresh, reflow := slices.Concat(s.diskQueue...), s.diskRefresh, s.diskReflow
+		s.diskQueue, s.diskRefresh, s.diskReflow = nil, false, false
 		s.diskQueueMu.Unlock()
 		func() {
-			defer s.guard("file changes", nil)
 			s.diskMu.Lock()
 			defer s.diskMu.Unlock()
-			s.watchedFilesChanged(batch)
+			// Changes applied before a panic are followed by a rebuild.
+			defer s.guard("file changes", func() { refresh, reflow = true, true })
+			changed, rebuild := s.applyChanges(batch)
+			refresh, reflow = refresh || changed, reflow || rebuild
 		}()
+		// Once for the batch and the refreshes queued with it, as a replay
+		// does: an index build ending meanwhile publishes without waiting.
+		func() {
+			defer s.guard("analyzing again", nil)
+			s.refreshAfter(refresh, reflow)
+		}()
+	}
+}
+
+// queueRefresh has the file event worker analyze every document again
+// (building the views they read first, and the flow summaries when
+// reflow), off the goroutine dispatching requests: on a large project that
+// takes seconds.
+func (s *Server) queueRefresh(reflow bool) {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskRefresh = true
+	s.diskReflow = s.diskReflow || reflow
+	if !s.diskWorking {
+		s.diskWorking = true
+		go s.applyFileChanges()
 	}
 }
 
@@ -596,6 +619,31 @@ func (s *Server) indexDoc(uri string) {
 	if ix != nil {
 		s.installBuffer(ix, cfg, uri)
 	}
+}
+
+// indexPlain installs uri's buffer in the index, if built, with none of
+// the bookkeeping flow summaries need (see installBuffer), and reports
+// whether its declarations changed.
+func (s *Server) indexPlain(uri string) bool {
+	s.installMu.Lock()
+	defer s.installMu.Unlock()
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	d, ok := s.docs[uri]
+	var path string
+	var text []byte
+	if ok {
+		path, text = d.path, d.text // an edit replaces them, under s.mu
+	}
+	s.mu.Unlock()
+	if ix == nil || !ok {
+		return false
+	}
+	was := ix.Symbols(path)
+	if was == nil {
+		was = &index.FileSymbols{Path: path} // a file the index did not hold
+	}
+	return index.Fingerprint(addSource(ix, cfg, path, text)) != index.Fingerprint(was)
 }
 
 // installChange applies one file change to the index. Under installMu,

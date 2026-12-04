@@ -81,7 +81,9 @@ func (s *Server) configure() error {
 	}
 	bl := s.loadBaseline(cfg)
 	s.mu.Lock()
-	modeChanged := s.cfg != nil && s.cfg.Flow != cfg.Flow
+	// The flow options, or how files parse (the PHP version, short open
+	// tags), changed: the index and the summaries read the old way.
+	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
 	// The files the index build reads changed: built again.
 	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
 	restart := modeChanged || scopeChanged || s.indexing

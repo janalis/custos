@@ -110,8 +110,9 @@ func (s *Server) close(uri string) {
 // closeUnsummarized puts back the saved declarations of a document closed
 // whose file no disk event reads, while no rule reads summaries, when the
 // index holds others for it (its buffer, or a file changed on disk while
-// open), and analyzes the open documents against them. A file the index
-// does not hold stays out.
+// open), and analyzes the open documents against them; still open under
+// another URI, that buffer is indexed instead. A file the index does not
+// hold stays out.
 func (s *Server) closeUnsummarized(path string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
@@ -126,11 +127,21 @@ func (s *Server) closeUnsummarized(path string) {
 	saved, err := readSaved(path)
 	indexed := err == nil && indexScope(cfg).Holds(path)
 	target := savedSymbols(ix, cfg, path, saved, indexed)
-	if index.Fingerprint(held) == index.Fingerprint(target) {
-		return
+	s.installMu.Lock()
+	s.mu.Lock()
+	// Still open under another URI: its buffer stays indexed.
+	buffer, open := s.openBuffer("", path)
+	s.mu.Unlock()
+	switch {
+	case open:
+		target = addSource(ix, cfg, path, buffer)
+	case index.Fingerprint(held) != index.Fingerprint(target):
+		putSymbols(ix, target, indexed)
 	}
-	putSymbols(ix, target, indexed)
-	s.reanalyzeAll()
+	s.installMu.Unlock()
+	if index.Fingerprint(held) != index.Fingerprint(target) {
+		s.queueRefresh(false)
+	}
 }
 
 // indexScope reports which files the index build of cfg reads (see
@@ -194,7 +205,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		// An index build in progress analyzes every document once it ends.
 		if needsComplexity && costsRead && !indexing {
 			if saved, err := readSaved(path); err != nil || !bytes.Equal(costs, saved) {
-				s.reanalyzeAll() // builds the view again first
+				s.queueRefresh(false) // builds the view again first
 			}
 		}
 		return
@@ -251,9 +262,7 @@ func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bo
 	s.mu.Lock()
 	s.flowEpoch++
 	s.mu.Unlock()
-	s.refreshFlow()
-	s.refreshComplexity()
-	s.reanalyzeAll()
+	s.queueRefresh(true) // the complexity view is built again first
 }
 
 // complexityEnabled reports, under the server lock, whether rules read the
@@ -280,7 +289,13 @@ func (s *Server) flowEnabled() bool {
 // edited document's scan facts come from its own text.
 func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
-		s.analyzeNow(uri)
+		// The index alone serves the semantic rules: the buffer replaces
+		// the file there, with no summary to update.
+		changed := s.indexPlain(uri)
+		s.analyzeNow(uri) // first: the document edited
+		if changed {
+			s.queueRefresh(false) // the others read its declarations
+		}
 		return
 	}
 	s.indexDoc(uri)

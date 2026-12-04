@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
@@ -309,5 +311,42 @@ func BenchmarkSignatureEditFlow(b *testing.B) {
 		s.docs[uri].text = []byte(strings.Repeat(" ", n%2) + fmt.Sprintf("<?php function f0($x, $y%d = null) { system($x); }\n", n))
 		s.mu.Unlock()
 		s.reindexDoc(uri)
+	}
+}
+
+// BenchmarkEditPauseWithoutFlow is the pause after an edit with semantic
+// rules only: the buffer installed in the index, then analyzed.
+func BenchmarkEditPauseWithoutFlow(b *testing.B) {
+	root := b.TempDir()
+	for i := range 100 {
+		src := fmt.Sprintf("<?php class C%d { public function m%d($x) { return new C%d(); } }\n", i, i, (i+1)%100)
+		if err := os.WriteFile(filepath.Join(root, fmt.Sprintf("c%d.php", i)), []byte(src), 0o644); err != nil {
+			b.Fatal(err)
+		}
+	}
+	s := whiteBox(b, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		b.Fatal("index not requested")
+	}
+	s.buildIndex()
+	path := filepath.Join(root, "c0.php")
+	uri := "file://" + path
+	body := strings.Repeat("$y = $x . 'a'; ", 400)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class C0 { public function m0($x) { " + body + " } }"}})
+	texts := [][]byte{
+		[]byte("<?php class C0 { public function m0($x) { " + body + " } }"),
+		[]byte("<?php class C0 { public function m0($x) { " + body + " /* edit */ } }"),
+	}
+	waitFileChanges(b, s) // the open queued the others' analysis
+	lines := []*syntax.LineIndex{syntax.NewLineIndex(texts[0]), syntax.NewLineIndex(texts[1])}
+	b.ReportAllocs()
+	i := 0
+	for b.Loop() {
+		s.mu.Lock()
+		d := s.docs[uri]
+		d.text, d.lines, d.revision, d.version = texts[i%2], lines[i%2], uint64(i+2), i+2
+		s.mu.Unlock()
+		s.analyzeChanged(uri)
+		i++
 	}
 }

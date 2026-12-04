@@ -484,10 +484,59 @@ func whiteBox(t testing.TB, dir string, w io.Writer, rs ...analysis.Rule) *Serve
 	t.Helper()
 	useRules(t, rs...)
 	s := &Server{c: newConn(strings.NewReader(""), w), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir}
+	// Cleanups run last first: this one after the test restores the seams
+	// it swapped, which work still in flight then may read; the timers it
+	// stops would fire later, in another test.
+	t.Cleanup(func() { quiet(t, s) })
 	if err := s.configure(); err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+// quiet ends the background work of a test's server: the builds in
+// progress are canceled (a failed one is not recovered, see abandonIndex),
+// the pending updates (timers) stopped, and the file event worker and flow
+// updates waited for, again while work ending arms a timer (a canceled
+// index build stops at its next check). Work left running would read the
+// seams a later test swaps.
+func quiet(t testing.TB, s *Server) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		armed := false
+		s.mu.Lock()
+		s.ctx = ctx
+		for _, stop := range []context.CancelFunc{s.indexCancel, s.flowCancel} {
+			if stop != nil {
+				stop()
+			}
+		}
+		if s.flowTimer != nil && s.flowTimer.Stop() {
+			armed = true
+		}
+		for _, d := range s.docs {
+			if d.timer != nil && d.timer.Stop() {
+				armed = true
+			}
+		}
+		s.mu.Unlock()
+		s.diskQueueMu.Lock()
+		busy := s.diskWorking
+		s.diskQueueMu.Unlock()
+		s.mu.Lock()
+		busy = busy || s.reflowing || s.flowRefreshing != 0
+		s.mu.Unlock()
+		if !armed && !busy {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Error("the server's background work never ended")
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // TestChangesQueuedWhileIndexing: file changes reported while the initial
