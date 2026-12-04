@@ -707,11 +707,14 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // configuration built reads every .editorconfig again.
 func (s *Server) reconfigureStale() {
 	s.mu.Lock()
-	later := s.indexing
+	later, done := s.indexing, len(s.formatStale) == 0
 	s.reconfigureLater = s.reconfigureLater || later
 	s.mu.Unlock()
-	if later {
+	switch {
+	case later:
 		return // after the build (see afterIndex)
+	case done:
+		return // configured since it was asked for: every record dropped
 	}
 	if err := s.configure(); err != nil {
 		s.logf("configuration: %v", err)
@@ -772,8 +775,9 @@ func below(path, dir string) bool {
 // root, or, when .editorconfig files are read, one where a file analyzed
 // may read it, an open document (wherever it lies) or a file the analysis
 // walk reaches, or a folder deleted above an open document. Else it
-// returns the folders of the .editorconfig files changed where no file
-// analyzed reads them.
+// returns the folders of the .editorconfig files changed, and the paths
+// created or deleted other than PHP files (folders maybe), where nothing
+// open reads them (see markUnread).
 func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) (bool, []string) {
 	var scope *project.Scope // built when a change may need it
 	applies := func(dir string) bool {
@@ -811,9 +815,10 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true
 			}
-		case ch.Type == 1 || ch.Type == 3:
+		case (ch.Type == 1 || ch.Type == 3) && !strings.EqualFold(filepath.Ext(path), ".php"):
 			// A folder created or deleted as one event, with nothing open
-			// below: settings resolved there before may be stale.
+			// below: settings resolved there before may be stale (a PHP
+			// file holds no settings).
 			unread = append(unread, path)
 		}
 	}

@@ -605,3 +605,30 @@ func TestReconfigureStaleWaitsForABuildBegunSince(t *testing.T) {
 		t.Errorf("waiting %v, configured %v", waiting, currentCfg(s) != before)
 	}
 }
+
+// A configuration built since a stale open asked for one dropped every
+// record: the worker does not configure again.
+func TestReconfigureStaleAfterAConfigurationSince(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	before := currentCfg(s)
+	s.reconfigureStale() // formatStale empty
+	if currentCfg(s) != before {
+		t.Error("configured again with no record left")
+	}
+}
+
+// Created or deleted PHP files are no folders holding settings: none is
+// returned as unread.
+func TestUnreadSkipsPHPFiles(t *testing.T) {
+	root := t.TempDir()
+	cfg := testConfig(root, "src")
+	_, unread := formatConfigChanged(cfg, nil, []fileChange{
+		{URI: "file://" + filepath.Join(root, "tests", "A.php"), Type: 1},
+		{URI: "file://" + filepath.Join(root, "tests", "gone"), Type: 3},
+	})
+	if len(unread) != 1 || unread[0] != filepath.Join(root, "tests", "gone") {
+		t.Errorf("unread %v", unread)
+	}
+}
