@@ -99,8 +99,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - In the editor, with semantic rules but no flow or complexity rule, an
   open document's edits now reach the project index at each analysis, and
-  the other open documents are analyzed again when its declarations
-  change: before, they kept reading those it had when the index was built.
+  the other open documents are analyzed again, in the background after it,
+  when its declarations change: before, they kept reading those it had
+  when the index was built.
 - Changing the PHP version or `shortOpenTag` while the editor runs builds
   the project index and the flow summaries again; before, they kept the
   files as read the old way (code after `<?` stayed unseen).

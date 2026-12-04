@@ -1012,6 +1012,7 @@ func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
 		// are analyzed on the file event worker, held back here.
 		release := make(chan struct{})
 		old := acquireSlot
+		t.Cleanup(func() { acquireSlot = old })
 		calls := 0
 		acquireSlot = func(s *Server) {
 			if calls++; calls > 1 {

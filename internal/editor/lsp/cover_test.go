@@ -494,36 +494,41 @@ func whiteBox(t testing.TB, dir string, w io.Writer, rs ...analysis.Rule) *Serve
 	return s
 }
 
-// quiet ends the background work of a test's server: the pending updates
-// (timers) are stopped, an index build in progress and its recovery
-// canceled, and the file event worker and flow updates are waited for.
-// Work left running would read the seams a later test swaps.
+// quiet ends the background work of a test's server: the builds in
+// progress are canceled (a failed one is not recovered, see abandonIndex),
+// the pending updates (timers) stopped, and the file event worker and flow
+// updates waited for, again while work ending arms a timer (a canceled
+// index build stops at its next check). Work left running would read the
+// seams a later test swaps.
 func quiet(t testing.TB, s *Server) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	s.mu.Lock()
-	s.ctx = ctx // ended: a failed build is not recovered (see abandonIndex)
-	if s.indexCancel != nil {
-		s.indexCancel()
-	}
-	if s.flowTimer != nil {
-		s.flowTimer.Stop()
-	}
-	for _, d := range s.docs {
-		if d.timer != nil {
-			d.timer.Stop()
-		}
-	}
-	s.mu.Unlock()
 	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
 	for {
+		armed := false
+		s.mu.Lock()
+		s.ctx = ctx
+		for _, stop := range []context.CancelFunc{s.indexCancel, s.flowCancel} {
+			if stop != nil {
+				stop()
+			}
+		}
+		if s.flowTimer != nil && s.flowTimer.Stop() {
+			armed = true
+		}
+		for _, d := range s.docs {
+			if d.timer != nil && d.timer.Stop() {
+				armed = true
+			}
+		}
+		s.mu.Unlock()
 		s.diskQueueMu.Lock()
-		idle := !s.diskWorking
+		busy := s.diskWorking
 		s.diskQueueMu.Unlock()
 		s.mu.Lock()
-		idle = idle && !s.reflowing && s.flowRefreshing == 0
+		busy = busy || s.reflowing || s.flowRefreshing != 0
 		s.mu.Unlock()
-		if idle {
+		if !armed && !busy {
 			return
 		}
 		if time.Now().After(deadline) {
