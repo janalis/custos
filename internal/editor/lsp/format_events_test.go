@@ -728,3 +728,55 @@ func TestAfterIndexWithNoRecordLeft(t *testing.T) {
 		t.Error("configured again with no record left and no format change")
 	}
 }
+
+// A folder deleted above an open document that held no .editorconfig,
+// nor any folder below it above the document: nothing reconfigures.
+func TestDeletedFolderWithoutEditorConfigKeepsTheConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"legacy/old/a.php":     "<?php\n",
+		"styled/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"styled/b.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "legacy", "old", "a.php"))
+	openDoc(s, filepath.Join(root, "styled", "b.php"))
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "legacy")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "legacy"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Error("a folder that held no .editorconfig reconfigured")
+	}
+}
+
+// An .editorconfig created after the document below it was opened, then
+// deleted with its folder: the settings drop it.
+func TestDeletedFolderWithAnEditorConfigCreatedSince(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json": "{}",
+		"styled/a.php":  "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "styled", "a.php")
+	openDoc(s, doc)
+	ec := filepath.Join(root, "styled", ".editorconfig")
+	writeTree(t, root, map[string]string{"styled/.editorconfig": "[*.php]\nindent_size = 2\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 1}})
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("created: indent %d, want 2", got)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 4 {
+		t.Errorf("deleted: indent %d, want 4", got)
+	}
+}

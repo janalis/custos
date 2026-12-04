@@ -526,12 +526,18 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	for _, d := range s.docs {
 		open = append(open, filepath.Clean(d.path))
 	}
+	var held []string
+	for dir, ec := range s.formatRead {
+		if ec {
+			held = append(held, dir)
+		}
+	}
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
 	formatChanged, unread := false, []string(nil)
 	if cfg != nil {
-		formatChanged, unread = formatConfigChanged(cfg, open, changes)
+		formatChanged, unread = formatConfigChanged(cfg, open, held, changes)
 	}
 	if !formatChanged && len(unread) > 0 {
 		formatChanged = s.markUnread(unread)
@@ -737,7 +743,7 @@ func (s *Server) markUnread(unread []string) bool {
 	defer s.mu.Unlock()
 	// Never read since the configuration was built (open reads the folders
 	// above a document first): no setting rests on it.
-	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { return !s.formatRead[dir] })
+	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { _, ok := s.formatRead[dir]; return !ok })
 	for _, d := range s.docs {
 		path := filepath.Clean(d.path)
 		if slices.ContainsFunc(read, func(dir string) bool { return below(path, dir) }) {
@@ -782,7 +788,7 @@ func below(path, dir string) bool {
 // returns the folders of the .editorconfig files changed, and the paths
 // created or deleted (folders maybe), where nothing open reads them (see
 // markUnread).
-func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) (bool, []string) {
+func formatConfigChanged(cfg *config.Config, open, held []string, changes []fileChange) (bool, []string) {
 	var scope *project.Scope // built when a change may need it
 	applies := func(dir string) bool {
 		if scope == nil {
@@ -813,8 +819,11 @@ func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange
 		case !editor:
 		case ch.Type == 3 && slices.ContainsFunc(open, func(doc string) bool { return below(doc, path) }):
 			// Gone with its folder, an .editorconfig above the document
-			// may be: it cannot be read any more to tell.
-			return true, nil
+			// held when it was opened changes its settings; with none, they
+			// stay.
+			if slices.ContainsFunc(held, func(dir string) bool { return dir == path || below(dir, path) }) {
+				return true, nil
+			}
 		case ch.Type == 1 && applies(path):
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				created[path] = true

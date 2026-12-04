@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -77,13 +78,18 @@ func (s *Server) indexOpened(uri string) {
 	s.reflowLater(uri)
 }
 
-// readAbove adds the folders above path to formatRead; s.mu is held.
+// readAbove adds the folders above path to formatRead, with whether each
+// holds an .editorconfig; s.mu is held.
 func (s *Server) readAbove(path string) {
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
 	}
-	for dir := filepath.Dir(path); !s.formatRead[dir]; {
-		s.formatRead[dir] = true
+	for dir := filepath.Dir(path); ; {
+		if _, read := s.formatRead[dir]; read {
+			return
+		}
+		info, err := os.Stat(filepath.Join(dir, ".editorconfig"))
+		s.formatRead[dir] = err == nil && !info.IsDir()
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return
