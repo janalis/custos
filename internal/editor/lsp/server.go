@@ -41,7 +41,7 @@ type document struct {
 	// touched and opened order the views of one path (see preferred):
 	// touched is set when it is edited, or opened on a path no other view
 	// holds (0 for a view opened beside another and never edited), opened
-	// when it is opened.
+	// when it is opened; a view opened again with no close keeps both.
 	touched, opened uint64
 	uri             string
 	path            string

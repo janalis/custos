@@ -1612,7 +1612,7 @@ func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 	a, b := "file://localhost"+path, "file://"+path
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php class Edited {}"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
-	// An edit pending its debounce, which the open again replaces.
+	// An edit pending its debounce when the view is opened again.
 	var p didChangeParams
 	p.TextDocument = versionedTextDocumentIdentifierInt{URI: a, Version: 2}
 	p.ContentChanges = append(p.ContentChanges, struct {
@@ -1626,5 +1626,8 @@ func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 	defer s.mu.Unlock()
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Again" {
 		t.Errorf("the index holds %+v, not the view opened again", fs)
+	}
+	if s.docs[a].revision == 0 {
+		t.Error("a view edited, then opened again, counts as never edited")
 	}
 }

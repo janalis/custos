@@ -26,14 +26,16 @@ func (s *Server) open(p didOpenParams) {
 	// A path open already keeps the buffer indexed (edited maybe, unsaved):
 	// an edit of this one switches.
 	switch old, again := s.docs[d.uri]; {
-	case again && old.path == d.path:
+	case again:
 		// Opened again with no close (outside the protocol): the view keeps
-		// its rank, and its debounce no longer fires.
-		d.touched, d.opened = old.touched, old.opened
+		// its rank, and counts as edited when it was (a close reads it). A
+		// debounce pending is canceled; one firing analyzes the new buffer.
+		d.touched, d.opened, d.revision = old.touched, old.opened, old.revision+1
 		if old.timer != nil {
 			old.timer.Stop()
 		}
 	default:
+		// A view opened on a path no other view holds is touched first.
 		if _, open := s.openBuffer(d.path); !open {
 			s.touch(d)
 		}
