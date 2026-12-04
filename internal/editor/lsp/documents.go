@@ -47,15 +47,44 @@ func (s *Server) open(p didOpenParams) {
 	}
 	s.docs[d.uri] = d
 	stale := s.formatStaleAbove(d.path)
+	s.readAbove(d.path)
 	s.mu.Unlock()
 	// An .editorconfig above it changed while no file analyzed read it: the
 	// settings resolved for the path before are stale. The worker configures
 	// again (in order with the configuration's own changes), then analyzes
-	// every document with the new engine; the buffer is indexed meanwhile.
+	// every document with the new engine: the buffer is only indexed here.
 	if stale {
 		s.queueReconfigure()
+		s.indexOpened(d.uri)
+		return
 	}
 	s.analyzeChanged(d.uri)
+}
+
+// indexOpened indexes the buffer of uri as analyzeChanged does, leaving
+// its analysis to a refresh queued.
+func (s *Server) indexOpened(uri string) {
+	if !s.flowEnabled() {
+		s.indexPlain(uri)
+		return
+	}
+	s.indexDoc(uri)
+	s.reflowLater(uri)
+}
+
+// readAbove adds the folders above path to formatRead; s.mu is held.
+func (s *Server) readAbove(path string) {
+	if s.formatRead == nil {
+		s.formatRead = map[string]bool{}
+	}
+	for dir := filepath.Dir(path); !s.formatRead[dir]; {
+		s.formatRead[dir] = true
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return
+		}
+		dir = parent
+	}
 }
 
 // formatStaleAbove reports whether a folder above path is in formatStale;

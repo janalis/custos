@@ -8,9 +8,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/inspection/rules/formatting"
+	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 )
 
 // How the server follows format settings across file events and reopens.
@@ -169,6 +171,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 	})
 	var log bytes.Buffer // conn writes lock
 	s := whiteBox(t, root, &log, formatting.New())
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
 	ec := filepath.Join(root, "tests", ".editorconfig")
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -204,6 +207,10 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	dir := filepath.Join(string(filepath.Separator), "p", "tests")
+	s.readAbove(filepath.Join(dir, "a.php"))
+	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}) || s.formatStale != nil {
+		t.Fatal("a folder never read was recorded")
+	}
 	if s.markUnread([]string{dir}) || !s.formatStale[dir] {
 		t.Fatal("a folder nothing open lies below was not recorded")
 	}
@@ -227,6 +234,7 @@ func TestReopenReconfiguringAnalyzesTheOthers(t *testing.T) {
 	})
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	other := openDoc(s, filepath.Join(root, "src", "x.php"))
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
 	ec := filepath.Join(root, "tests", ".editorconfig")
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -279,6 +287,7 @@ func TestReopenReconfiguresOnTheWorker(t *testing.T) {
 		"tests/a.php":         "<?php\n",
 	})
 	s := whiteBox(t, root, io.Discard, formatting.New())
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
 	ec := filepath.Join(root, "tests", ".editorconfig")
 	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
 	waitFileChanges(t, s)
@@ -286,9 +295,15 @@ func TestReopenReconfiguresOnTheWorker(t *testing.T) {
 	s.diskQueueMu.Lock()
 	s.diskWorking = true // held
 	s.diskQueueMu.Unlock()
-	openDoc(s, filepath.Join(root, "tests", "a.php"))
+	uri := openDoc(s, filepath.Join(root, "tests", "a.php"))
 	if currentCfg(s) != before {
 		t.Fatal("the open configured again on the request goroutine")
+	}
+	s.mu.Lock()
+	early := s.docs[uri].analyzed != -1
+	s.mu.Unlock()
+	if early {
+		t.Error("the document was analyzed with the settings replaced")
 	}
 	s.applyFileChanges()
 	if currentCfg(s) == before {
@@ -347,5 +362,95 @@ func TestFormatStaleAbove(t *testing.T) {
 	}
 	if s.formatStaleAbove(filepath.Join(sep, "p", "src", "a.php")) {
 		t.Error("a document beside the folder is stale")
+	}
+}
+
+// readOnce opens and closes path: the settings resolved read the folders
+// above it.
+func readOnce(t *testing.T, s *Server, path string) {
+	t.Helper()
+	s.close(openDoc(s, path))
+	waitFileChanges(t, s)
+}
+
+// Configured again while a document is open, the folders above it count
+// as read by the new configuration: an .editorconfig there changed once
+// it is closed is taken when it is opened again.
+func TestReconfiguredWhileOpenKeepsItsFoldersRead(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "tests", "a.php")
+	uri := openDoc(s, doc)
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	s.reanalyzeAll() // as every caller does: the new engine reads its settings
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	s.close(uri)
+	waitFileChanges(t, s)
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("reopened: indent %d, want 3", got)
+	}
+}
+
+// With summaries read, a document opened below a stale folder is indexed
+// and its summaries queued as an edit's are; the worker analyzes it.
+func TestStaleOpenWithFlowIndexesTheBuffer(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	d := FlowDelay
+	FlowDelay = time.Hour
+	t.Cleanup(func() { FlowDelay = d })
+	s := whiteBox(t, root, io.Discard, formatting.New(), untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	doc := filepath.Join(root, "tests", "a.php")
+	s.mu.Lock()
+	clear(s.flowPending) // queued by the first open
+	s.mu.Unlock()
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + doc, LanguageID: "php", Version: 1, Text: "<?php class Opened {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	pending := s.flowPending["file://"+doc]
+	fs := s.index.Symbols(doc)
+	s.mu.Unlock()
+	if !pending || fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Opened" {
+		t.Errorf("summaries queued %v, index holds %+v", pending, fs)
+	}
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("indent %d, want 3", got)
 	}
 }

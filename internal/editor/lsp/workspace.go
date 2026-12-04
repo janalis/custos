@@ -714,10 +714,15 @@ func (s *Server) markUnread(unread []string) bool {
 			return true
 		}
 	}
-	if s.formatStale == nil {
-		s.formatStale = map[string]bool{}
-	}
 	for _, dir := range unread {
+		// Never read since the configuration was built: no setting rests
+		// on it.
+		if !s.formatRead[dir] {
+			continue
+		}
+		if s.formatStale == nil {
+			s.formatStale = map[string]bool{}
+		}
 		s.formatStale[dir] = true
 	}
 	return false

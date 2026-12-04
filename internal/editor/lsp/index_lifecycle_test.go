@@ -1065,6 +1065,7 @@ func TestClosingAnEditedTemplateReturnsFirst(t *testing.T) {
 			uri, other := "file://"+path, "file://"+filepath.Join(root, "other.php")
 			s.open(didOpenParams{TextDocument: textDocumentItem{URI: other, LanguageID: "php", Version: 1, Text: "<?php"}})
 			s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
+			waitFileChanges(t, s) // the refresh the opens queued reads the seam swapped below
 			s.mu.Lock()
 			s.docs[other].analyzed = -5
 			s.mu.Unlock()

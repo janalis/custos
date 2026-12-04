@@ -172,11 +172,14 @@ type Server struct {
 	// indexFailed: the last index build was abandoned, and none began
 	// since; a change of the project paths, or one created, builds again.
 	indexFailed bool
-	// formatStale holds the folders of the .editorconfig files changed
-	// since the configuration was built where no file analyzed read them:
-	// a document opened below one takes the configuration again (the
-	// format settings of a path are resolved once a configuration).
-	formatStale map[string]bool
+	// formatRead holds the folders whose .editorconfig the format settings
+	// resolved since the configuration was built may have read: those
+	// above the documents opened. formatStale holds those of them changed
+	// (an .editorconfig, or the folder created or deleted) while no
+	// document open read them: a document opened below one takes the
+	// configuration again (the settings of a path resolve once a
+	// configuration, and each folder's file is read once).
+	formatRead, formatStale map[string]bool
 	// watchID numbers the watcher registrations (see registerWatchers),
 	// under watchMu.
 	watchID      int

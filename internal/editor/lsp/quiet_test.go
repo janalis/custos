@@ -61,7 +61,7 @@ func TestQuietWaitsForAFiredTimer(t *testing.T) {
 	select {
 	case <-done:
 		returned = true
-	case <-time.After(time.Second):
+	case <-time.After(testbudget.Of(time.Second)):
 	}
 	quieted.Store(true)
 	close(release)
