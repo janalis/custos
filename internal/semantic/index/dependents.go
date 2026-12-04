@@ -28,13 +28,15 @@ func (ix *Index) Dependents(before, after *FileSymbols) []string {
 	}
 	classes := map[string]bool{}
 	old, now := aliases(before), aliases(after)
+	// A class declared or no more, with aliases or none, changes what an
+	// import from its name resolves to (a declaration hides an alias).
 	for k, a := range old {
-		if !maps.Equal(a, now[k]) {
+		if b, ok := now[k]; !ok || !maps.Equal(a, b) {
 			classes[k] = true
 		}
 	}
 	for k, a := range now {
-		if !maps.Equal(a, old[k]) {
+		if b, ok := old[k]; !ok || !maps.Equal(a, b) {
 			classes[k] = true
 		}
 	}
@@ -145,16 +147,13 @@ func declared(fs *FileSymbols) map[string]bool {
 	return out
 }
 
-// aliases returns, by class key, the type aliases fs's classes declare
-// and import (where from), for those that declare or import any: what an
-// alias imported from one of them is linked to.
+// aliases returns, by key of each class of fs, the type aliases it
+// declares and imports (where from): what an alias imported from it is
+// linked to.
 func aliases(fs *FileSymbols) map[string]map[string]string {
 	out := map[string]map[string]string{}
 	if fs != nil {
 		for _, c := range fs.Classes {
-			if len(c.TypeAliases) == 0 && len(c.TypeImports) == 0 {
-				continue
-			}
 			a := make(map[string]string, len(c.TypeAliases)+len(c.TypeImports))
 			for name, def := range c.TypeAliases {
 				a["="+name] = def

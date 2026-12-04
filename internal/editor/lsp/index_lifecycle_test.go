@@ -1225,3 +1225,47 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 		t.Fatal("the buffer indexed is not the last one written")
 	}
 }
+
+// One path open under two URIs with different texts: the full flow build
+// and an index rebuild index the buffer every change takes (the smallest
+// URI's), whatever the map order.
+func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
+	old := FlowDelay
+	FlowDelay = time.Hour
+	t.Cleanup(func() { FlowDelay = old })
+	for _, flowOn := range []bool{true, false} {
+		root := t.TempDir()
+		path := filepath.Join(root, "a.php")
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rules := []analysis.Rule{abstractclassinstantiation.New()}
+		if flowOn {
+			rules = []analysis.Rule{untrustedshellcommand.New()}
+		}
+		s := whiteBox(t, root, io.Discard, rules...)
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + path, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://localhost" + path, LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
+		seen := map[string]int{}
+		for range 40 {
+			if flowOn {
+				if s.index == nil {
+					s.beginIndexing()
+					s.buildIndex()
+				}
+				s.refreshFlow()
+			} else {
+				if !s.beginIndexing() {
+					t.Fatal("index not requested")
+				}
+				s.buildIndex()
+			}
+			s.mu.Lock()
+			seen[s.index.Symbols(path).Classes[0].FQN]++
+			s.mu.Unlock()
+		}
+		if len(seen) != 1 || seen["First"] != 40 {
+			t.Errorf("flow %v: indexed %v; every change takes First", flowOn, seen)
+		}
+	}
+}

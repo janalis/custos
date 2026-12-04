@@ -234,7 +234,8 @@ func (s *Server) buildIndex() {
 // those parsed from buffers when a document still holds that text, else
 // parsed again (an edit or an open landed meanwhile).
 func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) (changes [][2]*index.FileSymbols) {
-	for _, d := range docs {
+	for _, uri := range firstByPath(docs) {
+		d := docs[uri]
 		fs, ok := parsed[d]
 		if !ok || !bytes.Equal(buffers[d], d.text) {
 			fs = extractSource(cfg, d.path, d.text)
@@ -247,6 +248,18 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 	return changes
 }
 
+// firstByPath returns, by path open, the URI of the document openBuffer
+// takes: the smallest.
+func firstByPath(docs map[string]*document) map[string]string {
+	first := make(map[string]string, len(docs))
+	for uri, d := range docs {
+		if f, ok := first[d.path]; !ok || uri < f {
+			first[d.path] = uri
+		}
+	}
+	return first
+}
+
 // resettle extracts and adds again, read with source, the files whose
 // settled symbols rest on what changes (before, after) changed (see
 // index.Dependents), then those resting on what reading them anew changed:
@@ -256,12 +269,16 @@ func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document
 // (inferred returns, linked types), which no file rests on: each changes
 // what others rest on once at most, and the work ends.
 func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbols, source func(path string) ([]byte, bool)) bool {
-	queue := slices.Clone(changes)
 	added := false
-	for len(queue) > 0 {
-		ch := queue[0]
-		queue = queue[1:]
-		for _, path := range ix.Dependents(ch[0], ch[1]) {
+	for len(changes) > 0 {
+		// The files resting on any change of this round, each read once.
+		var paths []string
+		for _, ch := range changes {
+			paths = append(paths, ix.Dependents(ch[0], ch[1])...)
+		}
+		slices.Sort(paths)
+		changes = nil
+		for _, path := range slices.Compact(paths) {
 			src, ok := source(path)
 			if !ok {
 				continue // gone: a disk event removes it
@@ -271,7 +288,7 @@ func resettle(ix *index.Index, cfg *config.Config, changes [][2]*index.FileSymbo
 			if index.Fingerprint(was) == index.Fingerprint(now) {
 				continue // read the same: nothing built on it changes
 			}
-			queue = append(queue, [2]*index.FileSymbols{was, now})
+			changes = append(changes, [2]*index.FileSymbols{was, now})
 			added = true
 		}
 	}
@@ -995,9 +1012,12 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	s.mu.Unlock()
 	s.installMu.Unlock()
 	if resettled {
-		// Before the update below: it reads them as the change does not
-		// tell, and is not published.
-		s.resettled()
+		// Files settled again, which the change does not tell: a build or
+		// update in progress is not published, and the summaries are built
+		// again below, not updated.
+		s.mu.Lock()
+		s.flowEpoch++
+		s.mu.Unlock()
 	}
 	// The change of the states taken is computed with no install waiting.
 	typed := s.typedChange(ix, fs, take)
@@ -1005,7 +1025,7 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	// Declarations whose inferred returns rest on a function the project
 	// declares are settled now, maybe not as the build read them: the
 	// summaries are built again (see below).
-	if saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
+	if !resettled && saved != nil && prev == nil && !ix.InferredOnDeclared(fs) {
 		if typed != nil || pending {
 			// The buffer is what the build read, but summaries were made
 			// meanwhile against declarations typed, or rest on dependency
@@ -1022,10 +1042,11 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 			return false
 		}
 	}
-	// Inferred returns resting on a function the project declares are
-	// dropped from saved declarations read again as the index holds them
-	// now, maybe not as the build read them: the summaries are built again.
-	if build != nil && prev != nil && !(reread && (ix.InferredOnDeclared(prev) || ix.InferredOnDeclared(fs))) {
+	// Saved declarations read again whose inferred returns rest on a
+	// function the project declares (the buffer's own count: the build may
+	// have read the saved file's returns while the buffer declared it) may
+	// not be as the build read them: the summaries are built again.
+	if !resettled && build != nil && prev != nil && !(reread && (ix.InferredOnDeclared(prev) || ix.InferredOnDeclared(fs))) {
 		// Summarize again only what the buffer's summaries reach and, when
 		// its declarations changed, the files whose summaries asked the
 		// index what the change answers differently.
@@ -1140,8 +1161,8 @@ func (s *Server) refreshFlow() {
 		src       []byte
 	}
 	buffers := []buffer{}
-	for uri, d := range s.docs {
-		buffers = append(buffers, buffer{uri, d.path, d.text})
+	for path, uri := range firstByPath(s.docs) {
+		buffers = append(buffers, buffer{uri, path, s.docs[uri].text})
 	}
 	s.mu.Unlock()
 	sort.Slice(buffers, func(i, j int) bool { return buffers[i].path < buffers[j].path })
@@ -1157,10 +1178,17 @@ func (s *Server) refreshFlow() {
 	}
 	buffers = open
 	// An install may have settled again a buffer installed before it: the
-	// build reads what the index holds.
-	for p := range built {
-		built[p] = ix.Symbols(p)
+	// build records what the index holds for it, read from the text it
+	// builds (not when an edit since was read instead).
+	s.installMu.Lock()
+	s.mu.Lock()
+	for _, b := range buffers {
+		if text, _ := s.openBuffer("", b.path); bytes.Equal(text, b.src) {
+			built[b.path] = ix.Symbols(b.path)
+		}
 	}
+	s.mu.Unlock()
+	s.installMu.Unlock()
 	paths := []string{}
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))

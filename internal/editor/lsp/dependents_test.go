@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -185,6 +186,24 @@ func TestEditResettlesDependents(t *testing.T) {
 			edited: `<?php /** @phpstan-type Id string */ class A {}`,
 			query: func(t *testing.T, ix *index.Index, c *syntax.File, s *Server) string {
 				m := ix.FindMethod("B", "m", 0)
+				if m == nil {
+					return "<no method>"
+				}
+				return m.DocReturn
+			},
+		},
+		{
+			// A class declared under an alias's name hides the alias.
+			name: "h_class_hiding_an_alias",
+			before: map[string]string{
+				"a.php":  `<?php`,
+				"b.php":  `<?php /** @phpstan-type Id int */ class B {}`,
+				"bl.php": `<?php class_alias('B', 'Bl');`,
+				"c.php":  `<?php /** @phpstan-import-type Id from Bl */ class C { /** @return Id */ function m() { return 1; } }`,
+			},
+			edited: `<?php class Bl {}`,
+			query: func(t *testing.T, ix *index.Index, c *syntax.File, s *Server) string {
+				m := ix.FindMethod("C", "m", 0)
 				if m == nil {
 					return "<no method>"
 				}
@@ -675,8 +694,9 @@ func TestFlowBuildInstallingADeclarationChangeIsPublished(t *testing.T) {
 	}
 }
 
-// A pause settling other files again moves the epoch before its flow
-// update runs: the update, told only of the edited file, is not published.
+// A pause settling other files again moves the epoch (a build in
+// progress, which read them before, is not published) and builds the
+// summaries again: no update, told only of the edited file, runs.
 func TestPauseSettlingFilesDiscardsItsUpdate(t *testing.T) {
 	root := t.TempDir()
 	a, b := filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
@@ -699,20 +719,22 @@ func TestPauseSettlingFilesDiscardsItsUpdate(t *testing.T) {
 	s.docs[uri] = &document{uri: uri, path: a, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
 	epoch := s.flowEpoch
 	s.mu.Unlock()
-	ran, moved := false, false
+	ran := false
 	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, change *index.Change) (*project.FlowBuild, bool) {
 		s.mu.Lock()
-		ran, moved = true, s.flowEpoch != epoch
+		ran = true
 		s.mu.Unlock()
 		return b.UpdateDeclarations(ctx, changed, ix, change)
 	})
 	s.reindexDoc(uri)
 	waitFileChanges(t, s)
-	if !ran {
-		t.Fatal("no flow update ran")
+	if ran {
+		t.Fatal("an update told only of the edited file ran")
 	}
-	if !moved {
-		t.Fatal("the update ran at the epoch it would be published at")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowEpoch == epoch || s.flowBuildEpoch != s.flowEpoch {
+		t.Fatalf("epoch %d (was %d), build published at %d", s.flowEpoch, epoch, s.flowBuildEpoch)
 	}
 }
 
@@ -838,5 +860,79 @@ func TestFlowBuildRecordsBuffersSettledAgain(t *testing.T) {
 	defer s.mu.Unlock()
 	if index.Fingerprint(s.flowSymbols[b]) != index.Fingerprint(s.index.Symbols(b)) {
 		t.Fatal("the build records b as installed before c settled it again")
+	}
+}
+
+// The full flow build records for a buffer settled again by a later
+// install the declarations of the text it builds, not of an edit read
+// meanwhile.
+func TestFlowBuildRecordsTheTextItBuilds(t *testing.T) {
+	root := t.TempDir()
+	zero, a, b := filepath.Join(root, "0.php"), filepath.Join(root, "a.php"), filepath.Join(root, "b.php")
+	tA := `<?php namespace N; function a() { return strlen("x"); }`
+	for p, text := range map[string]string{
+		zero: `<?php namespace N; function z() { return strlen("x"); }`,
+		a:    tA,
+		b:    `<?php namespace N; function other() {}`,
+	} {
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	auri := "file://" + a
+	s.mu.Lock()
+	s.docs[auri] = &document{uri: auri, path: a, text: []byte(tA), revision: 1}
+	s.docs["file://"+b] = &document{uri: "file://" + b, path: b, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
+	s.mu.Unlock()
+	// Settling 0.php again, before a.php, an edit of a lands.
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	readChanged = func(path string) ([]byte, error) {
+		if path == zero {
+			s.mu.Lock()
+			s.docs[auri].text = []byte(tA + ` function added() {}`)
+			s.mu.Unlock()
+		}
+		return old(path)
+	}
+	s.refreshFlow()
+	readChanged = old
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.flowSymbols[a]; fs == nil || len(fs.Functions) != 1 {
+		t.Fatalf("the build records for a the declarations of an edit it did not read: %+v", fs)
+	}
+}
+
+// A batch of changes a file rests on reads it once.
+func TestBatchReadsASharedDependentOnce(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard)
+	ix := index.New(nil)
+	shared := filepath.Join(root, "shared.php")
+	src := []byte(`<?php namespace N; function s() { return strlen(trim("x")); } function t() { return trim("x"); }`)
+	addSource(ix, s.cfg, shared, src)
+	var changes [][2]*index.FileSymbols
+	for i, fn := range []string{"strlen", "trim"} {
+		p := filepath.Join(root, fmt.Sprintf("f%d.php", i))
+		before := addSource(ix, s.cfg, p, []byte(`<?php namespace N;`))
+		after := addSource(ix, s.cfg, p, []byte(fmt.Sprintf(`<?php namespace N; function %s($s) { return "s"; }`, fn)))
+		changes = append(changes, [2]*index.FileSymbols{before, after})
+	}
+	reads := 0
+	resettle(ix, s.cfg, changes, func(path string) ([]byte, bool) {
+		if path == shared {
+			reads++
+		}
+		return src, true
+	})
+	if reads != 1 {
+		t.Fatalf("the shared file was read %d times", reads)
 	}
 }

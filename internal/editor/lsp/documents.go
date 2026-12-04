@@ -247,7 +247,6 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	inert := declared && (template || (revision == 0 || savedRead) &&
 		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
 	if !inert {
-		s.installMu.Unlock()
 		s.restoreClosed(ix, cfg, target, indexed)
 		return
 	}
@@ -271,9 +270,9 @@ func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
 // restoreClosed puts back into the index the declarations of the saved
 // file of a document closed (none when not saved), as a disk change would,
 // then builds the flow summaries and the complexity view again and
-// analyzes the open documents against them.
+// analyzes the open documents against them. installMu is held, from the
+// caller's look at the index to the install, and released.
 func (s *Server) restoreClosed(ix *index.Index, cfg *config.Config, target *index.FileSymbols, ok bool) {
-	s.installMu.Lock()
 	s.putSymbols(ix, cfg, target, ok)
 	s.installMu.Unlock()
 	// Once the index holds it: a build that read part of it is not

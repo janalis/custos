@@ -54,6 +54,8 @@ func TestDependents(t *testing.T) {
 		{"import moved", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", "Y"), []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
 		{"import added", nil, importing("/p/a.php", "A", "X"), []string{"/p/chain.php", "/p/imports.php", "/p/viaalias.php"}},
 		{"same import", importing("/p/a.php", "A", "X"), importing("/p/a.php", "A", `\x`), nil},
+		{"class without aliases declared", nil, &FileSymbols{Path: "/p/a.php", Classes: []*Class{{FQN: "Bl"}}}, []string{"/p/viaalias.php"}},
+		{"class without aliases kept", &FileSymbols{Path: "/p/a.php", Classes: []*Class{{FQN: "Bl"}}}, &FileSymbols{Path: "/p/a.php", Classes: []*Class{{FQN: "Bl"}}}, nil},
 		{"same aliases", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), nil},
 		{"nothing either side", nil, nil, nil},
 	} {
