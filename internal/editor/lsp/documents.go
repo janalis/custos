@@ -55,8 +55,9 @@ func (s *Server) open(p didOpenParams) {
 		// analyzed meanwhile as it is.
 		s.reconfigureLater, stale = true, false
 	}
-	s.readAbove(d.path)
+	fresh := s.readAbove(d.path)
 	s.mu.Unlock()
+	s.lookHeld(fresh)
 	// An .editorconfig above it changed while no file analyzed read it: the
 	// settings resolved for the path before are stale. The worker configures
 	// again (in order with the configuration's own changes), then analyzes
@@ -80,30 +81,52 @@ func (s *Server) indexOpened(uri string) {
 	s.reflowLater(uri)
 }
 
-// readAbove adds the folders above path to formatRead, with whether each
-// holds an .editorconfig the settings read (as they do, anything there
-// but nothing: one unreadable makes them fail); s.mu is held. With
-// .editorconfig files not read, none is looked for.
-func (s *Server) readAbove(path string) {
+// readAbove adds the folders above path to formatRead, none holding an
+// .editorconfig yet, and returns those new to look in (see lookHeld), none
+// with .editorconfig files not read; s.mu is held.
+func (s *Server) readAbove(path string) []string {
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
 	}
 	look := s.cfg != nil && s.cfg.ReadsEditorConfig()
+	var fresh []string
 	for dir := filepath.Dir(path); ; {
 		if _, read := s.formatRead[dir]; read {
-			return
+			return fresh
 		}
-		held := false
+		s.formatRead[dir] = false
 		if look {
-			_, err := os.Lstat(filepath.Join(dir, ".editorconfig"))
-			held = !errors.Is(err, fs.ErrNotExist)
+			fresh = append(fresh, dir)
 		}
-		s.formatRead[dir] = held
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return
+			return fresh
 		}
 		dir = parent
+	}
+}
+
+// lookHeld records which of dirs hold an .editorconfig the settings read
+// (anything there but nothing: one unreadable makes them fail), looked
+// for with no lock held. A folder deleted meanwhile holds none, as for the
+// settings. formatRead relies on the events of .editorconfig files to
+// learn of one created later (an open below configures again).
+func (s *Server) lookHeld(dirs []string) {
+	var held []string
+	for _, dir := range dirs {
+		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); !errors.Is(err, fs.ErrNotExist) {
+			held = append(held, dir)
+		}
+	}
+	if len(held) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, dir := range held {
+		if _, read := s.formatRead[dir]; read {
+			s.formatRead[dir] = true
+		}
 	}
 }
 

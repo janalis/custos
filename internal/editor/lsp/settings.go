@@ -110,11 +110,13 @@ func (s *Server) configure() error {
 	// A new configuration reads every .editorconfig again: the open
 	// documents', analyzed again with it, first.
 	s.formatStale, s.formatRead, s.reconfigureLater, s.formatLater = nil, nil, false, false
+	var fresh []string
 	for _, d := range s.docs {
-		s.readAbove(d.path)
+		fresh = append(fresh, s.readAbove(d.path)...)
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()
+	s.lookHeld(fresh)
 	if registered {
 		s.registerWatchers() // the names watched may have changed
 	}

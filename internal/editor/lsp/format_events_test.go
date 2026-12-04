@@ -820,3 +820,28 @@ func TestReadAboveWithEditorConfigOff(t *testing.T) {
 		t.Errorf("read %v, held %v", read, held)
 	}
 }
+
+// A folder deleted holding, below it, the folder of an .editorconfig
+// above an open document reconfigures.
+func TestDeletedFolderAboveTheOneHoldingAnEditorConfig(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":     "{}",
+		"a/b/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"a/b/c.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "a", "b", "c.php")
+	openDoc(s, doc)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("before: indent %d, want 2", got)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "a")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "a"), Type: 3}})
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 4 {
+		t.Errorf("deleted: indent %d, want 4", got)
+	}
+}
