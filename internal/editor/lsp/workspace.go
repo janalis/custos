@@ -325,10 +325,14 @@ func (s *Server) refreshAfter(refresh, reflow bool) {
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Lock()
 	cfg, root := s.cfg, s.root
+	open := make([]string, 0, len(s.docs))
+	for _, d := range s.docs {
+		open = append(open, d.path)
+	}
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
-	if touches(configInputs(cfg, root), changes) || cfg != nil && formatConfigChanged(cfg, changes) {
+	if touches(configInputs(cfg, root), changes) || cfg != nil && formatConfigChanged(cfg, open, changes) {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
@@ -479,17 +483,33 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 }
 
 // formatConfigChanged reports whether changes touch a file the format
-// settings read: an .editorconfig, or another formatter's configuration.
-func formatConfigChanged(cfg *config.Config, changes []fileChange) bool {
-	scope := indexScope(cfg)
+// settings read: another formatter's configuration at the configuration
+// root, or an .editorconfig where a file analyzed may read it, an open
+// document (wherever it lies) or a file the analysis walk reaches.
+func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) bool {
+	var scope *project.Scope // built when a change may need it
+	applies := func(dir string) bool {
+		if scope == nil {
+			scope = indexScope(cfg)
+		}
+		return scope.Formats(dir) || slices.ContainsFunc(open, func(doc string) bool {
+			return filepath.Dir(doc) == dir || strings.HasPrefix(doc, dir+string(filepath.Separator))
+		})
+	}
 	created := map[string]bool{}
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		if formatConfigName(filepath.Base(path)) && scope.Formats(filepath.Dir(path)) {
-			return true
-		}
-		if ch.Type == 1 && scope.Formats(path) {
-			if info, err := os.Stat(path); err == nil && info.IsDir() {
+		switch base := filepath.Base(path); {
+		case base == ".editorconfig":
+			if applies(filepath.Dir(path)) {
+				return true
+			}
+		case formatConfigName(base):
+			if filepath.Dir(path) == cfg.Root {
+				return true
+			}
+		case ch.Type == 1:
+			if info, err := os.Stat(path); err == nil && info.IsDir() && applies(path) {
 				created[path] = true
 			}
 		}
@@ -497,7 +517,7 @@ func formatConfigChanged(cfg *config.Config, changes []fileChange) bool {
 	// A folder created as one event, with such a file in it; one created
 	// with its parent is walked with it.
 	for dir := range created {
-		if !createdAbove(created, dir) && holdsFormatConfig(dir, scope) {
+		if !createdAbove(created, dir) && holdsFormatConfig(dir, applies) {
 			return true
 		}
 	}
@@ -513,16 +533,16 @@ func formatConfigName(base string) bool {
 	return false
 }
 
-// holdsFormatConfig reports whether a file below dir sets format settings,
-// past dependency and version-control folders.
-func holdsFormatConfig(dir string, scope *project.Scope) bool {
+// holdsFormatConfig reports whether an .editorconfig lies below dir where
+// applies holds, entering only the folders it holds for.
+func holdsFormatConfig(dir string, applies func(string) bool) bool {
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		switch {
-		case err == nil && !d.IsDir() && formatConfigName(d.Name()):
+		case err == nil && !d.IsDir() && d.Name() == ".editorconfig":
 			found = true
 			return filepath.SkipAll
-		case err == nil && d.IsDir() && !scope.Formats(path):
+		case err == nil && d.IsDir() && path != dir && !applies(path):
 			return filepath.SkipDir
 		}
 		return err // an unreadable folder ends the walk
