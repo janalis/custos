@@ -110,8 +110,9 @@ func (s *Server) close(uri string) {
 // closeUnsummarized puts back the saved declarations of a document closed
 // whose file no disk event reads, while no rule reads summaries, when the
 // index holds others for it (its buffer, or a file changed on disk while
-// open), and analyzes the open documents against them. A file the index
-// does not hold stays out.
+// open), and analyzes the open documents against them; still open under
+// another URI, that buffer is indexed instead. A file the index does not
+// hold stays out.
 func (s *Server) closeUnsummarized(path string) {
 	s.mu.Lock()
 	ix, cfg := s.index, s.cfg
@@ -131,9 +132,10 @@ func (s *Server) closeUnsummarized(path string) {
 	// Still open under another URI: its buffer stays indexed.
 	buffer, open := s.openBuffer("", path)
 	s.mu.Unlock()
-	if open {
+	switch {
+	case open:
 		target = addSource(ix, cfg, path, buffer)
-	} else if index.Fingerprint(held) != index.Fingerprint(target) {
+	case index.Fingerprint(held) != index.Fingerprint(target):
 		putSymbols(ix, target, indexed)
 	}
 	s.installMu.Unlock()

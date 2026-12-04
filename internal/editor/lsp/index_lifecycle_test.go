@@ -1217,4 +1217,11 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 		s.indexPlain(uri)
 	}
 	<-done
+	// And the last text written is the one indexed once the edits end.
+	s.indexPlain(uri)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(filepath.Join(root, "a.php")); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "A199" {
+		t.Fatal("the buffer indexed is not the last one written")
+	}
 }

@@ -337,11 +337,14 @@ func BenchmarkEditPauseWithoutFlow(b *testing.B) {
 		[]byte("<?php class C0 { public function m0($x) { " + body + " } }"),
 		[]byte("<?php class C0 { public function m0($x) { " + body + " /* edit */ } }"),
 	}
+	waitFileChanges(b, s) // the open queued the others' analysis
+	lines := []*syntax.LineIndex{syntax.NewLineIndex(texts[0]), syntax.NewLineIndex(texts[1])}
 	b.ReportAllocs()
 	i := 0
 	for b.Loop() {
 		s.mu.Lock()
-		s.docs[uri].text, s.docs[uri].revision = texts[i%2], uint64(i+2)
+		d := s.docs[uri]
+		d.text, d.lines, d.revision, d.version = texts[i%2], lines[i%2], uint64(i+2), i+2
 		s.mu.Unlock()
 		s.analyzeChanged(uri)
 		i++
