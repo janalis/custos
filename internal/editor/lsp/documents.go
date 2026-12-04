@@ -280,10 +280,10 @@ func (s *Server) analyzeChanged(uri string) {
 	if !s.flowEnabled() {
 		// The index alone serves the semantic rules: the buffer replaces
 		// the file there, with no summary to update.
-		if s.indexPlain(uri) {
-			s.reanalyzeAll() // the other documents read its declarations
-		} else {
-			s.analyzeNow(uri)
+		changed := s.indexPlain(uri)
+		s.analyzeNow(uri) // first: the document edited
+		if changed {
+			s.queueRefresh(false) // the others read its declarations
 		}
 		return
 	}

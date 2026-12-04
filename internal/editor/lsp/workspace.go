@@ -112,15 +112,17 @@ func (s *Server) applyFileChanges() {
 		batch, refresh, reflow := slices.Concat(s.diskQueue...), s.diskRefresh, s.diskReflow
 		s.diskQueue, s.diskRefresh, s.diskReflow = nil, false, false
 		s.diskQueueMu.Unlock()
-		s.diskMu.Lock()
 		func() {
-			defer s.guard("file changes", nil)
+			s.diskMu.Lock()
+			defer s.diskMu.Unlock()
+			// Changes applied before a panic are followed by a rebuild.
+			defer s.guard("file changes", func() { refresh, reflow = true, true })
 			changed, rebuild := s.applyChanges(batch)
 			refresh, reflow = refresh || changed, reflow || rebuild
 		}()
-		// Once for the batch and the refreshes queued with it.
+		// Once for the batch and the refreshes queued with it, as a replay
+		// does: an index build ending meanwhile publishes without waiting.
 		func() {
-			defer s.diskMu.Unlock()
 			defer s.guard("analyzing again", nil)
 			s.refreshAfter(refresh, reflow)
 		}()
@@ -632,8 +634,11 @@ func (s *Server) indexPlain(uri string) bool {
 	if ix == nil || !ok {
 		return false
 	}
-	was := index.Fingerprint(ix.Symbols(d.path))
-	return index.Fingerprint(addSource(ix, cfg, d.path, d.text)) != was
+	was := ix.Symbols(d.path)
+	if was == nil {
+		was = &index.FileSymbols{Path: d.path} // a file the index did not hold
+	}
+	return index.Fingerprint(addSource(ix, cfg, d.path, d.text)) != index.Fingerprint(was)
 }
 
 // installChange applies one file change to the index. Under installMu,

@@ -1008,7 +1008,31 @@ func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
 		s.docs["file://"+b].analyzed = -5
 		s.docs["file://"+a].text = []byte(tc.text)
 		s.mu.Unlock()
-		s.analyzeChanged("file://" + a)
+		// The document edited is analyzed, then the pause ends: the others
+		// are analyzed on the file event worker, held back here.
+		release := make(chan struct{})
+		old := acquireSlot
+		calls := 0
+		acquireSlot = func(s *Server) {
+			if calls++; calls > 1 {
+				<-release
+			}
+			old(s)
+		}
+		returned := make(chan struct{})
+		go func() {
+			s.analyzeChanged("file://" + a)
+			close(returned)
+		}()
+		select {
+		case <-returned:
+		case <-time.After(testbudget.Of(5 * time.Second)):
+			close(release)
+			t.Fatal("the pause waited for the other documents")
+		}
+		close(release)
+		waitFileChanges(t, s)
+		acquireSlot = old
 		s.mu.Lock()
 		again := s.docs["file://"+b].analyzed != -5
 		s.mu.Unlock()
@@ -1075,5 +1099,66 @@ func TestClosingAnEditedTemplateReturnsFirst(t *testing.T) {
 				t.Fatal("the close did not restore the index and analyze the documents again")
 			}
 		})
+	}
+}
+
+// Opening a file the index does not hold, declaring nothing, changes no
+// declaration: the other documents are not analyzed again, and the one
+// opened is analyzed before any other would be.
+func TestOpeningAnUnindexedFileWithoutFlow(t *testing.T) {
+	root := t.TempDir()
+	b := filepath.Join(root, "b.php")
+	if err := os.WriteFile(b, []byte("<?php new A;"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + b, LanguageID: "php", Version: 1, Text: "<?php new A;"}})
+	s.mu.Lock()
+	s.docs["file://"+b].analyzed = -5
+	s.mu.Unlock()
+	fresh := "file://" + filepath.Join(root, "new0.php")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: fresh, LanguageID: "php", Version: 1, Text: "<?php echo 1;"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs["file://"+b].analyzed != -5 {
+		t.Fatal("opening a file declaring nothing analyzed the others again")
+	}
+	if s.docs[fresh].analyzed != 1 {
+		t.Fatal("the file opened was not analyzed")
+	}
+}
+
+// A batch that panics partway, some changes applied, still has the
+// documents analyzed again.
+func TestFileChangesPanicStillAnalyzes(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php function a(){}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	doc := "file://" + filepath.Join(root, "b.php")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: doc, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.mu.Lock()
+	s.docs[doc].analyzed = -5
+	s.mu.Unlock()
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	readChanged = func(string) ([]byte, error) { panic("unreadable") }
+	s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 2}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs[doc].analyzed == -5 {
+		t.Fatal("a batch that panicked left the documents as analyzed before")
 	}
 }
