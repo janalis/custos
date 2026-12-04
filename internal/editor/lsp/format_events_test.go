@@ -846,8 +846,8 @@ func TestDeletedFolderAboveTheOneHoldingAnEditorConfig(t *testing.T) {
 	}
 }
 
-// A dangling .editorconfig link is no file the settings read: deleting its
-// folder leaves the configuration alone.
+// A dangling .editorconfig link counts as held (its target may come before
+// the settings read it): deleting its folder reconfigures.
 func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, root, map[string]string{"composer.json": "{}", "styled/a.php": "<?php\n"})
@@ -862,7 +862,7 @@ func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
 	}
 	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
 	waitFileChanges(t, s)
-	if currentCfg(s) != before {
-		t.Error("a dangling link reconfigured")
+	if currentCfg(s) == before {
+		t.Error("a dangling link, its target maybe read, did not reconfigure")
 	}
 }
