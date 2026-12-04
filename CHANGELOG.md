@@ -97,13 +97,42 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The editor no longer stays stuck "indexing" after a Composer change when
+  flow summaries were published during the rebuild: file events kept
+  piling up and were never applied until the settings changed.
+- A failed or finished project index build replaying the file changes held
+  back during it analyzes the open documents once, and still analyzes them
+  when replaying a change fails.
+- A folder deleted, created or renamed while the editor runs takes the
+  files under it out of the project index or into it, as a build would read
+  them: the editor now asks the client to report folders as they come and
+  go. A folder deleted and created again holds what is on disk. A folder
+  created or deleted holding the configuration's files, or created holding
+  an `.editorconfig`, counts as a change of them. An `.editorconfig` counts
+  only where an analyzed file reads it:
+  in a folder holding a project path or an open document, or one the
+  analysis enters (not a `vendor`, `node_modules`, hidden or excluded
+  folder); the other formatters' files count at the configuration root,
+  where they are read.
+- Changing `paths` or `exclude` in `custos.json` builds the project index
+  again, also after a build that failed; creating a missing project path
+  builds it again too.
+- File events no longer index what the index build leaves out (an excluded
+  or hidden folder, a vendor package's tests, a file outside the project
+  paths, a project path or vendor directory that is a symbolic link), a
+  closed excluded file leaves the index as a fresh build would, and a file
+  a project path names directly is watched and indexed again when it
+  changes on disk, including one listed while the editor runs.
 - Closing an edited document whose file is not named `.php` (a `.phtml` or
   `.inc` file, an unsaved buffer) no longer leaves its unsaved declarations
   in the project index: the editor puts the saved file's declarations back
-  (none when it was never saved). When the closed text differed from the
+  when the index build reads that file (none when it was never saved, or
+  when the build never reads it, as for a template). When the closed text differed from the
   saved file, or the flow summaries or the complexity view last read
   something other than the saved text (an edit not saved, or an update still
-  pending), it also rebuilds them and analyzes the open documents again.
+  pending), it also rebuilds them and analyzes the open documents again,
+  unless the build never reads the file and it declares nothing (a plain
+  template).
 - A burst of file events (a checkout, a code generator) costs the editor
   one flow build and one analysis of the open documents instead of one per
   event, and closing a document no longer waits for file events in

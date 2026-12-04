@@ -3,7 +3,10 @@ package lsp
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
@@ -79,7 +82,9 @@ func (s *Server) configure() error {
 	bl := s.loadBaseline(cfg)
 	s.mu.Lock()
 	modeChanged := s.cfg != nil && s.cfg.Flow != cfg.Flow
-	restart := modeChanged || s.indexing
+	// The files the index build reads changed: built again.
+	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
+	restart := modeChanged || scopeChanged || s.indexing
 	if restart {
 		s.indexGeneration++
 		s.indexing = false
@@ -100,7 +105,11 @@ func (s *Server) configure() error {
 		}
 	}
 	s.cfg, s.engine, s.baseline = cfg, e, bl
+	registered := s.watched != nil
 	s.mu.Unlock()
+	if registered {
+		s.registerWatchers() // the names watched may have changed
+	}
 	if restart && s.beginIndexing() {
 		go s.buildIndex()
 	}
@@ -122,6 +131,94 @@ func configInputs(cfg *config.Config, root string) []string {
 		}
 	}
 	return out
+}
+
+// registerWatchers asks the client to report the files the server reads
+// as they change (again when the names watched changed since, see
+// configure): PHP files, so the project index follows edits made outside
+// open buffers (git checkout, codegen…); JSON, which covers Composer's
+// metadata, custos.json and the custom rule files, including those the
+// configuration lists later; the files watchedBases names. Folders come and
+// go as one event each, which no glob of files matches: every creation and
+// deletion is reported (kind 1|4), and those naming none of these files nor
+// a folder are ignored (see applyChanges).
+func (s *Server) registerWatchers() {
+	// One registration at a time, from the dispatch goroutine or the file
+	// event worker: the names sent last are those recorded.
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	var bases, previous []string
+	for {
+		s.mu.Lock()
+		cfg, root := s.cfg, s.root
+		s.mu.Unlock()
+		bases = watchedNames(cfg, root) // stats the project paths: no lock held
+		s.mu.Lock()
+		// A configuration stored meanwhile: its names, not these. Once
+		// watched is set, configure registers again on its own.
+		current := s.cfg == cfg
+		if current {
+			previous, s.watched = s.watched, bases
+		}
+		s.mu.Unlock()
+		if current {
+			break
+		}
+	}
+	if previous != nil && slices.Equal(previous, bases) {
+		return
+	}
+	// The new watchers are registered before the old ones go, so that no
+	// change goes unreported meanwhile (one reported by both is applied
+	// twice at worst).
+	const method = "workspace/didChangeWatchedFiles"
+	s.watchID++
+	id, old := fmt.Sprintf("custos-watch-%d", s.watchID), fmt.Sprintf("custos-watch-%d", s.watchID-1)
+	watchers := []any{map[string]any{"globPattern": "**/*.php"}, map[string]any{"globPattern": "**/*.json"}, map[string]any{"globPattern": "**/*", "kind": 5}}
+	for _, base := range bases {
+		watchers = append(watchers, map[string]any{"globPattern": "**/" + base})
+	}
+	_ = s.c.request("client/registerCapability", map[string]any{"registrations": []any{map[string]any{
+		"id": id, "method": method, "registerOptions": map[string]any{"watchers": watchers},
+	}}})
+	if previous != nil {
+		_ = s.c.request("client/unregisterCapability", map[string]any{"unregisterations": []any{map[string]any{"id": old, "method": method}}})
+	}
+}
+
+// watchedNames is watchedBases (a test seam).
+var watchedNames = watchedBases
+
+// watchedBases returns the base names, besides PHP and JSON files, of the
+// files the client is asked to report: the format settings, the baseline
+// and the configuration's other inputs.
+func watchedBases(cfg *config.Config, root string) []string {
+	bases := []string{".editorconfig", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml"}
+	if p := baselinePath(cfg); p != "" {
+		bases = append(bases, filepath.Base(p))
+	}
+	for _, p := range configInputs(cfg, root) {
+		if !strings.HasSuffix(p, ".json") {
+			bases = append(bases, filepath.Base(p))
+		}
+	}
+	// A file a project path names, which the index build reads as such,
+	// whether it exists yet or not.
+	if cfg != nil {
+		for _, p := range cfg.Paths {
+			path := filepath.Join(cfg.Root, p)
+			if info, err := os.Stat(path); (err != nil || info.Mode().IsRegular()) && !strings.HasSuffix(path, ".php") && !strings.HasSuffix(path, ".json") {
+				bases = append(bases, filepath.Base(path))
+			}
+		}
+	}
+	return bases
+}
+
+// watchedName reports whether path names a file the client is asked to
+// report besides PHP files, bases being watchedBases.
+func watchedName(bases []string, path string) bool {
+	return strings.HasSuffix(path, ".json") || slices.Contains(bases, filepath.Base(path))
 }
 
 func baselinePath(cfg *config.Config) string {

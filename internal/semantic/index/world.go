@@ -151,6 +151,36 @@ func (ix *Index) Symbols(path string) *FileSymbols {
 	return nil
 }
 
+// PathsUnder returns, by folder of dirs, sorted, the paths of the files
+// this index (not its base) holds under it, in one pass over the files
+// whatever the number of folders.
+func (ix *Index) PathsUnder(dirs []string) map[string][]string {
+	wanted := make(map[string]bool, len(dirs))
+	for _, dir := range dirs {
+		wanted[filepath.Clean(dir)] = true
+	}
+	locked := ix.rlock()
+	defer ix.runlock(locked)
+	var under map[string][]string
+	for path := range ix.files {
+		for dir := filepath.Dir(path); ; dir = filepath.Dir(dir) {
+			if wanted[dir] {
+				if under == nil {
+					under = map[string][]string{}
+				}
+				under[dir] = append(under[dir], path)
+			}
+			if parent := filepath.Dir(dir); parent == dir {
+				break
+			}
+		}
+	}
+	for _, paths := range under {
+		slices.Sort(paths)
+	}
+	return under
+}
+
 type dynamicAliasesKey struct{}
 
 // DynamicAliases reports whether an indexed file calls class_alias() with

@@ -1,0 +1,901 @@
+package lsp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
+	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/project/config"
+	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/infer"
+	"github.com/janalis/custos/internal/testing/testbudget"
+)
+
+// A flow publication during an index rebuild (the old index still in use)
+// does not leave the rebuild in progress forever, whether it finishes or
+// fails.
+func TestRebuildAfterAFlowPublication(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "finishes", true: "fails"}[fail], func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "a.php")
+			if err := os.WriteFile(path, []byte("<?php class A {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			discover, symbols, recovery := discoverIndexFiles, buildIndexSymbols, recoverIndex
+			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols, recoverIndex = discover, symbols, recovery })
+			recoverIndex = func(run func()) { run() }
+			// An update published while the rebuild runs, on the old index.
+			publish := func() {
+				s.mu.Lock()
+				s.engine = s.engine.WithFlow(s.flow)
+				s.mu.Unlock()
+			}
+			if fail {
+				discoverIndexFiles = func([]string, []string) ([]string, error) {
+					publish()
+					return nil, errors.New("unreadable")
+				}
+			} else {
+				buildIndexSymbols = func(ctx context.Context, root string, files []string, opt syntax.Options, io infer.Options) (*index.Index, []string) {
+					publish()
+					return symbols(ctx, root, files, opt, io)
+				}
+			}
+			// A Composer change: the rebuild starts, the old index stays.
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			created := filepath.Join(root, "b.php")
+			if err := os.WriteFile(created, []byte("<?php class B {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + created, Type: 1}})
+			s.buildIndex()
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.indexing || len(s.pending) != 0 {
+				t.Fatalf("the rebuild is still in progress: indexing %v, %d changes held back", s.indexing, len(s.pending))
+			}
+			if fs := s.index.Symbols(created); fs == nil {
+				t.Fatal("the change held back during the rebuild was not applied")
+			}
+		})
+	}
+}
+
+// An index build replaying a change held back analyzes each open document
+// once, whether it finishes or fails.
+func TestReplayAnalyzesOnce(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "finishes", true: "fails"}[fail], func(t *testing.T) {
+			root := t.TempDir()
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			discover, recovery, slot := discoverIndexFiles, recoverIndex, acquireSlot
+			t.Cleanup(func() { discoverIndexFiles, recoverIndex, acquireSlot = discover, recovery, slot })
+			recoverIndex = func(run func()) { run() }
+			if fail {
+				discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+			}
+			open := filepath.Join(root, "open.php")
+			uri := "file://" + open
+			s.docs[uri] = &document{uri: uri, path: open, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			created := filepath.Join(root, "b.php")
+			if err := os.WriteFile(created, []byte("<?php class B {}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			// With a configuration change held back too.
+			config := filepath.Join(root, "custos.json")
+			if err := os.WriteFile(config, []byte(`{}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			// Held back as a build in progress holds them.
+			s.mu.Lock()
+			s.pending = []fileChange{{URI: "file://" + created, Type: 1}, {URI: "file://" + config, Type: 1}}
+			s.mu.Unlock()
+			analyses := 0
+			acquireSlot = func(s *Server) { analyses++; slot(s) }
+			s.buildIndex()
+			if analyses != 1 {
+				t.Fatalf("the open document was analyzed %d times", analyses)
+			}
+		})
+	}
+}
+
+// A panic replaying the changes held back during an index build still
+// leaves the open documents analyzed again, whether it finishes or fails.
+func TestReplayPanicStillAnalyzes(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(map[bool]string{false: "finishes", true: "fails"}[fail], func(t *testing.T) {
+			root := t.TempDir()
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			discover, recovery, read := discoverIndexFiles, recoverIndex, readChanged
+			t.Cleanup(func() { discoverIndexFiles, recoverIndex, readChanged = discover, recovery, read })
+			recoverIndex = func(run func()) { run() }
+			if fail {
+				discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+			}
+			open := filepath.Join(root, "open.php")
+			uri := "file://" + open
+			s.docs[uri] = &document{uri: uri, path: open, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "b.php"), Type: 1}})
+			readChanged = func(string) ([]byte, error) { panic("read") }
+			s.buildIndex()
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.docs[uri].analyzed == -1 || s.indexing {
+				t.Fatalf("a panic replaying the changes left the documents unanalyzed (indexing %v)", s.indexing)
+			}
+		})
+	}
+}
+
+// A folder deleted is one event, for the folder: the files the index held
+// under it leave it, but not those of a sibling sharing its name's prefix.
+func TestFolderDeleted(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"legacy/a.php", "legacy/deep/b.php", "legacyx/c.php"} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("<?php class C"+strings.ReplaceAll(filepath.Base(name), ".php", "")+" {}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.RemoveAll(filepath.Join(root, "legacy")); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "legacy"), Type: 3}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, held := range map[string]bool{"legacy/a.php": false, "legacy/deep/b.php": false, "legacyx/c.php": true} {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != held {
+			t.Errorf("%s indexed: %v, want %v", name, got, held)
+		}
+	}
+}
+
+// A file the index build leaves out (an excluded or hidden folder, a
+// vendor test) stays out when it changes on disk; a vendor class does not.
+func TestExcludedFileChanged(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	held := map[string]bool{
+		"generated/a.php":             false,
+		"src/generated/b.php":         false,
+		".hidden/c.php":               false,
+		"vendor/acme/lib/tests/d.php": false,
+		"vendor/acme/lib/src/e.php":   true,
+		"src/f.php":                   true,
+	}
+	var changes []fileChange
+	for name := range held {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		changes = append(changes, fileChange{URI: "file://" + path, Type: 1})
+	}
+	s.watchedFilesChanged(changes)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, want := range held {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != want {
+			t.Errorf("%s indexed: %v, want %v", name, got, want)
+		}
+	}
+}
+
+// A document the index build never reads (a template, a file in an excluded
+// folder) leaves the index when it closes, saved or not, whatever rules run.
+func TestClosedOutOfScopeLeavesTheIndex(t *testing.T) {
+	for _, name := range []string{"view.phtml", "generated/a.php"} {
+		for _, flow := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s flow %v", name, flow), func(t *testing.T) {
+				root := t.TempDir()
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				path := filepath.Join(root, name)
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				const text = "<?php class Template {}"
+				if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				rules := map[bool]analysis.Rule{false: unknownFuncRule{}, true: untrustedshellcommand.New()}
+				s := whiteBox(t, root, io.Discard, rules[flow])
+				uri := "file://" + path
+				s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
+				if !s.beginIndexing() {
+					t.Fatal("index not requested")
+				}
+				s.buildIndex() // indexes the open buffer
+				if s.index.Symbols(path) == nil {
+					t.Fatal("the open buffer was not indexed: the test proves nothing")
+				}
+				s.close(uri)
+				waitFileChanges(t, s)
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if s.index.Symbols(path) != nil {
+					t.Fatal("a closed document the build never reads stayed in the index")
+				}
+			})
+		}
+	}
+}
+
+// Closing a template the index build never reads, which declares nothing,
+// builds nothing again: no other file can have read anything of it.
+func TestClosingATemplateDeclaringNothing(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	path := filepath.Join(root, "view.phtml")
+	const text = "<?php echo $title; ?><p>body</p>"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	builds := 0
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	defer s.setFlowBuilder(nil)
+	// Opened untouched, edited, saved and read saved at a pause, changed on
+	// disk while open, or edited and not saved.
+	for _, tc := range []struct {
+		buffer, disk string
+		edits        uint64
+	}{{text, text, 0}, {text, text, 1}, {text, text + "<p>checkout</p>", 0}, {text + "<p>unsaved</p>", text, 1}} {
+		if err := os.WriteFile(path, []byte(tc.disk), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.docs[uri] = &document{uri: uri, path: path, text: []byte(tc.buffer), revision: tc.edits}
+		s.indexDoc(uri)
+		s.reindexDoc(uri)
+		builds = 0
+		s.close(uri)
+		waitFileChanges(t, s)
+		if builds != 0 {
+			t.Fatalf("%+v: closing a template declaring nothing ran %d flow builds", tc, builds)
+		}
+	}
+}
+
+// Saving an open document the index build leaves out changes nothing the
+// views read: no flow build, no analysis of the others.
+func TestSavingAnOpenFileOutOfScope(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(root, "tests", "FooTest.php")
+	for _, dir := range []string{filepath.Dir(path), filepath.Join(root, "src")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const text = "<?php class FooTest {}"
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex() // indexes the open buffer
+	s.mu.Lock()
+	epoch, generation := s.flowEpoch, s.diskGeneration
+	s.mu.Unlock()
+	s.watchedFilesChanged([]fileChange{{URI: uri, Type: 2}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowEpoch != epoch || s.diskGeneration != generation || s.index.Symbols(path) == nil {
+		t.Fatalf("saving an open document out of scope changed what the views read: epoch %v, disk %v, held %v", s.flowEpoch != epoch, s.diskGeneration != generation, s.index.Symbols(path) != nil)
+	}
+}
+
+// A folder renamed is two events, for the folders: the files move in the
+// index. A file deleted that no watched name or folder holds counts for
+// nothing.
+func TestFolderRenamed(t *testing.T) {
+	root := t.TempDir()
+	old, renamed := filepath.Join(root, "legacy"), filepath.Join(root, "old")
+	if err := os.MkdirAll(filepath.Join(old, "generated"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.php", "generated/b.php"} {
+		if err := os.WriteFile(filepath.Join(old, name), []byte("<?php class C {}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.Rename(old, renamed); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + old, Type: 3}, {URI: "file://" + renamed, Type: 1}})
+	s.mu.Lock()
+	for name, want := range map[string]bool{"legacy/a.php": false, "old/a.php": true, "old/generated/b.php": false} {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != want {
+			t.Errorf("%s indexed: %v, want %v", name, got, want)
+		}
+	}
+	generation := s.diskGeneration
+	s.mu.Unlock()
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "debug.log"), Type: 3}, {URI: "file://" + filepath.Join(root, "empty"), Type: 1}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.diskGeneration != generation {
+		t.Fatal("a log file deleted counted as a change the views read")
+	}
+}
+
+// A file a project path names, which is not a PHP file, is indexed again
+// when it changes on disk, as the build reads it.
+func TestListedFileChanged(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "helpers.inc")
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","helpers.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("<?php function before() {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.WriteFile(path, []byte("<?php function after() {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(watchedBases(s.cfg, root), "helpers.inc") {
+		t.Fatal("the client is not asked to report the listed file")
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 2}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Functions) != 1 || fs.Functions[0].FQN != "after" {
+		t.Fatalf("the listed file was not indexed again: %v", fs)
+	}
+}
+
+// Changing the files the index build reads (paths, exclude) builds the index
+// again.
+func TestScopeChangeRebuildsTheIndex(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "generated", "a.php")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("<?php class A {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.index.Symbols(path) == nil {
+		t.Fatal("not indexed before: the test proves nothing")
+	}
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"exclude":["generated"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	before := s.index
+	s.mu.Unlock()
+	if err := s.configure(); err != nil { // builds it again on its own
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		s.mu.Lock()
+		ix, indexing := s.index, s.indexing
+		s.mu.Unlock()
+		if ix != before && !indexing {
+			if ix.Symbols(path) != nil {
+				t.Fatal("the rebuilt index holds an excluded file")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("excluding a folder did not build the index again")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// The folders created in a batch take what the index build reads under
+// them, each walked once with its parent and only as far as the build
+// walks: a project path whose name is excluded elsewhere, a declaration
+// stub; not a dependency.
+func TestCreatedFolders(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","modules/lib"],"exclude":["lib"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"src", "modules/lib"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	held := map[string]bool{"modules/lib/inner/a.php": true, "src/app/deep/b.php": true, "src/app/ext.stub.php": true, "src/app/lib/c.php": false, "node_modules/pkg/d.php": false}
+	for name := range held {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldWalk, oldRead := walkCreated, readChanged
+	t.Cleanup(func() { walkCreated, readChanged = oldWalk, oldRead })
+	var walked []string
+	walkCreated = func(scope *project.Scope, dir string) []string {
+		walked = append(walked, strings.TrimPrefix(dir, root+string(filepath.Separator)))
+		return oldWalk(scope, dir)
+	}
+	reads := map[string]int{}
+	readChanged = func(path string) ([]byte, error) {
+		reads[path]++
+		return oldRead(path)
+	}
+	var changes []fileChange
+	for _, dir := range []string{"modules/lib/inner", "src/app", "src/app/deep", "src/app/lib", "node_modules", "node_modules/pkg"} {
+		changes = append(changes, fileChange{URI: "file://" + filepath.Join(root, dir), Type: 1})
+	}
+	// The client may report a file created with its folder on its own too.
+	deep := filepath.Join(root, "src", "app", "deep", "b.php")
+	changes = append(changes, fileChange{URI: "file://" + deep, Type: 1})
+	s.watchedFilesChanged(changes)
+	if !slices.Equal(walked, []string{"modules/lib/inner", "src/app"}) {
+		t.Fatalf("walked %v", walked)
+	}
+	if reads[deep] != 1 {
+		t.Fatalf("a file reported with its folder was read %d times", reads[deep])
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for name, want := range held {
+		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != want {
+			t.Errorf("%s indexed: %v, want %v", name, got, want)
+		}
+	}
+}
+
+// The names watched follow the configuration: a file listed later is
+// watched from then on.
+func TestWatchersFollowTheConfiguration(t *testing.T) {
+	root := t.TempDir()
+	var out strings.Builder
+	s := whiteBox(t, root, &out, untrustedshellcommand.New())
+	s.registerWatchers()
+	s.registerWatchers() // the same names: nothing sent
+	if n := strings.Count(out.String(), "client/registerCapability"); n != 1 || strings.Contains(out.String(), "helpers.inc") {
+		t.Fatalf("registered %d times: %s", n, out.String())
+	}
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","lib/helpers.inc","bin/console"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "client/unregisterCapability") || !strings.Contains(out.String(), `"**/helpers.inc"`) || !strings.Contains(out.String(), `"**/console"`) {
+		t.Fatalf("a file listed later is not watched: %s", out.String())
+	}
+	// The new watchers come before the old ones go.
+	sent := out.String()
+	register, unregister := strings.LastIndex(sent, "client/registerCapability"), strings.Index(sent, "client/unregisterCapability")
+	if register > unregister || !strings.Contains(sent[register:], `"id":"custos-watch-2"`) || !strings.Contains(sent[unregister:], `"id":"custos-watch-1"`) {
+		t.Fatalf("watchers replaced out of order: %s", sent)
+	}
+}
+
+// A folder created or deleted as one event, holding what the configuration
+// or the format settings read, counts as a change of it.
+func TestFolderHoldingConfiguration(t *testing.T) {
+	root := t.TempDir()
+	rules := filepath.Join(root, "rules", "custom.rules")
+	if !touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rules"), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rul"), Type: 3}}) {
+		t.Fatal("a folder holding a configuration input is not one of its changes")
+	}
+	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/node_modules/x/.editorconfig": false, "deps/vendor/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(root, strings.Split(name, "/")[0])
+		if got := formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
+			t.Errorf("%s created: format settings changed %v, want %v", name, got, want)
+		}
+	}
+}
+
+// A project that lies itself under a folder named vendor still follows its
+// format settings.
+func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "vendor", "acme", "pkg")
+	if err := os.MkdirAll(filepath.Join(root, "styled"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "styled", ".editorconfig"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
+		t.Fatal("a folder created with format settings in a project under vendor/ is ignored")
+	}
+}
+
+// waitIndex waits for a background index build to publish an index.
+func waitIndex(t *testing.T, s *Server) *index.Index {
+	t.Helper()
+	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	for {
+		s.mu.Lock()
+		ix, indexing := s.index, s.indexing
+		s.mu.Unlock()
+		if ix != nil && !indexing {
+			return ix
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no index was built")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A folder deleted and created again in one batch holds what is on disk
+// now: its files stay, and one gone with the old folder goes.
+func TestFolderRecreated(t *testing.T) {
+	root := t.TempDir()
+	gen := filepath.Join(root, "gen")
+	if err := os.MkdirAll(gen, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"a.php", "b.php"} {
+		if err := os.WriteFile(filepath.Join(gen, name), []byte("<?php function "+strings.TrimSuffix(name, ".php")+"(){}"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if err := os.Remove(filepath.Join(gen, "b.php")); err != nil {
+		t.Fatal(err)
+	}
+	// Both events in one batch, or the deletion reported after the
+	// creation was applied: the folder there now holds what is on disk.
+	for _, batch := range [][]fileChange{{{URI: "file://" + gen, Type: 3}, {URI: "file://" + gen, Type: 1}}, {{URI: "file://" + gen, Type: 3}}} {
+		s.watchedFilesChanged(batch)
+		s.mu.Lock()
+		held := s.index.Symbols(filepath.Join(gen, "a.php")) != nil && s.index.Symbols(filepath.Join(gen, "b.php")) == nil
+		s.mu.Unlock()
+		if !held {
+			t.Fatalf("%v: a folder there again does not hold what is on disk", batch)
+		}
+	}
+}
+
+// A build that failed for a missing project path is tried again when the
+// path comes, or when the project paths change.
+func TestFailedBuildTriedAgain(t *testing.T) {
+	for _, fix := range []string{"create", "create its folder", "configure"} {
+		t.Run(fix, func(t *testing.T) {
+			root := t.TempDir()
+			console := filepath.Join(root, "bin", "console")
+			if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","bin/console","lib/src"]}`), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			s.mu.Lock()
+			failed := s.index == nil && s.indexFailed
+			s.mu.Unlock()
+			if !failed {
+				t.Fatal("a missing project path did not fail the build")
+			}
+			switch fix {
+			case "create":
+				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.MkdirAll(filepath.Dir(console), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(console, []byte("<?php function console(){}"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + console, Type: 1}})
+			case "create its folder":
+				// Its parent alone: the build would fail again.
+				if err := os.MkdirAll(filepath.Join(root, "lib"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				builds := s.indexGeneration
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib"), Type: 1}})
+				if s.indexGeneration != builds {
+					t.Fatal("a folder still missing the project path built the index again")
+				}
+				// The path there, another still missing: as well.
+				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib", "src"), Type: 1}})
+				if s.indexGeneration != builds {
+					t.Fatal("a project path created while another is missing built the index again")
+				}
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src","lib/src"]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				s.mu.Lock()
+				s.cfg.Paths = []string{"src", "lib/src"}
+				s.mu.Unlock()
+				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib"), Type: 1}})
+			case "configure":
+				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src"]}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := s.configure(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			waitIndex(t, s)
+		})
+	}
+}
+
+// A file reported twice in a batch (by two watchers) is read once; format
+// settings of a dependency are not the project's.
+func TestFileReportedTwice(t *testing.T) {
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php function a(){}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := readChanged
+	t.Cleanup(func() { readChanged = old })
+	reads := 0
+	readChanged = func(p string) ([]byte, error) {
+		reads++
+		return old(p)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 1}, {URI: "file://" + path, Type: 1}})
+	if reads != 1 {
+		t.Fatalf("a file reported twice was read %d times", reads)
+	}
+	if formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
+		t.Fatal("a dependency's format settings count as the project's")
+	}
+	if !formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
+		t.Fatal("the project's format settings do not count")
+	}
+}
+
+// A configuration stored while the watchers are being registered is the
+// one whose names they watch.
+func TestWatchersRegisteredDuringAConfiguration(t *testing.T) {
+	root := t.TempDir()
+	var out strings.Builder
+	s := whiteBox(t, root, &out, untrustedshellcommand.New())
+	old := watchedNames
+	t.Cleanup(func() { watchedNames = old })
+	calls := 0
+	watchedNames = func(cfg *config.Config, root string) []string {
+		calls++
+		if calls == 1 { // configure stores another configuration meanwhile
+			s.mu.Lock()
+			next := *s.cfg
+			next.Paths = []string{".", "bin/console"}
+			s.cfg = &next
+			s.mu.Unlock()
+		}
+		return old(cfg, root)
+	}
+	s.registerWatchers()
+	if !strings.Contains(out.String(), `"**/console"`) {
+		t.Fatalf("the watchers follow the configuration read before: %s", out.String())
+	}
+}
+
+// A change reported on a folder (some clients do) walks nothing; format
+// settings count where the analysis reads files: not in a folder named
+// vendor, but in a vendor-dir under another name the analysis walks.
+func TestFolderChangedAndVendorNames(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"deps"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	old := walkCreated
+	t.Cleanup(func() { walkCreated = old })
+	walks := 0
+	walkCreated = func(scope *project.Scope, dir string) []string {
+		walks++
+		return old(scope, dir)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 2}})
+	if walks != 0 {
+		t.Fatal("a change reported on a folder walked it")
+	}
+	for name, want := range map[string]bool{"src/.editorconfig": true, "vendor/.editorconfig": false, "deps/acme/.editorconfig": true, "vendor-bin/cs/vendor/x/.editorconfig": false} {
+		if got := formatConfigChanged(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
+			t.Errorf("%s changed: format settings changed %v, want %v", name, got, want)
+		}
+	}
+}
+
+// testConfig is a configuration of root over paths ("." without), with
+// the default exclusions.
+func testConfig(root string, paths ...string) *config.Config {
+	if len(paths) == 0 {
+		paths = []string{"."}
+	}
+	return &config.Config{Root: root, Paths: paths, Exclude: config.DefaultExclude}
+}
+
+// Format settings count in a folder holding a project path, or one the
+// analysis walk of a project path enters: a project path below a folder
+// named vendor is the project's, its siblings there are not.
+func TestFormatSettingsOfProjectPaths(t *testing.T) {
+	root := t.TempDir()
+	for _, tc := range []struct {
+		paths   []string
+		changed string
+		want    bool
+	}{
+		{[]string{"packages/vendor/acme"}, "packages/vendor/acme/.editorconfig", true},
+		{[]string{"packages/vendor/acme"}, "packages/vendor/.editorconfig", true},
+		{[]string{"packages/vendor/acme"}, "packages/vendor/other/.editorconfig", false},
+		{[]string{"vendor/me/pkg"}, "vendor/me/pkg/.editorconfig", true},
+		{[]string{"."}, "../.editorconfig", true},
+		{[]string{"."}, "../other/.editorconfig", false},
+		{[]string{"."}, "node_modules/x/.editorconfig", false},
+		{[]string{"."}, "lib/.git/.editorconfig", false},
+	} {
+		path := filepath.Join(root, filepath.FromSlash(tc.changed))
+		if got := formatConfigChanged(testConfig(root, tc.paths...), nil, []fileChange{{URI: "file://" + path, Type: 2}}); got != tc.want {
+			t.Errorf("paths %v, %s changed: %v, want %v", tc.paths, tc.changed, got, tc.want)
+		}
+	}
+	// A folder created above a project path: walked down to it only.
+	for name, want := range map[string]bool{"packages/vendor/acme/.editorconfig": true, "packages/vendor/other/.editorconfig": false} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, filepath.FromSlash(name))
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if got := formatConfigChanged(testConfig(root, "packages/vendor/acme"), nil, []fileChange{{URI: "file://" + filepath.Join(root, "packages"), Type: 1}}); got != want {
+				t.Fatalf("packages created holding %s: %v, want %v", name, got, want)
+			}
+		})
+	}
+}
+
+// An open document outside the project paths is analyzed: the settings
+// above it count. Other formatters' files count at the configuration root
+// only, where they are read.
+func TestFormatSettingsOfOpenDocuments(t *testing.T) {
+	root := t.TempDir()
+	cfg := testConfig(root, "src")
+	doc := filepath.Join(root, "tests", "FooTest.php")
+	change := func(name string) []fileChange {
+		return []fileChange{{URI: "file://" + filepath.Join(root, filepath.FromSlash(name)), Type: 2}}
+	}
+	if formatConfigChanged(cfg, nil, change("tests/.editorconfig")) || !formatConfigChanged(cfg, []string{doc}, change("tests/.editorconfig")) {
+		t.Fatal("settings above an open document outside the paths told wrong")
+	}
+	if !formatConfigChanged(cfg, nil, change("pint.json")) || formatConfigChanged(cfg, nil, change("src/pint.json")) {
+		t.Fatal("another formatter's settings told wrong")
+	}
+	// A folder created holding one: walked down to the open document.
+	if err := os.MkdirAll(filepath.Join(root, "tests", "unit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "tests", "unit", ".editorconfig"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	created := []fileChange{{URI: "file://" + filepath.Join(root, "tests"), Type: 1}}
+	if formatConfigChanged(cfg, nil, created) || !formatConfigChanged(cfg, []string{filepath.Join(root, "tests", "unit", "A.php")}, created) {
+		t.Fatal("a folder created above an open document told wrong")
+	}
+}

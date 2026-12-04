@@ -1040,17 +1040,21 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
 	FlowDelay = time.Hour
 	root := t.TempDir()
-	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
-	if !s.beginIndexing() {
-		t.Fatal("index not requested")
+	// Listed: the index build reads it (a template it would not).
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.phtml"]}`), 0o644); err != nil {
+		t.Fatal(err)
 	}
-	s.buildIndex()
 	path := filepath.Join(root, "view.phtml")
 	uri := "file://" + path
 	const saved = "<?php class Saved {}"
 	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
 	for _, tc := range []struct {
 		text  string
 		edits uint64
@@ -1340,6 +1344,10 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 // declarations back into the index.
 func TestClosingWithoutFlow(t *testing.T) {
 	root := t.TempDir()
+	// Listed: the index build reads it (a template it would not).
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","a.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(root, "a.inc")
 	if err := os.WriteFile(path, []byte("<?php class Saved {}"), 0o644); err != nil {
 		t.Fatal(err)
@@ -1414,6 +1422,10 @@ func TestClosingWithoutFlow(t *testing.T) {
 // saved, keeps its entry: the saved declarations are compared as indexed.
 func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 	root := t.TempDir()
+	// Listed: the index build reads it (a template it would not).
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","a.inc"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(root, "a.inc")
 	// The inference takes strlen for the global function; the project
 	// declares N\strlen.
@@ -1442,7 +1454,7 @@ func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 // the summaries, last read the file saved.
 func TestClosingAfterTheComplexityViewRead(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.inc"],"rules":{"RepeatedUnicodePrefixScan":{"enabled":true}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, "view.inc")
@@ -1549,7 +1561,8 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	s.indexing, s.pending = false, nil
 	analyzed := s.docs[uother].analyzed
 	s.mu.Unlock()
-	if held != 1 || analyzed != -1 {
+	// Not a PHP file: its close queues no file change either.
+	if held != 0 || analyzed != -1 {
 		t.Fatal("closing during an index build analyzed the documents")
 	}
 }

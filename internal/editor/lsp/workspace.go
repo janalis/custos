@@ -3,14 +3,15 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"maps"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -28,7 +29,7 @@ func (s *Server) beginIndexing() bool {
 	if s.engine == nil || !s.engine.NeedsIndex() {
 		return false
 	}
-	s.indexing = true
+	s.indexing, s.indexFailed = true, false
 	s.indexGeneration++
 	if s.indexCancel != nil {
 		s.indexCancel() // superseded: stop indexing for it
@@ -43,14 +44,15 @@ func (s *Server) beginIndexing() bool {
 // document closed, a file changed on disk) and replays them before any file
 // event arriving after them (see diskMu), then analyzes the open documents
 // again, on a goroutine guarded on its own: it may run in a recover handler.
-func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
+func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	s.diskMu.Lock()
 	s.mu.Lock()
-	abandoned := s.indexing && s.indexGeneration == generation && s.engine == e
+	// A flow or cost publication meanwhile swaps the engine, not the build.
+	abandoned := s.indexing && s.indexGeneration == generation && s.cfg == cfg
 	var queued []fileChange
 	if abandoned {
 		queued = s.pending
-		s.indexing, s.pending = false, nil
+		s.indexing, s.indexFailed, s.pending = false, true, nil
 		if s.indexCancel != nil {
 			s.indexCancel() // nothing reads the build's context any longer
 			s.indexCancel = nil
@@ -64,14 +66,24 @@ func (s *Server) abandonIndex(e *analysis.Engine, generation uint64) {
 	}
 	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
-		func() {
+		reflow := func() bool {
 			defer s.diskMu.Unlock()
-			if len(queued) > 0 {
-				s.watchedFilesChanged(queued)
-			}
+			return s.replay(queued)
 		}()
-		s.reanalyzeAll()
+		s.refreshAfter(true, reflow)
 	})
+}
+
+// replay applies the file changes held back during an index build, and
+// reports whether the flow summaries need a build: a panic applying them
+// is logged, and the build and analysis that follow run all the same.
+func (s *Server) replay(queued []fileChange) (reflow bool) {
+	if len(queued) == 0 {
+		return false
+	}
+	defer s.guard("replaying file changes", func() { reflow = true })
+	_, reflow = s.applyChanges(queued)
+	return reflow
 }
 
 // queueFileChanges applies a batch of watched-file events after those
@@ -115,10 +127,10 @@ func (s *Server) buildIndex() {
 	s.mu.Lock()
 	// beginIndexing set indexCtx: it ends when a later build replaces this
 	// one, or when the server stops.
-	e, cfg, generation, ctx := s.engine, s.cfg, s.indexGeneration, s.indexCtx
+	cfg, generation, ctx := s.cfg, s.indexGeneration, s.indexCtx
 	s.mu.Unlock()
 	// It runs on its own goroutine, outside the request guards.
-	defer s.guard("index", func() { s.abandonIndex(e, generation) })
+	defer s.guard("index", func() { s.abandonIndex(cfg, generation) })
 	start := time.Now()
 	worldKey := project.ComposerWorldKey(cfg.Root)
 	var paths []string
@@ -128,7 +140,7 @@ func (s *Server) buildIndex() {
 	files, err := discoverIndexFiles(paths, cfg.Exclude)
 	if err != nil {
 		s.logf("index: %v", err)
-		s.abandonIndex(e, generation)
+		s.abandonIndex(cfg, generation)
 		return
 	}
 	indexed, skipped := project.IndexSourcesSkipping(cfg.Root, files, paths, cfg.Exclude)
@@ -155,11 +167,13 @@ func (s *Server) buildIndex() {
 		queued, ok := func() ([]fileChange, bool) {
 			s.mu.Lock()
 			defer s.mu.Unlock() // a panic here leaves no lock held
-			if ctx.Err() != nil || s.engine != e || s.indexGeneration != generation {
+			// A flow or cost publication on the old index meanwhile swapped
+			// the engine: the index replaces it all the same.
+			if ctx.Err() != nil || s.cfg != cfg || s.indexGeneration != generation {
 				return nil, false // replaced (its index may be incomplete) or the server stops
 			}
 			indexBuffers(ix, cfg, s.docs, buffers, parsed)
-			s.engine = e.WithIndex(ix)
+			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey = ix, worldKey
 			s.flowEpoch++ // the build in use read the index replaced
 			s.flowTypedStates = nil
@@ -171,9 +185,9 @@ func (s *Server) buildIndex() {
 		if !ok {
 			return false
 		}
-		if len(queued) > 0 {
-			s.watchedFilesChanged(queued) // replays and re-analyses
-		}
+		// Replayed once the index is published; the build and analysis
+		// below follow them, even after a panic replaying them.
+		s.replay(queued)
 		return true
 	}()
 	if !published {
@@ -208,32 +222,128 @@ type fileChange struct {
 	// its file from disk, or, when the document opened again since, its
 	// buffer.
 	closed bool
+	// path, when set, names the file in place of URI: a file the index held
+	// under a folder deleted (see applyChanges).
+	path string
+}
+
+// What a file change names, for the index (see changedKind).
+const (
+	otherPath   = iota
+	indexedFile // a PHP file, or another file a project path names
+	folder      // a folder that exists
+)
+
+// changedKind tells what the change ch at path names: a file the index
+// build reads (were it in scope), a folder, or anything else.
+func changedKind(ix *index.Index, scope *project.Scope, ch fileChange, path string) int {
+	if strings.HasSuffix(strings.ToLower(path), ".php") {
+		return indexedFile
+	}
+	info, err := os.Stat(path)
+	switch {
+	case err == nil && info.IsDir():
+		return folder
+	case scope.Holds(path) && (err == nil || ch.Type == 3 && ix != nil && ix.Symbols(path) != nil):
+		return indexedFile // listed, as a file
+	}
+	return otherPath
+}
+
+// filesUnder returns the files the index build reads under the folders
+// created, walking each one not created with its parent, as far as the
+// build would.
+func filesUnder(scope *project.Scope, created map[string]bool) []string {
+	var files []string
+	for _, dir := range slices.Sorted(maps.Keys(created)) {
+		if !createdAbove(created, dir) && scope.Reaches(dir) {
+			files = append(files, walkCreated(scope, dir)...)
+		}
+	}
+	return files
+}
+
+// createsProjectPath reports whether changes create a project path, or a
+// folder holding one.
+func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
+	for _, ch := range changes {
+		path := filepath.Clean(uriToPath(ch.URI))
+		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool {
+			p = filepath.Join(cfg.Root, p)
+			return p == path || strings.HasPrefix(p, path+string(filepath.Separator))
+		}) {
+			// Every project path there now: the build may succeed.
+			return !slices.ContainsFunc(cfg.Paths, func(p string) bool {
+				_, err := os.Stat(filepath.Join(cfg.Root, p))
+				return err != nil
+			})
+		}
+	}
+	return false
+}
+
+// createdAbove reports whether a folder holding path is among created.
+func createdAbove(created map[string]bool, path string) bool {
+	for dir := filepath.Dir(filepath.Clean(path)); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if created[dir] {
+			return true
+		}
+	}
+	return false
+}
+
+// file returns the path of the file the change names.
+func (ch fileChange) file() string {
+	if ch.path != "" {
+		return ch.path
+	}
+	return uriToPath(ch.URI)
 }
 
 // watchedFilesChanged updates the project index for files changed on disk
 // and re-analyses open documents (their semantic findings may depend on them).
 // Changes arriving while the initial index is built are queued and replayed.
 func (s *Server) watchedFilesChanged(changes []fileChange) {
+	refresh, reflow := s.applyChanges(changes)
+	s.refreshAfter(refresh, reflow)
+}
+
+// refreshAfter rebuilds the flow summaries (reflow) and analyzes the open
+// documents again (refresh) after file changes applied.
+func (s *Server) refreshAfter(refresh, reflow bool) {
+	if reflow {
+		s.refreshFlow()
+	}
+	if refresh {
+		s.reanalyzeAll()
+	}
+}
+
+// applyChanges applies file changes to the index and the views' inputs,
+// and reports whether the open documents need analyzing again and the flow
+// summaries a build (see watchedFilesChanged).
+func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Lock()
 	cfg, root := s.cfg, s.root
+	open := make([]string, 0, len(s.docs))
+	for _, d := range s.docs {
+		open = append(open, filepath.Clean(d.path))
+	}
 	s.mu.Unlock()
 	// Formatting, and the rules formatting code, read the format settings:
 	// .editorconfig files and the files of the other tools custos imports.
-	if touches(configInputs(cfg, root), changes) || formatConfigChanged(changes) {
+	if touches(configInputs(cfg, root), changes) || cfg != nil && formatConfigChanged(cfg, open, changes) {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
-		s.reanalyzeAll()
+		// Analyzed again once, with the rest of the batch applied.
+		defer func() { refresh = true }()
 		s.mu.Lock()
 		cfg = s.cfg
 		s.mu.Unlock()
 	}
-	bl := baselinePath(cfg)
-	for _, ch := range changes {
-		if bl != "" && filepath.Clean(uriToPath(ch.URI)) == bl {
-			s.reloadBaseline()
-			break
-		}
+	if bl := baselinePath(cfg); bl != "" && touches([]string{bl}, changes) {
+		s.reloadBaseline()
 	}
 	// The index world follows Composer's metadata: build the index again,
 	// which reads every other change from disk too.
@@ -241,47 +351,111 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		if s.beginIndexing() {
 			go s.buildIndex()
 		}
-		return
+		return false, false
 	}
 	s.mu.Lock()
 	if s.indexing {
 		s.pending = append(s.pending, changes...)
 		s.mu.Unlock()
-		return
+		return false, false
 	}
-	ix, cfg := s.index, s.cfg
+	ix, cfg, failed := s.index, s.cfg, s.indexFailed
 	// An open document's buffer, not the disk, holds its declarations.
 	opened := make(map[string]bool, len(s.docs))
 	for _, d := range s.docs {
 		opened[d.path] = true
 	}
 	s.mu.Unlock()
+	// A build that failed (a project path missing) is tried again once a
+	// project path comes.
+	if failed && createsProjectPath(cfg, changes) && s.beginIndexing() {
+		go s.buildIndex() // reads every other change from disk too
+		return false, false
+	}
 	// Without an index (its build failed or has not started), PHP files on
 	// disk still feed the complexity view.
 	if ix == nil && !s.complexityEnabled() || len(changes) == 0 {
-		return
+		return false, false
 	}
 	// Saving an open document changes nothing the views read: its buffer
-	// overrides the disk. Other PHP files are indexed again; any other
-	// change, such as a folder removed, may change which files the views
-	// read, so it is counted too.
+	// overrides the disk. Other files the index build reads are indexed
+	// again, and what it leaves out (an excluded folder, a vendor test)
+	// stays out: a change to it only drops what the index holds of it. A
+	// folder removed or created is one event: the files under it go or come
+	// too. Any other watched file may change which files the views read, so
+	// it is counted too; the rest (a log file deleted) is not.
 	var touched []fileChange
 	other := false
-	for _, ch := range changes {
+	scope := indexScope(cfg)
+	bases := watchedBases(cfg, root)
+	// The folders deleted: the files the index holds under them, all in one
+	// pass. The folders created: one created with its parent is walked with
+	// it.
+	kinds := make([]int, len(changes))
+	var gone []string
+	created := map[string]bool{}
+	for i, ch := range changes {
 		path := uriToPath(ch.URI)
-		switch php := strings.HasSuffix(strings.ToLower(path), ".php"); {
-		case php && (!opened[path] || ch.closed):
-			touched = append(touched, ch)
-		case !php:
+		kinds[i] = changedKind(ix, scope, ch, path)
+		if ch.Type == 3 && kinds[i] != indexedFile {
+			gone = append(gone, path)
+		}
+		// A folder there now, deleted first in the batch or not, holds what
+		// the walk finds in it.
+		if kinds[i] == folder && ch.Type != 2 {
+			created[filepath.Clean(path)] = true
+		}
+	}
+	var under map[string][]string
+	if ix != nil && len(gone) > 0 {
+		under = ix.PathsUnder(gone)
+	}
+	for i, ch := range changes {
+		path := uriToPath(ch.URI)
+		switch kind := kinds[i]; {
+		case kind == indexedFile && !scope.Holds(path):
+			if ch.closed || !opened[path] && ix != nil && ix.Symbols(path) != nil {
+				touched = append(touched, fileChange{URI: ch.URI, Type: 3, closed: ch.closed})
+			}
+		case kind == indexedFile:
+			if !opened[path] || ch.closed {
+				touched = append(touched, ch)
+			}
+		case ch.Type == 3 && len(under[filepath.Clean(path)]) > 0:
+			other = true
+			for _, file := range under[filepath.Clean(path)] {
+				touched = append(touched, fileChange{Type: 3, path: file})
+			}
+		case ch.Type == 1 && kind == folder:
+			// Below: the files the build reads under the folders created.
+		case ch.Type == 2 || ix == nil || watchedName(bases, path):
 			other = true
 		}
 	}
+	// A file reported on its own as well (by two watchers, or with its
+	// folder) is read once; a deletion before it does not count.
+	listed := map[string]bool{}
+	touched = slices.DeleteFunc(touched, func(ch fileChange) bool {
+		key := ch.file()
+		if ch.Type == 3 {
+			delete(listed, key)
+			return false
+		}
+		seen := listed[key]
+		listed[key] = true
+		return seen
+	})
+	for _, file := range filesUnder(scope, created) {
+		other = true
+		if !listed[file] {
+			touched = append(touched, fileChange{Type: 1, path: file})
+		}
+	}
 	for _, ch := range touched {
-		path := uriToPath(ch.URI)
 		if ix == nil {
 			continue
 		}
-		s.installChange(ix, cfg, ch, path)
+		s.installChange(ix, cfg, ch, ch.file())
 	}
 	if len(touched) > 0 {
 		// The index changed in place, which no update is told: a build or
@@ -292,7 +466,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.mu.Unlock()
 	}
 	if len(touched) == 0 && !other {
-		return
+		return false, false
 	}
 	// Counted once the index holds the change: a view built against it is
 	// then never recorded as older.
@@ -302,34 +476,87 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 		s.diskTouched = map[string]uint64{}
 	}
 	for _, ch := range touched {
-		s.diskTouched[uriToPath(ch.URI)] = s.diskGeneration
+		s.diskTouched[ch.file()] = s.diskGeneration
 	}
 	s.mu.Unlock()
-	if len(touched) == 0 {
-		return
-	}
-	if ix != nil {
-		s.refreshFlow()
-	}
-	s.reanalyzeAll()
+	return len(touched) > 0, len(touched) > 0 && ix != nil
 }
 
 // formatConfigChanged reports whether changes touch a file the format
-// settings read: an .editorconfig, or another formatter's configuration.
-func formatConfigChanged(changes []fileChange) bool {
+// settings read: another formatter's configuration at the configuration
+// root, or an .editorconfig where a file analyzed may read it, an open
+// document (wherever it lies) or a file the analysis walk reaches.
+func formatConfigChanged(cfg *config.Config, open []string, changes []fileChange) bool {
+	var scope *project.Scope // built when a change may need it
+	applies := func(dir string) bool {
+		if scope == nil {
+			scope = indexScope(cfg)
+		}
+		return scope.Formats(dir) || slices.ContainsFunc(open, func(doc string) bool {
+			return filepath.Dir(doc) == dir || strings.HasPrefix(doc, dir+string(filepath.Separator))
+		})
+	}
+	created := map[string]bool{}
 	for _, ch := range changes {
-		switch filepath.Base(uriToPath(ch.URI)) {
-		case ".editorconfig", "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
+		path := filepath.Clean(uriToPath(ch.URI))
+		switch base := filepath.Base(path); {
+		case base == ".editorconfig":
+			if applies(filepath.Dir(path)) {
+				return true
+			}
+		case otherFormatterName(base):
+			if filepath.Dir(path) == cfg.Root {
+				return true
+			}
+		case ch.Type == 1 && applies(path):
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
+				created[path] = true
+			}
+		}
+	}
+	// A folder created as one event, with such a file in it; one created
+	// with its parent is walked with it.
+	for dir := range created {
+		if !createdAbove(created, dir) && holdsFormatConfig(dir, applies) {
 			return true
 		}
 	}
 	return false
 }
 
-// touches reports whether changes name one of paths.
+// otherFormatterName reports whether a file named base configures another
+// formatter, whose settings custos imports from the configuration root.
+func otherFormatterName(base string) bool {
+	switch base {
+	case "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
+		return true
+	}
+	return false
+}
+
+// holdsFormatConfig reports whether an .editorconfig lies below dir where
+// applies holds, entering only the folders it holds for.
+func holdsFormatConfig(dir string, applies func(string) bool) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err == nil && !d.IsDir() && d.Name() == ".editorconfig":
+			found = true
+			return filepath.SkipAll
+		case err == nil && d.IsDir() && path != dir && !applies(path):
+			return filepath.SkipDir
+		}
+		return err // an unreadable folder ends the walk
+	})
+	return found
+}
+
+// touches reports whether changes name one of paths, or a folder holding
+// one (created or deleted as one event).
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
-		if slices.Contains(paths, filepath.Clean(uriToPath(ch.URI))) {
+		changed := filepath.Clean(uriToPath(ch.URI))
+		if slices.ContainsFunc(paths, func(p string) bool { return p == changed || strings.HasPrefix(p, changed+string(filepath.Separator)) }) {
 			return true
 		}
 	}
@@ -882,6 +1109,8 @@ var (
 	readSaved = project.ReadSource
 	// readChanged reads a file a file event names.
 	readChanged = project.ReadSource
+	// walkCreated lists what the build reads below a folder created.
+	walkCreated = (*project.Scope).FilesUnder
 	// recoverIndex runs the recovery of an abandoned index build.
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover

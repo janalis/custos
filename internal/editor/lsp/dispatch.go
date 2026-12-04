@@ -2,8 +2,6 @@ package lsp
 
 import (
 	"encoding/json"
-	"path/filepath"
-	"strings"
 )
 
 func (s *Server) handle(m *message) (result any, rerr *rpcError) {
@@ -17,29 +15,7 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 		return s.initialize(m.Params)
 	case "initialized":
 		if s.watchDynamic {
-			// Ask the client to report PHP file changes so the project index
-			// follows edits made outside open buffers (git checkout, codegen…),
-			// baseline changes so regenerating it takes effect, and Composer
-			// metadata changes so the index world follows installs.
-			// JSON covers Composer's metadata, custos.json and the custom rule
-			// files, including those the configuration lists later.
-			// .editorconfig files and the other formatters' configuration
-			// set the format settings.
-			watchers := []any{map[string]any{"globPattern": "**/*.php"}, map[string]any{"globPattern": "**/*.json"}, map[string]any{"globPattern": "**/.editorconfig"}, map[string]any{"globPattern": "**/.php-cs-fixer{,.dist}.php"}, map[string]any{"globPattern": "**/mago{,.dist}.toml"}}
-			s.mu.Lock()
-			if p := baselinePath(s.cfg); p != "" {
-				watchers = append(watchers, map[string]any{"globPattern": "**/" + filepath.Base(p)})
-			}
-			for _, p := range configInputs(s.cfg, s.root) {
-				if !strings.HasSuffix(p, ".json") {
-					watchers = append(watchers, map[string]any{"globPattern": "**/" + filepath.Base(p)})
-				}
-			}
-			s.mu.Unlock()
-			_ = s.c.request("client/registerCapability", map[string]any{"registrations": []any{map[string]any{
-				"id": "custos-php-watch", "method": "workspace/didChangeWatchedFiles",
-				"registerOptions": map[string]any{"watchers": watchers},
-			}}})
+			s.registerWatchers()
 		}
 		if s.beginIndexing() {
 			go s.buildIndex()

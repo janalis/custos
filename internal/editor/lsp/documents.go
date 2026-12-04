@@ -3,10 +3,12 @@ package lsp
 import (
 	"bytes"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
 
 	"github.com/janalis/custos/internal/semantic/index"
@@ -99,6 +101,7 @@ func (s *Server) close(uri string) {
 		} else {
 			s.closeUnsummarized(d.path)
 		}
+		return
 	}
 	// Indexed again after the file events queued before it (see installChange).
 	s.queueFileChanges([]fileChange{{URI: uri, Type: 2, closed: true}})
@@ -121,12 +124,23 @@ func (s *Server) closeUnsummarized(path string) {
 		return
 	}
 	saved, err := readSaved(path)
-	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	indexed := err == nil && indexScope(cfg).Holds(path)
+	target := savedSymbols(ix, cfg, path, saved, indexed)
 	if index.Fingerprint(held) == index.Fingerprint(target) {
 		return
 	}
-	putSymbols(ix, target, err == nil)
+	putSymbols(ix, target, indexed)
 	s.reanalyzeAll()
+}
+
+// indexScope reports which files the index build of cfg reads (see
+// project.IndexScope).
+func indexScope(cfg *config.Config) *project.Scope {
+	paths := make([]string, 0, len(cfg.Paths))
+	for _, p := range cfg.Paths {
+		paths = append(paths, filepath.Join(cfg.Root, p))
+	}
+	return project.IndexScope(cfg.Root, paths, cfg.Exclude)
 }
 
 // savedSymbols is the declarations of saved for path when ok, none
@@ -186,7 +200,10 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		return
 	}
 	saved, err := readSaved(path)
-	target := savedSymbols(ix, cfg, path, saved, err == nil)
+	// A file the index build never reads (a template) leaves it.
+	inScope := indexScope(cfg).Holds(path)
+	indexed := err == nil && inScope
+	target := savedSymbols(ix, cfg, path, saved, indexed)
 	print := index.Fingerprint(target)
 	held := ix.Symbols(path)
 	if held == nil {
@@ -196,23 +213,31 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 	// summaries and the complexity view last read is the file saved, and no
 	// update reading an older buffer is in progress.
 	savedRead := err == nil && bytes.Equal(saved, text) && !running &&
-		(!needsFlow || build != nil && !build.Owes(path) && readAs(build.Source(path))(saved)) &&
+		(!needsFlow || build != nil && !build.Owes(path) && readSavedBy(build, path, saved)) &&
 		(!needsComplexity || costsRead && bytes.Equal(costs, saved))
-	inert := (revision == 0 || savedRead) && !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
-		(built == nil || index.Fingerprint(built) == print) &&
-		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path)))
+	declared := !slices.ContainsFunc(typed, func(st typedState) bool { return st.print != print }) && index.Fingerprint(held) == print &&
+		(built == nil || index.Fingerprint(built) == print)
+	// A file the index build never reads, declaring nothing whatever its
+	// text: no other file read anything of it.
+	template := !inScope && print == index.Fingerprint(&index.FileSymbols{Path: path})
+	inert := declared && (template || (revision == 0 || savedRead) &&
+		(err == nil && bytes.Equal(saved, text) || err != nil && !refreshing && (build == nil || !build.Has(path))))
 	if !inert {
-		s.restoreClosed(ix, target, err == nil)
+		s.restoreClosed(ix, target, indexed)
 		return
 	}
 	// What a build may have read of the buffer is what it reads now.
-	putSymbols(ix, target, err == nil)
+	putSymbols(ix, target, indexed)
 }
 
-// readAs reports, for a source a build was given (src, ok), whether it is
-// saved.
-func readAs(src []byte, ok bool) func(saved []byte) bool {
-	return func(saved []byte) bool { return ok && bytes.Equal(src, saved) }
+// readSavedBy reports whether build read the file saved at path: the
+// buffer it was given is that text, or, given none, it read the file from
+// disk (a change on disk since moves the epoch, see watchedFilesChanged).
+func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
+	if src, ok := build.Source(path); ok {
+		return bytes.Equal(src, saved)
+	}
+	return build.Has(path)
 }
 
 // restoreClosed puts back into the index the declarations of the saved
