@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
+	"github.com/janalis/custos/internal/project/baseline"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -137,6 +138,11 @@ func TestRefreshAfterEditsKeepsOnlyAStandingAnalysis(t *testing.T) {
 		{name: "engine replaced", between: func(s *Server, _, _ string) {
 			s.mu.Lock()
 			s.engine = s.engine.WithIndex(s.index)
+			s.mu.Unlock()
+		}, wantA: true, wantB: true},
+		{name: "baseline replaced", between: func(s *Server, _, _ string) {
+			s.mu.Lock()
+			s.baseline = &baseline.Baseline{}
 			s.mu.Unlock()
 		}, wantA: true, wantB: true},
 		{name: "request of an earlier install late", lateSecond: true, wantA: true, wantB: true},

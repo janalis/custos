@@ -54,8 +54,8 @@ func (s *Server) open(p didOpenParams) {
 	// again (in order with the configuration's own changes), then analyzes
 	// every document with the new engine: the buffer is only indexed here.
 	if stale {
+		s.indexOpened(d.uri) // first: the worker analyzes the others reading it
 		s.queueReconfigure()
-		s.indexOpened(d.uri)
 		return
 	}
 	s.analyzeChanged(d.uri)

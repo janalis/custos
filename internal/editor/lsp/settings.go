@@ -109,7 +109,7 @@ func (s *Server) configure() error {
 	s.cfg, s.engine, s.baseline = cfg, e, bl
 	// A new configuration reads every .editorconfig again: the open
 	// documents', analyzed again with it, first.
-	s.formatStale, s.formatRead = nil, nil
+	s.formatStale, s.formatRead, s.reconfigureLater = nil, nil, false
 	for _, d := range s.docs {
 		s.readAbove(d.path)
 	}

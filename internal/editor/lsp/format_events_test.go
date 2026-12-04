@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/janalis/custos/internal/format"
+	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
 	"github.com/janalis/custos/internal/inspection/rules/formatting"
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
 )
@@ -215,7 +217,8 @@ func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
 		t.Fatal("a folder nothing open lies below was not recorded")
 	}
 	s.formatStale = nil
-	s.docs["a"] = &document{path: filepath.Join(dir, "a.php")}
+	// Not cleaned (a URI spelled with //): the same path.
+	s.docs["a"] = &document{path: string(filepath.Separator) + "p" + string(filepath.Separator) + string(filepath.Separator) + "tests" + string(filepath.Separator) + "a.php"}
 	if !s.markUnread([]string{dir}) || s.formatStale != nil {
 		t.Error("a document opened meanwhile below the folder leaves the change unread")
 	}
@@ -449,6 +452,70 @@ func TestStaleOpenWithFlowIndexesTheBuffer(t *testing.T) {
 	s.mu.Unlock()
 	if !pending || fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Opened" {
 		t.Errorf("summaries queued %v, index holds %+v", pending, fs)
+	}
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("indent %d, want 3", got)
+	}
+}
+
+// A stale open while the index builds configures once the build ends: the
+// build is not started again.
+func TestStaleOpenWaitsForTheIndexBuild(t *testing.T) {
+	for _, fails := range []bool{false, true} {
+		t.Run(map[bool]string{false: "built", true: "abandoned"}[fails], func(t *testing.T) { staleOpenDuringBuild(t, fails) })
+	}
+}
+
+func staleOpenDuringBuild(t *testing.T, fails bool) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New(), abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	s.index = nil // a build of the world again
+	s.mu.Unlock()
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.mu.Lock()
+	generation := s.indexGeneration
+	s.mu.Unlock()
+	before := currentCfg(s)
+	doc := filepath.Join(root, "tests", "a.php")
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	restarted, waiting := s.indexGeneration != generation, s.reconfigureLater
+	s.mu.Unlock()
+	if restarted || currentCfg(s) != before || !waiting {
+		t.Fatalf("during the build: restarted %v, configured %v, waiting %v", restarted, currentCfg(s) != before, waiting)
+	}
+	if fails {
+		old := discoverIndexFiles
+		discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
+		t.Cleanup(func() { discoverIndexFiles = old })
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Fatal("not configured after the build")
 	}
 	if got := engineIndent(t, s, doc); got != 3 {
 		t.Errorf("indent %d, want 3", got)

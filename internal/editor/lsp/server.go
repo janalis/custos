@@ -180,6 +180,9 @@ type Server struct {
 	// configuration again (the settings of a path resolve once a
 	// configuration, and each folder's file is read once).
 	formatRead, formatStale map[string]bool
+	// reconfigureLater: a configuration a stale open asked for waits for
+	// the index build running (configuring would start it again).
+	reconfigureLater bool
 	// watchID numbers the watcher registrations (see registerWatchers),
 	// under watchMu.
 	watchID      int
@@ -321,4 +324,5 @@ type freshAnalysis struct {
 	uri      string
 	doc      *document
 	snapshot uint64
+	baseline *baseline.Baseline
 }

@@ -64,6 +64,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		s.diskMu.Unlock()
 		return
 	}
+	defer s.afterIndex()
 	recoverIndex(func() {
 		defer s.guard("index recovery", nil)
 		reflow := func() bool {
@@ -173,7 +174,7 @@ func (s *Server) queueRefreshAfter(seq uint64, uri string, snapshot uint64) {
 		// Not published (0), it never matches the document's (see
 		// reanalyzeBut).
 		s.mu.Lock()
-		s.diskFreshSeq, s.diskFresh = seq, &freshAnalysis{uri: uri, doc: s.docs[uri], snapshot: snapshot}
+		s.diskFreshSeq, s.diskFresh = seq, &freshAnalysis{uri: uri, doc: s.docs[uri], snapshot: snapshot, baseline: s.baseline}
 		s.mu.Unlock()
 	}
 	s.queueRefreshLocked(false)
@@ -266,6 +267,7 @@ func (s *Server) buildIndex() {
 	if !published {
 		return
 	}
+	defer s.afterIndex()
 	// Before the build below reads them.
 	s.installing(func() { s.resettle(ix, cfg, changes...) })
 	// One flow build, over the final index and the open buffers.
@@ -694,6 +696,13 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // formatStale holds. A failure is logged, and the records dropped: the next
 // configuration built reads every .editorconfig again.
 func (s *Server) reconfigureStale() {
+	s.mu.Lock()
+	later := s.indexing
+	s.reconfigureLater = s.reconfigureLater || later
+	s.mu.Unlock()
+	if later {
+		return // after the build (see afterIndex)
+	}
 	if err := s.configure(); err != nil {
 		s.logf("configuration: %v", err)
 		s.mu.Lock()
@@ -709,23 +718,34 @@ func (s *Server) reconfigureStale() {
 func (s *Server) markUnread(unread []string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Never read since the configuration was built (open reads the folders
+	// above a document first): no setting rests on it.
+	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { return !s.formatRead[dir] })
 	for _, d := range s.docs {
-		if slices.ContainsFunc(unread, func(dir string) bool { return strings.HasPrefix(d.path, dir+string(filepath.Separator)) }) {
+		path := filepath.Clean(d.path)
+		if slices.ContainsFunc(read, func(dir string) bool { return strings.HasPrefix(path, dir+string(filepath.Separator)) }) {
 			return true
 		}
 	}
-	for _, dir := range unread {
-		// Never read since the configuration was built: no setting rests
-		// on it.
-		if !s.formatRead[dir] {
-			continue
-		}
+	for _, dir := range read {
 		if s.formatStale == nil {
 			s.formatStale = map[string]bool{}
 		}
 		s.formatStale[dir] = true
 	}
 	return false
+}
+
+// afterIndex configures again, once an index build ended, when a stale
+// open asked for it meanwhile (see reconfigureStale).
+func (s *Server) afterIndex() {
+	s.mu.Lock()
+	later := s.reconfigureLater
+	s.reconfigureLater = false
+	s.mu.Unlock()
+	if later {
+		s.queueReconfigure()
+	}
 }
 
 // formatConfigChanged reports whether changes touch a file the format

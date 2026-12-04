@@ -20,7 +20,7 @@ func (s *Server) reanalyzeBut(fresh *freshAnalysis) {
 	s.complexityUnseen = false
 	uris := make([]string, 0, len(s.docs))
 	for u, d := range s.docs {
-		if fresh != nil && u == fresh.uri && d == fresh.doc && d.snapshot == fresh.snapshot && d.analyzed == d.version && d.analysisEngine == s.engine {
+		if fresh != nil && u == fresh.uri && d == fresh.doc && d.snapshot == fresh.snapshot && d.analyzed == d.version && d.analysisEngine == s.engine && fresh.baseline == s.baseline {
 			continue
 		}
 		uris = append(uris, u)
