@@ -1595,8 +1595,9 @@ func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
 	}
 }
 
-// A view opened again with no close (outside the protocol) keeps its rank:
-// the view edited last stays the one indexed.
+// A view opened again with no close (outside the protocol), with the same
+// text: it keeps its rank (the view edited last stays the one indexed) and
+// its edits.
 func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
@@ -1610,25 +1611,29 @@ func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 	s.buildIndex()
 	waitFileChanges(t, s)
 	a, b := "file://localhost"+path, "file://"+path
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php class Edited {}"}})
+	edit := func(uri, text string) {
+		var p didChangeParams
+		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
+		p.ContentChanges = append(p.ContentChanges, struct {
+			Range *lspRange `json:"range"`
+			Text  string    `json:"text"`
+		}{Text: text})
+		s.change(p)
+	}
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php"}})
-	// An edit pending its debounce when the view is opened again.
-	var p didChangeParams
-	p.TextDocument = versionedTextDocumentIdentifierInt{URI: a, Version: 2}
-	p.ContentChanges = append(p.ContentChanges, struct {
-		Range *lspRange `json:"range"`
-		Text  string    `json:"text"`
-	}{Text: "<?php class Pending {}"})
-	s.change(p)
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 3, Text: "<?php class Again {}"}})
+	edit(b, "<?php class Other {}")
+	// Edited last, a debounce pending when the view is opened again.
+	edit(a, "<?php class Edited {}")
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 3, Text: "<?php class Edited {}"}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Again" {
-		t.Errorf("the index holds %+v, not the view opened again", fs)
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Errorf("the index holds %+v, not the view edited last, opened again", fs)
 	}
 	if s.docs[a].revision == 0 {
-		t.Error("a view edited, then opened again, counts as never edited")
+		t.Error("a view edited, then opened again with its text, counts as never edited")
 	}
 }
 
@@ -1652,9 +1657,13 @@ func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 2, Text: "<?php class B {}"}})
 	s.mu.Lock()
 	same := s.docs[b].revision
+	held := s.index.Symbols(path)
 	s.mu.Unlock()
 	if same != 0 {
 		t.Error("a view opened again with the same text counts as edited")
+	}
+	if held != nil && len(held.Classes) != 0 {
+		t.Errorf("a view opened again with the same text took the index: %+v", held)
 	}
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 3, Text: "<?php class Changed {}"}})
 	waitFileChanges(t, s)
@@ -1665,5 +1674,34 @@ func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
 	}
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Changed" {
 		t.Errorf("the index holds %+v, not the view opened again with another text", fs)
+	}
+}
+
+// Views never edited tie on touched: one opened again with its text keeps
+// how long it is open, and stays above a view opened after it.
+func TestOpeningAViewAgainKeepsHowLongItIsOpen(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	x, y, z := "file://first"+path, "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 1, Text: "<?php class Older {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: z, LanguageID: "php", Version: 1, Text: "<?php class Newer {}"}})
+	s.close(x)
+	waitFileChanges(t, s)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 2, Text: "<?php class Older {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Older" {
+		t.Errorf("the index holds %+v, not the view open longer", fs)
 	}
 }
