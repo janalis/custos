@@ -715,6 +715,7 @@ func (s *Server) reconfigureStale(force bool) {
 	done := !force && len(s.formatStale) == 0
 	later := !done && s.indexing
 	s.reconfigureLater = s.reconfigureLater || later
+	s.formatLater = s.formatLater || later && force // still forced after it
 	s.mu.Unlock()
 	if done || later {
 		return // later: after the build (see afterIndex)
@@ -760,7 +761,7 @@ func (s *Server) afterIndex() {
 	s.reconfigureLater, s.formatLater = false, false
 	s.mu.Unlock()
 	if later {
-		s.queueReconfigure(force) // a stale open's: only while records stand
+		s.queueReconfigure(force) // forced for a format change put off, else only while a stale open's records stand
 	}
 }
 

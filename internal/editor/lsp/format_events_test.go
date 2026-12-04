@@ -659,24 +659,24 @@ func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
 		{URI: "file://" + filepath.Join(root, "styled", ".editorconfig"), Type: 2},
 		{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2},
 	})
-	// The world change started the build again on its own goroutine.
+	// The world change started the build again on its own goroutine; once
+	// it ends (its analysis too), the configuring it put off runs.
 	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
-	for {
-		waitFileChanges(t, s)
-		s.mu.Lock()
-		done := !s.indexing && s.index != nil
-		s.mu.Unlock()
-		if done {
-			break
-		}
+	for engineIndent(t, s, doc) != 3 {
 		if time.Now().After(deadline) {
-			t.Fatal("the build started again never ended")
+			t.Fatalf("after the build: indent %d, want 3", engineIndent(t, s, doc))
 		}
+		waitFileChanges(t, s)
 		time.Sleep(time.Millisecond)
 	}
-	waitFileChanges(t, s) // the configuring it put off
-	if got := engineIndent(t, s, doc); got != 3 {
-		t.Errorf("after the build: indent %d, want 3", got)
+}
+
+// A forced configuring met by another build stays forced after it.
+func TestForcedReconfigureMetByABuild(t *testing.T) {
+	s := &Server{indexing: true}
+	s.reconfigureStale(true)
+	if !s.reconfigureLater || !s.formatLater {
+		t.Errorf("put off %v, still forced %v", s.reconfigureLater, s.formatLater)
 	}
 }
 
