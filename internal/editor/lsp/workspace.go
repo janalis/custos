@@ -260,10 +260,15 @@ func (s *Server) bufferURIs() map[string]string {
 
 // preferred reports whether the buffer of uri, open on the path of other,
 // is taken over that of other: of the views open, the one touched last
-// (edited, or opened first on the path), else the smallest URI; s.mu held.
+// (edited, or opened first on the path), else the one open longest (else,
+// for documents set by hand, the smallest URI); s.mu held.
 func (s *Server) preferred(uri, other string) bool {
-	if a, b := s.docs[uri].touched, s.docs[other].touched; a != b {
-		return a > b
+	d, o := s.docs[uri], s.docs[other]
+	if d.touched != o.touched {
+		return d.touched > o.touched
+	}
+	if d.opened != o.opened {
+		return d.opened < o.opened
 	}
 	return uri < other
 }

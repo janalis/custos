@@ -28,6 +28,8 @@ func (s *Server) open(p didOpenParams) {
 	if _, open := s.openBuffer(d.path); !open {
 		s.touch(d)
 	}
+	s.opens++
+	d.opened = s.opens
 	s.docs[d.uri] = d
 	s.mu.Unlock()
 	s.analyzeChanged(d.uri)

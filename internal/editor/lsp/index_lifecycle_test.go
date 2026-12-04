@@ -1554,4 +1554,43 @@ func TestClosingTheViewEditedLastFallsBackToTheOneBefore(t *testing.T) {
 	if string(text) != "<?php class Edited {}" {
 		t.Errorf("the buffer taken is %q, not the one of the view edited last still open", text)
 	}
+	s.mu.Lock()
+	fs := s.index.Symbols(path)
+	s.mu.Unlock()
+	if fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Edited" {
+		t.Errorf("the index holds %+v, not the view edited last still open", fs)
+	}
+}
+
+// The first view of a path closed, a view opened beside the remaining one
+// stays below it: the one open longer keeps its buffer indexed.
+func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	x, y := "file://"+path, "file://localhost"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
+	s.close(x)
+	waitFileChanges(t, s)
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	text, _ := s.openBuffer(path)
+	fs := s.index.Symbols(path)
+	s.mu.Unlock()
+	if string(text) != "<?php class Unsaved {}" {
+		t.Errorf("the buffer taken is %q, not the one of the view open longer", text)
+	}
+	if fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Unsaved" {
+		t.Errorf("the index holds %+v, not the view open longer", fs)
+	}
 }

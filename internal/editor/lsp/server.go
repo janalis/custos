@@ -38,18 +38,19 @@ type document struct {
 	analysisEngine *analysis.Engine
 	snapshot       uint64
 	revision       uint64
-	// touched orders the views of one path (see preferred): set when it is
-	// edited, or opened on a path no other view holds; 0 for a view opened
-	// beside another and never edited.
-	touched  uint64
-	uri      string
-	path     string
-	version  int
-	text     []byte
-	lines    *syntax.LineIndex
-	findings []diagnostic.Finding // for analyzedVersion
-	analyzed int                  // version the findings belong to (-1 = none)
-	timer    *time.Timer
+	// touched and opened order the views of one path (see preferred):
+	// touched is set when it is edited, or opened on a path no other view
+	// holds (0 for a view opened beside another and never edited), opened
+	// when it is opened.
+	touched, opened uint64
+	uri             string
+	path            string
+	version         int
+	text            []byte
+	lines           *syntax.LineIndex
+	findings        []diagnostic.Finding // for analyzedVersion
+	analyzed        int                  // version the findings belong to (-1 = none)
+	timer           *time.Timer
 }
 
 // typedState is declarations the index held for a buffer between two
@@ -130,10 +131,11 @@ type Server struct {
 	c              *conn
 	mu             sync.Mutex
 	docs           map[string]*document
-	// touches counts the edits and first opens of documents (see touch).
-	touches uint64
-	engine  *analysis.Engine
-	cfg     *config.Config
+	// touches counts the edits and first opens of documents (see touch),
+	// opens the opens.
+	touches, opens uint64
+	engine         *analysis.Engine
+	cfg            *config.Config
 	// baseline hides the project's known findings, nil without one.
 	baseline *baseline.Baseline
 	initOpts json.RawMessage
