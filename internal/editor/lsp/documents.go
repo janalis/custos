@@ -28,9 +28,13 @@ func (s *Server) open(p didOpenParams) {
 	switch old, again := s.docs[d.uri]; {
 	case again:
 		// Opened again with no close (outside the protocol): the view keeps
-		// its rank, and counts as edited when it was (a close reads it). A
-		// debounce pending is canceled; one firing analyzes the new buffer.
-		d.touched, d.opened, d.revision = old.touched, old.opened, old.revision+1
+		// its rank and edits, and another text is an edit of it. A debounce
+		// pending is canceled; one firing analyzes the new buffer.
+		d.touched, d.opened, d.revision = old.touched, old.opened, old.revision
+		if !bytes.Equal(old.text, d.text) {
+			d.revision++
+			s.touch(d)
+		}
 		if old.timer != nil {
 			old.timer.Stop()
 		}

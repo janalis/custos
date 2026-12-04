@@ -1631,3 +1631,39 @@ func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 		t.Error("a view edited, then opened again, counts as never edited")
 	}
 }
+
+// A view never edited opened again with the same text counts as never
+// edited; with another text, as edited, and indexed.
+func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "a.php")
+	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	waitFileChanges(t, s)
+	a, b := "file://localhost"+path, "file://"+path
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php class B {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 2, Text: "<?php class B {}"}})
+	s.mu.Lock()
+	same := s.docs[b].revision
+	s.mu.Unlock()
+	if same != 0 {
+		t.Error("a view opened again with the same text counts as edited")
+	}
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 3, Text: "<?php class Changed {}"}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.docs[b].revision == 0 {
+		t.Error("a view opened again with another text counts as never edited")
+	}
+	if fs := s.index.Symbols(path); fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Changed" {
+		t.Errorf("the index holds %+v, not the view opened again with another text", fs)
+	}
+}
