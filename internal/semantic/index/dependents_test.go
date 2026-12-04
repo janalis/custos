@@ -1,0 +1,75 @@
+package index
+
+import (
+	"fmt"
+	"slices"
+	"testing"
+)
+
+func TestDependents(t *testing.T) {
+	declares := func(path string, fns ...string) *FileSymbols {
+		fs := &FileSymbols{Path: path}
+		for _, f := range fns {
+			fs.Functions = append(fs.Functions, &Function{FQN: f})
+		}
+		return fs
+	}
+	aliasing := func(path, class string, aliases map[string]string) *FileSymbols {
+		return &FileSymbols{Path: path, Classes: []*Class{{FQN: class, TypeAliases: aliases}}}
+	}
+	base := New(nil)
+	base.Add(&FileSymbols{Path: "/v/dep.php", ReturnDeps: []string{`N\strlen`}})
+	base.Add(&FileSymbols{Path: "/p/shadowed.php", ReturnDeps: []string{`N\strlen`}})
+	ix := New(base)
+	ix.Add(&FileSymbols{Path: "/p/shadowed.php"}) // rests on nothing now
+	ix.Add(&FileSymbols{Path: "/p/calls.php", ReturnDeps: []string{`n\STRLEN`, `N\other`}})
+	ix.Add(&FileSymbols{Path: "/p/imports.php", Classes: []*Class{{FQN: "B", TypeImports: map[string]TypeImport{"Id": {From: `\A`, Name: "Id"}}}}})
+	ix.Add(&FileSymbols{Path: "/p/a.php", ReturnDeps: []string{`N\strlen`}})
+	// C imports from B, which imports from A; E from an unrelated class.
+	ix.Add(&FileSymbols{Path: "/p/chain.php", Classes: []*Class{{FQN: "C", TypeImports: map[string]TypeImport{"Id": {From: "B", Name: "Id"}}}}})
+	ix.Add(&FileSymbols{Path: "/p/unrelated.php", Classes: []*Class{{FQN: "E", TypeImports: map[string]TypeImport{"Id": {From: "Z", Name: "Id"}}}}})
+
+	for _, tc := range []struct {
+		name          string
+		before, after *FileSymbols
+		want          []string
+	}{
+		{"function declared", declares("/p/a.php"), declares("/p/a.php", `N\strlen`), []string{"/p/calls.php", "/v/dep.php"}},
+		{"function no longer declared", declares("/p/a.php", `N\strlen`), declares("/p/a.php"), []string{"/p/calls.php", "/v/dep.php"}},
+		{"file added", nil, declares("/p/a.php", `N\strlen`), []string{"/p/calls.php", "/v/dep.php"}},
+		{"file removed", declares("/p/a.php", `N\strlen`), nil, []string{"/p/calls.php", "/v/dep.php"}},
+		{"same functions", declares("/p/a.php", `N\strlen`), declares("/p/a.php", `n\STRLEN`), nil},
+		{"function nobody rests on", declares("/p/a.php"), declares("/p/a.php", `N\unused`), nil},
+		{"alias changed", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "string"}), []string{"/p/chain.php", "/p/imports.php"}},
+		{"alias added", aliasing("/p/a.php", "A", nil), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), []string{"/p/chain.php", "/p/imports.php"}},
+		{"alias removed", aliasing("/p/a.php", "a", map[string]string{"Id": "int"}), nil, []string{"/p/chain.php", "/p/imports.php"}},
+		{"same aliases", aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), aliasing("/p/a.php", "A", map[string]string{"Id": "int"}), nil},
+		{"nothing either side", nil, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ix.Dependents(tc.before, tc.after); !slices.Equal(got, tc.want) {
+				t.Fatalf("Dependents = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// BenchmarkDependents is the scan after an edit declaring a function, over
+// an index of 30,000 files (a large project with its dependencies).
+func BenchmarkDependents(b *testing.B) {
+	base, ix := New(nil), (*Index)(nil)
+	for i := range 30000 {
+		fs := &FileSymbols{Path: fmt.Sprintf("/p/f%d.php", i), ReturnDeps: []string{`N\trim`}}
+		if i%10 == 0 {
+			fs.Classes = []*Class{{FQN: fmt.Sprintf("C%d", i), TypeImports: map[string]TypeImport{"Id": {From: "A", Name: "Id"}}}}
+		}
+		base.Add(fs)
+	}
+	ix = New(base)
+	before := &FileSymbols{Path: "/p/a.php"}
+	after := &FileSymbols{Path: "/p/a.php", Functions: []*Function{{FQN: `N\strlen`}}}
+	b.ReportAllocs()
+	for b.Loop() {
+		ix.Dependents(before, after)
+	}
+}

@@ -135,8 +135,9 @@ func (s *Server) closeUnsummarized(path string) {
 	switch {
 	case open:
 		target = addSource(ix, cfg, path, buffer)
+		s.resettle(ix, cfg, held, target)
 	case index.Fingerprint(held) != index.Fingerprint(target):
-		putSymbols(ix, target, indexed)
+		s.putSymbols(ix, target, indexed)
 	}
 	s.installMu.Unlock()
 	if index.Fingerprint(held) != index.Fingerprint(target) {
@@ -167,12 +168,21 @@ func savedSymbols(ix *index.Index, cfg *config.Config, path string, saved []byte
 
 // putSymbols indexes fs (from savedSymbols) when its file was saved (ok),
 // nothing for its path otherwise.
-func putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
+func (s *Server) putSymbols(ix *index.Index, fs *index.FileSymbols, ok bool) {
+	before := ix.Symbols(fs.Path)
 	if ok {
 		ix.Add(fs)
 	} else {
 		ix.Remove(fs.Path)
 	}
+	s.mu.Lock()
+	cfg := s.cfg
+	s.mu.Unlock()
+	var after *index.FileSymbols
+	if ok {
+		after = fs
+	}
+	s.resettle(ix, cfg, before, after)
 }
 
 // closeUnwatched puts back into the index the saved declarations of a
@@ -238,7 +248,7 @@ func (s *Server) closeUnwatched(uri, path string, text []byte, revision uint64, 
 		return
 	}
 	// What a build may have read of the buffer is what it reads now.
-	putSymbols(ix, target, indexed)
+	s.putSymbols(ix, target, indexed)
 }
 
 // readSavedBy reports whether build read the file saved at path: the
@@ -256,7 +266,7 @@ func readSavedBy(build *project.FlowBuild, path string, saved []byte) bool {
 // then builds the flow summaries and the complexity view again and
 // analyzes the open documents against them.
 func (s *Server) restoreClosed(ix *index.Index, target *index.FileSymbols, ok bool) {
-	putSymbols(ix, target, ok)
+	s.putSymbols(ix, target, ok)
 	// Once the index holds it: a build that read part of it is not
 	// published.
 	s.mu.Lock()

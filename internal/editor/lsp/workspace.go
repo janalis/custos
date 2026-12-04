@@ -227,14 +227,66 @@ func (s *Server) buildIndex() {
 // those parsed from buffers when a document still holds that text, else
 // parsed again (an edit or an open landed meanwhile).
 func indexBuffers(ix *index.Index, cfg *config.Config, docs map[string]*document, buffers map[*document][]byte, parsed map[*document]*index.FileSymbols) {
+	open := make(map[string][]byte, len(docs))
+	for _, d := range docs {
+		open[d.path] = d.text
+	}
+	source := func(path string) ([]byte, bool) {
+		if text, ok := open[path]; ok {
+			return text, true
+		}
+		src, err := readChanged(path)
+		return src, err == nil
+	}
 	for _, d := range docs {
 		fs, ok := parsed[d]
 		if !ok || !bytes.Equal(buffers[d], d.text) {
 			fs = extractSource(cfg, d.path, d.text)
 		}
+		before := ix.Symbols(d.path)
 		ix.DropStaleInferred(fs)
 		ix.Add(fs)
+		resettle(ix, cfg, before, fs, source)
 	}
+}
+
+// resettle extracts and adds again, read with source, the files whose
+// settled symbols rest on what changed from before to after (see
+// index.Dependents); it reports whether it added any.
+func resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols, source func(path string) ([]byte, bool)) bool {
+	added := false
+	for _, path := range ix.Dependents(before, after) {
+		src, ok := source(path)
+		if !ok {
+			continue // gone: a disk event removes it
+		}
+		addSource(ix, cfg, path, src)
+		added = true
+	}
+	return added
+}
+
+// resettle is resettle reading open buffers first, then the disk. Files
+// added again may be read by summaries built: a build of them all is
+// queued, and none built before published (see flowEpoch).
+func (s *Server) resettle(ix *index.Index, cfg *config.Config, before, after *index.FileSymbols) {
+	source := func(path string) ([]byte, bool) {
+		s.mu.Lock()
+		buffer, open := s.openBuffer("", path)
+		s.mu.Unlock()
+		if open {
+			return buffer, true
+		}
+		src, err := readChanged(path)
+		return src, err == nil
+	}
+	if !resettle(ix, cfg, before, after, source) {
+		return
+	}
+	s.mu.Lock()
+	s.flowEpoch++
+	s.mu.Unlock()
+	s.queueRefresh(true)
 }
 
 // fileChange is one workspace/didChangeWatchedFiles event.
@@ -639,11 +691,14 @@ func (s *Server) indexPlain(uri string) bool {
 	if ix == nil || !ok {
 		return false
 	}
-	was := ix.Symbols(path)
+	before := ix.Symbols(path)
+	was := before
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
-	return index.Fingerprint(addSource(ix, cfg, path, text)) != index.Fingerprint(was)
+	fs := addSource(ix, cfg, path, text)
+	s.resettle(ix, cfg, before, fs)
+	return index.Fingerprint(fs) != index.Fingerprint(was)
 }
 
 // installChange applies one file change to the index. Under installMu,
@@ -663,14 +718,17 @@ func (s *Server) installChange(ix *index.Index, cfg *config.Config, ch fileChang
 	s.mu.Lock()
 	buffer, open := s.openBuffer(ch.URI, path)
 	s.mu.Unlock()
+	before := ix.Symbols(path)
+	var after *index.FileSymbols
 	switch {
 	case open:
-		addSource(ix, cfg, path, buffer)
+		after = addSource(ix, cfg, path, buffer)
 	case ch.Type == 3 || err != nil:
 		ix.Remove(path)
 	default:
-		addSource(ix, cfg, path, src)
+		after = addSource(ix, cfg, path, src)
 	}
+	s.resettle(ix, cfg, before, after)
 }
 
 // openBuffer returns the buffer of a document open on path: the one under
@@ -715,11 +773,13 @@ func (s *Server) installLocked(ix *index.Index, cfg *config.Config, uri string) 
 	if !ok {
 		return nil, nil, false
 	}
-	was := ix.Symbols(path)
+	before := ix.Symbols(path)
+	was := before
 	if was == nil {
 		was = &index.FileSymbols{Path: path} // a file the index did not hold
 	}
 	fs = addSource(ix, cfg, path, text)
+	s.resettle(ix, cfg, before, fs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	running := s.reflowing || s.flowRefreshing != 0

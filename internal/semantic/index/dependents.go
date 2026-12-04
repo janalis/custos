@@ -1,0 +1,173 @@
+package index
+
+import (
+	"maps"
+	"slices"
+)
+
+// Dependents returns, sorted, the paths of the files of this index and its
+// bases, other than the one changed, whose settled symbols rest on what
+// changed from before to after (either nil for a file added or removed):
+// inferred returns resting on a function one of them declares and the
+// other not (see ReturnDeps), or type aliases imported from a class whose
+// aliases differ (see TypeImports). Adding or removing a file settles its
+// own symbols only: these are to be extracted and added again.
+func (ix *Index) Dependents(before, after *FileSymbols) []string {
+	functions := map[string]bool{}
+	was, is := declared(before), declared(after)
+	for k := range was {
+		if !is[k] {
+			functions[k] = true
+		}
+	}
+	for k := range is {
+		if !was[k] {
+			functions[k] = true
+		}
+	}
+	classes := map[string]bool{}
+	old, now := aliases(before), aliases(after)
+	for k, a := range old {
+		if !maps.Equal(a, now[k]) {
+			classes[k] = true
+		}
+	}
+	for k, a := range now {
+		if !maps.Equal(a, old[k]) {
+			classes[k] = true
+		}
+	}
+	if len(functions) == 0 && len(classes) == 0 {
+		return nil
+	}
+	changed := ""
+	if after != nil {
+		changed = after.Path
+	} else if before != nil {
+		changed = before.Path
+	}
+	var out, importers []string
+	held := map[string]*FileSymbols{}
+	for layer := ix; layer != nil; layer = layer.base {
+		var found, importing []string
+		locked := layer.rlock()
+		for path, fs := range layer.files {
+			switch {
+			case path == changed:
+			case rests(fs, functions, classes):
+				found = append(found, path)
+				held[path] = fs
+			case len(classes) > 0 && imports(fs):
+				importing = append(importing, path)
+				held[path] = fs
+			}
+		}
+		layer.runlock(locked)
+		// Checked with no layer held: lookups lock the layers top down.
+		for _, path := range found {
+			if !ix.shadows(layer, path) {
+				out = append(out, path)
+			}
+		}
+		for _, path := range importing {
+			if !ix.shadows(layer, path) {
+				importers = append(importers, path)
+			}
+		}
+	}
+	// An alias imported from a class importing it from one changed is
+	// linked through both: the classes of a file resting on one changed are
+	// changed in turn.
+	for _, path := range out {
+		mark(held[path], classes)
+	}
+	for grew := true; grew; {
+		grew = false
+		rest := importers[:0]
+		for _, path := range importers {
+			if fs := held[path]; rests(fs, nil, classes) {
+				out = append(out, path)
+				mark(fs, classes)
+				grew = true
+			} else {
+				rest = append(rest, path)
+			}
+		}
+		importers = rest
+	}
+	slices.Sort(out)
+	return out
+}
+
+// rests reports whether fs's settled symbols rest on one of the functions
+// or classes marked changed.
+func rests(fs *FileSymbols, functions, classes map[string]bool) bool {
+	for _, d := range fs.ReturnDeps {
+		if functions[key(d)] {
+			return true
+		}
+	}
+	for _, c := range fs.Classes {
+		for _, imp := range c.TypeImports {
+			if classes[key(imp.From)] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// declared returns the keys of the functions fs declares.
+func declared(fs *FileSymbols) map[string]bool {
+	out := map[string]bool{}
+	if fs != nil {
+		for _, f := range fs.Functions {
+			out[key(f.FQN)] = true
+		}
+	}
+	return out
+}
+
+// aliases returns the type aliases of fs's classes, by class key.
+func aliases(fs *FileSymbols) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	if fs != nil {
+		for _, c := range fs.Classes {
+			if len(c.TypeAliases) > 0 {
+				out[key(c.FQN)] = c.TypeAliases
+			}
+		}
+	}
+	return out
+}
+
+// shadows reports whether a layer from ix down to, but not including,
+// below holds path, whose entry in below it then hides.
+func (ix *Index) shadows(below *Index, path string) bool {
+	for layer := ix; layer != below; layer = layer.base {
+		locked := layer.rlock()
+		_, ok := layer.files[path]
+		layer.runlock(locked)
+		if ok {
+			return true
+		}
+	}
+	return false
+}
+
+// imports reports whether a class of fs imports type aliases.
+func imports(fs *FileSymbols) bool {
+	for _, c := range fs.Classes {
+		if len(c.TypeImports) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// mark adds the classes of fs to classes.
+func mark(fs *FileSymbols, classes map[string]bool) {
+	for _, c := range fs.Classes {
+		classes[key(c.FQN)] = true
+	}
+}
