@@ -520,7 +520,11 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
-	look := slices.ContainsFunc(changes, changesALook) // stats: no lock held
+	s.mu.Lock()
+	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
+	s.mu.Unlock()
+	// With no .editorconfig read, no look runs (see formatEpoch).
+	look := reads && slices.ContainsFunc(changes, changesALook) // stats: no lock held
 	s.mu.Lock()
 	if look {
 		s.formatEpoch++

@@ -817,9 +817,20 @@ func TestReadAboveWithEditorConfigOff(t *testing.T) {
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	openDoc(s, filepath.Join(root, "styled", "a.php"))
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if held, read := s.formatRead[filepath.Join(root, "styled")]; !read || held {
+	held, read := s.formatRead[filepath.Join(root, "styled")]
+	epoch := s.formatEpoch
+	s.mu.Unlock()
+	if !read || held {
 		t.Errorf("read %v, held %v", read, held)
+	}
+	// Nor does a folder created change a look.
+	writeTree(t, root, map[string]string{"made/a.php": "<?php\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "made"), Type: 1}})
+	waitFileChanges(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.formatEpoch != epoch {
+		t.Error("a folder created moved the epoch with .editorconfig files not read")
 	}
 }
 
