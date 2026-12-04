@@ -2,6 +2,8 @@ package lsp
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -79,17 +81,24 @@ func (s *Server) indexOpened(uri string) {
 }
 
 // readAbove adds the folders above path to formatRead, with whether each
-// holds an .editorconfig; s.mu is held.
+// holds an .editorconfig the settings read (as they do, anything there
+// but nothing: one unreadable makes them fail); s.mu is held. With
+// .editorconfig files not read, none is looked for.
 func (s *Server) readAbove(path string) {
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
 	}
+	look := s.cfg != nil && s.cfg.ReadsEditorConfig()
 	for dir := filepath.Dir(path); ; {
 		if _, read := s.formatRead[dir]; read {
 			return
 		}
-		info, err := os.Stat(filepath.Join(dir, ".editorconfig"))
-		s.formatRead[dir] = err == nil && !info.IsDir()
+		held := false
+		if look {
+			_, err := os.Lstat(filepath.Join(dir, ".editorconfig"))
+			held = !errors.Is(err, fs.ErrNotExist)
+		}
+		s.formatRead[dir] = held
 		parent := filepath.Dir(dir)
 		if parent == dir {
 			return

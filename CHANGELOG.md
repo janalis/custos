@@ -101,12 +101,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   declarations analyzes the edited file once, not twice (on laravel's
   largest files, 20 to 400 ms of an analysis slot saved per edit).
 - In the editor, the format settings follow `.editorconfig` files more
-  closely: deleting a folder above open documents that held one updates
-  their settings (any other folder deleted leaves the configuration
-  alone), a document opened below one changed (or below a folder deleted
-  or created again) while nothing open read it takes the new settings,
-  once an index build running ends, and with `format.editorconfig` off,
-  changing one no longer reconfigures and analyzes again.
+  closely: deleting a folder that held an `.editorconfig` above open
+  documents updates their settings (deleting any other folder leaves the
+  configuration alone), a document opened below one changed (or below a
+  folder deleted or created again) while nothing open read it takes the
+  new settings, once an index build running ends, and with
+  `format.editorconfig` off, changing one no longer reconfigures and
+  analyzes again.
 - In the editor, when a file starts or stops declaring a namespaced
   function, or changes the type aliases its classes declare or import
   (`@phpstan-type`, `@phpstan-import-type` and their psalm forms), the

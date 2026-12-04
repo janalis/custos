@@ -784,7 +784,9 @@ func below(path, dir string) bool {
 // settings read: another formatter's configuration at the configuration
 // root, or, when .editorconfig files are read, one where a file analyzed
 // may read it, an open document (wherever it lies) or a file the analysis
-// walk reaches, or a folder deleted above an open document. Else it
+// walk reaches, or a folder deleted above an open document when it, or a
+// folder below it, held an .editorconfig when read (one above a document
+// closed since counts too: a rare extra configuring). Else it
 // returns the folders of the .editorconfig files changed, and the paths
 // created or deleted (folders maybe), where nothing open reads them (see
 // markUnread).

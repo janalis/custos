@@ -780,3 +780,43 @@ func TestDeletedFolderWithAnEditorConfigCreatedSince(t *testing.T) {
 		t.Errorf("deleted: indent %d, want 4", got)
 	}
 }
+
+// An .editorconfig the settings cannot read (a folder so named) makes them
+// fail below it: deleting its folder reconfigures as for one read.
+func TestDeletedFolderWithAnUnreadableEditorConfig(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":             "{}",
+		"styled/.editorconfig/keep": "",
+		"styled/a.php":              "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "styled", "a.php"))
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) == before {
+		t.Error("the folder deleted held an .editorconfig failing the settings: not reconfigured")
+	}
+}
+
+// With .editorconfig files not read, opening looks for none.
+func TestReadAboveWithEditorConfigOff(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":        "{}",
+		"custos.json":          `{"format":{"editorconfig":false}}`,
+		"styled/.editorconfig": "root = true\n",
+		"styled/a.php":         "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "styled", "a.php"))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if held, read := s.formatRead[filepath.Join(root, "styled")]; !read || held {
+		t.Errorf("read %v, held %v", read, held)
+	}
+}
