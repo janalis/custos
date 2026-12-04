@@ -211,16 +211,16 @@ func TestUnreadEditorConfigWithADocumentOpenedMeanwhile(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	dir := filepath.Join(string(filepath.Separator), "p", "tests")
 	s.readAbove(filepath.Join(dir, "a.php"))
-	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}) || s.formatStale != nil {
+	if s.markUnread([]string{filepath.Join(string(filepath.Separator), "p", "other")}, nil) || s.formatStale != nil {
 		t.Fatal("a folder never read was recorded")
 	}
-	if s.markUnread([]string{dir}) || !s.formatStale[dir] {
+	if s.markUnread([]string{dir}, nil) || !s.formatStale[dir] {
 		t.Fatal("a folder nothing open lies below was not recorded")
 	}
 	s.formatStale = nil
 	// Not cleaned (a URI spelled with //): the same path.
 	s.docs["a"] = &document{path: string(filepath.Separator) + "p" + string(filepath.Separator) + string(filepath.Separator) + "tests" + string(filepath.Separator) + "a.php"}
-	if !s.markUnread([]string{dir}) || s.formatStale != nil {
+	if !s.markUnread([]string{dir}, nil) || s.formatStale != nil {
 		t.Error("a document opened meanwhile below the folder leaves the change unread")
 	}
 }
@@ -864,5 +864,73 @@ func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
 	waitFileChanges(t, s)
 	if currentCfg(s) == before {
 		t.Error("a dangling link, its target maybe read, did not reconfigure")
+	}
+}
+
+// A folder read counts as holding an .editorconfig until looked in: a
+// delete meanwhile configures again. A look begun before the folders were
+// read again records nothing.
+func TestFolderHeldUntilLookedIn(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "plain/a.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	dir := filepath.Join(root, "plain")
+	s.mu.Lock()
+	fresh, epoch := s.readAbove(filepath.Join(dir, "a.php")), s.formatEpoch
+	pending := s.formatRead[dir]
+	s.mu.Unlock()
+	if !pending {
+		t.Fatal("a folder not looked in yet counts as holding none")
+	}
+	s.lookHeld(fresh, epoch+1)
+	if !s.formatRead[dir] {
+		t.Fatal("a look begun before the folders were read again recorded")
+	}
+	s.lookHeld(fresh, epoch)
+	if s.formatRead[dir] {
+		t.Error("a folder holding no .editorconfig counts as holding one")
+	}
+}
+
+// A folder deleted above an open document, holding no .editorconfig, then
+// created again with one where a file closed meanwhile read none: opening
+// that file again takes it.
+func TestDeletedFolderCreatedAgainWithAnEditorConfig(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json": "{}",
+		"custos.json":   `{"exclude":["d"]}`,
+		"d/a.php":       "<?php\n",
+		"d/sub/c.php":   "<?php\n",
+	})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	openDoc(s, filepath.Join(root, "d", "a.php"))
+	c := filepath.Join(root, "d", "sub", "c.php")
+	openDoc(s, c)
+	if got := engineIndent(t, s, c); got != 4 {
+		t.Fatalf("before: indent %d, want 4", got)
+	}
+	s.close("file://" + c)
+	waitFileChanges(t, s)
+	before := currentCfg(s)
+	if err := os.RemoveAll(filepath.Join(root, "d")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "d"), Type: 3}})
+	waitFileChanges(t, s)
+	if currentCfg(s) != before {
+		t.Fatal("a folder holding no .editorconfig configured again")
+	}
+	writeTree(t, root, map[string]string{
+		"d/a.php":             "<?php\n",
+		"d/sub/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"d/sub/c.php":         "<?php\n",
+	})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "d"), Type: 1}})
+	waitFileChanges(t, s)
+	openDoc(s, c)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, c); got != 2 {
+		t.Errorf("created again: indent %d, want 2", got)
 	}
 }

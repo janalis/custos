@@ -55,9 +55,9 @@ func (s *Server) open(p didOpenParams) {
 		// analyzed meanwhile as it is.
 		s.reconfigureLater, stale = true, false
 	}
-	fresh := s.readAbove(d.path)
+	fresh, epoch := s.readAbove(d.path), s.formatEpoch
 	s.mu.Unlock()
-	s.lookHeld(fresh)
+	s.lookHeld(fresh, epoch)
 	// An .editorconfig above it changed while no file analyzed read it: the
 	// settings resolved for the path before are stale. The worker configures
 	// again (in order with the configuration's own changes), then analyzes
@@ -81,9 +81,10 @@ func (s *Server) indexOpened(uri string) {
 	s.reflowLater(uri)
 }
 
-// readAbove adds the folders above path to formatRead, none holding an
-// .editorconfig yet, and returns those new to look in (see lookHeld), none
-// with .editorconfig files not read; s.mu is held.
+// readAbove adds the folders above path to formatRead and returns those
+// new to look in (see lookHeld): held until looked in (a folder deleted
+// meanwhile changes the settings, maybe resolved already), none with
+// .editorconfig files not read; s.mu is held.
 func (s *Server) readAbove(path string) []string {
 	if s.formatRead == nil {
 		s.formatRead = map[string]bool{}
@@ -94,7 +95,7 @@ func (s *Server) readAbove(path string) []string {
 		if _, read := s.formatRead[dir]; read {
 			return fresh
 		}
-		s.formatRead[dir] = false
+		s.formatRead[dir] = look
 		if look {
 			fresh = append(fresh, dir)
 		}
@@ -106,28 +107,31 @@ func (s *Server) readAbove(path string) []string {
 	}
 }
 
-// lookHeld records which of dirs hold an .editorconfig, looked for with
-// no lock held: anything there, a link even dangling (its target may come
-// before the settings read it; an extra configuring costs less than stale
-// settings), or one unreadable (the settings fail below it). A folder
-// deleted meanwhile holds none, as for the settings. formatRead relies on
-// the events of .editorconfig files to learn of one created later (an open
-// below configures again); a link's target changing is not followed.
-func (s *Server) lookHeld(dirs []string) {
-	var held []string
+// lookHeld records which of dirs, read under formatEpoch epoch, hold no
+// .editorconfig, looked for with no lock held. Anything there holds one: a
+// link even dangling (its target may come before the settings read it; an
+// extra configuring costs less than stale settings), or one unreadable
+// (the settings fail below it). formatRead relies on the events of
+// .editorconfig files to learn of one created later (an open below
+// configures again); a link's target changing is not followed.
+func (s *Server) lookHeld(dirs []string, epoch uint64) {
+	var none []string
 	for _, dir := range dirs {
-		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); !errors.Is(err, fs.ErrNotExist) {
-			held = append(held, dir)
+		if _, err := os.Lstat(filepath.Join(dir, ".editorconfig")); errors.Is(err, fs.ErrNotExist) {
+			none = append(none, dir)
 		}
 	}
-	if len(held) == 0 {
+	if len(none) == 0 {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, dir := range held {
+	if s.formatEpoch != epoch {
+		return // read again since, looked in again
+	}
+	for _, dir := range none {
 		if _, read := s.formatRead[dir]; read {
-			s.formatRead[dir] = true
+			s.formatRead[dir] = false
 		}
 	}
 }

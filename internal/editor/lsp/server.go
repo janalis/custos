@@ -184,6 +184,9 @@ type Server struct {
 	// configuration again (the settings of a path resolve once a
 	// configuration, and each folder's file is read once).
 	formatRead, formatStale map[string]bool
+	// formatEpoch counts the configurations' resets of formatRead: a look
+	// begun before one (see lookHeld) records nothing.
+	formatEpoch uint64
 	// reconfigureLater: a configuration a stale open asked for waits for
 	// the index build running (configuring would start it again).
 	reconfigureLater bool
