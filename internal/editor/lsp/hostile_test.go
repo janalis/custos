@@ -22,7 +22,11 @@ func startRaw(t *testing.T) (*client, io.Writer) {
 	Debounce = 5 * time.Millisecond
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
+	started := make(chan *Server, 1)
+	served = func(s *Server) { started <- s }
 	go func() { _ = Serve(context.Background(), sr, sw); sw.Close() }()
+	srv := <-started
+	served = func(*Server) {}
 	cl := &client{t: t, c: newConn(cr, cw), out: make(chan *message, 64)}
 	go func() {
 		for {
@@ -34,7 +38,12 @@ func startRaw(t *testing.T) (*client, io.Writer) {
 			cl.out <- m
 		}
 	}()
-	t.Cleanup(func() { cw.Close() })
+	t.Cleanup(func() {
+		cw.Close()
+		for range cl.out {
+		}
+		quiet(t, srv) // its work ends with the test (see startServerWith)
+	})
 	return cl, cw
 }
 

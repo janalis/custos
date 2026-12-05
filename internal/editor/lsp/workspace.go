@@ -775,13 +775,21 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	if !slices.ContainsFunc(changes, func(ch fileChange) bool { return movesARoot(ch, paths) }) {
 		return false
 	}
-	before := make([]string, len(paths))
-	for i, path := range paths {
-		before[i] = roots.Path(path)
+	before := make(map[string]string, len(paths))
+	for _, path := range paths {
+		before[path] = roots.Path(path)
 	}
 	roots.Reset()
-	for i, path := range paths {
-		if roots.Path(path) != before[i] {
+	// The documents open now: one opened since the list was taken was
+	// analyzed with the roots before maybe.
+	s.mu.Lock()
+	now := make([]string, 0, len(s.docs))
+	for _, d := range s.docs {
+		now = append(now, d.path)
+	}
+	s.mu.Unlock()
+	for _, path := range now {
+		if old, listed := before[path]; !listed || roots.Path(path) != old {
 			return true
 		}
 	}
@@ -789,19 +797,20 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 }
 
 // movesARoot reports whether ch may move a project root: a custos.json or
-// composer.json created or deleted (in any case: a filesystem may ignore
-// it), a folder created (holding one maybe), or a path deleted above an
+// composer.json created, changed or deleted (in any case: a filesystem
+// may ignore it), a folder created (holding one maybe), or a path deleted above an
 // open document (a folder gone with its files takes the roots of none
 // open; created again, it is a folder created). The delete's path is
 // compared exactly: one spelled in another case on a filesystem that
 // ignores it is missed.
 func movesARoot(ch fileChange, open []string) bool {
-	if ch.Type == 2 {
-		return false
-	}
 	path := filepath.Clean(uriToPath(ch.URI))
+	// Changed too: a watcher may report one created in place so.
 	if base := filepath.Base(path); strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json") {
 		return true
+	}
+	if ch.Type == 2 {
+		return false
 	}
 	if ch.Type == 3 {
 		return slices.ContainsFunc(open, func(doc string) bool { return below(filepath.Clean(doc), path) })

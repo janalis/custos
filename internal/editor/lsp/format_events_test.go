@@ -1291,6 +1291,7 @@ func TestNestedProjectRootFollowed(t *testing.T) {
 	if snapshot() == seen {
 		t.Error("its project path moved: the document was not analyzed again")
 	}
+	seen = snapshot()
 	if err := os.RemoveAll(filepath.Join(root, "packages", "x", "custos.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -1298,6 +1299,9 @@ func TestNestedProjectRootFollowed(t *testing.T) {
 	waitFileChanges(t, s)
 	if got := projectPath(); got != "packages/x/src/A.php" {
 		t.Errorf("deleted: %q, want packages/x/src/A.php", got)
+	}
+	if snapshot() == seen {
+		t.Error("deleted: the document was not analyzed again")
 	}
 }
 
@@ -1338,7 +1342,8 @@ func TestMovesARoot(t *testing.T) {
 	}{
 		{"Custos.json", 1, true},
 		{"pkg/COMPOSER.JSON", 3, true},
-		{"custos.json", 2, false},
+		{"custos.json", 2, true},
+		{"a.log", 2, false},
 		{"var/log/app.log", 1, false},
 		{"var/log/app.log", 3, false},
 		{"var", 1, true},
@@ -1389,4 +1394,24 @@ func (l *lockedLog) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.buf.String()
+}
+
+// A document opened while a batch's roots are compared (analyzed with the
+// roots before maybe) is analyzed again.
+func TestProjectRootsMovedWithADocumentOpenedMeanwhile(t *testing.T) {
+	var s *Server
+	opened := false
+	roots := project.NewProjectRoots(func(string) bool {
+		if !opened {
+			opened = true
+			s.mu.Lock()
+			s.docs["b"] = &document{path: filepath.FromSlash("/p/y/B.php")}
+			s.mu.Unlock()
+		}
+		return false
+	}, "/p")
+	s = &Server{docs: map[string]*document{"a": {path: filepath.FromSlash("/p/x/A.php")}}, roots: roots}
+	if !s.projectRootsMoved([]fileChange{{URI: "file:///p/y/custos.json", Type: 1}}) {
+		t.Error("a document opened meanwhile was not analyzed again")
+	}
 }

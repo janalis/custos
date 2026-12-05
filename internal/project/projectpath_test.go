@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // Project paths do not depend on the working directory or on directories
@@ -116,7 +118,7 @@ func TestProjectRootsResetDuringAWalk(t *testing.T) {
 	go func() { r.Reset(); close(reset) }()
 	select {
 	case <-reset: // a Reset not waiting: the walk then stores a stale root
-	case <-time.After(50 * time.Millisecond):
+	case <-time.After(testbudget.Of(50 * time.Millisecond)):
 	}
 	close(release)
 	<-walked

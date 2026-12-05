@@ -102,8 +102,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   largest files, 20 to 400 ms of an analysis slot saved per edit).
 - In the editor, a `custos.json` created or deleted below the project root
   (or a `composer.json` with neither file above it) moves the project
-  paths of the files below it, which custom rule path filters match, and
-  open documents are analyzed again.
+  paths of the files below it, which rules matching paths read (custom
+  rule path filters included), and open documents are analyzed again.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document
