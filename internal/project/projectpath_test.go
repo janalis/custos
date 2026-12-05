@@ -3,7 +3,9 @@ package project
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 )
 
 // Project paths do not depend on the working directory or on directories
@@ -81,5 +83,45 @@ func TestProjectRootsReset(t *testing.T) {
 	r.Reset()
 	if got := r.Path(path); got != "src/A.php" {
 		t.Errorf("reset: %q, want src/A.php", got)
+	}
+}
+
+// A Reset while a walk runs waits for it: the walk stores no root found
+// before the Reset.
+func TestProjectRootsResetDuringAWalk(t *testing.T) {
+	var mu sync.Mutex
+	files := map[string]bool{"/p/composer.json": true}
+	entered, release := make(chan struct{}), make(chan struct{})
+	first := true
+	r := NewProjectRoots(func(name string) bool {
+		mu.Lock()
+		wait := first
+		first = false
+		found := files[filepath.ToSlash(name)]
+		mu.Unlock()
+		if wait {
+			close(entered)
+			<-release
+		}
+		return found
+	}, "/p")
+	path := filepath.FromSlash("/p/x/src/A.php")
+	walked := make(chan string)
+	go func() { walked <- r.Path(path) }()
+	<-entered // the walk read no custos.json in x/src
+	mu.Lock()
+	files["/p/x/src/custos.json"] = true
+	mu.Unlock()
+	reset := make(chan struct{})
+	go func() { r.Reset(); close(reset) }()
+	select {
+	case <-reset: // a Reset not waiting: the walk then stores a stale root
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-walked
+	<-reset
+	if got := r.Path(path); got != "A.php" {
+		t.Errorf("after the reset: %q, want A.php", got)
 	}
 }

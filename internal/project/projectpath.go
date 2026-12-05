@@ -73,17 +73,15 @@ func (r *ProjectRoots) Reset() {
 	clear(r.roots)
 }
 
-// rootOf walks up from dir with no lock held (an analysis asking for
-// another folder's root does not wait): two walks of one folder at once
-// find the same root.
+// rootOf walks up from dir under the lock: a Reset waits for a walk, so
+// none stores a root found before it.
 func (r *ProjectRoots) rootOf(dir string) string {
 	r.mu.Lock()
-	root, ok := r.roots[dir]
-	r.mu.Unlock()
-	if ok {
+	defer r.mu.Unlock()
+	if root, ok := r.roots[dir]; ok {
 		return root
 	}
-	root = r.fallback
+	root := r.fallback
 	for d := dir; ; d = filepath.Dir(d) {
 		if r.exists(filepath.Join(d, config.FileName)) {
 			root = d
@@ -96,8 +94,6 @@ func (r *ProjectRoots) rootOf(dir string) string {
 			break
 		}
 	}
-	r.mu.Lock()
 	r.roots[dir] = root
-	r.mu.Unlock()
 	return root
 }

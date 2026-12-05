@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -176,7 +177,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
 		"tests/a.php":         "<?php\n",
 	})
-	var log bytes.Buffer // conn writes lock
+	var log lockedLog
 	s := whiteBox(t, root, &log, formatting.New())
 	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
 	ec := filepath.Join(root, "tests", ".editorconfig")
@@ -1208,7 +1209,7 @@ func TestStaleOpenAfterAFailedConfiguration(t *testing.T) {
 		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
 		"tests/a.php":         "<?php\n",
 	})
-	var log bytes.Buffer // conn writes lock
+	var log lockedLog
 	s := whiteBox(t, root, &log, formatting.New())
 	doc := filepath.Join(root, "tests", "a.php")
 	readOnce(t, s, doc)
@@ -1370,4 +1371,22 @@ func BenchmarkMovesARoot(b *testing.B) {
 			b.Fatal("a log file moves a root")
 		}
 	}
+}
+
+// lockedLog is a log the server writes while the test reads it.
+type lockedLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
 }
