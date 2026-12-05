@@ -1194,3 +1194,115 @@ func BenchmarkConfigureLooks(b *testing.B) {
 		lookIn(foldersAbove(paths, func(string) bool { return false }))
 	}
 }
+
+// A stale open whose configuring fails drops the stale records; the fix of
+// the configuration configures again, and the document takes the change.
+func TestStaleOpenAfterAFailedConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	var log bytes.Buffer // conn writes lock
+	s := whiteBox(t, root, &log, formatting.New())
+	doc := filepath.Join(root, "tests", "a.php")
+	readOnce(t, s, doc)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("read: indent %d, want 2", got)
+	}
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	writeTree(t, root, map[string]string{"tests/.editorconfig": "[*.php]\nindent_size = 3\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	// Broken with no event yet (an editor saving it a moment later).
+	writeTree(t, root, map[string]string{"custos.json": `{`})
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if !strings.Contains(log.String(), "configuration:") {
+		t.Fatal("the stale open did not fail to configure")
+	}
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("failed: indent %d, want the settings in use, 2", got)
+	}
+	s.mu.Lock()
+	records := len(s.formatStale)
+	s.mu.Unlock()
+	if records != 0 {
+		t.Fatal("the failed configuring kept the stale records")
+	}
+	s.close("file://" + doc)
+	waitFileChanges(t, s)
+	writeTree(t, root, map[string]string{"custos.json": `{"paths":["src"]}`})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "custos.json"), Type: 2}})
+	waitFileChanges(t, s)
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("indent %d, want 3", got)
+	}
+}
+
+// A nested custos.json created, then deleted, moves the project root of
+// the files below it: their project paths follow.
+func TestNestedProjectRootFollowed(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "packages/x/src/A.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "packages", "x", "src", "A.php")
+	uri := openDoc(s, doc)
+	waitFileChanges(t, s)
+	snapshot := func() any {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.docs[uri].snapshot
+	}
+	projectPath := func() string {
+		s.mu.Lock()
+		e := s.engine
+		s.mu.Unlock()
+		return e.Config().ProjectPath(doc)
+	}
+	if got := projectPath(); got != "packages/x/src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	// A composer.json below the outermost one moves no root: nothing is
+	// analyzed again.
+	seen := snapshot()
+	other := filepath.Join(root, "packages", "y", "composer.json")
+	writeTree(t, root, map[string]string{"packages/y/composer.json": "{}"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + other, Type: 1}})
+	waitFileChanges(t, s)
+	if snapshot() != seen {
+		t.Error("a composer.json moving no root analyzed the document again")
+	}
+	nested := filepath.Join(root, "packages", "x", "custos.json")
+	writeTree(t, root, map[string]string{"packages/x/custos.json": "{}"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + nested, Type: 1}})
+	waitFileChanges(t, s)
+	if got := projectPath(); got != "src/A.php" {
+		t.Errorf("created: %q, want src/A.php", got)
+	}
+	if snapshot() == seen {
+		t.Error("its project path moved: the document was not analyzed again")
+	}
+	if err := os.RemoveAll(filepath.Join(root, "packages", "x", "custos.json")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + nested, Type: 3}})
+	waitFileChanges(t, s)
+	if got := projectPath(); got != "packages/x/src/A.php" {
+		t.Errorf("deleted: %q, want packages/x/src/A.php", got)
+	}
+}
+
+// A server never configured (its configuration failed to load) finds no
+// project root moved.
+func TestProjectRootsMovedNeverConfigured(t *testing.T) {
+	s := &Server{docs: map[string]*document{}}
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/custos.json", Type: 1}}) {
+		t.Error("moved with no roots")
+	}
+}

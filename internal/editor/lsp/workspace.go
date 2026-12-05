@@ -573,6 +573,9 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		cfg = s.cfg
 		s.mu.Unlock()
 	}
+	if s.projectRootsMoved(changes) {
+		defer func() { refresh = true }() // whatever the rest of the batch does
+	}
 	if bl := baselinePath(cfg); bl != "" && touches([]string{bl}, changes) {
 		s.reloadBaseline()
 	}
@@ -742,6 +745,49 @@ func (s *Server) reconfigureStale(force bool) {
 		s.mu.Lock()
 		s.formatStale = nil
 		s.mu.Unlock()
+	}
+}
+
+// projectRootsMoved forgets the project roots found when changes may move
+// one, and reports whether the project path of an open document moved.
+func (s *Server) projectRootsMoved(changes []fileChange) bool {
+	if !slices.ContainsFunc(changes, movesARoot) {
+		return false
+	}
+	s.mu.Lock()
+	roots := s.roots
+	paths := make([]string, 0, len(s.docs))
+	for _, d := range s.docs {
+		paths = append(paths, d.path)
+	}
+	s.mu.Unlock()
+	if roots == nil {
+		return false // never configured
+	}
+	before := make([]string, len(paths))
+	for i, path := range paths {
+		before[i] = roots.Path(path)
+	}
+	roots.Reset()
+	for i, path := range paths {
+		if roots.Path(path) != before[i] {
+			return true
+		}
+	}
+	return false
+}
+
+// movesARoot reports whether ch may move a project root: a custos.json or
+// composer.json created or deleted, or a folder (holding one maybe).
+func movesARoot(ch fileChange) bool {
+	if ch.Type == 2 {
+		return false
+	}
+	switch path := uriToPath(ch.URI); filepath.Base(path) {
+	case config.FileName, "composer.json":
+		return true
+	default:
+		return !strings.HasSuffix(path, ".php") && !strings.HasSuffix(path, ".json")
 	}
 }
 

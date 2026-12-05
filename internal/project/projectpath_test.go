@@ -64,3 +64,22 @@ func TestProjectPathsKeepsWhatItCannotRelate(t *testing.T) {
 		t.Fatal(asked)
 	}
 }
+
+// A root found is remembered until Reset: a custos.json created below it
+// then moves the root of the files below.
+func TestProjectRootsReset(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	r := NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
+	path := filepath.FromSlash("/p/packages/x/src/A.php")
+	if got := r.Path(path); got != "packages/x/src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	files["/p/packages/x/custos.json"] = true
+	if got := r.Path(path); got != "packages/x/src/A.php" {
+		t.Fatalf("remembered: %q", got)
+	}
+	r.Reset()
+	if got := r.Path(path); got != "src/A.php" {
+		t.Errorf("reset: %q, want src/A.php", got)
+	}
+}

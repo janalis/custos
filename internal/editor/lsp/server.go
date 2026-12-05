@@ -187,6 +187,9 @@ type Server struct {
 	// again (the settings of a path resolve once a configuration, and each
 	// folder's file is read once).
 	formatRead, formatStale map[string]bool
+	// roots finds the project roots of the engine's project paths (see
+	// projectRootsMoved).
+	roots *project.ProjectRoots
 	// formatEpoch counts the configurations' resets of formatRead and the
 	// file events that may change what a look in a folder finds (an
 	// .editorconfig changed, or a folder created; see changesALook): a look

@@ -16,50 +16,82 @@ import (
 // part of it), else fallback. A file outside its root keeps its path.
 // exists reports whether a file exists; it is asked once per directory.
 func ProjectPaths(exists func(name string) bool, fallback string) func(path string) string {
-	var mu sync.Mutex
-	roots := map[string]string{}
-	rootOf := func(dir string) string {
-		mu.Lock()
-		defer mu.Unlock()
-		if root, ok := roots[dir]; ok {
-			return root
-		}
-		root := fallback
-		for d := dir; ; d = filepath.Dir(d) {
-			if exists(filepath.Join(d, config.FileName)) {
-				root = d
-				break
-			}
-			if exists(filepath.Join(d, "composer.json")) {
-				root = d
-			}
-			if filepath.Dir(d) == d {
-				break
-			}
-		}
-		roots[dir] = root
-		return root
-	}
-	return func(path string) string {
-		rel, err := filepath.Rel(rootOf(filepath.Dir(path)), path)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			rel = path
-		}
-		return strings.ReplaceAll(filepath.ToSlash(rel), `\`, "/")
-	}
+	return NewProjectRoots(exists, fallback).Path
 }
 
 // DiskProjectPaths is ProjectPaths over the filesystem for absolute or
 // working-directory-relative paths, falling back to fallback (made
 // absolute).
 func DiskProjectPaths(fallback string) func(path string) string {
+	return DiskProjectRoots(fallback).Path
+}
+
+// ProjectRoots finds the project root of each folder as ProjectPaths does,
+// remembering it until Reset (a custos.json or composer.json created or
+// deleted since moves it).
+type ProjectRoots struct {
+	exists   func(name string) bool
+	fallback string
+	abs      bool
+	mu       sync.Mutex
+	roots    map[string]string
+}
+
+// NewProjectRoots returns the roots exists finds, else fallback.
+func NewProjectRoots(exists func(name string) bool, fallback string) *ProjectRoots {
+	return &ProjectRoots{exists: exists, fallback: fallback, roots: map[string]string{}}
+}
+
+// DiskProjectRoots returns the roots on the filesystem, of absolute or
+// working-directory-relative paths, else fallback (made absolute).
+func DiskProjectRoots(fallback string) *ProjectRoots {
 	fallback, _ = filepath.Abs(fallback)
-	paths := ProjectPaths(func(name string) bool {
+	r := NewProjectRoots(func(name string) bool {
 		_, err := os.Stat(name)
 		return err == nil
 	}, fallback)
-	return func(path string) string {
-		abs, _ := filepath.Abs(path)
-		return paths(abs)
+	r.abs = true
+	return r
+}
+
+// Path returns path relative to its project root (see ProjectPaths).
+func (r *ProjectRoots) Path(path string) string {
+	if r.abs {
+		path, _ = filepath.Abs(path)
 	}
+	rel, err := filepath.Rel(r.rootOf(filepath.Dir(path)), path)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		rel = path
+	}
+	return strings.ReplaceAll(filepath.ToSlash(rel), `\`, "/")
+}
+
+// Reset forgets every root found: they are looked for again.
+func (r *ProjectRoots) Reset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	clear(r.roots)
+}
+
+func (r *ProjectRoots) rootOf(dir string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if root, ok := r.roots[dir]; ok {
+		return root
+	}
+	root := r.fallback
+	for d := dir; ; d = filepath.Dir(d) {
+		if r.exists(filepath.Join(d, config.FileName)) {
+			root = d
+			break
+		}
+		if r.exists(filepath.Join(d, "composer.json")) {
+			root = d
+		}
+		if filepath.Dir(d) == d {
+			break
+		}
+	}
+	r.roots[dir] = root
+	return root
 }
