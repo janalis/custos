@@ -751,9 +751,6 @@ func (s *Server) reconfigureStale(force bool) {
 // projectRootsMoved forgets the project roots found when changes may move
 // one, and reports whether the project path of an open document moved.
 func (s *Server) projectRootsMoved(changes []fileChange) bool {
-	if !slices.ContainsFunc(changes, movesARoot) {
-		return false
-	}
 	s.mu.Lock()
 	roots := s.roots
 	paths := make([]string, 0, len(s.docs))
@@ -763,6 +760,9 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	s.mu.Unlock()
 	if roots == nil {
 		return false // never configured
+	}
+	if !slices.ContainsFunc(changes, func(ch fileChange) bool { return movesARoot(ch, paths) }) {
+		return false
 	}
 	before := make([]string, len(paths))
 	for i, path := range paths {
@@ -778,17 +778,23 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 }
 
 // movesARoot reports whether ch may move a project root: a custos.json or
-// composer.json created or deleted, or a folder (holding one maybe).
-func movesARoot(ch fileChange) bool {
+// composer.json created or deleted (in any case: a filesystem may ignore
+// it), a folder created (holding one maybe), or a path deleted above an
+// open document (a folder gone with its files takes the roots of none
+// open; created again, it is a folder created).
+func movesARoot(ch fileChange, open []string) bool {
 	if ch.Type == 2 {
 		return false
 	}
-	switch path := uriToPath(ch.URI); filepath.Base(path) {
-	case config.FileName, "composer.json":
+	path := filepath.Clean(uriToPath(ch.URI))
+	if base := filepath.Base(path); strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json") {
 		return true
-	default:
-		return !strings.HasSuffix(path, ".php") && !strings.HasSuffix(path, ".json")
 	}
+	if ch.Type == 3 {
+		return slices.ContainsFunc(open, func(doc string) bool { return below(filepath.Clean(doc), path) })
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // changesALook reports whether ch may change what a look in a folder

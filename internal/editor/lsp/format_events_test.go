@@ -1306,3 +1306,49 @@ func TestProjectRootsMovedNeverConfigured(t *testing.T) {
 		t.Error("moved with no roots")
 	}
 }
+
+func TestMovesARoot(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"var/log/app.log": "", "src/a.php": "<?php\n"})
+	open := []string{filepath.Join(dir, "src", "a.php")}
+	for _, c := range []struct {
+		path string
+		typ  int
+		want bool
+	}{
+		{"Custos.json", 1, true},
+		{"pkg/COMPOSER.JSON", 3, true},
+		{"custos.json", 2, false},
+		{"var/log/app.log", 1, false},
+		{"var/log/app.log", 3, false},
+		{"var", 1, true},
+		{"src", 3, true},
+		{"gone", 1, false},
+	} {
+		ch := fileChange{URI: "file://" + filepath.Join(dir, c.path), Type: c.typ}
+		if got := movesARoot(ch, open); got != c.want {
+			t.Errorf("%s %d: %v, want %v", c.path, c.typ, got, c.want)
+		}
+	}
+}
+
+// The root check of a batch a running application sends: a thousand log
+// files written, one stat each, no root reset.
+func BenchmarkMovesARoot(b *testing.B) {
+	dir := b.TempDir()
+	changes := make([]fileChange, 1000)
+	for i := range changes {
+		path := filepath.Join(dir, fmt.Sprintf("app%d.log", i))
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			b.Fatal(err)
+		}
+		changes[i] = fileChange{URI: "file://" + path, Type: 1 + 2*(i%2)}
+	}
+	open := []string{filepath.Join(dir, "src", "a.php")}
+	b.ReportAllocs()
+	for b.Loop() {
+		if slices.ContainsFunc(changes, func(ch fileChange) bool { return movesARoot(ch, open) }) {
+			b.Fatal("a log file moves a root")
+		}
+	}
+}
