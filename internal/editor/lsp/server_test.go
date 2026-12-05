@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/inspection/rules/repeatedunicodeprefixscan"
+
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
@@ -34,6 +36,7 @@ type client struct {
 	t   *testing.T
 	c   *conn
 	out chan *message
+	srv *Server // the server Serve runs
 }
 
 func startServer(t *testing.T) *client {
@@ -50,6 +53,13 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 	Debounce = 5 * time.Millisecond
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
+	started := make(chan *Server, 1)
+	hook := func(s *Server, r io.Reader) {
+		if r == sr { // this test's stream, not a server another left
+			started <- s
+		}
+	}
+	served.Store(&hook)
 	go func() {
 		if extra == nil {
 			_ = Serve(context.Background(), sr, sw)
@@ -69,13 +79,19 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 			cl.out <- m
 		}
 	}()
+	srv := <-started
+	none := func(*Server, io.Reader) {}
+	served.Store(&none)
 	t.Cleanup(func() {
 		cw.Close()
 		// Drain queued replies and wait for Serve to close its output before the
 		// test restores shared rule settings used by configuration requests.
-		for range cl.out {
-		}
+		drain(t, cl.out)
+		// Its timers and refreshes end too: they would run in a later test,
+		// reading the seams it swaps.
+		quiet(t, srv)
 	})
+	cl.srv = srv
 	return cl
 }
 
@@ -316,5 +332,43 @@ func TestDiagnosticDataRoundTrip(t *testing.T) {
 	_ = json.Unmarshal(res.Result, &actions)
 	if len(actions) != 1 || actions[0].Kind != "quickfix" {
 		t.Fatalf("actions via data: %s", res.Result)
+	}
+}
+
+// A test's server ends its background work with the test: none runs in a
+// later one.
+func TestStartedServerEndsItsWorkWithTheTest(t *testing.T) {
+	var srv *Server
+	t.Run("server", func(t *testing.T) {
+		root := t.TempDir()
+		useRules(t, repeatedunicodeprefixscan.New())
+		cl := startServer(t)
+		srv = cl.srv
+		cl.initialize(map[string]any{"rootUri": "file://" + root})
+		uri := "file://" + filepath.Join(root, "a.php")
+		cl.open(uri, `<?php function f(string $t){for($i=0;$i<strlen($t);$i++){echo substr($t,0,$i);}}`)
+		cl.change(uri, 2, `<?php function g(){}`)
+	})
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if srv.reflowing || srv.timers.Load() != 0 {
+		t.Error("the server still works after its test")
+	}
+}
+
+// drain reads out until the server closes it, failing the test (not the
+// whole run) when it does not in time.
+func drain(t testing.TB, out <-chan *message) {
+	deadline := time.After(testbudget.Of(10 * time.Second))
+	for {
+		select {
+		case _, ok := <-out:
+			if !ok {
+				return
+			}
+		case <-deadline:
+			t.Error("the server did not stop")
+			return
+		}
 	}
 }

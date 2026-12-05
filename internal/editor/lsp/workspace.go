@@ -573,6 +573,12 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		cfg = s.cfg
 		s.mu.Unlock()
 	}
+	if s.projectRootsMoved(changes) {
+		// Whatever the rest of the batch does: during an index build, the
+		// open documents are analyzed now and once it ends (a root moving
+		// as an index builds is rare).
+		defer func() { refresh = true }()
+	}
 	if bl := baselinePath(cfg); bl != "" && touches([]string{bl}, changes) {
 		s.reloadBaseline()
 	}
@@ -743,6 +749,77 @@ func (s *Server) reconfigureStale(force bool) {
 		s.formatStale = nil
 		s.mu.Unlock()
 	}
+}
+
+// projectRootsMoved forgets the project roots found when changes may move
+// one, and reports whether the project path of a document open now moved,
+// or one was opened since (analyzed with the roots before maybe).
+func (s *Server) projectRootsMoved(changes []fileChange) bool {
+	below := rootChanges(changes)
+	if len(below) == 0 {
+		return false
+	}
+	s.mu.Lock()
+	roots := s.roots
+	paths := make([]string, 0, len(s.docs))
+	for _, d := range s.docs {
+		paths = append(paths, d.path)
+	}
+	s.mu.Unlock()
+	if roots == nil {
+		return false // never configured
+	}
+	before := make(map[string]string, len(paths))
+	for _, path := range paths {
+		before[path] = roots.Path(path)
+	}
+	// An open document whose folder is gone lay below a folder deleted,
+	// however the event spelled it (a link to the workspace resolved).
+	for _, path := range paths {
+		if _, err := os.Stat(filepath.Dir(path)); err != nil {
+			below = append(below, filepath.Dir(path))
+		}
+	}
+	roots.Forget(below...)
+	s.mu.Lock()
+	now := make([]string, 0, len(s.docs))
+	for _, d := range s.docs {
+		now = append(now, d.path)
+	}
+	s.mu.Unlock()
+	for _, path := range now {
+		if old, listed := before[path]; !listed || roots.Path(path) != old {
+			return true
+		}
+	}
+	return false
+}
+
+// rootChanges returns the paths below which changes may move project
+// roots, looking at each change once (a root lies above its folder, and a
+// marker in a folder moves the roots at or below it only): the folder of a
+// custos.json or composer.json created, changed (a watcher may report one
+// created in place so) or deleted, in any case (a filesystem may ignore
+// it); a path deleted; a folder created. One spelled outside the workspace
+// forgets every root (see ProjectRoots.Forget); one spelled in another case
+// below it is missed.
+func rootChanges(changes []fileChange) (below []string) {
+	for _, ch := range changes {
+		path := uriToPath(ch.URI)
+		if base := filepath.Base(path); strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json") {
+			below = append(below, filepath.Dir(path))
+			continue
+		}
+		switch ch.Type {
+		case 1:
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
+				below = append(below, path)
+			}
+		case 3:
+			below = append(below, path)
+		}
+	}
+	return below
 }
 
 // changesALook reports whether ch may change what a look in a folder
