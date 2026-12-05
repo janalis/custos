@@ -1314,8 +1314,8 @@ func TestProjectRootsMovedNeverConfigured(t *testing.T) {
 	}
 }
 
-// With nothing open, the roots are forgotten whenever a path comes or
-// goes, nothing compared.
+// With nothing open, the roots are forgotten as with documents open,
+// nothing to compare.
 func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
 	files := map[string]bool{"/p/composer.json": true}
 	roots := project.NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
@@ -1326,15 +1326,14 @@ func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
 	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 2}}) || roots.Path(path) != "x/src/A.php" {
 		t.Fatal("a change forgot the roots")
 	}
-	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 1}}) || roots.Path(path) != "src/A.php" {
-		t.Error("a path created kept the roots")
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 3}}) || roots.Path(path) != "src/A.php" {
+		t.Error("a path deleted kept the roots")
 	}
 }
 
 func TestMovesARoot(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"var/log/app.log": "", "src/a.php": "<?php\n"})
-	open := []string{filepath.Join(dir, "src", "a.php")}
 	for _, c := range []struct {
 		path string
 		typ  int
@@ -1345,13 +1344,12 @@ func TestMovesARoot(t *testing.T) {
 		{"custos.json", 2, true},
 		{"a.log", 2, false},
 		{"var/log/app.log", 1, false},
-		{"var/log/app.log", 3, false},
+		{"var/log/app.log", 3, true},
 		{"var", 1, true},
-		{"src", 3, true},
 		{"gone", 1, false},
 	} {
 		ch := fileChange{URI: "file://" + filepath.Join(dir, c.path), Type: c.typ}
-		if got := movesARoot(ch, open); got != c.want {
+		if got := movesARoot(ch); got != c.want {
 			t.Errorf("%s %d: %v, want %v", c.path, c.typ, got, c.want)
 		}
 	}
@@ -1367,12 +1365,11 @@ func BenchmarkMovesARoot(b *testing.B) {
 		if err := os.WriteFile(path, nil, 0o644); err != nil {
 			b.Fatal(err)
 		}
-		changes[i] = fileChange{URI: "file://" + path, Type: 1 + 2*(i%2)}
+		changes[i] = fileChange{URI: "file://" + path, Type: 1}
 	}
-	open := []string{filepath.Join(dir, "src", "a.php")}
 	b.ReportAllocs()
 	for b.Loop() {
-		if slices.ContainsFunc(changes, func(ch fileChange) bool { return movesARoot(ch, open) }) {
+		if slices.ContainsFunc(changes, movesARoot) {
 			b.Fatal("a log file moves a root")
 		}
 	}
@@ -1413,5 +1410,26 @@ func TestProjectRootsMovedWithADocumentOpenedMeanwhile(t *testing.T) {
 	s = &Server{docs: map[string]*document{"a": {path: filepath.FromSlash("/p/x/A.php")}}, roots: roots}
 	if !s.projectRootsMoved([]fileChange{{URI: "file:///p/y/custos.json", Type: 1}}) {
 		t.Error("a document opened meanwhile was not analyzed again")
+	}
+}
+
+// A custos.json reported changed with nothing open forgets the roots: a
+// document opened later takes the new one. A folder deleted with nothing
+// open below it does too.
+func TestProjectRootsForgottenWithNothingBelow(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	roots := project.NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
+	s := &Server{docs: map[string]*document{"o": {path: filepath.FromSlash("/p/o/O.php")}}, roots: roots}
+	path := filepath.FromSlash("/p/x/src/A.php")
+	roots.Path(path)
+	files["/p/x/custos.json"] = true
+	s.projectRootsMoved([]fileChange{{URI: "file:///p/x/custos.json", Type: 2}})
+	if got := roots.Path(path); got != "src/A.php" {
+		t.Errorf("changed: %q", got)
+	}
+	delete(files, "/p/x/custos.json")
+	s.projectRootsMoved([]fileChange{{URI: "file:///p/x", Type: 3}})
+	if got := roots.Path(path); got != "x/src/A.php" {
+		t.Errorf("deleted: %q", got)
 	}
 }

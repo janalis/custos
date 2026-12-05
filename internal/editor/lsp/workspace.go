@@ -752,8 +752,12 @@ func (s *Server) reconfigureStale(force bool) {
 }
 
 // projectRootsMoved forgets the project roots found when changes may move
-// one, and reports whether the project path of an open document moved.
+// one, and reports whether the project path of a document open now moved,
+// or one was opened since (analyzed with the roots before maybe).
 func (s *Server) projectRootsMoved(changes []fileChange) bool {
+	if !slices.ContainsFunc(changes, movesARoot) {
+		return false
+	}
 	s.mu.Lock()
 	roots := s.roots
 	paths := make([]string, 0, len(s.docs))
@@ -764,24 +768,11 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	if roots == nil {
 		return false // never configured
 	}
-	if len(paths) == 0 {
-		// Nothing open to compare: forgotten whenever a path came or went,
-		// with no look at what it is.
-		if slices.ContainsFunc(changes, func(ch fileChange) bool { return ch.Type != 2 }) {
-			roots.Reset()
-		}
-		return false
-	}
-	if !slices.ContainsFunc(changes, func(ch fileChange) bool { return movesARoot(ch, paths) }) {
-		return false
-	}
 	before := make(map[string]string, len(paths))
 	for _, path := range paths {
 		before[path] = roots.Path(path)
 	}
 	roots.Reset()
-	// The documents open now: one opened since the list was taken was
-	// analyzed with the roots before maybe.
 	s.mu.Lock()
 	now := make([]string, 0, len(s.docs))
 	for _, d := range s.docs {
@@ -797,26 +788,23 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 }
 
 // movesARoot reports whether ch may move a project root: a custos.json or
-// composer.json created, changed or deleted (in any case: a filesystem
-// may ignore it), a folder created (holding one maybe), or a path deleted above an
-// open document (a folder gone with its files takes the roots of none
-// open; created again, it is a folder created). The delete's path is
-// compared exactly: one spelled in another case on a filesystem that
-// ignores it is missed.
-func movesARoot(ch fileChange, open []string) bool {
-	path := filepath.Clean(uriToPath(ch.URI))
-	// Changed too: a watcher may report one created in place so.
+// composer.json created, changed (a watcher may report one created in
+// place so) or deleted, in any case (a filesystem may ignore it); any path
+// deleted (a folder maybe, holding one, with roots found below it); a
+// folder created (holding one maybe).
+func movesARoot(ch fileChange) bool {
+	path := uriToPath(ch.URI)
 	if base := filepath.Base(path); strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json") {
 		return true
 	}
-	if ch.Type == 2 {
-		return false
+	switch ch.Type {
+	case 1:
+		info, err := os.Stat(path)
+		return err == nil && info.IsDir()
+	case 3:
+		return true
 	}
-	if ch.Type == 3 {
-		return slices.ContainsFunc(open, func(doc string) bool { return below(filepath.Clean(doc), path) })
-	}
-	info, err := os.Stat(path)
-	return err == nil && info.IsDir()
+	return false
 }
 
 // changesALook reports whether ch may change what a look in a folder
