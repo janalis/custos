@@ -23,10 +23,12 @@ func startRaw(t *testing.T) (*client, io.Writer) {
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
 	started := make(chan *Server, 1)
-	served = func(s *Server) { started <- s }
+	hook := func(s *Server) { started <- s }
+	served.Store(&hook)
 	go func() { _ = Serve(context.Background(), sr, sw); sw.Close() }()
 	srv := <-started
-	served = func(*Server) {}
+	none := func(*Server) {}
+	served.Store(&none)
 	cl := &client{t: t, c: newConn(cr, cw), out: make(chan *message, 64)}
 	go func() {
 		for {

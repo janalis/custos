@@ -775,9 +775,15 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	}
 	if reset {
 		roots.Reset()
-	}
-	for _, path := range below {
-		roots.Forget(path)
+	} else {
+		// An open document whose folder is gone lay below a folder deleted,
+		// however the event spelled it (a link to the workspace resolved).
+		for _, path := range paths {
+			if _, err := os.Stat(filepath.Dir(path)); err != nil {
+				below = append(below, filepath.Dir(path))
+			}
+		}
+		roots.Forget(below...)
 	}
 	s.mu.Lock()
 	now := make([]string, 0, len(s.docs))

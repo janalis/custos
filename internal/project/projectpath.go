@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -28,12 +29,12 @@ func DiskProjectPaths(fallback string) func(path string) string {
 }
 
 // ProjectRoots finds the project root of each folder as ProjectPaths does,
-// asking exists once per directory until Reset (a custos.json or
+// asking exists once per directory until Reset or Forget (a custos.json or
 // composer.json created or deleted since may move a root).
 type ProjectRoots struct {
 	exists   func(name string) bool
 	fallback string
-	abs      bool
+	absolute bool
 	mu       sync.Mutex
 	roots    map[string]string
 }
@@ -51,15 +52,24 @@ func DiskProjectRoots(fallback string) *ProjectRoots {
 		_, err := os.Stat(name)
 		return err == nil
 	}, fallback)
-	r.abs = true
+	r.absolute = true
 	return r
+}
+
+// abs returns path absolute, for roots on the filesystem (kept as it is
+// when it cannot be: the working directory gone).
+func (r *ProjectRoots) abs(path string) string {
+	if r.absolute {
+		if a, err := filepath.Abs(path); err == nil {
+			path = a
+		}
+	}
+	return path
 }
 
 // Path returns path relative to its project root (see ProjectPaths).
 func (r *ProjectRoots) Path(path string) string {
-	if r.abs {
-		path, _ = filepath.Abs(path)
-	}
+	path = r.abs(path)
 	rel, err := filepath.Rel(r.rootOf(filepath.Dir(path)), path)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		rel = path
@@ -74,17 +84,20 @@ func (r *ProjectRoots) Reset() {
 	clear(r.roots)
 }
 
-// Forget forgets the roots of the folders at or below path (a root lies
-// above its folder): path deleted, only they may move.
-func (r *ProjectRoots) Forget(path string) {
-	if r.abs {
-		path, _ = filepath.Abs(path)
+// Forget forgets the roots of the folders at or below paths (a root lies
+// above its folder): paths deleted, only they may move. One pass over the
+// roots found, under one lock.
+func (r *ProjectRoots) Forget(paths ...string) {
+	for i, path := range paths {
+		paths[i] = r.abs(path)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	maps.DeleteFunc(r.roots, func(dir, _ string) bool {
-		rel, err := filepath.Rel(path, dir)
-		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+		return slices.ContainsFunc(paths, func(path string) bool {
+			rel, err := filepath.Rel(path, dir)
+			return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+		})
 	})
 }
 

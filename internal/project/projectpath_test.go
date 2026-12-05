@@ -151,3 +151,27 @@ func TestProjectRootsForget(t *testing.T) {
 		t.Errorf("forgotten: %q", got)
 	}
 }
+
+// Forget takes a batch of paths.
+func TestProjectRootsForgetBatch(t *testing.T) {
+	r := NewProjectRoots(func(string) bool { return false }, "/p")
+	a, b, c := filepath.FromSlash("/p/a/A.php"), filepath.FromSlash("/p/b/B.php"), filepath.FromSlash("/p/c/C.php")
+	asked := 0
+	r.exists = func(string) bool { asked++; return false }
+	r.Path(a)
+	r.Path(b)
+	r.Path(c)
+	r.Forget(filepath.FromSlash("/p/a"), filepath.FromSlash("/p/b"))
+	n := asked
+	r.Path(c)
+	if asked != n {
+		t.Error("a root kept was looked for again")
+	}
+	for _, path := range []string{a, b} {
+		n = asked
+		r.Path(path)
+		if asked == n {
+			t.Errorf("%s: its root forgotten was not looked for again", path)
+		}
+	}
+}

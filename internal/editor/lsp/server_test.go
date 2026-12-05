@@ -54,7 +54,8 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
 	started := make(chan *Server, 1)
-	served = func(s *Server) { started <- s }
+	hook := func(s *Server) { started <- s }
+	served.Store(&hook)
 	go func() {
 		if extra == nil {
 			_ = Serve(context.Background(), sr, sw)
@@ -75,7 +76,8 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 		}
 	}()
 	srv := <-started
-	served = func(*Server) {}
+	none := func(*Server) {}
+	served.Store(&none)
 	t.Cleanup(func() {
 		cw.Close()
 		// Drain queued replies and wait for Serve to close its output before the

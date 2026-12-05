@@ -1439,13 +1439,19 @@ func TestProjectRootsForgottenWithNothingBelow(t *testing.T) {
 // Paths deleted only forget the roots at or below them: an open document
 // elsewhere keeps its root, with no look.
 func TestProjectRootsDeletesForgetBelowOnly(t *testing.T) {
-	files := map[string]bool{"/p/composer.json": true}
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "o/O.php": "<?php\n"})
 	asked := 0
-	roots := project.NewProjectRoots(func(name string) bool { asked++; return files[filepath.ToSlash(name)] }, "/p")
-	s := &Server{docs: map[string]*document{"o": {path: filepath.FromSlash("/p/o/O.php")}}, roots: roots}
-	roots.Path(filepath.FromSlash("/p/o/O.php"))
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
+	roots.Path(doc)
 	n := asked
-	if s.projectRootsMoved([]fileChange{{URI: "file:///p/var/cache/a.php", Type: 3}}) || asked != n {
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "a.php"), Type: 3}}) || asked != n {
 		t.Errorf("a delete elsewhere looked again: %d looks", asked-n)
 	}
 }
@@ -1454,7 +1460,7 @@ func TestProjectRootsDeletesForgetBelowOnly(t *testing.T) {
 // document elsewhere keeps its root, with no look.
 func TestProjectRootsFolderCreatedForgetsBelowOnly(t *testing.T) {
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{"composer.json": "{}", "var/cache/x/f": ""})
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "var/cache/x/f": "", "o/O.php": "<?php\n"})
 	asked := 0
 	roots := project.NewProjectRoots(func(name string) bool {
 		asked++
@@ -1467,5 +1473,28 @@ func TestProjectRootsFolderCreatedForgetsBelowOnly(t *testing.T) {
 	n := asked
 	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "x"), Type: 1}}) || asked != n {
 		t.Errorf("a folder created elsewhere looked again: %d looks", asked-n)
+	}
+}
+
+// A folder deleted above an open document, the event spelling it otherwise
+// (a link to the workspace resolved): the document's folder gone, its root
+// is looked for again.
+func TestProjectRootsFolderDeletedSpelledOtherwise(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "packages/x/custos.json": "{}", "packages/x/src/A.php": "<?php\n"})
+	roots := project.DiskProjectRoots(dir)
+	doc := filepath.Join(dir, "packages", "x", "src", "A.php")
+	s := &Server{docs: map[string]*document{"a": {path: doc}}, roots: roots}
+	if got := roots.Path(doc); got != "src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "packages", "x")); err != nil {
+		t.Fatal(err)
+	}
+	if !s.projectRootsMoved([]fileChange{{URI: "file:///elsewhere/packages/x", Type: 3}}) {
+		t.Error("the open document's root was kept")
+	}
+	if got := roots.Path(doc); got != "packages/x/src/A.php" {
+		t.Errorf("after: %q", got)
 	}
 }

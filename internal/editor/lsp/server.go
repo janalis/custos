@@ -260,7 +260,7 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, extra []analysis.R
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	s := &Server{ctx: ctx, c: newConn(r, w), docs: map[string]*document{}, sem: make(chan struct{}, runtime.GOMAXPROCS(0)), extra: extra}
-	served(s)
+	(*served.Load())(s)
 	for {
 		m, err := s.c.read()
 		if err != nil {
@@ -293,8 +293,13 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, extra []analysis.R
 }
 
 // served receives each server Serve runs (a test seam: tests end its
-// background work).
-var served = func(*Server) {}
+// background work; atomic, a server a failed test left may start late).
+var served = func() *atomic.Pointer[func(*Server)] {
+	var p atomic.Pointer[func(*Server)]
+	none := func(*Server) {}
+	p.Store(&none)
+	return &p
+}()
 
 // lifetime returns the context background work runs under; s.mu held.
 func (s *Server) lifetime() context.Context {
