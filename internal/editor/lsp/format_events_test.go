@@ -1338,21 +1338,20 @@ func TestRootChanges(t *testing.T) {
 	for _, c := range []struct {
 		path  string
 		typ   int
-		reset bool
 		below []string
 	}{
-		{"Custos.json", 1, true, nil},
-		{"pkg/COMPOSER.JSON", 3, true, nil},
-		{"custos.json", 2, true, nil},
-		{"a.log", 2, false, nil},
-		{"var/log/app.log", 1, false, nil},
-		{"var/log/app.log", 3, false, []string{p("var/log/app.log")}},
-		{"var", 1, false, []string{p("var")}},
-		{"gone", 1, false, nil},
+		{"Custos.json", 1, []string{dir}},
+		{"pkg/COMPOSER.JSON", 3, []string{p("pkg")}},
+		{"vendor/a/b/composer.json", 2, []string{p("vendor/a/b")}},
+		{"a.log", 2, nil},
+		{"var/log/app.log", 1, nil},
+		{"var/log/app.log", 3, []string{p("var/log/app.log")}},
+		{"var", 1, []string{p("var")}},
+		{"gone", 1, nil},
 	} {
-		reset, below := rootChanges([]fileChange{{URI: "file://" + p(c.path), Type: c.typ}})
-		if reset != c.reset || !slices.Equal(below, c.below) {
-			t.Errorf("%s %d: %v %v, want %v %v", c.path, c.typ, reset, below, c.reset, c.below)
+		below := rootChanges([]fileChange{{URI: "file://" + p(c.path), Type: c.typ}})
+		if !slices.Equal(below, c.below) {
+			t.Errorf("%s %d: %v, want %v", c.path, c.typ, below, c.below)
 		}
 	}
 }
@@ -1371,7 +1370,7 @@ func BenchmarkRootChanges(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if reset, below := rootChanges(changes); reset || below != nil {
+		if below := rootChanges(changes); below != nil {
 			b.Fatal("a log file moves a root")
 		}
 	}
@@ -1496,5 +1495,25 @@ func TestProjectRootsFolderDeletedSpelledOtherwise(t *testing.T) {
 	}
 	if got := roots.Path(doc); got != "packages/x/src/A.php" {
 		t.Errorf("after: %q", got)
+	}
+}
+
+// A composer.json written under vendor (composer install) forgets the
+// roots below its folder only: an open document elsewhere keeps its root.
+func TestProjectRootsMarkerForgetsItsFolderOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "o/O.php": "<?php\n", "vendor/a/b/composer.json": "{}"})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
+	roots.Path(doc)
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "a", "b", "composer.json"), Type: 1}}) || asked != n {
+		t.Errorf("a vendor composer.json looked again: %d looks", asked-n)
 	}
 }

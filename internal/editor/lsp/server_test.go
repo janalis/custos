@@ -54,7 +54,11 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
 	started := make(chan *Server, 1)
-	hook := func(s *Server) { started <- s }
+	hook := func(s *Server, r io.Reader) {
+		if r == sr { // this test's stream, not a server another left
+			started <- s
+		}
+	}
 	served.Store(&hook)
 	go func() {
 		if extra == nil {
@@ -76,7 +80,7 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 		}
 	}()
 	srv := <-started
-	none := func(*Server) {}
+	none := func(*Server, io.Reader) {}
 	served.Store(&none)
 	t.Cleanup(func() {
 		cw.Close()

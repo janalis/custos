@@ -29,7 +29,7 @@ func DiskProjectPaths(fallback string) func(path string) string {
 }
 
 // ProjectRoots finds the project root of each folder as ProjectPaths does,
-// asking exists once per directory until Reset or Forget (a custos.json or
+// asking exists once per directory until Forget (a custos.json or
 // composer.json created or deleted since may move a root).
 type ProjectRoots struct {
 	exists   func(name string) bool
@@ -77,31 +77,33 @@ func (r *ProjectRoots) Path(path string) string {
 	return strings.ReplaceAll(filepath.ToSlash(rel), `\`, "/")
 }
 
-// Reset forgets every root found: they are looked for again.
-func (r *ProjectRoots) Reset() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	clear(r.roots)
-}
-
 // Forget forgets the roots of the folders at or below paths (a root lies
-// above its folder): paths deleted, only they may move. One pass over the
-// roots found, under one lock.
+// above its folder): only they may move. A path outside the fallback (the
+// workspace spelled otherwise: a link resolved, another case) forgets every
+// one. One pass over the roots found, under one lock.
 func (r *ProjectRoots) Forget(paths ...string) {
+	abs := make([]string, len(paths))
 	for i, path := range paths {
-		paths[i] = r.abs(path)
+		abs[i] = r.abs(path)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if slices.ContainsFunc(abs, func(path string) bool { return !atOrBelow(path, r.fallback) }) {
+		clear(r.roots)
+		return
+	}
 	maps.DeleteFunc(r.roots, func(dir, _ string) bool {
-		return slices.ContainsFunc(paths, func(path string) bool {
-			rel, err := filepath.Rel(path, dir)
-			return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
-		})
+		return slices.ContainsFunc(abs, func(path string) bool { return atOrBelow(dir, path) })
 	})
 }
 
-// rootOf walks up from dir under the lock: a Reset waits for a walk, so
+// atOrBelow reports whether path is dir or lies below it.
+func atOrBelow(path, dir string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// rootOf walks up from dir under the lock: a Forget waits for a walk, so
 // none stores a root found before it.
 func (r *ProjectRoots) rootOf(dir string) string {
 	r.mu.Lock()

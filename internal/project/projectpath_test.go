@@ -71,7 +71,7 @@ func TestProjectPathsKeepsWhatItCannotRelate(t *testing.T) {
 
 // A root found is remembered until Reset: a custos.json created below it
 // then moves the root of the files below.
-func TestProjectRootsReset(t *testing.T) {
+func TestProjectRootsForgetAll(t *testing.T) {
 	files := map[string]bool{"/p/composer.json": true}
 	r := NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
 	path := filepath.FromSlash("/p/packages/x/src/A.php")
@@ -82,7 +82,7 @@ func TestProjectRootsReset(t *testing.T) {
 	if got := r.Path(path); got != "packages/x/src/A.php" {
 		t.Fatalf("remembered: %q", got)
 	}
-	r.Reset()
+	r.Forget(filepath.FromSlash("/p"))
 	if got := r.Path(path); got != "src/A.php" {
 		t.Errorf("reset: %q, want src/A.php", got)
 	}
@@ -90,7 +90,7 @@ func TestProjectRootsReset(t *testing.T) {
 
 // A Reset while a walk runs waits for it: the walk stores no root found
 // before the Reset.
-func TestProjectRootsResetDuringAWalk(t *testing.T) {
+func TestProjectRootsForgetDuringAWalk(t *testing.T) {
 	var mu sync.Mutex
 	files := map[string]bool{"/p/composer.json": true}
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -115,7 +115,7 @@ func TestProjectRootsResetDuringAWalk(t *testing.T) {
 	files["/p/x/src/custos.json"] = true
 	mu.Unlock()
 	reset := make(chan struct{})
-	go func() { r.Reset(); close(reset) }()
+	go func() { r.Forget(filepath.FromSlash("/p")); close(reset) }()
 	select {
 	case <-reset: // a Reset not waiting: the walk then stores a stale root
 	case <-time.After(testbudget.Of(50 * time.Millisecond)):
@@ -173,5 +173,20 @@ func TestProjectRootsForgetBatch(t *testing.T) {
 		if asked == n {
 			t.Errorf("%s: its root forgotten was not looked for again", path)
 		}
+	}
+}
+
+// A path outside the workspace (spelled otherwise: a link resolved)
+// forgets every root.
+func TestProjectRootsForgetOutside(t *testing.T) {
+	asked := 0
+	r := NewProjectRoots(func(string) bool { asked++; return false }, filepath.FromSlash("/p"))
+	a := filepath.FromSlash("/p/a/A.php")
+	r.Path(a)
+	r.Forget(filepath.FromSlash("/real/p/b"))
+	n := asked
+	r.Path(a)
+	if asked == n {
+		t.Error("a path outside the workspace kept the roots")
 	}
 }
