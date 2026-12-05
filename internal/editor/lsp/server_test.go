@@ -80,8 +80,7 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 		cw.Close()
 		// Drain queued replies and wait for Serve to close its output before the
 		// test restores shared rule settings used by configuration requests.
-		for range cl.out {
-		}
+		drain(t, cl.out)
 		// Its timers and refreshes end too: they would run in a later test,
 		// reading the seams it swaps.
 		quiet(t, srv)
@@ -348,5 +347,22 @@ func TestStartedServerEndsItsWorkWithTheTest(t *testing.T) {
 	defer srv.mu.Unlock()
 	if srv.reflowing || srv.timers.Load() != 0 {
 		t.Error("the server still works after its test")
+	}
+}
+
+// drain reads out until the server closes it, failing the test (not the
+// whole run) when it does not in time.
+func drain(t testing.TB, out <-chan *message) {
+	deadline := time.After(testbudget.Of(10 * time.Second))
+	for {
+		select {
+		case _, ok := <-out:
+			if !ok {
+				return
+			}
+		case <-deadline:
+			t.Error("the server did not stop")
+			return
+		}
 	}
 }

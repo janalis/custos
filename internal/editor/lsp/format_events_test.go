@@ -1331,33 +1331,35 @@ func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
 	}
 }
 
-func TestMovesARoot(t *testing.T) {
+func TestRootChanges(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"var/log/app.log": "", "src/a.php": "<?php\n"})
+	p := func(rel string) string { return filepath.Join(dir, rel) }
 	for _, c := range []struct {
-		path string
-		typ  int
-		want bool
+		path  string
+		typ   int
+		reset bool
+		below []string
 	}{
-		{"Custos.json", 1, true},
-		{"pkg/COMPOSER.JSON", 3, true},
-		{"custos.json", 2, true},
-		{"a.log", 2, false},
-		{"var/log/app.log", 1, false},
-		{"var/log/app.log", 3, true},
-		{"var", 1, true},
-		{"gone", 1, false},
+		{"Custos.json", 1, true, nil},
+		{"pkg/COMPOSER.JSON", 3, true, nil},
+		{"custos.json", 2, true, nil},
+		{"a.log", 2, false, nil},
+		{"var/log/app.log", 1, false, nil},
+		{"var/log/app.log", 3, false, []string{p("var/log/app.log")}},
+		{"var", 1, false, []string{p("var")}},
+		{"gone", 1, false, nil},
 	} {
-		ch := fileChange{URI: "file://" + filepath.Join(dir, c.path), Type: c.typ}
-		if got := movesARoot(ch); got != c.want {
-			t.Errorf("%s %d: %v, want %v", c.path, c.typ, got, c.want)
+		reset, below := rootChanges([]fileChange{{URI: "file://" + p(c.path), Type: c.typ}})
+		if reset != c.reset || !slices.Equal(below, c.below) {
+			t.Errorf("%s %d: %v %v, want %v %v", c.path, c.typ, reset, below, c.reset, c.below)
 		}
 	}
 }
 
 // The root check of a batch a running application sends: a thousand log
-// files written, one stat each, no root reset.
-func BenchmarkMovesARoot(b *testing.B) {
+// files written, one stat each, no root forgotten.
+func BenchmarkRootChanges(b *testing.B) {
 	dir := b.TempDir()
 	changes := make([]fileChange, 1000)
 	for i := range changes {
@@ -1369,7 +1371,7 @@ func BenchmarkMovesARoot(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if slices.ContainsFunc(changes, movesARoot) {
+		if reset, below := rootChanges(changes); reset || below != nil {
 			b.Fatal("a log file moves a root")
 		}
 	}
@@ -1445,5 +1447,25 @@ func TestProjectRootsDeletesForgetBelowOnly(t *testing.T) {
 	n := asked
 	if s.projectRootsMoved([]fileChange{{URI: "file:///p/var/cache/a.php", Type: 3}}) || asked != n {
 		t.Errorf("a delete elsewhere looked again: %d looks", asked-n)
+	}
+}
+
+// A folder created forgets the roots at or below it only: an open
+// document elsewhere keeps its root, with no look.
+func TestProjectRootsFolderCreatedForgetsBelowOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "var/cache/x/f": ""})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
+	roots.Path(doc)
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "x"), Type: 1}}) || asked != n {
+		t.Errorf("a folder created elsewhere looked again: %d looks", asked-n)
 	}
 }

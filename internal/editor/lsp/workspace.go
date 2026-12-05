@@ -755,7 +755,8 @@ func (s *Server) reconfigureStale(force bool) {
 // one, and reports whether the project path of a document open now moved,
 // or one was opened since (analyzed with the roots before maybe).
 func (s *Server) projectRootsMoved(changes []fileChange) bool {
-	if !slices.ContainsFunc(changes, movesARoot) {
+	reset, below := rootChanges(changes)
+	if !reset && len(below) == 0 {
 		return false
 	}
 	s.mu.Lock()
@@ -772,16 +773,11 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	for _, path := range paths {
 		before[path] = roots.Path(path)
 	}
-	// Paths deleted only (files a running application rotates): the roots
-	// at or below them; else every one.
-	if slices.ContainsFunc(changes, func(ch fileChange) bool { return ch.Type != 3 && movesARoot(ch) }) || slices.ContainsFunc(changes, isMarker) {
+	if reset {
 		roots.Reset()
-	} else {
-		for _, ch := range changes {
-			if ch.Type == 3 {
-				roots.Forget(uriToPath(ch.URI))
-			}
-		}
+	}
+	for _, path := range below {
+		roots.Forget(path)
 	}
 	s.mu.Lock()
 	now := make([]string, 0, len(s.docs))
@@ -797,31 +793,29 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	return false
 }
 
-// movesARoot reports whether ch may move a project root: a custos.json or
-// composer.json created, changed (a watcher may report one created in
-// place so) or deleted, in any case (a filesystem may ignore it); any path
-// deleted (a folder maybe, holding one, with roots found below it); a
-// folder created (holding one maybe).
-func movesARoot(ch fileChange) bool {
-	if isMarker(ch) {
-		return true
+// rootChanges sorts changes by the project roots they may move, looking at
+// each once: every one for a custos.json or composer.json created, changed
+// (a watcher may report one created in place so) or deleted, in any case
+// (a filesystem may ignore it); else those at or below a path deleted or a
+// folder created (a root lies above its folder; a marker in a folder
+// created moves roots below it only). A path spelled in another case on a
+// filesystem that ignores it is missed.
+func rootChanges(changes []fileChange) (reset bool, below []string) {
+	for _, ch := range changes {
+		path := uriToPath(ch.URI)
+		if base := filepath.Base(path); strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json") {
+			return true, nil
+		}
+		switch ch.Type {
+		case 1:
+			if info, err := os.Stat(path); err == nil && info.IsDir() {
+				below = append(below, path)
+			}
+		case 3:
+			below = append(below, path)
+		}
 	}
-	path := uriToPath(ch.URI)
-	switch ch.Type {
-	case 1:
-		info, err := os.Stat(path)
-		return err == nil && info.IsDir()
-	case 3:
-		return true
-	}
-	return false
-}
-
-// isMarker reports whether ch names a custos.json or composer.json, in any
-// case.
-func isMarker(ch fileChange) bool {
-	base := filepath.Base(uriToPath(ch.URI))
-	return strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json")
+	return false, below
 }
 
 // changesALook reports whether ch may change what a look in a folder

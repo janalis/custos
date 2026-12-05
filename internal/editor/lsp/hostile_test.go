@@ -40,8 +40,7 @@ func startRaw(t *testing.T) (*client, io.Writer) {
 	}()
 	t.Cleanup(func() {
 		cw.Close()
-		for range cl.out {
-		}
+		drain(t, cl.out)
 		quiet(t, srv) // its work ends with the test (see startServerWith)
 	})
 	return cl, cw
