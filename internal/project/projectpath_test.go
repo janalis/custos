@@ -127,3 +127,27 @@ func TestProjectRootsResetDuringAWalk(t *testing.T) {
 		t.Errorf("after the reset: %q, want A.php", got)
 	}
 }
+
+// Forget drops the roots of the folders at or below a path deleted, and
+// those found there; the others stay remembered.
+func TestProjectRootsForget(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true, "/p/x/custos.json": true}
+	asked := 0
+	r := NewProjectRoots(func(name string) bool { asked++; return files[filepath.ToSlash(name)] }, "/p")
+	a, b, c := filepath.FromSlash("/p/x/src/A.php"), filepath.FromSlash("/p/y/B.php"), filepath.FromSlash("/p/x/C.php")
+	r.Path(a)
+	r.Path(b)
+	r.Path(c)
+	delete(files, "/p/x/custos.json")
+	r.Forget(filepath.FromSlash("/p/x")) // deleted with its custos.json, created again without
+	n := asked
+	if got := r.Path(b); got != "y/B.php" || asked != n {
+		t.Errorf("kept: %q, %d looks", got, asked-n)
+	}
+	if got := r.Path(a); got != "x/src/A.php" {
+		t.Errorf("forgotten: %q", got)
+	}
+	if got := r.Path(c); got != "x/C.php" {
+		t.Errorf("forgotten: %q", got)
+	}
+}

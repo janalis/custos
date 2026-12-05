@@ -1326,8 +1326,8 @@ func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
 	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 2}}) || roots.Path(path) != "x/src/A.php" {
 		t.Fatal("a change forgot the roots")
 	}
-	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 3}}) || roots.Path(path) != "src/A.php" {
-		t.Error("a path deleted kept the roots")
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x", Type: 3}}) || roots.Path(path) != "src/A.php" {
+		t.Error("a folder deleted kept the roots below it")
 	}
 }
 
@@ -1431,5 +1431,19 @@ func TestProjectRootsForgottenWithNothingBelow(t *testing.T) {
 	s.projectRootsMoved([]fileChange{{URI: "file:///p/x", Type: 3}})
 	if got := roots.Path(path); got != "x/src/A.php" {
 		t.Errorf("deleted: %q", got)
+	}
+}
+
+// Paths deleted only forget the roots at or below them: an open document
+// elsewhere keeps its root, with no look.
+func TestProjectRootsDeletesForgetBelowOnly(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool { asked++; return files[filepath.ToSlash(name)] }, "/p")
+	s := &Server{docs: map[string]*document{"o": {path: filepath.FromSlash("/p/o/O.php")}}, roots: roots}
+	roots.Path(filepath.FromSlash("/p/o/O.php"))
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/var/cache/a.php", Type: 3}}) || asked != n {
+		t.Errorf("a delete elsewhere looked again: %d looks", asked-n)
 	}
 }

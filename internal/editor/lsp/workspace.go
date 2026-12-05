@@ -772,7 +772,17 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	for _, path := range paths {
 		before[path] = roots.Path(path)
 	}
-	roots.Reset()
+	// Paths deleted only (files a running application rotates): the roots
+	// at or below them; else every one.
+	if slices.ContainsFunc(changes, func(ch fileChange) bool { return ch.Type != 3 && movesARoot(ch) }) || slices.ContainsFunc(changes, isMarker) {
+		roots.Reset()
+	} else {
+		for _, ch := range changes {
+			if ch.Type == 3 {
+				roots.Forget(uriToPath(ch.URI))
+			}
+		}
+	}
 	s.mu.Lock()
 	now := make([]string, 0, len(s.docs))
 	for _, d := range s.docs {
@@ -793,10 +803,10 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 // deleted (a folder maybe, holding one, with roots found below it); a
 // folder created (holding one maybe).
 func movesARoot(ch fileChange) bool {
-	path := uriToPath(ch.URI)
-	if base := filepath.Base(path); strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json") {
+	if isMarker(ch) {
 		return true
 	}
+	path := uriToPath(ch.URI)
 	switch ch.Type {
 	case 1:
 		info, err := os.Stat(path)
@@ -805,6 +815,13 @@ func movesARoot(ch fileChange) bool {
 		return true
 	}
 	return false
+}
+
+// isMarker reports whether ch names a custos.json or composer.json, in any
+// case.
+func isMarker(ch fileChange) bool {
+	base := filepath.Base(uriToPath(ch.URI))
+	return strings.EqualFold(base, config.FileName) || strings.EqualFold(base, "composer.json")
 }
 
 // changesALook reports whether ch may change what a look in a folder

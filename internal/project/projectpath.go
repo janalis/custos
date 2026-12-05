@@ -1,6 +1,7 @@
 package project
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,6 +72,20 @@ func (r *ProjectRoots) Reset() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	clear(r.roots)
+}
+
+// Forget forgets the roots of the folders at or below path (a root lies
+// above its folder): path deleted, only they may move.
+func (r *ProjectRoots) Forget(path string) {
+	if r.abs {
+		path, _ = filepath.Abs(path)
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	maps.DeleteFunc(r.roots, func(dir, _ string) bool {
+		rel, err := filepath.Rel(path, dir)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	})
 }
 
 // rootOf walks up from dir under the lock: a Reset waits for a walk, so
