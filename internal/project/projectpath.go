@@ -27,8 +27,8 @@ func DiskProjectPaths(fallback string) func(path string) string {
 }
 
 // ProjectRoots finds the project root of each folder as ProjectPaths does,
-// remembering it until Reset (a custos.json or composer.json created or
-// deleted since moves it).
+// asking exists once per directory until Reset (a custos.json or
+// composer.json created or deleted since may move a root).
 type ProjectRoots struct {
 	exists   func(name string) bool
 	fallback string
@@ -73,13 +73,17 @@ func (r *ProjectRoots) Reset() {
 	clear(r.roots)
 }
 
+// rootOf walks up from dir with no lock held (an analysis asking for
+// another folder's root does not wait): two walks of one folder at once
+// find the same root.
 func (r *ProjectRoots) rootOf(dir string) string {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if root, ok := r.roots[dir]; ok {
+	root, ok := r.roots[dir]
+	r.mu.Unlock()
+	if ok {
 		return root
 	}
-	root := r.fallback
+	root = r.fallback
 	for d := dir; ; d = filepath.Dir(d) {
 		if r.exists(filepath.Join(d, config.FileName)) {
 			root = d
@@ -92,6 +96,8 @@ func (r *ProjectRoots) rootOf(dir string) string {
 			break
 		}
 	}
+	r.mu.Lock()
 	r.roots[dir] = root
+	r.mu.Unlock()
 	return root
 }

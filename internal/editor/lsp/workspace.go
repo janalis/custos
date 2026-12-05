@@ -574,7 +574,10 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		s.mu.Unlock()
 	}
 	if s.projectRootsMoved(changes) {
-		defer func() { refresh = true }() // whatever the rest of the batch does
+		// Whatever the rest of the batch does: during an index build, the
+		// open documents are analyzed now and once it ends (a root moving
+		// as an index builds is rare).
+		defer func() { refresh = true }()
 	}
 	if bl := baselinePath(cfg); bl != "" && touches([]string{bl}, changes) {
 		s.reloadBaseline()
@@ -761,6 +764,14 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	if roots == nil {
 		return false // never configured
 	}
+	if len(paths) == 0 {
+		// Nothing open to compare: forgotten whenever a path came or went,
+		// with no look at what it is.
+		if slices.ContainsFunc(changes, func(ch fileChange) bool { return ch.Type != 2 }) {
+			roots.Reset()
+		}
+		return false
+	}
 	if !slices.ContainsFunc(changes, func(ch fileChange) bool { return movesARoot(ch, paths) }) {
 		return false
 	}
@@ -781,7 +792,9 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 // composer.json created or deleted (in any case: a filesystem may ignore
 // it), a folder created (holding one maybe), or a path deleted above an
 // open document (a folder gone with its files takes the roots of none
-// open; created again, it is a folder created).
+// open; created again, it is a folder created). The delete's path is
+// compared exactly: one spelled in another case on a filesystem that
+// ignores it is missed.
 func movesARoot(ch fileChange, open []string) bool {
 	if ch.Type == 2 {
 		return false

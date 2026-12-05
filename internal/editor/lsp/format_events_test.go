@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/project"
+
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
 	"github.com/janalis/custos/internal/inspection/rules/formatting"
@@ -1304,6 +1306,23 @@ func TestProjectRootsMovedNeverConfigured(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	if s.projectRootsMoved([]fileChange{{URI: "file:///p/custos.json", Type: 1}}) {
 		t.Error("moved with no roots")
+	}
+}
+
+// With nothing open, the roots are forgotten whenever a path comes or
+// goes, nothing compared.
+func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	roots := project.NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
+	s := &Server{docs: map[string]*document{}, roots: roots}
+	path := filepath.FromSlash("/p/x/src/A.php")
+	roots.Path(path)
+	files["/p/x/custos.json"] = true
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 2}}) || roots.Path(path) != "x/src/A.php" {
+		t.Fatal("a change forgot the roots")
+	}
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 1}}) || roots.Path(path) != "src/A.php" {
+		t.Error("a path created kept the roots")
 	}
 }
 

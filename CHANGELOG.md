@@ -101,9 +101,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   declarations analyzes the edited file once, not twice (on laravel's
   largest files, 20 to 400 ms of an analysis slot saved per edit).
 - In the editor, a `custos.json` created or deleted below the project root
-  (or a `composer.json` with none above it) moves the project paths of the
-  files below it, which custom rule path filters match, and open documents
-  are analyzed again.
+  (or a `composer.json` with neither file above it) moves the project
+  paths of the files below it, which custom rule path filters match, and
+  open documents are analyzed again.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document
