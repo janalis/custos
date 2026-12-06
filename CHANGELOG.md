@@ -119,8 +119,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   deleted or created as one event rebuilds the dependencies (created,
   once `installed.json` is in it), and a project path created in another
   case retries an index build that failed without it. On a disk
-  that tells cases apart, a file differing only in case may then reload
-  them once more than needed.
+  that tells cases apart, a file or folder differing only in case may
+  then reload the configuration, or rebuild the whole index, once more
+  than needed.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document

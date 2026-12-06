@@ -585,10 +585,8 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	}
 	// The index world follows Composer's metadata: build the index again,
 	// which reads every other change from disk too.
-	if cfg != nil && s.worldChanged(cfg.Root, changes) {
-		if s.beginIndexing() {
-			go s.buildIndex()
-		}
+	if cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
+		go s.buildIndex()
 		return false, false
 	}
 	s.mu.Lock()
@@ -1093,7 +1091,11 @@ func holdsFormatConfig(dir string, applies func(string) bool) bool {
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
 		changed := filepath.Clean(uriToPath(ch.URI))
-		if namesAPath(changed) && slices.ContainsFunc(paths, func(p string) bool { return project.AtOrBelow(p, changed) }) { // in any case
+		// In any case; a folder's own change (Type 2) touches nothing below
+		// it.
+		if namesAPath(changed) && slices.ContainsFunc(paths, func(p string) bool {
+			return project.AtOrBelow(p, changed) && (ch.Type != 2 || sameFolder(p, changed))
+		}) {
 			return true
 		}
 	}
@@ -1114,13 +1116,10 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 		if !namesAPath(path) || ch.Type == 2 && !sameFolder(path, installed) && !sameFolder(path, composer) {
 			continue
 		}
-		switch {
-		case project.AtOrBelow(installed, path):
-			if ch.Type == 1 && !sameFolder(path, installed) && !exists(installed) {
-				continue
-			}
+		if project.AtOrBelow(installed, path) && (ch.Type != 1 || sameFolder(path, installed) || exists(installed)) {
 			return true
-		case project.AtOrBelow(composer, path):
+		}
+		if project.AtOrBelow(composer, path) {
 			s.mu.Lock()
 			key := s.worldKey
 			s.mu.Unlock()
