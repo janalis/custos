@@ -106,7 +106,10 @@ func (s *Server) configure() error {
 	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
 	// The files the index build reads changed: built again.
 	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
-	restart := modeChanged || scopeChanged || s.indexing
+	// A rule reading the index enabled, none before: built (again, if one
+	// was kept, unread while none needed it).
+	enabled := s.engine != nil && !s.engine.NeedsIndex() && e.NeedsIndex()
+	restart := modeChanged || scopeChanged || enabled || s.indexing
 	if restart {
 		s.indexGeneration++
 		s.indexing = false
