@@ -1,6 +1,7 @@
 package project
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -188,5 +189,121 @@ func TestProjectRootsForgetOutside(t *testing.T) {
 	r.Path(a)
 	if asked == n {
 		t.Error("a path outside the workspace kept the roots")
+	}
+}
+
+// A path spelled in another case (a filesystem ignoring it, as macOS's and
+// Windows' do by default) forgets the roots below it: forgetting too much
+// on one that does not costs a look only.
+func TestProjectRootsForgetIgnoresCase(t *testing.T) {
+	for _, c := range []struct{ doc, gone string }{
+		{"/P/Packages/X/src/A.php", "/P/packages/x"},
+		{"/P/packages/x/src/A.php", "/P/Packages/X"},
+	} {
+		asked := 0
+		r := NewProjectRoots(func(string) bool { asked++; return false }, filepath.FromSlash("/P"))
+		a, b := filepath.FromSlash(c.doc), filepath.FromSlash("/P/other/B.php")
+		r.Path(a)
+		r.Path(b)
+		r.Forget(filepath.FromSlash(c.gone))
+		n := asked
+		r.Path(b)
+		if asked != n {
+			t.Errorf("%s: a root elsewhere was forgotten", c.gone)
+		}
+		r.Path(a)
+		if asked == n {
+			t.Errorf("%s: the root below it, spelled %s, was kept", c.gone, c.doc)
+		}
+	}
+}
+
+func TestAtOrBelow(t *testing.T) {
+	for _, c := range []struct {
+		path, dir string
+		want      bool
+	}{
+		{"/p/a", "/p", true},
+		{"/p", "/p", true},
+		{"/P/A/b", "/p/a", true},
+		{"/pa", "/p", false},
+		{"/p", "/p/a", false},
+		{"/q/a", "/p", false},
+		{"/p/a", "/", true},
+		{"/w/Σx/src", "/w/ςx", true}, // σ, ς and Σ fold together
+		{"/w/ſrc", "/w/SRC", true},   // as do ſ and s
+		{"/w/x", "/w/y", false},
+		{"/w/\xfe", "/w/\xff", false}, // not UTF-8: byte for byte
+		{"/w/\xff/a", "/w/\xff", true},
+		{"/w/\xff", "/w/\xef\xbf\xbd", false}, // nor the replacement rune
+		{"/w/\xef\xbf\xbd", "/w/\xff", false},
+		{"/w/\xef", "/w/\xef\xbf\xbd", false}, // a lead byte cut short
+		{"a/b", ".", true},                    // relative roots
+		{".", ".", true},
+		{"..", ".", false},
+		{"../a", ".", false},
+		{"..a", ".", true},
+		{"/a", ".", false},
+		{"A/b", "a", true},
+	} {
+		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
+		if got := atOrBelow(path, dir); got != c.want {
+			t.Errorf("atOrBelow(%q, %q) = %v, want %v", path, dir, got, c.want)
+		}
+	}
+}
+
+// Forget over the roots of a large workspace's open folders: no copy of
+// a folder name under the lock.
+func BenchmarkProjectRootsForget(b *testing.B) {
+	r := NewProjectRoots(func(string) bool { return false }, filepath.FromSlash("/Users/Dev/Project"))
+	for i := range 1000 {
+		r.Path(filepath.FromSlash(fmt.Sprintf("/Users/Dev/Project/Src/Module%d/Sub/A.php", i)))
+	}
+	gone := filepath.FromSlash("/Users/Dev/Project/var/cache/x")
+	b.ReportAllocs()
+	for b.Loop() {
+		r.Forget(gone)
+	}
+}
+
+// Forget cleans the paths it is given (a trailing separator).
+func TestProjectRootsForgetCleans(t *testing.T) {
+	asked := 0
+	r := NewProjectRoots(func(string) bool { asked++; return false }, filepath.FromSlash("/w/./"))
+	a := filepath.FromSlash("/w/p/x/A.php")
+	r.Path(a)
+	r.Forget(filepath.FromSlash("/w/p/x/"))
+	n := asked
+	r.Path(a)
+	if asked == n {
+		t.Error("a path with a trailing separator kept the roots below it")
+	}
+	b := filepath.FromSlash("/w/q/B.php")
+	r.Path(b)
+	r.Forget(filepath.FromSlash("/w/p/"))
+	n = asked
+	r.Path(b)
+	if asked != n {
+		t.Error("a fallback not clean forgot every root")
+	}
+}
+
+// Relative roots (a snapshot's): a path forgets the roots below it only.
+func TestProjectRootsForgetRelative(t *testing.T) {
+	asked := 0
+	r := NewProjectRoots(func(string) bool { asked++; return false }, "")
+	a, b := filepath.FromSlash("a/b/A.php"), filepath.FromSlash("c/B.php")
+	r.Path(a)
+	r.Path(b)
+	r.Forget(filepath.FromSlash("a/b"))
+	n := asked
+	r.Path(b)
+	if asked != n {
+		t.Error("a relative path forgot every root")
+	}
+	r.Path(a)
+	if asked == n {
+		t.Error("a relative path kept the roots below it")
 	}
 }

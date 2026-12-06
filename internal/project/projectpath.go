@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/janalis/custos/internal/project/config"
 )
@@ -41,7 +43,7 @@ type ProjectRoots struct {
 
 // NewProjectRoots returns the roots exists finds, else fallback.
 func NewProjectRoots(exists func(name string) bool, fallback string) *ProjectRoots {
-	return &ProjectRoots{exists: exists, fallback: fallback, roots: map[string]string{}}
+	return &ProjectRoots{exists: exists, fallback: filepath.Clean(fallback), roots: map[string]string{}}
 }
 
 // DiskProjectRoots returns the roots on the filesystem, of absolute or
@@ -79,12 +81,12 @@ func (r *ProjectRoots) Path(path string) string {
 
 // Forget forgets the roots of the folders at or below paths (a root lies
 // above its folder): only they may move. A path outside the fallback (the
-// workspace spelled otherwise: a link resolved, another case) forgets every
-// one. One pass over the roots found, under one lock.
+// workspace spelled otherwise: a link resolved) forgets every one. One pass
+// over the roots found, under one lock.
 func (r *ProjectRoots) Forget(paths ...string) {
 	abs := make([]string, len(paths))
 	for i, path := range paths {
-		abs[i] = r.abs(path)
+		abs[i] = filepath.Clean(r.abs(path))
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -97,10 +99,45 @@ func (r *ProjectRoots) Forget(paths ...string) {
 	})
 }
 
-// atOrBelow reports whether path is dir or lies below it.
+// atOrBelow reports whether path is dir or lies below it, both clean, in
+// any case (a filesystem may ignore it: forgetting more on one that does
+// not costs a look only).
 func atOrBelow(path, dir string) bool {
-	rel, err := filepath.Rel(dir, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	if dir == "." { // relative paths: those not climbing out (nor rooted)
+		return filepath.VolumeName(path) == "" && !strings.HasPrefix(path, string(filepath.Separator)) &&
+			path != ".." && !strings.HasPrefix(path, ".."+string(filepath.Separator))
+	}
+	last := rune(0)
+	for dir != "" {
+		if path == "" {
+			return false
+		}
+		p, n := utf8.DecodeRuneInString(path)
+		d, m := utf8.DecodeRuneInString(dir)
+		if p == utf8.RuneError && n == 1 || d == utf8.RuneError && m == 1 {
+			if n != m || path[0] != dir[0] { // not UTF-8: byte for byte
+				return false
+			}
+		} else if !sameLetter(p, d) {
+			return false
+		}
+		path, dir, last = path[n:], dir[m:], d
+	}
+	return path == "" || last == filepath.Separator || path[0] == filepath.Separator
+}
+
+// sameLetter reports whether a and b are the same letter in any case
+// (Unicode simple folding, as strings.EqualFold).
+func sameLetter(a, b rune) bool {
+	if a == b {
+		return true
+	}
+	for r := unicode.SimpleFold(a); r != a; r = unicode.SimpleFold(r) {
+		if r == b {
+			return true
+		}
+	}
+	return false
 }
 
 // rootOf walks up from dir under the lock: a Forget waits for a walk, so
