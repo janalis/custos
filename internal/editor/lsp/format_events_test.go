@@ -9,9 +9,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/janalis/custos/internal/project"
 
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/inspection/rules/abstractclassinstantiation"
@@ -174,7 +177,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
 		"tests/a.php":         "<?php\n",
 	})
-	var log bytes.Buffer // conn writes lock
+	var log lockedLog
 	s := whiteBox(t, root, &log, formatting.New())
 	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
 	ec := filepath.Join(root, "tests", ".editorconfig")
@@ -1192,5 +1195,350 @@ func BenchmarkConfigureLooks(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		lookIn(foldersAbove(paths, func(string) bool { return false }))
+	}
+}
+
+// A stale open whose configuring fails drops the stale records; the fix of
+// the configuration configures again, and the document takes the change.
+func TestStaleOpenAfterAFailedConfiguration(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json":       "{}",
+		"custos.json":         `{"paths":["src"]}`,
+		"src/x.php":           "<?php\n",
+		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
+		"tests/a.php":         "<?php\n",
+	})
+	var log lockedLog
+	s := whiteBox(t, root, &log, formatting.New())
+	doc := filepath.Join(root, "tests", "a.php")
+	readOnce(t, s, doc)
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("read: indent %d, want 2", got)
+	}
+	ec := filepath.Join(root, "tests", ".editorconfig")
+	writeTree(t, root, map[string]string{"tests/.editorconfig": "[*.php]\nindent_size = 3\n"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	waitFileChanges(t, s)
+	// Broken with no event yet (an editor saving it a moment later).
+	writeTree(t, root, map[string]string{"custos.json": `{`})
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if !strings.Contains(log.String(), "configuration:") {
+		t.Fatal("the stale open did not fail to configure")
+	}
+	if got := engineIndent(t, s, doc); got != 2 {
+		t.Fatalf("failed: indent %d, want the settings in use, 2", got)
+	}
+	s.mu.Lock()
+	records := len(s.formatStale)
+	s.mu.Unlock()
+	if records != 0 {
+		t.Fatal("the failed configuring kept the stale records")
+	}
+	s.close("file://" + doc)
+	waitFileChanges(t, s)
+	writeTree(t, root, map[string]string{"custos.json": `{"paths":["src"]}`})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "custos.json"), Type: 2}})
+	waitFileChanges(t, s)
+	openDoc(s, doc)
+	waitFileChanges(t, s)
+	if got := engineIndent(t, s, doc); got != 3 {
+		t.Errorf("indent %d, want 3", got)
+	}
+}
+
+// A nested custos.json created, then deleted, moves the project root of
+// the files below it: their project paths follow.
+func TestNestedProjectRootFollowed(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{"composer.json": "{}", "packages/x/src/A.php": "<?php\n"})
+	s := whiteBox(t, root, io.Discard, formatting.New())
+	doc := filepath.Join(root, "packages", "x", "src", "A.php")
+	uri := openDoc(s, doc)
+	waitFileChanges(t, s)
+	snapshot := func() any {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.docs[uri].snapshot
+	}
+	projectPath := func() string {
+		s.mu.Lock()
+		e := s.engine
+		s.mu.Unlock()
+		return e.Config().ProjectPath(doc)
+	}
+	if got := projectPath(); got != "packages/x/src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	// A composer.json below the outermost one moves no root: nothing is
+	// analyzed again.
+	seen := snapshot()
+	other := filepath.Join(root, "packages", "y", "composer.json")
+	writeTree(t, root, map[string]string{"packages/y/composer.json": "{}"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + other, Type: 1}})
+	waitFileChanges(t, s)
+	if snapshot() != seen {
+		t.Error("a composer.json moving no root analyzed the document again")
+	}
+	nested := filepath.Join(root, "packages", "x", "custos.json")
+	writeTree(t, root, map[string]string{"packages/x/custos.json": "{}"})
+	s.queueFileChanges([]fileChange{{URI: "file://" + nested, Type: 1}})
+	waitFileChanges(t, s)
+	if got := projectPath(); got != "src/A.php" {
+		t.Errorf("created: %q, want src/A.php", got)
+	}
+	if snapshot() == seen {
+		t.Error("its project path moved: the document was not analyzed again")
+	}
+	seen = snapshot()
+	if err := os.RemoveAll(filepath.Join(root, "packages", "x", "custos.json")); err != nil {
+		t.Fatal(err)
+	}
+	s.queueFileChanges([]fileChange{{URI: "file://" + nested, Type: 3}})
+	waitFileChanges(t, s)
+	if got := projectPath(); got != "packages/x/src/A.php" {
+		t.Errorf("deleted: %q, want packages/x/src/A.php", got)
+	}
+	if snapshot() == seen {
+		t.Error("deleted: the document was not analyzed again")
+	}
+}
+
+// A server never configured (its configuration failed to load) finds no
+// project root moved.
+func TestProjectRootsMovedNeverConfigured(t *testing.T) {
+	s := &Server{docs: map[string]*document{}}
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/custos.json", Type: 1}}) {
+		t.Error("moved with no roots")
+	}
+}
+
+// With nothing open, the roots are forgotten as with documents open,
+// nothing to compare.
+func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	roots := project.NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
+	s := &Server{docs: map[string]*document{}, roots: roots}
+	path := filepath.FromSlash("/p/x/src/A.php")
+	roots.Path(path)
+	files["/p/x/custos.json"] = true
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x/a.log", Type: 2}}) || roots.Path(path) != "x/src/A.php" {
+		t.Fatal("a change forgot the roots")
+	}
+	if s.projectRootsMoved([]fileChange{{URI: "file:///p/x", Type: 3}}) || roots.Path(path) != "src/A.php" {
+		t.Error("a folder deleted kept the roots below it")
+	}
+}
+
+func TestRootChanges(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"var/log/app.log": "", "src/a.php": "<?php\n", "lib.PHP/f": ""})
+	p := func(rel string) string { return filepath.Join(dir, rel) }
+	for _, c := range []struct {
+		path  string
+		typ   int
+		below []string
+	}{
+		{"Custos.json", 1, []string{dir}},
+		{"pkg/COMPOSER.JSON", 3, []string{p("pkg")}},
+		{"vendor/a/b/composer.json", 2, []string{p("vendor/a/b")}},
+		{"a.log", 2, nil},
+		{"var/log/app.log", 1, nil},
+		{"var/log/app.log", 3, []string{p("var/log/app.log")}},
+		{"var", 1, []string{p("var")}},
+		{"gone", 1, nil},
+		{"src/a.php", 1, nil},
+		{"lib.PHP", 1, nil}, // taken for a PHP file, not looked at (see changedKind)
+	} {
+		below := rootChanges([]fileChange{{URI: "file://" + p(c.path), Type: c.typ}})
+		if !slices.Equal(below, c.below) {
+			t.Errorf("%s %d: %v, want %v", c.path, c.typ, below, c.below)
+		}
+	}
+}
+
+// The root check of a batch a running application sends: a thousand log
+// files written, one stat each, no root forgotten.
+func BenchmarkRootChanges(b *testing.B) {
+	dir := b.TempDir()
+	changes := make([]fileChange, 1000)
+	for i := range changes {
+		path := filepath.Join(dir, fmt.Sprintf("app%d.log", i))
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			b.Fatal(err)
+		}
+		changes[i] = fileChange{URI: "file://" + path, Type: 1}
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		if below := rootChanges(changes); below != nil {
+			b.Fatal("a log file moves a root")
+		}
+	}
+}
+
+// lockedLog is a log the server writes while the test reads it.
+type lockedLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
+// A document opened while a batch's roots are compared (analyzed with the
+// roots before maybe) is analyzed again.
+func TestProjectRootsMovedWithADocumentOpenedMeanwhile(t *testing.T) {
+	var s *Server
+	opened := false
+	roots := project.NewProjectRoots(func(string) bool {
+		if !opened {
+			opened = true
+			s.mu.Lock()
+			s.docs["b"] = &document{path: filepath.FromSlash("/p/y/B.php")}
+			s.mu.Unlock()
+		}
+		return false
+	}, "/p")
+	s = &Server{docs: map[string]*document{"a": {path: filepath.FromSlash("/p/x/A.php")}}, roots: roots}
+	if !s.projectRootsMoved([]fileChange{{URI: "file:///p/y/custos.json", Type: 1}}) {
+		t.Error("a document opened meanwhile was not analyzed again")
+	}
+}
+
+// A custos.json reported changed with nothing open forgets the roots: a
+// document opened later takes the new one. A folder deleted with nothing
+// open below it does too.
+func TestProjectRootsForgottenWithNothingBelow(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	roots := project.NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
+	s := &Server{docs: map[string]*document{"o": {path: filepath.FromSlash("/p/o/O.php")}}, roots: roots}
+	path := filepath.FromSlash("/p/x/src/A.php")
+	roots.Path(path)
+	files["/p/x/custos.json"] = true
+	s.projectRootsMoved([]fileChange{{URI: "file:///p/x/custos.json", Type: 2}})
+	if got := roots.Path(path); got != "src/A.php" {
+		t.Errorf("changed: %q", got)
+	}
+	delete(files, "/p/x/custos.json")
+	s.projectRootsMoved([]fileChange{{URI: "file:///p/x", Type: 3}})
+	if got := roots.Path(path); got != "x/src/A.php" {
+		t.Errorf("deleted: %q", got)
+	}
+}
+
+// Paths deleted only forget the roots at or below them: an open document
+// elsewhere keeps its root, with no look.
+func TestProjectRootsDeletesForgetBelowOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "o/O.php": "<?php\n"})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
+	roots.Path(doc)
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "a.php"), Type: 3}}) || asked != n {
+		t.Errorf("a delete elsewhere looked again: %d looks", asked-n)
+	}
+}
+
+// A folder created forgets the roots at or below it only: an open
+// document elsewhere keeps its root, with no look.
+func TestProjectRootsFolderCreatedForgetsBelowOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "var/cache/x/f": "", "o/O.php": "<?php\n"})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
+	roots.Path(doc)
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "x"), Type: 1}}) || asked != n {
+		t.Errorf("a folder created elsewhere looked again: %d looks", asked-n)
+	}
+}
+
+// A folder deleted above an open document, the event spelling it otherwise
+// (another case, a link below the workspace resolved): the document's
+// folder gone, its root is looked for again.
+func TestProjectRootsFolderDeletedSpelledOtherwise(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "packages/x/custos.json": "{}", "packages/x/src/A.php": "<?php\n"})
+	roots := project.DiskProjectRoots(dir)
+	doc := filepath.Join(dir, "packages", "x", "src", "A.php")
+	s := &Server{docs: map[string]*document{"a": {path: doc}}, roots: roots}
+	if got := roots.Path(doc); got != "src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "packages", "x")); err != nil {
+		t.Fatal(err)
+	}
+	// The event names a path inside the workspace that does not reach the
+	// document: only its folder gone tells.
+	if !s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "packages", "y"), Type: 3}}) {
+		t.Error("the open document's root was kept")
+	}
+	if got := roots.Path(doc); got != "packages/x/src/A.php" {
+		t.Errorf("after: %q", got)
+	}
+}
+
+// A composer.json written under vendor (composer install) forgets the
+// roots below its folder only: an open document elsewhere keeps its root.
+func TestProjectRootsMarkerForgetsItsFolderOnly(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "o/O.php": "<?php\n", "vendor/a/b/composer.json": "{}"})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
+	roots.Path(doc)
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "a", "b", "composer.json"), Type: 1}}) || asked != n {
+		t.Errorf("a vendor composer.json looked again: %d looks", asked-n)
+	}
+}
+
+// A document not on disk (a diff view) forgets no root: its folder cannot
+// be looked at.
+func TestProjectRootsSkipADocumentNotOnDisk(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "o/O.php": "<?php\n"})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}, "g": {path: "git:/ws/a.php?ref=HEAD"}}, roots: roots}
+	roots.Path(doc)
+	roots.Path("git:/ws/a.php?ref=HEAD")
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "a.log"), Type: 3}}) || asked != n {
+		t.Errorf("a diff view forgot the roots: %d looks", asked-n)
 	}
 }

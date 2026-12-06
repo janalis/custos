@@ -3,7 +3,11 @@ package project
 import (
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // Project paths do not depend on the working directory or on directories
@@ -62,5 +66,127 @@ func TestProjectPathsKeepsWhatItCannotRelate(t *testing.T) {
 	paths = ProjectPaths(func(name string) bool { asked++; return name == "src/custos.json" }, ".")
 	if paths("src/a.php") != "a.php" || paths("src/b.php") != "b.php" || asked != 1 {
 		t.Fatal(asked)
+	}
+}
+
+// A root found is remembered until Forget: a custos.json created below it
+// then moves the root of the files below.
+func TestProjectRootsForgetAll(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true}
+	r := NewProjectRoots(func(name string) bool { return files[filepath.ToSlash(name)] }, "/p")
+	path := filepath.FromSlash("/p/packages/x/src/A.php")
+	if got := r.Path(path); got != "packages/x/src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	files["/p/packages/x/custos.json"] = true
+	if got := r.Path(path); got != "packages/x/src/A.php" {
+		t.Fatalf("remembered: %q", got)
+	}
+	r.Forget(filepath.FromSlash("/p"))
+	if got := r.Path(path); got != "src/A.php" {
+		t.Errorf("reset: %q, want src/A.php", got)
+	}
+}
+
+// A Forget while a walk runs waits for it: the walk stores no root found
+// before the Forget.
+func TestProjectRootsForgetDuringAWalk(t *testing.T) {
+	var mu sync.Mutex
+	files := map[string]bool{"/p/composer.json": true}
+	entered, release := make(chan struct{}), make(chan struct{})
+	first := true
+	r := NewProjectRoots(func(name string) bool {
+		mu.Lock()
+		wait := first
+		first = false
+		found := files[filepath.ToSlash(name)]
+		mu.Unlock()
+		if wait {
+			close(entered)
+			<-release
+		}
+		return found
+	}, "/p")
+	path := filepath.FromSlash("/p/x/src/A.php")
+	walked := make(chan string)
+	go func() { walked <- r.Path(path) }()
+	<-entered // the walk read no custos.json in x/src
+	mu.Lock()
+	files["/p/x/src/custos.json"] = true
+	mu.Unlock()
+	reset := make(chan struct{})
+	go func() { r.Forget(filepath.FromSlash("/p")); close(reset) }()
+	select {
+	case <-reset: // a Forget not waiting: the walk then stores a stale root
+	case <-time.After(testbudget.Of(50 * time.Millisecond)):
+	}
+	close(release)
+	<-walked
+	<-reset
+	if got := r.Path(path); got != "A.php" {
+		t.Errorf("after the reset: %q, want A.php", got)
+	}
+}
+
+// Forget drops the roots of the folders at or below a path deleted, and
+// those found there; the others stay remembered.
+func TestProjectRootsForget(t *testing.T) {
+	files := map[string]bool{"/p/composer.json": true, "/p/x/custos.json": true}
+	asked := 0
+	r := NewProjectRoots(func(name string) bool { asked++; return files[filepath.ToSlash(name)] }, "/p")
+	a, b, c := filepath.FromSlash("/p/x/src/A.php"), filepath.FromSlash("/p/y/B.php"), filepath.FromSlash("/p/x/C.php")
+	r.Path(a)
+	r.Path(b)
+	r.Path(c)
+	delete(files, "/p/x/custos.json")
+	r.Forget(filepath.FromSlash("/p/x")) // deleted with its custos.json, created again without
+	n := asked
+	if got := r.Path(b); got != "y/B.php" || asked != n {
+		t.Errorf("kept: %q, %d looks", got, asked-n)
+	}
+	if got := r.Path(a); got != "x/src/A.php" {
+		t.Errorf("forgotten: %q", got)
+	}
+	if got := r.Path(c); got != "x/C.php" {
+		t.Errorf("forgotten: %q", got)
+	}
+}
+
+// Forget takes a batch of paths.
+func TestProjectRootsForgetBatch(t *testing.T) {
+	r := NewProjectRoots(func(string) bool { return false }, "/p")
+	a, b, c := filepath.FromSlash("/p/a/A.php"), filepath.FromSlash("/p/b/B.php"), filepath.FromSlash("/p/c/C.php")
+	asked := 0
+	r.exists = func(string) bool { asked++; return false }
+	r.Path(a)
+	r.Path(b)
+	r.Path(c)
+	r.Forget(filepath.FromSlash("/p/a"), filepath.FromSlash("/p/b"))
+	n := asked
+	r.Path(c)
+	if asked != n {
+		t.Error("a root kept was looked for again")
+	}
+	for _, path := range []string{a, b} {
+		n = asked
+		r.Path(path)
+		if asked == n {
+			t.Errorf("%s: its root forgotten was not looked for again", path)
+		}
+	}
+}
+
+// A path outside the workspace (spelled otherwise: a link resolved)
+// forgets every root.
+func TestProjectRootsForgetOutside(t *testing.T) {
+	asked := 0
+	r := NewProjectRoots(func(string) bool { asked++; return false }, filepath.FromSlash("/p"))
+	a := filepath.FromSlash("/p/a/A.php")
+	r.Path(a)
+	r.Forget(filepath.FromSlash("/real/p/b"))
+	n := asked
+	r.Path(a)
+	if asked == n {
+		t.Error("a path outside the workspace kept the roots")
 	}
 }

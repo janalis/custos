@@ -73,7 +73,8 @@ func (s *Server) configure() error {
 		}
 	}
 	acfg := cfg.Analysis()
-	acfg.ProjectPath = project.DiskProjectPaths(cfg.Root)
+	roots := project.DiskProjectRoots(cfg.Root)
+	acfg.ProjectPath = roots.Path
 	base := registry()
 	e, err := analysis.NewEngine(cfg.Registry(append(base[:len(base):len(base)], s.extra...)), acfg)
 	if err != nil {
@@ -125,7 +126,7 @@ func (s *Server) configure() error {
 			e = e.WithFlow(s.flow)
 		}
 	}
-	s.cfg, s.engine, s.baseline = cfg, e, bl
+	s.cfg, s.engine, s.baseline, s.roots = cfg, e, bl, roots
 	// A new configuration reads every .editorconfig again: the open
 	// documents', analyzed again with it, first.
 	s.formatStale, s.formatRead, s.reconfigureLater, s.formatLater = nil, nil, false, false

@@ -187,6 +187,9 @@ type Server struct {
 	// again (the settings of a path resolve once a configuration, and each
 	// folder's file is read once).
 	formatRead, formatStale map[string]bool
+	// roots finds the project roots of the engine's project paths (see
+	// projectRootsMoved).
+	roots *project.ProjectRoots
 	// formatEpoch counts the configurations' resets of formatRead and the
 	// file events that may change what a look in a folder finds (an
 	// .editorconfig changed, or a folder created; see changesALook): a look
@@ -257,6 +260,7 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, extra []analysis.R
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	s := &Server{ctx: ctx, c: newConn(r, w), docs: map[string]*document{}, sem: make(chan struct{}, runtime.GOMAXPROCS(0)), extra: extra}
+	(*served.Load())(s, r)
 	for {
 		m, err := s.c.read()
 		if err != nil {
@@ -287,6 +291,16 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, extra []analysis.R
 		}
 	}
 }
+
+// served receives each server Serve runs, with the reader it serves (a
+// test seam: a test ends the background work of the one reading its
+// stream; atomic, a server another test left may start late).
+var served = func() *atomic.Pointer[func(*Server, io.Reader)] {
+	var p atomic.Pointer[func(*Server, io.Reader)]
+	none := func(*Server, io.Reader) {}
+	p.Store(&none)
+	return &p
+}()
 
 // lifetime returns the context background work runs under; s.mu held.
 func (s *Server) lifetime() context.Context {
