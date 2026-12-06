@@ -3,9 +3,6 @@ package lsp
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -36,7 +33,7 @@ func (s *Server) beginIndexing() bool {
 	s.mu.Unlock()
 	stamp, key := "", ""
 	if needed && cfg != nil {
-		stamp, key = installedStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
+		stamp, key = project.InstalledStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -110,7 +107,7 @@ func (s *Server) replay(queued []fileChange, published, retry bool) (reflow bool
 	s.mu.Lock()
 	cfg := s.cfg
 	s.mu.Unlock()
-	began := published && cfg != nil && s.worldMoved(cfg.Root, queued, true) && s.beginIndexing()
+	began := published && cfg != nil && s.needsIndex() && s.worldMoved(cfg.Root, queued, true) && s.beginIndexing()
 	if began {
 		go s.buildIndex() // waits for diskMu, held: the changes are held first
 	}
@@ -269,7 +266,7 @@ func (s *Server) buildIndex() {
 	ix, unread := buildIndexSymbols(ctx, cfg.Root, indexed, cfg.Parse(), cfg.Infer())
 	skipped.Files = append(skipped.Files, unread...)
 	// As the world reads them, next.
-	worldStamp, worldKey := installedStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
+	worldStamp, worldKey := project.InstalledStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
 	ix.SetWorld(composerWorld(cfg.Root, paths, indexed, skipped, ix))
 	// The disk holds no unsaved edit: index the open buffers again, parsed
 	// outside the lock.
@@ -658,7 +655,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 	if started {
 		return false, true
 	}
-	if cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
+	if cfg != nil && s.needsIndex() && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
 		go s.buildIndex()
 		return false, true
 	}
@@ -1253,29 +1250,19 @@ func (s *Server) worldMoved(root string, changes []fileChange, replayed bool) bo
 	return false
 }
 
-// installedStamp summarizes the vendor directory's installed.json under
-// root as a build reads it: a hash of its content (a size and a time miss
-// a vendor folder swapped with its times kept, or one rewritten in a
-// second), "" without one.
-func installedStamp(root string) string {
-	_, installed := project.WorldInputs(root)
-	f, err := os.Open(installed)
-	if err != nil {
-		return ""
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "" // unreadable: as if missing
-	}
-	return hex.EncodeToString(h.Sum(nil))
+// needsIndex reports whether the engine reads a project index: without,
+// no world is built, nor its inputs compared (or hashed).
+func (s *Server) needsIndex() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.engine != nil && s.engine.NeedsIndex()
 }
 
 // stampMoved reports whether installed.json under root differs from the
 // one the index world read, or, while an index builds, from the one there
 // as it began: it reads that one or a later one.
 func (s *Server) stampMoved(root string) bool {
-	stamp := installedStamp(root)
+	stamp := project.InstalledStamp(root)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.indexing || s.index == nil { // as for the world key (see worldMoved)

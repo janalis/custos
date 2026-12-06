@@ -2,12 +2,10 @@ package lsp
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -297,7 +295,7 @@ func TestBatchOfAFailedBuildApplied(t *testing.T) {
 func TestWorldChangedByAFolderStamp(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
-	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root), worldStamp: installedStamp(root)}
+	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root), worldStamp: project.InstalledStamp(root)}
 	vendor := "file://" + filepath.Join(root, "vendor")
 	for _, typ := range []int{1, 2} {
 		if s.worldChanged(root, []fileChange{{URI: vendor, Type: typ}}) {
@@ -310,7 +308,7 @@ func TestWorldChangedByAFolderStamp(t *testing.T) {
 			t.Errorf("vendor %d, installed.json changed: world kept", typ)
 		}
 	}
-	if installedStamp(filepath.Join(root, "none")) != "" {
+	if project.InstalledStamp(filepath.Join(root, "none")) != "" {
 		t.Error("a stamp without installed.json")
 	}
 }
@@ -672,7 +670,7 @@ func TestReplayRebuildsAnInstalledPutBack(t *testing.T) {
 		busy, stamp := s.indexing, s.worldStamp
 		s.mu.Unlock()
 		if !busy {
-			if stamp != installedStamp(dir) {
+			if stamp != project.InstalledStamp(dir) {
 				t.Fatal("the world published is not the one on disk")
 			}
 			return
@@ -684,35 +682,12 @@ func TestReplayRebuildsAnInstalledPutBack(t *testing.T) {
 	}
 }
 
-// The installed.json stamp of a large vendor directory (a folder event
-// above it reads it once a batch).
-func BenchmarkInstalledStamp(b *testing.B) {
-	dir := b.TempDir()
-	var sb strings.Builder
-	sb.WriteString(`{"packages": [`)
-	for i := range 4000 {
-		if i > 0 {
-			sb.WriteString(",")
-		}
-		fmt.Fprintf(&sb, `{"name": "vendor/package-%d", "version": "1.2.%d", "autoload": {"psr-4": {"Vendor\\\\Package%d\\\\": "src/"}}, "description": "%s"}`, i, i, i, strings.Repeat("x", 800))
-	}
-	sb.WriteString(`]}`)
-	writeTree(b, dir, map[string]string{"vendor/composer/installed.json": sb.String()})
-	b.SetBytes(int64(sb.Len()))
-	b.ReportAllocs()
-	for b.Loop() {
-		if installedStamp(dir) == "" {
-			b.Fatal("no stamp")
-		}
-	}
-}
-
 // installed.json named in a batch after a folder above it, its content
 // unchanged: the world is rebuilt for it whatever the order.
 func TestInstalledNamedAfterItsFolder(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
-	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root), worldStamp: installedStamp(root)}
+	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root), worldStamp: project.InstalledStamp(root)}
 	if !s.worldChanged(root, []fileChange{
 		{URI: "file://" + filepath.Join(root, "vendor", "composer"), Type: 2},
 		{URI: "file://" + filepath.Join(root, "vendor", "composer", "installed.json"), Type: 2},
@@ -726,39 +701,29 @@ func TestInstalledNamedAfterItsFolder(t *testing.T) {
 func TestStampWithNoWorldPublished(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
-	s := &Server{buildKey: project.ComposerWorldKey(root), buildStamp: installedStamp(root)}
+	s := &Server{buildKey: project.ComposerWorldKey(root), buildStamp: project.InstalledStamp(root)}
 	vendor := []fileChange{{URI: "file://" + filepath.Join(root, "vendor"), Type: 2}, {URI: "file://" + filepath.Join(root, "composer.json"), Type: 2}}
 	if s.worldChanged(root, vendor) {
 		t.Fatal("nothing changed since the failed build began: build begun again")
 	}
 }
 
-// A vendor folder swapped for one whose installed.json has the same size
-// and times: told apart by its content.
-func TestStampTellsASwapKeepingTimes(t *testing.T) {
-	root := t.TempDir()
-	installed := filepath.Join(root, "vendor", "composer", "installed.json")
-	writeTree(t, root, map[string]string{"vendor/composer/installed.json": `{"v": "1.2.3"}`})
-	when := time.Unix(1_700_000_000, 0)
-	if err := os.Chtimes(installed, when, when); err != nil {
-		t.Fatal(err)
+// With no rule reading the index, Composer's metadata changes begin no
+// build and are not compared (nor hashed).
+func TestWorldIgnoredWithoutIndex(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard)
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{}`})
+	if s.needsIndex() {
+		t.Fatal("no rule, an index needed: not the case tested")
 	}
-	before := installedStamp(root)
-	writeTree(t, root, map[string]string{"vendor/composer/installed.json": `{"v": "1.2.4"}`})
-	if err := os.Chtimes(installed, when, when); err != nil {
-		t.Fatal(err)
-	}
-	if installedStamp(root) == before {
-		t.Fatal("a different installed.json, same size and times: same stamp")
-	}
-	// Unreadable (a folder by that name): as if missing.
-	if err := os.Remove(installed); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(installed, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if installedStamp(root) != "" {
-		t.Fatal("a stamp for an unreadable installed.json")
+	s.diskMu.Lock()
+	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "composer", "installed.json"), Type: 1}})
+	s.replay([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}, true, true)
+	s.diskMu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.indexStarts != 0 {
+		t.Fatal("a build begun without an index needed")
 	}
 }

@@ -2,12 +2,14 @@ package project
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project/config"
@@ -368,6 +370,59 @@ func TestComposerWorldIndexedAutoloader(t *testing.T) {
 		w := ComposerWorld(root, []string{filepath.Join(root, "src")}, form, Skipped{}, ix)
 		if !w.Complete || !w.UnseenClass(`ToolPrefix123\Thing`) || w.UnseenClass(`Other\Thing`) {
 			t.Errorf("%q: %+v", form, w)
+		}
+	}
+}
+
+// A vendor folder swapped for one whose installed.json has the same size
+// and times: told apart by its content.
+func TestStampTellsASwapKeepingTimes(t *testing.T) {
+	root := t.TempDir()
+	installed := filepath.Join(root, "vendor", "composer", "installed.json")
+	writeFile(t, installed, `{"v": "1.2.3"}`)
+	when := time.Unix(1_700_000_000, 0)
+	if err := os.Chtimes(installed, when, when); err != nil {
+		t.Fatal(err)
+	}
+	before := InstalledStamp(root)
+	writeFile(t, installed, `{"v": "1.2.4"}`)
+	if err := os.Chtimes(installed, when, when); err != nil {
+		t.Fatal(err)
+	}
+	if InstalledStamp(root) == before {
+		t.Fatal("a different installed.json, same size and times: same stamp")
+	}
+	// Unreadable (a folder by that name): as if missing.
+	if err := os.Remove(installed); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(installed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if InstalledStamp(root) != "" {
+		t.Fatal("a stamp for an unreadable installed.json")
+	}
+}
+
+// The installed.json stamp of a large vendor directory (a folder event
+// above it reads it once a batch).
+func BenchmarkInstalledStamp(b *testing.B) {
+	dir := b.TempDir()
+	var sb strings.Builder
+	sb.WriteString(`{"packages": [`)
+	for i := range 4000 {
+		if i > 0 {
+			sb.WriteString(",")
+		}
+		fmt.Fprintf(&sb, `{"name": "vendor/package-%d", "version": "1.2.%d", "autoload": {"psr-4": {"Vendor\\\\Package%d\\\\": "src/"}}, "description": "%s"}`, i, i, i, strings.Repeat("x", 800))
+	}
+	sb.WriteString(`]}`)
+	writeFile(b, filepath.Join(dir, "vendor", "composer", "installed.json"), sb.String())
+	b.SetBytes(int64(sb.Len()))
+	b.ReportAllocs()
+	for b.Loop() {
+		if InstalledStamp(dir) == "" {
+			b.Fatal("no stamp")
 		}
 	}
 }
