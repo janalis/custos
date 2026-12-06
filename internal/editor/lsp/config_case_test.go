@@ -23,15 +23,17 @@ func TestTouchesInAnotherCase(t *testing.T) {
 		{"PROJ/Custos.JSON", 2, true},
 		{"proj/RULES", 3, true},
 		{"proj/rules", 1, true}, // moved into place, a.json there
-		{"proj", 2, false},      // a folder's own change
+		{"proj", 2, true},       // a folder replaced, merged into one change
 		{"proj/custos.jso", 2, false},
 	} {
 		if got := touches(inputs, []fileChange{{URI: "file://" + filepath.Join(base, filepath.FromSlash(c.changed)), Type: c.typ}}); got != c.want {
 			t.Errorf("%s %d: %v, want %v", c.changed, c.typ, got, c.want)
 		}
 	}
-	if touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 1}}) {
-		t.Error("a folder created without the input in it")
+	for _, typ := range []int{1, 2} {
+		if touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: typ}}) {
+			t.Errorf("a folder %d without the input in it", typ)
+		}
 	}
 }
 
@@ -76,9 +78,9 @@ func TestWorldChangedByAFolder(t *testing.T) {
 	}
 }
 
-// What a folder event rebuilds: deleted, the world; created, once
-// installed.json is in it (moved into place); changed, nothing. The
-// filesystem root names nothing.
+// What a folder event rebuilds: deleted, the world; created or changed,
+// once installed.json is in it (moved into place). The filesystem root
+// names nothing.
 func TestWorldChangedByFolderEvents(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
@@ -92,8 +94,8 @@ func TestWorldChangedByFolderEvents(t *testing.T) {
 	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
 		t.Error("vendor moved into place: world kept")
 	}
-	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
-		t.Error("vendor changed: world rebuilt")
+	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
+		t.Error("vendor replaced, reported changed: world kept")
 	}
 	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 3}}) {
 		t.Error("vendor deleted: world kept")

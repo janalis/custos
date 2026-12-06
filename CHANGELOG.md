@@ -119,8 +119,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   reports it in another letter case (as macOS disks allow). A project
   path created in another case retries an index build that failed
   without it. On a disk that tells cases apart, a file or folder
-  differing only in case may then reload the configuration, or rebuild
-  the whole index, once more than needed.
+  differing only in case may then reload the configuration, rebuild the
+  whole index, or retry a failed build, once more than needed.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document

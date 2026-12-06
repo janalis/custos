@@ -966,9 +966,10 @@ func below(path, dir string) bool {
 
 // reaches reports whether the change ch, at the clean path, may change the
 // input file: it names the input, in any case, or a folder holding it
-// deleted, or created with the input there now (moved into place). A
-// watcher reporting a folder there already as created costs one reload
-// more; a folder's own change (Type 2) changes nothing below it.
+// deleted, or created or changed with the input there now (moved into
+// place; a watcher may merge a folder deleted and created into one
+// change). A missed reload leaves stale settings; a folder reported
+// created or changed for nothing costs one reload more.
 func reaches(ch fileChange, path, input string) bool {
 	switch {
 	case !project.AtOrBelow(input, path): // most changes: cheapest first
@@ -978,7 +979,7 @@ func reaches(ch fileChange, path, input string) bool {
 	case !namesAPath(path):
 		return false
 	}
-	return ch.Type == 3 || ch.Type == 1 && exists(input)
+	return ch.Type == 3 || exists(input)
 }
 
 // exists reports whether a file is at path.
@@ -1119,13 +1120,13 @@ func touches(paths []string, changes []fileChange) bool {
 // description, changes nothing).
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	composer, installed := project.WorldInputs(root)
-	keyRead := false // composer.json read once a call
+	keyRead := false // the world key compared once a call
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
 		if reaches(ch, path, installed) {
 			return true
 		}
-		if reaches(ch, path, composer) && !keyRead {
+		if !keyRead && reaches(ch, path, composer) {
 			keyRead = true
 			s.mu.Lock()
 			key := s.worldKey
