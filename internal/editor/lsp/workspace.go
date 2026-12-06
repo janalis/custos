@@ -27,6 +27,15 @@ import (
 // and, if so, marks the index as being built: file changes arriving from
 // now on are queued for buildIndex instead of being dropped.
 func (s *Server) beginIndexing() bool {
+	// What the build will read of the world, or a later version: read with
+	// no lock held.
+	s.mu.Lock()
+	cfg := s.cfg
+	s.mu.Unlock()
+	stamp, key := "", ""
+	if cfg != nil {
+		stamp, key = installedStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.engine == nil || !s.engine.NeedsIndex() {
@@ -35,9 +44,7 @@ func (s *Server) beginIndexing() bool {
 	s.indexing, s.indexFailed = true, false
 	s.indexGeneration++
 	s.indexStarts++
-	if s.cfg != nil {
-		s.buildStamp = installedStamp(s.cfg.Root) // read by it, or a later one
-	}
+	s.buildStamp, s.buildKey = stamp, key
 	if s.indexCancel != nil {
 		s.indexCancel() // superseded: stop indexing for it
 	}
@@ -1215,6 +1222,9 @@ func (s *Server) worldMoved(root string, changes []fileChange, installed bool) b
 			keyRead = true
 			s.mu.Lock()
 			key := s.worldKey
+			if s.indexing {
+				key = s.buildKey // the build running reads it, or a later one
+			}
 			s.mu.Unlock()
 			if project.ComposerWorldKey(root) != key {
 				return true

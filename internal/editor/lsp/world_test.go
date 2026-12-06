@@ -471,3 +471,25 @@ func TestStampDuringABuild(t *testing.T) {
 	}
 	s.buildIndex()
 }
+
+// While an index builds, composer.json is compared with the one there as
+// the build began: a save changing nothing it reads, the first build's
+// included, restarts nothing.
+func TestComposerKeyDuringABuild(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() { // the first build: no world published
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	composer := []fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}
+	writeTree(t, dir, map[string]string{"composer.json": `{"description": "x", "autoload":{"psr-4":{"A\\":"src/"}}}`})
+	if s.worldChanged(dir, composer) {
+		t.Error("composer.json saved, its world the same: build restarted")
+	}
+	writeTree(t, dir, map[string]string{"composer.json": `{"autoload":{"psr-4":{"B\\":"src/"}}}`})
+	if !s.worldChanged(dir, composer) {
+		t.Error("composer.json autoload changed: build kept")
+	}
+	s.buildIndex()
+}

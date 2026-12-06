@@ -221,9 +221,10 @@ type Server struct {
 	worldKey string
 	// worldStamp is installedStamp of the installed.json it read.
 	worldStamp string
-	// buildStamp is installedStamp as the index build running began.
-	buildStamp string
-	flow       *flow.Snapshot
+	// buildStamp and buildKey are installedStamp and the world key as the
+	// index build running began.
+	buildStamp, buildKey string
+	flow                 *flow.Snapshot
 	// flowBuild is the build flow was published from, and flowSymbols the
 	// symbols of each open buffer it was built with: an edit keeping a
 	// buffer's declarations updates the build instead of redoing it.
