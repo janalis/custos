@@ -100,17 +100,18 @@ func TestMarkUnreadRecordsEverySpelling(t *testing.T) {
 	}
 }
 
-// foldKey gives two paths one key exactly when sameFolder holds.
-func TestFoldKeyAgreesWithSameFolder(t *testing.T) {
+// foldHash gives two paths one hash exactly when sameFolder holds (no
+// collision among these).
+func TestFoldHashAgreesWithSameFolder(t *testing.T) {
 	paths := []string{
 		"/w/pkg", "/w/Pkg", "/W/PKG", "/w/pk", "/w/é", "/w/É", "/w/k", "/w/K", "/w/K",
-		"/w/s", "/w/ſ", "/w/σ", "/w/ς", "/w/Σ", "/w/\xff", "/w/\xfe", "/w/�", "/",
+		"/w/s", "/w/ſ", "/w/σ", "/w/ς", "/w/Σ", "/w/\xff", "/w/\u00ff", "/w/\xfe", "/w/�", "/",
 	}
 	for _, a := range paths {
 		for _, b := range paths {
 			a, b := filepath.FromSlash(a), filepath.FromSlash(b)
-			if (foldKey(a) == foldKey(b)) != sameFolder(a, b) {
-				t.Errorf("%q, %q: keys %q, %q; same folder %v", a, b, foldKey(a), foldKey(b), sameFolder(a, b))
+			if (foldHash(a) == foldHash(b)) != sameFolder(a, b) {
+				t.Errorf("%q, %q: hashes %x, %x; same folder %v", a, b, foldHash(a), foldHash(b), sameFolder(a, b))
 			}
 		}
 	}
@@ -140,5 +141,21 @@ func TestMarkUnreadWithNothingRead(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	if s.markUnread([]string{filepath.FromSlash("/w/pkg")}, []string{filepath.FromSlash("/w/gone")}) || s.formatStale != nil {
 		t.Errorf("records with nothing read: %v", s.formatStale)
+	}
+}
+
+// Hashes colliding, a change records only the folders it names.
+func TestMarkUnreadThroughCollisions(t *testing.T) {
+	defer func(h func(string) uint64) { foldHashOf = h }(foldHashOf)
+	foldHashOf = func(string) uint64 { return 0 }
+	root := filepath.Join(string(filepath.Separator), "w")
+	a, b := filepath.Join(root, "pkg"), filepath.Join(root, "other")
+	s := &Server{docs: map[string]*document{}, formatRead: map[string]bool{a: true, b: true}}
+	if s.markUnread([]string{filepath.Join(root, "PKG")}, nil) || !s.formatStale[a] || s.formatStale[b] {
+		t.Errorf("an .editorconfig changed: %v", s.formatStale)
+	}
+	s.formatStale = nil
+	if s.markUnread(nil, []string{filepath.Join(root, "Pkg")}) || !s.formatStale[a] || s.formatStale[b] {
+		t.Errorf("a folder gone: %v", s.formatStale)
 	}
 }

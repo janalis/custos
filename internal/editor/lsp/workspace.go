@@ -861,30 +861,36 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	// Recorded as the documents spell them, every spelling (see
 	// formatStaleAbove), found in any case through one index of the
 	// folders read.
-	var spellings map[string][]string
+	var spellings map[uint64][]string
 	readAs := func(dir string) []string {
 		if len(s.formatRead) == 0 {
 			return nil
 		}
 		if spellings == nil {
-			spellings = make(map[string][]string, len(s.formatRead))
+			spellings = make(map[uint64][]string, len(s.formatRead))
 			for key := range s.formatRead {
-				k := foldKey(key)
-				spellings[k] = append(spellings[k], key)
+				h := foldHashOf(key)
+				spellings[h] = append(spellings[h], key)
 			}
 		}
-		return spellings[foldKey(dir)]
+		return spellings[foldHashOf(dir)] // to check: a hash may collide
 	}
 	var read []string
 	for _, dir := range unread {
-		read = append(read, readAs(dir)...)
+		for _, key := range readAs(dir) {
+			if sameFolder(key, dir) {
+				read = append(read, key)
+			}
+		}
 	}
 	for _, dir := range gone {
 		for _, key := range readAs(dir) {
-			if s.formatStale == nil {
-				s.formatStale = map[string]bool{}
+			if sameFolder(key, dir) {
+				if s.formatStale == nil {
+					s.formatStale = map[string]bool{}
+				}
+				s.formatStale[key] = true
 			}
-			s.formatStale[key] = true
 		}
 	}
 	for _, d := range s.docs {
@@ -902,27 +908,44 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	return false
 }
 
-// foldKey returns path with every letter as the smallest of its cases
-// (Unicode simple folding): two clean paths naming one folder in any case
-// (see sameFolder) have one key. Bytes not UTF-8 stay as they are.
-func foldKey(path string) string {
-	var b strings.Builder
-	b.Grow(len(path))
-	for path != "" {
-		r, n := utf8.DecodeRuneInString(path)
-		switch {
-		case r == utf8.RuneError && n == 1:
-			b.WriteByte(path[0])
-		default:
-			least := r
-			for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
-				least = min(least, f)
-			}
-			b.WriteRune(least)
-		}
-		path = path[n:]
+// foldHashOf is foldHash (a test seam: collisions).
+var foldHashOf = foldHash
+
+// foldedRune returns the first letter of path, not ASCII, as the smallest
+// of its cases (a byte not UTF-8 apart from every letter), and its length.
+func foldedRune(path string) (uint32, int) {
+	r, n := utf8.DecodeRuneInString(path)
+	if r == utf8.RuneError && n == 1 {
+		return uint32(path[0]) | 1<<31, 1
 	}
-	return b.String()
+	least := r
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		least = min(least, f)
+	}
+	return uint32(least), n
+}
+
+// foldHash returns a hash of path with every letter as the smallest of
+// its cases (Unicode simple folding; an ASCII letter's is its upper case):
+// two clean paths naming one folder in any case (see sameFolder) hash
+// alike. Bytes not UTF-8 hash apart from every letter. No allocation.
+func foldHash(path string) uint64 {
+	const prime = 1099511628211
+	h := uint64(14695981039346656037) // FNV-1a
+	for i := 0; i < len(path); {
+		if c := path[i]; c < utf8.RuneSelf { // ASCII, inline
+			if 'a' <= c && c <= 'z' {
+				c -= 'a' - 'A'
+			}
+			h = (h ^ uint64(c)) * prime
+			i++
+			continue
+		}
+		v, n := foldedRune(path[i:])
+		h = (h ^ uint64(v)) * prime
+		i += n
+	}
+	return h
 }
 
 // afterIndex configures again, once an index build ended, when a stale
@@ -950,7 +973,8 @@ func sameFolder(a, b string) bool {
 }
 
 // editorConfigName reports whether a file named base is an .editorconfig,
-// in any case.
+// in any case (created or deleted, every name is reported; changed, a
+// client matching the watched name exactly reports only .editorconfig).
 func editorConfigName(base string) bool {
 	return strings.EqualFold(base, ".editorconfig")
 }
