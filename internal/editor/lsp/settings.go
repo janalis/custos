@@ -107,8 +107,13 @@ func (s *Server) configure() error {
 	// The files the index build reads changed: built again.
 	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
 	// A rule reading the index enabled, none before: built (again, if one
-	// was kept, unread while none needed it).
-	enabled := s.engine != nil && !s.engine.NeedsIndex() && e.NeedsIndex()
+	// was kept, unread while none needed it). With no engine before (the
+	// configuration failed), once initialized began none.
+	indexed := s.engine != nil && s.engine.NeedsIndex()
+	enabled := e.NeedsIndex() && !indexed && (s.engine != nil || s.initialized)
+	// A flow rule enabled, none before: the summaries are built (by the
+	// index build, if one begins).
+	flowEnabled := s.engine != nil && !s.engine.NeedsFlow() && e.NeedsFlow()
 	restart := modeChanged || scopeChanged || enabled || s.indexing
 	if restart {
 		s.indexGeneration++
@@ -147,6 +152,8 @@ func (s *Server) configure() error {
 	}
 	if restart && s.beginIndexing() {
 		go s.buildIndex()
+	} else if flowEnabled {
+		s.queueRefresh(true)
 	}
 	return nil
 }

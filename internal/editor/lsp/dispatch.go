@@ -14,6 +14,9 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 	case "initialize":
 		return s.initialize(m.Params)
 	case "initialized":
+		s.mu.Lock()
+		s.initialized = true
+		s.mu.Unlock()
 		if s.watchDynamic {
 			s.registerWatchers()
 		}
