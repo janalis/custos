@@ -971,9 +971,11 @@ func below(path, dir string) bool {
 // more; a folder's own change (Type 2) changes nothing below it.
 func reaches(ch fileChange, path, input string) bool {
 	switch {
-	case sameFolder(path, input):
+	case !project.AtOrBelow(input, path): // most changes: cheapest first
+		return false
+	case project.AtOrBelow(path, input): // the input itself
 		return true
-	case !namesAPath(path) || !project.AtOrBelow(input, path):
+	case !namesAPath(path):
 		return false
 	}
 	return ch.Type == 3 || ch.Type == 1 && exists(input)
@@ -989,7 +991,7 @@ func exists(path string) bool {
 // a folder below a root: "." (a URI naming nothing) and a volume root,
 // which holds every path, do not.
 func namesAPath(path string) bool {
-	return filepath.Dir(path) != path
+	return filepath.Dir(path) != path && path != filepath.VolumeName(path) // a bare drive (C:) too
 }
 
 // sameFolder reports whether a and b name one folder (or file), in any

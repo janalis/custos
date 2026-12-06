@@ -135,7 +135,7 @@ func TestFormattingRuleFollowsEditorConfig(t *testing.T) {
 }
 
 // writeTree writes files (name → content) under dir.
-func writeTree(t *testing.T, dir string, files map[string]string) {
+func writeTree(t testing.TB, dir string, files map[string]string) {
 	t.Helper()
 	for name, body := range files {
 		p := filepath.Join(dir, name)

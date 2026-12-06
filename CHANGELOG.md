@@ -114,8 +114,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   reconfigure once more than needed.
 - In the editor, a `custos.json` or custom rule file changed reloads the
   configuration, a baseline changed is read again, and a `composer.json`
-  or `installed.json` changed (or the `vendor` folder deleted as one
-  event) rebuilds the project's dependencies, also when the editor
+  or `installed.json` changed (or the `vendor` folder deleted, or moved
+  into place, as one event) rebuilds the project's dependencies, also when the editor
   reports it in another letter case (as macOS disks allow). A project
   path created in another case retries an index build that failed
   without it. On a disk that tells cases apart, a file or folder

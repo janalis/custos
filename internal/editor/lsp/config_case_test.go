@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 
@@ -118,5 +119,24 @@ func TestWorldChangedByComposerAlone(t *testing.T) {
 	writeTree(t, root, map[string]string{"composer.json": `{"config":{"vendor-dir":"../deps"},"autoload":{"psr-4":{"B\\":"src/"}}}`})
 	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 3}}) {
 		t.Error("the root deleted, composer.json changed: world kept")
+	}
+}
+
+// The configuration and world checks of a git checkout's batch: a thousand
+// PHP files changed below the root, none an input.
+func BenchmarkConfigInputsChecks(b *testing.B) {
+	root := filepath.Join(b.TempDir(), "Proj")
+	writeTree(b, root, map[string]string{"composer.json": "{}", "custos.json": "{}"})
+	inputs := []string{filepath.Join(root, "custos.json"), filepath.Join(root, "rules", "a.json")}
+	changes := make([]fileChange, 1000)
+	for i := range changes {
+		changes[i] = fileChange{URI: "file://" + filepath.Join(root, "src", "Module", fmt.Sprintf("C%d.php", i)), Type: 2}
+	}
+	s := &Server{worldKey: project.ComposerWorldKey(root)}
+	b.ReportAllocs()
+	for b.Loop() {
+		if touches(inputs, changes) || s.worldChanged(root, changes) {
+			b.Fatal("a PHP file taken for an input")
+		}
 	}
 }
