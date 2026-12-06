@@ -289,7 +289,7 @@ func TestProjectRootsForgetCleans(t *testing.T) {
 	}
 }
 
-// Relative roots (the CLI's): a path forgets the roots below it only.
+// Relative roots (a snapshot's): a path forgets the roots below it only.
 func TestProjectRootsForgetRelative(t *testing.T) {
 	asked := 0
 	r := NewProjectRoots(func(string) bool { asked++; return false }, "")
@@ -301,5 +301,9 @@ func TestProjectRootsForgetRelative(t *testing.T) {
 	r.Path(b)
 	if asked != n {
 		t.Error("a relative path forgot every root")
+	}
+	r.Path(a)
+	if asked == n {
+		t.Error("a relative path kept the roots below it")
 	}
 }
