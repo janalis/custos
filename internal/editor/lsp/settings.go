@@ -139,8 +139,11 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	if !e.NeedsFlow() && s.flowCancel != nil {
 		s.flowCancel() // no rule reads the summaries a build makes now
+		s.flowCtx, s.flowCancel = nil, nil
 	}
-	if modeChanged {
+	if modeChanged || enabled {
+		// Read another way, or kept unread (its world not followed) while
+		// no rule needed it: none read until built again.
 		s.index = nil
 		s.flow = nil
 	}
