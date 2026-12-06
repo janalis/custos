@@ -167,7 +167,9 @@ func TestConfigurationAndWorldBuildOnce(t *testing.T) {
 		mu.Unlock()
 		return discover(paths, exclude)
 	}
+	s.diskMu.Lock() // as the file event worker
 	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + filepath.Join(dir, "composer.json"), Type: 1}})
+	s.diskMu.Unlock()
 	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
 	for {
 		s.mu.Lock()
@@ -411,4 +413,61 @@ func TestBatchOfABuildEndedApplied(t *testing.T) {
 	if s.unread != nil {
 		t.Fatal("held for no build")
 	}
+}
+
+// Changes queued during a build a later batch replaced replay before that
+// batch when its build fails: a file deleted then created stays indexed.
+func TestFailedBuildReplaysInOrder(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}"})
+	a := filepath.Join(dir, "a.php")
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	if !s.beginIndexing() { // build A in progress
+		t.Fatal("no index wanted")
+	}
+	s.diskMu.Lock() // as the file event worker: the builds end after
+	if err := os.Remove(a); err != nil {
+		t.Fatal(err)
+	}
+	s.applyChanges([]fileChange{{URI: "file://" + a, Type: 3}}) // queued during A
+	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}", "custos.json": `{"paths": [".", "lib"]}`})
+	s.applyChanges([]fileChange{{URI: "file://" + a, Type: 1}, {URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}}) // begins B, which fails
+	s.diskMu.Unlock()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, ix, failed := s.indexing, s.index, s.indexFailed
+		s.mu.Unlock()
+		if !busy && failed && ix != nil && ix.Symbols(a) != nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("building %v, failed %v: a.php there, not indexed", busy, failed)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// While an index builds, a folder above installed.json is compared with
+// the installed.json there as the build began: the first build included.
+func TestStampDuringABuild(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() { // the first build: no world published
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	vendor := []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2}}
+	if s.worldChanged(dir, vendor) {
+		t.Error("vendor changed, installed.json as the build began: build restarted")
+	}
+	writeTree(t, dir, map[string]string{"vendor/composer/installed.json": `{"packages": [{}]}`})
+	if !s.worldChanged(dir, vendor) {
+		t.Error("vendor changed, installed.json since: build kept")
+	}
+	s.buildIndex()
 }

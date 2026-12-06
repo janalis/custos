@@ -35,6 +35,9 @@ func (s *Server) beginIndexing() bool {
 	s.indexing, s.indexFailed = true, false
 	s.indexGeneration++
 	s.indexStarts++
+	if s.cfg != nil {
+		s.buildStamp = installedStamp(s.cfg.Root) // read by it, or a later one
+	}
 	if s.indexCancel != nil {
 		s.indexCancel() // superseded: stop indexing for it
 	}
@@ -55,7 +58,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	abandoned := s.indexing && s.indexGeneration == generation && s.cfg == cfg
 	var queued []fileChange
 	if abandoned {
-		queued = slices.Concat(s.unread, s.pending) // in the order they came
+		queued = slices.Concat(s.unread, s.pending) // in the order they came (see applyOrHold)
 		s.indexing, s.indexFailed, s.unread, s.pending = false, true, nil, nil
 		if s.indexCancel != nil {
 			s.indexCancel() // nothing reads the build's context any longer
@@ -112,7 +115,10 @@ func (s *Server) applyOrHold(changes []fileChange, began bool) (refresh, reflow 
 		s.mu.Lock()
 		held := s.indexing // not ended since by a configuration needing no index
 		if held {
-			s.unread = append(s.unread, changes...)
+			// Those queued before them too: the build read them, and on its
+			// failure they replay first, in the order they came.
+			s.unread = slices.Concat(s.unread, s.pending, changes)
+			s.pending = nil
 		}
 		s.mu.Unlock()
 		if held {
@@ -503,9 +509,9 @@ func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 		path := filepath.Clean(uriToPath(ch.URI))
 		// Created, or a folder deleted and created merged into one change
 		// (a file saved retries nothing).
-		if (ch.Type == 1 || ch.Type == 2 && isDir(path)) && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
+		if (ch.Type == 1 || ch.Type == 2) && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
 			return project.AtOrBelow(filepath.Join(cfg.Root, p), path)
-		}) {
+		}) && (ch.Type == 1 || isDir(path)) {
 			// Every project path there now: the build may succeed.
 			return !slices.ContainsFunc(cfg.Paths, func(p string) bool {
 				_, err := os.Stat(filepath.Join(cfg.Root, p))
@@ -1231,11 +1237,15 @@ func installedStamp(root string) string {
 }
 
 // stampMoved reports whether installed.json under root differs from the
-// one the index world read.
+// one the index world read, or, while an index builds, from the one there
+// as it began: it reads that one or a later one.
 func (s *Server) stampMoved(root string) bool {
 	stamp := installedStamp(root)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.indexing {
+		return stamp != s.buildStamp
+	}
 	return stamp != s.worldStamp
 }
 
