@@ -238,6 +238,13 @@ func TestAtOrBelow(t *testing.T) {
 		{"/w/\xff", "/w/\xef\xbf\xbd", false}, // nor the replacement rune
 		{"/w/\xef\xbf\xbd", "/w/\xff", false},
 		{"/w/\xef", "/w/\xef\xbf\xbd", false}, // a lead byte cut short
+		{"a/b", ".", true},                    // relative roots
+		{".", ".", true},
+		{"..", ".", false},
+		{"../a", ".", false},
+		{"..a", ".", true},
+		{"/a", ".", false},
+		{"A/b", "a", true},
 	} {
 		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
 		if got := atOrBelow(path, dir); got != c.want {
@@ -279,5 +286,20 @@ func TestProjectRootsForgetCleans(t *testing.T) {
 	r.Path(b)
 	if asked != n {
 		t.Error("a fallback not clean forgot every root")
+	}
+}
+
+// Relative roots (the CLI's): a path forgets the roots below it only.
+func TestProjectRootsForgetRelative(t *testing.T) {
+	asked := 0
+	r := NewProjectRoots(func(string) bool { asked++; return false }, "")
+	a, b := filepath.FromSlash("a/b/A.php"), filepath.FromSlash("c/B.php")
+	r.Path(a)
+	r.Path(b)
+	r.Forget(filepath.FromSlash("a/b"))
+	n := asked
+	r.Path(b)
+	if asked != n {
+		t.Error("a relative path forgot every root")
 	}
 }

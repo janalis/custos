@@ -103,6 +103,9 @@ func (r *ProjectRoots) Forget(paths ...string) {
 // any case (a filesystem may ignore it: forgetting more on one that does
 // not costs a look only).
 func atOrBelow(path, dir string) bool {
+	if dir == "." { // relative paths: those not climbing out
+		return !filepath.IsAbs(path) && path != ".." && !strings.HasPrefix(path, ".."+string(filepath.Separator))
+	}
 	last := rune(0)
 	for dir != "" {
 		if path == "" {
