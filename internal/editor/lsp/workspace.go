@@ -33,6 +33,7 @@ func (s *Server) beginIndexing() bool {
 	}
 	s.indexing, s.indexFailed = true, false
 	s.indexGeneration++
+	s.indexStarts++
 	if s.indexCancel != nil {
 		s.indexCancel() // superseded: stop indexing for it
 	}
@@ -86,7 +87,16 @@ func (s *Server) replay(queued []fileChange) (reflow bool) {
 	}
 	defer s.guard("replaying file changes", func() { reflow = true })
 	// Their inputs (configuration, baseline, world, format settings, roots)
-	// were looked at as they arrived: what changed restarted the build.
+	// were looked at as they arrived: what changed restarted the build. But
+	// composer.json was compared with the world of the index then, not with
+	// the one the build read: an edit undone meanwhile builds again.
+	s.mu.Lock()
+	cfg := s.cfg
+	s.mu.Unlock()
+	if cfg != nil && s.worldMoved(cfg.Root, queued, false) && s.beginIndexing() {
+		go s.buildIndex() // reads the rest from disk
+		return false
+	}
 	_, reflow = s.applyToIndex(queued)
 	return reflow
 }
@@ -582,7 +592,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, rebuilding bool) {
 	started := false // an index build, by configure
 	if inputs || formatChanged {
 		s.mu.Lock()
-		generation := s.indexGeneration
+		starts := s.indexStarts
 		s.mu.Unlock()
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
@@ -591,7 +601,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, rebuilding bool) {
 		defer func() { refresh = true }()
 		s.mu.Lock()
 		cfg = s.cfg
-		started = s.indexing && s.indexGeneration != generation
+		started = s.indexStarts != starts // ended already or not: it read these
 		s.mu.Unlock()
 	}
 	if s.projectRootsMoved(changes) {
@@ -1150,11 +1160,18 @@ func touches(paths []string, changes []fileChange) bool {
 // project.ComposerWorldKey summarizes (another field, such as the
 // description, changes nothing).
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
-	composer, installed := project.WorldInputs(root)
+	return s.worldMoved(root, changes, true)
+}
+
+// worldMoved is worldChanged; without installed, it looks at composer.json
+// alone: the one input whose change is told by comparing with the world
+// the index holds (see replay).
+func (s *Server) worldMoved(root string, changes []fileChange, installed bool) bool {
+	composer, installedJSON := project.WorldInputs(root)
 	keyRead := false // the world key compared once a call
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		if reaches(ch, path, installed) {
+		if installed && reaches(ch, path, installedJSON) {
 			return true
 		}
 		if !keyRead && reaches(ch, path, composer) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -183,5 +184,61 @@ func TestConfigurationAndWorldBuildOnce(t *testing.T) {
 	defer mu.Unlock()
 	if builds != 1 {
 		t.Fatalf("%d builds started", builds)
+	}
+}
+
+// composer.json edited, then the edit undone while the build it started
+// runs: replayed, the change is compared with the world that build read,
+// and builds again.
+func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"composer.json": `{}`})
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	undone := project.ComposerWorldKey(dir)
+	writeTree(t, dir, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
+	if !s.beginIndexing() { // the edit's build, which reads it
+		t.Fatal("no index wanted")
+	}
+	// Undone as the build runs: equal to the index's world then, held back.
+	discover := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = discover })
+	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
+		discoverIndexFiles = discover
+		files, err := discover(paths, exclude)
+		writeTree(t, dir, map[string]string{"composer.json": `{}`})
+		s.mu.Lock()
+		s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2})
+		s.mu.Unlock()
+		return files, err
+	}
+	s.mu.Lock()
+	starts := s.indexStarts
+	s.mu.Unlock()
+	s.buildIndex()
+	s.mu.Lock()
+	rebuilt := s.indexStarts != starts
+	s.mu.Unlock()
+	if !rebuilt {
+		t.Fatal("the world of an edit undone kept")
+	}
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, key := s.indexing, s.worldKey
+		s.mu.Unlock()
+		if !busy {
+			if key != undone {
+				t.Fatal("the world published is not the one on disk")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("index not built")
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

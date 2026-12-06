@@ -172,6 +172,7 @@ type Server struct {
 	// file changes arriving meanwhile are queued in pending and replayed.
 	indexing        bool
 	indexGeneration uint64
+	indexStarts     uint64 // the builds begun (see beginIndexing)
 	// indexFailed: the last index build was abandoned, and none began
 	// since; a change of the project paths, or one created, builds again.
 	indexFailed bool
