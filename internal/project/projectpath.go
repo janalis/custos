@@ -114,10 +114,13 @@ func trimFolder(path, dir string) (string, bool) {
 	if dir == "." { // relative paths: those not climbing out (nor rooted)
 		ok := filepath.VolumeName(path) == "" && !strings.HasPrefix(path, string(filepath.Separator)) &&
 			path != ".." && !strings.HasPrefix(path, ".."+string(filepath.Separator))
-		if path == "." {
-			path = ""
+		switch {
+		case !ok:
+			return "", false
+		case path == ".":
+			return "", true
 		}
-		return path, ok
+		return path, true
 	}
 	// The bytes alike first (most of a path below a folder), back to a
 	// rune's start: last only matters as a separator, one byte.

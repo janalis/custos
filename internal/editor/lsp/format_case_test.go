@@ -134,3 +134,11 @@ func BenchmarkMarkUnread(b *testing.B) {
 		s.markUnread(unread, nil)
 	}
 }
+
+// No folder read: no index built.
+func TestMarkUnreadWithNothingRead(t *testing.T) {
+	s := &Server{docs: map[string]*document{}}
+	if s.markUnread([]string{filepath.FromSlash("/w/pkg")}, []string{filepath.FromSlash("/w/gone")}) || s.formatStale != nil {
+		t.Errorf("records with nothing read: %v", s.formatStale)
+	}
+}

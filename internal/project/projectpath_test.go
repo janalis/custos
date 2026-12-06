@@ -331,8 +331,10 @@ func TestTrimFolder(t *testing.T) {
 			t.Errorf("trimFolder(%q, %q) = %q, %v, want %q", path, dir, rest, ok, c.rest)
 		}
 	}
-	if rest, ok := trimFolder(filepath.FromSlash("/q"), filepath.FromSlash("/p")); ok || rest != "" {
-		t.Errorf("outside: %q, %v", rest, ok)
+	for _, c := range [][2]string{{"/q", "/p"}, {"../x", "."}} {
+		if rest, ok := trimFolder(filepath.FromSlash(c[0]), filepath.FromSlash(c[1])); ok || rest != "" {
+			t.Errorf("outside: %q, %v", rest, ok)
+		}
 	}
 }
 

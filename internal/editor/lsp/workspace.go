@@ -863,10 +863,14 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	// folders read.
 	var spellings map[string][]string
 	readAs := func(dir string) []string {
+		if len(s.formatRead) == 0 {
+			return nil
+		}
 		if spellings == nil {
 			spellings = make(map[string][]string, len(s.formatRead))
 			for key := range s.formatRead {
-				spellings[foldKey(key)] = append(spellings[foldKey(key)], key)
+				k := foldKey(key)
+				spellings[k] = append(spellings[k], key)
 			}
 		}
 		return spellings[foldKey(dir)]

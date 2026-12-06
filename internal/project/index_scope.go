@@ -94,8 +94,9 @@ func (sc *Scope) Formats(dir string) bool {
 		if AtOrBelow(p, dir) {
 			return true
 		}
-		// In any case (a filesystem may ignore it): the walk checks dir as
-		// p's walk spells it.
+		// In any case (a filesystem may ignore it): p's part of dir as p
+		// spells it, the rest as dir does (an excluded or hidden name
+		// spelled otherwise below p is missed).
 		if rest, ok := trimFolder(dir, p); ok && !sc.linked[p] && entered(p, filepath.Join(p, rest), sc.exclude) {
 			return true
 		}
