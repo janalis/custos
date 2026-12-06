@@ -964,6 +964,27 @@ func below(path, dir string) bool {
 	return project.AtOrBelow(path, dir) && !project.AtOrBelow(dir, path)
 }
 
+// reaches reports whether the change ch, at the clean path, may change the
+// input file: it names the input, in any case, or a folder holding it
+// deleted, or created with the input there now (moved into place). A
+// watcher reporting a folder there already as created costs one reload
+// more; a folder's own change (Type 2) changes nothing below it.
+func reaches(ch fileChange, path, input string) bool {
+	switch {
+	case sameFolder(path, input):
+		return true
+	case !namesAPath(path) || !project.AtOrBelow(input, path):
+		return false
+	}
+	return ch.Type == 3 || ch.Type == 1 && exists(input)
+}
+
+// exists reports whether a file is at path.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
 // namesAPath reports whether the clean path an event gives names a file or
 // a folder below a root: "." (a URI naming nothing) and a volume root,
 // which holds every path, do not.
@@ -1079,17 +1100,11 @@ func holdsFormatConfig(dir string, applies func(string) bool) bool {
 	return found
 }
 
-// touches reports whether changes name one of paths, or a folder holding
-// one (created or deleted as one event), in any case (a filesystem may
-// ignore it).
+// touches reports whether changes may change one of paths (see reaches).
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
 		changed := filepath.Clean(uriToPath(ch.URI))
-		// In any case; a folder's own change (Type 2) touches nothing below
-		// it.
-		if namesAPath(changed) && slices.ContainsFunc(paths, func(p string) bool {
-			return project.AtOrBelow(p, changed) && (ch.Type != 2 || sameFolder(p, changed))
-		}) {
+		if slices.ContainsFunc(paths, func(p string) bool { return reaches(ch, changed, p) }) {
 			return true
 		}
 	}
@@ -1104,17 +1119,11 @@ func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	composer, installed := project.WorldInputs(root)
 	keyRead := false // composer.json read once a call
 	for _, ch := range changes {
-		// Either, in any case, or a folder holding it deleted as one event.
-		// A folder created is not enough: the file's own creation is
-		// reported too (it is watched), once there.
 		path := filepath.Clean(uriToPath(ch.URI))
-		names := func(input string) bool {
-			return sameFolder(path, input) || ch.Type == 3 && namesAPath(path) && project.AtOrBelow(input, path)
-		}
-		if names(installed) {
+		if reaches(ch, path, installed) {
 			return true
 		}
-		if names(composer) && !keyRead {
+		if reaches(ch, path, composer) && !keyRead {
 			keyRead = true
 			s.mu.Lock()
 			key := s.worldKey

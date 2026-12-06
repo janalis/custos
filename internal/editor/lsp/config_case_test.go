@@ -3,13 +3,16 @@ package lsp
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/janalis/custos/internal/project"
 )
 
 // The configuration's inputs, the event spelling their folder in another
 // case (a filesystem ignoring it, as macOS's does).
 func TestTouchesInAnotherCase(t *testing.T) {
-	base := filepath.Join(string(filepath.Separator), "w")
-	inputs := []string{filepath.Join(base, "Proj", "custos.json"), filepath.Join(base, "Proj", "rules", "a.json")}
+	base := t.TempDir()
+	writeTree(t, base, map[string]string{"Proj/custos.json": "{}", "Proj/rules/a.json": "{}"})
+	inputs := []string{filepath.Join(base, "Proj", "custos.json"), filepath.Join(base, "Proj", "rules", "a.json"), filepath.Join(base, "Proj", "gone.json")}
 	for _, c := range []struct {
 		changed string
 		typ     int
@@ -18,15 +21,16 @@ func TestTouchesInAnotherCase(t *testing.T) {
 		{"proj/custos.json", 2, true},
 		{"PROJ/Custos.JSON", 2, true},
 		{"proj/RULES", 3, true},
-		{"proj", 1, true},
-		{"proj", 2, false}, // a folder's own change
+		{"proj/rules", 1, true}, // moved into place, a.json there
+		{"proj", 2, false},      // a folder's own change
+		{"proj/custos.jso", 2, false},
 	} {
 		if got := touches(inputs, []fileChange{{URI: "file://" + filepath.Join(base, filepath.FromSlash(c.changed)), Type: c.typ}}); got != c.want {
 			t.Errorf("%s %d: %v, want %v", c.changed, c.typ, got, c.want)
 		}
 	}
-	if touches(inputs, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "custos.jso"), Type: 2}}) {
-		t.Error("custos.jso taken for an input")
+	if touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 1}}) {
+		t.Error("a folder created without the input in it")
 	}
 }
 
@@ -71,23 +75,27 @@ func TestWorldChangedByAFolder(t *testing.T) {
 	}
 }
 
-// What a folder event rebuilds: deleted, the world; changed or created,
-// nothing (the file's own creation is reported). The filesystem root names
-// nothing.
+// What a folder event rebuilds: deleted, the world; created, once
+// installed.json is in it (moved into place); changed, nothing. The
+// filesystem root names nothing.
 func TestWorldChangedByFolderEvents(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
-	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
-	s := &Server{}
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := &Server{worldKey: project.ComposerWorldKey(root)}
 	vendor := "file://" + filepath.Join(root, "vendor")
-	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) || s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
-		t.Error("vendor created or changed: world rebuilt")
+	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
+		t.Error("vendor created empty: world rebuilt")
+	}
+	writeTree(t, root, map[string]string{"vendor/composer/installed.json": "{}"})
+	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
+		t.Error("vendor moved into place: world kept")
+	}
+	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
+		t.Error("vendor changed: world rebuilt")
 	}
 	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 3}}) {
 		t.Error("vendor deleted: world kept")
-	}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "vendor", "composer", "installed.json"), Type: 1}}) {
-		t.Error("installed.json created: world kept")
 	}
 	writeTree(t, root, map[string]string{"src/a.php": "<?php\n"}) // every project path there
 	slash := "file://" + string(filepath.Separator)
@@ -97,17 +105,18 @@ func TestWorldChangedByFolderEvents(t *testing.T) {
 	}
 }
 
-// The project folder deleted, with its composer.json: the world is
-// rebuilt; composer.json created in it again too.
-func TestWorldChangedByTheRootDeleted(t *testing.T) {
+// composer.json alone (the vendor directory elsewhere): its folder
+// deleted rebuilds the world, an unchanged key does not.
+func TestWorldChangedByComposerAlone(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
-	s := &Server{worldKey: "kept"}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 3}, {URI: "file://" + root, Type: 3}}) {
-		t.Error("the root deleted: world kept")
+	writeTree(t, root, map[string]string{"composer.json": `{"config":{"vendor-dir":"../deps"},"autoload":{"psr-4":{"A\\":"src/"}}}`})
+	s := &Server{worldKey: project.ComposerWorldKey(root)}
+	if s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2}}) {
+		t.Error("composer.json unchanged: world rebuilt")
 	}
-	writeTree(t, root, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "composer.json"), Type: 1}}) {
-		t.Error("composer.json created: world kept")
+	writeTree(t, root, map[string]string{"composer.json": `{"config":{"vendor-dir":"../deps"},"autoload":{"psr-4":{"B\\":"src/"}}}`})
+	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 3}}) {
+		t.Error("the root deleted, composer.json changed: world kept")
 	}
 }
