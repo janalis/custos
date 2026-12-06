@@ -30,10 +30,10 @@ func (s *Server) beginIndexing() bool {
 	// What the build will read of the world, or a later version: read with
 	// no lock held.
 	s.mu.Lock()
-	cfg := s.cfg
+	cfg, needed := s.cfg, s.engine != nil && s.engine.NeedsIndex()
 	s.mu.Unlock()
 	stamp, key := "", ""
-	if cfg != nil {
+	if needed && cfg != nil {
 		stamp, key = installedStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
 	}
 	s.mu.Lock()
@@ -109,7 +109,7 @@ func (s *Server) replay(queued []fileChange, published bool) (reflow bool) {
 	if began {
 		go s.buildIndex() // waits for diskMu, held: the changes are held first
 	}
-	_, reflow = s.applyOrHold(queued, began)
+	_, reflow = s.applyOrHold(queued, began, published)
 	return reflow
 }
 
@@ -117,7 +117,7 @@ func (s *Server) replay(queued []fileChange, published bool) (reflow bool) {
 // when they began the index build running, holds them for it: it reads
 // them from disk, and replays them only if it fails. The caller holds
 // diskMu: the build ends after.
-func (s *Server) applyOrHold(changes []fileChange, began bool) (refresh, reflow bool) {
+func (s *Server) applyOrHold(changes []fileChange, began, retry bool) (refresh, reflow bool) {
 	if began {
 		s.mu.Lock()
 		held := s.indexing // not ended since by a configuration needing no index
@@ -132,7 +132,7 @@ func (s *Server) applyOrHold(changes []fileChange, began bool) (refresh, reflow 
 			return false, false
 		}
 	}
-	return s.applyToIndex(changes)
+	return s.applyToIndex(changes, retry)
 }
 
 // queueFileChanges applies a batch of watched-file events after those
@@ -250,7 +250,6 @@ func (s *Server) buildIndex() {
 	// It runs on its own goroutine, outside the request guards.
 	defer s.guard("index", func() { s.abandonIndex(cfg, generation) })
 	start := time.Now()
-	worldKey := project.ComposerWorldKey(cfg.Root)
 	var paths []string
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))
@@ -264,8 +263,9 @@ func (s *Server) buildIndex() {
 	indexed, skipped := project.IndexSourcesSkipping(cfg.Root, files, paths, cfg.Exclude)
 	ix, unread := buildIndexSymbols(ctx, cfg.Root, indexed, cfg.Parse(), cfg.Infer())
 	skipped.Files = append(skipped.Files, unread...)
-	worldStamp := installedStamp(cfg.Root) // as the world reads it, next
-	ix.SetWorld(project.ComposerWorld(cfg.Root, paths, indexed, skipped, ix))
+	// As the world reads them, next.
+	worldStamp, worldKey := installedStamp(cfg.Root), project.ComposerWorldKey(cfg.Root)
+	ix.SetWorld(composerWorld(cfg.Root, paths, indexed, skipped, ix))
 	// The disk holds no unsaved edit: index the open buffers again, parsed
 	// outside the lock.
 	s.mu.Lock()
@@ -571,7 +571,7 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 	refresh, began := s.applyInputs(changes)
-	changed, reflow := s.applyOrHold(changes, began)
+	changed, reflow := s.applyOrHold(changes, began, true)
 	return refresh || changed, reflow
 }
 
@@ -663,7 +663,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 // applyToIndex applies file changes to the index and the complexity view
 // (queued while an index builds), and reports whether the open documents
 // need analyzing again and the flow summaries a build.
-func (s *Server) applyToIndex(changes []fileChange) (refresh, reflow bool) {
+func (s *Server) applyToIndex(changes []fileChange, retry bool) (refresh, reflow bool) {
 	s.mu.Lock()
 	if s.indexing {
 		s.pending = append(s.pending, changes...)
@@ -678,8 +678,13 @@ func (s *Server) applyToIndex(changes []fileChange) (refresh, reflow bool) {
 	}
 	s.mu.Unlock()
 	// A build that failed (a project path missing) is tried again once a
-	// project path comes.
-	if failed && createsProjectPath(cfg, changes) && s.beginIndexing() {
+	// project path comes; the changes are held for it as for any build
+	// (see applyOrHold), and its failure replays them without retry.
+	if retry && failed && createsProjectPath(cfg, changes) && s.beginIndexing() {
+		s.mu.Lock()
+		s.unread = slices.Concat(s.unread, s.pending, changes)
+		s.pending = nil
+		s.mu.Unlock()
 		go s.buildIndex() // reads every other change from disk too
 		return false, false
 	}
@@ -1886,6 +1891,8 @@ var (
 	recoverIndex       = func(run func()) { go run() }
 	discoverIndexFiles = project.Discover
 	buildIndexSymbols  = indexWorkspace
+	// composerWorld reads the index world of a build.
+	composerWorld = project.ComposerWorld
 )
 
 // Build overrides belong to a single server and are captured under its mutex.

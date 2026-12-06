@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -191,8 +192,8 @@ func TestConfigurationAndWorldBuildOnce(t *testing.T) {
 	}
 }
 
-// composer.json edited, then the edit undone while the build it started
-// runs: replayed, the change is compared with the world that build read,
+// composer.json edited as a build runs, read by its world, then the edit
+// undone: replayed, the change is compared with the world that build read,
 // and builds again.
 func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
 	dir := t.TempDir()
@@ -203,21 +204,26 @@ func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
 	}
 	s.buildIndex()
 	undone := project.ComposerWorldKey(dir)
-	writeTree(t, dir, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
-	if !s.beginIndexing() { // the edit's build, which reads it
+	if !s.beginIndexing() { // a build begun as composer.json is undone
 		t.Fatal("no index wanted")
 	}
-	// Undone as the build runs: equal to the index's world then, held back.
-	discover := discoverIndexFiles
-	t.Cleanup(func() { discoverIndexFiles = discover })
+	// Edited once the build began, before its world reads it; undone after:
+	// equal to the world as the build began, held back.
+	discover, world := discoverIndexFiles, composerWorld
+	t.Cleanup(func() { discoverIndexFiles, composerWorld = discover, world })
 	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
 		discoverIndexFiles = discover
-		files, err := discover(paths, exclude)
+		writeTree(t, dir, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
+		return discover(paths, exclude)
+	}
+	composerWorld = func(root string, paths, indexed []string, skipped project.Skipped, ix *index.Index) index.World {
+		composerWorld = world
+		w := world(root, paths, indexed, skipped, ix)
 		writeTree(t, dir, map[string]string{"composer.json": `{}`})
 		s.mu.Lock()
 		s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2})
 		s.mu.Unlock()
-		return files, err
+		return w
 	}
 	s.mu.Lock()
 	starts := s.indexStarts
@@ -407,7 +413,7 @@ func TestBatchOfABuildEndedApplied(t *testing.T) {
 	s.indexing = false
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}"})
-	s.applyOrHold([]fileChange{{URI: "file://" + filepath.Join(dir, "a.php"), Type: 1}}, true)
+	s.applyOrHold([]fileChange{{URI: "file://" + filepath.Join(dir, "a.php"), Type: 1}}, true, true)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.unread != nil {
@@ -492,4 +498,84 @@ func TestComposerKeyDuringABuild(t *testing.T) {
 		t.Error("composer.json autoload changed: build kept")
 	}
 	s.buildIndex()
+}
+
+// A failed build tried again as a project path comes, failing too: the
+// batch is applied to the index kept, and retries no more.
+func TestFailedRetryApplied(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}", "custos.json": `{"paths": [".", "lib"]}`})
+	a := filepath.Join(dir, "a.php")
+	s.mu.Lock()
+	s.indexing = true
+	s.mu.Unlock()
+	if err := s.configure(); err != nil { // lib missing: the build fails
+		t.Fatal(err)
+	}
+	waitIdle := func(what string) {
+		t.Helper()
+		deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+		for {
+			s.mu.Lock()
+			busy := s.indexing
+			s.mu.Unlock()
+			if !busy {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	waitIdle("first build not ended")
+	// An index kept, holding a.php.
+	s.mu.Lock()
+	ix := index.New(nil)
+	ix.Add(extractSource(s.cfg, a, []byte("<?php class A {}")))
+	s.index, s.engine = ix, s.engine.WithIndex(ix)
+	failed := s.indexFailed
+	s.mu.Unlock()
+	if !failed {
+		t.Fatal("the build did not fail: not the case tested")
+	}
+	var mu sync.Mutex
+	builds := 0
+	discover := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = discover })
+	discoverIndexFiles = func([]string, []string) ([]string, error) {
+		mu.Lock()
+		builds++
+		mu.Unlock()
+		return nil, errors.New("unreadable")
+	}
+	if err := os.Mkdir(filepath.Join(dir, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(a); err != nil {
+		t.Fatal(err)
+	}
+	s.diskMu.Lock() // as the file event worker
+	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "lib"), Type: 1}, {URI: "file://" + a, Type: 3}})
+	s.diskMu.Unlock()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, ix := s.indexing, s.index
+		s.mu.Unlock()
+		if !busy && ix != nil && ix.Symbols(a) == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a.php deleted, still indexed")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(testbudget.Of(50 * time.Millisecond)) // a retry again would have run by now
+	mu.Lock()
+	defer mu.Unlock()
+	if builds != 1 {
+		t.Fatalf("%d retries", builds)
+	}
 }
