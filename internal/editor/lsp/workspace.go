@@ -177,8 +177,8 @@ func (s *Server) applyFileChanges() {
 			defer s.diskMu.Unlock()
 			// Changes applied before a panic are followed by a rebuild.
 			defer s.guard("file changes", func() { refresh, reflow = true, true })
-			if reconfigure {
-				s.reconfigureStale(force)
+			if reconfigure && s.reconfigureStale(force) {
+				reflow = true // summaries a flow rule enabled needs, first
 			}
 			changed, rebuild := s.applyChanges(batch)
 			refresh, reflow = refresh || changed, reflow || rebuild
@@ -815,8 +815,10 @@ func (s *Server) applyToIndex(changes []fileChange, retry bool) (refresh, reflow
 // forced, for a format change an index build put off (it recorded
 // nothing). During a build it waits for it (see afterIndex). A failure is
 // logged, and the records dropped: the next configuration built reads
-// every .editorconfig again.
-func (s *Server) reconfigureStale(force bool) {
+// every .editorconfig again. It reports whether the open documents need
+// the flow summaries built before they are analyzed again (see
+// reconfigure): this worker pass analyzes them.
+func (s *Server) reconfigureStale(force bool) (reflow bool) {
 	s.mu.Lock()
 	// Configured since a stale open asked for it: every record dropped.
 	done := !force && len(s.formatStale) == 0
@@ -825,14 +827,16 @@ func (s *Server) reconfigureStale(force bool) {
 	s.formatLater = s.formatLater || later && force // still forced after it
 	s.mu.Unlock()
 	if done || later {
-		return // later: after the build (see afterIndex)
+		return false // later: after the build (see afterIndex)
 	}
-	if err := s.configure(); err != nil {
+	reflow, err := s.reconfigure()
+	if err != nil {
 		s.logf("configuration: %v", err)
 		s.mu.Lock()
 		s.formatStale = nil
 		s.mu.Unlock()
 	}
+	return reflow
 }
 
 // projectRootsMoved forgets the project roots found when changes may move
