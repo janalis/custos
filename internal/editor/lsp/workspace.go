@@ -72,6 +72,10 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		}
 	}
 	stopping := s.lifetime().Err() != nil
+	// A flow rule left with no summaries (enabled as the build began, which
+	// was to build them): built over the index kept, unless the files could
+	// not be discovered (the build failing so), which the retry builds.
+	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow()
 	s.mu.Unlock()
 	if !abandoned || stopping {
 		s.diskMu.Unlock()
@@ -86,7 +90,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 			reflow := s.replay(unread, false, false)
 			return s.replay(pending, false, true) || reflow
 		}()
-		s.refreshAfter(true, reflow, nil)
+		s.refreshAfter(true, reflow || unbuilt, nil)
 		s.afterIndex() // once the documents are analyzed
 	})
 }
@@ -177,11 +181,17 @@ func (s *Server) applyFileChanges() {
 			defer s.diskMu.Unlock()
 			// Changes applied before a panic are followed by a rebuild.
 			defer s.guard("file changes", func() { refresh, reflow = true, true })
-			if reconfigure {
-				s.reconfigureStale(force)
-			}
+			owed := reconfigure && s.reconfigureStale(force)
+			s.mu.Lock()
+			starts := s.indexStarts
+			s.mu.Unlock()
 			changed, rebuild := s.applyChanges(batch)
-			refresh, reflow = refresh || changed, reflow || rebuild
+			s.mu.Lock()
+			began := s.indexStarts != starts
+			s.mu.Unlock()
+			// The summaries a flow rule enabled needs, first; a build begun
+			// since builds them.
+			refresh, reflow = refresh || changed, reflow || rebuild || owed && !began
 		}()
 		// Once for the batch and the refreshes queued with it, as a replay
 		// does: an index build ending meanwhile publishes without waiting.
@@ -573,16 +583,17 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
-	refresh, began := s.applyInputs(changes)
+	refresh, rebuild, began := s.applyInputs(changes)
 	changed, reflow := s.applyOrHold(changes, began, true)
-	return refresh || changed, reflow
+	return refresh || changed, reflow || rebuild
 }
 
 // applyInputs applies file changes to the views' inputs: the format
 // settings, the configuration, the project roots, the baseline and the
 // index world. It reports whether the open documents need analyzing again,
-// and whether an index build began, which reads the changes from disk.
-func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
+// whether the flow summaries need a build first (see reconfigure), and
+// whether an index build began, which reads the changes from disk.
+func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool) {
 	s.mu.Lock()
 	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
 	s.mu.Unlock()
@@ -631,7 +642,8 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 		s.mu.Lock()
 		starts := s.indexStarts
 		s.mu.Unlock()
-		if err := s.configure(); err != nil {
+		var err error
+		if reflow, err = s.reconfigure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
 		// Analyzed again once, with the rest of the batch applied.
@@ -654,13 +666,13 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 	// which reads every other change from disk too (the world included, in
 	// a build the configuration started).
 	if started {
-		return false, true
+		return false, false, true // the build builds the summaries
 	}
 	if cfg != nil && s.needsIndex() && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
 		go s.buildIndex()
-		return false, true
+		return false, false, true // the build builds the summaries
 	}
-	return false, false
+	return false, reflow, false
 }
 
 // applyToIndex applies file changes to the index and the complexity view
@@ -813,8 +825,10 @@ func (s *Server) applyToIndex(changes []fileChange, retry bool) (refresh, reflow
 // forced, for a format change an index build put off (it recorded
 // nothing). During a build it waits for it (see afterIndex). A failure is
 // logged, and the records dropped: the next configuration built reads
-// every .editorconfig again.
-func (s *Server) reconfigureStale(force bool) {
+// every .editorconfig again. It reports whether the open documents need
+// the flow summaries built before they are analyzed again (see
+// reconfigure): this worker pass analyzes them.
+func (s *Server) reconfigureStale(force bool) (reflow bool) {
 	s.mu.Lock()
 	// Configured since a stale open asked for it: every record dropped.
 	done := !force && len(s.formatStale) == 0
@@ -823,14 +837,16 @@ func (s *Server) reconfigureStale(force bool) {
 	s.formatLater = s.formatLater || later && force // still forced after it
 	s.mu.Unlock()
 	if done || later {
-		return // later: after the build (see afterIndex)
+		return false // later: after the build (see afterIndex)
 	}
-	if err := s.configure(); err != nil {
+	reflow, err := s.reconfigure()
+	if err != nil {
 		s.logf("configuration: %v", err)
 		s.mu.Lock()
 		s.formatStale = nil
 		s.mu.Unlock()
 	}
+	return reflow
 }
 
 // projectRootsMoved forgets the project roots found when changes may move

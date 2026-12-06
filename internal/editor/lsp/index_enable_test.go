@@ -1,0 +1,406 @@
+package lsp
+
+import (
+	"context"
+	"io"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/inspection/rules/unescapedhtmloutput"
+	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/infer"
+	"github.com/janalis/custos/internal/testing/testbudget"
+)
+
+// A rule reading the project index enabled in custos.json, none needed
+// before: the index is built.
+func TestEnablingAnIndexRuleBuildsTheIndex(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}}}`})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	s.initialized = true
+	if s.needsIndex() {
+		t.Fatal("the rule disabled, an index needed: not the case tested")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": true}}}`})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	waitFor(t, s, "rule enabled: no index built", func() bool { return !s.indexing && s.index != nil })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.indexStarts != 1 {
+		t.Fatalf("%d builds begun", s.indexStarts)
+	}
+}
+
+// waitFor polls cond until it holds, failing with what past the deadline.
+func waitFor(t *testing.T, s *Server, what string, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		ok := cond()
+		s.mu.Unlock()
+		if ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A rule reading flow summaries enabled while the index is built already:
+// the summaries are built.
+func TestEnablingAFlowRuleBuildsTheSummaries(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"a.php":       "<?php function f($x) { return $x; }",
+	})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.engine.NeedsFlow() || s.flow != nil {
+		t.Fatal("summaries without a flow rule: not the case tested")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	waitFor(t, s, "flow rule enabled: no summaries built", func() bool { return s.flow != nil })
+}
+
+// The first configuration failed (custos.json invalid as the editor
+// started), then fixed: the index initialized could not begin is built.
+func TestFixedConfigurationBuildsTheIndex(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}) // configured: tried
+	s.mu.Lock()
+	s.engine, s.cfg, s.initialized = nil, nil, true // as after a failed configuration
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{}`})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	waitFor(t, s, "configuration fixed: no index built", func() bool { return !s.indexing && s.index != nil })
+}
+
+// Before initialized, a configuration begins no build, with no engine
+// before or a rule reading the index enabled since: initialized does.
+func TestConfigurationBeforeInitializedBuildsNothing(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}}}`})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"custos.json": `{}`})
+	if err := s.configure(); err != nil { // the rule enabled
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.engine, s.cfg = nil, nil
+	s.mu.Unlock()
+	if err := s.configure(); err != nil { // no engine before
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.indexStarts != 0 {
+		t.Fatal("a build begun before initialized")
+	}
+}
+
+// A flow rule enabled, in custos.json, in the editor settings or by a
+// configuration put off, analyzes
+// each open document once, with the summaries built.
+func TestEnablingAFlowRuleAnalyzesOnce(t *testing.T) {
+	for name, enable := range map[string]func(s *Server, dir string){
+		"custos.json": func(s *Server, dir string) {
+			writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+			s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+		},
+		"put off": func(s *Server, dir string) { // as afterIndex queues it
+			writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+			s.queueReconfigure(true)
+		},
+		"settings": func(s *Server, _ string) {
+			_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true}}}}`)})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, map[string]string{
+				"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+				"a.php":       "<?php function f($x) { return $x; }",
+			})
+			// The seam swapped before whiteBox: restored after its quiet.
+			var mu sync.Mutex
+			armed, analyses, withFlow := false, 0, 0
+			slot := acquireSlot
+			t.Cleanup(func() { acquireSlot = slot })
+			acquireSlot = func(s *Server) {
+				s.mu.Lock()
+				built := s.flow != nil
+				s.mu.Unlock()
+				mu.Lock()
+				if armed {
+					analyses++
+					if built {
+						withFlow++
+					}
+				}
+				mu.Unlock()
+				slot(s)
+			}
+			s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+			s.initialized = true
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			open := filepath.Join(dir, "a.php")
+			uri := "file://" + open
+			text := []byte("<?php function f($x) { return $x; }")
+			s.mu.Lock()
+			s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
+			s.mu.Unlock()
+			mu.Lock()
+			armed = true
+			mu.Unlock()
+			enable(s, dir)
+			waitFor(t, s, "flow rule enabled: no summaries built", func() bool { return s.flow != nil })
+			quiet(t, s)
+			mu.Lock()
+			defer mu.Unlock()
+			if analyses != 1 || withFlow != 1 {
+				t.Fatalf("%d analyses, %d with the summaries", analyses, withFlow)
+			}
+		})
+	}
+}
+
+// The last rule reading the index disabled as a build runs: the build is
+// canceled, not run to its end for nothing.
+func TestDisablingTheIndexRuleCancelsTheBuild(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.mu.Lock()
+	ctx := s.indexCtx
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("the build runs on with no rule reading the index")
+	}
+}
+
+// A flow rule enabled again: the summaries kept while it was off are not
+// read (stale), until built again.
+func TestEnablingAFlowRuleAgainDropsStaleSummaries(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"a.php": "<?php function f($x) { return $x; }"})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.flow == nil {
+		t.Fatal("no summaries: not the case tested")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
+	if _, err := s.reconfigure(); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{}`})
+	reflow, err := s.reconfigure()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !reflow || s.flow != nil {
+		t.Fatalf("reflow %v, summaries kept %v", reflow, s.flow != nil)
+	}
+}
+
+// A flow rule enabled with a build begun for another cause (the paths
+// changed) that panics: the summaries are built over the index kept. (A
+// build failing to discover its files leaves none to build them from: the
+// retry once a project path is created builds both.)
+func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"src/a.php":   "<?php function f($x) { return $x; }",
+	})
+	// The seam swapped before whiteBox: restored after its quiet.
+	var mu sync.Mutex
+	failing := false
+	build := buildIndexSymbols
+	t.Cleanup(func() { buildIndexSymbols = build })
+	buildIndexSymbols = func(ctx context.Context, root string, files []string, opt syntax.Options, options infer.Options) (*index.Index, []string) {
+		mu.Lock()
+		fail := failing
+		mu.Unlock()
+		if fail {
+			panic("index build crashed")
+		}
+		return build(ctx, root, files, opt, options)
+	}
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	mu.Lock()
+	failing = true
+	mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing })
+	waitFor(t, s, "flow rule enabled, build failed: no summaries built", func() bool { return s.flow != nil })
+}
+
+// initialized sent before initialize: initialize's configuration, the
+// first, begins the build initialized could not (no engine then).
+func TestFirstConfigurationAfterInitializedBuildsTheIndex(t *testing.T) {
+	dir := t.TempDir()
+	useRules(t, unknownFuncRule{})
+	s := &Server{c: newConn(strings.NewReader(""), io.Discard), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir, initialized: true}
+	t.Cleanup(func() { quiet(t, s) })
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s, "initialized before initialize: no index built", func() bool { return !s.indexing && s.index != nil })
+}
+
+// The last rule reading flow summaries disabled as a summary build runs:
+// the build is canceled.
+func TestDisablingTheFlowRuleCancelsTheSummaryBuild(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s.mu.Lock()
+	s.flowCtx, s.flowCancel = ctx, cancel                                          // as a summary build running,
+	s.flowRefreshing, s.flowAfter = 3, map[string]bool{"file:///edited.php": true} // a document edited meanwhile
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("the summary build runs on with no rule reading it")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flowCtx != nil {
+		t.Fatal("the canceled build's context handed on")
+	}
+	// Its own end leaves it (another context then): ended here.
+	if s.flowRefreshing != 0 || s.flowAfter != nil || !s.flowPending["file:///edited.php"] {
+		t.Fatalf("build still running %d, parked %v, queued again %v", s.flowRefreshing, s.flowAfter, s.flowPending)
+	}
+}
+
+// A configuration put off enabling a flow rule, in the pass of a batch
+// moving the world (an index build begins): the summaries are built once,
+// by that build, not over the index it replaces first.
+func TestPutOffFlowRuleWithAWorldMovedBuildsOnce(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json":                    `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"a.php":                          "<?php function f($x) { return $x; }",
+		"vendor/composer/installed.json": `{"packages": []}`,
+	})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	old := project.BuildFlowOrdered
+	defer s.setFlowBuilder(nil)
+	var mu sync.Mutex
+	builds := 0
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		mu.Lock()
+		builds++
+		mu.Unlock()
+		return old(ctx, files, srcs, opt, ix, options, order)
+	})
+	writeTree(t, dir, map[string]string{
+		"custos.json":                    `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`,
+		"vendor/composer/installed.json": `{"packages": [], "dev": true}`,
+	})
+	s.diskQueueMu.Lock() // one pass: the configuration and the batch
+	s.diskReconfigure, s.diskStale, s.diskForce = true, true, true
+	s.diskQueue = append(s.diskQueue, []fileChange{{URI: "file://" + filepath.Join(dir, "vendor/composer/installed.json"), Type: 2}})
+	s.queueRefreshLocked(false)
+	s.diskQueueMu.Unlock()
+	waitFor(t, s, "no summaries built", func() bool { return !s.indexing && s.index != nil && s.flow != nil })
+	quiet(t, s)
+	mu.Lock()
+	defer mu.Unlock()
+	if builds != 1 {
+		t.Fatalf("%d flow builds", builds)
+	}
+}
+
+// A rule reading the index enabled again: the index kept while none read
+// it (its world not followed) is not read until built again.
+func TestReenabledIndexRuleReadsNoKeptIndex(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"a.php": "<?php function f() {}"})
+	// The seam swapped before whiteBox: restored after its quiet.
+	release := make(chan struct{})
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(release) }) })
+	var mu sync.Mutex
+	hold := false
+	build := buildIndexSymbols
+	t.Cleanup(func() { buildIndexSymbols = build })
+	buildIndexSymbols = func(ctx context.Context, root string, files []string, opt syntax.Options, options infer.Options) (*index.Index, []string) {
+		mu.Lock()
+		h := hold
+		mu.Unlock()
+		if h {
+			<-release
+		}
+		return build(ctx, root, files, opt, options)
+	}
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	hold = true
+	mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	kept := s.index != nil
+	s.mu.Unlock()
+	once.Do(func() { close(release) })
+	if kept {
+		t.Fatal("the index kept unread is read again before it is built")
+	}
+	waitFor(t, s, "rule enabled again: no index built", func() bool { return !s.indexing && s.index != nil })
+}

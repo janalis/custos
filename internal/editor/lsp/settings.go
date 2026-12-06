@@ -3,6 +3,7 @@ package lsp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -57,19 +58,31 @@ var registry = catalogue.All
 // Version is reported in serverInfo (set by main).
 var Version = "dev"
 
-// configure (re)builds the engine from custos.json + initializationOptions.
+// configure (re)builds the engine from custos.json + initializationOptions,
+// as initialize does: no engine before, no summaries owed.
 func (s *Server) configure() error {
+	_, err := s.reconfigure()
+	return err
+}
+
+// reconfigure is configure, reporting instead whether a rule reading flow
+// summaries was enabled with no index build begun to build them: the
+// caller builds them before analyzing the open documents again.
+func (s *Server) reconfigure() (reflow bool, err error) {
 	cfg, err := config.Load(s.root)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if len(s.initOpts) > 0 && string(s.initOpts) != "null" {
+	s.mu.Lock()
+	opts := s.initOpts // didChangeConfiguration writes it as the worker configures
+	s.mu.Unlock()
+	if len(opts) > 0 && string(opts) != "null" {
 		var over config.File
-		if err := json.Unmarshal(s.initOpts, &over); err != nil {
-			return fmt.Errorf("initializationOptions: %w", err)
+		if err := json.Unmarshal(opts, &over); err != nil {
+			return false, fmt.Errorf("initializationOptions: %w", err)
 		}
 		if cfg, err = config.Overlay(cfg, over); err != nil {
-			return err
+			return false, err
 		}
 	}
 	acfg := cfg.Analysis()
@@ -78,7 +91,7 @@ func (s *Server) configure() error {
 	base := registry()
 	e, err := analysis.NewEngine(cfg.Registry(append(base[:len(base):len(base)], s.extra...)), acfg)
 	if err != nil {
-		return err
+		return false, err
 	}
 	bl := s.loadBaseline(cfg)
 	// The folders above the open documents are looked in before the engine
@@ -106,17 +119,45 @@ func (s *Server) configure() error {
 	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
 	// The files the index build reads changed: built again.
 	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
-	restart := modeChanged || scopeChanged || s.indexing
+	// A rule reading the index enabled, none before: built (again, if one
+	// was kept, unread while none needed it), once initialized (which
+	// begins the first build) came; with no engine before (the
+	// configuration failed then, or had not come: initialized sent before
+	// initialize), it began none.
+	indexed := s.engine != nil && s.engine.NeedsIndex()
+	enabled := e.NeedsIndex() && !indexed && s.initialized
+	// A flow rule enabled, none before: the summaries are built (by the
+	// index build, if one begins).
+	flowEnabled := s.engine != nil && !s.engine.NeedsFlow() && e.NeedsFlow()
+	restart := modeChanged || scopeChanged || enabled || s.indexing
 	if restart {
 		s.indexGeneration++
 		s.indexing = false
 		if !e.NeedsIndex() {
 			s.pending, s.unread = nil, nil
+			if s.indexCancel != nil {
+				s.indexCancel() // none begins after: the build stops now
+				s.indexCancel = nil
+			}
 		}
 	}
-	if modeChanged {
+	var parked []string
+	if !e.NeedsFlow() && s.flowCancel != nil {
+		// No rule reads the summaries a build makes now: stopped, and
+		// ended here (its own end sees another context and leaves it).
+		s.flowCancel()
+		s.flowCtx, s.flowCancel, s.flowRefreshing = nil, nil, 0
+		parked = slices.Sorted(maps.Keys(s.flowAfter))
+		s.flowAfter = nil
+	}
+	if modeChanged || enabled {
+		// Read another way, or kept unread (its world not followed) while
+		// no rule needed it: none read until built again.
 		s.index = nil
 		s.flow = nil
+	}
+	if flowEnabled {
+		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
@@ -138,14 +179,18 @@ func (s *Server) configure() error {
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()
+	for _, uri := range parked {
+		s.reflowLater(uri) // as refreshEnded does
+	}
 	s.lookHeld(fresh, epoch)
 	if registered {
 		s.registerWatchers() // the names watched may have changed
 	}
 	if restart && s.beginIndexing() {
 		go s.buildIndex()
+		return false, nil // the build builds the summaries
 	}
-	return nil
+	return flowEnabled, nil
 }
 
 // baselinePath returns the absolute path of cfg's baseline, "" without one

@@ -14,6 +14,9 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 	case "initialize":
 		return s.initialize(m.Params)
 	case "initialized":
+		s.mu.Lock()
+		s.initialized = true
+		s.mu.Unlock()
 		if s.watchDynamic {
 			s.registerWatchers()
 		}
@@ -80,10 +83,17 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			s.initOpts = p.Settings
 			s.mu.Unlock()
 		}
-		if err := s.configure(); err != nil {
+		reflow, err := s.reconfigure()
+		if err != nil {
 			s.logf("configuration: %v", err)
 		}
-		s.reanalyzeAll()
+		if reflow {
+			s.queueRefresh(true) // the summaries first, off this goroutine
+		} else {
+			// With a build begun, analyzed now as well (a rule disabled
+			// shows at once), and again once it is done.
+			s.reanalyzeAll()
+		}
 		return nil, nil
 	case "textDocument/codeAction":
 		var p codeActionParams
