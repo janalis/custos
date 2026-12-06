@@ -467,7 +467,7 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool {
+		if ch.Type == 1 && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
 			return project.AtOrBelow(filepath.Join(cfg.Root, p), path)
 		}) {
 			// Every project path there now: the build may succeed.
@@ -966,6 +966,19 @@ func below(path, dir string) bool {
 	return project.AtOrBelow(path, dir) && !project.AtOrBelow(dir, path)
 }
 
+// namesAPath reports whether the clean path an event gives names a file or
+// a folder below a root: "." (a URI naming nothing) and a volume root,
+// which holds every path, do not.
+func namesAPath(path string) bool {
+	return filepath.Dir(path) != path
+}
+
+// exists reports whether a file is at path.
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
 // sameFolder reports whether a and b name one folder (or file), in any
 // case.
 func sameFolder(a, b string) bool {
@@ -1080,7 +1093,7 @@ func holdsFormatConfig(dir string, applies func(string) bool) bool {
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
 		changed := filepath.Clean(uriToPath(ch.URI))
-		if changed != "." && slices.ContainsFunc(paths, func(p string) bool { return project.AtOrBelow(p, changed) }) { // in any case; "." names nothing
+		if namesAPath(changed) && slices.ContainsFunc(paths, func(p string) bool { return project.AtOrBelow(p, changed) }) { // in any case
 			return true
 		}
 	}
@@ -1094,10 +1107,18 @@ func touches(paths []string, changes []fileChange) bool {
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	composer, installed := project.WorldInputs(root)
 	for _, ch := range changes {
-		// Either, or a folder holding it (created or deleted as one event),
-		// in any case.
-		switch path := filepath.Clean(uriToPath(ch.URI)); {
+		// Either, or a folder holding it created or deleted as one event
+		// (one created, once installed.json is there: composer install
+		// creates the folders first), in any case.
+		path := filepath.Clean(uriToPath(ch.URI))
+		if !namesAPath(path) || ch.Type == 2 && !sameFolder(path, installed) && !sameFolder(path, composer) {
+			continue
+		}
+		switch {
 		case project.AtOrBelow(installed, path):
+			if ch.Type == 1 && !sameFolder(path, installed) && !exists(installed) {
+				continue
+			}
 			return true
 		case project.AtOrBelow(composer, path):
 			s.mu.Lock()

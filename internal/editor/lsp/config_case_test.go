@@ -60,3 +60,32 @@ func TestWorldChangedByAFolder(t *testing.T) {
 		t.Error("a URI naming nothing changed the world or the configuration")
 	}
 }
+
+// What a folder event rebuilds: deleted, the world; changed, nothing;
+// created, once installed.json is there. The filesystem root names nothing.
+func TestWorldChangedByFolderEvents(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "Proj")
+	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	s := &Server{}
+	vendor := "file://" + filepath.Join(root, "vendor")
+	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
+		t.Error("vendor created without installed.json: world rebuilt")
+	}
+	writeTree(t, root, map[string]string{"vendor/composer/installed.json": "{}"})
+	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
+		t.Error("vendor created with installed.json: world kept")
+	}
+	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
+		t.Error("vendor changed: world rebuilt")
+	}
+	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "vendor", "composer", "installed.json"), Type: 2}}) {
+		t.Error("installed.json changed: world kept")
+	}
+	writeTree(t, root, map[string]string{"src/a.php": "<?php\n"}) // every project path there
+	slash := "file://" + string(filepath.Separator)
+	if s.worldChanged(root, []fileChange{{URI: slash, Type: 3}}) || touches([]string{filepath.Join(root, "custos.json")}, []fileChange{{URI: slash, Type: 3}}) ||
+		createsProjectPath(testConfig(root, "src"), []fileChange{{URI: slash, Type: 1}}) {
+		t.Error("the filesystem root changed the world or the configuration")
+	}
+}

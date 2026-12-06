@@ -116,7 +116,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `composer.json` or `installed.json` changed reloads the configuration
   or the project's dependencies also when the editor reports it in
   another letter case (as macOS disks allow), and a `vendor` folder
-  deleted or created as one event rebuilds the dependencies. On a disk
+  deleted or created as one event rebuilds the dependencies (created,
+  once `installed.json` is in it), and a project path created in another
+  case retries an index build that failed without it. On a disk
   that tells cases apart, a file differing only in case may then reload
   them once more than needed.
 - In the editor, the format settings follow `.editorconfig` files more
