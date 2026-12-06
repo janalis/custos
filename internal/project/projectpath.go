@@ -90,27 +90,47 @@ func (r *ProjectRoots) Forget(paths ...string) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(abs, func(path string) bool { return !atOrBelow(path, r.fallback) }) {
+	if slices.ContainsFunc(abs, func(path string) bool { return !AtOrBelow(path, r.fallback) }) {
 		clear(r.roots)
 		return
 	}
 	maps.DeleteFunc(r.roots, func(dir, _ string) bool {
-		return slices.ContainsFunc(abs, func(path string) bool { return atOrBelow(dir, path) })
+		return slices.ContainsFunc(abs, func(path string) bool { return AtOrBelow(dir, path) })
 	})
 }
 
-// atOrBelow reports whether path is dir or lies below it, both clean, in
+// AtOrBelow reports whether path is dir or lies below it, both clean, in
 // any case (a filesystem may ignore it: forgetting more on one that does
 // not costs a look only).
-func atOrBelow(path, dir string) bool {
+func AtOrBelow(path, dir string) bool {
 	if dir == "." { // relative paths: those not climbing out (nor rooted)
 		return filepath.VolumeName(path) == "" && !strings.HasPrefix(path, string(filepath.Separator)) &&
 			path != ".." && !strings.HasPrefix(path, ".."+string(filepath.Separator))
 	}
+	// The bytes alike first (most of a path below a folder), back to a
+	// rune's start: last only matters as a separator, one byte.
+	i := 0
+	for i < len(path) && i < len(dir) && path[i] == dir[i] {
+		i++
+	}
+	for i > 0 && i < len(dir) && !utf8.RuneStart(dir[i]) {
+		i--
+	}
 	last := rune(0)
+	if i > 0 {
+		last = rune(dir[i-1])
+	}
+	path, dir = path[i:], dir[i:]
 	for dir != "" {
 		if path == "" {
 			return false
+		}
+		if path[0] < utf8.RuneSelf && dir[0] < utf8.RuneSelf { // ASCII
+			if lower(path[0]) != lower(dir[0]) {
+				return false
+			}
+			path, dir, last = path[1:], dir[1:], rune(dir[0])
+			continue
 		}
 		p, n := utf8.DecodeRuneInString(path)
 		d, m := utf8.DecodeRuneInString(dir)
@@ -124,6 +144,14 @@ func atOrBelow(path, dir string) bool {
 		path, dir, last = path[n:], dir[m:], d
 	}
 	return path == "" || last == filepath.Separator || path[0] == filepath.Separator
+}
+
+// lower returns the ASCII letter c in lower case, other bytes as they are.
+func lower(c byte) byte {
+	if 'A' <= c && c <= 'Z' {
+		return c + 'a' - 'A'
+	}
+	return c
 }
 
 // sameLetter reports whether a and b are the same letter in any case

@@ -833,7 +833,7 @@ func rootChanges(changes []fileChange) (below []string) {
 // cannot: gone before the look, the look holds it; after, nothing read it.
 func changesALook(ch fileChange) bool {
 	path := uriToPath(ch.URI)
-	if filepath.Base(path) == ".editorconfig" {
+	if editorConfigName(filepath.Base(path)) {
 		return true
 	}
 	if ch.Type != 1 {
@@ -856,14 +856,19 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	defer s.mu.Unlock()
 	// Never read since the configuration was built (open reads the folders
 	// above a document first): no setting rests on it.
-	isRead := func(dir string) bool { _, ok := s.formatRead[dir]; return ok }
-	read := slices.DeleteFunc(slices.Clone(unread), func(dir string) bool { return !isRead(dir) })
+	// Recorded as the documents spell them (see formatStaleAbove).
+	var read []string
+	for _, dir := range unread {
+		if key, ok := s.readFolder(dir); ok {
+			read = append(read, key)
+		}
+	}
 	for _, dir := range gone {
-		if isRead(dir) {
+		if key, ok := s.readFolder(dir); ok {
 			if s.formatStale == nil {
 				s.formatStale = map[string]bool{}
 			}
-			s.formatStale[dir] = true
+			s.formatStale[key] = true
 		}
 	}
 	for _, d := range s.docs {
@@ -881,6 +886,20 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	return false
 }
 
+// readFolder returns the folder of formatRead naming dir, in any case, and
+// whether there is one. s.mu held.
+func (s *Server) readFolder(dir string) (string, bool) {
+	if _, ok := s.formatRead[dir]; ok {
+		return dir, true
+	}
+	for key := range s.formatRead {
+		if sameFolder(key, dir) {
+			return key, true
+		}
+	}
+	return "", false
+}
+
 // afterIndex configures again, once an index build ended, when a stale
 // open asked for it meanwhile (see reconfigureStale).
 func (s *Server) afterIndex() {
@@ -894,12 +913,21 @@ func (s *Server) afterIndex() {
 }
 
 // below reports whether path lies below the folder dir (the filesystem or
-// a drive root included).
+// a drive root included), in any case (a filesystem may ignore it; see
+// project.AtOrBelow).
 func below(path, dir string) bool {
-	if !strings.HasSuffix(dir, string(filepath.Separator)) {
-		dir += string(filepath.Separator)
-	}
-	return len(path) > len(dir) && strings.HasPrefix(path, dir)
+	return project.AtOrBelow(path, dir) && !project.AtOrBelow(dir, path)
+}
+
+// sameFolder reports whether a and b name one folder, in any case.
+func sameFolder(a, b string) bool {
+	return project.AtOrBelow(a, b) && project.AtOrBelow(b, a)
+}
+
+// editorConfigName reports whether a file named base is an .editorconfig,
+// in any case.
+func editorConfigName(base string) bool {
+	return strings.EqualFold(base, ".editorconfig")
 }
 
 // formatConfigChanged reports whether changes touch a file the format
@@ -928,7 +956,7 @@ func formatConfigChanged(cfg *config.Config, open, held []string, changes []file
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
 		switch base := filepath.Base(path); {
-		case base == ".editorconfig":
+		case editorConfigName(base):
 			if !editor {
 				continue
 			}
@@ -937,7 +965,7 @@ func formatConfigChanged(cfg *config.Config, open, held []string, changes []file
 			}
 			unread = append(unread, filepath.Dir(path))
 		case otherFormatterName(base):
-			if filepath.Dir(path) == cfg.Root {
+			if sameFolder(filepath.Dir(path), cfg.Root) {
 				return true, nil, nil
 			}
 		case !editor:
@@ -945,7 +973,7 @@ func formatConfigChanged(cfg *config.Config, open, held []string, changes []file
 			// Gone with its folder, an .editorconfig above the document
 			// held when it was opened changes its settings; with none, they
 			// stay (and a document opened below later configures again).
-			if slices.ContainsFunc(held, func(dir string) bool { return dir == path || below(dir, path) }) {
+			if slices.ContainsFunc(held, func(dir string) bool { return project.AtOrBelow(dir, path) }) {
 				return true, nil, nil
 			}
 			gone = append(gone, path)
@@ -973,7 +1001,7 @@ func formatConfigChanged(cfg *config.Config, open, held []string, changes []file
 // otherFormatterName reports whether a file named base configures another
 // formatter, whose settings custos imports from the configuration root.
 func otherFormatterName(base string) bool {
-	switch base {
+	switch strings.ToLower(base) {
 	case "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
 		return true
 	}
@@ -986,7 +1014,7 @@ func holdsFormatConfig(dir string, applies func(string) bool) bool {
 	found := false
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		switch {
-		case err == nil && !d.IsDir() && d.Name() == ".editorconfig":
+		case err == nil && !d.IsDir() && editorConfigName(d.Name()):
 			found = true
 			return filepath.SkipAll
 		case err == nil && d.IsDir() && path != dir && !applies(path):

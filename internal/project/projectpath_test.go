@@ -233,6 +233,13 @@ func TestAtOrBelow(t *testing.T) {
 		{"/w/Σx/src", "/w/ςx", true}, // σ, ς and Σ fold together
 		{"/w/ſrc", "/w/SRC", true},   // as do ſ and s
 		{"/w/x", "/w/y", false},
+		{"/w/\u00e9", "/w/\u00fc", false},  // é and ü
+		{"/w/A\u00e9", "/w/a\u00e9", true}, // é met after a fold
+		{"/w/\u00e9/a", "/w/\u00c9", true}, // é and É share a first byte
+		{"/w/k", "/w/\u212a", true},        // the Kelvin sign folds to k
+		{"/w/ab", "/w/a", false},
+		{"/w/a/b", "/w/A/", true},
+		{"/wa/b", "/wA/", true},       // the separator met after a fold
 		{"/w/\xfe", "/w/\xff", false}, // not UTF-8: byte for byte
 		{"/w/\xff/a", "/w/\xff", true},
 		{"/w/\xff", "/w/\xef\xbf\xbd", false}, // nor the replacement rune
@@ -247,8 +254,8 @@ func TestAtOrBelow(t *testing.T) {
 		{"A/b", "a", true},
 	} {
 		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
-		if got := atOrBelow(path, dir); got != c.want {
-			t.Errorf("atOrBelow(%q, %q) = %v, want %v", path, dir, got, c.want)
+		if got := AtOrBelow(path, dir); got != c.want {
+			t.Errorf("AtOrBelow(%q, %q) = %v, want %v", path, dir, got, c.want)
 		}
 	}
 }
