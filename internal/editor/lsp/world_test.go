@@ -267,23 +267,23 @@ func TestBatchOfAFailedBuildApplied(t *testing.T) {
 	if err := os.Remove(a); err != nil {
 		t.Fatal(err)
 	}
+	s.diskMu.Lock() // as the file event worker: the build ends after
 	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + a, Type: 3}})
+	s.diskMu.Unlock()
+	// The replay runs once the build is abandoned, on its own goroutine.
 	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
 	for {
 		s.mu.Lock()
 		busy, ix, failed := s.indexing, s.index, s.indexFailed
 		s.mu.Unlock()
-		if !busy {
-			if !failed || ix == nil {
-				t.Fatalf("failed %v, index %v: not the case tested", failed, ix != nil)
-			}
-			if ix.Symbols(a) != nil {
-				t.Fatal("a.php deleted, still indexed")
+		if !busy && ix != nil && ix.Symbols(a) == nil {
+			if !failed {
+				t.Fatal("the build did not fail: not the case tested")
 			}
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("index build not ended")
+			t.Fatalf("building %v, failed %v: a.php deleted, still indexed", busy, failed)
 		}
 		time.Sleep(time.Millisecond)
 	}
@@ -393,5 +393,22 @@ func TestBatchBeginningABuildNotReplayed(t *testing.T) {
 			t.Fatal("index not built")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// A batch beginning a build that a configuration needing no index ended
+// before it was held: applied, not held for a build that will not come.
+func TestBatchOfABuildEndedApplied(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	s.mu.Lock()
+	s.indexing = false
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}"})
+	s.applyOrHold([]fileChange{{URI: "file://" + filepath.Join(dir, "a.php"), Type: 1}}, true)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.unread != nil {
+		t.Fatal("held for no build")
 	}
 }

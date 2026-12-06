@@ -70,6 +70,9 @@ func TestCreatesProjectPathInAnotherCase(t *testing.T) {
 	if createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 3}}) {
 		t.Error("src deleted: a project path created")
 	}
+	if createsProjectPath(testConfig(root, "src/a.php"), []fileChange{{URI: "file://" + filepath.Join(root, "src", "a.php"), Type: 2}}) {
+		t.Error("a project file saved: a project path created")
+	}
 }
 
 // The vendor folder deleted as one event; a URI naming nothing.

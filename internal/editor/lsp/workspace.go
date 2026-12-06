@@ -110,9 +110,14 @@ func (s *Server) replay(queued []fileChange, published bool) (reflow bool) {
 func (s *Server) applyOrHold(changes []fileChange, began bool) (refresh, reflow bool) {
 	if began {
 		s.mu.Lock()
-		s.unread = append(s.unread, changes...)
+		held := s.indexing // not ended since by a configuration needing no index
+		if held {
+			s.unread = append(s.unread, changes...)
+		}
 		s.mu.Unlock()
-		return false, false
+		if held {
+			return false, false
+		}
 	}
 	return s.applyToIndex(changes)
 }
@@ -496,8 +501,9 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		// Created, or deleted and created merged into one change.
-		if (ch.Type == 1 || ch.Type == 2) && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
+		// Created, or a folder deleted and created merged into one change
+		// (a file saved retries nothing).
+		if (ch.Type == 1 || ch.Type == 2 && isDir(path)) && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
 			return project.AtOrBelow(filepath.Join(cfg.Root, p), path)
 		}) {
 			// Every project path there now: the build may succeed.
@@ -1036,6 +1042,12 @@ func reaches(ch fileChange, path, input string) bool {
 		return false
 	}
 	return ch.Type != 1 || exists(input)
+}
+
+// isDir reports whether a folder is at path.
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // exists reports whether a file is at path.
