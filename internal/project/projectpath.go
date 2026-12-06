@@ -79,20 +79,24 @@ func (r *ProjectRoots) Path(path string) string {
 
 // Forget forgets the roots of the folders at or below paths (a root lies
 // above its folder): only they may move. A path outside the fallback (the
-// workspace spelled otherwise: a link resolved, another case) forgets every
-// one. One pass over the roots found, under one lock.
+// workspace spelled otherwise: a link resolved) forgets every one. One pass
+// over the roots found, under one lock.
 func (r *ProjectRoots) Forget(paths ...string) {
+	// In any case: a filesystem may ignore it (forgetting more on one that
+	// does not costs a look only).
 	abs := make([]string, len(paths))
 	for i, path := range paths {
-		abs[i] = r.abs(path)
+		abs[i] = strings.ToLower(r.abs(path))
 	}
+	fallback := strings.ToLower(r.fallback)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(abs, func(path string) bool { return !atOrBelow(path, r.fallback) }) {
+	if slices.ContainsFunc(abs, func(path string) bool { return !atOrBelow(path, fallback) }) {
 		clear(r.roots)
 		return
 	}
 	maps.DeleteFunc(r.roots, func(dir, _ string) bool {
+		dir = strings.ToLower(dir)
 		return slices.ContainsFunc(abs, func(path string) bool { return atOrBelow(dir, path) })
 	})
 }

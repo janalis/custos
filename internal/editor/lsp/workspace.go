@@ -803,9 +803,8 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 // marker in a folder moves the roots at or below it only): the folder of a
 // custos.json or composer.json created, changed (a watcher may report one
 // created in place so) or deleted, in any case (a filesystem may ignore
-// it); a path deleted; a folder created. One spelled outside the workspace
-// forgets every root (see ProjectRoots.Forget); one spelled in another case
-// below it is missed.
+// it); a path deleted; a folder created, in any case. One spelled outside
+// the workspace forgets every root (see ProjectRoots.Forget).
 func rootChanges(changes []fileChange) (below []string) {
 	for _, ch := range changes {
 		path := uriToPath(ch.URI)

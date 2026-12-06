@@ -1542,3 +1542,25 @@ func TestProjectRootsSkipADocumentNotOnDisk(t *testing.T) {
 		t.Errorf("a diff view forgot the roots: %d looks", asked-n)
 	}
 }
+
+// A custos.json deleted, the event spelling its folder in another case (a
+// filesystem ignoring it): the open document below moves to the root above.
+func TestProjectRootsMarkerSpelledInAnotherCase(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"packages/x/src/A.php": "<?php\n"}) // the document's folder stays
+	marker := filepath.Join(dir, "packages", "x", "custos.json")
+	markers := map[string]bool{filepath.Join(dir, "composer.json"): true, marker: true}
+	roots := project.NewProjectRoots(func(name string) bool { return markers[name] }, dir)
+	doc := filepath.Join(dir, "packages", "x", "src", "A.php")
+	s := &Server{docs: map[string]*document{"a": {path: doc}}, roots: roots}
+	if got := roots.Path(doc); got != "src/A.php" {
+		t.Fatalf("before: %q", got)
+	}
+	delete(markers, marker)
+	if !s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "Packages", "X", "custos.json"), Type: 3}}) {
+		t.Error("the open document's root was kept")
+	}
+	if got := roots.Path(doc); got != "packages/x/src/A.php" {
+		t.Errorf("after: %q", got)
+	}
+}

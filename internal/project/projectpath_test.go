@@ -190,3 +190,29 @@ func TestProjectRootsForgetOutside(t *testing.T) {
 		t.Error("a path outside the workspace kept the roots")
 	}
 }
+
+// A path spelled in another case (a filesystem ignoring it, as macOS's and
+// Windows' do by default) forgets the roots below it: forgetting too much
+// on one that does not costs a look only.
+func TestProjectRootsForgetIgnoresCase(t *testing.T) {
+	for _, c := range []struct{ doc, gone string }{
+		{"/P/Packages/X/src/A.php", "/P/packages/x"},
+		{"/P/packages/x/src/A.php", "/P/Packages/X"},
+	} {
+		asked := 0
+		r := NewProjectRoots(func(string) bool { asked++; return false }, filepath.FromSlash("/P"))
+		a, b := filepath.FromSlash(c.doc), filepath.FromSlash("/P/other/B.php")
+		r.Path(a)
+		r.Path(b)
+		r.Forget(filepath.FromSlash(c.gone))
+		n := asked
+		r.Path(b)
+		if asked != n {
+			t.Errorf("%s: a root elsewhere was forgotten", c.gone)
+		}
+		r.Path(a)
+		if asked == n {
+			t.Errorf("%s: the root below it, spelled %s, was kept", c.gone, c.doc)
+		}
+	}
+}
