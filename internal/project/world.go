@@ -1,6 +1,8 @@
 package project
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path"
@@ -89,6 +91,21 @@ func ComposerWorldKey(root string) string {
 	// Maps marshal with sorted keys: the key ignores formatting and order.
 	out, _ := json.Marshal(picked)
 	return string(out)
+}
+
+// InstalledStamp summarizes the vendor directory's installed.json under
+// root as ComposerWorld reads it: a hash of its content (a size and a time
+// miss a vendor folder swapped with its times kept, or one rewritten in a
+// second), read within the same bounds; "" without one, or unreadable (not
+// a regular file, too large) as the world takes it.
+func InstalledStamp(root string) string {
+	_, installed := WorldInputs(root)
+	data, err := safeio.ReadFile(installed, 4*config.MaxFileSize)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // composerManifest is the part of composer.json and of an installed

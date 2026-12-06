@@ -13,7 +13,7 @@ import (
 	"github.com/janalis/custos/internal/semantic/infer"
 )
 
-func writeFile(t *testing.T, p, body string) {
+func writeFile(t testing.TB, p, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		t.Fatal(err)

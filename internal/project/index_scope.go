@@ -46,6 +46,9 @@ func isLink(path string) bool {
 }
 
 // Holds reports whether the build reads the file at path.
+// Spelled exactly as the build spells it: a path in another case (a
+// filesystem ignoring it) is not held, where indexing it would declare its
+// file twice.
 func (sc *Scope) Holds(path string) bool {
 	path = absolute(path)
 	// A walk reads PHP files only; a project path may name another.

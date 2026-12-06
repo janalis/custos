@@ -172,6 +172,10 @@ type Server struct {
 	// file changes arriving meanwhile are queued in pending and replayed.
 	indexing        bool
 	indexGeneration uint64
+	indexStarts     uint64 // the builds begun (see beginIndexing)
+	// unread holds the file changes that began the index build running:
+	// it reads them from disk, so they replay only if it fails.
+	unread []fileChange
 	// indexFailed: the last index build was abandoned, and none began
 	// since; a change of the project paths, or one created, builds again.
 	indexFailed bool
@@ -215,7 +219,12 @@ type Server struct {
 	// worldKey summarizes the composer.json the index world was built
 	// from (see project.ComposerWorldKey).
 	worldKey string
-	flow     *flow.Snapshot
+	// worldStamp is installedStamp of the installed.json it read.
+	worldStamp string
+	// buildStamp and buildKey are installedStamp and the world key as the
+	// index build running began.
+	buildStamp, buildKey string
+	flow                 *flow.Snapshot
 	// flowBuild is the build flow was published from, and flowSymbols the
 	// symbols of each open buffer it was built with: an edit keeping a
 	// buffer's declarations updates the build instead of redoing it.
