@@ -233,6 +233,11 @@ func TestAtOrBelow(t *testing.T) {
 		{"/w/Σx/src", "/w/ςx", true}, // σ, ς and Σ fold together
 		{"/w/ſrc", "/w/SRC", true},   // as do ſ and s
 		{"/w/x", "/w/y", false},
+		{"/w/\xfe", "/w/\xff", false}, // not UTF-8: byte for byte
+		{"/w/\xff/a", "/w/\xff", true},
+		{"/w/\xff", "/w/\xef\xbf\xbd", false}, // nor the replacement rune
+		{"/w/\xef\xbf\xbd", "/w/\xff", false},
+		{"/w/\xef", "/w/\xef\xbf\xbd", false}, // a lead byte cut short
 	} {
 		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
 		if got := atOrBelow(path, dir); got != c.want {
@@ -252,5 +257,27 @@ func BenchmarkProjectRootsForget(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		r.Forget(gone)
+	}
+}
+
+// Forget cleans the paths it is given (a trailing separator).
+func TestProjectRootsForgetCleans(t *testing.T) {
+	asked := 0
+	r := NewProjectRoots(func(string) bool { asked++; return false }, filepath.FromSlash("/w/./"))
+	a := filepath.FromSlash("/w/p/x/A.php")
+	r.Path(a)
+	r.Forget(filepath.FromSlash("/w/p/x/"))
+	n := asked
+	r.Path(a)
+	if asked == n {
+		t.Error("a path with a trailing separator kept the roots below it")
+	}
+	b := filepath.FromSlash("/w/q/B.php")
+	r.Path(b)
+	r.Forget(filepath.FromSlash("/w/p/"))
+	n = asked
+	r.Path(b)
+	if asked != n {
+		t.Error("a fallback not clean forgot every root")
 	}
 }

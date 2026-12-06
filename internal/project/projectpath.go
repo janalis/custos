@@ -43,7 +43,7 @@ type ProjectRoots struct {
 
 // NewProjectRoots returns the roots exists finds, else fallback.
 func NewProjectRoots(exists func(name string) bool, fallback string) *ProjectRoots {
-	return &ProjectRoots{exists: exists, fallback: fallback, roots: map[string]string{}}
+	return &ProjectRoots{exists: exists, fallback: filepath.Clean(fallback), roots: map[string]string{}}
 }
 
 // DiskProjectRoots returns the roots on the filesystem, of absolute or
@@ -86,7 +86,7 @@ func (r *ProjectRoots) Path(path string) string {
 func (r *ProjectRoots) Forget(paths ...string) {
 	abs := make([]string, len(paths))
 	for i, path := range paths {
-		abs[i] = r.abs(path)
+		abs[i] = filepath.Clean(r.abs(path))
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -110,7 +110,11 @@ func atOrBelow(path, dir string) bool {
 		}
 		p, n := utf8.DecodeRuneInString(path)
 		d, m := utf8.DecodeRuneInString(dir)
-		if !sameLetter(p, d) {
+		if p == utf8.RuneError && n == 1 || d == utf8.RuneError && m == 1 {
+			if n != m || path[0] != dir[0] { // not UTF-8: byte for byte
+				return false
+			}
+		} else if !sameLetter(p, d) {
 			return false
 		}
 		path, dir, last = path[n:], dir[m:], d
