@@ -30,10 +30,11 @@ func TestTouchesInAnotherCase(t *testing.T) {
 			t.Errorf("%s %d: %v, want %v", c.changed, c.typ, got, c.want)
 		}
 	}
-	for _, typ := range []int{1, 2} {
-		if touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: typ}}) {
-			t.Errorf("a folder %d without the input in it", typ)
-		}
+	if touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 1}}) {
+		t.Error("a folder created without the input in it")
+	}
+	if !touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 2}}) {
+		t.Error("a folder replaced, the input gone from it: no reload")
 	}
 }
 

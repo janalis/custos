@@ -4,6 +4,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -115,5 +116,72 @@ func waitIndexed(t *testing.T, s *Server, generation uint64) {
 			t.Fatalf("no index build %d", generation)
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+// A change held back during an index build was looked at as it arrived:
+// replayed, it rebuilds no index (composer install creates vendor, then
+// installed.json, which restarted the build that replays it).
+func TestReplayRebuildsNothing(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
+	s.mu.Lock()
+	s.pending = []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 1}}
+	generation := s.indexGeneration
+	s.mu.Unlock()
+	s.buildIndex()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.indexing || s.indexGeneration != generation {
+		t.Fatal("a replayed change built the index again")
+	}
+}
+
+// One batch changing the configuration and the world during an index
+// build starts one build: the configuration's, which reads the world too.
+func TestConfigurationAndWorldBuildOnce(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	if !s.beginIndexing() { // a build in progress
+		t.Fatal("no index wanted")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{}`, "composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
+	var mu sync.Mutex
+	builds := 0
+	discover := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = discover })
+	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
+		mu.Lock()
+		builds++
+		mu.Unlock()
+		return discover(paths, exclude)
+	}
+	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + filepath.Join(dir, "composer.json"), Type: 1}})
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy := s.indexing
+		s.mu.Unlock()
+		if !busy {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("index not built")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(testbudget.Of(50 * time.Millisecond)) // a second build, superseded, would have started by now
+	mu.Lock()
+	defer mu.Unlock()
+	if builds != 1 {
+		t.Fatalf("%d builds started", builds)
 	}
 }

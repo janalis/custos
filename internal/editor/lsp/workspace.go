@@ -85,7 +85,9 @@ func (s *Server) replay(queued []fileChange) (reflow bool) {
 		return false
 	}
 	defer s.guard("replaying file changes", func() { reflow = true })
-	_, reflow = s.applyChanges(queued)
+	// Their inputs (configuration, baseline, world, format settings, roots)
+	// were looked at as they arrived: what changed restarted the build.
+	_, reflow = s.applyToIndex(queued)
 	return reflow
 }
 
@@ -521,6 +523,19 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
+	refresh, rebuilding := s.applyInputs(changes)
+	if rebuilding {
+		return refresh, false
+	}
+	changed, reflow := s.applyToIndex(changes)
+	return refresh || changed, reflow
+}
+
+// applyInputs applies file changes to the views' inputs: the format
+// settings, the configuration, the project roots, the baseline and the
+// index world. It reports whether the open documents need analyzing again,
+// and whether an index build started, which reads the rest from disk.
+func (s *Server) applyInputs(changes []fileChange) (refresh, rebuilding bool) {
 	s.mu.Lock()
 	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
 	s.mu.Unlock()
@@ -564,7 +579,11 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		}
 		s.mu.Unlock()
 	}
+	started := false // an index build, by configure
 	if inputs || formatChanged {
+		s.mu.Lock()
+		generation := s.indexGeneration
+		s.mu.Unlock()
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
@@ -572,6 +591,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		defer func() { refresh = true }()
 		s.mu.Lock()
 		cfg = s.cfg
+		started = s.indexing && s.indexGeneration != generation
 		s.mu.Unlock()
 	}
 	if s.projectRootsMoved(changes) {
@@ -584,18 +604,29 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 		s.reloadBaseline()
 	}
 	// The index world follows Composer's metadata: build the index again,
-	// which reads every other change from disk too.
+	// which reads every other change from disk too (the world included, in
+	// a build the configuration started).
+	if started {
+		return false, true
+	}
 	if cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
 		go s.buildIndex()
-		return false, false
+		return false, true
 	}
+	return false, false
+}
+
+// applyToIndex applies file changes to the index and the complexity view
+// (queued while an index builds), and reports whether the open documents
+// need analyzing again and the flow summaries a build.
+func (s *Server) applyToIndex(changes []fileChange) (refresh, reflow bool) {
 	s.mu.Lock()
 	if s.indexing {
 		s.pending = append(s.pending, changes...)
 		s.mu.Unlock()
 		return false, false
 	}
-	ix, cfg, failed := s.index, s.cfg, s.indexFailed
+	ix, cfg, root, failed := s.index, s.cfg, s.root, s.indexFailed
 	// An open document's buffer, not the disk, holds its declarations.
 	opened := make(map[string]bool, len(s.docs))
 	for _, d := range s.docs {
@@ -966,10 +997,10 @@ func below(path, dir string) bool {
 
 // reaches reports whether the change ch, at the clean path, may change the
 // input file: it names the input, in any case, or a folder holding it
-// deleted, or created or changed with the input there now (moved into
-// place; a watcher may merge a folder deleted and created into one
-// change). A missed reload leaves stale settings; a folder reported
-// created or changed for nothing costs one reload more.
+// deleted or changed (a watcher may merge a folder deleted and created
+// into one change, the input in it or not), or created with the input
+// there now (moved into place). A missed reload leaves stale settings; a
+// folder reported created or changed for nothing costs one reload more.
 func reaches(ch fileChange, path, input string) bool {
 	switch {
 	case !project.AtOrBelow(input, path): // most changes: cheapest first
@@ -979,7 +1010,7 @@ func reaches(ch fileChange, path, input string) bool {
 	case !namesAPath(path):
 		return false
 	}
-	return ch.Type == 3 || exists(input)
+	return ch.Type != 1 || exists(input)
 }
 
 // exists reports whether a file is at path.
