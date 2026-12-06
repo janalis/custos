@@ -1,9 +1,11 @@
 package lsp
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -322,5 +324,74 @@ func TestBuildRecordsTheInstalledRead(t *testing.T) {
 	s.buildIndex()
 	if s.worldChanged(dir, []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2}}) {
 		t.Fatal("vendor changed, installed.json the same: world rebuilt")
+	}
+}
+
+// A build failing with a composer.json change held back builds no more:
+// the world was compared as it arrived, and a failed build read none.
+func TestFailedBuildReplayBuildsNoMore(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
+	var mu sync.Mutex
+	builds := 0
+	discover := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = discover })
+	discoverIndexFiles = func([]string, []string) ([]string, error) {
+		mu.Lock()
+		builds++
+		mu.Unlock()
+		return nil, errors.New("unreadable")
+	}
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.mu.Lock()
+	s.pending = []fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}
+	s.mu.Unlock()
+	s.buildIndex()
+	time.Sleep(testbudget.Of(50 * time.Millisecond)) // a build begun again would have run by now
+	mu.Lock()
+	defer mu.Unlock()
+	if builds != 1 {
+		t.Fatalf("%d builds", builds)
+	}
+}
+
+// The batch beginning an index build (vendor moved into place) is not
+// replayed once it is published: the build read it from disk.
+func TestBatchBeginningABuildNotReplayed(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
+	moved := fileChange{URI: "file://" + filepath.Join(dir, "vendor"), Type: 1}
+	s.diskMu.Lock() // as the file event worker: the build publishes after
+	s.applyChanges([]fileChange{moved})
+	s.mu.Lock()
+	pending, unread, busy := slices.Clone(s.pending), slices.Clone(s.unread), s.indexing
+	s.mu.Unlock()
+	s.diskMu.Unlock()
+	if !busy || len(pending) != 0 || !slices.Equal(unread, []fileChange{moved}) {
+		t.Fatalf("building %v, pending %v, unread %v", busy, pending, unread)
+	}
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, unread := s.indexing, s.unread
+		s.mu.Unlock()
+		if !busy {
+			if unread != nil {
+				t.Fatal("unread kept after the build")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("index not built")
+		}
+		time.Sleep(time.Millisecond)
 	}
 }

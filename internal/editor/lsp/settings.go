@@ -111,7 +111,7 @@ func (s *Server) configure() error {
 		s.indexGeneration++
 		s.indexing = false
 		if !e.NeedsIndex() {
-			s.pending = nil
+			s.pending, s.unread = nil, nil
 		}
 	}
 	if modeChanged {

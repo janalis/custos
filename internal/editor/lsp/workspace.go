@@ -55,8 +55,8 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	abandoned := s.indexing && s.indexGeneration == generation && s.cfg == cfg
 	var queued []fileChange
 	if abandoned {
-		queued = s.pending
-		s.indexing, s.indexFailed, s.pending = false, true, nil
+		queued = slices.Concat(s.unread, s.pending) // in the order they came
+		s.indexing, s.indexFailed, s.unread, s.pending = false, true, nil, nil
 		if s.indexCancel != nil {
 			s.indexCancel() // nothing reads the build's context any longer
 			s.indexCancel = nil
@@ -72,8 +72,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		defer s.guard("index recovery", nil)
 		reflow := func() bool {
 			defer s.diskMu.Unlock()
-			reflow, _ := s.replay(queued) // a build begun analyzes again too, later
-			return reflow
+			return s.replay(queued, false) // the world compared already: none read
 		}()
 		s.refreshAfter(true, reflow, nil)
 		s.afterIndex() // once the documents are analyzed
@@ -83,24 +82,39 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 // replay applies the file changes held back during an index build, and
 // reports whether the flow summaries need a build: a panic applying them
 // is logged, and the build and analysis that follow run all the same.
-func (s *Server) replay(queued []fileChange) (reflow, rebuilding bool) {
+// Their inputs (configuration, baseline, world, format settings, roots)
+// were looked at as they arrived: what changed restarted the build. But
+// composer.json was compared with the world of the index then, not with
+// the one the build published: with published, an edit undone meanwhile
+// builds again.
+func (s *Server) replay(queued []fileChange, published bool) (reflow bool) {
 	if len(queued) == 0 {
-		return false, false
+		return false
 	}
 	defer s.guard("replaying file changes", func() { reflow = true })
-	// Their inputs (configuration, baseline, world, format settings, roots)
-	// were looked at as they arrived: what changed restarted the build. But
-	// composer.json was compared with the world of the index then, not with
-	// the one the build read: an edit undone meanwhile builds again.
 	s.mu.Lock()
 	cfg := s.cfg
 	s.mu.Unlock()
-	if cfg != nil && s.worldMoved(cfg.Root, queued, false) && s.beginIndexing() {
-		rebuilding = true
-		go s.buildIndex() // waits for diskMu: queued below first
+	began := published && cfg != nil && s.worldMoved(cfg.Root, queued, false) && s.beginIndexing()
+	if began {
+		go s.buildIndex() // waits for diskMu, held: the changes are held first
 	}
-	_, reflow = s.applyToIndex(queued)
-	return reflow, rebuilding
+	_, reflow = s.applyOrHold(queued, began)
+	return reflow
+}
+
+// applyOrHold applies file changes to the index (see applyToIndex), or,
+// when they began the index build running, holds them for it: it reads
+// them from disk, and replays them only if it fails. The caller holds
+// diskMu: the build ends after.
+func (s *Server) applyOrHold(changes []fileChange, began bool) (refresh, reflow bool) {
+	if began {
+		s.mu.Lock()
+		s.unread = append(s.unread, changes...)
+		s.mu.Unlock()
+		return false, false
+	}
+	return s.applyToIndex(changes)
 }
 
 // queueFileChanges applies a batch of watched-file events after those
@@ -218,7 +232,7 @@ func (s *Server) buildIndex() {
 	// It runs on its own goroutine, outside the request guards.
 	defer s.guard("index", func() { s.abandonIndex(cfg, generation) })
 	start := time.Now()
-	worldKey, worldStamp := project.ComposerWorldKey(cfg.Root), installedStamp(cfg.Root)
+	worldKey := project.ComposerWorldKey(cfg.Root)
 	var paths []string
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))
@@ -232,6 +246,7 @@ func (s *Server) buildIndex() {
 	indexed, skipped := project.IndexSourcesSkipping(cfg.Root, files, paths, cfg.Exclude)
 	ix, unread := buildIndexSymbols(ctx, cfg.Root, indexed, cfg.Parse(), cfg.Infer())
 	skipped.Files = append(skipped.Files, unread...)
+	worldStamp := installedStamp(cfg.Root) // as the world reads it, next
 	ix.SetWorld(project.ComposerWorld(cfg.Root, paths, indexed, skipped, ix))
 	// The disk holds no unsaved edit: index the open buffers again, parsed
 	// outside the lock.
@@ -252,7 +267,6 @@ func (s *Server) buildIndex() {
 	// What the open buffers changed of the files built: those resting on it
 	// are settled again once the lock is released (see indexBuffers).
 	var changes [][2]*index.FileSymbols
-	rebuilding := false // by the replay: this index is replaced already
 	published := func() bool {
 		s.diskMu.Lock()
 		defer s.diskMu.Unlock()
@@ -271,7 +285,7 @@ func (s *Server) buildIndex() {
 			s.flowTypedStates = nil
 			s.indexing = false
 			queued := s.pending
-			s.pending = nil
+			s.pending, s.unread = nil, nil // unread: read from disk
 			return queued, true
 		}()
 		if !ok {
@@ -279,16 +293,13 @@ func (s *Server) buildIndex() {
 		}
 		// Replayed once the index is published; the build and analysis
 		// below follow them, even after a panic replaying them.
-		_, rebuilding = s.replay(queued)
+		s.replay(queued, true)
 		return true
 	}()
 	if !published {
 		return
 	}
 	defer s.afterIndex()
-	if rebuilding {
-		return // the build begun settles, builds the flow and analyzes
-	}
 	// Before the build below reads them.
 	s.installing(func() { s.resettle(ix, cfg, changes...) })
 	// One flow build, over the final index and the open buffers.
@@ -540,17 +551,16 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
-	refresh = s.applyInputs(changes)
-	// Queued if an index build began (replayed once it ends, or applied to
-	// the index kept if it fails), else applied.
-	changed, reflow := s.applyToIndex(changes)
+	refresh, began := s.applyInputs(changes)
+	changed, reflow := s.applyOrHold(changes, began)
 	return refresh || changed, reflow
 }
 
 // applyInputs applies file changes to the views' inputs: the format
 // settings, the configuration, the project roots, the baseline and the
-// index world. It reports whether the open documents need analyzing again.
-func (s *Server) applyInputs(changes []fileChange) (refresh bool) {
+// index world. It reports whether the open documents need analyzing again,
+// and whether an index build began, which reads the changes from disk.
+func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 	s.mu.Lock()
 	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
 	s.mu.Unlock()
@@ -621,10 +631,14 @@ func (s *Server) applyInputs(changes []fileChange) (refresh bool) {
 	// The index world follows Composer's metadata: build the index again,
 	// which reads every other change from disk too (the world included, in
 	// a build the configuration started).
-	if !started && cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
-		go s.buildIndex()
+	if started {
+		return false, true
 	}
-	return false
+	if cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
+		go s.buildIndex()
+		return false, true
+	}
+	return false, false
 }
 
 // applyToIndex applies file changes to the index and the complexity view

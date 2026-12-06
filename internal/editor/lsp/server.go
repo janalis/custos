@@ -173,6 +173,9 @@ type Server struct {
 	indexing        bool
 	indexGeneration uint64
 	indexStarts     uint64 // the builds begun (see beginIndexing)
+	// unread holds the file changes that began the index build running:
+	// it reads them from disk, so they replay only if it fails.
+	unread []fileChange
 	// indexFailed: the last index build was abandoned, and none began
 	// since; a change of the project paths, or one created, builds again.
 	indexFailed bool
