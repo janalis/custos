@@ -776,6 +776,9 @@ func (s *Server) projectRootsMoved(changes []fileChange) bool {
 	// An open document whose folder is gone lay below a folder deleted,
 	// however the event spelled it (a link to the workspace resolved).
 	for _, path := range paths {
+		if !rooted(path) {
+			continue // not a file on disk (a diff view)
+		}
 		if _, err := os.Stat(filepath.Dir(path)); err != nil {
 			below = append(below, filepath.Dir(path))
 		}
@@ -812,6 +815,9 @@ func rootChanges(changes []fileChange) (below []string) {
 		}
 		switch ch.Type {
 		case 1:
+			if strings.HasSuffix(strings.ToLower(path), ".php") {
+				continue // a PHP file, not a folder (see changedKind)
+			}
 			if info, err := os.Stat(path); err == nil && info.IsDir() {
 				below = append(below, path)
 			}

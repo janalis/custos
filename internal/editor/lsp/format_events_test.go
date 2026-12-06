@@ -1333,7 +1333,7 @@ func TestProjectRootsMovedWithNothingOpen(t *testing.T) {
 
 func TestRootChanges(t *testing.T) {
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{"var/log/app.log": "", "src/a.php": "<?php\n"})
+	writeTree(t, dir, map[string]string{"var/log/app.log": "", "src/a.php": "<?php\n", "lib.PHP/f": ""})
 	p := func(rel string) string { return filepath.Join(dir, rel) }
 	for _, c := range []struct {
 		path  string
@@ -1348,6 +1348,8 @@ func TestRootChanges(t *testing.T) {
 		{"var/log/app.log", 3, []string{p("var/log/app.log")}},
 		{"var", 1, []string{p("var")}},
 		{"gone", 1, nil},
+		{"src/a.php", 1, nil},
+		{"lib.PHP", 1, nil}, // taken for a PHP file, not looked at (see changedKind)
 	} {
 		below := rootChanges([]fileChange{{URI: "file://" + p(c.path), Type: c.typ}})
 		if !slices.Equal(below, c.below) {
@@ -1476,8 +1478,8 @@ func TestProjectRootsFolderCreatedForgetsBelowOnly(t *testing.T) {
 }
 
 // A folder deleted above an open document, the event spelling it otherwise
-// (a link to the workspace resolved): the document's folder gone, its root
-// is looked for again.
+// (another case, a link below the workspace resolved): the document's
+// folder gone, its root is looked for again.
 func TestProjectRootsFolderDeletedSpelledOtherwise(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"composer.json": "{}", "packages/x/custos.json": "{}", "packages/x/src/A.php": "<?php\n"})
@@ -1490,7 +1492,9 @@ func TestProjectRootsFolderDeletedSpelledOtherwise(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(dir, "packages", "x")); err != nil {
 		t.Fatal(err)
 	}
-	if !s.projectRootsMoved([]fileChange{{URI: "file:///elsewhere/packages/x", Type: 3}}) {
+	// The event names a path inside the workspace that does not reach the
+	// document: only its folder gone tells.
+	if !s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "packages", "y"), Type: 3}}) {
 		t.Error("the open document's root was kept")
 	}
 	if got := roots.Path(doc); got != "packages/x/src/A.php" {
@@ -1515,5 +1519,26 @@ func TestProjectRootsMarkerForgetsItsFolderOnly(t *testing.T) {
 	n := asked
 	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "a", "b", "composer.json"), Type: 1}}) || asked != n {
 		t.Errorf("a vendor composer.json looked again: %d looks", asked-n)
+	}
+}
+
+// A document not on disk (a diff view) forgets no root: its folder cannot
+// be looked at.
+func TestProjectRootsSkipADocumentNotOnDisk(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": "{}", "o/O.php": "<?php\n"})
+	asked := 0
+	roots := project.NewProjectRoots(func(name string) bool {
+		asked++
+		_, err := os.Stat(name)
+		return err == nil
+	}, dir)
+	doc := filepath.Join(dir, "o", "O.php")
+	s := &Server{docs: map[string]*document{"o": {path: doc}, "g": {path: "git:/ws/a.php?ref=HEAD"}}, roots: roots}
+	roots.Path(doc)
+	roots.Path("git:/ws/a.php?ref=HEAD")
+	n := asked
+	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "a.log"), Type: 3}}) || asked != n {
+		t.Errorf("a diff view forgot the roots: %d looks", asked-n)
 	}
 }

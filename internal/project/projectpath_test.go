@@ -69,7 +69,7 @@ func TestProjectPathsKeepsWhatItCannotRelate(t *testing.T) {
 	}
 }
 
-// A root found is remembered until Reset: a custos.json created below it
+// A root found is remembered until Forget: a custos.json created below it
 // then moves the root of the files below.
 func TestProjectRootsForgetAll(t *testing.T) {
 	files := map[string]bool{"/p/composer.json": true}
@@ -88,8 +88,8 @@ func TestProjectRootsForgetAll(t *testing.T) {
 	}
 }
 
-// A Reset while a walk runs waits for it: the walk stores no root found
-// before the Reset.
+// A Forget while a walk runs waits for it: the walk stores no root found
+// before the Forget.
 func TestProjectRootsForgetDuringAWalk(t *testing.T) {
 	var mu sync.Mutex
 	files := map[string]bool{"/p/composer.json": true}
@@ -117,7 +117,7 @@ func TestProjectRootsForgetDuringAWalk(t *testing.T) {
 	reset := make(chan struct{})
 	go func() { r.Forget(filepath.FromSlash("/p")); close(reset) }()
 	select {
-	case <-reset: // a Reset not waiting: the walk then stores a stale root
+	case <-reset: // a Forget not waiting: the walk then stores a stale root
 	case <-time.After(testbudget.Of(50 * time.Millisecond)):
 	}
 	close(release)
