@@ -87,11 +87,11 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 		if err != nil {
 			s.logf("configuration: %v", err)
 		}
-		// With a build begun, analyzed now (a rule disabled shows at once)
-		// and again once it is done.
 		if reflow {
 			s.queueRefresh(true) // the summaries first, off this goroutine
 		} else {
+			// With a build begun, analyzed now as well (a rule disabled
+			// shows at once), and again once it is done.
 			s.reanalyzeAll()
 		}
 		return nil, nil

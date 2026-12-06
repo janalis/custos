@@ -73,9 +73,12 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	if len(s.initOpts) > 0 && string(s.initOpts) != "null" {
+	s.mu.Lock()
+	opts := s.initOpts // didChangeConfiguration writes it as the worker configures
+	s.mu.Unlock()
+	if len(opts) > 0 && string(opts) != "null" {
 		var over config.File
-		if err := json.Unmarshal(s.initOpts, &over); err != nil {
+		if err := json.Unmarshal(opts, &over); err != nil {
 			return false, fmt.Errorf("initializationOptions: %w", err)
 		}
 		if cfg, err = config.Overlay(cfg, over); err != nil {
