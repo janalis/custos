@@ -106,6 +106,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   rule path filters included), and open documents are analyzed again,
   also when the editor reports the folder in another letter case (as
   macOS disks allow).
+- In the editor, format settings follow an `.editorconfig` (or another
+  formatter's configuration) changed, and a folder deleted above open
+  documents, when the editor reports it, or the file's name, in another
+  letter case than the documents (as macOS disks allow). On a disk that
+  tells cases apart, folders or files differing only in case may then
+  reconfigure once more than needed.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document

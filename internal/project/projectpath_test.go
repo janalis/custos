@@ -233,6 +233,13 @@ func TestAtOrBelow(t *testing.T) {
 		{"/w/Σx/src", "/w/ςx", true}, // σ, ς and Σ fold together
 		{"/w/ſrc", "/w/SRC", true},   // as do ſ and s
 		{"/w/x", "/w/y", false},
+		{"/w/\u00e9", "/w/\u00fc", false},  // é and ü
+		{"/w/A\u00e9", "/w/a\u00e9", true}, // é met after a fold
+		{"/w/\u00e9/a", "/w/\u00c9", true}, // é and É share a first byte
+		{"/w/k", "/w/\u212a", true},        // the Kelvin sign folds to k
+		{"/w/ab", "/w/a", false},
+		{"/w/a/b", "/w/A/", true},
+		{"/wa/b", "/wA/", true},       // the separator met after a fold
 		{"/w/\xfe", "/w/\xff", false}, // not UTF-8: byte for byte
 		{"/w/\xff/a", "/w/\xff", true},
 		{"/w/\xff", "/w/\xef\xbf\xbd", false}, // nor the replacement rune
@@ -247,8 +254,8 @@ func TestAtOrBelow(t *testing.T) {
 		{"A/b", "a", true},
 	} {
 		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
-		if got := atOrBelow(path, dir); got != c.want {
-			t.Errorf("atOrBelow(%q, %q) = %v, want %v", path, dir, got, c.want)
+		if got := AtOrBelow(path, dir); got != c.want {
+			t.Errorf("AtOrBelow(%q, %q) = %v, want %v", path, dir, got, c.want)
 		}
 	}
 }
@@ -305,5 +312,49 @@ func TestProjectRootsForgetRelative(t *testing.T) {
 	r.Path(a)
 	if asked == n {
 		t.Error("a relative path kept the roots below it")
+	}
+}
+
+func TestTrimFolder(t *testing.T) {
+	for _, c := range []struct{ path, dir, rest string }{
+		{"/p/a/b", "/p", "a/b"},
+		{"/P/A/b", "/p/a", "b"},
+		{"/p", "/p", ""},
+		{"/p/a", "/", "p/a"},
+		{"/wa/b", "/wA/", "b"},
+		{"a/b", ".", "a/b"},
+		{".", ".", ""},
+		{"..a", ".", "..a"},
+	} {
+		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
+		if rest, ok := trimFolder(path, dir); !ok || rest != filepath.FromSlash(c.rest) {
+			t.Errorf("trimFolder(%q, %q) = %q, %v, want %q", path, dir, rest, ok, c.rest)
+		}
+	}
+	for _, c := range [][2]string{{"/q", "/p"}, {"../x", "."}} {
+		if rest, ok := trimFolder(filepath.FromSlash(c[0]), filepath.FromSlash(c[1])); ok || rest != "" {
+			t.Errorf("outside: %q, %v", rest, ok)
+		}
+	}
+}
+
+// A project path that is a link holds its own settings; the walk enters
+// no folder below it, in any case.
+func TestScopeFormatsBelowALinkedPath(t *testing.T) {
+	root, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(target, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, "lib")); err != nil {
+		t.Skip("no symbolic links:", err)
+	}
+	sc := IndexScope(root, []string{filepath.Join(root, "lib")}, nil)
+	if !sc.Formats(filepath.Join(root, "lib")) {
+		t.Error("the linked project path itself")
+	}
+	for _, dir := range []string{filepath.Join(root, "lib", "sub"), filepath.Join(root, "LIB", "sub")} {
+		if sc.Formats(dir) {
+			t.Errorf("%s: below a linked project path", dir)
+		}
 	}
 }
