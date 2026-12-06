@@ -112,6 +112,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   letter case than the documents (as macOS disks allow). On a disk that
   tells cases apart, folders or files differing only in case may then
   reconfigure once more than needed.
+- In the editor, a `custos.json`, custom rule file, baseline,
+  `composer.json` or `installed.json` changed reloads the configuration
+  or the project's dependencies also when the editor reports it in
+  another letter case (as macOS disks allow).
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document

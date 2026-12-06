@@ -967,7 +967,8 @@ func below(path, dir string) bool {
 	return project.AtOrBelow(path, dir) && !project.AtOrBelow(dir, path)
 }
 
-// sameFolder reports whether a and b name one folder, in any case.
+// sameFolder reports whether a and b name one folder (or file), in any
+// case.
 func sameFolder(a, b string) bool {
 	return project.AtOrBelow(a, b) && project.AtOrBelow(b, a)
 }
@@ -1075,11 +1076,12 @@ func holdsFormatConfig(dir string, applies func(string) bool) bool {
 }
 
 // touches reports whether changes name one of paths, or a folder holding
-// one (created or deleted as one event).
+// one (created or deleted as one event), in any case (a filesystem may
+// ignore it).
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
 		changed := filepath.Clean(uriToPath(ch.URI))
-		if slices.ContainsFunc(paths, func(p string) bool { return p == changed || strings.HasPrefix(p, changed+string(filepath.Separator)) }) {
+		if slices.ContainsFunc(paths, func(p string) bool { return project.AtOrBelow(p, changed) }) { // in any case
 			return true
 		}
 	}
@@ -1093,10 +1095,10 @@ func touches(paths []string, changes []fileChange) bool {
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	composer, installed := project.WorldInputs(root)
 	for _, ch := range changes {
-		switch filepath.Clean(uriToPath(ch.URI)) {
-		case installed:
+		switch path := filepath.Clean(uriToPath(ch.URI)); { // in any case
+		case sameFolder(path, installed):
 			return true
-		case composer:
+		case sameFolder(path, composer):
 			s.mu.Lock()
 			key := s.worldKey
 			s.mu.Unlock()
