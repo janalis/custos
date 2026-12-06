@@ -1,6 +1,7 @@
 package project
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -214,5 +215,42 @@ func TestProjectRootsForgetIgnoresCase(t *testing.T) {
 		if asked == n {
 			t.Errorf("%s: the root below it, spelled %s, was kept", c.gone, c.doc)
 		}
+	}
+}
+
+func TestAtOrBelow(t *testing.T) {
+	for _, c := range []struct {
+		path, dir string
+		want      bool
+	}{
+		{"/p/a", "/p", true},
+		{"/p", "/p", true},
+		{"/P/A/b", "/p/a", true},
+		{"/pa", "/p", false},
+		{"/p", "/p/a", false},
+		{"/q/a", "/p", false},
+		{"/p/a", "/", true},
+		{"/w/Σx/src", "/w/ςx", true}, // σ, ς and Σ fold together
+		{"/w/ſrc", "/w/SRC", true},   // as do ſ and s
+		{"/w/x", "/w/y", false},
+	} {
+		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
+		if got := atOrBelow(path, dir); got != c.want {
+			t.Errorf("atOrBelow(%q, %q) = %v, want %v", path, dir, got, c.want)
+		}
+	}
+}
+
+// Forget over the roots of a large workspace's open folders: no copy of
+// a folder name under the lock.
+func BenchmarkProjectRootsForget(b *testing.B) {
+	r := NewProjectRoots(func(string) bool { return false }, filepath.FromSlash("/Users/Dev/Project"))
+	for i := range 1000 {
+		r.Path(filepath.FromSlash(fmt.Sprintf("/Users/Dev/Project/Src/Module%d/Sub/A.php", i)))
+	}
+	gone := filepath.FromSlash("/Users/Dev/Project/var/cache/x")
+	b.ReportAllocs()
+	for b.Loop() {
+		r.Forget(gone)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/janalis/custos/internal/project/config"
 )
@@ -82,29 +84,52 @@ func (r *ProjectRoots) Path(path string) string {
 // workspace spelled otherwise: a link resolved) forgets every one. One pass
 // over the roots found, under one lock.
 func (r *ProjectRoots) Forget(paths ...string) {
-	// In any case: a filesystem may ignore it (forgetting more on one that
-	// does not costs a look only).
 	abs := make([]string, len(paths))
 	for i, path := range paths {
-		abs[i] = strings.ToLower(r.abs(path))
+		abs[i] = r.abs(path)
 	}
-	fallback := strings.ToLower(r.fallback)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if slices.ContainsFunc(abs, func(path string) bool { return !atOrBelow(path, fallback) }) {
+	if slices.ContainsFunc(abs, func(path string) bool { return !atOrBelow(path, r.fallback) }) {
 		clear(r.roots)
 		return
 	}
 	maps.DeleteFunc(r.roots, func(dir, _ string) bool {
-		dir = strings.ToLower(dir)
 		return slices.ContainsFunc(abs, func(path string) bool { return atOrBelow(dir, path) })
 	})
 }
 
-// atOrBelow reports whether path is dir or lies below it.
+// atOrBelow reports whether path is dir or lies below it, both clean, in
+// any case (a filesystem may ignore it: forgetting more on one that does
+// not costs a look only).
 func atOrBelow(path, dir string) bool {
-	rel, err := filepath.Rel(dir, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	last := rune(0)
+	for dir != "" {
+		if path == "" {
+			return false
+		}
+		p, n := utf8.DecodeRuneInString(path)
+		d, m := utf8.DecodeRuneInString(dir)
+		if !sameLetter(p, d) {
+			return false
+		}
+		path, dir, last = path[n:], dir[m:], d
+	}
+	return path == "" || last == filepath.Separator || path[0] == filepath.Separator
+}
+
+// sameLetter reports whether a and b are the same letter in any case
+// (Unicode simple folding, as strings.EqualFold).
+func sameLetter(a, b rune) bool {
+	if a == b {
+		return true
+	}
+	for r := unicode.SimpleFold(a); r != a; r = unicode.SimpleFold(r) {
+		if r == b {
+			return true
+		}
+	}
+	return false
 }
 
 // rootOf walks up from dir under the lock: a Forget waits for a walk, so
