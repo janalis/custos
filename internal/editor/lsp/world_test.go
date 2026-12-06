@@ -579,3 +579,54 @@ func TestFailedRetryApplied(t *testing.T) {
 		t.Fatalf("%d retries", builds)
 	}
 }
+
+// A project path created while a build that fails runs: the build is tried
+// again once it fails (the change was queued meanwhile).
+func TestPathCreatedDuringAFailingBuildRetries(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src"]}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	builds := 0
+	discover := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = discover })
+	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
+		mu.Lock()
+		builds++
+		first := builds == 1
+		mu.Unlock()
+		if first { // src created as it fails
+			if err := os.Mkdir(filepath.Join(dir, "src"), 0o755); err != nil {
+				t.Error(err)
+			}
+			s.mu.Lock()
+			s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "src"), Type: 1})
+			s.mu.Unlock()
+			return nil, errors.New("src missing")
+		}
+		return discover(paths, exclude)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, failed, ix := s.indexing, s.indexFailed, s.index
+		s.mu.Unlock()
+		if !busy && !failed && ix != nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			mu.Lock()
+			n := builds
+			mu.Unlock()
+			t.Fatalf("%d builds, failed %v: not tried again", n, failed)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

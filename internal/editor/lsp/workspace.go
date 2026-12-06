@@ -63,9 +63,9 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	s.mu.Lock()
 	// A flow or cost publication meanwhile swaps the engine, not the build.
 	abandoned := s.indexing && s.indexGeneration == generation && s.cfg == cfg
-	var queued []fileChange
+	var unread, pending []fileChange
 	if abandoned {
-		queued = slices.Concat(s.unread, s.pending) // in the order they came (see applyOrHold)
+		unread, pending = s.unread, s.pending // in the order they came (see applyOrHold)
 		s.indexing, s.indexFailed, s.unread, s.pending = false, true, nil, nil
 		if s.indexCancel != nil {
 			s.indexCancel() // nothing reads the build's context any longer
@@ -82,7 +82,10 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		defer s.guard("index recovery", nil)
 		reflow := func() bool {
 			defer s.diskMu.Unlock()
-			return s.replay(queued, false) // the world compared already: none read
+			// The world compared already: none read. The changes beginning
+			// the build failing retry it no more; those since may.
+			reflow := s.replay(unread, false, false)
+			return s.replay(pending, false, true) || reflow
 		}()
 		s.refreshAfter(true, reflow, nil)
 		s.afterIndex() // once the documents are analyzed
@@ -97,7 +100,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 // composer.json was compared with the world of the index then, not with
 // the one the build published: with published, an edit undone meanwhile
 // builds again.
-func (s *Server) replay(queued []fileChange, published bool) (reflow bool) {
+func (s *Server) replay(queued []fileChange, published, retry bool) (reflow bool) {
 	if len(queued) == 0 {
 		return false
 	}
@@ -109,7 +112,7 @@ func (s *Server) replay(queued []fileChange, published bool) (reflow bool) {
 	if began {
 		go s.buildIndex() // waits for diskMu, held: the changes are held first
 	}
-	_, reflow = s.applyOrHold(queued, began, published)
+	_, reflow = s.applyOrHold(queued, began, retry)
 	return reflow
 }
 
@@ -311,7 +314,7 @@ func (s *Server) buildIndex() {
 		}
 		// Replayed once the index is published; the build and analysis
 		// below follow them, even after a panic replaying them.
-		s.replay(queued, true)
+		s.replay(queued, true, true)
 		return true
 	}()
 	if !published {
