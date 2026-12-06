@@ -95,10 +95,11 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 // reports whether the flow summaries need a build: a panic applying them
 // is logged, and the build and analysis that follow run all the same.
 // Their inputs (configuration, baseline, world, format settings, roots)
-// were looked at as they arrived: what changed restarted the build. But
-// composer.json was compared with the world of the index then, not with
-// the one the build published: with published, an edit undone meanwhile
-// builds again.
+// were looked at as they arrived: what changed restarted the build. The
+// composer.json key and the installed.json stamp were compared with those
+// there as the build began, not with those its world read: with
+// published, they are compared again with these, and a change undone
+// meanwhile builds again.
 func (s *Server) replay(queued []fileChange, published, retry bool) (reflow bool) {
 	if len(queued) == 0 {
 		return false
