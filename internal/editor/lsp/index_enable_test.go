@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"context"
-	"errors"
 	"io"
 	"path/filepath"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/infer"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -231,8 +231,9 @@ func TestEnablingAFlowRuleAgainDropsStaleSummaries(t *testing.T) {
 }
 
 // A flow rule enabled with a build begun for another cause (the paths
-// changed) failing for a passing one (discovery failed): the summaries are
-// built over the index kept.
+// changed) that panics: the summaries are built over the index kept. (A
+// build failing to discover its files leaves none to build them from: the
+// retry once a project path is created builds both.)
 func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{
@@ -242,16 +243,16 @@ func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
 	// The seam swapped before whiteBox: restored after its quiet.
 	var mu sync.Mutex
 	failing := false
-	discover := discoverIndexFiles
-	t.Cleanup(func() { discoverIndexFiles = discover })
-	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
+	build := buildIndexSymbols
+	t.Cleanup(func() { buildIndexSymbols = build })
+	buildIndexSymbols = func(ctx context.Context, root string, files []string, opt syntax.Options, options infer.Options) (*index.Index, []string) {
 		mu.Lock()
 		fail := failing
 		mu.Unlock()
 		if fail {
-			return nil, errors.New("unreadable")
+			panic("index build crashed")
 		}
-		return discover(paths, exclude)
+		return build(ctx, root, files, opt, options)
 	}
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
 	s.initialized = true
@@ -269,8 +270,8 @@ func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
 }
 
 // initialized sent before initialize: initialize's configuration, the
-// first, begins no build (initialized, which came, began none either).
-func TestFirstConfigurationAfterInitializedBuildsNothing(t *testing.T) {
+// first, begins the build initialized could not (no engine then).
+func TestFirstConfigurationAfterInitializedBuildsTheIndex(t *testing.T) {
 	dir := t.TempDir()
 	useRules(t, unknownFuncRule{})
 	s := &Server{c: newConn(strings.NewReader(""), io.Discard), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir, initialized: true}
@@ -278,10 +279,25 @@ func TestFirstConfigurationAfterInitializedBuildsNothing(t *testing.T) {
 	if err := s.configure(); err != nil {
 		t.Fatal(err)
 	}
+	waitFor(t, s, "initialized before initialize: no index built", func() bool { return !s.indexing && s.index != nil })
+}
+
+// The last rule reading flow summaries disabled as a summary build runs:
+// the build is canceled.
+func TestDisablingTheFlowRuleCancelsTheSummaryBuild(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.indexStarts != 0 {
-		t.Fatal("the first configuration began a build")
+	s.flowCtx, s.flowCancel = ctx, cancel // as a summary build running
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() == nil {
+		t.Fatal("the summary build runs on with no rule reading it")
 	}
 }
 

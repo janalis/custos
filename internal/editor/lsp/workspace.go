@@ -73,7 +73,8 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	}
 	stopping := s.lifetime().Err() != nil
 	// A flow rule left with no summaries (enabled as the build began, which
-	// was to build them): built over the index kept.
+	// was to build them): built over the index kept, unless the files could
+	// not be discovered (the build failing so), which the retry builds.
 	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow()
 	s.mu.Unlock()
 	if !abandoned || stopping {

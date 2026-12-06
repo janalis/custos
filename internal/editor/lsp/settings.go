@@ -68,10 +68,6 @@ func (s *Server) configure() error {
 // summaries was enabled with no index build begun to build them: the
 // caller builds them before analyzing the open documents again.
 func (s *Server) reconfigure() (reflow bool, err error) {
-	s.mu.Lock()
-	tried := s.configTried // a configuration came (failing, maybe) before
-	s.configTried = true
-	s.mu.Unlock()
 	cfg, err := config.Load(s.root)
 	if err != nil {
 		return false, err
@@ -122,10 +118,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	// A rule reading the index enabled, none before: built (again, if one
 	// was kept, unread while none needed it), once initialized (which
 	// begins the first build) came; with no engine before (the
-	// configuration failed then), it began none. The first configuration
-	// (initialize's, even after an initialized sent first) begins none.
+	// configuration failed then, or had not come: initialized sent before
+	// initialize), it began none.
 	indexed := s.engine != nil && s.engine.NeedsIndex()
-	enabled := e.NeedsIndex() && !indexed && s.initialized && tried
+	enabled := e.NeedsIndex() && !indexed && s.initialized
 	// A flow rule enabled, none before: the summaries are built (by the
 	// index build, if one begins).
 	flowEnabled := s.engine != nil && !s.engine.NeedsFlow() && e.NeedsFlow()
@@ -140,6 +136,9 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 				s.indexCancel = nil
 			}
 		}
+	}
+	if !e.NeedsFlow() && s.flowCancel != nil {
+		s.flowCancel() // no rule reads the summaries a build makes now
 	}
 	if modeChanged {
 		s.index = nil
