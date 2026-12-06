@@ -86,7 +86,11 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 		if err := s.configure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
-		s.reanalyzeAll()
+		if s.takeReflow() {
+			s.queueRefresh(true) // the summaries first, off this goroutine
+		} else {
+			s.reanalyzeAll()
+		}
 		return nil, nil
 	case "textDocument/codeAction":
 		var p codeActionParams

@@ -106,6 +106,7 @@ func (s *Server) configure() error {
 	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
 	// The files the index build reads changed: built again.
 	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
+	s.reflowOwed = false // this configuration says anew
 	// A rule reading the index enabled, none before: built (again, if one
 	// was kept, unread while none needed it). With no engine before (the
 	// configuration failed), once initialized began none.
@@ -120,6 +121,10 @@ func (s *Server) configure() error {
 		s.indexing = false
 		if !e.NeedsIndex() {
 			s.pending, s.unread = nil, nil
+			if s.indexCancel != nil {
+				s.indexCancel() // none begins after: the build stops now
+				s.indexCancel = nil
+			}
 		}
 	}
 	if modeChanged {
@@ -153,9 +158,22 @@ func (s *Server) configure() error {
 	if restart && s.beginIndexing() {
 		go s.buildIndex()
 	} else if flowEnabled {
-		s.queueRefresh(true)
+		s.mu.Lock()
+		s.reflowOwed = true // built by the caller, before it analyzes (see takeReflow)
+		s.mu.Unlock()
 	}
 	return nil
+}
+
+// takeReflow reports, once, whether the last configuration enabled a rule
+// reading flow summaries with no index build begun to build them: its
+// caller builds them before analyzing the open documents again.
+func (s *Server) takeReflow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	owed := s.reflowOwed
+	s.reflowOwed = false
+	return owed
 }
 
 // baselinePath returns the absolute path of cfg's baseline, "" without one

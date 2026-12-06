@@ -573,16 +573,17 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
-	refresh, began := s.applyInputs(changes)
+	refresh, rebuild, began := s.applyInputs(changes)
 	changed, reflow := s.applyOrHold(changes, began, true)
-	return refresh || changed, reflow
+	return refresh || changed, reflow || rebuild
 }
 
 // applyInputs applies file changes to the views' inputs: the format
 // settings, the configuration, the project roots, the baseline and the
 // index world. It reports whether the open documents need analyzing again,
-// and whether an index build began, which reads the changes from disk.
-func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
+// whether the flow summaries need a build first (see takeReflow), and
+// whether an index build began, which reads the changes from disk.
+func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool) {
 	s.mu.Lock()
 	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
 	s.mu.Unlock()
@@ -640,6 +641,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 		cfg = s.cfg
 		started = s.indexStarts != starts // ended already or not: it read these
 		s.mu.Unlock()
+		reflow = s.takeReflow()
 	}
 	if s.projectRootsMoved(changes) {
 		// Whatever the rest of the batch does: during an index build, the
@@ -654,13 +656,13 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, began bool) {
 	// which reads every other change from disk too (the world included, in
 	// a build the configuration started).
 	if started {
-		return false, true
+		return false, reflow, true
 	}
 	if cfg != nil && s.needsIndex() && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
 		go s.buildIndex()
-		return false, true
+		return false, reflow, true
 	}
-	return false, false
+	return false, reflow, false
 }
 
 // applyToIndex applies file changes to the index and the complexity view
