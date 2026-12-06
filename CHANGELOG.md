@@ -100,7 +100,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - In the editor, enabling in `custos.json` or the editor settings a rule
   that reads the project index, when no rule read it before, builds the
   index (it was built only when the editor started); enabling a rule that
-  reads flow summaries builds them before the files are analyzed again.
+  reads flow summaries builds them (before the files are analyzed again,
+  when the index is built already).
   Disabling the last rule reading the index stops a build running;
   enabling one again no longer reads the index kept meanwhile, which may
   miss dependency changes, until it is built again.

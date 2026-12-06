@@ -126,9 +126,6 @@ func TestEnablingAFlowRuleAnalyzesOnce(t *testing.T) {
 			writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
 			s.queueReconfigure(true)
 		},
-		"settings, no index before": func(s *Server, _ string) {
-			_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnnecessarySemicolon": {"enabled": true}, "UnescapedHtmlOutput": {"enabled": true}}}}`)})
-		},
 		"settings": func(s *Server, _ string) {
 			_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true}}}}`)})
 		},
@@ -139,9 +136,6 @@ func TestEnablingAFlowRuleAnalyzesOnce(t *testing.T) {
 				"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
 				"a.php":       "<?php function f($x) { return $x; }",
 			})
-			if name == "settings, no index before" {
-				writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}, "UnescapedHtmlOutput": {"enabled": false}}}`})
-			}
 			// The seam swapped before whiteBox: restored after its quiet.
 			var mu sync.Mutex
 			armed, analyses, withFlow := false, 0, 0
@@ -163,12 +157,10 @@ func TestEnablingAFlowRuleAnalyzesOnce(t *testing.T) {
 			}
 			s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
 			s.initialized = true
-			if name != "settings, no index before" {
-				if !s.beginIndexing() {
-					t.Fatal("index not requested")
-				}
-				s.buildIndex()
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
 			}
+			s.buildIndex()
 			open := filepath.Join(dir, "a.php")
 			uri := "file://" + open
 			text := []byte("<?php function f($x) { return $x; }")
@@ -299,7 +291,8 @@ func TestDisablingTheFlowRuleCancelsTheSummaryBuild(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s.mu.Lock()
-	s.flowCtx, s.flowCancel = ctx, cancel // as a summary build running
+	s.flowCtx, s.flowCancel = ctx, cancel                                          // as a summary build running,
+	s.flowRefreshing, s.flowAfter = 3, map[string]bool{"file:///edited.php": true} // a document edited meanwhile
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
 	if err := s.configure(); err != nil {
@@ -312,6 +305,10 @@ func TestDisablingTheFlowRuleCancelsTheSummaryBuild(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.flowCtx != nil {
 		t.Fatal("the canceled build's context handed on")
+	}
+	// Its own end leaves it (another context then): ended here.
+	if s.flowRefreshing != 0 || s.flowAfter != nil || !s.flowPending["file:///edited.php"] {
+		t.Fatalf("build still running %d, parked %v, queued again %v", s.flowRefreshing, s.flowAfter, s.flowPending)
 	}
 }
 

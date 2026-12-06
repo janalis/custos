@@ -3,6 +3,7 @@ package lsp
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -137,9 +138,14 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 			}
 		}
 	}
+	var parked []string
 	if !e.NeedsFlow() && s.flowCancel != nil {
-		s.flowCancel() // no rule reads the summaries a build makes now
-		s.flowCtx, s.flowCancel = nil, nil
+		// No rule reads the summaries a build makes now: stopped, and
+		// ended here (its own end sees another context and leaves it).
+		s.flowCancel()
+		s.flowCtx, s.flowCancel, s.flowRefreshing = nil, nil, 0
+		parked = slices.Sorted(maps.Keys(s.flowAfter))
+		s.flowAfter = nil
 	}
 	if modeChanged || enabled {
 		// Read another way, or kept unread (its world not followed) while
@@ -170,6 +176,9 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()
+	for _, uri := range parked {
+		s.reflowLater(uri) // as refreshEnded does
+	}
 	s.lookHeld(fresh, epoch)
 	if registered {
 		s.registerWatchers() // the names watched may have changed

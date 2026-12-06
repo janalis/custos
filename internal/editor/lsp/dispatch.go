@@ -83,23 +83,15 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			s.initOpts = p.Settings
 			s.mu.Unlock()
 		}
-		s.mu.Lock()
-		starts := s.indexStarts
-		s.mu.Unlock()
 		reflow, err := s.reconfigure()
 		if err != nil {
 			s.logf("configuration: %v", err)
 		}
-		s.mu.Lock()
-		// A build began and a flow rule has no summaries: analyzed by the
-		// build, with them, once done (now, without, then again).
-		wait := s.indexStarts != starts && s.engine != nil && s.engine.NeedsFlow() && s.flow == nil
-		s.mu.Unlock()
-		switch {
-		case wait:
-		case reflow:
+		// With a build begun, analyzed now (a rule disabled shows at once)
+		// and again once it is done.
+		if reflow {
 			s.queueRefresh(true) // the summaries first, off this goroutine
-		default:
+		} else {
 			s.reanalyzeAll()
 		}
 		return nil, nil
