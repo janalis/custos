@@ -180,11 +180,17 @@ func (s *Server) applyFileChanges() {
 			defer s.diskMu.Unlock()
 			// Changes applied before a panic are followed by a rebuild.
 			defer s.guard("file changes", func() { refresh, reflow = true, true })
-			if reconfigure && s.reconfigureStale(force) {
-				reflow = true // summaries a flow rule enabled needs, first
-			}
+			owed := reconfigure && s.reconfigureStale(force)
+			s.mu.Lock()
+			starts := s.indexStarts
+			s.mu.Unlock()
 			changed, rebuild := s.applyChanges(batch)
-			refresh, reflow = refresh || changed, reflow || rebuild
+			s.mu.Lock()
+			began := s.indexStarts != starts
+			s.mu.Unlock()
+			// The summaries a flow rule enabled needs, first; a build begun
+			// since builds them.
+			refresh, reflow = refresh || changed, reflow || rebuild || owed && !began
 		}()
 		// Once for the batch and the refreshes queued with it, as a replay
 		// does: an index build ending meanwhile publishes without waiting.

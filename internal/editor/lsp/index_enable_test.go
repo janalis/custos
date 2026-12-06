@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"errors"
 	"io"
 	"path/filepath"
@@ -11,6 +12,9 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/rules/unescapedhtmloutput"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -197,27 +201,6 @@ func TestDisablingTheIndexRuleCancelsTheBuild(t *testing.T) {
 	}
 }
 
-// A flow rule enabled through configure (as the reconfiguration a format
-// change put off runs it): the summaries are built, by the refresh it
-// queues, not dropped.
-func TestConfigureBuildsTheSummariesItOwes(t *testing.T) {
-	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{
-		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
-		"a.php":       "<?php function f($x) { return $x; }",
-	})
-	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
-	if !s.beginIndexing() {
-		t.Fatal("index not requested")
-	}
-	s.buildIndex()
-	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-	if err := s.configure(); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, s, "flow rule enabled by configure: no summaries built", func() bool { return s.flow != nil })
-}
-
 // A flow rule enabled again: the summaries kept while it was off are not
 // read (stale), until built again.
 func TestEnablingAFlowRuleAgainDropsStaleSummaries(t *testing.T) {
@@ -299,5 +282,49 @@ func TestFirstConfigurationAfterInitializedBuildsNothing(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.indexStarts != 0 {
 		t.Fatal("the first configuration began a build")
+	}
+}
+
+// A configuration put off enabling a flow rule, in the pass of a batch
+// moving the world (an index build begins): the summaries are built once,
+// by that build, not over the index it replaces first.
+func TestPutOffFlowRuleWithAWorldMovedBuildsOnce(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json":                    `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"a.php":                          "<?php function f($x) { return $x; }",
+		"vendor/composer/installed.json": `{"packages": []}`,
+	})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	old := project.BuildFlowOrdered
+	defer s.setFlowBuilder(nil)
+	var mu sync.Mutex
+	builds := 0
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		mu.Lock()
+		builds++
+		mu.Unlock()
+		return old(ctx, files, srcs, opt, ix, options, order)
+	})
+	writeTree(t, dir, map[string]string{
+		"custos.json":                    `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`,
+		"vendor/composer/installed.json": `{"packages": [], "dev": true}`,
+	})
+	s.diskQueueMu.Lock() // one pass: the configuration and the batch
+	s.diskReconfigure, s.diskStale, s.diskForce = true, true, true
+	s.diskQueue = append(s.diskQueue, []fileChange{{URI: "file://" + filepath.Join(dir, "vendor/composer/installed.json"), Type: 2}})
+	s.queueRefreshLocked(false)
+	s.diskQueueMu.Unlock()
+	waitFor(t, s, "no summaries built", func() bool { return !s.indexing && s.index != nil && s.flow != nil })
+	quiet(t, s)
+	mu.Lock()
+	defer mu.Unlock()
+	if builds != 1 {
+		t.Fatalf("%d flow builds", builds)
 	}
 }

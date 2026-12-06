@@ -99,11 +99,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - In the editor, enabling in `custos.json` or the editor settings a rule
   that reads the project index, when no rule read it before, builds the
-  index (it was built only when the editor started), as does fixing a
-  `custos.json` that failed to load then, in an editor that keeps the
-  server running; enabling a rule that reads flow summaries builds them
-  before the files are analyzed again. Disabling the
-  last rule reading the index stops a build running.
+  index (it was built only when the editor started); enabling a rule that
+  reads flow summaries builds them before the files are analyzed again.
+  Disabling the last rule reading the index stops a build running.
 - In the editor, with no flow or complexity rule on, an edit changing
   declarations analyzes the edited file once, not twice (on laravel's
   largest files, 20 to 400 ms of an analysis slot saved per edit).

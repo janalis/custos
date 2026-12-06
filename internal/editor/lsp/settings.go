@@ -57,13 +57,10 @@ var registry = catalogue.All
 // Version is reported in serverInfo (set by main).
 var Version = "dev"
 
-// configure (re)builds the engine from custos.json + initializationOptions;
-// summaries a flow rule enabled needs are built by a refresh it queues.
+// configure (re)builds the engine from custos.json + initializationOptions,
+// as initialize does: no engine before, no summaries owed.
 func (s *Server) configure() error {
-	reflow, err := s.reconfigure()
-	if reflow {
-		s.queueRefresh(true)
-	}
+	_, err := s.reconfigure()
 	return err
 }
 
