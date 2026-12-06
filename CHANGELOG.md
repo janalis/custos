@@ -115,7 +115,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - In the editor, a `custos.json`, custom rule file, baseline,
   `composer.json` or `installed.json` changed reloads the configuration
   or the project's dependencies also when the editor reports it in
-  another letter case (as macOS disks allow).
+  another letter case (as macOS disks allow), and a `vendor` folder
+  deleted or created as one event rebuilds the dependencies. On a disk
+  that tells cases apart, a file differing only in case may then reload
+  them once more than needed.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document

@@ -33,3 +33,30 @@ func TestWorldChangedInAnotherCase(t *testing.T) {
 		t.Error("composer.json in another case: world kept")
 	}
 }
+
+// A project path created in another case: the failed build is retried.
+func TestCreatesProjectPathInAnotherCase(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "Proj")
+	writeTree(t, root, map[string]string{"src/a.php": "<?php\n"})
+	cfg := testConfig(root, "src")
+	for _, created := range []string{"proj/SRC", "PROJ"} {
+		if !createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(base, filepath.FromSlash(created)), Type: 1}}) {
+			t.Errorf("%s: no project path created", created)
+		}
+	}
+}
+
+// The vendor folder deleted as one event; a URI naming nothing.
+func TestWorldChangedByAFolder(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "Proj")
+	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
+	s := &Server{}
+	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "Vendor"), Type: 3}}) {
+		t.Error("vendor deleted: world kept")
+	}
+	if s.worldChanged(root, []fileChange{{URI: "file://", Type: 3}}) || touches([]string{"custos.json"}, []fileChange{{URI: "file://", Type: 3}}) {
+		t.Error("a URI naming nothing changed the world or the configuration")
+	}
+}

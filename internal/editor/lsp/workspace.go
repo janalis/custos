@@ -463,13 +463,12 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 }
 
 // createsProjectPath reports whether changes create a project path, or a
-// folder holding one.
+// folder holding one, in any case (a filesystem may ignore it).
 func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
 		if ch.Type == 1 && slices.ContainsFunc(cfg.Paths, func(p string) bool {
-			p = filepath.Join(cfg.Root, p)
-			return p == path || strings.HasPrefix(p, path+string(filepath.Separator))
+			return project.AtOrBelow(filepath.Join(cfg.Root, p), path)
 		}) {
 			// Every project path there now: the build may succeed.
 			return !slices.ContainsFunc(cfg.Paths, func(p string) bool {
@@ -1081,7 +1080,7 @@ func holdsFormatConfig(dir string, applies func(string) bool) bool {
 func touches(paths []string, changes []fileChange) bool {
 	for _, ch := range changes {
 		changed := filepath.Clean(uriToPath(ch.URI))
-		if slices.ContainsFunc(paths, func(p string) bool { return project.AtOrBelow(p, changed) }) { // in any case
+		if changed != "." && slices.ContainsFunc(paths, func(p string) bool { return project.AtOrBelow(p, changed) }) { // in any case; "." names nothing
 			return true
 		}
 	}
@@ -1095,10 +1094,12 @@ func touches(paths []string, changes []fileChange) bool {
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	composer, installed := project.WorldInputs(root)
 	for _, ch := range changes {
-		switch path := filepath.Clean(uriToPath(ch.URI)); { // in any case
-		case sameFolder(path, installed):
+		// Either, or a folder holding it (created or deleted as one event),
+		// in any case.
+		switch path := filepath.Clean(uriToPath(ch.URI)); {
+		case project.AtOrBelow(installed, path):
 			return true
-		case sameFolder(path, composer):
+		case project.AtOrBelow(composer, path):
 			s.mu.Lock()
 			key := s.worldKey
 			s.mu.Unlock()
