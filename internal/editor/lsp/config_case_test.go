@@ -63,6 +63,13 @@ func TestCreatesProjectPathInAnotherCase(t *testing.T) {
 			t.Errorf("%s: no project path created", created)
 		}
 	}
+	// Deleted and created, merged into one change.
+	if !createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 2}}) {
+		t.Error("src replaced: no project path created")
+	}
+	if createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 3}}) {
+		t.Error("src deleted: a project path created")
+	}
 }
 
 // The vendor folder deleted as one event; a URI naming nothing.

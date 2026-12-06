@@ -242,3 +242,85 @@ func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+// A batch changing the configuration during an index build, whose new
+// build then fails (a project path missing): the rest of the batch is
+// applied to the index kept, not lost.
+func TestBatchOfAFailedBuildApplied(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}"})
+	a := filepath.Join(dir, "a.php")
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	if s.index.Symbols(a) == nil {
+		t.Fatal("a.php not indexed")
+	}
+	if !s.beginIndexing() { // a build in progress
+		t.Fatal("no index wanted")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": [".", "lib"]}`})
+	if err := os.Remove(a); err != nil {
+		t.Fatal(err)
+	}
+	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + a, Type: 3}})
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, ix, failed := s.indexing, s.index, s.indexFailed
+		s.mu.Unlock()
+		if !busy {
+			if !failed || ix == nil {
+				t.Fatalf("failed %v, index %v: not the case tested", failed, ix != nil)
+			}
+			if ix.Symbols(a) != nil {
+				t.Fatal("a.php deleted, still indexed")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("index build not ended")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// A folder above installed.json reported changed or created rebuilds the
+// world only when the installed.json read changed.
+func TestWorldChangedByAFolderStamp(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "Proj")
+	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
+	s := &Server{worldKey: project.ComposerWorldKey(root), worldStamp: installedStamp(root)}
+	vendor := "file://" + filepath.Join(root, "vendor")
+	for _, typ := range []int{1, 2} {
+		if s.worldChanged(root, []fileChange{{URI: vendor, Type: typ}}) {
+			t.Errorf("vendor %d, installed.json the same: world rebuilt", typ)
+		}
+	}
+	writeTree(t, root, map[string]string{"vendor/composer/installed.json": `{"packages": []}`})
+	for _, typ := range []int{1, 2} {
+		if !s.worldChanged(root, []fileChange{{URI: vendor, Type: typ}}) {
+			t.Errorf("vendor %d, installed.json changed: world kept", typ)
+		}
+	}
+	if installedStamp(filepath.Join(root, "none")) != "" {
+		t.Error("a stamp without installed.json")
+	}
+}
+
+// A build records the installed.json it read: a folder above it reported
+// changed afterwards, the file the same, rebuilds nothing.
+func TestBuildRecordsTheInstalledRead(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	if s.worldChanged(dir, []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2}}) {
+		t.Fatal("vendor changed, installed.json the same: world rebuilt")
+	}
+}

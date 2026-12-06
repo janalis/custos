@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -71,7 +72,8 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		defer s.guard("index recovery", nil)
 		reflow := func() bool {
 			defer s.diskMu.Unlock()
-			return s.replay(queued)
+			reflow, _ := s.replay(queued) // a build begun analyzes again too, later
+			return reflow
 		}()
 		s.refreshAfter(true, reflow, nil)
 		s.afterIndex() // once the documents are analyzed
@@ -81,9 +83,9 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 // replay applies the file changes held back during an index build, and
 // reports whether the flow summaries need a build: a panic applying them
 // is logged, and the build and analysis that follow run all the same.
-func (s *Server) replay(queued []fileChange) (reflow bool) {
+func (s *Server) replay(queued []fileChange) (reflow, rebuilding bool) {
 	if len(queued) == 0 {
-		return false
+		return false, false
 	}
 	defer s.guard("replaying file changes", func() { reflow = true })
 	// Their inputs (configuration, baseline, world, format settings, roots)
@@ -94,11 +96,11 @@ func (s *Server) replay(queued []fileChange) (reflow bool) {
 	cfg := s.cfg
 	s.mu.Unlock()
 	if cfg != nil && s.worldMoved(cfg.Root, queued, false) && s.beginIndexing() {
-		go s.buildIndex() // reads the rest from disk
-		return false
+		rebuilding = true
+		go s.buildIndex() // waits for diskMu: queued below first
 	}
 	_, reflow = s.applyToIndex(queued)
-	return reflow
+	return reflow, rebuilding
 }
 
 // queueFileChanges applies a batch of watched-file events after those
@@ -216,7 +218,7 @@ func (s *Server) buildIndex() {
 	// It runs on its own goroutine, outside the request guards.
 	defer s.guard("index", func() { s.abandonIndex(cfg, generation) })
 	start := time.Now()
-	worldKey := project.ComposerWorldKey(cfg.Root)
+	worldKey, worldStamp := project.ComposerWorldKey(cfg.Root), installedStamp(cfg.Root)
 	var paths []string
 	for _, p := range cfg.Paths {
 		paths = append(paths, filepath.Join(cfg.Root, p))
@@ -250,6 +252,7 @@ func (s *Server) buildIndex() {
 	// What the open buffers changed of the files built: those resting on it
 	// are settled again once the lock is released (see indexBuffers).
 	var changes [][2]*index.FileSymbols
+	rebuilding := false // by the replay: this index is replaced already
 	published := func() bool {
 		s.diskMu.Lock()
 		defer s.diskMu.Unlock()
@@ -263,7 +266,7 @@ func (s *Server) buildIndex() {
 			}
 			changes = indexBuffers(ix, cfg, s.docs, s.bufferURIs(), buffers, parsed)
 			s.engine = s.engine.WithIndex(ix)
-			s.index, s.worldKey = ix, worldKey
+			s.index, s.worldKey, s.worldStamp = ix, worldKey, worldStamp
 			s.flowEpoch++ // the build in use read the index replaced
 			s.flowTypedStates = nil
 			s.indexing = false
@@ -276,13 +279,16 @@ func (s *Server) buildIndex() {
 		}
 		// Replayed once the index is published; the build and analysis
 		// below follow them, even after a panic replaying them.
-		s.replay(queued)
+		_, rebuilding = s.replay(queued)
 		return true
 	}()
 	if !published {
 		return
 	}
 	defer s.afterIndex()
+	if rebuilding {
+		return // the build begun settles, builds the flow and analyzes
+	}
 	// Before the build below reads them.
 	s.installing(func() { s.resettle(ix, cfg, changes...) })
 	// One flow build, over the final index and the open buffers.
@@ -479,7 +485,8 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		if ch.Type == 1 && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
+		// Created, or deleted and created merged into one change.
+		if (ch.Type == 1 || ch.Type == 2) && namesAPath(path) && slices.ContainsFunc(cfg.Paths, func(p string) bool {
 			return project.AtOrBelow(filepath.Join(cfg.Root, p), path)
 		}) {
 			// Every project path there now: the build may succeed.
@@ -533,19 +540,17 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 // and reports whether the open documents need analyzing again and the flow
 // summaries a build (see watchedFilesChanged).
 func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
-	refresh, rebuilding := s.applyInputs(changes)
-	if rebuilding {
-		return refresh, false
-	}
+	refresh = s.applyInputs(changes)
+	// Queued if an index build began (replayed once it ends, or applied to
+	// the index kept if it fails), else applied.
 	changed, reflow := s.applyToIndex(changes)
 	return refresh || changed, reflow
 }
 
 // applyInputs applies file changes to the views' inputs: the format
 // settings, the configuration, the project roots, the baseline and the
-// index world. It reports whether the open documents need analyzing again,
-// and whether an index build started, which reads the rest from disk.
-func (s *Server) applyInputs(changes []fileChange) (refresh, rebuilding bool) {
+// index world. It reports whether the open documents need analyzing again.
+func (s *Server) applyInputs(changes []fileChange) (refresh bool) {
 	s.mu.Lock()
 	reads := s.cfg != nil && s.cfg.ReadsEditorConfig()
 	s.mu.Unlock()
@@ -616,14 +621,10 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, rebuilding bool) {
 	// The index world follows Composer's metadata: build the index again,
 	// which reads every other change from disk too (the world included, in
 	// a build the configuration started).
-	if started {
-		return false, true
-	}
-	if cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
+	if !started && cfg != nil && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
 		go s.buildIndex()
-		return false, true
 	}
-	return false, false
+	return false
 }
 
 // applyToIndex applies file changes to the index and the complexity view
@@ -1171,7 +1172,11 @@ func (s *Server) worldMoved(root string, changes []fileChange, installed bool) b
 	keyRead := false // the world key compared once a call
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
-		if installed && reaches(ch, path, installedJSON) {
+		// A folder above it deleted, else the file the world read changed
+		// (a folder changed or created for nothing, as some watchers
+		// report, rebuilds nothing).
+		if installed && reaches(ch, path, installedJSON) &&
+			(ch.Type == 3 || sameFolder(path, installedJSON) || s.stampMoved(root)) {
 			return true
 		}
 		if !keyRead && reaches(ch, path, composer) {
@@ -1185,6 +1190,27 @@ func (s *Server) worldMoved(root string, changes []fileChange, installed bool) b
 		}
 	}
 	return false
+}
+
+// installedStamp summarizes the vendor directory's installed.json under
+// root as a build reads it: its size and modification time, "" without
+// one.
+func installedStamp(root string) string {
+	_, installed := project.WorldInputs(root)
+	info, err := os.Stat(installed)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d %d", info.Size(), info.ModTime().UnixNano())
+}
+
+// stampMoved reports whether installed.json under root differs from the
+// one the index world read.
+func (s *Server) stampMoved(root string) bool {
+	stamp := installedStamp(root)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return stamp != s.worldStamp
 }
 
 // indexDoc refreshes the index entry of an open document from its buffer,

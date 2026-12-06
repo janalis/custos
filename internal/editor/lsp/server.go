@@ -216,7 +216,9 @@ type Server struct {
 	// worldKey summarizes the composer.json the index world was built
 	// from (see project.ComposerWorldKey).
 	worldKey string
-	flow     *flow.Snapshot
+	// worldStamp is installedStamp of the installed.json it read.
+	worldStamp string
+	flow       *flow.Snapshot
 	// flowBuild is the build flow was published from, and flowSymbols the
 	// symbols of each open buffer it was built with: an edit keeping a
 	// buffer's declarations updates the build instead of redoing it.
