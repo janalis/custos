@@ -71,26 +71,23 @@ func TestWorldChangedByAFolder(t *testing.T) {
 	}
 }
 
-// What a folder event rebuilds: deleted, the world; changed, nothing;
-// created, once installed.json is there. The filesystem root names nothing.
+// What a folder event rebuilds: deleted, the world; changed or created,
+// nothing (the file's own creation is reported). The filesystem root names
+// nothing.
 func TestWorldChangedByFolderEvents(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
-	writeTree(t, root, map[string]string{"composer.json": "{}"})
+	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
 	s := &Server{}
 	vendor := "file://" + filepath.Join(root, "vendor")
-	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
-		t.Error("vendor created without installed.json: world rebuilt")
+	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) || s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
+		t.Error("vendor created or changed: world rebuilt")
 	}
-	writeTree(t, root, map[string]string{"vendor/composer/installed.json": "{}"})
-	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
-		t.Error("vendor created with installed.json: world kept")
+	if !s.worldChanged(root, []fileChange{{URI: vendor, Type: 3}}) {
+		t.Error("vendor deleted: world kept")
 	}
-	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 2}}) {
-		t.Error("vendor changed: world rebuilt")
-	}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "vendor", "composer", "installed.json"), Type: 2}}) {
-		t.Error("installed.json changed: world kept")
+	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "vendor", "composer", "installed.json"), Type: 1}}) {
+		t.Error("installed.json created: world kept")
 	}
 	writeTree(t, root, map[string]string{"src/a.php": "<?php\n"}) // every project path there
 	slash := "file://" + string(filepath.Separator)
@@ -100,14 +97,17 @@ func TestWorldChangedByFolderEvents(t *testing.T) {
 	}
 }
 
-// The project folder created holding a changed composer.json, no vendor
-// there yet: the world is rebuilt for composer.json.
-func TestWorldChangedByARootCreatedWithoutVendor(t *testing.T) {
+// The project folder deleted, with its composer.json: the world is
+// rebuilt; composer.json created in it again too.
+func TestWorldChangedByTheRootDeleted(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
+	s := &Server{worldKey: "kept"}
+	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 3}, {URI: "file://" + root, Type: 3}}) {
+		t.Error("the root deleted: world kept")
+	}
 	writeTree(t, root, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`})
-	s := &Server{}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + root, Type: 1}}) {
-		t.Error("a root created with a new composer.json: world kept")
+	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "composer.json"), Type: 1}}) {
+		t.Error("composer.json created: world kept")
 	}
 }

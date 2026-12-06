@@ -971,12 +971,6 @@ func namesAPath(path string) bool {
 	return filepath.Dir(path) != path
 }
 
-// exists reports whether a file is at path.
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
-}
-
 // sameFolder reports whether a and b name one folder (or file), in any
 // case.
 func sameFolder(a, b string) bool {
@@ -1108,18 +1102,20 @@ func touches(paths []string, changes []fileChange) bool {
 // description, changes nothing).
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
 	composer, installed := project.WorldInputs(root)
+	keyRead := false // composer.json read once a call
 	for _, ch := range changes {
-		// Either, or a folder holding it created or deleted as one event
-		// (one created, once installed.json is there: composer install
-		// creates the folders first), in any case.
+		// Either, in any case, or a folder holding it deleted as one event.
+		// A folder created is not enough: the file's own creation is
+		// reported too (it is watched), once there.
 		path := filepath.Clean(uriToPath(ch.URI))
-		if !namesAPath(path) || ch.Type == 2 && !sameFolder(path, installed) && !sameFolder(path, composer) {
-			continue
+		names := func(input string) bool {
+			return sameFolder(path, input) || ch.Type == 3 && namesAPath(path) && project.AtOrBelow(input, path)
 		}
-		if project.AtOrBelow(installed, path) && (ch.Type != 1 || sameFolder(path, installed) || exists(installed)) {
+		if names(installed) {
 			return true
 		}
-		if project.AtOrBelow(composer, path) {
+		if names(composer) && !keyRead {
+			keyRead = true
 			s.mu.Lock()
 			key := s.worldKey
 			s.mu.Unlock()
