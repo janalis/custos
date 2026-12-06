@@ -134,7 +134,7 @@ func TestReplayRebuildsNothing(t *testing.T) {
 	}
 	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
 	s.mu.Lock()
-	s.pending = []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 1}}
+	s.pending = []fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "composer", "installed.json"), Type: 2}, {URI: "file://" + filepath.Join(dir, "vendor"), Type: 1}}
 	generation := s.indexGeneration
 	s.mu.Unlock()
 	s.buildIndex()
@@ -626,6 +626,64 @@ func TestPathCreatedDuringAFailingBuildRetries(t *testing.T) {
 			n := builds
 			mu.Unlock()
 			t.Fatalf("%d builds, failed %v: not tried again", n, failed)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// installed.json changed as a build runs, read by its world, then put back
+// with only its folder reported: replayed, the folder event is compared
+// with the installed.json that build read, and builds again.
+func TestReplayRebuildsAnInstalledPutBack(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("semantic rule enabled but no index wanted")
+	}
+	s.buildIndex()
+	if !s.beginIndexing() {
+		t.Fatal("no index wanted")
+	}
+	discover, world := discoverIndexFiles, composerWorld
+	t.Cleanup(func() { discoverIndexFiles, composerWorld = discover, world })
+	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
+		discoverIndexFiles = discover
+		writeTree(t, dir, map[string]string{"vendor/composer/installed.json": `{"packages": [{"name": "a/b"}]}`})
+		return discover(paths, exclude)
+	}
+	composerWorld = func(root string, paths, indexed []string, skipped project.Skipped, ix *index.Index) index.World {
+		composerWorld = world
+		w := world(root, paths, indexed, skipped, ix)
+		writeTree(t, dir, map[string]string{"vendor/composer/installed.json": `{"packages": []}`})
+		s.mu.Lock()
+		s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2})
+		s.mu.Unlock()
+		return w
+	}
+	s.mu.Lock()
+	starts := s.indexStarts
+	s.mu.Unlock()
+	s.buildIndex()
+	s.mu.Lock()
+	rebuilt := s.indexStarts != starts
+	s.mu.Unlock()
+	if !rebuilt {
+		t.Fatal("the world of an installed.json put back kept")
+	}
+	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	for {
+		s.mu.Lock()
+		busy, stamp := s.indexing, s.worldStamp
+		s.mu.Unlock()
+		if !busy {
+			if stamp != installedStamp(dir) {
+				t.Fatal("the world published is not the one on disk")
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("index not built")
 		}
 		time.Sleep(time.Millisecond)
 	}

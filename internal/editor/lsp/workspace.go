@@ -108,7 +108,7 @@ func (s *Server) replay(queued []fileChange, published, retry bool) (reflow bool
 	s.mu.Lock()
 	cfg := s.cfg
 	s.mu.Unlock()
-	began := published && cfg != nil && s.worldMoved(cfg.Root, queued, false) && s.beginIndexing()
+	began := published && cfg != nil && s.worldMoved(cfg.Root, queued, true) && s.beginIndexing()
 	if began {
 		go s.buildIndex() // waits for diskMu, held: the changes are held first
 	}
@@ -1208,23 +1208,28 @@ func touches(paths []string, changes []fileChange) bool {
 // project.ComposerWorldKey summarizes (another field, such as the
 // description, changes nothing).
 func (s *Server) worldChanged(root string, changes []fileChange) bool {
-	return s.worldMoved(root, changes, true)
+	return s.worldMoved(root, changes, false)
 }
 
-// worldMoved is worldChanged; without installed, it looks at composer.json
-// alone: the one input whose change is told by comparing with the world
-// the index holds (see replay).
-func (s *Server) worldMoved(root string, changes []fileChange, installed bool) bool {
+// worldMoved is worldChanged; replayed, the changes were looked at as they
+// arrived, and only a difference with the world the index holds counts
+// (see replay): its composer.json key, its installed.json stamp.
+func (s *Server) worldMoved(root string, changes []fileChange, replayed bool) bool {
 	composer, installedJSON := project.WorldInputs(root)
-	keyRead := false // the world key compared once a call
+	keyRead, stampRead := false, false // each compared once a call
 	for _, ch := range changes {
 		path := filepath.Clean(uriToPath(ch.URI))
 		// A folder above it deleted, else the file the world read changed
 		// (a folder changed or created for nothing, as some watchers
 		// report, rebuilds nothing).
-		if installed && reaches(ch, path, installedJSON) &&
-			(ch.Type == 3 || sameFolder(path, installedJSON) || s.stampMoved(root)) {
-			return true
+		if !stampRead && reaches(ch, path, installedJSON) {
+			if !replayed && (ch.Type == 3 || sameFolder(path, installedJSON)) {
+				return true
+			}
+			stampRead = true
+			if s.stampMoved(root) {
+				return true
+			}
 		}
 		if !keyRead && reaches(ch, path, composer) {
 			keyRead = true
