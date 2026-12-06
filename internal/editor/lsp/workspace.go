@@ -3,7 +3,9 @@ package lsp
 import (
 	"bytes"
 	"context"
-	"fmt"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -1222,21 +1224,25 @@ func (s *Server) worldMoved(root string, changes []fileChange, replayed bool) bo
 		// A folder above it deleted, else the file the world read changed
 		// (a folder changed or created for nothing, as some watchers
 		// report, rebuilds nothing).
-		if !stampRead && reaches(ch, path, installedJSON) {
+		if reaches(ch, path, installedJSON) {
 			if !replayed && (ch.Type == 3 || sameFolder(path, installedJSON)) {
-				return true
+				return true // whatever the order in the batch
 			}
-			stampRead = true
-			if s.stampMoved(root) {
-				return true
+			if !stampRead {
+				stampRead = true
+				if s.stampMoved(root) {
+					return true
+				}
 			}
 		}
 		if !keyRead && reaches(ch, path, composer) {
 			keyRead = true
 			s.mu.Lock()
 			key := s.worldKey
-			if s.indexing {
-				key = s.buildKey // the build running reads it, or a later one
+			if s.indexing || s.index == nil {
+				// The build running reads it, or a later one; none published,
+				// the last one begun read it.
+				key = s.buildKey
 			}
 			s.mu.Unlock()
 			if project.ComposerWorldKey(root) != key {
@@ -1248,15 +1254,21 @@ func (s *Server) worldMoved(root string, changes []fileChange, replayed bool) bo
 }
 
 // installedStamp summarizes the vendor directory's installed.json under
-// root as a build reads it: its size and modification time, "" without
-// one.
+// root as a build reads it: a hash of its content (a size and a time miss
+// a vendor folder swapped with its times kept, or one rewritten in a
+// second), "" without one.
 func installedStamp(root string) string {
 	_, installed := project.WorldInputs(root)
-	info, err := os.Stat(installed)
+	f, err := os.Open(installed)
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("%d %d", info.Size(), info.ModTime().UnixNano())
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "" // unreadable: as if missing
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 // stampMoved reports whether installed.json under root differs from the
@@ -1266,7 +1278,7 @@ func (s *Server) stampMoved(root string) bool {
 	stamp := installedStamp(root)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.indexing {
+	if s.indexing || s.index == nil { // as for the world key (see worldMoved)
 		return stamp != s.buildStamp
 	}
 	return stamp != s.worldStamp

@@ -123,10 +123,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   differing only in case may then reload the configuration, rebuild the
   whole index, or retry a failed build, once more than needed.
 - In the editor, a file change arriving while the project index builds
-  starts another build once it ends only for a `composer.json` edit
-  undone meanwhile, and one batch changing both the configuration and
+  starts another build once it ends only for a `composer.json` or
+  `installed.json` changed back meanwhile, and one batch changing both the configuration and
   Composer's metadata starts one build, not two. A folder reported
-  changed above `installed.json` rebuilds only when that file changed.
+  changed above `installed.json` rebuilds only when that file's content
+  changed.
 - In the editor, the format settings follow `.editorconfig` files more
   closely. Deleting a folder above open documents updates their settings
   only when it, or a folder in it, held an `.editorconfig`. A document

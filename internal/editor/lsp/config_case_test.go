@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/semantic/index"
 )
 
 // The configuration's inputs, the event spelling their folder in another
@@ -96,7 +97,7 @@ func TestWorldChangedByFolderEvents(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}"})
-	s := &Server{worldKey: project.ComposerWorldKey(root)}
+	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root)}
 	vendor := "file://" + filepath.Join(root, "vendor")
 	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
 		t.Error("vendor created empty: world rebuilt")
@@ -125,7 +126,7 @@ func TestWorldChangedByComposerAlone(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "Proj")
 	writeTree(t, root, map[string]string{"composer.json": `{"config":{"vendor-dir":"../deps"},"autoload":{"psr-4":{"A\\":"src/"}}}`})
-	s := &Server{worldKey: project.ComposerWorldKey(root)}
+	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root)}
 	if s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2}}) {
 		t.Error("composer.json unchanged: world rebuilt")
 	}
@@ -145,7 +146,7 @@ func BenchmarkConfigInputsChecks(b *testing.B) {
 	for i := range changes {
 		changes[i] = fileChange{URI: "file://" + filepath.Join(root, "src", "Module", fmt.Sprintf("C%d.php", i)), Type: 2}
 	}
-	s := &Server{worldKey: project.ComposerWorldKey(root)}
+	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root)}
 	b.ReportAllocs()
 	for b.Loop() {
 		if touches(inputs, changes) || s.worldChanged(root, changes) {
