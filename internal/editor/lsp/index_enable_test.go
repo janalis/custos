@@ -1,8 +1,10 @@
 package lsp
 
 import (
+	"errors"
 	"io"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -75,7 +77,7 @@ func TestEnablingAFlowRuleBuildsTheSummaries(t *testing.T) {
 // started), then fixed: the index initialized could not begin is built.
 func TestFixedConfigurationBuildsTheIndex(t *testing.T) {
 	dir := t.TempDir()
-	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}) // configured: tried
 	s.mu.Lock()
 	s.engine, s.cfg, s.initialized = nil, nil, true // as after a failed configuration
 	s.mu.Unlock()
@@ -242,5 +244,60 @@ func TestEnablingAFlowRuleAgainDropsStaleSummaries(t *testing.T) {
 	defer s.mu.Unlock()
 	if !reflow || s.flow != nil {
 		t.Fatalf("reflow %v, summaries kept %v", reflow, s.flow != nil)
+	}
+}
+
+// A flow rule enabled with a build begun for another cause (the paths
+// changed) failing for a passing one (discovery failed): the summaries are
+// built over the index kept.
+func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"src/a.php":   "<?php function f($x) { return $x; }",
+	})
+	// The seam swapped before whiteBox: restored after its quiet.
+	var mu sync.Mutex
+	failing := false
+	discover := discoverIndexFiles
+	t.Cleanup(func() { discoverIndexFiles = discover })
+	discoverIndexFiles = func(paths, exclude []string) ([]string, error) {
+		mu.Lock()
+		fail := failing
+		mu.Unlock()
+		if fail {
+			return nil, errors.New("unreadable")
+		}
+		return discover(paths, exclude)
+	}
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	mu.Lock()
+	failing = true
+	mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing })
+	waitFor(t, s, "flow rule enabled, build failed: no summaries built", func() bool { return s.flow != nil })
+}
+
+// initialized sent before initialize: initialize's configuration, the
+// first, begins no build (initialized, which came, began none either).
+func TestFirstConfigurationAfterInitializedBuildsNothing(t *testing.T) {
+	dir := t.TempDir()
+	useRules(t, unknownFuncRule{})
+	s := &Server{c: newConn(strings.NewReader(""), io.Discard), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir, initialized: true}
+	t.Cleanup(func() { quiet(t, s) })
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.indexStarts != 0 {
+		t.Fatal("the first configuration began a build")
 	}
 }

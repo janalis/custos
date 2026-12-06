@@ -72,6 +72,9 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 		}
 	}
 	stopping := s.lifetime().Err() != nil
+	// A flow rule left with no summaries (enabled as the build began, which
+	// was to build them): built over the index kept.
+	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow()
 	s.mu.Unlock()
 	if !abandoned || stopping {
 		s.diskMu.Unlock()
@@ -86,7 +89,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 			reflow := s.replay(unread, false, false)
 			return s.replay(pending, false, true) || reflow
 		}()
-		s.refreshAfter(true, reflow, nil)
+		s.refreshAfter(true, reflow || unbuilt, nil)
 		s.afterIndex() // once the documents are analyzed
 	})
 }
