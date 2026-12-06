@@ -581,7 +581,7 @@ func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
 // applyInputs applies file changes to the views' inputs: the format
 // settings, the configuration, the project roots, the baseline and the
 // index world. It reports whether the open documents need analyzing again,
-// whether the flow summaries need a build first (see takeReflow), and
+// whether the flow summaries need a build first (see reconfigure), and
 // whether an index build began, which reads the changes from disk.
 func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool) {
 	s.mu.Lock()
@@ -632,7 +632,8 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 		s.mu.Lock()
 		starts := s.indexStarts
 		s.mu.Unlock()
-		if err := s.configure(); err != nil {
+		var err error
+		if reflow, err = s.reconfigure(); err != nil {
 			s.logf("configuration: %v", err)
 		}
 		// Analyzed again once, with the rest of the batch applied.
@@ -641,7 +642,6 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 		cfg = s.cfg
 		started = s.indexStarts != starts // ended already or not: it read these
 		s.mu.Unlock()
-		reflow = s.takeReflow()
 	}
 	if s.projectRootsMoved(changes) {
 		// Whatever the rest of the batch does: during an index build, the
@@ -656,11 +656,11 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	// which reads every other change from disk too (the world included, in
 	// a build the configuration started).
 	if started {
-		return false, reflow, true
+		return false, false, true // the build builds the summaries
 	}
 	if cfg != nil && s.needsIndex() && s.worldChanged(cfg.Root, changes) && s.beginIndexing() {
 		go s.buildIndex()
-		return false, reflow, true
+		return false, false, true // the build builds the summaries
 	}
 	return false, reflow, false
 }

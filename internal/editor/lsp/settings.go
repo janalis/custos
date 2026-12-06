@@ -57,19 +57,31 @@ var registry = catalogue.All
 // Version is reported in serverInfo (set by main).
 var Version = "dev"
 
-// configure (re)builds the engine from custos.json + initializationOptions.
+// configure (re)builds the engine from custos.json + initializationOptions;
+// summaries a flow rule enabled needs are built by a refresh it queues.
 func (s *Server) configure() error {
+	reflow, err := s.reconfigure()
+	if reflow {
+		s.queueRefresh(true)
+	}
+	return err
+}
+
+// reconfigure is configure, reporting instead whether a rule reading flow
+// summaries was enabled with no index build begun to build them: the
+// caller builds them before analyzing the open documents again.
+func (s *Server) reconfigure() (reflow bool, err error) {
 	cfg, err := config.Load(s.root)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if len(s.initOpts) > 0 && string(s.initOpts) != "null" {
 		var over config.File
 		if err := json.Unmarshal(s.initOpts, &over); err != nil {
-			return fmt.Errorf("initializationOptions: %w", err)
+			return false, fmt.Errorf("initializationOptions: %w", err)
 		}
 		if cfg, err = config.Overlay(cfg, over); err != nil {
-			return err
+			return false, err
 		}
 	}
 	acfg := cfg.Analysis()
@@ -78,7 +90,7 @@ func (s *Server) configure() error {
 	base := registry()
 	e, err := analysis.NewEngine(cfg.Registry(append(base[:len(base):len(base)], s.extra...)), acfg)
 	if err != nil {
-		return err
+		return false, err
 	}
 	bl := s.loadBaseline(cfg)
 	// The folders above the open documents are looked in before the engine
@@ -106,12 +118,12 @@ func (s *Server) configure() error {
 	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
 	// The files the index build reads changed: built again.
 	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
-	s.reflowOwed = false // this configuration says anew
 	// A rule reading the index enabled, none before: built (again, if one
-	// was kept, unread while none needed it). With no engine before (the
-	// configuration failed), once initialized began none.
+	// was kept, unread while none needed it), once initialized (which
+	// begins the first build) came; with no engine before (the
+	// configuration failed then), it began none.
 	indexed := s.engine != nil && s.engine.NeedsIndex()
-	enabled := e.NeedsIndex() && !indexed && (s.engine != nil || s.initialized)
+	enabled := e.NeedsIndex() && !indexed && s.initialized // before, initialized begins it
 	// A flow rule enabled, none before: the summaries are built (by the
 	// index build, if one begins).
 	flowEnabled := s.engine != nil && !s.engine.NeedsFlow() && e.NeedsFlow()
@@ -130,6 +142,9 @@ func (s *Server) configure() error {
 	if modeChanged {
 		s.index = nil
 		s.flow = nil
+	}
+	if flowEnabled {
+		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
@@ -157,23 +172,9 @@ func (s *Server) configure() error {
 	}
 	if restart && s.beginIndexing() {
 		go s.buildIndex()
-	} else if flowEnabled {
-		s.mu.Lock()
-		s.reflowOwed = true // built by the caller, before it analyzes (see takeReflow)
-		s.mu.Unlock()
+		return false, nil // the build builds the summaries
 	}
-	return nil
-}
-
-// takeReflow reports, once, whether the last configuration enabled a rule
-// reading flow summaries with no index build begun to build them: its
-// caller builds them before analyzing the open documents again.
-func (s *Server) takeReflow() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	owed := s.reflowOwed
-	s.reflowOwed = false
-	return owed
+	return flowEnabled, nil
 }
 
 // baselinePath returns the absolute path of cfg's baseline, "" without one

@@ -18,6 +18,7 @@ func TestEnablingAnIndexRuleBuildsTheIndex(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}}}`})
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	s.initialized = true
 	if s.needsIndex() {
 		t.Fatal("the rule disabled, an index needed: not the case tested")
 	}
@@ -83,14 +84,20 @@ func TestFixedConfigurationBuildsTheIndex(t *testing.T) {
 	waitFor(t, s, "configuration fixed: no index built", func() bool { return !s.indexing && s.index != nil })
 }
 
-// Before initialized, a configuration begins no build: initialized does.
+// Before initialized, a configuration begins no build, with no engine
+// before or a rule reading the index enabled since: initialized does.
 func TestConfigurationBeforeInitializedBuildsNothing(t *testing.T) {
 	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": false}}}`})
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	writeTree(t, dir, map[string]string{"custos.json": `{}`})
+	if err := s.configure(); err != nil { // the rule enabled
+		t.Fatal(err)
+	}
 	s.mu.Lock()
 	s.engine, s.cfg = nil, nil
 	s.mu.Unlock()
-	if err := s.configure(); err != nil {
+	if err := s.configure(); err != nil { // no engine before
 		t.Fatal(err)
 	}
 	s.mu.Lock()
@@ -172,5 +179,55 @@ func TestDisablingTheIndexRuleCancelsTheBuild(t *testing.T) {
 	}
 	if ctx.Err() == nil {
 		t.Fatal("the build runs on with no rule reading the index")
+	}
+}
+
+// A flow rule enabled through configure (as the reconfiguration a format
+// change put off runs it): the summaries are built, by the refresh it
+// queues, not dropped.
+func TestConfigureBuildsTheSummariesItOwes(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"a.php":       "<?php function f($x) { return $x; }",
+	})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s, "flow rule enabled by configure: no summaries built", func() bool { return s.flow != nil })
+}
+
+// A flow rule enabled again: the summaries kept while it was off are not
+// read (stale), until built again.
+func TestEnablingAFlowRuleAgainDropsStaleSummaries(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"a.php": "<?php function f($x) { return $x; }"})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.flow == nil {
+		t.Fatal("no summaries: not the case tested")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
+	if _, err := s.reconfigure(); err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{}`})
+	reflow, err := s.reconfigure()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !reflow || s.flow != nil {
+		t.Fatalf("reflow %v, summaries kept %v", reflow, s.flow != nil)
 	}
 }

@@ -83,10 +83,11 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			s.initOpts = p.Settings
 			s.mu.Unlock()
 		}
-		if err := s.configure(); err != nil {
+		reflow, err := s.reconfigure()
+		if err != nil {
 			s.logf("configuration: %v", err)
 		}
-		if s.takeReflow() {
+		if reflow {
 			s.queueRefresh(true) // the summaries first, off this goroutine
 		} else {
 			s.reanalyzeAll()

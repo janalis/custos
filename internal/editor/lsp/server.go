@@ -176,8 +176,6 @@ type Server struct {
 	// initialized: the client sent initialized, which begins the first index
 	// build (a configuration that failed then begins none).
 	initialized bool
-	// reflowOwed: see takeReflow.
-	reflowOwed bool
 	// unread holds the file changes that began the index build running:
 	// it reads them from disk, so they replay only if it fails.
 	unread []fileChange
