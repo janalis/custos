@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
@@ -856,15 +858,25 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	defer s.mu.Unlock()
 	// Never read since the configuration was built (open reads the folders
 	// above a document first): no setting rests on it.
-	// Recorded as the documents spell them (see formatStaleAbove).
+	// Recorded as the documents spell them, every spelling (see
+	// formatStaleAbove), found in any case through one index of the
+	// folders read.
+	var spellings map[string][]string
+	readAs := func(dir string) []string {
+		if spellings == nil {
+			spellings = make(map[string][]string, len(s.formatRead))
+			for key := range s.formatRead {
+				spellings[foldKey(key)] = append(spellings[foldKey(key)], key)
+			}
+		}
+		return spellings[foldKey(dir)]
+	}
 	var read []string
 	for _, dir := range unread {
-		if key, ok := s.readFolder(dir); ok {
-			read = append(read, key)
-		}
+		read = append(read, readAs(dir)...)
 	}
 	for _, dir := range gone {
-		if key, ok := s.readFolder(dir); ok {
+		for _, key := range readAs(dir) {
 			if s.formatStale == nil {
 				s.formatStale = map[string]bool{}
 			}
@@ -886,18 +898,27 @@ func (s *Server) markUnread(unread, gone []string) bool {
 	return false
 }
 
-// readFolder returns the folder of formatRead naming dir, in any case, and
-// whether there is one. s.mu held.
-func (s *Server) readFolder(dir string) (string, bool) {
-	if _, ok := s.formatRead[dir]; ok {
-		return dir, true
-	}
-	for key := range s.formatRead {
-		if sameFolder(key, dir) {
-			return key, true
+// foldKey returns path with every letter as the smallest of its cases
+// (Unicode simple folding): two clean paths naming one folder in any case
+// (see sameFolder) have one key. Bytes not UTF-8 stay as they are.
+func foldKey(path string) string {
+	var b strings.Builder
+	b.Grow(len(path))
+	for path != "" {
+		r, n := utf8.DecodeRuneInString(path)
+		switch {
+		case r == utf8.RuneError && n == 1:
+			b.WriteByte(path[0])
+		default:
+			least := r
+			for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+				least = min(least, f)
+			}
+			b.WriteRune(least)
 		}
+		path = path[n:]
 	}
-	return "", false
+	return b.String()
 }
 
 // afterIndex configures again, once an index build ended, when a stale

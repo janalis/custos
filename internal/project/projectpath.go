@@ -103,9 +103,21 @@ func (r *ProjectRoots) Forget(paths ...string) {
 // any case (a filesystem may ignore it: forgetting more on one that does
 // not costs a look only).
 func AtOrBelow(path, dir string) bool {
+	_, ok := trimFolder(path, dir)
+	return ok
+}
+
+// trimFolder returns what path holds past the folder dir (no leading
+// separator: "" for dir itself), and whether path is at or below dir, as
+// AtOrBelow.
+func trimFolder(path, dir string) (string, bool) {
 	if dir == "." { // relative paths: those not climbing out (nor rooted)
-		return filepath.VolumeName(path) == "" && !strings.HasPrefix(path, string(filepath.Separator)) &&
+		ok := filepath.VolumeName(path) == "" && !strings.HasPrefix(path, string(filepath.Separator)) &&
 			path != ".." && !strings.HasPrefix(path, ".."+string(filepath.Separator))
+		if path == "." {
+			path = ""
+		}
+		return path, ok
 	}
 	// The bytes alike first (most of a path below a folder), back to a
 	// rune's start: last only matters as a separator, one byte.
@@ -123,11 +135,11 @@ func AtOrBelow(path, dir string) bool {
 	path, dir = path[i:], dir[i:]
 	for dir != "" {
 		if path == "" {
-			return false
+			return "", false
 		}
 		if path[0] < utf8.RuneSelf && dir[0] < utf8.RuneSelf { // ASCII
 			if lower(path[0]) != lower(dir[0]) {
-				return false
+				return "", false
 			}
 			path, dir, last = path[1:], dir[1:], rune(dir[0])
 			continue
@@ -136,14 +148,20 @@ func AtOrBelow(path, dir string) bool {
 		d, m := utf8.DecodeRuneInString(dir)
 		if p == utf8.RuneError && n == 1 || d == utf8.RuneError && m == 1 {
 			if n != m || path[0] != dir[0] { // not UTF-8: byte for byte
-				return false
+				return "", false
 			}
 		} else if !sameLetter(p, d) {
-			return false
+			return "", false
 		}
 		path, dir, last = path[n:], dir[m:], d
 	}
-	return path == "" || last == filepath.Separator || path[0] == filepath.Separator
+	switch {
+	case path == "" || last == filepath.Separator:
+		return path, true
+	case path[0] == filepath.Separator:
+		return path[1:], true
+	}
+	return "", false
 }
 
 // lower returns the ASCII letter c in lower case, other bytes as they are.

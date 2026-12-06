@@ -91,7 +91,12 @@ func (sc *Scope) Reaches(dir string) bool {
 func (sc *Scope) Formats(dir string) bool {
 	dir = absolute(dir)
 	for _, p := range sc.project {
-		if p == dir || within(p, dir) || within(dir, p) && !sc.linked[p] && entered(p, dir, sc.exclude) {
+		if AtOrBelow(p, dir) {
+			return true
+		}
+		// In any case (a filesystem may ignore it): the walk checks dir as
+		// p's walk spells it.
+		if rest, ok := trimFolder(dir, p); ok && !sc.linked[p] && entered(p, filepath.Join(p, rest), sc.exclude) {
 			return true
 		}
 	}

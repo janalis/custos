@@ -314,3 +314,45 @@ func TestProjectRootsForgetRelative(t *testing.T) {
 		t.Error("a relative path kept the roots below it")
 	}
 }
+
+func TestTrimFolder(t *testing.T) {
+	for _, c := range []struct{ path, dir, rest string }{
+		{"/p/a/b", "/p", "a/b"},
+		{"/P/A/b", "/p/a", "b"},
+		{"/p", "/p", ""},
+		{"/p/a", "/", "p/a"},
+		{"/wa/b", "/wA/", "b"},
+		{"a/b", ".", "a/b"},
+		{".", ".", ""},
+		{"..a", ".", "..a"},
+	} {
+		path, dir := filepath.FromSlash(c.path), filepath.FromSlash(c.dir)
+		if rest, ok := trimFolder(path, dir); !ok || rest != filepath.FromSlash(c.rest) {
+			t.Errorf("trimFolder(%q, %q) = %q, %v, want %q", path, dir, rest, ok, c.rest)
+		}
+	}
+	if rest, ok := trimFolder(filepath.FromSlash("/q"), filepath.FromSlash("/p")); ok || rest != "" {
+		t.Errorf("outside: %q, %v", rest, ok)
+	}
+}
+
+// A project path that is a link holds its own settings; the walk enters
+// no folder below it, in any case.
+func TestScopeFormatsBelowALinkedPath(t *testing.T) {
+	root, target := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(target, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(root, "lib")); err != nil {
+		t.Skip("no symbolic links:", err)
+	}
+	sc := IndexScope(root, []string{filepath.Join(root, "lib")}, nil)
+	if !sc.Formats(filepath.Join(root, "lib")) {
+		t.Error("the linked project path itself")
+	}
+	for _, dir := range []string{filepath.Join(root, "lib", "sub"), filepath.Join(root, "LIB", "sub")} {
+		if sc.Formats(dir) {
+			t.Errorf("%s: below a linked project path", dir)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"fmt"
 	"path/filepath"
 	"testing"
 )
@@ -66,5 +67,70 @@ func TestOtherFormatterAtTheRootInAnotherCase(t *testing.T) {
 	cfg := testConfig(filepath.Join(base, "Proj"))
 	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "pint.json"), Type: 2}}); !changed {
 		t.Error("pint.json at the root in another case: settings kept")
+	}
+}
+
+// An .editorconfig under the project paths, the event spelling the root
+// or a project path in another case, nothing open below.
+func TestFormatEventsUnderProjectPathsInAnotherCase(t *testing.T) {
+	base := t.TempDir()
+	cfg := testConfig(filepath.Join(base, "Proj"), "src")
+	for _, rel := range []string{"proj/src/.editorconfig", "Proj/SRC/lib/.editorconfig", "PROJ/.editorconfig"} {
+		uri := "file://" + filepath.Join(base, filepath.FromSlash(rel))
+		if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: uri, Type: 2}}); !changed {
+			t.Errorf("%s: settings kept", rel)
+		}
+	}
+	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "src", ".hidden", ".editorconfig"), Type: 2}}); changed {
+		t.Error("a hidden folder's .editorconfig, in another case: settings changed")
+	}
+}
+
+// A folder read under two spellings: a change records both.
+func TestMarkUnreadRecordsEverySpelling(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "w")
+	a, b := filepath.Join(root, "pkg"), filepath.Join(root, "Pkg")
+	s := &Server{docs: map[string]*document{}, formatRead: map[string]bool{a: true, b: true}}
+	if s.markUnread([]string{filepath.Join(root, "PKG")}, nil) || !s.formatStale[a] || !s.formatStale[b] {
+		t.Errorf("an .editorconfig changed: %v", s.formatStale)
+	}
+	s.formatStale = nil
+	if s.markUnread(nil, []string{filepath.Join(root, "PKG")}) || !s.formatStale[a] || !s.formatStale[b] {
+		t.Errorf("a folder gone: %v", s.formatStale)
+	}
+}
+
+// foldKey gives two paths one key exactly when sameFolder holds.
+func TestFoldKeyAgreesWithSameFolder(t *testing.T) {
+	paths := []string{
+		"/w/pkg", "/w/Pkg", "/W/PKG", "/w/pk", "/w/é", "/w/É", "/w/k", "/w/K", "/w/K",
+		"/w/s", "/w/ſ", "/w/σ", "/w/ς", "/w/Σ", "/w/\xff", "/w/\xfe", "/w/�", "/",
+	}
+	for _, a := range paths {
+		for _, b := range paths {
+			a, b := filepath.FromSlash(a), filepath.FromSlash(b)
+			if (foldKey(a) == foldKey(b)) != sameFolder(a, b) {
+				t.Errorf("%q, %q: keys %q, %q; same folder %v", a, b, foldKey(a), foldKey(b), sameFolder(a, b))
+			}
+		}
+	}
+}
+
+// markUnread over a batch of a thousand files created outside every folder
+// read, three hundred of them.
+func BenchmarkMarkUnread(b *testing.B) {
+	root := filepath.Join(string(filepath.Separator), "Users", "Dev", "Project")
+	read := map[string]bool{}
+	for i := range 300 {
+		read[filepath.Join(root, "src", fmt.Sprintf("Module%d", i))] = true
+	}
+	unread := make([]string, 1000)
+	for i := range unread {
+		unread[i] = filepath.Join(root, "var", "log", fmt.Sprintf("app%d.log", i))
+	}
+	s := &Server{docs: map[string]*document{}, formatRead: read}
+	b.ReportAllocs()
+	for b.Loop() {
+		s.markUnread(unread, nil)
 	}
 }
