@@ -110,6 +110,13 @@ var (
 // them), and composer.lock.
 var configInputs = slices.Concat([]string{config.FileName, "composer.lock"}, config.VersionFiles, config.ToolFiles)
 
+// optionalInput reports whether the configuration skips the input name when
+// it cannot read it (a link leaving the project, a file too large): the
+// snapshot records it as unreadable then. It reads the others or fails.
+func optionalInput(name string) bool {
+	return slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
+}
+
 // ReadConfined never follows a link outside root or reads a special file.
 func ReadConfined(root *os.Root, name string, limit int64) ([]byte, error) {
 	return safeio.ReadRootFile(root, name, limit)
@@ -150,6 +157,7 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 	}
 	s := &Snapshot{Engine: engine, Index: index.New(stubs.Index()), Sources: map[string][]byte{}, Hashes: map[string]string{}, VendorHashes: map[string]string{}, Config: cfg, Paths: append([]string{}, paths...), Captured: time.Now(), root: root, cache: cache}
 	total := 0
+	var keep func(name string, b []byte) error
 	read := func(name string, limit int64) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -161,6 +169,9 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		if err != nil {
 			return err
 		}
+		return keep(name, b)
+	}
+	keep = func(name string, b []byte) error {
 		total += len(b)
 		if total > MaxSnapshotBytes || len(s.Sources) >= MaxSnapshotFiles {
 			return fmt.Errorf("snapshot input budget exceeded: more than %d project files or %d MiB; analyze narrower paths or exclude directories", MaxSnapshotFiles, MaxSnapshotBytes>>20)
@@ -170,11 +181,20 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		return nil
 	}
 	for _, name := range append(configInputs[:len(configInputs):len(configInputs)], cfg.CustomRuleFiles...) {
-		if err := read(name, config.MaxFileSize); err != nil {
-			if !os.IsNotExist(err) {
-				return nil, err
-			}
-			s.Hashes[name] = "absent"
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		b, err := ReadConfined(root, name, config.MaxFileSize)
+		switch {
+		case err == nil:
+			err = keep(name, b)
+		case os.IsNotExist(err):
+			s.Hashes[name], err = "absent", nil
+		case optionalInput(name):
+			s.Hashes[name], err = "unreadable", nil
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 	if cfg.Baseline != "" {
@@ -350,11 +370,18 @@ func ChangedInputs(ctx context.Context, s *Snapshot) ([]string, error) {
 		if name == "" {
 			continue
 		}
-		hash := "absent"
-		b, err := ReadConfined(s.root, name, MaxSnapshotBytes)
-		if err == nil {
+		hash, limit := "absent", int64(MaxSnapshotBytes)
+		if optionalInput(name) {
+			limit = config.MaxFileSize // as captured
+		}
+		b, err := ReadConfined(s.root, name, limit)
+		switch {
+		case err == nil:
 			hash = Fingerprint(b)
-		} else if !os.IsNotExist(err) {
+		case os.IsNotExist(err):
+		case optionalInput(name):
+			hash = "unreadable"
+		default:
 			return nil, err
 		}
 		if hash != s.Hashes[name] {
