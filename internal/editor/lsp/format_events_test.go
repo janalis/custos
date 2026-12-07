@@ -523,9 +523,10 @@ func staleOpenDuringBuild(t *testing.T, fails bool) {
 		t.Fatalf("during the build: restarted %v, configured %v, waiting %v", restarted, currentCfg(s) != before, waiting)
 	}
 	if fails {
-		old := discoverIndexFiles
+		old, recovery := discoverIndexFiles, recoverIndex
 		discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
-		t.Cleanup(func() { discoverIndexFiles = old })
+		recoverIndex = func(run func()) { run() } // done when the build returns, the reconfigure queued
+		t.Cleanup(func() { discoverIndexFiles, recoverIndex = old, recovery })
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
