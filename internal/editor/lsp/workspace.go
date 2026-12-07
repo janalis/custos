@@ -631,7 +631,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	if !inputs && touches(versionInputs(cfg, root), changes) {
 		// Composer's metadata changes far more often than the versions
 		// it sets: configured again only when they moved.
-		inputs = cfg == nil || s.versionsMoved(cfg)
+		inputs = s.versionsMoved(cfg)
 	}
 	if formatChanged && !inputs {
 		// The format settings alone: an index build running would start

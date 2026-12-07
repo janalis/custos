@@ -36,6 +36,9 @@ func Overlay(base *Config, over File) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	if over.PHP == "" {
+		merged.PHPSource = base.PHPSource // the project's, assumed or not
+	}
 	if over.TypeCheck == "" {
 		merged.TypeCheck = base.TypeCheck
 	}

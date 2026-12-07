@@ -79,13 +79,20 @@ func (s *Server) loadConfig() (*config.Config, error) {
 	return cfg, nil
 }
 
-// versionsMoved reports whether the PHP or PHPUnit version cfg read from
-// the version files (see config.VersionFiles) is no longer theirs: only
-// then do their edits configure again (dropping the summaries the next edit
-// builds from). A configuration failing to load now says so.
+// versionsMoved reports whether the root, or the PHP or PHPUnit version, cfg
+// read from the version files (see config.VersionFiles) is no longer theirs:
+// only then do their edits configure again (dropping the summaries the next
+// edit builds from). With no configuration, one loading now is news; one
+// failing to load fails for its other inputs, whose edits configure again.
 func (s *Server) versionsMoved(cfg *config.Config) bool {
 	now, err := s.loadConfig()
-	return err != nil || now.PHP != cfg.PHP || now.PHPSource != cfg.PHPSource || now.PHPUnit != cfg.PHPUnit
+	switch {
+	case err != nil:
+		return false
+	case cfg == nil:
+		return true
+	}
+	return now.Root != cfg.Root || now.PHP != cfg.PHP || now.PHPSource != cfg.PHPSource || now.PHPUnit != cfg.PHPUnit
 }
 
 // configure (re)builds the engine from custos.json + initializationOptions,
@@ -211,8 +218,6 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	return flowEnabled, nil
 }
 
-// baselinePath returns the absolute path of cfg's baseline, "" without one
-// (or without a configuration, when the project's failed to load).
 // configInputs returns the files the configuration reads: custos.json at
 // the root of cfg (root while none loaded), its custom rule files and the
 // version files (see versionInputs).
@@ -336,6 +341,8 @@ func watchedName(bases []string, path string) bool {
 	return strings.HasSuffix(path, ".json") || slices.Contains(bases, filepath.Base(path))
 }
 
+// baselinePath returns the absolute path of cfg's baseline, "" without one
+// (or without a configuration, when the project's failed to load).
 func baselinePath(cfg *config.Config) string {
 	if cfg == nil || cfg.Baseline == "" {
 		return ""

@@ -2,7 +2,9 @@ package lsp
 
 import (
 	"io"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -107,4 +109,60 @@ func TestVersionFilesAreWatched(t *testing.T) {
 			t.Errorf("%s not watched: %q", name, bases)
 		}
 	}
+}
+
+// composer.json deleted moves the root to a custos.json above it, the
+// versions the same: configured again from there.
+func TestComposerDeletedMovesTheRoot(t *testing.T) {
+	top := t.TempDir()
+	dir := filepath.Join(top, "app")
+	writeTree(t, top, map[string]string{"custos.json": `{}`, "app/composer.json": `{}`})
+	s := whiteBox(t, dir, io.Discard)
+	s.mu.Lock()
+	root := s.cfg.Root
+	s.mu.Unlock()
+	if root != dir {
+		t.Fatalf("root %s: not the case tested", root)
+	}
+	if err := os.Remove(filepath.Join(dir, "composer.json")); err != nil {
+		t.Fatal(err)
+	}
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 3}})
+	waitFor(t, s, "composer.json deleted: root kept", func() bool { return s.cfg.Root == top })
+}
+
+// A configuration failing to load fails for its other inputs: a version
+// file's edit configures nothing (each would log the failure again and
+// analyze every document).
+func TestVersionEditWithAFailingConfigurationConfiguresNothing(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^7.4"}}`})
+	var log lockedLog
+	s := whiteBox(t, dir, &log)
+	s.mu.Lock()
+	s.initOpts = []byte(`{"php": "5.2"}`) // unsupported: loading fails
+	s.mu.Unlock()
+	if _, err := s.loadConfig(); err == nil {
+		t.Fatal("configuration loads: not the case tested")
+	}
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.3"}}`})
+	if refresh, _, _ := s.applyInputs([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}); refresh {
+		t.Error("documents analyzed again")
+	}
+	if strings.Contains(log.String(), "configuration:") {
+		t.Errorf("configured again: %s", log.String())
+	}
+}
+
+// No configuration (it failed to load), then one loads with a version
+// file's edit: it is taken.
+func TestVersionEditLoadingAConfigurationConfigures(t *testing.T) {
+	dir := t.TempDir()
+	s := whiteBox(t, dir, io.Discard)
+	s.mu.Lock()
+	s.engine, s.cfg = nil, nil // as after a failed configuration
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{".php-version": "8.3\n"})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 1}})
+	waitFor(t, s, "configuration not taken", func() bool { return s.cfg != nil })
 }

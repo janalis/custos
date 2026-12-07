@@ -107,6 +107,10 @@ type Config struct {
 // (the format settings read the other tools' files of their own).
 var VersionFiles = []string{"composer.json", ".php-version", "phpunit.xml", "phpunit.xml.dist"}
 
+// ToolFiles names the other tools' files at the root a configuration reads
+// the format settings and the comparison style from.
+var ToolFiles = slices.Concat([]string{"pint.json"}, csFixerFiles, magoFiles)
+
 // DefaultExclude are directory names skipped during discovery.
 var DefaultExclude = []string{"vendor", "node_modules", ".git", ".idea", ".custos", "var/cache"}
 
