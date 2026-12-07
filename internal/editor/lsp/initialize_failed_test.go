@@ -42,8 +42,8 @@ func initializeShowing(cl *client, params map[string]any) (shown string, res *me
 }
 
 // custos.json invalid as the editor starts: the server starts, shows the
-// error, serves the requests a document gets without analyzing it, and
-// analyzes once the file is fixed.
+// error, answers the requests a document gets without analyzing it, shows
+// a reload failing again, and analyzes once the file is fixed.
 func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, config.FileName)
@@ -55,26 +55,66 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	if res.Error != nil || shown == "" {
 		t.Fatalf("initialize: %+v, shown %q", res.Error, shown)
 	}
-	if err := cl.c.write(&message{Method: "initialized", Params: json.RawMessage("{}")}); err != nil {
-		t.Fatal(err)
-	}
+	notify(cl, "initialized", map[string]any{})
 	uri := "file://" + filepath.Join(dir, "a.php")
 	cl.open(uri, "<?php\n$x = 1;;\n")
-	for _, method := range []string{"textDocument/formatting", "textDocument/codeAction"} {
-		params := map[string]any{
-			"textDocument": map[string]any{"uri": uri}, "options": map[string]any{"tabSize": 4, "insertSpaces": true},
-			"range": map[string]any{"start": map[string]any{"line": 0, "character": 0}, "end": map[string]any{"line": 1, "character": 0}}, "context": map[string]any{"diagnostics": []any{}},
-		}
-		if res := cl.call(2, method, params); res == nil {
-			t.Fatalf("%s: no response", method)
+	whole := map[string]any{"start": map[string]any{"line": 0, "character": 0}, "end": map[string]any{"line": 1, "character": 0}}
+	doc := map[string]any{"uri": uri}
+	options := map[string]any{"tabSize": 4, "insertSpaces": true}
+	for i, req := range []struct {
+		method string
+		params map[string]any
+		fails  bool
+	}{
+		{"textDocument/formatting", map[string]any{"textDocument": doc, "options": options}, false},
+		{"textDocument/rangeFormatting", map[string]any{"textDocument": doc, "options": options, "range": whole}, false},
+		{"textDocument/codeAction", map[string]any{"textDocument": doc, "range": whole, "context": map[string]any{"diagnostics": []any{}}}, false},
+		{"workspace/executeCommand", map[string]any{"command": cmdFixFile, "arguments": []any{uri}}, true},
+		{"workspace/executeCommand", map[string]any{"command": cmdFixRule, "arguments": []any{uri, "UnnecessarySemicolon"}}, true},
+	} {
+		res := cl.call(10+i, req.method, req.params)
+		if req.fails != (res.Error != nil) || res.Error != nil && res.Error.Code != codeRequestFailed {
+			t.Fatalf("%s: error %+v", req.method, res.Error)
 		}
 	}
+	// Edited into another invalid state: shown again.
+	if err := os.WriteFile(cfgPath, []byte(`{"php":"5.2"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
+	cl.wait("window/showMessage")
 	if err := os.WriteFile(cfgPath, []byte("{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
-	if err := cl.c.write(&message{Method: "workspace/didChangeWatchedFiles", Params: b}); err != nil {
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
+	cl.diagsN(uri, 1)
+}
+
+// A custom rule file invalid as the editor starts, then fixed: the server
+// analyzes, though it knew no input to watch for.
+func TestFailedCustomRuleFileAtStartFixedLater(t *testing.T) {
+	dir := t.TempDir()
+	rules := filepath.Join(dir, "rules.json")
+	writeTree(t, dir, map[string]string{config.FileName: `{"customRuleFiles":["rules.json"]}`, "rules.json": "["})
+	cl := startServer(t)
+	if shown, res := initializeShowing(cl, map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}}); res.Error != nil || shown == "" {
+		t.Fatalf("initialize: %+v, shown %q", res.Error, shown)
+	}
+	notify(cl, "initialized", map[string]any{})
+	uri := "file://" + filepath.Join(dir, "a.php")
+	cl.open(uri, "<?php\n$x = 1;;\n")
+	if err := os.WriteFile(rules, []byte("[]"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + rules, "type": 2}}})
 	cl.diagsN(uri, 1)
+}
+
+// notify sends a notification to the server.
+func notify(cl *client, method string, params any) {
+	cl.t.Helper()
+	b, _ := json.Marshal(params)
+	if err := cl.c.write(&message{Method: method, Params: b}); err != nil {
+		cl.t.Fatal(err)
+	}
 }

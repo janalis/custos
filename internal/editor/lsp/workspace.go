@@ -630,7 +630,9 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	if !formatChanged && len(unread)+len(unheld) > 0 {
 		formatChanged = s.markUnread(unread, unheld)
 	}
-	inputs := touches(ownInputs(cfg, root), changes)
+	// None loaded: what failed (a custom rule file, custos.json above the
+	// workspace) is unknown, so any change tries it again.
+	inputs := cfg == nil || touches(ownInputs(cfg, root), changes)
 	if !inputs && !formatChanged && touches(versionInputs(cfg, root), changes) {
 		// Composer's metadata changes far more often than the versions
 		// it sets: configured again only when they moved (or, below, for
@@ -653,7 +655,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 		s.mu.Unlock()
 		var err error
 		if reflow, err = s.reconfigure(); err != nil {
-			s.logf("configuration: %v", err)
+			s.configurationFailed(err)
 		}
 		// Analyzed again once, with the rest of the batch applied.
 		defer func() { refresh = true }()

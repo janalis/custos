@@ -36,8 +36,8 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 	if err := s.configure(); err != nil {
 		// Started all the same, analyzing nothing: a client following the
 		// protocol would stop on a failed initialize, and the configuration
-		// fixed (custos.json is watched, settings come) takes effect.
-		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: " + err.Error()})
+		// fixed (any watched file changed, settings come) takes effect.
+		s.configurationFailed(err)
 	}
 	return map[string]any{
 		"capabilities": map[string]any{
@@ -53,6 +53,20 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 		},
 		"serverInfo": map[string]any{"name": "custos", "version": Version},
 	}, nil
+}
+
+// configurationFailed reports a configuration that could not be loaded:
+// shown while none is (nothing is analyzed until one is), else logged (the
+// last one stays).
+func (s *Server) configurationFailed(err error) {
+	s.mu.Lock()
+	none := s.engine == nil
+	s.mu.Unlock()
+	if none {
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: configuration: " + err.Error()})
+		return
+	}
+	s.logf("configuration: %v", err)
 }
 
 // registry returns the rules served (overridable in tests).
@@ -96,12 +110,10 @@ func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 		return filepath.Base(name) != "composer.json" || !halfWritten(name)
 	})
 	now, err := s.loadConfig()
-	switch {
-	case err != nil || held:
+	if err != nil || held {
 		return false
-	case cfg == nil:
-		return true
 	}
+	// cfg is set: with none loaded, any change configures (see applyInputs).
 	return now.Root != cfg.Root || now.PHP != cfg.PHP || now.PHPSource != cfg.PHPSource || now.PHPUnit != cfg.PHPUnit
 }
 

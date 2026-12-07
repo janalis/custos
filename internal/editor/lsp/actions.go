@@ -203,6 +203,9 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 	}
 	text, lines, version, path, e, cfg, revision := d.text, d.lines, d.version, d.path, s.engine, s.cfg, d.revision
 	s.mu.Unlock()
+	if e == nil || cfg == nil {
+		return nil, &rpcError{Code: codeRequestFailed, Message: "no configuration loaded"}
+	}
 	opt := fixing.Options{Parse: cfg.Parse()}
 	if only != "" {
 		m, ok := analysis.Lookup(cfg.Registry(s.extra), only)

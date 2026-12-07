@@ -85,7 +85,7 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 		}
 		reflow, err := s.reconfigure()
 		if err != nil {
-			s.logf("configuration: %v", err)
+			s.configurationFailed(err)
 		}
 		if reflow {
 			s.queueRefresh(true) // the summaries first, off this goroutine
