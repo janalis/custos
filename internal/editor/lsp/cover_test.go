@@ -343,13 +343,14 @@ func TestInitializeVariants(t *testing.T) {
 		cl := startServer(t)
 		cl.initialize(map[string]any{"rootPath": t.TempDir()})
 	})
+	// A configuration failing starts the server all the same, the error
+	// shown (see TestFailedConfigurationAtStartFixedLater).
 	fails := func(t *testing.T, params map[string]any, want string) {
 		t.Helper()
 		cl := startServer(t)
 		params["capabilities"] = map[string]any{}
-		res := cl.call(1, "initialize", params)
-		if res.Error == nil || res.Error.Code != codeRequestFailed || !strings.Contains(res.Error.Message, want) {
-			t.Fatalf("got %+v, want an error containing %q", res.Error, want)
+		if shown, res := initializeShowing(cl, params); res.Error != nil || !strings.Contains(shown, want) {
+			t.Fatalf("got %+v, shown %q, want a message containing %q", res.Error, shown, want)
 		}
 	}
 	t.Run("invalid custos.json", func(t *testing.T) {

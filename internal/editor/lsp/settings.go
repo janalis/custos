@@ -34,7 +34,10 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 	s.resolve = p.Capabilities.TextDocument.CodeAction.ResolveSupport != nil
 	s.watchDynamic = p.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
 	if err := s.configure(); err != nil {
-		return nil, &rpcError{Code: codeRequestFailed, Message: err.Error()}
+		// Started all the same, analyzing nothing: a client following the
+		// protocol would stop on a failed initialize, and the configuration
+		// fixed (custos.json is watched, settings come) takes effect.
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: " + err.Error()})
 	}
 	return map[string]any{
 		"capabilities": map[string]any{

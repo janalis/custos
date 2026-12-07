@@ -97,6 +97,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The language server starts when the configuration cannot be loaded (an
+  invalid `custos.json`): it shows the error and analyzes once the
+  configuration is fixed. A failed `initialize` made clients that follow
+  the protocol stop the server until the editor restarted.
 - In the editor, a file deleted while the project index builds and created
   again as a new configuration restarts the build stays indexed: the
   changes coming during the restart were applied before those held, and
