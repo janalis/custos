@@ -81,7 +81,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	// A full build running that publishes (of the current epoch, its
 	// inputs still in use: not one of a configuration replaced since)
 	// builds them.
-	running := s.flowRefreshing == s.flowEpoch && s.flowRefreshRead == flowInputs{s.cfg, s.index, s.flowBuild}
+	running := s.flowRefreshing == s.flowEpoch && s.flowRefreshRead == flowInputs{s.cfg, s.index, s.flowBuild, s.flowTyped}
 	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow() && !running
 	s.mu.Unlock()
 	if !abandoned || stopping {
@@ -1795,11 +1795,13 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 }
 
 // flowBuilds reports whether refreshFlow builds the summaries: a rule
-// reads them, and the index they are built over is there.
+// reads them, and the index they are built over is there (not one kept
+// by a build that failed, maybe for files it could not discover, which
+// the summary build could not either).
 func (s *Server) flowBuilds() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.engine != nil && s.engine.NeedsFlow() && s.index != nil
+	return s.engine != nil && s.engine.NeedsFlow() && s.index != nil && !s.indexFailed
 }
 
 // refreshFlow rebuilds only project-local summaries and overlays open buffers.
@@ -1821,7 +1823,7 @@ func (s *Server) refreshFlow() {
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
 	s.flowRefreshing = epoch
-	s.flowRefreshRead = flowInputs{cfg, ix, previous}
+	s.flowRefreshRead = flowInputs{cfg, ix, previous, typed}
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
@@ -1931,6 +1933,7 @@ type flowInputs struct {
 	cfg   *config.Config
 	ix    *index.Index
 	build *project.FlowBuild
+	typed uint64
 }
 
 // refreshEnded queues, once the full build of ctx ends, the documents

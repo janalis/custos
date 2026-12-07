@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -493,10 +494,11 @@ func TestFailedBuildKeepsTheSummaryBuildRunning(t *testing.T) {
 	}
 	s.buildIndex()
 	started, release := make(chan context.Context, 4), make(chan struct{})
+	var first atomic.Bool
 	var calls sync.WaitGroup
 	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		started <- ctx
-		if len(started) == 1 { // the first: blocked until released
+		if first.CompareAndSwap(false, true) { // the first: blocked until released
 			<-release
 		}
 		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
@@ -558,9 +560,10 @@ func TestFailedBuildOfANewConfigurationBuildsTheSummaries(t *testing.T) {
 	}
 	s.buildIndex()
 	started, release := make(chan struct{}, 4), make(chan struct{})
+	var first atomic.Bool
 	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		started <- struct{}{}
-		if len(started) == 1 { // the first: blocked until released
+		if first.CompareAndSwap(false, true) { // the first: blocked until released
 			<-release
 		}
 		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
