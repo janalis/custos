@@ -258,15 +258,25 @@ func versionInputs(cfg *config.Config, root string) []string {
 }
 
 // ownInputs returns custos.json at the root of cfg (root while none
-// loaded) and its custom rule files.
+// loaded), its custom rule files, and the files moving the root down: either
+// root marker in the folders from the workspace root up to cfg's.
 func ownInputs(cfg *config.Config, root string) []string {
+	workspace := root
 	if cfg != nil {
 		root = cfg.Root
 	}
 	out := []string{filepath.Join(root, config.FileName)}
-	if cfg != nil {
-		for _, name := range cfg.CustomRuleFiles {
-			out = append(out, filepath.Join(root, filepath.FromSlash(name)))
+	if cfg == nil {
+		return out
+	}
+	for _, name := range cfg.CustomRuleFiles {
+		out = append(out, filepath.Join(root, filepath.FromSlash(name)))
+	}
+	// A root found above the workspace moves down to the first folder from
+	// the workspace up holding either file once one is created there.
+	if dir, err := filepath.Abs(workspace); err == nil {
+		for ; dir != root && strings.HasPrefix(dir, root+string(filepath.Separator)); dir = filepath.Dir(dir) {
+			out = append(out, filepath.Join(dir, config.FileName), filepath.Join(dir, "composer.json"))
 		}
 	}
 	return out
