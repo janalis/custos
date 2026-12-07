@@ -226,6 +226,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if flowEnabled {
 		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
+	// None built yet for a flow rule (enabled now, or before with its
+	// build still running: of the configuration replaced, it publishes
+	// nothing): built over the index (by the index build, if one begins).
+	owed := e.NeedsFlow() && s.flow == nil && s.index != nil
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
 	if s.index != nil {
@@ -271,7 +275,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 			return false, nil // the build builds the summaries
 		}
 	}
-	return flowEnabled, nil
+	return owed, nil
 }
 
 // configInputs returns the files the configuration reads: custos.json at

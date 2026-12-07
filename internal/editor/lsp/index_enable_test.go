@@ -641,3 +641,39 @@ func TestEnablingAFlowRuleWithNoIndexAnalyzesOnce(t *testing.T) {
 		t.Fatalf("%d analyses, want 1", analyses)
 	}
 }
+
+// A flow rule enabled, then another setting changed before the summary
+// build it began ends: that build, of the configuration replaced,
+// publishes nothing, and the summaries are built again for the new one.
+func TestSecondConfigurationDuringTheFirstSummaryBuild(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"src/a.php":   "<?php function f($x) { return $x; }",
+	})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	started, release := make(chan struct{}, 4), make(chan struct{})
+	var first atomic.Bool
+	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		started <- struct{}{}
+		if first.CompareAndSwap(false, true) { // the first: blocked until released
+			<-release
+		}
+		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
+	})
+	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true}}}}`)})
+	waitFor(t, s, "summary build not started", func() bool { return len(started) == 1 })
+	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true, "severity": "error"}}}}`)})
+	close(release)
+	quiet(t, s)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.flow == nil {
+		t.Fatal("the summary build of the configuration replaced kept: none built for the new one")
+	}
+}
