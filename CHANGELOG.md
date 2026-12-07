@@ -97,6 +97,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, the PHP version `composer.json` (`require.php`,
+  `config.platform.php`) or `.php-version` sets, and the PHPUnit version
+  `composer.json` or `phpunit.xml` names, follow their edits; they were
+  read only when the editor started or `custos.json` changed.
 - In the editor, enabling in `custos.json` or the editor settings a rule
   that reads the project index, when no rule read it before, builds the
   index (it was built only when the editor started); enabling a rule that

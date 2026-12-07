@@ -79,10 +79,13 @@ type Config struct {
 	FlowOrder bool
 	// ParseOnce keeps each analyzed file's syntax tree between phases (see
 	// project.Options.ParseOnce).
-	ParseOnce       bool
-	Root            string // directory of custos.json / composer.json (or cwd)
-	PHP             phpversion.Version
-	PHPSource       string // where PHP came from: config | composer | .php-version | default
+	ParseOnce bool
+	Root      string // directory of custos.json / composer.json (or cwd)
+	PHP       phpversion.Version
+	PHPSource string // where PHP came from: config | composer | .php-version | default
+	// PHPUnit is the PHPUnit version composer.json, else phpunit.xml,
+	// names, numbered as the PHPUnit rules do; 0 when none does.
+	PHPUnit         int
 	ComparisonStyle analysis.ComparisonStyle
 	TypeCheck       analysis.TypeCheck
 	ShortOpenTag    bool
@@ -98,6 +101,11 @@ type Config struct {
 	CustomRuleTests string // fixtures directory, relative to the root
 	Format          FormatConfig
 }
+
+// VersionFiles names the files at the root, besides custos.json and its
+// rule files, that a configuration reads the PHP and PHPUnit versions from
+// (the format settings read the other tools' files of their own).
+var VersionFiles = []string{"composer.json", ".php-version", "phpunit.xml", "phpunit.xml.dist"}
 
 // DefaultExclude are directory names skipped during discovery.
 var DefaultExclude = []string{"vendor", "node_modules", ".git", ".idea", ".custos", "var/cache"}
@@ -228,6 +236,7 @@ func resolve(root string, f File, read func(string) ([]byte, error)) (*Config, e
 	if v == 0 {
 		v = schemaPHPUnitRead(read)
 	}
+	c.PHPUnit = v
 	if v > 0 {
 		// Fallback for the PHPUnit rules when PHPUnit itself is not
 		// indexed (see rules/phpunit detectedPHPUnitVersion).

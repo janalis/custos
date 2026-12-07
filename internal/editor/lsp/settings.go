@@ -58,6 +58,36 @@ var registry = catalogue.All
 // Version is reported in serverInfo (set by main).
 var Version = "dev"
 
+// loadConfig loads custos.json and the editor settings over it.
+func (s *Server) loadConfig() (*config.Config, error) {
+	cfg, err := config.Load(s.root)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	opts := s.initOpts // didChangeConfiguration writes it as the worker configures
+	s.mu.Unlock()
+	if len(opts) > 0 && string(opts) != "null" {
+		var over config.File
+		if err := json.Unmarshal(opts, &over); err != nil {
+			return nil, fmt.Errorf("initializationOptions: %w", err)
+		}
+		if cfg, err = config.Overlay(cfg, over); err != nil {
+			return nil, err
+		}
+	}
+	return cfg, nil
+}
+
+// versionsMoved reports whether the PHP or PHPUnit version cfg read from
+// the version files (see config.VersionFiles) is no longer theirs: only
+// then do their edits configure again (dropping the summaries the next edit
+// builds from). A configuration failing to load now says so.
+func (s *Server) versionsMoved(cfg *config.Config) bool {
+	now, err := s.loadConfig()
+	return err != nil || now.PHP != cfg.PHP || now.PHPSource != cfg.PHPSource || now.PHPUnit != cfg.PHPUnit
+}
+
 // configure (re)builds the engine from custos.json + initializationOptions,
 // as initialize does: no engine before, no summaries owed.
 func (s *Server) configure() error {
@@ -69,21 +99,9 @@ func (s *Server) configure() error {
 // summaries was enabled with no index build begun to build them: the
 // caller builds them before analyzing the open documents again.
 func (s *Server) reconfigure() (reflow bool, err error) {
-	cfg, err := config.Load(s.root)
+	cfg, err := s.loadConfig()
 	if err != nil {
 		return false, err
-	}
-	s.mu.Lock()
-	opts := s.initOpts // didChangeConfiguration writes it as the worker configures
-	s.mu.Unlock()
-	if len(opts) > 0 && string(opts) != "null" {
-		var over config.File
-		if err := json.Unmarshal(opts, &over); err != nil {
-			return false, fmt.Errorf("initializationOptions: %w", err)
-		}
-		if cfg, err = config.Overlay(cfg, over); err != nil {
-			return false, err
-		}
 	}
 	acfg := cfg.Analysis()
 	roots := project.DiskProjectRoots(cfg.Root)
@@ -196,8 +214,28 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 // baselinePath returns the absolute path of cfg's baseline, "" without one
 // (or without a configuration, when the project's failed to load).
 // configInputs returns the files the configuration reads: custos.json at
-// the root of cfg (root while none loaded) and its custom rule files.
+// the root of cfg (root while none loaded), its custom rule files and the
+// version files (see versionInputs).
 func configInputs(cfg *config.Config, root string) []string {
+	return append(ownInputs(cfg, root), versionInputs(cfg, root)...)
+}
+
+// versionInputs returns the files at the root of cfg (root while none
+// loaded) the configuration reads the PHP and PHPUnit versions from.
+func versionInputs(cfg *config.Config, root string) []string {
+	if cfg != nil {
+		root = cfg.Root
+	}
+	out := make([]string, 0, len(config.VersionFiles))
+	for _, name := range config.VersionFiles {
+		out = append(out, filepath.Join(root, name))
+	}
+	return out
+}
+
+// ownInputs returns custos.json at the root of cfg (root while none
+// loaded) and its custom rule files.
+func ownInputs(cfg *config.Config, root string) []string {
 	if cfg != nil {
 		root = cfg.Root
 	}
