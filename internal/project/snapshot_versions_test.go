@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -268,6 +269,39 @@ func TestChangedInputsNamesARuleFileListedTwiceOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	if changed, err := ChangedInputs(context.Background(), s); err != nil || len(changed) != 1 || changed[0] != "r.json" {
+		t.Fatalf("changed %q, %v", changed, err)
+	}
+}
+
+// composer.lock is only compared: its hash is recorded, its bytes neither
+// kept nor counted against the snapshot budget; an edit makes it stale.
+func TestSnapshotHashesComposerLockOnly(t *testing.T) {
+	dir := t.TempDir()
+	for n, text := range map[string]string{"composer.lock": `{"packages":[]}`, "src/a.php": "<?php\n"} {
+		p := filepath.Join(dir, n)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := CaptureSnapshot(context.Background(), root, nil, []string{"src"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, kept := s.Sources["composer.lock"]; kept || s.Hashes["composer.lock"] != Fingerprint([]byte(`{"packages":[]}`)) {
+		t.Fatalf("kept %v, hash %q", kept, s.Hashes["composer.lock"])
+	}
+	if err := os.WriteFile(filepath.Join(dir, "composer.lock"), []byte(`{"packages":[1]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := ChangedInputs(context.Background(), s); err != nil || !slices.Contains(changed, "composer.lock") {
 		t.Fatalf("changed %q, %v", changed, err)
 	}
 }

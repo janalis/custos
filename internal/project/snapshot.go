@@ -253,6 +253,8 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		}
 		b, err := ReadConfined(root, name, config.MaxFileSize)
 		switch {
+		case err == nil && name == "composer.lock":
+			s.Hashes[name] = Fingerprint(b) // only compared: neither kept nor counted
 		case err == nil:
 			err = keep(name, b)
 		case os.IsNotExist(err):
