@@ -55,7 +55,11 @@ Each `rules` entry accepts:
 
 The project root is the first directory, going up from the start directory,
 that holds `custos.json` or `composer.json`; if none does, it is the start
-directory itself. The start directory is the `--config` directory if given,
+directory itself. A `composer.json` left in a directory above your projects
+(for example in your home directory, by a `composer require` run there)
+makes that directory the root of every project below it without a marker of
+its own: custos then analyzes, and the editor indexes, all of it. Remove the
+stray file, or add a `custos.json` (even `{}`) to the project. The start directory is the `--config` directory if given,
 else the first path on the command line (its directory, for a file), else
 the current directory.
 
