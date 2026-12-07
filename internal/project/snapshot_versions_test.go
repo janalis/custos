@@ -218,3 +218,31 @@ func TestSnapshotHashesComposerJSONAsAConfigurationFile(t *testing.T) {
 		t.Fatalf("changed %q, %v", changed, err)
 	}
 }
+
+// A rule file custos.json lists twice is captured once.
+func TestSnapshotCapturesARuleFileListedTwiceOnce(t *testing.T) {
+	dir := t.TempDir()
+	rule := "[" + strings.Repeat(" ", config.MaxFileSize-2) + "]"
+	files := map[string]string{"a.php": "<?php $ok=!!!$x;"}
+	var names []string
+	// Listed twice, they fit in the budget only counted once.
+	for i := range MaxSnapshotBytes/config.MaxFileSize/2 + 1 {
+		name := "r" + string(rune('a'+i)) + ".json"
+		files[name] = rule
+		names = append(names, `"`+name+`"`, `"`+name+`"`)
+	}
+	files["custos.json"] = `{"customRuleFiles": [` + strings.Join(names, ",") + `]}`
+	for n, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, []string{"a.php"}, nil); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -84,10 +84,15 @@ func (s *Server) loadConfig() (*config.Config, error) {
 // only then do their edits configure again (dropping the summaries the next
 // edit builds from). With no configuration, one loading now is news; one
 // failing to load fails for its other inputs, whose edits configure again.
-func (s *Server) versionsMoved(cfg *config.Config) bool {
+func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
+	root := s.root // cfg's root, or the workspace's while none loaded
+	if cfg != nil {
+		root = cfg.Root
+	}
+	composer := filepath.Join(root, "composer.json")
 	now, err := s.loadConfig()
 	switch {
-	case err != nil || halfWritten(filepath.Join(now.Root, "composer.json")):
+	case err != nil || touches([]string{composer}, changes) && halfWritten(composer):
 		// A composer.json saved half edited sets no version: the next save
 		// does (configuring for it builds the index twice for nothing).
 		return false

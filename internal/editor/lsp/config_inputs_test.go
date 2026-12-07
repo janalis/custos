@@ -197,3 +197,14 @@ func v83(t *testing.T) phpversion.Version {
 	}
 	return v
 }
+
+// A composer.json left invalid, not edited, keeps no other version file's
+// edit from configuring.
+func TestInvalidComposerJSONKeepsOtherVersionEdits(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {`, ".php-version": "7.4\n"})
+	s := whiteBox(t, dir, io.Discard)
+	writeTree(t, dir, map[string]string{".php-version": "8.3\n"})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 2}})
+	waitFor(t, s, ".php-version edited: not configured", func() bool { return s.cfg.PHP == v83(t) })
+}

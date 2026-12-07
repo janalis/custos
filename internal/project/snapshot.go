@@ -181,7 +181,10 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		s.Hashes[name] = Fingerprint(b)
 		return nil
 	}
-	for _, name := range append(configInputs[:len(configInputs):len(configInputs)], cfg.CustomRuleFiles...) {
+	// Each once: custos.json may list a rule file twice.
+	inputs := slices.Concat(configInputs, cfg.CustomRuleFiles)
+	slices.Sort(inputs)
+	for _, name := range slices.Compact(inputs) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

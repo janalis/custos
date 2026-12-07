@@ -61,7 +61,9 @@ Both take the shape of [`custos.json`](./configuration) with these limits:
 
 When the client watches files for the server, editing `custos.json`, a
 custom rule file, or the PHP or PHPUnit version that `composer.json`,
-`.php-version` or `phpunit.xml` sets takes effect without a restart.
+`.php-version` or PHPUnit's configuration (`phpunit.xml`,
+`phpunit.dist.xml`, `phpunit.xml.dist`) sets takes effect without a
+restart.
 
 Formatting follows the project's format configuration (`custos.json`,
 `.editorconfig` files and the other tools' configuration), as `custos format`

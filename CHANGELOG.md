@@ -99,7 +99,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - In the editor, the PHP version `composer.json` (`require.php`,
   `config.platform.php`) or `.php-version` sets, and the PHPUnit version
-  `composer.json` or `phpunit.xml` names, follow their edits; they were
+  `composer.json` or PHPUnit's configuration (`phpunit.xml`,
+  `phpunit.dist.xml`, `phpunit.xml.dist`) names, follow their edits; they were
   read only when the editor started or `custos.json` changed.
 - The PHPUnit rules read the PHPUnit version from the schema
   `phpunit.dist.xml` names too (PHPUnit 10 and later read that file),
