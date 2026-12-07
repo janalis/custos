@@ -137,8 +137,9 @@ func (s *Server) configure() error {
 }
 
 // reconfigure is configure, reporting instead whether a rule reading flow
-// summaries was enabled with no index build begun to build them: the
-// caller builds them before analyzing the open documents again.
+// summaries has none to read (enabled now, or with its first build
+// replaced) and no index build begun to build them: the caller builds them
+// and analyzes the open documents again before and after.
 func (s *Server) reconfigure() (reflow bool, err error) {
 	begun := false
 	cfg, err := s.loadConfig()
@@ -207,15 +208,6 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 			}
 		}
 	}
-	var parked []string
-	if !e.NeedsFlow() && s.flowCancel != nil {
-		// No rule reads the summaries a build makes now: stopped, and
-		// ended here (its own end sees another context and leaves it).
-		s.flowCancel()
-		s.flowCtx, s.flowCancel, s.flowRefreshing, s.flowRefreshRead = nil, nil, 0, flowInputs{}
-		parked = slices.Sorted(maps.Keys(s.flowAfter))
-		s.flowAfter = nil
-	}
 	if modeChanged || enabled || rootMoved {
 		// Read another way, kept unread (its world not followed) while no
 		// rule needed it, or another project's: none read until built
@@ -226,10 +218,21 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if flowEnabled {
 		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
-	// None built yet for a flow rule (enabled now, or before with its
-	// build still running: of the configuration replaced, it publishes
-	// nothing): built over the index (by the index build, if one begins).
-	owed := e.NeedsFlow() && s.flow == nil && s.index != nil
+	// None built yet for a flow rule, enabled now or before with its build
+	// still running (of the configuration replaced, it publishes nothing):
+	// built over the index (by the index build, if one begins). After a
+	// failed index build, only for one enabled now (see abandonIndex).
+	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flow == nil && !s.indexFailed)
+	var parked []string
+	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
+		// No rule reads the summaries a build makes now, or that build
+		// publishes nothing (see owed): stopped, and ended here (its own
+		// end sees another context and leaves it).
+		s.flowCancel()
+		s.flowCtx, s.flowCancel, s.flowRefreshing, s.flowRefreshRead = nil, nil, 0, flowInputs{}
+		parked = slices.Sorted(maps.Keys(s.flowAfter))
+		s.flowAfter = nil
+	}
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
 	if s.index != nil {

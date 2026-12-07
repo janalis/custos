@@ -14,6 +14,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/rules/unescapedhtmloutput"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/project/config"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
@@ -651,29 +652,89 @@ func TestSecondConfigurationDuringTheFirstSummaryBuild(t *testing.T) {
 		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
 		"src/a.php":   "<?php function f($x) { return $x; }",
 	})
+	var mu sync.Mutex
+	var analyzed []*config.Config // the configuration of each analysis
+	slot := acquireSlot
+	t.Cleanup(func() { acquireSlot = slot })
+	acquireSlot = func(s *Server) {
+		s.mu.Lock()
+		cfg := s.cfg
+		s.mu.Unlock()
+		mu.Lock()
+		analyzed = append(analyzed, cfg)
+		mu.Unlock()
+		slot(s)
+	}
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
 	s.initialized = true
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
+	open := filepath.Join(dir, "src", "a.php")
+	uri := "file://" + open
+	text := []byte("<?php function f($x) { return $x; }")
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
+	s.mu.Unlock()
 	started, release := make(chan struct{}, 4), make(chan struct{})
 	var first atomic.Bool
 	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		started <- struct{}{}
-		if first.CompareAndSwap(false, true) { // the first: blocked until released
-			<-release
+		if first.CompareAndSwap(false, true) { // the first: held until released or canceled
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
 		}
 		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
 	})
 	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true}}}}`)})
 	waitFor(t, s, "summary build not started", func() bool { return len(started) == 1 })
 	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true, "severity": "error"}}}}`)})
+	s.mu.Lock()
+	second := s.cfg
+	s.mu.Unlock()
+	waitFor(t, s, "the second configuration analyzed only after the build it replaced", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Contains(analyzed, second)
+	})
 	close(release)
 	quiet(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.flow == nil {
 		t.Fatal("the summary build of the configuration replaced kept: none built for the new one")
+	}
+}
+
+// A flow rule with no summaries over the index a failed build kept (a
+// project path missing: no summary build can discover the files either):
+// another configuration owes none, only one enabling a flow rule does.
+func TestFailedBuildOwesNoSummariesToEachConfiguration(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"src/a.php":   "<?php function f($x) { return $x; }",
+	})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s, "no build failed: not the case tested", func() bool {
+		return s.indexFailed && !s.indexing && s.index != nil && s.flow == nil
+	})
+	s.mu.Lock()
+	s.initOpts = []byte(`{"rules": {"UnescapedHtmlOutput": {"severity": "error"}}}`)
+	s.mu.Unlock()
+	if reflow, err := s.reconfigure(); err != nil || reflow {
+		t.Fatalf("summaries owed %v (%v): a build for each configuration", reflow, err)
 	}
 }
