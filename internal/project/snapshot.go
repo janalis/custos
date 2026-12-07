@@ -40,7 +40,11 @@ type Snapshot struct {
 	Stats        map[string]FileStat
 	Files        []string
 	OwnFiles     []string
-	Vendor       []string
+	// editorConfigs are the .editorconfig names the format settings of
+	// Files read for the format rules (see followEditorConfigs), hashed in
+	// Hashes.
+	editorConfigs []string
+	Vendor        []string
 	// Skipped lists the first vendor entries left out of semantic indexing
 	// (symlinks, oversized or unparsable files); SkippedCount counts them all.
 	Skipped      []string
@@ -110,12 +114,71 @@ var (
 // them), and composer.lock.
 var configInputs = slices.Concat([]string{config.FileName, "composer.lock"}, config.VersionFiles, config.ToolFiles)
 
+// followEditorConfigs records the .editorconfig names above files not
+// recorded yet (see editorConfigs) with their hashes, when the format rules
+// read them: the analysis reads them again. One unreadable (too large)
+// leaves the files below unformatted; recorded as such, its fix makes the
+// snapshot stale. A file with root = true stops EditorConfig's search: those
+// above it, recorded all the same, make it stale for nothing.
+func (s *Snapshot) followEditorConfigs(ctx context.Context, files []string) error {
+	if !s.Engine.NeedsFormat() || !s.Config.ReadsEditorConfig() {
+		return nil
+	}
+	for _, name := range editorConfigsAbove(files) {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if _, ok := s.Hashes[name]; ok {
+			continue
+		}
+		b, err := ReadConfined(s.root, name, config.MaxFileSize)
+		switch {
+		case err == nil:
+			s.Hashes[name] = Fingerprint(b)
+		case os.IsNotExist(err):
+			s.Hashes[name] = "absent"
+		default:
+			s.Hashes[name] = "unreadable"
+		}
+		s.editorConfigs = append(s.editorConfigs, name)
+	}
+	slices.Sort(s.editorConfigs)
+	return nil
+}
+
+// FollowBuffer records, in a snapshot captured without it, the inputs a
+// buffer analyzed at name reads beyond the captured ones: the .editorconfig
+// files above it (see OverlaySnapshot).
+func FollowBuffer(ctx context.Context, s *Snapshot, name string) error {
+	return s.followEditorConfigs(ctx, []string{name})
+}
+
+// editorConfigsAbove returns the .editorconfig names in the folders of
+// files and above them, up to the root, sorted.
+func editorConfigsAbove(files []string) []string {
+	dirs := map[string]bool{}
+	for _, file := range files {
+		for dir := path.Dir(file); !dirs[dir]; dir = path.Dir(dir) {
+			dirs[dir] = true
+			if dir == "." {
+				break
+			}
+		}
+	}
+	out := make([]string, 0, len(dirs))
+	for dir := range dirs {
+		out = append(out, path.Join(dir, ".editorconfig"))
+	}
+	slices.Sort(out)
+	return out
+}
+
 // optionalInput reports whether the input name is skipped when it cannot be
 // read (a file too large): the configuration skips it, or (composer.lock)
 // reads it not at all. The snapshot records it as unreadable then. It
 // reads the others or fails.
 func optionalInput(name string) bool {
-	return name == "composer.lock" || slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
+	return name == "composer.lock" || path.Base(name) == ".editorconfig" || slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
 }
 
 // ReadConfined never follows a link outside root or reads a special file.
@@ -223,6 +286,9 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		}
 	}
 	s.Files, s.OwnFiles, s.Vendor, s.Stats = l.selected, l.php, l.vendor, l.stats
+	if err := s.followEditorConfigs(ctx, s.Files); err != nil {
+		return nil, err
+	}
 	if composer, ok := s.Sources["composer.json"]; ok {
 		s.installed, _ = ReadConfined(root, installedJSON(composer), MaxSnapshotBytes)
 	}
@@ -371,12 +437,15 @@ func (s *Snapshot) Source(name string) ([]byte, error) {
 func ChangedInputs(ctx context.Context, s *Snapshot) ([]string, error) {
 	var changed []string
 	listedOnce := map[string]bool{}
-	inputs := slices.DeleteFunc(slices.Concat(configInputs, s.Config.CustomRuleFiles, []string{s.Baseline}), func(name string) bool {
+	inputs := slices.DeleteFunc(slices.Concat(configInputs, s.Config.CustomRuleFiles, []string{s.Baseline}, s.editorConfigs), func(name string) bool {
 		listed := listedOnce[name]
 		listedOnce[name] = true
 		return listed // each once, as captured
 	})
 	for _, name := range inputs {
+		if err := ctx.Err(); err != nil {
+			return nil, err // one read per folder analyzed (see editorConfigs)
+		}
 		if _, own := s.Stats[name]; name == "" || own && slices.Contains(config.ToolFiles, name) {
 			continue // a project file too (a PHP-CS-Fixer one): checked as such below
 		}
@@ -573,6 +642,11 @@ func OverlaySnapshot(ctx context.Context, s *Snapshot, name string, src []byte) 
 	}
 	if total > MaxSnapshotBytes || (s.Sources[name] == nil && len(s.Sources) >= MaxSnapshotFiles) {
 		return nil, fmt.Errorf("buffer snapshot budget exceeded")
+	}
+	// The buffer's folder may hold no file captured; on cancel, s is left
+	// as it was.
+	if err := FollowBuffer(ctx, s, name); err != nil {
+		return nil, err
 	}
 	s.Sources[name] = src
 	found := false

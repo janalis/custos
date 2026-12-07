@@ -97,6 +97,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- With the `Formatting` rule enabled, the MCP server's checkpoints go
+  stale when an `.editorconfig` above an analyzed file is edited, created
+  or deleted; they were kept with the old settings.
 - In the editor, a `custos.json` or `composer.json` created in the
   workspace folder, below a project root found above it, moves the project
   root there, as `custos analyse` run from the workspace finds it; it took
