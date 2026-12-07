@@ -208,3 +208,17 @@ func TestInvalidComposerJSONKeepsOtherVersionEdits(t *testing.T) {
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 2}})
 	waitFor(t, s, ".php-version edited: not configured", func() bool { return s.cfg.PHP == v83(t) })
 }
+
+// A half-written composer.json in the batch keeps no other version file's
+// edit in it from configuring.
+func TestHalfWrittenComposerJSONKeepsTheBatchsOtherVersionEdits(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{}`, ".php-version": "7.4\n"})
+	s := whiteBox(t, dir, io.Discard)
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {`, ".php-version": "8.3\n"})
+	s.watchedFilesChanged([]fileChange{
+		{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2},
+		{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 2},
+	})
+	waitFor(t, s, ".php-version edited with composer.json: not configured", func() bool { return s.cfg.PHP == v83(t) })
+}

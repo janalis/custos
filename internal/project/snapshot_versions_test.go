@@ -246,3 +246,28 @@ func TestSnapshotCapturesARuleFileListedTwiceOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A rule file custos.json lists twice, changed, is named once.
+func TestChangedInputsNamesARuleFileListedTwiceOnce(t *testing.T) {
+	dir := t.TempDir()
+	for n, text := range map[string]string{"a.php": "<?php $ok=!!!$x;", "r.json": "[]", "custos.json": `{"customRuleFiles": ["r.json", "./r.json"]}`} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, []string{"a.php"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "r.json"), []byte("[ ]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := ChangedInputs(context.Background(), s); err != nil || len(changed) != 1 || changed[0] != "r.json" {
+		t.Fatalf("changed %q, %v", changed, err)
+	}
+}

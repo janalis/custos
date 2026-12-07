@@ -370,7 +370,13 @@ func (s *Snapshot) Source(name string) ([]byte, error) {
 // modified within racyWindow of the capture; every other file is hashed.
 func ChangedInputs(ctx context.Context, s *Snapshot) ([]string, error) {
 	var changed []string
-	for _, name := range append(append(append([]string{}, configInputs...), s.Config.CustomRuleFiles...), s.Baseline) {
+	listedOnce := map[string]bool{}
+	inputs := slices.DeleteFunc(slices.Concat(configInputs, s.Config.CustomRuleFiles, []string{s.Baseline}), func(name string) bool {
+		listed := listedOnce[name]
+		listedOnce[name] = true
+		return listed // each once, as captured
+	})
+	for _, name := range inputs {
 		if _, own := s.Stats[name]; name == "" || own && slices.Contains(config.ToolFiles, name) {
 			continue // a project file too (a PHP-CS-Fixer one): checked as such below
 		}

@@ -92,9 +92,11 @@ func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 	composer := filepath.Join(root, "composer.json")
 	now, err := s.loadConfig()
 	switch {
-	case err != nil || touches([]string{composer}, changes) && halfWritten(composer):
+	case err != nil || halfWritten(composer) && touches([]string{composer}, changes) &&
+		!touches(slices.DeleteFunc(versionInputs(cfg, s.root), func(name string) bool { return name == composer }), changes):
 		// A composer.json saved half edited sets no version: the next save
-		// does (configuring for it builds the index twice for nothing).
+		// does (configuring for it alone builds the index twice for
+		// nothing). Another version file in the batch is taken.
 		return false
 	case cfg == nil:
 		return true
