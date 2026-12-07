@@ -97,6 +97,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The MCP server no longer counts `composer.lock` against a checkpoint's
+  64 MiB input budget or keeps its text: only its hash is compared.
 - With the `Formatting` rule enabled, the MCP server's checkpoints go
   stale when an `.editorconfig` above an analyzed file is edited, created
   or deleted; they were kept with the old settings.
