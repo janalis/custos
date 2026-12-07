@@ -198,7 +198,7 @@ func (r *ProjectRoots) rootOf(dir string) string {
 		return root
 	}
 	root := r.fallback
-	for d := dir; ; d = filepath.Dir(d) {
+	for d := dir; config.MarksRoots(dir, d); d = filepath.Dir(d) {
 		if r.exists(filepath.Join(d, config.FileName)) {
 			root = d
 			break

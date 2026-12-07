@@ -55,7 +55,9 @@ Each `rules` entry accepts:
 
 The project root is the first directory, going up from the start directory,
 that holds `custos.json` or `composer.json`; if none does, it is the start
-directory itself. The start directory is the `--config` directory if given,
+directory itself. The search does not reach your home directory or above
+it, unless it starts there: a `composer.json` left in the home directory
+(by a `composer require` run there) is no project's. The start directory is the `--config` directory if given,
 else the first path on the command line (its directory, for a file), else
 the current directory.
 

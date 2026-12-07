@@ -398,16 +398,30 @@ func findRoot(dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for d := dir; ; d = filepath.Dir(d) {
+	for d := dir; MarksRoots(dir, d); d = filepath.Dir(d) {
 		for _, marker := range []string{FileName, "composer.json"} {
 			if _, err := os.Stat(filepath.Join(d, marker)); err == nil {
 				return d, nil
 			}
 		}
 		if parent := filepath.Dir(d); parent == d {
-			return dir, nil
+			break
 		}
 	}
+	return dir, nil
+}
+
+// MarksRoots reports whether the markers of the folder dir, at or above
+// start, may make it a project root found from start: not when it is the
+// user's home folder or above it, unless the search starts there (a
+// composer.json left in the home folder is no project's).
+func MarksRoots(start, dir string) bool {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" || dir == start {
+		return true
+	}
+	rel, err := filepath.Rel(dir, filepath.Clean(home))
+	return err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // versionRe matches a version in a composer constraint: `7.4`, `8.2.12`

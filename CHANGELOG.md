@@ -34,6 +34,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The project root search stops below the home directory: a
+  `custos.json` or `composer.json` there or above it no longer makes it the
+  root of a project below (a `composer.json` left by a `composer require`
+  run in the home directory made the editor index the whole of it), unless
+  custos starts in the home directory itself.
 - Edits that change a file's declarations no longer make the editor rebuild
   every cross-file flow summary: it summarizes again the edited file and the
   files whose summaries asked the project index about what the edit changed
