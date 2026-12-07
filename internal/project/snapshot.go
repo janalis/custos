@@ -368,7 +368,7 @@ func (s *Snapshot) Source(name string) ([]byte, error) {
 func ChangedInputs(ctx context.Context, s *Snapshot) ([]string, error) {
 	var changed []string
 	for _, name := range append(append(append([]string{}, configInputs...), s.Config.CustomRuleFiles...), s.Baseline) {
-		if _, own := s.Stats[name]; name == "" || own {
+		if _, own := s.Stats[name]; name == "" || own && slices.Contains(config.ToolFiles, name) {
 			continue // a project file too (a PHP-CS-Fixer one): checked as such below
 		}
 		hash, limit := "absent", int64(MaxSnapshotBytes)

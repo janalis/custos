@@ -1013,7 +1013,8 @@ class InvoiceChecks {
   dependencies) and `PHP_UNIT_VERSION` is not configured, the version is
   the lowest one allowed by composer.json's `phpunit/phpunit` constraint
   (`require-dev`, else `require`), else the version of the schema that
-  `phpunit.xml` (else `phpunit.xml.dist`) at the project root names
+  the first of `phpunit.xml`, `phpunit.dist.xml` and `phpunit.xml.dist`
+  at the project root naming one names
   (`https://schema.phpunit.de/13.1/phpunit.xsd` → 13.1), before falling
   back to the option default: EspoCRM (`^11.5`) was told to use
   `assertContains()` (strict from 9.0, unlike `in_array()`) and Grav and

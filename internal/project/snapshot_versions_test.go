@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/rules/nestednotoperators"
+	"github.com/janalis/custos/internal/inspection/rules/securityadvisories"
 	"github.com/janalis/custos/internal/project/config"
 )
 
@@ -176,6 +178,43 @@ func TestSnapshotLargeToolFileAmongTheSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	if changed, err := ChangedInputs(context.Background(), s); err != nil || len(changed) != 0 {
+		t.Fatalf("changed %q, %v", changed, err)
+	}
+}
+
+// composer.json, a project file too for a rule reading it, is hashed as a
+// configuration input: a rewrite keeping its size and time is seen.
+func TestSnapshotHashesComposerJSONAsAConfigurationFile(t *testing.T) {
+	dir := t.TempDir()
+	composer := filepath.Join(dir, "composer.json")
+	for n, text := range map[string]string{"a.php": "<?php $ok=!!!$x;", "composer.json": `{"require": {"php": "^7.4"}}`} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(composer, old, old); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New(), securityadvisories.New()}, []string{"."}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, own := s.Stats["composer.json"]; !own {
+		t.Fatal("composer.json no project file: not the case tested")
+	}
+	if err := os.WriteFile(composer, []byte(`{"require": {"php": "^8.3"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(composer, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := ChangedInputs(context.Background(), s); err != nil || len(changed) != 1 || changed[0] != "composer.json" {
 		t.Fatalf("changed %q, %v", changed, err)
 	}
 }
