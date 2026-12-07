@@ -85,18 +85,16 @@ func (s *Server) loadConfig() (*config.Config, error) {
 // edit builds from). With no configuration, one loading now is news; one
 // failing to load fails for its other inputs, whose edits configure again.
 func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
-	root := s.root // cfg's root, or the workspace's while none loaded
-	if cfg != nil {
-		root = cfg.Root
-	}
-	composer := filepath.Join(root, "composer.json")
+	// The version files the batch changed: composer.json files saved half
+	// edited alone are held until the save completing them (configuring
+	// for them builds the index twice for nothing: they set no version).
+	touched := slices.DeleteFunc(versionInputs(cfg, s.root), func(name string) bool { return !touches([]string{name}, changes) })
+	held := len(touched) > 0 && !slices.ContainsFunc(touched, func(name string) bool {
+		return filepath.Base(name) != "composer.json" || !halfWritten(name)
+	})
 	now, err := s.loadConfig()
 	switch {
-	case err != nil || halfWritten(composer) && touches([]string{composer}, changes) &&
-		!touches(slices.DeleteFunc(versionInputs(cfg, s.root), func(name string) bool { return name == composer }), changes):
-		// A composer.json saved half edited sets no version: the next save
-		// does (configuring for it alone builds the index twice for
-		// nothing). Another version file in the batch is taken.
+	case err != nil || held:
 		return false
 	case cfg == nil:
 		return true
@@ -161,8 +159,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	// The flow options, or how files parse (the PHP version, short open
 	// tags), changed: the index and the summaries read the old way.
 	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
-	// The files the index build reads changed: built again.
-	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (!slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
+	// The files the index build reads changed (the root moving moves
+	// them): built again.
+	rootMoved := s.cfg != nil && s.cfg.Root != cfg.Root
+	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (rootMoved || !slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
 	// A rule reading the index enabled, none before: built (again, if one
 	// was kept, unread while none needed it), once initialized (which
 	// begins the first build) came; with no engine before (the
@@ -194,9 +194,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 		parked = slices.Sorted(maps.Keys(s.flowAfter))
 		s.flowAfter = nil
 	}
-	if modeChanged || enabled {
-		// Read another way, or kept unread (its world not followed) while
-		// no rule needed it: none read until built again.
+	if modeChanged || enabled || rootMoved {
+		// Read another way, kept unread (its world not followed) while no
+		// rule needed it, or another project's: none read until built
+		// again.
 		s.index = nil
 		s.flow = nil
 	}
@@ -238,38 +239,63 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 }
 
 // configInputs returns the files the configuration reads: custos.json at
-// the root of cfg (root while none loaded), its custom rule files and the
-// version files (see versionInputs).
+// the root of cfg (root while none loaded), its custom rule files, the
+// version files and the workspace's root markers (see ownInputs,
+// versionInputs).
 func configInputs(cfg *config.Config, root string) []string {
 	return append(ownInputs(cfg, root), versionInputs(cfg, root)...)
 }
 
 // versionInputs returns the files at the root of cfg (root while none
-// loaded) the configuration reads the PHP and PHPUnit versions from.
+// loaded) the configuration reads the PHP and PHPUnit versions from, and
+// the workspace's composer.json when the root lies above the workspace: it
+// moves the root down (see workspaceBelow).
 func versionInputs(cfg *config.Config, root string) []string {
+	workspace := root
 	if cfg != nil {
 		root = cfg.Root
 	}
-	out := make([]string, 0, len(config.VersionFiles))
+	out := make([]string, 0, len(config.VersionFiles)+1)
 	for _, name := range config.VersionFiles {
 		out = append(out, filepath.Join(root, name))
+	}
+	if below := workspaceBelow(cfg, workspace); below != "" {
+		out = append(out, filepath.Join(below, "composer.json")) // moves the root down
 	}
 	return out
 }
 
 // ownInputs returns custos.json at the root of cfg (root while none
-// loaded) and its custom rule files.
+// loaded), its custom rule files, and the workspace's custos.json when the
+// root lies above the workspace (see workspaceBelow).
 func ownInputs(cfg *config.Config, root string) []string {
+	workspace := root
 	if cfg != nil {
 		root = cfg.Root
 	}
 	out := []string{filepath.Join(root, config.FileName)}
-	if cfg != nil {
-		for _, name := range cfg.CustomRuleFiles {
-			out = append(out, filepath.Join(root, filepath.FromSlash(name)))
-		}
+	if cfg == nil {
+		return out
+	}
+	for _, name := range cfg.CustomRuleFiles {
+		out = append(out, filepath.Join(root, filepath.FromSlash(name)))
+	}
+	if below := workspaceBelow(cfg, workspace); below != "" {
+		out = append(out, filepath.Join(below, config.FileName))
 	}
 	return out
+}
+
+// workspaceBelow returns the workspace folder when cfg's root lies above it
+// (found there walking up), else "": a root marker created in it moves the
+// root down to it. (The folders between lie outside the workspace, whose
+// events clients do not report.)
+func workspaceBelow(cfg *config.Config, workspace string) string {
+	dir, err := filepath.Abs(workspace)
+	if err != nil || cfg == nil || dir == cfg.Root || !project.AtOrBelow(dir, cfg.Root) {
+		return ""
+	}
+	return dir
 }
 
 // registerWatchers asks the client to report the files the server reads

@@ -97,6 +97,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, a `custos.json` or `composer.json` created in the
+  workspace folder, below a project root found above it, moves the project
+  root there, as `custos analyse` run from the workspace finds it; it took
+  a restart. A project root moving builds the project index again for the
+  files of the new one, and the old one's is read no more meanwhile.
 - In the editor, the PHP version `composer.json` (`require.php`,
   `config.platform.php`) or `.php-version` sets, and the PHPUnit version
   `composer.json` or PHPUnit's configuration (`phpunit.xml`,
