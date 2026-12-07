@@ -791,11 +791,69 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 }
 
 // Summaries built, a full build of them running (a file changed on
-// disk), another configuration: that build is replaced by one of the new
-// configuration, not left to publish nothing.
+// disk), another configuration (the settings, or initialize again): that
+// build is replaced by one of the new configuration, not left to publish
+// nothing.
 func TestConfigurationDuringASummaryRebuild(t *testing.T) {
+	for _, route := range []string{"settings", "configure"} {
+		t.Run(route, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, map[string]string{"src/a.php": "<?php function f($x) { return $x; }"})
+			s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+			s.initialized = true
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			waitFor(t, s, "no summaries built", func() bool { return s.flow != nil })
+			quietFlow := s.flow
+			started, held := make(chan context.Context, 4), make(chan context.Context, 1)
+			var first atomic.Bool
+			s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+				select {
+				case started <- ctx:
+				default: // counted enough
+				}
+				if first.CompareAndSwap(false, true) { // the first: held until canceled
+					held <- ctx
+					<-ctx.Done()
+				}
+				return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
+			})
+			var calls sync.WaitGroup
+			calls.Add(1)
+			go func() {
+				defer calls.Done()
+				s.refreshFlow()
+			}()
+			running := <-held
+			if route == "settings" {
+				_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"severity": "error"}}}}`)})
+			} else if err := s.configure(); err != nil { // as initialize again
+				t.Fatal(err)
+			}
+			waitFor(t, s, "the build of the configuration replaced runs on", func() bool { return running.Err() != nil })
+			calls.Wait()
+			waitFor(t, s, "the build replaced kept: none built for the new configuration", func() bool { return s.flow != quietFlow && s.flowRefreshing == 0 })
+		})
+	}
+}
+
+// The same, the configuration beginning an index build that crashes: its
+// recovery builds the summaries the build replaced was to.
+func TestConfigurationDuringASummaryRebuildCrashingTheIndexBuild(t *testing.T) {
 	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{"src/a.php": "<?php function f($x) { return $x; }"})
+	writeTree(t, dir, map[string]string{
+		"src/a.php": "<?php function f($x) { return $x; }",
+		"lib/b.php": "<?php function g($x) { return $x; }",
+	})
+	build, recovery := buildIndexSymbols, recoverIndex
+	t.Cleanup(func() { buildIndexSymbols, recoverIndex = build, recovery })
+	recovered := make(chan struct{}, 1)
+	recoverIndex = func(run func()) { // done when the build returns
+		run()
+		recovered <- struct{}{}
+	}
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
 	s.initialized = true
 	if !s.beginIndexing() {
@@ -803,14 +861,10 @@ func TestConfigurationDuringASummaryRebuild(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFor(t, s, "no summaries built", func() bool { return s.flow != nil })
-	quietFlow := s.flow
-	started, held := make(chan context.Context, 4), make(chan context.Context, 1)
+	old := s.flow
+	held := make(chan context.Context, 1)
 	var first atomic.Bool
 	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
-		select {
-		case started <- ctx:
-		default: // counted enough
-		}
 		if first.CompareAndSwap(false, true) { // the first: held until canceled
 			held <- ctx
 			<-ctx.Done()
@@ -824,8 +878,15 @@ func TestConfigurationDuringASummaryRebuild(t *testing.T) {
 		s.refreshFlow()
 	}()
 	running := <-held
-	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"severity": "error"}}}}`)})
+	buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
+		panic("index build crashed")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"]}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
 	waitFor(t, s, "the build of the configuration replaced runs on", func() bool { return running.Err() != nil })
 	calls.Wait()
-	waitFor(t, s, "the build replaced kept: none built for the new configuration", func() bool { return s.flow != quietFlow && s.flowRefreshing == 0 })
+	<-recovered
+	waitFor(t, s, "the rebuild replaced lost: the summaries kept as they were", func() bool { return s.flow != old })
 }

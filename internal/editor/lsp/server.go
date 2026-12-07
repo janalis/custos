@@ -151,10 +151,13 @@ type Server struct {
 	// flowRefreshRead is what that build read and publishes over only
 	// while still in use: the configuration, the index, the build before.
 	flowRefreshRead flowInputs
-	flowAfter       map[string]bool
-	c               *conn
-	mu              sync.Mutex
-	docs            map[string]*document
+	// flowOwed: a configuration replaced a full build of the summaries,
+	// none begun since (see reconfigure).
+	flowOwed  bool
+	flowAfter map[string]bool
+	c         *conn
+	mu        sync.Mutex
+	docs      map[string]*document
 	// touches counts the edits and first opens of documents (see touch),
 	// opens the opens.
 	touches, opens uint64

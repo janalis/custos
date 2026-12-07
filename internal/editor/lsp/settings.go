@@ -130,16 +130,20 @@ func halfWritten(name string) bool {
 }
 
 // configure (re)builds the engine from custos.json + initializationOptions,
-// as initialize does: no engine before, no summaries owed.
+// as initialize does; summaries owed (a build of them running, replaced)
+// are built off this goroutine.
 func (s *Server) configure() error {
-	_, err := s.reconfigure()
+	owed, err := s.reconfigure()
+	if owed {
+		s.queueConfiguredRefresh()
+	}
 	return err
 }
 
-// reconfigure is configure, reporting instead whether a rule reading flow
-// summaries has none to read (enabled now, or with its first build
-// replaced) and no index build begun to build them: the caller builds them
-// and analyzes the open documents again before and after.
+// reconfigure is configure, reporting instead whether the flow summaries
+// are owed (a flow rule enabled now, or a full build of them running,
+// replaced) with no index build begun to build them: the caller builds
+// them and analyzes the open documents again before and after.
 func (s *Server) reconfigure() (reflow bool, err error) {
 	begun := false
 	cfg, err := s.loadConfig()
@@ -236,6 +240,9 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 		}
 		s.flowAfter = nil
 	}
+	// Owed until a build begins: by the caller, or the index build begun
+	// below, or, if that fails, its recovery (see abandonIndex).
+	s.flowOwed = s.flowOwed || owed
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
 	if s.index != nil {
