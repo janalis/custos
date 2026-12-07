@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - `analyse --complexity` reports modeled callable time and auxiliary space,
@@ -1566,7 +1568,8 @@ First public release.
   stay inside the project; `custos fix` never writes through symlinks; the
   language server rejects malformed or oversized messages.
 
-[Unreleased]: https://github.com/janalis/custos/compare/v0.2.7...HEAD
+[Unreleased]: https://github.com/janalis/custos/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/janalis/custos/compare/v0.2.7...v0.3.0
 [0.2.7]: https://github.com/janalis/custos/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/janalis/custos/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/janalis/custos/compare/v0.2.4...v0.2.5
