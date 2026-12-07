@@ -206,6 +206,9 @@ type Server struct {
 	// reconfigureLater: a configuration a stale open asked for waits for
 	// the index build running (configuring would start it again).
 	reconfigureLater bool
+	// shownFailure is the last configuration error shown (see
+	// configurationFailed).
+	shownFailure string
 	// formatLater: the configuring put off is forced, for a format change
 	// put off by a build (applyChanges; it recorded nothing stale) or a
 	// forced configuring met by another build (reconfigureStale). One a

@@ -126,7 +126,8 @@ func (s *Server) resolveAction(a codeAction) (any, *rpcError) {
 func (s *Server) buildEdit(data actionData) *workspaceEdit {
 	s.mu.Lock()
 	d, ok := s.docs[data.URI]
-	if !ok || d.version != data.Version || d.analyzed != d.version || d.analysisEngine != s.engine || d.snapshot != data.Snapshot {
+	// No engine (no configuration loaded): never analyzed by one.
+	if !ok || s.engine == nil || d.version != data.Version || d.analyzed != d.version || d.analysisEngine != s.engine || d.snapshot != data.Snapshot {
 		s.mu.Unlock()
 		return nil
 	}
@@ -203,6 +204,9 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 	}
 	text, lines, version, path, e, cfg, revision := d.text, d.lines, d.version, d.path, s.engine, s.cfg, d.revision
 	s.mu.Unlock()
+	if e == nil || cfg == nil {
+		return nil, &rpcError{Code: codeRequestFailed, Message: "no configuration loaded"}
+	}
 	opt := fixing.Options{Parse: cfg.Parse()}
 	if only != "" {
 		m, ok := analysis.Lookup(cfg.Registry(s.extra), only)

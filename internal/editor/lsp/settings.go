@@ -34,7 +34,10 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 	s.resolve = p.Capabilities.TextDocument.CodeAction.ResolveSupport != nil
 	s.watchDynamic = p.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
 	if err := s.configure(); err != nil {
-		return nil, &rpcError{Code: codeRequestFailed, Message: err.Error()}
+		// Started all the same, analyzing nothing: a client following the
+		// protocol would stop on a failed initialize, and the configuration
+		// fixed (any watched file changed, settings come) takes effect.
+		s.configurationFailed(err)
 	}
 	return map[string]any{
 		"capabilities": map[string]any{
@@ -50,6 +53,22 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 		},
 		"serverInfo": map[string]any{"name": "custos", "version": Version},
 	}, nil
+}
+
+// configurationFailed reports a configuration that could not be loaded:
+// logged, and shown while none is (nothing is analyzed until one is), once
+// per error (any file change tries again, see applyInputs).
+func (s *Server) configurationFailed(err error) {
+	s.logf("configuration: %v", err)
+	s.mu.Lock()
+	show := s.engine == nil && s.shownFailure != err.Error()
+	if show {
+		s.shownFailure = err.Error()
+	}
+	s.mu.Unlock()
+	if show {
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: " + err.Error()})
+	}
 }
 
 // registry returns the rules served (overridable in tests).
@@ -82,8 +101,8 @@ func (s *Server) loadConfig() (*config.Config, error) {
 // versionsMoved reports whether the root, or the PHP or PHPUnit version, cfg
 // read from the version files (see config.VersionFiles) is no longer theirs:
 // only then do their edits configure again (dropping the summaries the next
-// edit builds from). With no configuration, one loading now is news; one
-// failing to load fails for its other inputs, whose edits configure again.
+// edit builds from). cfg is loaded: with none, any change configures (see
+// applyInputs).
 func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 	// The version files the batch changed: composer.json files saved half
 	// edited alone are held until the save completing them (configuring
@@ -93,12 +112,10 @@ func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 		return filepath.Base(name) != "composer.json" || !halfWritten(name)
 	})
 	now, err := s.loadConfig()
-	switch {
-	case err != nil || held:
+	if err != nil || held {
 		return false
-	case cfg == nil:
-		return true
 	}
+	// cfg is set: with none loaded, any change configures (see applyInputs).
 	return now.Root != cfg.Root || now.PHP != cfg.PHP || now.PHPSource != cfg.PHPSource || now.PHPUnit != cfg.PHPUnit
 }
 

@@ -59,6 +59,14 @@ Both take the shape of [`custos.json`](./configuration) with these limits:
 - `paths`, `exclude`, `baseline` and the custom rules are ignored: they stay
   the project's choice.
 
+When the configuration cannot be loaded as the server starts (an invalid
+`custos.json` or custom rule file, an unsupported setting), the server
+starts all the same, shows the error, and neither analyzes nor formats
+until the configuration is fixed: a file fixed takes effect when the client
+watches files for the server (otherwise, or for a custom rule file not
+named `*.json`, restart it; a `custos.json` above the workspace, on the
+next change in it), settings when the client sends them again.
+
 When the client watches files for the server, editing `custos.json`, a
 custom rule file, or the PHP or PHPUnit version that `composer.json`,
 `.php-version` or PHPUnit's configuration (`phpunit.xml`,
