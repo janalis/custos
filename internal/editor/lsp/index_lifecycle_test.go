@@ -787,9 +787,10 @@ func TestWatchersRegisteredDuringAConfiguration(t *testing.T) {
 	}
 }
 
-// A change reported on a folder (some clients do) walks nothing; format
-// settings count where the analysis reads files: not in a folder named
-// vendor, but in a vendor-dir under another name the analysis walks.
+// A change reported on a folder (some clients do on a save in it) reads
+// no file the index holds already; format settings count where the
+// analysis reads files: not in a folder named vendor, but in a vendor-dir
+// under another name the analysis walks.
 func TestFolderChangedAndVendorNames(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"config":{"vendor-dir":"deps"}}`), 0o644); err != nil {
@@ -798,21 +799,19 @@ func TestFolderChangedAndVendorNames(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "src", "a.php"), []byte("<?php class A {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	old := walkCreated
-	t.Cleanup(func() { walkCreated = old })
-	walks := 0
-	walkCreated = func(scope *project.Scope, dir string) []string {
-		walks++
-		return old(scope, dir)
-	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 2}})
-	if walks != 0 {
-		t.Fatal("a change reported on a folder walked it")
+	s.mu.Lock()
+	ix, cfg := s.index, s.cfg
+	s.mu.Unlock()
+	if got := replacedFiles(ix, indexScope(cfg), []string{filepath.Join(root, "src")}, map[string]bool{}); len(got) != 0 {
+		t.Fatalf("a folder changed, its files the same: %v", got)
 	}
 	for name, want := range map[string]bool{"src/.editorconfig": true, "vendor/.editorconfig": false, "deps/acme/.editorconfig": true, "vendor-bin/cs/vendor/x/.editorconfig": false} {
 		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {

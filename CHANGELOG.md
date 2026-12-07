@@ -97,6 +97,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, a folder replaced and reported as one change of the
+  folder (watchers may merge its deletion and creation) takes the files
+  gone from it out of the project index and the new ones into it.
 - The MCP server no longer counts `composer.lock` against a checkpoint's
   64 MiB input budget or keeps its text: only its hash is compared.
 - With the `Formatting` rule enabled, the MCP server's checkpoints go

@@ -522,6 +522,43 @@ func filesUnder(scope *project.Scope, created map[string]bool) []string {
 	return files
 }
 
+// replacedFiles returns the changes of the folders replaced, reported as
+// changed: the files the index holds under one and gone from it, deleted;
+// those the build reads there now and the index lacks, created (unless
+// listed already). The files in both are left as they are: a watcher
+// reports a content change on its own, and reading every file of a folder
+// whose content changed (reported so by some watchers) would cost a read
+// of each per save. Files declaring nothing, which the index does not
+// hold, are read again: 12 to 36 ms per event on laravel's largest
+// folders, on the file event worker.
+func replacedFiles(ix *index.Index, scope *project.Scope, replaced []string, listed map[string]bool) []fileChange {
+	if len(replaced) == 0 {
+		return nil
+	}
+	var out []fileChange
+	held := ix.PathsUnder(replaced)
+	for _, dir := range replaced {
+		present := map[string]bool{}
+		for _, file := range walkCreated(scope, dir) {
+			present[file] = true
+		}
+		indexed := map[string]bool{}
+		for _, file := range held[dir] {
+			indexed[file] = true
+			if !present[file] {
+				out = append(out, fileChange{Type: 3, path: file})
+			}
+		}
+		for _, file := range slices.Sorted(maps.Keys(present)) {
+			if !indexed[file] && !listed[file] {
+				listed[file] = true
+				out = append(out, fileChange{Type: 1, path: file})
+			}
+		}
+	}
+	return out
+}
+
 // createsProjectPath reports whether changes create a project path, or a
 // folder holding one, in any case (a filesystem may ignore it).
 func createsProjectPath(cfg *config.Config, changes []fileChange) bool {
@@ -731,6 +768,7 @@ func (s *Server) applyToIndex(changes []fileChange, retry bool) (refresh, reflow
 	kinds := make([]int, len(changes))
 	var gone []string
 	created := map[string]bool{}
+	var replaced []string
 	for i, ch := range changes {
 		path := uriToPath(ch.URI)
 		kinds[i] = changedKind(ix, scope, ch, path)
@@ -741,6 +779,11 @@ func (s *Server) applyToIndex(changes []fileChange, retry bool) (refresh, reflow
 		// the walk finds in it.
 		if kinds[i] == folder && ch.Type != 2 {
 			created[filepath.Clean(path)] = true
+		}
+		// A folder replaced, which a watcher may report as one change:
+		// its files compared with what the index holds under it.
+		if kinds[i] == folder && ch.Type == 2 && ix != nil && scope.Reaches(path) {
+			replaced = append(replaced, filepath.Clean(path))
 		}
 	}
 	var under map[string][]string
@@ -786,8 +829,10 @@ func (s *Server) applyToIndex(changes []fileChange, retry bool) (refresh, reflow
 		other = true
 		if !listed[file] {
 			touched = append(touched, fileChange{Type: 1, path: file})
+			listed[file] = true
 		}
 	}
+	touched = append(touched, replacedFiles(ix, scope, replaced, listed)...)
 	var installed [][2]*index.FileSymbols
 	for _, ch := range touched {
 		if ix == nil {
