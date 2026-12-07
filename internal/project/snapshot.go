@@ -643,6 +643,11 @@ func OverlaySnapshot(ctx context.Context, s *Snapshot, name string, src []byte) 
 	if total > MaxSnapshotBytes || (s.Sources[name] == nil && len(s.Sources) >= MaxSnapshotFiles) {
 		return nil, fmt.Errorf("buffer snapshot budget exceeded")
 	}
+	// The buffer's folder may hold no file captured; on cancel, s is left
+	// as it was.
+	if err := FollowBuffer(ctx, s, name); err != nil {
+		return nil, err
+	}
 	s.Sources[name] = src
 	found := false
 	for _, path := range s.OwnFiles {
@@ -655,10 +660,6 @@ func OverlaySnapshot(ctx context.Context, s *Snapshot, name string, src []byte) 
 		sort.Strings(s.OwnFiles)
 	}
 	s.Files = []string{name}
-	// The buffer's folder may hold no file captured.
-	if err := FollowBuffer(ctx, s, name); err != nil {
-		return nil, err
-	}
 	s.Results = nil
 	s.Symbols = nil
 	s.Index = index.New(stubs.Index())
