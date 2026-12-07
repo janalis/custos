@@ -218,19 +218,22 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if flowEnabled {
 		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
-	// None built yet for a flow rule, enabled now or before with its build
-	// still running (of the configuration replaced, it publishes nothing):
-	// built over the index (by the index build, if one begins). After a
-	// failed index build, only for one enabled now (see abandonIndex).
-	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flow == nil && !s.indexFailed)
+	// None built yet for a flow rule, enabled now or before with its first
+	// full build still running (of the configuration replaced, it
+	// publishes nothing): built over the index (by the index build, if one
+	// begins). None running (its files could not be discovered), none owed.
+	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flow == nil && s.flowRefreshing != 0)
 	var parked []string
 	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
 		// No rule reads the summaries a build makes now, or that build
 		// publishes nothing (see owed): stopped, and ended here (its own
-		// end sees another context and leaves it).
+		// end sees another context and leaves it). The documents edited
+		// meanwhile are updated later, unless the build owed reads them.
 		s.flowCancel()
 		s.flowCtx, s.flowCancel, s.flowRefreshing, s.flowRefreshRead = nil, nil, 0, flowInputs{}
-		parked = slices.Sorted(maps.Keys(s.flowAfter))
+		if !owed {
+			parked = slices.Sorted(maps.Keys(s.flowAfter))
+		}
 		s.flowAfter = nil
 	}
 	// Flow options may have changed: the next edit rebuilds the summaries.
