@@ -218,11 +218,11 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if flowEnabled {
 		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
-	// None built yet for a flow rule, enabled now or before with its first
-	// full build still running (of the configuration replaced, it
-	// publishes nothing): built over the index (by the index build, if one
-	// begins). None running (its files could not be discovered), none owed.
-	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flow == nil && s.flowRefreshing != 0)
+	// A flow rule enabled now, or a full build running (of the
+	// configuration replaced, it publishes nothing): built over the index
+	// (by the index build, if one begins). None running (its files could
+	// not be discovered, or none since the last), none owed.
+	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0)
 	var parked []string
 	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
 		// No rule reads the summaries a build makes now, or that build
