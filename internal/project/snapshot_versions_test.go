@@ -59,10 +59,11 @@ func TestSnapshotCapturesTheConfigurationFiles(t *testing.T) {
 }
 
 // A tool or version file the configuration cannot read (too large) is
-// skipped as the configuration skips it, captured as such, and one becoming
+// skipped as the configuration skips it (composer.lock, read for staleness
+// only, too), captured as such, and one becoming
 // readable makes the snapshot stale.
 func TestSnapshotSkipsUnreadableConfigurationFiles(t *testing.T) {
-	for _, name := range []string{".php-version", "pint.json", "mago.toml", "phpunit.xml.dist"} {
+	for _, name := range []string{".php-version", "pint.json", "mago.toml", "phpunit.xml.dist", "composer.lock"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			for n, text := range map[string]string{"src/a.php": "<?php $ok=!!!$x;", name: strings.Repeat(" ", config.MaxFileSize+1)} {
@@ -93,5 +94,64 @@ func TestSnapshotSkipsUnreadableConfigurationFiles(t *testing.T) {
 				t.Fatalf("readable: changed %q, %v", changed, err)
 			}
 		})
+	}
+}
+
+// A PHP-CS-Fixer configuration outside the project paths is captured for
+// the comparison style it sets, not indexed as project code.
+func TestSnapshotIndexesNoToolFileOutsideThePaths(t *testing.T) {
+	dir := t.TempDir()
+	for n, text := range map[string]string{
+		"custos.json":            `{"paths": ["src"]}`,
+		"src/a.php":              "<?php $ok=!!!$x;",
+		".php-cs-fixer.dist.php": "<?php function fixer_helper() {} return (new PhpCsFixer\\Config())->setRules(['@Symfony' => true]);",
+	} {
+		p := filepath.Join(dir, n)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, []string{"src/a.php"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Config.ComparisonStyle != analysis.StyleYoda {
+		t.Fatal("comparison style not read: not the case tested")
+	}
+	if s.Index.Symbols(".php-cs-fixer.dist.php") != nil || s.Index.Function("fixer_helper", s.Config.PHP) != nil {
+		t.Fatal("tool file indexed")
+	}
+}
+
+// Configuration files past the snapshot budget together fail the capture.
+func TestSnapshotConfigurationFilesWithinTheBudget(t *testing.T) {
+	dir := t.TempDir()
+	rule := "[" + strings.Repeat(" ", config.MaxFileSize-2) + "]"
+	var names []string
+	for i := range MaxSnapshotBytes/config.MaxFileSize + 1 {
+		name := filepath.Join(dir, "r"+string(rune('a'+i))+".json")
+		if err := os.WriteFile(name, []byte(rule), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, `"`+filepath.Base(name)+`"`)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "custos.json"), []byte(`{"customRuleFiles": [`+strings.Join(names, ",")+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, nil, nil); err == nil || !strings.Contains(err.Error(), "snapshot input budget exceeded") {
+		t.Fatalf("%v", err)
 	}
 }

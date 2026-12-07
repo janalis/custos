@@ -105,10 +105,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   fallback version count as configured: `UnavailableFunction` stays silent
   then, as `custos analyse` does.
 - The MCP server analyzes projects whose PHP version comes from
-  `.php-version`, or whose comparison style comes from `mago.toml` (the
-  snapshot failed with "configuration changed during snapshot capture"),
-  and an edit to `.php-version`, `pint.json`, `mago.toml` or a
-  PHP-CS-Fixer configuration makes its checkpoints stale.
+  `.php-version`, or whose comparison style comes from `mago.toml` or from
+  a PHP-CS-Fixer configuration outside the project paths (the snapshot
+  failed with "configuration changed during snapshot capture"), and those
+  with a `composer.lock` over 8 MiB; an edit to `.php-version`,
+  `pint.json`, `mago.toml` or a PHP-CS-Fixer configuration makes its
+  checkpoints stale.
 - In the editor, enabling in `custos.json` or the editor settings a rule
   that reads the project index, when no rule read it before, builds the
   index (it was built only when the editor started); enabling a rule that

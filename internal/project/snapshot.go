@@ -110,11 +110,12 @@ var (
 // them), and composer.lock.
 var configInputs = slices.Concat([]string{config.FileName, "composer.lock"}, config.VersionFiles, config.ToolFiles)
 
-// optionalInput reports whether the configuration skips the input name when
-// it cannot read it (a link leaving the project, a file too large): the
-// snapshot records it as unreadable then. It reads the others or fails.
+// optionalInput reports whether the input name is skipped when it cannot be
+// read (a file too large): the configuration skips it, or (composer.lock)
+// reads it not at all. The snapshot records it as unreadable then. It
+// reads the others or fails.
 func optionalInput(name string) bool {
-	return slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
+	return name == "composer.lock" || slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
 }
 
 // ReadConfined never follows a link outside root or reads a special file.
@@ -454,9 +455,11 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 		}
 	}
 	opt := s.Config.Parse()
+	// The project's PHP files: a configuration file captured (a
+	// PHP-CS-Fixer one outside the paths) is no project code.
 	var semantic []string
-	for name := range s.Sources {
-		if strings.HasSuffix(name, ".php") {
+	for _, name := range s.OwnFiles {
+		if _, ok := s.Sources[name]; ok && strings.HasSuffix(name, ".php") {
 			semantic = append(semantic, name)
 		}
 	}
