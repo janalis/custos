@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -68,5 +69,33 @@ func TestOverlayKeepsThePHPSource(t *testing.T) {
 	}
 	if merged, err := Overlay(base, File{PHP: "8.0"}); err != nil || merged.PHPSource != "config" {
 		t.Fatalf("named: source %q, %v", merged.PHPSource, err)
+	}
+}
+
+// PHPUnit 10 and later read phpunit.dist.xml too, after phpunit.xml and
+// before phpunit.xml.dist.
+func TestSchemaPHPUnitDistXML(t *testing.T) {
+	const xsd = `<phpunit xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/%s/phpunit.xsd">`
+	for _, tc := range []struct {
+		files map[string]string
+		want  int
+	}{
+		{map[string]string{"phpunit.dist.xml": "9.6"}, 96},
+		{map[string]string{"phpunit.dist.xml": "9.6", "phpunit.xml": "9.3"}, 93},
+		{map[string]string{"phpunit.dist.xml": "9.6", "phpunit.xml.dist": "8.5"}, 96},
+	} {
+		dir := t.TempDir()
+		for name, v := range tc.files {
+			if err := os.WriteFile(filepath.Join(dir, name), fmt.Appendf(nil, xsd, v), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c, err := Resolve(dir, File{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.PHPUnit != tc.want {
+			t.Errorf("%v: %d want %d", tc.files, c.PHPUnit, tc.want)
+		}
 	}
 }

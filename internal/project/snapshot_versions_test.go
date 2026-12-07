@@ -155,3 +155,27 @@ func TestSnapshotConfigurationFilesWithinTheBudget(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// A PHP-CS-Fixer configuration too large for the configuration, and a
+// project file too (under the paths): checked as the project file it is,
+// the snapshot is not stale from the start.
+func TestSnapshotLargeToolFileAmongTheSources(t *testing.T) {
+	dir := t.TempDir()
+	for n, text := range map[string]string{"a.php": "<?php $ok=!!!$x;", ".php-cs-fixer.php": "<?php" + strings.Repeat(" ", config.MaxFileSize)} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, []string{"."}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := ChangedInputs(context.Background(), s); err != nil || len(changed) != 0 {
+		t.Fatalf("changed %q, %v", changed, err)
+	}
+}

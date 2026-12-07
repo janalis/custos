@@ -104,7 +104,7 @@ func TestComposerEditKeepingTheVersionsKeepsTheConfiguration(t *testing.T) {
 func TestVersionFilesAreWatched(t *testing.T) {
 	dir := t.TempDir()
 	bases := watchedBases(nil, dir)
-	for _, name := range []string{".php-version", "phpunit.xml", "phpunit.xml.dist"} {
+	for _, name := range []string{".php-version", "phpunit.xml", "phpunit.dist.xml", "phpunit.xml.dist"} {
 		if !watchedName(bases, filepath.Join(dir, name)) {
 			t.Errorf("%s not watched: %q", name, bases)
 		}

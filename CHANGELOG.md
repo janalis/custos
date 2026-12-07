@@ -101,6 +101,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `config.platform.php`) or `.php-version` sets, and the PHPUnit version
   `composer.json` or `phpunit.xml` names, follow their edits; they were
   read only when the editor started or `custos.json` changed.
+- The PHPUnit rules read the PHPUnit version from the schema
+  `phpunit.dist.xml` names too (PHPUnit 10 and later read that file),
+  after `phpunit.xml` and before `phpunit.xml.dist`.
 - In the editor, settings naming no PHP version no longer make the
   fallback version count as configured: `UnavailableFunction` stays silent
   then, as `custos analyse` does.

@@ -105,7 +105,11 @@ type Config struct {
 // VersionFiles names the files at the root, besides custos.json and its
 // rule files, that a configuration reads the PHP and PHPUnit versions from
 // (the format settings read the other tools' files of their own).
-var VersionFiles = []string{"composer.json", ".php-version", "phpunit.xml", "phpunit.xml.dist"}
+var VersionFiles = slices.Concat([]string{"composer.json", ".php-version"}, phpunitFiles)
+
+// phpunitFiles are PHPUnit's configuration files, in the order it looks for
+// them.
+var phpunitFiles = []string{"phpunit.xml", "phpunit.dist.xml", "phpunit.xml.dist"}
 
 // ToolFiles names the other tools' files at the root a configuration reads
 // the format settings and the comparison style from.
@@ -351,11 +355,11 @@ func composerPHPUnitRead(read func(string) ([]byte, error)) int {
 var unitVersionRe = regexp.MustCompile(`(\d+)(?:\.(\d+))?`)
 
 // schemaPHPUnitRead returns the PHPUnit version that phpunit.xml (else
-// phpunit.xml.dist) names in its schema URL, numbered as composerPHPUnit
+// phpunit.dist.xml, else phpunit.xml.dist) names in its schema URL, numbered as composerPHPUnit
 // does; 0 when neither names one. A project whose PHPUnit lives outside
 // vendor/ (symfony/phpunit-bridge) still declares the schema it targets.
 func schemaPHPUnitRead(read func(string) ([]byte, error)) int {
-	for _, name := range []string{"phpunit.xml", "phpunit.xml.dist"} {
+	for _, name := range phpunitFiles {
 		b, err := read(name)
 		if err != nil {
 			continue
