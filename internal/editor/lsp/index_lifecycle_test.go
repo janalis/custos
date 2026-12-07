@@ -919,7 +919,8 @@ func TestParseOptionsChangeRebuildsTheIndex(t *testing.T) {
 	s.buildIndex()
 	s.mu.Lock()
 	before := s.index
-	s.flow = &flow.Snapshot{} // summaries read the old way
+	old := &flow.Snapshot{} // summaries read the old way
+	s.flow = old
 	s.mu.Unlock()
 	if fs := before.Symbols(path); fs != nil && len(fs.Functions) != 0 {
 		t.Fatal("short open tags read as PHP while off")
@@ -931,7 +932,7 @@ func TestParseOptionsChangeRebuildsTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.mu.Lock()
-	stale := s.flow != nil
+	stale := s.flow == old // the build begun may have built new ones already
 	s.mu.Unlock()
 	if stale {
 		t.Fatal("summaries read the old way stay in use")
