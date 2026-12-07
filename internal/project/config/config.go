@@ -354,9 +354,9 @@ func composerPHPUnitRead(read func(string) ([]byte, error)) int {
 
 var unitVersionRe = regexp.MustCompile(`(\d+)(?:\.(\d+))?`)
 
-// schemaPHPUnitRead returns the PHPUnit version that phpunit.xml (else
-// phpunit.dist.xml, else phpunit.xml.dist) names in its schema URL, numbered as composerPHPUnit
-// does; 0 when neither names one. A project whose PHPUnit lives outside
+// schemaPHPUnitRead returns the PHPUnit version that the first of
+// phpunitFiles naming a schema URL names, numbered as composerPHPUnit does;
+// 0 when none names one. A project whose PHPUnit lives outside
 // vendor/ (symfony/phpunit-bridge) still declares the schema it targets.
 func schemaPHPUnitRead(read func(string) ([]byte, error)) int {
 	for _, name := range phpunitFiles {

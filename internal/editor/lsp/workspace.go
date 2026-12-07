@@ -628,9 +628,10 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 		formatChanged = s.markUnread(unread, unheld)
 	}
 	inputs := touches(ownInputs(cfg, root), changes)
-	if !inputs && touches(versionInputs(cfg, root), changes) {
+	if !inputs && !formatChanged && touches(versionInputs(cfg, root), changes) {
 		// Composer's metadata changes far more often than the versions
-		// it sets: configured again only when they moved.
+		// it sets: configured again only when they moved (or, below, for
+		// the format settings anyway).
 		inputs = s.versionsMoved(cfg)
 	}
 	if formatChanged && !inputs {
