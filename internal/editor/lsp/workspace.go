@@ -197,9 +197,9 @@ func (s *Server) applyFileChanges() {
 			s.mu.Lock()
 			began := s.indexStarts != starts
 			s.mu.Unlock()
-			// The summaries a flow rule enabled needs; a build begun since
-			// builds them.
-			early = early || configured || owed && !began
+			// The summaries a flow rule enabled needs (from these files or
+			// the settings); a build begun since builds them.
+			early = (early || configured || owed) && !began
 			refresh, reflow = refresh || changed, reflow || rebuild || early
 		}()
 		// Once for the batch and the refreshes queued with it, as a replay
@@ -227,8 +227,8 @@ func (s *Server) queueRefresh(reflow bool) {
 func (s *Server) queueConfiguredRefresh() {
 	s.diskQueueMu.Lock()
 	defer s.diskQueueMu.Unlock()
-	s.diskStale, s.diskEarly = true, true
-	s.queueRefreshLocked(true)
+	s.diskStale, s.diskEarly = true, true // the build too (see applyFileChanges)
+	s.queueRefreshLocked(false)
 }
 
 // queueReconfigure has the file event worker configure again, then
@@ -1941,7 +1941,7 @@ func (s *Server) refreshEnded(ctx context.Context) {
 		s.mu.Unlock()
 		return
 	}
-	s.flowRefreshing = 0
+	s.flowRefreshing, s.flowRefreshRead = 0, flowInputs{} // what it read, released
 	after := slices.Sorted(maps.Keys(s.flowAfter))
 	s.flowAfter = nil
 	s.mu.Unlock()

@@ -405,56 +405,73 @@ func TestReenabledIndexRuleReadsNoKeptIndex(t *testing.T) {
 }
 
 // A flow rule enabled in the batch creating the project path a failed
-// build missed: the build tried again builds the summaries, once, not
-// first over the index it replaces.
+// build missed, or in the settings taken in the same pass: the build tried
+// again builds the summaries, once, not first over the index it replaces.
 func TestFlowRuleEnabledWithAFailedBuildRetriedBuildsOnce(t *testing.T) {
-	dir := t.TempDir()
-	writeTree(t, dir, map[string]string{
-		"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
-		"src/a.php":   "<?php function f($x) { return $x; }",
-	})
-	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
-	s.initialized = true
-	if !s.beginIndexing() {
-		t.Fatal("index not requested")
-	}
-	s.buildIndex()
-	s.mu.Lock()
-	old := s.index
-	s.mu.Unlock()
-	var mu sync.Mutex
-	var read []*index.Index
-	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
-		mu.Lock()
-		read = append(read, ix)
-		mu.Unlock()
-		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
-	})
-	// A project path missing: the build fails, the index kept.
-	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
-	if err := s.configure(); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing && s.index == old })
-	writeTree(t, dir, map[string]string{
-		"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`,
-		"lib/b.php":   "<?php function g($x) { return $x; }",
-	})
-	s.queueFileChanges([]fileChange{
-		{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2},
-		{URI: "file://" + filepath.Join(dir, "lib"), Type: 1},
-	})
-	waitFor(t, s, "build not tried again", func() bool { return !s.indexing && s.index != old && s.index != nil && s.flow != nil })
-	quiet(t, s)
-	mu.Lock()
-	defer mu.Unlock()
-	for _, ix := range read {
-		if ix == old {
-			t.Fatalf("summaries built over the index the build replaces (%d builds)", len(read))
-		}
-	}
-	if len(read) != 1 {
-		t.Fatalf("%d summary builds, want 1", len(read))
+	for _, route := range []string{"custos.json", "settings"} {
+		t.Run(route, func(t *testing.T) {
+			dir := t.TempDir()
+			writeTree(t, dir, map[string]string{
+				"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+				"src/a.php":   "<?php function f($x) { return $x; }",
+			})
+			s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+			s.initialized = true
+			if !s.beginIndexing() {
+				t.Fatal("index not requested")
+			}
+			s.buildIndex()
+			s.mu.Lock()
+			old := s.index
+			s.mu.Unlock()
+			var mu sync.Mutex
+			var read []*index.Index
+			s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+				mu.Lock()
+				read = append(read, ix)
+				mu.Unlock()
+				return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
+			})
+			// A project path missing: the build fails, the index kept.
+			writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": false}}}`})
+			if err := s.configure(); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing && s.index == old })
+			writeTree(t, dir, map[string]string{"lib/b.php": "<?php function g($x) { return $x; }"})
+			batch := []fileChange{{URI: "file://" + filepath.Join(dir, "lib"), Type: 1}}
+			if route == "custos.json" {
+				writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+				batch = append(batch, fileChange{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2})
+				s.queueFileChanges(batch)
+			} else {
+				// As the settings handler does, the worker held: the
+				// refresh and the batch taken in one pass.
+				s.diskMu.Lock()
+				s.mu.Lock()
+				s.initOpts = []byte(`{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`)
+				s.mu.Unlock()
+				if reflow, err := s.reconfigure(); err != nil || !reflow {
+					s.diskMu.Unlock()
+					t.Fatalf("flow rule enabled: summaries owed %v (%v)", reflow, err)
+				}
+				s.queueConfiguredRefresh()
+				s.queueFileChanges(batch)
+				s.diskMu.Unlock()
+			}
+			waitFor(t, s, "build not tried again", func() bool { return !s.indexing && s.index != old && s.index != nil && s.flow != nil })
+			quiet(t, s)
+			mu.Lock()
+			defer mu.Unlock()
+			for _, ix := range read {
+				if ix == old {
+					t.Fatalf("summaries built over the index the build replaces (%d builds)", len(read))
+				}
+			}
+			if len(read) != 1 {
+				t.Fatalf("%d summary builds, want 1", len(read))
+			}
+		})
 	}
 }
 
