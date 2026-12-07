@@ -123,6 +123,7 @@ func (s *Server) configure() error {
 // summaries was enabled with no index build begun to build them: the
 // caller builds them before analyzing the open documents again.
 func (s *Server) reconfigure() (reflow bool, err error) {
+	begun := false
 	cfg, err := s.loadConfig()
 	if err != nil {
 		return false, err
@@ -176,7 +177,11 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	restart := modeChanged || scopeChanged || enabled || s.indexing
 	if restart {
 		s.indexGeneration++
-		s.indexing = false
+		// With an index needed, the build begun below holds the file
+		// changes coming until then, after those held already: applied
+		// meanwhile, before those, a deletion replayed later would undo a
+		// creation (see installChange).
+		s.indexing = e.NeedsIndex()
 		if !e.NeedsIndex() {
 			s.pending, s.unread = nil, nil
 			if s.indexCancel != nil {
@@ -224,6 +229,16 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()
+	if restart {
+		// Begun whatever happens until then: a panic leaving indexing set
+		// with no build would hold every file change for good.
+		defer func() {
+			if !begun && s.beginIndexing() {
+				go s.buildIndex()
+			}
+		}()
+	}
+	configured()
 	for _, uri := range parked {
 		s.reflowLater(uri) // as refreshEnded does
 	}
@@ -231,9 +246,13 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if registered {
 		s.registerWatchers() // the names watched may have changed
 	}
-	if restart && s.beginIndexing() {
-		go s.buildIndex()
-		return false, nil // the build builds the summaries
+	if restart {
+		started := s.beginIndexing()
+		begun = true
+		if started {
+			go s.buildIndex()
+			return false, nil // the build builds the summaries
+		}
 	}
 	return flowEnabled, nil
 }

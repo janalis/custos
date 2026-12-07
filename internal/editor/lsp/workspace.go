@@ -24,7 +24,10 @@ import (
 
 // beginIndexing reports whether an enabled rule needs cross-file symbols
 // and, if so, marks the index as being built: file changes arriving from
-// now on are queued for buildIndex instead of being dropped.
+// now on are queued for buildIndex instead of being dropped. A
+// configuration restarting the build marks it so first (see reconfigure):
+// until this begins the build, indexing holds changes with no build (nor
+// indexCtx) of its own.
 func (s *Server) beginIndexing() bool {
 	// What the build will read of the world, or a later version: read with
 	// no lock held.
@@ -1918,7 +1921,10 @@ var (
 	// walkCreated lists what the build reads below a folder created.
 	walkCreated = (*project.Scope).FilesUnder
 	// recoverIndex runs the recovery of an abandoned index build.
-	recoverIndex       = func(run func()) { go run() }
+	recoverIndex = func(run func()) { go run() }
+	// configured runs once a configuration is installed, before its index
+	// build begins: where file events may come.
+	configured         = func() {}
 	discoverIndexFiles = project.Discover
 	buildIndexSymbols  = indexWorkspace
 	// composerWorld reads the index world of a build.
