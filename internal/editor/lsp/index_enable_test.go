@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -139,7 +140,7 @@ func TestEnablingAFlowRuleAnalyzesAtOnceAndAfter(t *testing.T) {
 			})
 			// The seam swapped before whiteBox: restored after its quiet.
 			var mu sync.Mutex
-			armed, analyses, withFlow := false, 0, 0
+			armed, seen := false, []bool(nil) // each analysis: with the summaries
 			slot := acquireSlot
 			t.Cleanup(func() { acquireSlot = slot })
 			acquireSlot = func(s *Server) {
@@ -148,10 +149,7 @@ func TestEnablingAFlowRuleAnalyzesAtOnceAndAfter(t *testing.T) {
 				s.mu.Unlock()
 				mu.Lock()
 				if armed {
-					analyses++
-					if built {
-						withFlow++
-					}
+					seen = append(seen, built)
 				}
 				mu.Unlock()
 				slot(s)
@@ -176,8 +174,8 @@ func TestEnablingAFlowRuleAnalyzesAtOnceAndAfter(t *testing.T) {
 			quiet(t, s)
 			mu.Lock()
 			defer mu.Unlock()
-			if analyses != 2 || withFlow < 1 {
-				t.Fatalf("%d analyses, %d with the summaries", analyses, withFlow)
+			if !slices.Equal(seen, []bool{false, true}) {
+				t.Fatalf("analyses with the summaries: %v, want one before, one after", seen)
 			}
 		})
 	}
@@ -521,4 +519,105 @@ func TestFailedBuildKeepsTheSummaryBuildRunning(t *testing.T) {
 	close(release)
 	calls.Wait()
 	waitFor(t, s, "no summaries built", func() bool { return s.flow != nil })
+}
+
+// The same, the index build that crashes begun by another configuration:
+// the summary build running read the configuration replaced, and
+// publishes nothing; they are built again over the index kept.
+func TestFailedBuildOfANewConfigurationBuildsTheSummaries(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"src/a.php":   "<?php function f($x) { return $x; }",
+		"lib/b.php":   "<?php function g($x) { return $x; }",
+	})
+	build, recovery := buildIndexSymbols, recoverIndex
+	t.Cleanup(func() { buildIndexSymbols, recoverIndex = build, recovery })
+	recoverIndex = func(run func()) { run() } // done when the build returns
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	started, release := make(chan struct{}, 4), make(chan struct{})
+	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		started <- struct{}{}
+		if len(started) == 1 { // the first: blocked until released
+			<-release
+		}
+		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
+	})
+	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	if reflow, err := s.reconfigure(); err != nil || !reflow {
+		t.Fatalf("flow rule enabled: summaries owed %v (%v)", reflow, err)
+	}
+	var calls sync.WaitGroup
+	calls.Add(1)
+	go func() {
+		defer calls.Done()
+		s.refreshFlow()
+	}()
+	waitFor(t, s, "summary build not started", func() bool { return len(started) == 1 })
+	buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
+		panic("index build crashed")
+	}
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	if err := s.configure(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing && s.index != nil })
+	close(release)
+	calls.Wait()
+	waitFor(t, s, "the build of the configuration replaced kept for the summaries: none built", func() bool { return s.flow != nil })
+}
+
+// A flow rule enabled with no index to build the summaries over (its
+// build failed, a project path missing): each open document is analyzed
+// once, not before a summary build that never runs as well.
+func TestEnablingAFlowRuleWithNoIndexAnalyzesOnce(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{
+		"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": false}}}`,
+		"src/a.php":   "<?php function f($x) { return $x; }",
+	})
+	var mu sync.Mutex
+	armed, analyses := false, 0
+	slot, recovery := acquireSlot, recoverIndex
+	t.Cleanup(func() { acquireSlot, recoverIndex = slot, recovery })
+	recoverIndex = func(run func()) { run() } // done when the build returns
+	acquireSlot = func(s *Server) {
+		mu.Lock()
+		if armed {
+			analyses++
+		}
+		mu.Unlock()
+		slot(s)
+	}
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
+	s.initialized = true
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	if s.index != nil || !s.indexFailed {
+		t.Fatal("no build failed: not the case tested")
+	}
+	open := filepath.Join(dir, "src", "a.php")
+	uri := "file://" + open
+	text := []byte("<?php function f($x) { return $x; }")
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
+	s.mu.Unlock()
+	mu.Lock()
+	armed = true
+	mu.Unlock()
+	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
+	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	quiet(t, s)
+	mu.Lock()
+	defer mu.Unlock()
+	if analyses != 1 {
+		t.Fatalf("%d analyses, want 1", analyses)
+	}
 }

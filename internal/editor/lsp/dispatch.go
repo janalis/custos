@@ -88,12 +88,14 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			s.configurationFailed(err)
 		}
 		if reflow {
-			s.queueRefresh(true) // the summaries, off this goroutine
+			// The documents analyzed before the summary build too (see
+			// refreshAfter), off this goroutine.
+			s.queueConfiguredRefresh()
+		} else {
+			// With a build begun, analyzed now as well (a rule disabled
+			// shows at once), and again once it is done.
+			s.reanalyzeAll()
 		}
-		// With a build begun (of the index or the summaries), analyzed now
-		// as well (a rule disabled shows at once), and again once it is
-		// done.
-		s.reanalyzeAll()
 		return nil, nil
 	case "textDocument/codeAction":
 		var p codeActionParams

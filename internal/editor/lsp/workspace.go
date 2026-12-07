@@ -78,9 +78,11 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	// A flow rule left with no summaries (enabled as the build began, which
 	// was to build them): built over the index kept, unless the files could
 	// not be discovered (the build failing so), which the retry builds.
-	// A full build of the current epoch running reads that index: it
+	// A full build running that publishes (of the current epoch, its
+	// inputs still in use: not one of a configuration replaced since)
 	// builds them.
-	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow() && s.flowRefreshing != s.flowEpoch
+	running := s.flowRefreshing == s.flowEpoch && s.flowRefreshRead == flowInputs{s.cfg, s.index, s.flowBuild}
+	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow() && !running
 	s.mu.Unlock()
 	if !abandoned || stopping {
 		s.diskMu.Unlock()
@@ -176,8 +178,8 @@ func (s *Server) applyFileChanges() {
 			fresh = nil // something else changed: every document is analyzed
 		}
 		reconfigure, force := s.diskReconfigure, s.diskForce
-		early := false // a configuration owes the summaries (see refreshAfter)
-		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskReconfigure, s.diskForce = nil, false, false, false, false
+		early := s.diskEarly // a configuration owes the summaries (see refreshAfter)
+		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskEarly, s.diskReconfigure, s.diskForce = nil, false, false, false, false, false
 		// diskFreshSeq stays: a request of an earlier install arriving late
 		// may have read the index before a later one.
 		s.diskFresh, s.diskStale = nil, false
@@ -197,7 +199,7 @@ func (s *Server) applyFileChanges() {
 			s.mu.Unlock()
 			// The summaries a flow rule enabled needs; a build begun since
 			// builds them.
-			early = configured || owed && !began
+			early = early || configured || owed && !began
 			refresh, reflow = refresh || changed, reflow || rebuild || early
 		}()
 		// Once for the batch and the refreshes queued with it, as a replay
@@ -218,6 +220,15 @@ func (s *Server) queueRefresh(reflow bool) {
 	defer s.diskQueueMu.Unlock()
 	s.diskStale = true
 	s.queueRefreshLocked(reflow)
+}
+
+// queueConfiguredRefresh is queueRefresh for a configuration owing the
+// flow summaries: the documents are analyzed before the build too.
+func (s *Server) queueConfiguredRefresh() {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskStale, s.diskEarly = true, true
+	s.queueRefreshLocked(true)
 }
 
 // queueReconfigure has the file event worker configure again, then
@@ -581,7 +592,7 @@ func (s *Server) watchedFilesChanged(changes []fileChange) {
 // analyzed before the build as well, as when the configuration begins an
 // index build: a rule it disables shows at once, not seconds later.
 func (s *Server) refreshAfter(refresh, reflow, early bool, fresh *freshAnalysis) {
-	if early && refresh {
+	if early && refresh && reflow && s.flowBuilds() {
 		s.reanalyzeBut(fresh)
 	}
 	if reflow {
@@ -1783,6 +1794,14 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	return true
 }
 
+// flowBuilds reports whether refreshFlow builds the summaries: a rule
+// reads them, and the index they are built over is there.
+func (s *Server) flowBuilds() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.engine != nil && s.engine.NeedsFlow() && s.index != nil
+}
+
 // refreshFlow rebuilds only project-local summaries and overlays open buffers.
 // Publish the immutable snapshot through an engine copy under the server lock.
 func (s *Server) refreshFlow() {
@@ -1802,6 +1821,7 @@ func (s *Server) refreshFlow() {
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
 	s.flowRefreshing = epoch
+	s.flowRefreshRead = flowInputs{cfg, ix, previous}
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
@@ -1904,6 +1924,13 @@ func (s *Server) refreshFlow() {
 	if ctx.Err() == nil && cfg.FlowOrder {
 		_ = cache.SaveFlowOrder(build.Order(), cfg.Flow)
 	}
+}
+
+// flowInputs is what a full summary build reads (see refreshFlow).
+type flowInputs struct {
+	cfg   *config.Config
+	ix    *index.Index
+	build *project.FlowBuild
 }
 
 // refreshEnded queues, once the full build of ctx ends, the documents
