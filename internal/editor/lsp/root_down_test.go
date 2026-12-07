@@ -77,3 +77,21 @@ func TestHalfWrittenComposerJSONBelowTheRootWaits(t *testing.T) {
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
 	waitFor(t, s, "composer.json completed: root kept", func() bool { return s.cfg.Root == dir && s.cfg.PHP == v83(t) })
 }
+
+// The root moved and the new build failing (a project path missing): the
+// old root's index is read no more.
+func TestRootMoveReadsNoOldIndex(t *testing.T) {
+	top := t.TempDir()
+	dir := filepath.Join(top, "app")
+	writeTree(t, top, map[string]string{"custos.json": `{}`, "app/a.php": "<?php", "other/b.php": "<?php function outside() {}"})
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	writeTree(t, top, map[string]string{"app/custos.json": `{"paths": ["src"]}`})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}})
+	waitFor(t, s, "root moved, build failed: old index read", func() bool {
+		return s.cfg.Root == dir && !s.indexing && s.indexFailed && s.index == nil && s.flow == nil
+	})
+}

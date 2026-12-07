@@ -63,7 +63,10 @@ When the client watches files for the server, editing `custos.json`, a
 custom rule file, or the PHP or PHPUnit version that `composer.json`,
 `.php-version` or PHPUnit's configuration (`phpunit.xml`,
 `phpunit.dist.xml`, `phpunit.xml.dist`) sets takes effect without a
-restart.
+restart. So does a `custos.json` or `composer.json` created in the
+workspace folder when the project root was found in a folder above it: the
+root moves to the workspace (one created in a folder between them, outside
+the workspace, is not reported to the server and takes a restart).
 
 Formatting follows the project's format configuration (`custos.json`,
 `.editorconfig` files and the other tools' configuration), as `custos format`

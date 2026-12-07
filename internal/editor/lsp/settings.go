@@ -161,7 +161,8 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	modeChanged := s.cfg != nil && (s.cfg.Flow != cfg.Flow || s.cfg.Parse() != cfg.Parse())
 	// The files the index build reads changed (the root moving moves
 	// them): built again.
-	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (s.cfg.Root != cfg.Root || !slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
+	rootMoved := s.cfg != nil && s.cfg.Root != cfg.Root
+	scopeChanged := s.cfg != nil && (s.index != nil || s.indexFailed) && (rootMoved || !slices.Equal(s.cfg.Paths, cfg.Paths) || !slices.Equal(s.cfg.Exclude, cfg.Exclude))
 	// A rule reading the index enabled, none before: built (again, if one
 	// was kept, unread while none needed it), once initialized (which
 	// begins the first build) came; with no engine before (the
@@ -193,9 +194,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 		parked = slices.Sorted(maps.Keys(s.flowAfter))
 		s.flowAfter = nil
 	}
-	if modeChanged || enabled {
-		// Read another way, or kept unread (its world not followed) while
-		// no rule needed it: none read until built again.
+	if modeChanged || enabled || rootMoved {
+		// Read another way, kept unread (its world not followed) while no
+		// rule needed it, or another project's: none read until built
+		// again.
 		s.index = nil
 		s.flow = nil
 	}
@@ -237,14 +239,17 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 }
 
 // configInputs returns the files the configuration reads: custos.json at
-// the root of cfg (root while none loaded), its custom rule files and the
-// version files (see versionInputs).
+// the root of cfg (root while none loaded), its custom rule files, the
+// version files and the workspace's root markers (see ownInputs,
+// versionInputs).
 func configInputs(cfg *config.Config, root string) []string {
 	return append(ownInputs(cfg, root), versionInputs(cfg, root)...)
 }
 
 // versionInputs returns the files at the root of cfg (root while none
-// loaded) the configuration reads the PHP and PHPUnit versions from.
+// loaded) the configuration reads the PHP and PHPUnit versions from, and
+// the workspace's composer.json when the root lies above the workspace: it
+// moves the root down (see workspaceBelow).
 func versionInputs(cfg *config.Config, root string) []string {
 	workspace := root
 	if cfg != nil {
