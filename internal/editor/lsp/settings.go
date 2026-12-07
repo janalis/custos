@@ -246,10 +246,13 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if registered {
 		s.registerWatchers() // the names watched may have changed
 	}
-	begun = true
-	if restart && s.beginIndexing() {
-		go s.buildIndex()
-		return false, nil // the build builds the summaries
+	if restart {
+		started := s.beginIndexing()
+		begun = true
+		if started {
+			go s.buildIndex()
+			return false, nil // the build builds the summaries
+		}
 	}
 	return flowEnabled, nil
 }
