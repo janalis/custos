@@ -86,10 +86,10 @@ func (s *Server) loadConfig() (*config.Config, error) {
 // failing to load fails for its other inputs, whose edits configure again.
 func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 	// The version files the batch changed: composer.json files saved half
-	// edited alone set no version (nor root), the next save does
-	// (configuring for them builds the index twice for nothing).
+	// edited alone are held until the save completing them (configuring
+	// for them builds the index twice for nothing: they set no version).
 	touched := slices.DeleteFunc(versionInputs(cfg, s.root), func(name string) bool { return !touches([]string{name}, changes) })
-	held := !slices.ContainsFunc(touched, func(name string) bool {
+	held := len(touched) > 0 && !slices.ContainsFunc(touched, func(name string) bool {
 		return filepath.Base(name) != "composer.json" || !halfWritten(name)
 	})
 	now, err := s.loadConfig()
