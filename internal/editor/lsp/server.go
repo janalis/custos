@@ -151,8 +151,9 @@ type Server struct {
 	// flowRefreshRead is what that build read and publishes over only
 	// while still in use: the configuration, the index, the build before.
 	flowRefreshRead flowInputs
-	// flowOwed: a configuration replaced a full build of the summaries,
-	// none begun since (see reconfigure).
+	// flowOwed: a configuration owes the summaries (a flow rule enabled,
+	// or a full build of them replaced), none begun since and a rule still
+	// reading them (see reconfigure).
 	flowOwed  bool
 	flowAfter map[string]bool
 	c         *conn

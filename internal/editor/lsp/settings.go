@@ -242,7 +242,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	// Owed until a build begins: by the caller, or the index build begun
 	// below, or, if that fails, its recovery (see abandonIndex).
-	s.flowOwed = s.flowOwed || owed
+	s.flowOwed = (s.flowOwed || owed) && e.NeedsFlow()
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
 	if s.index != nil {

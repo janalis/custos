@@ -1798,7 +1798,8 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 // flowBuilds reports whether refreshFlow builds the summaries: a rule
 // reads them, and the index they are built over is there (not one kept
 // by a build that failed, maybe for files it could not discover, which
-// the summary build could not either).
+// the summary build could not either). A build it replaced, running over
+// such an index, analyzes the documents as it ends.
 func (s *Server) flowBuilds() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

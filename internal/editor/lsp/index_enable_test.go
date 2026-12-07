@@ -742,7 +742,7 @@ func TestFailedBuildOwesNoSummariesToEachConfiguration(t *testing.T) {
 	waitFor(t, s, "no build failed: not the case tested", func() bool {
 		return s.indexFailed && !s.indexing && s.index != nil && s.flow == nil
 	})
-	<-recovered
+	receive(t, recovered, "the failed build not recovered")
 	s.mu.Lock()
 	s.initOpts = []byte(`{"rules": {"UnescapedHtmlOutput": {"severity": "error"}}}`)
 	s.mu.Unlock()
@@ -762,13 +762,32 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 	build, recovery := buildIndexSymbols, recoverIndex
 	t.Cleanup(func() { buildIndexSymbols, recoverIndex = build, recovery })
 	recoverIndex = func(run func()) { run() } // done when the build returns
+	var mu sync.Mutex
+	var analyzed []*config.Config // the configuration of each analysis
+	slot := acquireSlot
+	t.Cleanup(func() { acquireSlot = slot })
+	acquireSlot = func(s *Server) {
+		s.mu.Lock()
+		cfg := s.cfg
+		s.mu.Unlock()
+		mu.Lock()
+		analyzed = append(analyzed, cfg)
+		mu.Unlock()
+		slot(s)
+	}
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{}, unescapedhtmloutput.New())
 	s.initialized = true
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	started := make(chan struct{}, 4)
+	open := filepath.Join(dir, "src", "a.php")
+	uri := "file://" + open
+	text := []byte("<?php function f($x) { return $x; }")
+	s.mu.Lock()
+	s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
+	s.mu.Unlock()
+	started, release := make(chan struct{}, 4), make(chan struct{})
 	var first atomic.Bool
 	s.setFlowBuilder(func(ctx context.Context, files []string, sources [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		select {
@@ -777,6 +796,11 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 		}
 		if first.CompareAndSwap(false, true) { // the first: held until canceled
 			<-ctx.Done()
+		} else { // the next: until released or canceled
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
 		}
 		return project.BuildFlowRecorded(ctx, files, sources, opt, ix, options, order)
 	})
@@ -787,6 +811,15 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
 	waitFor(t, s, "no summary build over the index kept", func() bool { return s.indexFailed && len(started) == 1 })
 	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"severity": "error"}}}}`)})
+	s.mu.Lock()
+	second := s.cfg
+	s.mu.Unlock()
+	waitFor(t, s, "the new configuration analyzed only after the summary build it owes", func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Contains(analyzed, second)
+	})
+	close(release)
 	waitFor(t, s, "the summary build of the configuration replaced kept: none built for the new one", func() bool { return s.flow != nil })
 }
 
@@ -877,7 +910,7 @@ func TestConfigurationDuringASummaryRebuildCrashingTheIndexBuild(t *testing.T) {
 		defer calls.Done()
 		s.refreshFlow()
 	}()
-	running := <-held
+	running := receive(t, held, "summary build not started")
 	buildIndexSymbols = func(context.Context, string, []string, syntax.Options, infer.Options) (*index.Index, []string) {
 		panic("index build crashed")
 	}
@@ -887,6 +920,18 @@ func TestConfigurationDuringASummaryRebuildCrashingTheIndexBuild(t *testing.T) {
 	}
 	waitFor(t, s, "the build of the configuration replaced runs on", func() bool { return running.Err() != nil })
 	calls.Wait()
-	<-recovered
+	receive(t, recovered, "the failed build not recovered")
 	waitFor(t, s, "the rebuild replaced lost: the summaries kept as they were", func() bool { return s.flow != old })
+}
+
+// receive waits for a value on ch, failing with what past the deadline.
+func receive[T any](t *testing.T, ch <-chan T, what string) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(testbudget.Of(5 * time.Second)):
+		t.Fatal(what)
+		panic("unreachable")
+	}
 }
