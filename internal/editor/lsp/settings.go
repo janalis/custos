@@ -56,17 +56,19 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 }
 
 // configurationFailed reports a configuration that could not be loaded:
-// shown while none is (nothing is analyzed until one is), else logged (the
-// last one stays).
+// logged, and shown while none is (nothing is analyzed until one is), once
+// per error (any file change tries again, see applyInputs).
 func (s *Server) configurationFailed(err error) {
-	s.mu.Lock()
-	none := s.engine == nil
-	s.mu.Unlock()
-	if none {
-		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: configuration: " + err.Error()})
-		return
-	}
 	s.logf("configuration: %v", err)
+	s.mu.Lock()
+	show := s.engine == nil && s.shownFailure != err.Error()
+	if show {
+		s.shownFailure = err.Error()
+	}
+	s.mu.Unlock()
+	if show {
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: " + err.Error()})
+	}
 }
 
 // registry returns the rules served (overridable in tests).

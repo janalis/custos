@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,12 +78,19 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 			t.Fatalf("%s: error %+v", req.method, res.Error)
 		}
 	}
-	// Edited into another invalid state: shown again.
+	// Another file changed: tried again, the same error not shown again;
+	// edited into another invalid state: shown.
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": uri, "type": 2}}})
+	cl.logContaining("configuration") // tried again and logged (shown after, were it shown)
 	if err := os.WriteFile(cfgPath, []byte(`{"php":"5.2"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
-	cl.wait("window/showMessage")
+	var again struct{ Message string }
+	_ = json.Unmarshal(cl.wait("window/showMessage").Params, &again)
+	if again.Message == shown || !strings.Contains(again.Message, "5.2") {
+		t.Fatalf("shown %q after %q", again.Message, shown)
+	}
 	if err := os.WriteFile(cfgPath, []byte("{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}

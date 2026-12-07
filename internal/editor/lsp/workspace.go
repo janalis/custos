@@ -632,7 +632,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	}
 	// None loaded: what failed (a custom rule file, custos.json above the
 	// workspace) is unknown, so any change tries it again.
-	inputs := cfg == nil || touches(ownInputs(cfg, root), changes)
+	inputs := cfg == nil && len(changes) > 0 || touches(ownInputs(cfg, root), changes)
 	if !inputs && !formatChanged && touches(versionInputs(cfg, root), changes) {
 		// Composer's metadata changes far more often than the versions
 		// it sets: configured again only when they moved (or, below, for
