@@ -40,7 +40,11 @@ type Snapshot struct {
 	Stats        map[string]FileStat
 	Files        []string
 	OwnFiles     []string
-	Vendor       []string
+	// editorConfigs are the .editorconfig names the format settings of
+	// Files read for the format rules (see Config.ReadsEditorConfig),
+	// hashed in Hashes.
+	editorConfigs []string
+	Vendor        []string
 	// Skipped lists the first vendor entries left out of semantic indexing
 	// (symlinks, oversized or unparsable files); SkippedCount counts them all.
 	Skipped      []string
@@ -110,12 +114,32 @@ var (
 // them), and composer.lock.
 var configInputs = slices.Concat([]string{config.FileName, "composer.lock"}, config.VersionFiles, config.ToolFiles)
 
+// editorConfigsAbove returns the .editorconfig names in the folders of
+// files and above them, up to the root, sorted.
+func editorConfigsAbove(files []string) []string {
+	dirs := map[string]bool{}
+	for _, file := range files {
+		for dir := path.Dir(file); !dirs[dir]; dir = path.Dir(dir) {
+			dirs[dir] = true
+			if dir == "." {
+				break
+			}
+		}
+	}
+	out := make([]string, 0, len(dirs))
+	for dir := range dirs {
+		out = append(out, path.Join(dir, ".editorconfig"))
+	}
+	slices.Sort(out)
+	return out
+}
+
 // optionalInput reports whether the input name is skipped when it cannot be
 // read (a file too large): the configuration skips it, or (composer.lock)
 // reads it not at all. The snapshot records it as unreadable then. It
 // reads the others or fails.
 func optionalInput(name string) bool {
-	return name == "composer.lock" || slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
+	return name == "composer.lock" || path.Base(name) == ".editorconfig" || slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
 }
 
 // ReadConfined never follows a link outside root or reads a special file.
@@ -223,6 +247,23 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		}
 	}
 	s.Files, s.OwnFiles, s.Vendor, s.Stats = l.selected, l.php, l.vendor, l.stats
+	if engine.NeedsFormat() && cfg.ReadsEditorConfig() {
+		// The format settings of the files analyzed, which the format
+		// rules read, read the .editorconfig files above them within the
+		// root: hashed, read again by the analysis.
+		s.editorConfigs = editorConfigsAbove(s.Files)
+		for _, name := range s.editorConfigs {
+			b, err := ReadConfined(root, name, config.MaxFileSize)
+			switch {
+			case err == nil:
+				s.Hashes[name] = Fingerprint(b)
+			case os.IsNotExist(err):
+				s.Hashes[name] = "absent"
+			default:
+				s.Hashes[name] = "unreadable" // skipped as the format settings skip it
+			}
+		}
+	}
 	if composer, ok := s.Sources["composer.json"]; ok {
 		s.installed, _ = ReadConfined(root, installedJSON(composer), MaxSnapshotBytes)
 	}
@@ -371,7 +412,7 @@ func (s *Snapshot) Source(name string) ([]byte, error) {
 func ChangedInputs(ctx context.Context, s *Snapshot) ([]string, error) {
 	var changed []string
 	listedOnce := map[string]bool{}
-	inputs := slices.DeleteFunc(slices.Concat(configInputs, s.Config.CustomRuleFiles, []string{s.Baseline}), func(name string) bool {
+	inputs := slices.DeleteFunc(slices.Concat(configInputs, s.Config.CustomRuleFiles, []string{s.Baseline}, s.editorConfigs), func(name string) bool {
 		listed := listedOnce[name]
 		listedOnce[name] = true
 		return listed // each once, as captured

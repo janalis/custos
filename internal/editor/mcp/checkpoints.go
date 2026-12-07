@@ -444,13 +444,15 @@ func (s *Server) validate(ctx context.Context, w *workspace, cp *checkpoint, reb
 	var changed []string
 	for name, hash := range rebuilt.Hashes {
 		// An input absent, which a checkpoint saved before it was an input
-		// does not list, did not change.
+		// (or while it was none) does not list, did not change.
 		if old, ok := cp.Hashes[name]; old != hash && (ok || hash != "absent") {
 			changed = append(changed, name)
 		}
 	}
-	for name := range cp.Hashes {
-		if _, ok := rebuilt.Hashes[name]; !ok {
+	for name, hash := range cp.Hashes {
+		// An input absent no longer one (an .editorconfig above no file
+		// analyzed now) did not change either.
+		if _, ok := rebuilt.Hashes[name]; !ok && hash != "absent" {
 			changed = append(changed, name)
 		}
 	}
