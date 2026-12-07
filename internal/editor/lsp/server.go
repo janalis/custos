@@ -124,9 +124,10 @@ type Server struct {
 	diskQueue   [][]fileChange
 	// diskRefresh and diskReflow ask the worker to analyze every document
 	// again, and to build the flow summaries first, after the batch it
-	// takes (see queueRefresh).
-	diskRefresh, diskReflow bool
-	diskWorking             bool
+	// takes (see queueRefresh); diskEarly, to analyze them before that
+	// build too (see refreshAfter).
+	diskRefresh, diskReflow, diskEarly bool
+	diskWorking                        bool
 	// diskFresh is the analysis of an edited document a refresh queued only
 	// after edits (see queueRefreshAfter) may leave as it is: the one of
 	// the latest plain install any refresh asked for, diskFreshSeq;
@@ -147,10 +148,13 @@ type Server struct {
 	// none; flowAfter holds the documents edited meanwhile, whose pause it
 	// did not restart: they are updated once it ends.
 	flowRefreshing uint64
-	flowAfter      map[string]bool
-	c              *conn
-	mu             sync.Mutex
-	docs           map[string]*document
+	// flowRefreshRead is what that build read and publishes over only
+	// while still in use: the configuration, the index, the build before.
+	flowRefreshRead flowInputs
+	flowAfter       map[string]bool
+	c               *conn
+	mu              sync.Mutex
+	docs            map[string]*document
 	// touches counts the edits and first opens of documents (see touch),
 	// opens the opens.
 	touches, opens uint64

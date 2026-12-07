@@ -78,7 +78,11 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 	// A flow rule left with no summaries (enabled as the build began, which
 	// was to build them): built over the index kept, unless the files could
 	// not be discovered (the build failing so), which the retry builds.
-	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow()
+	// A full build running that publishes (of the current epoch, its
+	// inputs still in use: not one of a configuration replaced since)
+	// builds them.
+	running := s.flowRefreshing == s.flowEpoch && s.flowRefreshRead == flowInputs{s.cfg, s.index, s.flowBuild, s.flowTyped}
+	unbuilt := s.index != nil && s.flow == nil && s.engine != nil && s.engine.NeedsFlow() && !running
 	s.mu.Unlock()
 	if !abandoned || stopping {
 		s.diskMu.Unlock()
@@ -93,7 +97,7 @@ func (s *Server) abandonIndex(cfg *config.Config, generation uint64) {
 			reflow := s.replay(unread, false, false)
 			return s.replay(pending, false, true) || reflow
 		}()
-		s.refreshAfter(true, reflow || unbuilt, nil)
+		s.refreshAfter(true, reflow || unbuilt, false, nil)
 		s.afterIndex() // once the documents are analyzed
 	})
 }
@@ -174,7 +178,8 @@ func (s *Server) applyFileChanges() {
 			fresh = nil // something else changed: every document is analyzed
 		}
 		reconfigure, force := s.diskReconfigure, s.diskForce
-		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskReconfigure, s.diskForce = nil, false, false, false, false
+		early := s.diskEarly // a configuration owes the summaries (see refreshAfter)
+		s.diskQueue, s.diskRefresh, s.diskReflow, s.diskEarly, s.diskReconfigure, s.diskForce = nil, false, false, false, false, false
 		// diskFreshSeq stays: a request of an earlier install arriving late
 		// may have read the index before a later one.
 		s.diskFresh, s.diskStale = nil, false
@@ -188,19 +193,20 @@ func (s *Server) applyFileChanges() {
 			s.mu.Lock()
 			starts := s.indexStarts
 			s.mu.Unlock()
-			changed, rebuild := s.applyChanges(batch)
+			changed, rebuild, configured := s.applyChanges(batch)
 			s.mu.Lock()
 			began := s.indexStarts != starts
 			s.mu.Unlock()
-			// The summaries a flow rule enabled needs, first; a build begun
-			// since builds them.
-			refresh, reflow = refresh || changed, reflow || rebuild || owed && !began
+			// The summaries a flow rule enabled needs (from these files or
+			// the settings); a build begun since builds them.
+			early = (early || configured || owed) && !began
+			refresh, reflow = refresh || changed, reflow || rebuild || early
 		}()
 		// Once for the batch and the refreshes queued with it, as a replay
 		// does: an index build ending meanwhile publishes without waiting.
 		func() {
 			defer s.guard("analyzing again", nil)
-			s.refreshAfter(refresh, reflow, fresh)
+			s.refreshAfter(refresh, reflow, early, fresh)
 		}()
 	}
 }
@@ -214,6 +220,15 @@ func (s *Server) queueRefresh(reflow bool) {
 	defer s.diskQueueMu.Unlock()
 	s.diskStale = true
 	s.queueRefreshLocked(reflow)
+}
+
+// queueConfiguredRefresh is queueRefresh for a configuration owing the
+// flow summaries: the documents are analyzed before the build too.
+func (s *Server) queueConfiguredRefresh() {
+	s.diskQueueMu.Lock()
+	defer s.diskQueueMu.Unlock()
+	s.diskStale, s.diskEarly = true, true // the build too (see applyFileChanges)
+	s.queueRefreshLocked(false)
 }
 
 // queueReconfigure has the file event worker configure again, then
@@ -567,13 +582,19 @@ func (ch fileChange) file() string {
 // and re-analyses open documents (their semantic findings may depend on them).
 // Changes arriving while the initial index is built are queued and replayed.
 func (s *Server) watchedFilesChanged(changes []fileChange) {
-	refresh, reflow := s.applyChanges(changes)
-	s.refreshAfter(refresh, reflow, nil)
+	refresh, reflow, configured := s.applyChanges(changes)
+	s.refreshAfter(refresh, reflow || configured, configured, nil)
 }
 
 // refreshAfter rebuilds the flow summaries (reflow) and analyzes the open
-// documents again (refresh) after file changes applied.
-func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
+// documents again (refresh) after file changes applied. With early (a
+// configuration enabling a flow rule owes them), the documents are
+// analyzed before the build as well, as when the configuration begins an
+// index build: a rule it disables shows at once, not seconds later.
+func (s *Server) refreshAfter(refresh, reflow, early bool, fresh *freshAnalysis) {
+	if early && refresh && reflow && s.flowBuilds() {
+		s.reanalyzeBut(fresh)
+	}
 	if reflow {
 		s.refreshFlow()
 	}
@@ -584,11 +605,21 @@ func (s *Server) refreshAfter(refresh, reflow bool, fresh *freshAnalysis) {
 
 // applyChanges applies file changes to the index and the views' inputs,
 // and reports whether the open documents need analyzing again and the flow
-// summaries a build (see watchedFilesChanged).
-func (s *Server) applyChanges(changes []fileChange) (refresh, reflow bool) {
+// summaries a build (see watchedFilesChanged), and whether a configuration
+// enabling a flow rule owes them (see refreshAfter).
+func (s *Server) applyChanges(changes []fileChange) (refresh, reflow, configured bool) {
 	refresh, rebuild, began := s.applyInputs(changes)
+	s.mu.Lock()
+	starts := s.indexStarts
+	s.mu.Unlock()
 	changed, reflow := s.applyOrHold(changes, began, true)
-	return refresh || changed, reflow || rebuild
+	s.mu.Lock()
+	retried := s.indexStarts != starts
+	s.mu.Unlock()
+	// A failed build tried again builds the summaries a flow rule enabled
+	// needs once it ends (over the index kept if it fails again: see
+	// abandonIndex), not first over the index it replaces.
+	return refresh || changed, reflow, rebuild && !retried
 }
 
 // applyInputs applies file changes to the views' inputs: the format
@@ -1763,6 +1794,16 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 	return true
 }
 
+// flowBuilds reports whether refreshFlow builds the summaries: a rule
+// reads them, and the index they are built over is there (not one kept
+// by a build that failed, maybe for files it could not discover, which
+// the summary build could not either).
+func (s *Server) flowBuilds() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.engine != nil && s.engine.NeedsFlow() && s.index != nil && !s.indexFailed
+}
+
 // refreshFlow rebuilds only project-local summaries and overlays open buffers.
 // Publish the immutable snapshot through an engine copy under the server lock.
 func (s *Server) refreshFlow() {
@@ -1782,6 +1823,7 @@ func (s *Server) refreshFlow() {
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
 	s.flowRefreshing = epoch
+	s.flowRefreshRead = flowInputs{cfg, ix, previous, typed}
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
 	type buffer struct {
@@ -1886,6 +1928,14 @@ func (s *Server) refreshFlow() {
 	}
 }
 
+// flowInputs is what a full summary build reads (see refreshFlow).
+type flowInputs struct {
+	cfg   *config.Config
+	ix    *index.Index
+	build *project.FlowBuild
+	typed uint64
+}
+
 // refreshEnded queues, once the full build of ctx ends, the documents
 // edited meanwhile (see flowAfter), unless a later build replaced it.
 func (s *Server) refreshEnded(ctx context.Context) {
@@ -1894,7 +1944,7 @@ func (s *Server) refreshEnded(ctx context.Context) {
 		s.mu.Unlock()
 		return
 	}
-	s.flowRefreshing = 0
+	s.flowRefreshing, s.flowRefreshRead = 0, flowInputs{} // what it read, released
 	after := slices.Sorted(maps.Keys(s.flowAfter))
 	s.flowAfter = nil
 	s.mu.Unlock()

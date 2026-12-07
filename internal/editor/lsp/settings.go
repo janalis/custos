@@ -212,7 +212,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 		// No rule reads the summaries a build makes now: stopped, and
 		// ended here (its own end sees another context and leaves it).
 		s.flowCancel()
-		s.flowCtx, s.flowCancel, s.flowRefreshing = nil, nil, 0
+		s.flowCtx, s.flowCancel, s.flowRefreshing, s.flowRefreshRead = nil, nil, 0, flowInputs{}
 		parked = slices.Sorted(maps.Keys(s.flowAfter))
 		s.flowAfter = nil
 	}
