@@ -146,6 +146,13 @@ func (s *Snapshot) followEditorConfigs(ctx context.Context, files []string) erro
 	return nil
 }
 
+// FollowBuffer records, in a snapshot captured without it, the inputs a
+// buffer analyzed at name reads beyond the captured ones: the .editorconfig
+// files above it (see OverlaySnapshot).
+func FollowBuffer(ctx context.Context, s *Snapshot, name string) error {
+	return s.followEditorConfigs(ctx, []string{name})
+}
+
 // editorConfigsAbove returns the .editorconfig names in the folders of
 // files and above them, up to the root, sorted.
 func editorConfigsAbove(files []string) []string {
@@ -649,7 +656,7 @@ func OverlaySnapshot(ctx context.Context, s *Snapshot, name string, src []byte) 
 	}
 	s.Files = []string{name}
 	// The buffer's folder may hold no file captured.
-	if err := s.followEditorConfigs(ctx, s.Files); err != nil {
+	if err := FollowBuffer(ctx, s, name); err != nil {
 		return nil, err
 	}
 	s.Results = nil

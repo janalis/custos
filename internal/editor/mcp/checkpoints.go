@@ -38,10 +38,12 @@ type checkpoint struct {
 	Paths     []string          `json:"paths"`
 	Findings  []evidence        `json:"findings"`
 	Buffer    bool              `json:"buffer"`
-	Complete  bool              `json:"complete"`
-	Stale     bool              `json:"stale"`
-	size      int
-	used      time.Time
+	// BufferPath is the path of the buffer analyzed.
+	BufferPath string `json:"bufferPath,omitempty"`
+	Complete   bool   `json:"complete"`
+	Stale      bool   `json:"stale"`
+	size       int
+	used       time.Time
 }
 
 // bytes is the serialized size, measured once: evidence never changes after
@@ -311,7 +313,7 @@ func (s *Server) analyze(ctx context.Context, w *workspace, in Input) (Output, e
 	now := time.Now()
 	cp := &checkpoint{ID: randomID(), Identity: identity(ctx), Workspace: w.ID, Root: w.Root, Created: now, used: now, Hashes: snap.Hashes, Paths: append([]string{}, in.Paths...), Complete: true}
 	if in.Buffer != nil {
-		cp.Buffer = true
+		cp.Buffer, cp.BufferPath = true, in.Path
 		snap, err = project.OverlaySnapshot(ctx, snap, in.Path, []byte(*in.Buffer))
 	}
 	if err == nil {
@@ -437,6 +439,9 @@ func (s *Server) validate(ctx context.Context, w *workspace, cp *checkpoint, reb
 		return s.expire(cp, changed)
 	}
 	rebuilt, err := project.CaptureSnapshot(ctx, w.root, s.rules, cp.Paths, w.cache)
+	if err == nil && cp.Buffer {
+		err = project.FollowBuffer(ctx, rebuilt, cp.BufferPath)
+	}
 	if err != nil {
 		cp.Stale = ctx.Err() == nil
 		return err
