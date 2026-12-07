@@ -87,12 +87,24 @@ func (s *Server) loadConfig() (*config.Config, error) {
 func (s *Server) versionsMoved(cfg *config.Config) bool {
 	now, err := s.loadConfig()
 	switch {
-	case err != nil:
+	case err != nil || halfWritten(filepath.Join(now.Root, "composer.json")):
+		// A composer.json saved half edited sets no version: the next save
+		// does (configuring for it builds the index twice for nothing).
 		return false
 	case cfg == nil:
 		return true
 	}
 	return now.Root != cfg.Root || now.PHP != cfg.PHP || now.PHPSource != cfg.PHPSource || now.PHPUnit != cfg.PHPUnit
+}
+
+// halfWritten reports whether the JSON file name exists but does not parse
+// (one too large to read, which the configuration skips, aside).
+func halfWritten(name string) bool {
+	if info, err := os.Stat(name); err != nil || info.Size() > config.MaxFileSize {
+		return false
+	}
+	b, err := os.ReadFile(name)
+	return err == nil && !json.Valid(b)
 }
 
 // configure (re)builds the engine from custos.json + initializationOptions,

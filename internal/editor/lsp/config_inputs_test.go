@@ -166,3 +166,34 @@ func TestVersionEditLoadingAConfigurationConfigures(t *testing.T) {
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 1}})
 	waitFor(t, s, "configuration not taken", func() bool { return s.cfg != nil })
 }
+
+// composer.json saved half edited (autosave) sets no version: configured
+// for the next save only, not for the fallback version meanwhile.
+func TestHalfWrittenComposerJSONConfiguresNothing(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.2"}}`})
+	s := whiteBox(t, dir, io.Discard)
+	s.mu.Lock()
+	cfg := s.cfg
+	s.mu.Unlock()
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.2",`})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
+	s.mu.Lock()
+	kept := s.cfg == cfg
+	s.mu.Unlock()
+	if !kept {
+		t.Fatal("configured for a half-written composer.json")
+	}
+	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.3"}}`})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
+	waitFor(t, s, "composer.json fixed: not configured", func() bool { return s.cfg.PHP == v83(t) })
+}
+
+func v83(t *testing.T) phpversion.Version {
+	t.Helper()
+	v, err := phpversion.Parse("8.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
