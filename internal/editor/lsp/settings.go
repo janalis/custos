@@ -99,8 +99,8 @@ func (s *Server) loadConfig() (*config.Config, error) {
 // versionsMoved reports whether the root, or the PHP or PHPUnit version, cfg
 // read from the version files (see config.VersionFiles) is no longer theirs:
 // only then do their edits configure again (dropping the summaries the next
-// edit builds from). With no configuration, one loading now is news; one
-// failing to load fails for its other inputs, whose edits configure again.
+// edit builds from). cfg is loaded: with none, any change configures (see
+// applyInputs).
 func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 	// The version files the batch changed: composer.json files saved half
 	// edited alone are held until the save completing them (configuring
