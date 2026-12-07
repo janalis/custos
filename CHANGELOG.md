@@ -97,6 +97,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, a configuration change that arrives while the cross-file
+  summaries are being built now builds them again for the new
+  configuration. Before, the build in progress published nothing, so a
+  newly enabled flow rule ran without summaries, or with outdated ones,
+  until the next edit.
 - In the editor, a configuration change that enables a flow rule and
   disables another rule removes the disabled rule's findings at once,
   rather than after the cross-file summaries are built (seconds on a large

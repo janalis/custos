@@ -130,15 +130,20 @@ func halfWritten(name string) bool {
 }
 
 // configure (re)builds the engine from custos.json + initializationOptions,
-// as initialize does: no engine before, no summaries owed.
+// as initialize does; summaries owed (a build of them running, replaced)
+// are built off this goroutine.
 func (s *Server) configure() error {
-	_, err := s.reconfigure()
+	owed, err := s.reconfigure()
+	if owed {
+		s.queueConfiguredRefresh()
+	}
 	return err
 }
 
-// reconfigure is configure, reporting instead whether a rule reading flow
-// summaries was enabled with no index build begun to build them: the
-// caller builds them before analyzing the open documents again.
+// reconfigure is configure, reporting instead whether the flow summaries
+// are owed (a flow rule enabled now, or a full build of them running,
+// replaced) with no index build begun to build them: the caller builds
+// them and analyzes the open documents again before and after.
 func (s *Server) reconfigure() (reflow bool, err error) {
 	begun := false
 	cfg, err := s.loadConfig()
@@ -207,15 +212,6 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 			}
 		}
 	}
-	var parked []string
-	if !e.NeedsFlow() && s.flowCancel != nil {
-		// No rule reads the summaries a build makes now: stopped, and
-		// ended here (its own end sees another context and leaves it).
-		s.flowCancel()
-		s.flowCtx, s.flowCancel, s.flowRefreshing, s.flowRefreshRead = nil, nil, 0, flowInputs{}
-		parked = slices.Sorted(maps.Keys(s.flowAfter))
-		s.flowAfter = nil
-	}
 	if modeChanged || enabled || rootMoved {
 		// Read another way, kept unread (its world not followed) while no
 		// rule needed it, or another project's: none read until built
@@ -226,6 +222,27 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if flowEnabled {
 		s.flow = nil // kept unread while no rule needed it: stale until built
 	}
+	// A flow rule enabled now, or a full build running (of the
+	// configuration replaced, it publishes nothing): built over the index
+	// (by the index build, if one begins). None running (its files could
+	// not be discovered, or none since the last), none owed.
+	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0)
+	var parked []string
+	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
+		// No rule reads the summaries a build makes now, or that build
+		// publishes nothing (see owed): stopped, and ended here (its own
+		// end sees another context and leaves it). The documents edited
+		// meanwhile are updated later, unless the build owed reads them.
+		s.flowCancel()
+		s.flowCtx, s.flowCancel, s.flowRefreshing, s.flowRefreshRead = nil, nil, 0, flowInputs{}
+		if !owed {
+			parked = slices.Sorted(maps.Keys(s.flowAfter))
+		}
+		s.flowAfter = nil
+	}
+	// Owed until a build begins: by the caller, or the index build begun
+	// below, or, if that fails, its recovery (see abandonIndex).
+	s.flowOwed = (s.flowOwed || owed) && e.NeedsFlow()
 	// Flow options may have changed: the next edit rebuilds the summaries.
 	s.flowBuild, s.flowSymbols = nil, nil
 	if s.index != nil {
@@ -271,7 +288,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 			return false, nil // the build builds the summaries
 		}
 	}
-	return flowEnabled, nil
+	return owed, nil
 }
 
 // configInputs returns the files the configuration reads: custos.json at
