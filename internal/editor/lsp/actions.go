@@ -126,7 +126,8 @@ func (s *Server) resolveAction(a codeAction) (any, *rpcError) {
 func (s *Server) buildEdit(data actionData) *workspaceEdit {
 	s.mu.Lock()
 	d, ok := s.docs[data.URI]
-	if !ok || d.version != data.Version || d.analyzed != d.version || d.analysisEngine != s.engine || d.snapshot != data.Snapshot {
+	// No engine (no configuration loaded): never analyzed by one.
+	if !ok || s.engine == nil || d.version != data.Version || d.analyzed != d.version || d.analysisEngine != s.engine || d.snapshot != data.Snapshot {
 		s.mu.Unlock()
 		return nil
 	}

@@ -58,7 +58,7 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	}
 	notify(cl, "initialized", map[string]any{})
 	uri := "file://" + filepath.Join(dir, "a.php")
-	cl.open(uri, "<?php\n$x = 1;;\n")
+	openVersion(cl, uri, -1, "<?php\n$x = 1;;\n") // -1: as a document never analyzed
 	whole := map[string]any{"start": map[string]any{"line": 0, "character": 0}, "end": map[string]any{"line": 1, "character": 0}}
 	doc := map[string]any{"uri": uri}
 	options := map[string]any{"tabSize": 4, "insertSpaces": true}
@@ -72,6 +72,7 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 		{"textDocument/codeAction", map[string]any{"textDocument": doc, "range": whole, "context": map[string]any{"diagnostics": []any{}}}, false},
 		{"workspace/executeCommand", map[string]any{"command": cmdFixFile, "arguments": []any{uri}}, true},
 		{"workspace/executeCommand", map[string]any{"command": cmdFixRule, "arguments": []any{uri, "UnnecessarySemicolon"}}, true},
+		{"codeAction/resolve", map[string]any{"title": "fix", "data": map[string]any{"uri": uri, "version": -1, "snapshot": 0, "all": true}}, true},
 	} {
 		res := cl.call(10+i, req.method, req.params)
 		if req.fails != (res.Error != nil) || res.Error != nil && res.Error.Code != codeRequestFailed {
@@ -125,4 +126,10 @@ func notify(cl *client, method string, params any) {
 	if err := cl.c.write(&message{Method: method, Params: b}); err != nil {
 		cl.t.Fatal(err)
 	}
+}
+
+// openVersion opens a document at a version.
+func openVersion(cl *client, uri string, version int, text string) {
+	cl.t.Helper()
+	notify(cl, "textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "php", "version": version, "text": text}})
 }

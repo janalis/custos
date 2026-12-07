@@ -345,7 +345,7 @@ func TestInitializeVariants(t *testing.T) {
 	})
 	// A configuration failing starts the server all the same, the error
 	// shown (see TestFailedConfigurationAtStartFixedLater).
-	fails := func(t *testing.T, params map[string]any, want string) {
+	showsFailure := func(t *testing.T, params map[string]any, want string) {
 		t.Helper()
 		cl := startServer(t)
 		params["capabilities"] = map[string]any{}
@@ -358,17 +358,17 @@ func TestInitializeVariants(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, config.FileName), []byte("{"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		fails(t, map[string]any{"rootUri": "file://" + dir}, config.FileName)
+		showsFailure(t, map[string]any{"rootUri": "file://" + dir}, config.FileName)
 	})
 	t.Run("options not an object", func(t *testing.T) {
-		fails(t, map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": 5}, "initializationOptions")
+		showsFailure(t, map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": 5}, "initializationOptions")
 	})
 	t.Run("invalid option value", func(t *testing.T) {
-		fails(t, map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": map[string]any{"php": "5.2"}}, "unsupported version")
+		showsFailure(t, map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": map[string]any{"php": "5.2"}}, "unsupported version")
 	})
 	t.Run("rule missing from the catalogue", func(t *testing.T) {
 		useRules(t, fakeIDRule{})
-		fails(t, map[string]any{"rootUri": "file://" + t.TempDir()}, "missing from catalogue")
+		showsFailure(t, map[string]any{"rootUri": "file://" + t.TempDir()}, "missing from catalogue")
 	})
 }
 
