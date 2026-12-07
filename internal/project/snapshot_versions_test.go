@@ -273,8 +273,8 @@ func TestChangedInputsNamesARuleFileListedTwiceOnce(t *testing.T) {
 	}
 }
 
-// composer.lock is only compared: its hash is recorded, its bytes neither
-// kept nor counted against the snapshot budget; an edit makes it stale.
+// composer.lock is only compared: its hash is recorded, its bytes not kept
+// as a source; an edit makes it stale.
 func TestSnapshotHashesComposerLockOnly(t *testing.T) {
 	dir := t.TempDir()
 	for n, text := range map[string]string{"composer.lock": `{"packages":[]}`, "src/a.php": "<?php\n"} {
