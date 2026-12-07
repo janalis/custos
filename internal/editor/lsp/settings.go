@@ -176,7 +176,11 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	restart := modeChanged || scopeChanged || enabled || s.indexing
 	if restart {
 		s.indexGeneration++
-		s.indexing = false
+		// With an index needed, the build begun below holds the file
+		// changes coming until then, after those held already: applied
+		// meanwhile, before those, a deletion replayed later would undo a
+		// creation (see installChange).
+		s.indexing = e.NeedsIndex()
 		if !e.NeedsIndex() {
 			s.pending, s.unread = nil, nil
 			if s.indexCancel != nil {
@@ -224,6 +228,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()
+	configured()
 	for _, uri := range parked {
 		s.reflowLater(uri) // as refreshEnded does
 	}

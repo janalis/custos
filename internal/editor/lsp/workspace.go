@@ -1918,7 +1918,10 @@ var (
 	// walkCreated lists what the build reads below a folder created.
 	walkCreated = (*project.Scope).FilesUnder
 	// recoverIndex runs the recovery of an abandoned index build.
-	recoverIndex       = func(run func()) { go run() }
+	recoverIndex = func(run func()) { go run() }
+	// configured runs once a configuration is installed, before its index
+	// build begins: where file events may come.
+	configured         = func() {}
 	discoverIndexFiles = project.Discover
 	buildIndexSymbols  = indexWorkspace
 	// composerWorld reads the index world of a build.

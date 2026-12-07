@@ -97,6 +97,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, a file deleted while the project index builds and created
+  again as a new configuration restarts the build stays indexed: the
+  changes coming during the restart were applied before those held, and
+  the deletion replayed last dropped the file.
 - The MCP server no longer counts `composer.lock` against a checkpoint's
   64 MiB input budget or keeps its text: only its hash is compared.
 - With the `Formatting` rule enabled, the MCP server's checkpoints go
