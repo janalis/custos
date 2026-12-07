@@ -106,7 +106,17 @@ var (
 	maxVendorBytes int64 = 1 << 30
 )
 
-var configInputs = []string{"custos.json", "composer.json", "composer.lock", "phpunit.xml", "phpunit.xml.dist"}
+// configInputs are the files the configuration reads (composer.json among
+// them), and composer.lock.
+var configInputs = slices.Concat([]string{config.FileName, "composer.lock"}, config.VersionFiles, config.ToolFiles)
+
+// optionalInput reports whether the input name is skipped when it cannot be
+// read (a file too large): the configuration skips it, or (composer.lock)
+// reads it not at all. The snapshot records it as unreadable then. It
+// reads the others or fails.
+func optionalInput(name string) bool {
+	return name == "composer.lock" || slices.Contains(config.ToolFiles, name) || name != "composer.json" && slices.Contains(config.VersionFiles, name)
+}
 
 // ReadConfined never follows a link outside root or reads a special file.
 func ReadConfined(root *os.Root, name string, limit int64) ([]byte, error) {
@@ -148,6 +158,7 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 	}
 	s := &Snapshot{Engine: engine, Index: index.New(stubs.Index()), Sources: map[string][]byte{}, Hashes: map[string]string{}, VendorHashes: map[string]string{}, Config: cfg, Paths: append([]string{}, paths...), Captured: time.Now(), root: root, cache: cache}
 	total := 0
+	var keep func(name string, b []byte) error
 	read := func(name string, limit int64) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -159,6 +170,9 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		if err != nil {
 			return err
 		}
+		return keep(name, b)
+	}
+	keep = func(name string, b []byte) error {
 		total += len(b)
 		if total > MaxSnapshotBytes || len(s.Sources) >= MaxSnapshotFiles {
 			return fmt.Errorf("snapshot input budget exceeded: more than %d project files or %d MiB; analyze narrower paths or exclude directories", MaxSnapshotFiles, MaxSnapshotBytes>>20)
@@ -167,12 +181,24 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 		s.Hashes[name] = Fingerprint(b)
 		return nil
 	}
-	for _, name := range append(configInputs[:len(configInputs):len(configInputs)], cfg.CustomRuleFiles...) {
-		if err := read(name, config.MaxFileSize); err != nil {
-			if !os.IsNotExist(err) {
-				return nil, err
-			}
-			s.Hashes[name] = "absent"
+	// Each once: custos.json may list a rule file twice.
+	inputs := slices.Concat(configInputs, cfg.CustomRuleFiles)
+	slices.Sort(inputs)
+	for _, name := range slices.Compact(inputs) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		b, err := ReadConfined(root, name, config.MaxFileSize)
+		switch {
+		case err == nil:
+			err = keep(name, b)
+		case os.IsNotExist(err):
+			s.Hashes[name], err = "absent", nil
+		case optionalInput(name):
+			s.Hashes[name], err = "unreadable", nil
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 	if cfg.Baseline != "" {
@@ -344,15 +370,28 @@ func (s *Snapshot) Source(name string) ([]byte, error) {
 // modified within racyWindow of the capture; every other file is hashed.
 func ChangedInputs(ctx context.Context, s *Snapshot) ([]string, error) {
 	var changed []string
-	for _, name := range append(append(append([]string{}, configInputs...), s.Config.CustomRuleFiles...), s.Baseline) {
-		if name == "" {
-			continue
+	listedOnce := map[string]bool{}
+	inputs := slices.DeleteFunc(slices.Concat(configInputs, s.Config.CustomRuleFiles, []string{s.Baseline}), func(name string) bool {
+		listed := listedOnce[name]
+		listedOnce[name] = true
+		return listed // each once, as captured
+	})
+	for _, name := range inputs {
+		if _, own := s.Stats[name]; name == "" || own && slices.Contains(config.ToolFiles, name) {
+			continue // a project file too (a PHP-CS-Fixer one): checked as such below
 		}
-		hash := "absent"
-		b, err := ReadConfined(s.root, name, MaxSnapshotBytes)
-		if err == nil {
+		hash, limit := "absent", int64(MaxSnapshotBytes)
+		if optionalInput(name) {
+			limit = config.MaxFileSize // as captured
+		}
+		b, err := ReadConfined(s.root, name, limit)
+		switch {
+		case err == nil:
 			hash = Fingerprint(b)
-		} else if !os.IsNotExist(err) {
+		case os.IsNotExist(err):
+		case optionalInput(name):
+			hash = "unreadable"
+		default:
 			return nil, err
 		}
 		if hash != s.Hashes[name] {
@@ -425,9 +464,11 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 		}
 	}
 	opt := s.Config.Parse()
+	// The project's PHP files: a configuration file captured (a
+	// PHP-CS-Fixer one outside the paths) is no project code.
 	var semantic []string
-	for name := range s.Sources {
-		if strings.HasSuffix(name, ".php") {
+	for _, name := range s.OwnFiles {
+		if _, ok := s.Sources[name]; ok && strings.HasSuffix(name, ".php") {
 			semantic = append(semantic, name)
 		}
 	}

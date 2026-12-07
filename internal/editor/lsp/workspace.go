@@ -627,7 +627,13 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	if !formatChanged && len(unread)+len(unheld) > 0 {
 		formatChanged = s.markUnread(unread, unheld)
 	}
-	inputs := touches(configInputs(cfg, root), changes)
+	inputs := touches(ownInputs(cfg, root), changes)
+	if !inputs && !formatChanged && touches(versionInputs(cfg, root), changes) {
+		// Composer's metadata changes far more often than the versions
+		// it sets: configured again only when they moved (or, below, for
+		// the format settings anyway).
+		inputs = s.versionsMoved(cfg, changes)
+	}
 	if formatChanged && !inputs {
 		// The format settings alone: an index build running would start
 		// again for nothing; they are taken once it ends (see afterIndex).

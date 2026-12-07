@@ -964,3 +964,21 @@ func TestPreparationUsesCapturedBaseline(t *testing.T) {
 		})
 	}
 }
+
+// A checkpoint saved before an input was one (no hash listed for it) holds
+// while that input is absent.
+func TestCheckpointFromBeforeAnInputHoldsWhileItIsAbsent(t *testing.T) {
+	s, ctx, _ := fixture(t)
+	a := invoke(ctx, t, s, "analyze", Input{})
+	id := a["checkpointId"].(string)
+	cp := s.checkpoints[id]
+	if cp.Hashes["pint.json"] != "absent" {
+		t.Fatalf("pint.json %q: not the case tested", cp.Hashes["pint.json"])
+	}
+	delete(cp.Hashes, "pint.json")
+	delete(s.snapshots, id)
+	invoke(ctx, t, s, "findings", Input{CheckpointID: id})
+	if cp.Stale {
+		t.Fatal("stale for an input absent")
+	}
+}

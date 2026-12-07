@@ -189,7 +189,7 @@ func TestSnapshotCancellationAndConfigurationChanges(t *testing.T) {
 	defer root.Close()
 	writeFile(t, filepath.Join(dir, "a.php"), "<?php $a=!!!$b;")
 	rules := []analysis.Rule{nestednotoperators.New()}
-	for stop := 1; stop < 15; stop++ {
+	for stop := 1; stop < 30; stop++ { // past the configuration files too
 		ctx := &stepContext{Context: context.Background(), stop: stop}
 		_, _ = CaptureSnapshot(ctx, root, rules, []string{""}, nil)
 	}

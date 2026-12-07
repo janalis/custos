@@ -443,7 +443,9 @@ func (s *Server) validate(ctx context.Context, w *workspace, cp *checkpoint, reb
 	}
 	var changed []string
 	for name, hash := range rebuilt.Hashes {
-		if cp.Hashes[name] != hash {
+		// An input absent, which a checkpoint saved before it was an input
+		// does not list, did not change.
+		if old, ok := cp.Hashes[name]; old != hash && (ok || hash != "absent") {
 			changed = append(changed, name)
 		}
 	}
