@@ -45,6 +45,19 @@ func TestConfigureKeepsTheOrderOfFileChanges(t *testing.T) {
 	if err := s.configure(); err != nil {
 		t.Fatal(err)
 	}
+	waitBuilt(t, s)
+	s.mu.Lock()
+	ix := s.index
+	s.mu.Unlock()
+	if ix == nil || ix.Symbols(a) == nil {
+		t.Fatal("a file created again after its deletion dropped from the index")
+	}
+}
+
+// waitBuilt waits for the index build to end and its held changes to be
+// replayed (under diskMu), and the file event worker to be idle.
+func waitBuilt(t testing.TB, s *Server) {
+	t.Helper()
 	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
 	for {
 		s.mu.Lock()
@@ -58,11 +71,43 @@ func TestConfigureKeepsTheOrderOfFileChanges(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
+	func() { // waits for the replay
+		s.diskMu.Lock()
+		defer s.diskMu.Unlock()
+	}()
 	waitFileChanges(t, s)
+}
+
+// A panic between the configuration installed and its index build begun
+// leaves no build owed: it begins all the same, and file changes are
+// applied after it.
+func TestConfigurePanickingBeginsTheBuild(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		"composer.json": "{}",
+		"custos.json":   `{"paths":["src"]}`,
+		"src/a.php":     "<?php class A {}\n",
+	})
+	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
+	if !s.beginIndexing() { // in progress: the configuration restarts it
+		t.Fatal("index not requested")
+	}
+	old := configured
+	t.Cleanup(func() { configured = old })
+	configured = func() { panic("between") }
+	func() {
+		defer func() { _ = recover() }()
+		_ = s.configure()
+	}()
+	configured = old
+	waitBuilt(t, s)
+	b := filepath.Join(root, "src", "b.php")
+	writeTree(t, root, map[string]string{"src/b.php": "<?php class B {}\n"})
+	s.watchedFilesChanged([]fileChange{{URI: "file://" + b, Type: 1}})
 	s.mu.Lock()
 	ix := s.index
 	s.mu.Unlock()
-	if ix == nil || ix.Symbols(a) == nil {
-		t.Fatal("a file created again after its deletion dropped from the index")
+	if ix == nil || ix.Symbols(b) == nil {
+		t.Fatal("file changes held after a configuration that panicked")
 	}
 }

@@ -123,6 +123,7 @@ func (s *Server) configure() error {
 // summaries was enabled with no index build begun to build them: the
 // caller builds them before analyzing the open documents again.
 func (s *Server) reconfigure() (reflow bool, err error) {
+	begun := false
 	cfg, err := s.loadConfig()
 	if err != nil {
 		return false, err
@@ -228,6 +229,15 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	registered := s.watched != nil
 	s.mu.Unlock()
+	if restart {
+		// Begun whatever happens until then: a panic leaving indexing set
+		// with no build would hold every file change for good.
+		defer func() {
+			if !begun && s.beginIndexing() {
+				go s.buildIndex()
+			}
+		}()
+	}
 	configured()
 	for _, uri := range parked {
 		s.reflowLater(uri) // as refreshEnded does
@@ -236,6 +246,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if registered {
 		s.registerWatchers() // the names watched may have changed
 	}
+	begun = true
 	if restart && s.beginIndexing() {
 		go s.buildIndex()
 		return false, nil // the build builds the summaries
