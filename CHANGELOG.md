@@ -97,6 +97,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- In the editor, a configuration change that enables a flow rule and
+  disables another rule removes the disabled rule's findings at once,
+  rather than after the cross-file summaries are built (seconds on a large
+  project). The summaries are no longer built twice when the same change
+  retries a failed index build, nor started again when an index build
+  fails while they are being built.
 - The language server starts when the configuration cannot be loaded (an
   invalid `custos.json`): it shows the error and analyzes once the
   configuration is fixed. A failed `initialize` made clients that follow
