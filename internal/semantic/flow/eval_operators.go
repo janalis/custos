@@ -44,7 +44,9 @@ func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) 
 func (e *Env) shortCircuit(n *syntax.Binary, f *frame, r *scopeResult, depth int) Value {
 	deciding := n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd
 	skipped := clone(f)
+	skipped.skipping = true
 	e.refine(n.Left, &skipped, !deciding)
+	skipped.skipping = false
 	for name, refinedCell := range skipped.vars {
 		refined := refinedCell.Value
 		// Only what the outcome excludes is kept: a value pinned
