@@ -22,8 +22,10 @@ func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KBinary}
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	b := n.(*syntax.Binary)
 	var wait *syntax.FuncCall
+	var value int64
 	match := func(status, constant syntax.Expr) bool {
-		value, ok := semanticquery.NativeInt(ctx, constant)
+		var ok bool
+		value, ok = semanticquery.NativeInt(ctx, constant)
 		if !ok || value < 1 || value > 255 {
 			return false
 		}
@@ -41,6 +43,9 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		// Any comparison with an exit-code constant misreads the raw
 		// status, whichever side the constant is written on.
 		status, _, ok = astquery.Operands(b, match)
+	}
+	if ok && value == 1 && zeroTest(b, status) {
+		return
 	}
 	if ok && !rewritten(ctx, b, status, wait) {
 		ctx.ReportNode(b, message)
@@ -80,4 +85,24 @@ func rewritten(ctx *analysis.Context, b *syntax.Binary, compared syntax.Expr, wa
 		}
 	}
 	return false
+}
+
+// zeroTest reports an ordering comparison with 1 that only tells a zero
+// status from any other, as a comparison with zero does: `$status >= 1`,
+// `$status < 1` and their mirrors `1 <= $status`, `1 > $status`.
+func zeroTest(b *syntax.Binary, status syntax.Expr) bool {
+	op := b.Op.Kind
+	if b.Right == status {
+		switch op {
+		case syntax.TIsSmallerOrEqual:
+			op = syntax.TIsGreaterOrEqual
+		case syntax.TIsGreaterOrEqual:
+			op = syntax.TIsSmallerOrEqual
+		case syntax.TGreater:
+			op = syntax.TLess
+		case syntax.TLess:
+			op = syntax.TGreater
+		}
+	}
+	return op == syntax.TIsGreaterOrEqual || op == syntax.TLess
 }

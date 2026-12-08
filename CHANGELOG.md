@@ -45,6 +45,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - WaitStatusUsedAsExitCode also reports an ordering comparison with the exit
   code written first (`3 < $status`), and FilePermissionFailurePassesPolicy a
   mask written before the permissions (`0002 & fileperms($path)`).
+- WaitStatusUsedAsExitCode no longer reports `$status >= 1` or `$status < 1`:
+  like a comparison with zero, they only tell a clean exit from any other.
 - The reasons a repeated-serialization cost stays unknown are listed in one
   fixed order. They varied from run to run, so the same code could produce a
   different complexity estimate text, and an editor update could disagree
