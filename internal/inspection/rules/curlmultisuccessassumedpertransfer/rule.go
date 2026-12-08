@@ -3,6 +3,7 @@ package curlmultisuccessassumedpertransfer
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -27,12 +28,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || check.Op.Kind != syntax.TIsIdentical && check.Op.Kind != syntax.TIsEqual {
 		return
 	}
-	result, ok := semanticquery.NativeValue(ctx, check.Left).(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, result, "curl_multi_exec") {
-		return
-	}
-	constant, ok := check.Right.(*syntax.ConstFetch)
-	if !ok || semanticquery.GlobalConstName(ctx, constant) != "CURLM_OK" {
+	var result *syntax.FuncCall
+	_, _, ok = astquery.Operands(check, func(call, constant syntax.Expr) bool {
+		fetch, ok := constant.(*syntax.ConstFetch)
+		if !ok || semanticquery.GlobalConstName(ctx, fetch) != "CURLM_OK" {
+			return false
+		}
+		result, ok = semanticquery.NativeValue(ctx, call).(*syntax.FuncCall)
+		return ok && semanticquery.NativeBuiltin(ctx, result, "curl_multi_exec")
+	})
+	if !ok {
 		return
 	}
 	done, ok := syntax.UnwrapParens(condition.Right).(*syntax.Unary)

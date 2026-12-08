@@ -10,7 +10,7 @@ php: { min: "", max: "" }
 
 ## Summary
 
-Identify umask called with a known nonzero mask whose return is strictly compared with that same supplied mask, and inequality causes unconditional throw or explicit failure.
+Identify umask called with a known nonzero mask whose return is strictly compared with that same supplied mask, and inequality causes unconditional throw or explicit failure. Either operand may come first (`0077 !== umask(0077)`).
 
 ## Detection
 

@@ -3,6 +3,7 @@ package filepermissionfailurepassespolicy
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/types"
@@ -26,20 +27,25 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if b.Op.Kind != syntax.TIsIdentical && b.Op.Kind != syntax.TIsEqual {
 		return
 	}
-	zero, k := semanticquery.NativeInt(ctx, b.Right)
-	mask, ok := syntax.UnwrapParens(b.Left).(*syntax.Binary)
-	if !k || zero != 0 || !ok || mask.Op.Kind != syntax.TAmpersand {
+	var mask *syntax.Binary
+	if _, _, ok := astquery.Operands(b, func(masked, constant syntax.Expr) bool {
+		zero, k := semanticquery.NativeInt(ctx, constant)
+		var ok bool
+		mask, ok = syntax.UnwrapParens(masked).(*syntax.Binary)
+		return k && zero == 0 && ok && mask.Op.Kind == syntax.TAmpersand
+	}); !ok {
 		return
 	}
-	bits, known := semanticquery.NativeInt(ctx, mask.Right)
-	if !known || bits == 0 {
+	// `$perms & 0002` or `0002 & $perms`: the mask is commutative.
+	perms, _, ok := astquery.Operands(mask, func(_, bitsExpr syntax.Expr) bool {
+		bits, known := semanticquery.NativeInt(ctx, bitsExpr)
+		return known && bits != 0
+	})
+	if !ok || !semanticquery.UnaliasedLocal(ctx, perms, n) {
 		return
 	}
-	if !semanticquery.UnaliasedLocal(ctx, mask.Left, n) {
-		return
-	}
-	c, ck := semanticquery.NativeLocalBuiltinResult(ctx, mask.Left, "false", "fileperms").(*syntax.FuncCall)
-	if !ck || !semanticquery.NativeBuiltin(ctx, c, "fileperms") || semanticquery.NativeFailureExcludedSingle(ctx, mask.Left, types.Of("int", "false"), "false") {
+	c, ck := semanticquery.NativeLocalBuiltinResult(ctx, perms, "false", "fileperms").(*syntax.FuncCall)
+	if !ck || !semanticquery.NativeBuiltin(ctx, c, "fileperms") || semanticquery.NativeFailureExcludedSingle(ctx, perms, types.Of("int", "false"), "false") {
 		return
 	}
 	branch, ok := b.Parent().(*syntax.If)

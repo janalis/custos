@@ -20,15 +20,39 @@ func (rule) Flow()                    {}
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KBinary} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	b := n.(*syntax.Binary)
-	if b.Op.Kind != syntax.TIsNotIdentical && b.Op.Kind != syntax.TIsNotEqual && b.Op.Kind != syntax.TIsGreaterOrEqual {
-		return
+	var wait *syntax.FuncCall
+	var want int64
+	match := func(result, constant syntax.Expr) bool {
+		value, ok := semanticquery.NativeInt(ctx, constant)
+		if !ok || value != want {
+			return false
+		}
+		wait, ok = semanticquery.NativeValue(ctx, result).(*syntax.FuncCall)
+		return ok && semanticquery.NativeBuiltin(ctx, wait, "pcntl_waitpid")
 	}
-	value, ok := semanticquery.NativeInt(ctx, b.Right)
-	if !ok || !((b.Op.Kind == syntax.TIsGreaterOrEqual && value == 0) || (b.Op.Kind != syntax.TIsGreaterOrEqual && value == -1)) {
-		return
+	var ok bool
+	switch b.Op.Kind {
+	case syntax.TIsNotIdentical, syntax.TIsNotEqual:
+		// Inequality is symmetric: -1 may be written on either side.
+		want = -1
+		_, _, ok = astquery.Operands(b, match)
+	case syntax.TIsGreaterOrEqual:
+		want = 0
+		ok = match(b.Left, b.Right)
+	case syntax.TIsSmallerOrEqual:
+		// `0 <= $r`, the Yoda form of `$r >= 0`.
+		want = 0
+		ok = match(b.Right, b.Left)
+	case syntax.TGreater:
+		// `$r > -1` accepts zero as `$r >= 0` does.
+		want = -1
+		ok = match(b.Left, b.Right)
+	case syntax.TLess:
+		// `-1 < $r`.
+		want = -1
+		ok = match(b.Right, b.Left)
 	}
-	wait, ok := semanticquery.NativeValue(ctx, b.Left).(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, wait, "pcntl_waitpid") {
+	if !ok {
 		return
 	}
 	flag := semanticquery.CallArgument(wait.Args, 2, "flags")

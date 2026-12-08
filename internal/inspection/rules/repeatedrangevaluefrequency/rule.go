@@ -158,7 +158,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	equal, ok := test.Cond.(*syntax.Binary)
-	if !ok || equal.Op.Kind != syntax.TIsIdentical || variable(equal.Left) != value || !queryIndex(equal.Right, query, "2") {
+	if !ok || equal.Op.Kind != syntax.TIsIdentical {
+		return
+	}
+	if _, _, ok := astquery.Operands(equal, func(first, second syntax.Expr) bool {
+		return variable(first) == value && queryIndex(second, query, "2")
+	}); !ok {
 		return
 	}
 	increment, ok := only(test.Body).(*syntax.ExprStmt)

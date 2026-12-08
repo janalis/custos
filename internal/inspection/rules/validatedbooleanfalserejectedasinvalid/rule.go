@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -39,12 +40,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if b.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	c, ok := syntax.UnwrapParens(b.Left).(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, c, "filter_var") {
-		return
-	}
-	sentinel, k := syntax.UnwrapParens(b.Right).(*syntax.ConstFetch)
-	if !k || semanticquery.GlobalConstName(ctx, sentinel) != "false" {
+	var c *syntax.FuncCall
+	if _, _, ok := astquery.Operands(b, func(call, constant syntax.Expr) bool {
+		sentinel, k := syntax.UnwrapParens(constant).(*syntax.ConstFetch)
+		if !k || semanticquery.GlobalConstName(ctx, sentinel) != "false" {
+			return false
+		}
+		var ok bool
+		c, ok = syntax.UnwrapParens(call).(*syntax.FuncCall)
+		return ok && semanticquery.NativeBuiltin(ctx, c, "filter_var")
+	}); !ok {
 		return
 	}
 	filter, known := semanticquery.NativeContractInt(ctx, semanticquery.CallArgument(c.Args, 1, "filter"))

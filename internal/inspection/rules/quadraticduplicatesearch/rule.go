@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -48,11 +49,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	keys, ok := and.Left.(*syntax.Binary)
-	if !ok || keys.Op.Kind != syntax.TIsNotIdentical || variable(keys.Left) != k1 || variable(keys.Right) != k2 {
+	if !ok || keys.Op.Kind != syntax.TIsNotIdentical || !compares(keys, k1, k2) {
 		return
 	}
 	eq, ok := and.Right.(*syntax.Binary)
-	if !ok || eq.Op.Kind != syntax.TIsIdentical || variable(eq.Left) != left || variable(eq.Right) != right {
+	if !ok || eq.Op.Kind != syntax.TIsIdentical || !compares(eq, left, right) {
 		return
 	}
 	ret, ok := only(test.Body).(*syntax.Return)
@@ -60,6 +61,15 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(outer, "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.", indexedFix(ctx, outer)...)
+}
+
+// compares reports whether comparison cmp has variables a and b as operands,
+// written in either order.
+func compares(cmp *syntax.Binary, a, b string) bool {
+	_, _, ok := astquery.Operands(cmp, func(first, second syntax.Expr) bool {
+		return variable(first) == a && variable(second) == b
+	})
+	return ok
 }
 
 func variable(e syntax.Expr) string {

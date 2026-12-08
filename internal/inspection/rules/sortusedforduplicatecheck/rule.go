@@ -89,7 +89,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	equal, ok := test.Cond.(*syntax.Binary)
-	if !ok || equal.Op.Kind != syntax.TIsIdentical || !cell(equal.Left, input, index, false) || !cell(equal.Right, input, index, true) {
+	if !ok || equal.Op.Kind != syntax.TIsIdentical {
+		return
+	}
+	if _, _, ok := astquery.Operands(equal, func(first, second syntax.Expr) bool {
+		return cell(first, input, index, false) && cell(second, input, index, true)
+	}); !ok {
 		return
 	}
 	hit, ok := single(test.Body).(*syntax.Return)

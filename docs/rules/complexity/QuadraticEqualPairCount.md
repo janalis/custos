@@ -41,7 +41,7 @@ Reported:
 
 ## Detection
 
-A function with one ordinary array parameter initializes an integer total to zero, saves count of the input to a local variable, traverses indices i from zero and j from i+1 while both are below the saved count, increments total when the two indexed values are strictly identical, and returns total. Both loops increment their own index by one, each body contains only the recognized statement, and the comparison has no alternative branch. Input, total, count and indices are distinct ordinary variables. The count call resolves to the builtin with one ordinary positional argument. Exclude default, variadic or reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.
+A function with one ordinary array parameter initializes an integer total to zero, saves count of the input to a local variable, traverses indices i from zero and j from i+1 while both are below the saved count, increments total when the two indexed values are strictly identical (the i value and the j value may be written in either order), and returns total. Both loops increment their own index by one, each body contains only the recognized statement, and the comparison has no alternative branch. Input, total, count and indices are distinct ordinary variables. The count call resolves to the builtin with one ordinary positional argument. Exclude default, variadic or reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.
 
 ## Exceptions (no report)
 

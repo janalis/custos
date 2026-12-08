@@ -43,7 +43,7 @@ Reported:
 
 ## Detection
 
-A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes the best length to zero, and visits starting indices in an outer counted loop. Each iteration initializes a sum to zero. An inner loop starts at that index, adds each value, and updates the best when the sum is strictly identical to the target and end minus start plus one exceeds the best. The callable returns the best length.
+A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes the best length to zero, and visits starting indices in an outer counted loop. Each iteration initializes a sum to zero. An inner loop starts at that index, adds each value, and updates the best when the sum is strictly identical to the target and end minus start plus one exceeds the best. The sum and the target may be written on either side of that identity test. The callable returns the best length.
 
 Count resolves to the global builtin with one ordinary positional argument. All roles use distinct ordinary locals. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 

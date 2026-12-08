@@ -52,7 +52,12 @@ func pdoExecRejectsZero(ctx *analysis.Context, c *syntax.MethodCall) bool {
 			}
 			e = p
 		case *syntax.Binary:
-			if p.Op.Kind != syntax.TIsEqual || !semanticquery.IsFalse(p.Right) {
+			// `$pdo->exec(...) == false` or `false == $pdo->exec(...)`.
+			constant := p.Right
+			if p.Right == e {
+				constant = p.Left
+			}
+			if p.Op.Kind != syntax.TIsEqual || !semanticquery.IsFalse(constant) {
 				return false
 			}
 			e = p

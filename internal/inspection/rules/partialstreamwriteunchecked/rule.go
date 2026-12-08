@@ -29,11 +29,15 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	p, _ := astquery.ParentSkipParens(call)
 	b, ok := p.(*syntax.Binary)
-	if !ok || b.Op.Kind != syntax.TIsIdentical || syntax.UnwrapParens(b.Left) != call {
+	if !ok || b.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	truth, known := astquery.BoolConst(b.Right)
-	if !known || truth {
+	// `fwrite(...) === false` or its Yoda form `false === fwrite(...)`.
+	written, ok := astquery.ComparedTo(b, func(e syntax.Expr) bool {
+		truth, known := astquery.BoolConst(e)
+		return known && !truth
+	})
+	if !ok || syntax.UnwrapParens(written) != call {
 		return
 	}
 	parent, _ := astquery.ParentSkipParens(b)
@@ -49,7 +53,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	truth, known = astquery.BoolConst(ret.Expr)
+	truth, known := astquery.BoolConst(ret.Expr)
 	if known && truth {
 		ctx.ReportNode(call, message)
 	}

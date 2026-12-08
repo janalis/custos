@@ -78,7 +78,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"foreach($values as $value)", "foreach($values as [$value])"},
 		{"if($value===$query)", "if(true)"},
 		{"if($value===$query)", "if($value==$query)"},
-		{"if($value===$query)", "if($query===$value)"},
+		{"if($value===$query)", "if($query===$query)"},
 		{"if($value===$query) { $rank++; }", "echo 1;"},
 		{"$rank++;", "return true;"},
 		{"$rank++;", "$rank--;"},

@@ -14,7 +14,7 @@ Track previously seen values: O(n²) duplicate searching can become expected O(n
 
 ## Detection
 
-Two by-value foreach loops traverse the same collection with distinct key and value variables. The inner body only returns true when the outer key is strictly different from the inner key and the outer value is strictly identical to the inner value, in that order.
+Two by-value foreach loops traverse the same collection with distinct key and value variables. The inner body only returns true when the outer key is strictly different from the inner key and the outer value is strictly identical to the inner value, in that order. Either comparison may name its two variables in either order.
 
 ## Exceptions (no report)
 

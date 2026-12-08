@@ -1,0 +1,3 @@
+<?php function pairs(array $xs, array $ys) { $out=[]; <warning descr="Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.">foreach($xs as $x) { foreach($ys as $y) { if($y['ref']===$x['id']) { $out[]=[$x,$y]; } } }</warning> return $out; }
+function loosePairs(array $xs, array $ys) { $out = []; foreach ($xs as $x) { foreach ($ys as $y) { if ($y['ref'] == $x['id']) { $out[] = [$x, $y]; } } } return $out; }
+function sameSidePairs(array $xs, array $ys) { $out = []; foreach ($xs as $x) { foreach ($ys as $y) { if ($y['ref'] === $y['id']) { $out[] = [$x, $y]; } } } return $out; }

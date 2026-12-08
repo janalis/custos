@@ -1,0 +1,3 @@
+<?php function ranksMirrored(array $values,array $queries) { $result=[]; <warning descr="Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.">foreach($queries as $query) { $rank=0; foreach($values as $value) { if($query===$value) { $rank++; } } $result[]=$rank; }</warning> return $result; }
+ function ranksLoose(array $values,array $queries) { $result=[]; foreach($queries as $query) { $rank=0; foreach($values as $value) { if($query==$value) { $rank++; } } $result[]=$rank; } return $result; }
+ function ranksUnrelated(array $values,array $queries) { $result=[]; foreach($queries as $query) { $rank=0; foreach($values as $value) { if($values===$value) { $rank++; } } $result[]=$rank; } return $result; }

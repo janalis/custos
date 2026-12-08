@@ -36,7 +36,7 @@ Reported:
 
 ## Detection
 
-A function with ordinary string-text and array-needles parameters initializes an empty output list, iterates over needles, appends strict identity between strrpos(text, needle) and strlen(text) minus strlen(needle), and returns the output. The text, needles, iteration value and result are distinct ordinary variables. Iteration has no key or reference binding and contains no additional work. All calls resolve to the named global builtins with ordinary positional arguments. The search is on the left of the strict identity; the length subtraction is on the right. Exclude default, reference or variadic parameters and superglobals. Comments, ticks, and files containing line-number magic constants exclude the candidate. Generated source lines could otherwise change observed results in an unrelated function. Strict-types declarations are allowed.
+A function with ordinary string-text and array-needles parameters initializes an empty output list, iterates over needles, appends strict identity between strrpos(text, needle) and strlen(text) minus strlen(needle), and returns the output. The text, needles, iteration value and result are distinct ordinary variables. Iteration has no key or reference binding and contains no additional work. All calls resolve to the named global builtins with ordinary positional arguments. The search and the length subtraction may stand on either side of the strict identity. Exclude default, reference or variadic parameters and superglobals. Comments, ticks, and files containing line-number magic constants exclude the candidate. Generated source lines could otherwise change observed results in an unrelated function. Strict-types declarations are allowed.
 
 ## Exceptions (no report)
 

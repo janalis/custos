@@ -121,7 +121,12 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 		saveBody = nested.Body
 	}
 	zero, ok := zeroExpr.(*syntax.Binary)
-	if !ok || zero.Op.Kind != syntax.TIsIdentical || variable(zero.Left) != sum || variable(zero.Right) != target {
+	if !ok || zero.Op.Kind != syntax.TIsIdentical {
+		return nil, nil
+	}
+	if _, _, ok := astquery.Operands(zero, func(first, second syntax.Expr) bool {
+		return variable(first) == sum && variable(second) == target
+	}); !ok {
 		return nil, nil
 	}
 	better, ok := betterExpr.(*syntax.Binary)

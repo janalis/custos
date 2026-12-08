@@ -14,7 +14,7 @@ Index strict frequencies once: O(n*q) repeated counting can become expected O(n+
 
 ## Detection
 
-Two ordinary array parameters contain values and queries. Initialize an empty output list. For each query initialize a count to zero, scan values and increment count on strict identity, then append count. Return the output list, preserving query order and repetitions. Require exact whole-function bodies, distinct ordinary locals, by-value loops without key bindings, ordinary array parameters without defaults or references, and no alternative branches or extra work. Exclude comments, superglobals, ticks declarations, and files containing line-number magic constants. Strict-types declarations are allowed. Source-line changes could otherwise alter observed results in an unrelated function.
+Two ordinary array parameters contain values and queries. Initialize an empty output list. For each query initialize a count to zero, scan values and increment count on strict identity, then append count. Return the output list, preserving query order and repetitions. Require exact whole-function bodies, distinct ordinary locals, by-value loops without key bindings, ordinary array parameters without defaults or references, and no alternative branches or extra work. Exclude comments, superglobals, ticks declarations, and files containing line-number magic constants. Strict-types declarations are allowed. Source-line changes could otherwise alter observed results in an unrelated function. The strict identity comparison is matched with its operands in either order.
 
 ## Exceptions (no report)
 

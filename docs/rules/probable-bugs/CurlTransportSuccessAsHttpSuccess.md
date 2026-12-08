@@ -10,7 +10,7 @@ title: CurlTransportSuccessAsHttpSuccess
 
 Group: [Probable bugs](/rules/#probable-bugs)
 
-Detect curl_exec success used as the sole condition for a literal successful return when no HTTP response-code validation occurs for that handle.
+Detect curl_exec success used as the sole condition for a literal successful return when no HTTP response-code validation occurs for that handle. The comparison with false is matched with either operand first, so `false !== curl_exec($ch)` counts too.
 
 ## Example
 

@@ -4,6 +4,7 @@ package tlshandshakependingaccepted
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/types"
@@ -28,7 +29,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	b, ok := c.Parent().(*syntax.Binary)
-	if !ok || b.Op.Kind != syntax.TIsNotIdentical || !semanticquery.IsFalse(b.Right) {
+	if !ok || b.Op.Kind != syntax.TIsNotIdentical {
+		return
+	}
+	// The call is one operand; the other, on either side, must be false.
+	if _, ok := astquery.ComparedTo(b, semanticquery.IsFalse); !ok {
 		return
 	}
 	branch, ok := b.Parent().(*syntax.If)

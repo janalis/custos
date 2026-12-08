@@ -40,7 +40,7 @@ Reported:
 
 ## Detection
 
-Two by-value foreach loops traverse distinct variable collections with distinct value variables. The inner body compares two literal string fields using strict identity. When equal, it appends exactly the outer and inner rows as a two-element list to a separate local output array. There are no alternative branches.
+Two by-value foreach loops traverse distinct variable collections with distinct value variables. The inner body compares two literal string fields using strict identity. The two fields may be written in either order. When equal, it appends exactly the outer and inner rows as a two-element list to a separate local output array. There are no alternative branches.
 
 ## Exceptions (no report)
 

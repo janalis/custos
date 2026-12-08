@@ -147,7 +147,14 @@ requires exactly the findings it marks, and the quick-fix result when the page
 shows one. Every rule must have a marked example. A `json` example is a
 Composer manifest: it is checked as `composer.json` (unless `file=` names
 another file) and shown as written. A fix block with prose before it is an
-illustration: it is neither shown as the After fix tab nor checked. An example that
+illustration: it is neither shown as the After fix tab nor checked.
+`TestSpecExamplesIgnoreOperandOrder` also swaps the operands of each equality
+comparison (`===`, `!==`, `==`, `!=`, `<>`) in the example, one at a time, and
+requires the same number of findings: a rule must match `null === $x` as it
+matches `$x === null`. `TestOwnFixturesIgnoreOperandOrder` does the same on
+every own fixture. A rule whose purpose is the operand order is listed in the
+tests' `orderSensitive` set, and a fixture whose findings depend on it, with
+the reason, in `orderSensitiveFixtures`. An example that
 needs a setup declares it in `custos-example` comments before its first block;
 the page then states it ("Reported on PHP 7.0, with the option …"), and the
 check rejects a directive it cannot honor:

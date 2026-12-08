@@ -201,11 +201,14 @@ func boundedSizes(ctx *analysis.Context, loop *syntax.For, archive syntax.Expr, 
 		return false
 	}
 	failCond, ok := fail.Cond.(*syntax.Binary)
-	if !ok || failCond.Op.Kind != syntax.TIsIdentical || !semanticquery.SameStableExpr(ctx, failCond.Left, entry.Var) {
+	if !ok || failCond.Op.Kind != syntax.TIsIdentical {
 		return false
 	}
-	isFalse, known := astquery.BoolConst(failCond.Right)
-	if !known || isFalse {
+	// `$s === false`, or `false === $s`.
+	if _, _, ok := astquery.Operands(failCond, func(entryRead, constant syntax.Expr) bool {
+		truth, known := astquery.BoolConst(constant)
+		return known && !truth && semanticquery.SameStableExpr(ctx, entryRead, entry.Var)
+	}); !ok {
 		return false
 	}
 	negative, ok := body.Stmts[2].(*syntax.If)

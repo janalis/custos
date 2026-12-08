@@ -47,12 +47,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || comparison.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	open, ok := syntax.UnwrapParens(comparison.Left).(*syntax.MethodCall)
-	if !ok || !semanticquery.NativeMethod(ctx, open, "ZipArchive", "open") || !astquery.Equivalent(ctx.File, open.Var, c.Var) {
-		return
-	}
-	truth, known := astquery.BoolConst(comparison.Right)
-	if known && truth {
+	if _, _, ok := astquery.Operands(comparison, func(opened, constant syntax.Expr) bool {
+		truth, known := astquery.BoolConst(constant)
+		if !known || !truth {
+			return false
+		}
+		open, ok := syntax.UnwrapParens(opened).(*syntax.MethodCall)
+		return ok && semanticquery.NativeMethod(ctx, open, "ZipArchive", "open") && astquery.Equivalent(ctx.File, open.Var, c.Var)
+	}); ok {
 		ctx.ReportNode(c, message)
 	}
 }

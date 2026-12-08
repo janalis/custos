@@ -163,8 +163,13 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 	if !ok || test.Else != nil || len(test.ElseIfs) > 0 {
 		return no, false
 	}
-	less, ok := test.Cond.(*syntax.Binary)
-	if !ok || less.Op.Kind != syntax.TIsIdentical || variable(less.Left) != variable(inner.Value) || variable(less.Right) != variable(outer.Value) {
+	same, ok := test.Cond.(*syntax.Binary)
+	if !ok || same.Op.Kind != syntax.TIsIdentical {
+		return no, false
+	}
+	if _, _, ok := astquery.Operands(same, func(first, second syntax.Expr) bool {
+		return variable(first) == variable(inner.Value) && variable(second) == variable(outer.Value)
+	}); !ok {
 		return no, false
 	}
 

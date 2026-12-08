@@ -31,6 +31,22 @@ versions follow [Semantic Versioning](https://semver.org/).
   ShrinkingCommonPrefixScan now also report code that writes the comparison in
   Yoda order (`null === $best`, `'' !== $remaining`,
   `0 !== strpos($string, $prefix)`), as Symfony-style code does.
+- 34 more rules report an equality comparison written in either operand
+  order. Thirteen Probable bugs rules missed the Yoda form Symfony-style code
+  uses, such as `false !== curl_exec($ch)`, `false === fwrite($fp, $data)`,
+  `0 === $pid` or `-1 !== $result`. Twenty-one Complexity rules missed a
+  comparison between two values written the other way round, such as
+  `$key === $row['category']` or `$target === $sum`.
+- ZipExtractionExceedsConfiguredBudget no longer reports an extraction whose
+  per-entry check rejects a failed stat with `false === $s`; it accepted only
+  `$s === false`.
+- NonblockingWaitZeroTreatedAsReaped also reports `0 <= $r`, `$r > -1` and
+  `-1 < $r`, which accept a pending result as `$r >= 0` does.
+- WaitStatusUsedAsExitCode also reports an ordering comparison with the exit
+  code written first (`3 < $status`), and FilePermissionFailurePassesPolicy a
+  mask written before the permissions (`0002 & fileperms($path)`).
+- WaitStatusUsedAsExitCode no longer reports `$status >= 1` or `$status < 1`:
+  like a comparison with zero, they only tell a clean exit from any other.
 - The reasons a repeated-serialization cost stays unknown are listed in one
   fixed order. They varied from run to run, so the same code could produce a
   different complexity estimate text, and an editor update could disagree

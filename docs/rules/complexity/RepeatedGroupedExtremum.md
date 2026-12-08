@@ -42,7 +42,7 @@ Reported:
 
 ## Detection
 
-A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes an empty match list, scans rows, appends a literal string amount field when a literal string grouping field is strictly identical to the requested key, assigns min or max of the match list to the result element for that key, and returns the result. Both iterations are by value without key binding. Each body contains only the recognized statements and the comparison has no alternative branch. Collections, key, row, matches and result are distinct variables. The extremum call resolves to the builtin with one ordinary positional argument. Exclude default, variadic and reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.
+A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes an empty match list, scans rows, appends a literal string amount field when a literal string grouping field is strictly identical to the requested key, assigns min or max of the match list to the result element for that key, and returns the result. Both iterations are by value without key binding. Each body contains only the recognized statements and the comparison has no alternative branch. Collections, key, row, matches and result are distinct variables. The extremum call resolves to the builtin with one ordinary positional argument. Exclude default, variadic and reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed. The strict identity comparison is matched with its operands in either order.
 
 ## Exceptions (no report)
 

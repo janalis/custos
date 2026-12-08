@@ -136,11 +136,13 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	comparison, ok := appendExpr.Value.(*syntax.Binary)
-	if !ok || comparison.Op.Kind != syntax.TIsIdentical || variable(comparison.Left) != window {
+	if !ok || comparison.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	reverse := args(ctx, comparison.Right, "strrev", 1)
-	if len(reverse) != 1 || variable(reverse[0]) != window {
+	if _, _, ok := astquery.Operands(comparison, func(first, second syntax.Expr) bool {
+		reverse := args(ctx, second, "strrev", 1)
+		return variable(first) == window && len(reverse) == 1 && variable(reverse[0]) == window
+	}); !ok {
 		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)

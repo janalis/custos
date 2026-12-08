@@ -152,11 +152,13 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	equal, ok := test.Cond.(*syntax.Binary)
-	if !ok || equal.Op.Kind != syntax.TIsIdentical || variable(equal.Right) != target {
+	if !ok || equal.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	sum, ok := equal.Left.(*syntax.Binary)
-	if !ok || sum.Op.Kind != syntax.TPlus || !indexed(sum.Left, input, i) || !indexed(sum.Right, input, j) {
+	if _, _, ok := astquery.Operands(equal, func(first, second syntax.Expr) bool {
+		sum, ok := first.(*syntax.Binary)
+		return ok && sum.Op.Kind == syntax.TPlus && indexed(sum.Left, input, i) && indexed(sum.Right, input, j) && variable(second) == target
+	}); !ok {
 		return
 	}
 	hit, ok := only(test.Body).(*syntax.Return)

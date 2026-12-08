@@ -73,10 +73,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	condition, ok := test.Cond.(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TIsIdentical || variable(condition.Right) != key {
+	if !ok || condition.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	field, ok := condition.Left.(*syntax.ArrayDimFetch)
+	read, _, ok := astquery.Operands(condition, func(_, second syntax.Expr) bool { return variable(second) == key })
+	if !ok {
+		return
+	}
+	field, ok := read.(*syntax.ArrayDimFetch)
 	if !ok || field.Curly || variable(field.Var) != row {
 		return
 	}

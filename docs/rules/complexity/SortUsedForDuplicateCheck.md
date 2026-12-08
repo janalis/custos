@@ -38,7 +38,7 @@ Reported:
 
 ## Detection
 
-A named function with one ordinary, nonreference array parameter contains exactly three statements: sort the parameter with the global sort or rsort call, scan adjacent sorted elements, and return false. Sorting has one ordinary positional argument and no explicit flags. The for loop initializes a distinct local counter to one, compares it strictly below the global count of the parameter using one ordinary positional argument, and increments the same counter. The loop body only returns true when the current element is strictly identical to its predecessor at counter minus one. Input and counter names differ and are not superglobals. The function does not return by reference, use a variadic or default parameter, contain body comments, or run in a file using ticks.
+A named function with one ordinary, nonreference array parameter contains exactly three statements: sort the parameter with the global sort or rsort call, scan adjacent sorted elements, and return false. Sorting has one ordinary positional argument and no explicit flags. The for loop initializes a distinct local counter to one, compares it strictly below the global count of the parameter using one ordinary positional argument, and increments the same counter. The loop body only returns true when the current element is strictly identical to its predecessor at counter minus one. The current element and its predecessor may be written on either side of that test. Input and counter names differ and are not superglobals. The function does not return by reference, use a variadic or default parameter, contain body comments, or run in a file using ticks.
 
 ## Exceptions (no report)
 

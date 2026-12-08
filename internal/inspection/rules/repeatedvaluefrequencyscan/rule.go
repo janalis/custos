@@ -154,7 +154,12 @@ func recognize(file *syntax.File, fn *syntax.Function) (frequencyScan, bool) {
 		return no, false
 	}
 	less, ok := test.Cond.(*syntax.Binary)
-	if !ok || less.Op.Kind != syntax.TIsIdentical || variable(less.Left) != variable(inner.Value) || variable(less.Right) != variable(outer.Value) {
+	if !ok || less.Op.Kind != syntax.TIsIdentical {
+		return no, false
+	}
+	if _, _, ok := astquery.Operands(less, func(first, second syntax.Expr) bool {
+		return variable(first) == variable(inner.Value) && variable(second) == variable(outer.Value)
+	}); !ok {
 		return no, false
 	}
 

@@ -1,0 +1,3 @@
+<?php function pairs(array $values) { $total=0; $n=count($values); <warning descr="Count prior occurrences: O(n²) strict pair comparisons become expected O(n) time with O(n) auxiliary space; count each unordered equal pair once.">for($i=0;$i<$n;$i++) { for($j=$i+1;$j<$n;$j++) { if($values[$j]===$values[$i]) { $total++; } } }</warning> return $total; }
+function loosePairs(array $values) { $total = 0; $n = count($values); for ($i = 0; $i < $n; $i++) { for ($j = $i + 1; $j < $n; $j++) { if ($values[$j] == $values[$i]) { $total++; } } } return $total; }
+function sameCellPairs(array $values) { $total = 0; $n = count($values); for ($i = 0; $i < $n; $i++) { for ($j = $i + 1; $j < $n; $j++) { if ($values[$j] === $values[$j]) { $total++; } } } return $total; }
