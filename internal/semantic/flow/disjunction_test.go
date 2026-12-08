@@ -9,10 +9,11 @@ import (
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
-// A disjunction of tests holds when either operand does: on the paths
-// where the left one decided, and on those where it did not and the right
-// one did. What both establish holds after it, in either operand order.
-func TestDisjunctionsRefineEachOperand(t *testing.T) {
+// An allow-list that held, identity tests of one variable against literals
+// joined by `||` or negated and joined by `&&` that failed, leaves the
+// variable one of the literals, in either operand order. Any other test
+// among them proves nothing.
+func TestAllowListsPinTheVariable(t *testing.T) {
 	for _, tc := range []struct {
 		src     string
 		tainted bool
@@ -70,9 +71,9 @@ func TestDisjunctionsKeepValuesAssignedInPlace(t *testing.T) {
 }
 
 // A long allow-list refines like a short one, and a deeply nested mix of
-// `||` and `&&`, which is no allow-list, costs no more than its size. The read past the branch, still
-// request data, shows the scope was followed to its end: an incomplete one
-// vouches for nothing.
+// `||` and `&&`, which is no allow-list, costs no more than its size. The
+// read past the branch, still request data, shows the scope was followed
+// to its end: an incomplete one vouches for nothing.
 func TestLongAndNestedAllowLists(t *testing.T) {
 	var long strings.Builder
 	for i := range 60 {
