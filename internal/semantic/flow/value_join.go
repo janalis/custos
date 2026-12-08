@@ -2,6 +2,8 @@ package flow
 
 import (
 	"cmp"
+
+	"github.com/janalis/custos/internal/php/syntax"
 )
 
 func merge(a, b Value) Value {
@@ -44,6 +46,15 @@ func merged(a, b Value) (Value, valueExt) {
 	if sameRecord(a.record(), b.record()) {
 		x.record = a.record()
 	}
+	switch pa, pb := a.pinned(), b.pinned(); {
+	case pa == pb:
+		x.pinned = pa
+	case pa != nil && pb != nil && sameProducer(*pa, *pb):
+		// Two tests narrowed the same binding, seen at two points (two
+		// branches, two turns of a loop): either path held one of them.
+		held := merge(*pa, *pb)
+		x.pinned = &held
+	}
 	x.elements = common(a.elements(), b.elements())
 	x.targets = joinCallableValues(a, b)
 	x.returned = joinReturned(a.returned(), b.returned())
@@ -56,7 +67,11 @@ func merged(a, b Value) (Value, valueExt) {
 		x.upload = ua
 	}
 	v.plain, v.deep = a.plain && b.plain, a.deep && b.deep
-	if a.Expr == b.Expr {
+	switch {
+	case a.Expr == b.Expr:
+		v.Expr = a.Expr
+	case x.pinned != nil && sameLiteral(a.Expr, b.Expr):
+		// Two tests of the same literal: the binding holds it on both.
 		v.Expr = a.Expr
 	}
 	if a.Invalidated == b.Invalidated {
@@ -163,8 +178,45 @@ func sameExt(a, b *valueExt) bool {
 	if b == nil {
 		b = &none
 	}
-	if a.truth != b.truth || a.storedIdentity != b.storedIdentity || !sameRecord(a.record, b.record) || !sameScalar(a.literal, b.literal) || !sameReturned(a.returned, b.returned) || !sameCallableTargets(a.targets, b.targets) || !sameInts(a.interval, b.interval) || a.tested != b.tested || a.unless != b.unless || a.unlessFalse != b.unlessFalse || a.unlessNull != b.unlessNull || a.skippedFalse != b.skippedFalse || a.skippedNull != b.skippedNull || a.matched != b.matched || a.entry != b.entry || a.replaced != b.replaced {
+	if a.truth != b.truth || a.storedIdentity != b.storedIdentity || !sameRecord(a.record, b.record) || !sameScalar(a.literal, b.literal) || !sameReturned(a.returned, b.returned) || !sameCallableTargets(a.targets, b.targets) || !sameInts(a.interval, b.interval) || a.tested != b.tested || a.pinned != b.pinned || a.unless != b.unless || a.unlessFalse != b.unlessFalse || a.unlessNull != b.unlessNull || a.skippedFalse != b.skippedFalse || a.skippedNull != b.skippedNull || a.matched != b.matched || a.entry != b.entry || a.replaced != b.replaced {
 		return false
 	}
 	return a.headerMask == b.headerMask && a.lengthKnown == b.lengthKnown && (!a.lengthKnown || a.length == b.length) && a.elements == b.elements && sameOrigins(a.origins, b.origins) && a.upload == b.upload && a.scalars == b.scalars
+}
+
+// sameLiteral reports whether a and b are literals of one kind and value:
+// 1 and '1' differ for an identity test.
+func sameLiteral(a, b syntax.Expr) bool {
+	la, okA := syntax.UnwrapParens(a).(*syntax.Literal)
+	lb, okB := syntax.UnwrapParens(b).(*syntax.Literal)
+	if !okA || !okB || la.LitKind != lb.LitKind {
+		return false
+	}
+	ta, knownA := literalText(la)
+	tb, knownB := literalText(lb)
+	return knownA && knownB && ta == tb
+}
+
+// unpinned replaces an operand pinned to a literal by the binding the test
+// narrowed when the other operand still holds what that binding held: the
+// join then keeps every fact of the binding, not only its producer. A pin
+// is a narrowing, so replacing it is always sound; it is kept otherwise
+// because the literal says more than the binding.
+func unpinned(a, b Value) (Value, Value) {
+	if held := a.pinned(); held != nil && held != b.pinned() && sameProducer(*held, b) {
+		a = *held
+	}
+	if held := b.pinned(); held != nil && held != a.pinned() && sameProducer(*held, a) {
+		b = *held
+	}
+	return a, b
+}
+
+// sameProducer reports whether v holds what held held: the same producing
+// expression, or, when the paths disagreed on it, the same producers.
+func sameProducer(held, v Value) bool {
+	if held.Expr != nil {
+		return held.Expr == v.Expr
+	}
+	return v.Expr == nil && held.origins() != nil && sameOrigins(held.origins(), v.origins())
 }

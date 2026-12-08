@@ -19,6 +19,11 @@ type valueExt struct {
 	// are tracked on their own. Only a binding carries them: the value of an
 	// expression never does.
 	elements *elementSet
+	// pinned is the binding an identity test narrowed to a literal
+	// (`$r === 1`), with what that test already proved on its true path
+	// (an interval, a length): it only ever stands in for the pin in a
+	// join with a path that kept the binding, never for the false path.
+	pinned *Value
 	// origins lists the expressions that may have produced a binding the
 	// paths disagree on (Expr is then nil), each with what its own paths
 	// established. It means nothing while Expr is set.
@@ -372,5 +377,18 @@ func (v Value) truth() uint8 {
 func (v *Value) setTruth(x uint8) {
 	if v.truth() != x {
 		v.edit(func(e valueExt) valueExt { e.truth = x; return e })
+	}
+}
+
+func (v Value) pinned() *Value {
+	if v.ext == nil {
+		return nil
+	}
+	return v.ext.pinned
+}
+
+func (v *Value) setPinned(x *Value) {
+	if v.pinned() != x {
+		v.edit(func(e valueExt) valueExt { e.pinned = x; return e })
 	}
 }

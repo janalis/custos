@@ -40,8 +40,7 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		exclude(n.Left, f, true, true)
 		exclude(indexed(n.Left), f, true, true)
 	}
-	// A constant-first comparison states the same fact. It only pins the
-	// variable to a literal in the written order, as it always did.
+	// A constant-first comparison states the same fact.
 	e.refineInts(n, f, truth)
 	if text := e.nonEmptyText(n, truth); text != nil {
 		// null, whose strlen() PHP deprecates, stays a possible value.
@@ -88,9 +87,20 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		}
 	}
 	if (truth && n.Op.Kind == syntax.TIsIdentical) || (!truth && n.Op.Kind == syntax.TIsNotIdentical) {
-		if variable, ok := syntax.UnwrapParens(n.Left).(*syntax.Variable); ok && variable.NameExpr == nil && !mirrored {
+		if variable, ok := syntax.UnwrapParens(n.Left).(*syntax.Variable); ok && variable.NameExpr == nil {
 			if _, literal := literalText(n.Right); literal {
-				f.setVar(variable.Name, Value{Complete: true, Expr: n.Right, plain: true, deep: true})
+				// A literal is a string or a number: never false or null.
+				pin := Value{Complete: true, Expr: n.Right, Safe: allContexts, NonFalse: true, NonNull: true, plain: true, deep: true}
+				if before, tracked := f.vars.lookup(variable.Name); tracked {
+					// A pin inside a pin remembers the binding the first
+					// one narrowed.
+					if held := before.pinned(); held != nil {
+						pin.setPinned(held)
+					} else {
+						pin.setPinned(&before)
+					}
+				}
+				f.setVar(variable.Name, pin)
 			}
 		}
 	}

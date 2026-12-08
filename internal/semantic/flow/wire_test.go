@@ -28,6 +28,7 @@ var wireSkipped = map[string]bool{
 	"flow.Snapshot.compared": true,
 	"flow.Value.Expr":        true,
 	"flow.valueExt.tested":   true,
+	"flow.valueExt.pinned":   true,
 	"flow.valueExt.unless":   true,
 	"flow.Origin.Expr":       true,
 }
@@ -60,7 +61,7 @@ func TestWireFields(t *testing.T) {
 		"flow.returnedCallable": {"pure", "outerParams", "forward", "argumentSensitive", "params", "defaults", "result", "sinks"},
 		"flow.sinkClass":        {"Final", "Kind", "Modifiers", "Extends", "Traits", "Methods"},
 		"flow.sinkMethod":       {"Count", "Modifiers", "Parameters"},
-		"flow.valueExt":         {"record", "literal", "returned", "targets", "interval", "elements", "origins", "tested", "unless", "length", "storedIdentity", "lengthKnown", "headerMask", "upload", "scalars", "matched", "unlessFalse", "unlessNull", "skippedFalse", "skippedNull", "replaced", "entry", "truth"},
+		"flow.valueExt":         {"record", "literal", "returned", "targets", "interval", "elements", "pinned", "origins", "tested", "unless", "length", "storedIdentity", "lengthKnown", "headerMask", "upload", "scalars", "matched", "unlessFalse", "unlessNull", "skippedFalse", "skippedNull", "replaced", "entry", "truth"},
 		"index.Avail":           {"From", "To"},
 		"index.Param":           {"Name", "Type", "TypeVer", "DocType", "DocValues", "Optional", "ByRef", "Variadic", "Promoted", "Default", "Out", "Gen", "Avail"},
 		"syntax.Span":           {"Start", "End"},
@@ -154,6 +155,7 @@ func TestWireRefuses(t *testing.T) {
 	for name, v := range map[string]Value{
 		"expression":   {Expr: node},
 		"tested":       {ext: rare(valueExt{tested: node})},
+		"pinned":       {ext: rare(valueExt{pinned: &Value{Expr: node}})},
 		"unless":       {ext: rare(valueExt{unless: node})},
 		"target":       {ext: rare(valueExt{targets: &callableSet{items: []syntax.Expr{node}}})},
 		"origin":       {ext: rare(valueExt{origins: &originSet{items: []Origin{{Expr: node}}}})},

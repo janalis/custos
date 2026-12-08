@@ -124,7 +124,7 @@ func encodeValue(w *wire.Writer, v *Value) {
 		return
 	}
 	defer w.Leave()
-	if v.Expr != nil || v.tested() != nil || v.unless() != nil {
+	if v.Expr != nil || v.tested() != nil || v.unless() != nil || v.pinned() != nil {
 		w.Fail(errSyntax)
 		return
 	}

@@ -19,6 +19,7 @@ func extFields() []extField {
 	record, literal, returned := &resourceReturn{}, &constantScalar{}, &callableValue{}
 	targets, interval, elements := &callableSet{}, &intInterval{}, &elementSet{}
 	origins, tested, unless := &originSet{}, &syntax.Binary{}, &syntax.Binary{}
+	pinned := &Value{}
 	return []extField{
 		{"record", func(v *Value) { v.setRecord(record) }, func(v *Value) { v.setRecord(nil) }, func(v Value) bool { return v.record() == record }},
 		{"literal", func(v *Value) { v.setLiteral(literal) }, func(v *Value) { v.setLiteral(nil) }, func(v Value) bool { return v.literal() == literal }},
@@ -27,6 +28,7 @@ func extFields() []extField {
 		{"interval", func(v *Value) { v.setInterval(interval) }, func(v *Value) { v.setInterval(nil) }, func(v Value) bool { return v.interval() == interval }},
 		{"elements", func(v *Value) { v.setElements(elements) }, func(v *Value) { v.setElements(nil) }, func(v Value) bool { return v.elements() == elements }},
 		{"origins", func(v *Value) { v.setOrigins(origins) }, func(v *Value) { v.setOrigins(nil) }, func(v Value) bool { return v.origins() == origins }},
+		{"pinned", func(v *Value) { v.setPinned(pinned) }, func(v *Value) { v.setPinned(nil) }, func(v Value) bool { return v.pinned() == pinned }},
 		{"tested", func(v *Value) { v.setTested(tested) }, func(v *Value) { v.setTested(nil) }, func(v Value) bool { return v.tested() == tested }},
 		{"unless", func(v *Value) { v.setUnlessFacts(unless, true, true, true, true) }, func(v *Value) { v.setUnlessFacts(nil, false, false, false, false) }, func(v Value) bool {
 			return v.unless() == unless && v.unlessFalse() && v.unlessNull() && v.skippedFalse() && v.skippedNull()

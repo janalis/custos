@@ -479,10 +479,6 @@ var orderSensitiveFixtures = map[string][]string{
 	// D6 reports `f($x == 1)`, a misplaced parenthesis of `f($x) == 1`;
 	// the Yoda `1 == f($x)` cannot be mistyped that way.
 	"SuspiciousBinaryOperation/branches.php": {"$x == 1"},
-	// Flow pins `$r` to 1 after `$r === 1` but not after `1 === $r`, so
-	// past the plain-order test the wait call is no longer the variable's
-	// known value.
-	"NonblockingWaitZeroTreatedAsReaped/unhandled-zero.php": {"1 === $r"},
 }
 
 // TestOwnFixturesIgnoreOperandOrder applies the operand swap of
