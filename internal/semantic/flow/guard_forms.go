@@ -89,7 +89,8 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 	if (truth && n.Op.Kind == syntax.TIsIdentical) || (!truth && n.Op.Kind == syntax.TIsNotIdentical) {
 		if variable, ok := syntax.UnwrapParens(n.Left).(*syntax.Variable); ok && variable.NameExpr == nil {
 			if _, literal := literalText(n.Right); literal {
-				pin := Value{Complete: true, Expr: n.Right, Safe: allContexts, plain: true, deep: true}
+				// A literal is a string or a number: never false or null.
+				pin := Value{Complete: true, Expr: n.Right, Safe: allContexts, NonFalse: true, NonNull: true, plain: true, deep: true}
 				if before, tracked := f.vars.lookup(variable.Name); tracked {
 					// The binding still holds what it held: remember it
 					// for the paths that rejoin.

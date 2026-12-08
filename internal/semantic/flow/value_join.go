@@ -2,6 +2,8 @@ package flow
 
 import (
 	"cmp"
+
+	"github.com/janalis/custos/internal/php/syntax"
 )
 
 func merge(a, b Value) Value {
@@ -66,8 +68,9 @@ func merged(a, b Value) (Value, valueExt) {
 		v.Expr = b.Expr
 	case b.pinned() != nil && b.pinned() == a.Expr:
 		v.Expr = a.Expr
-	case a.pinned() != nil && a.pinned() == b.pinned():
-		v.Expr = a.pinned()
+	case a.pinned() != nil && a.pinned() == b.pinned() && sameLiteral(a.Expr, b.Expr):
+		// Two tests of the same literal: the binding holds it on both.
+		v.Expr = a.Expr
 	}
 	if a.Invalidated == b.Invalidated {
 		v.Invalidated = a.Invalidated
@@ -177,4 +180,17 @@ func sameExt(a, b *valueExt) bool {
 		return false
 	}
 	return a.headerMask == b.headerMask && a.lengthKnown == b.lengthKnown && (!a.lengthKnown || a.length == b.length) && a.elements == b.elements && sameOrigins(a.origins, b.origins) && a.upload == b.upload && a.scalars == b.scalars
+}
+
+// sameLiteral reports whether a and b are literals of one kind and value:
+// 1 and '1' differ for an identity test.
+func sameLiteral(a, b syntax.Expr) bool {
+	la, okA := syntax.UnwrapParens(a).(*syntax.Literal)
+	lb, okB := syntax.UnwrapParens(b).(*syntax.Literal)
+	if !okA || !okB || la.LitKind != lb.LitKind {
+		return false
+	}
+	ta, knownA := literalText(la)
+	tb, knownB := literalText(lb)
+	return knownA && knownB && ta == tb
 }

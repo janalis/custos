@@ -38,7 +38,7 @@ func (e *Env) evalVariable(n *syntax.Variable, f *frame, r *scopeResult, depth i
 			}
 		}
 		v.edit(func(x valueExt) valueExt {
-			x.tested, x.entry = nil, false
+			x.tested, x.entry, x.pinned = nil, false, nil
 			x.unless, x.unlessFalse, x.unlessNull, x.skippedFalse, x.skippedNull = nil, false, false, false, false
 			return x
 		})
