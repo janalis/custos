@@ -64,7 +64,7 @@ function bytes(string $remaining)
 
 function bytes(string $remaining)
 {
-    return '' === $remaining ? [] : \str_split($remaining);
+    return $remaining === '' ? array() : \str_split($remaining);
 }
 ```
 

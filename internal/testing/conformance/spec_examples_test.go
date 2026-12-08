@@ -3,7 +3,6 @@ package conformance
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -12,30 +11,59 @@ import (
 
 const specsRoot = "../../../specs"
 
-// firstPHPExample matches the first php block of a spec's Examples section:
-// the block the rule reference renders, with its findings highlighted.
-var firstPHPExample = regexp.MustCompile("(?s)```php\n(.*?)```\n")
+// specBlock is a fenced block of a spec section, read the way the rule
+// reference (tools/internal/specmd) reads it.
+type specBlock struct {
+	lang, body, prose string
+}
 
-// specExample returns the first php block of the "## Examples" section of
-// md, or "" when there is none.
-func specExample(md string) string {
-	_, section, ok := strings.Cut(md, "\n## Examples\n")
-	if !ok {
-		return ""
+// specExamples returns the fenced blocks of md's Examples section as the
+// rule reference finds them: the heading matched by prefix, a block opened
+// by a line starting with ``` and closed by a line that is only ```.
+func specExamples(md string) []specBlock {
+	i := strings.Index(md, "\n## Examples")
+	if i < 0 {
+		return nil
 	}
-	if end := strings.Index(section, "\n## "); end >= 0 {
-		section = section[:end]
+	section := md[i+len("\n## Examples"):]
+	if j := strings.Index(section, "\n## "); j >= 0 {
+		section = section[:j]
 	}
-	m := firstPHPExample.FindStringSubmatch(section)
-	if m == nil {
-		return ""
+	var out []specBlock
+	var cur *specBlock
+	var body, prose strings.Builder
+	for _, line := range strings.Split(strings.TrimSpace(section), "\n") {
+		switch {
+		case cur == nil && strings.HasPrefix(line, "```"):
+			cur = &specBlock{lang: strings.TrimSpace(strings.TrimPrefix(line, "```")), prose: strings.TrimSpace(prose.String())}
+			body.Reset()
+		case cur != nil && strings.TrimSpace(line) == "```":
+			cur.body = body.String()
+			out = append(out, *cur)
+			cur = nil
+			prose.Reset()
+		case cur != nil:
+			body.WriteString(line + "\n")
+		default:
+			prose.WriteString(line + "\n")
+		}
 	}
-	return m[1]
+	return out
+}
+
+func withOpenTag(src string) []byte {
+	if strings.HasPrefix(strings.TrimSpace(src), "<?") {
+		return []byte(src)
+	}
+	return []byte("<?php\n" + src)
 }
 
 // TestSpecExamples runs each Complexity rule on the example its rule page
-// shows and requires exactly the findings the example marks, so the
-// documentation cannot drift from the rule.
+// shows and requires exactly the findings the example marks, and, when the
+// page shows the quick-fix result, exactly that result, so the documentation
+// cannot drift from the rule. The page formats the example for the spec's
+// PHP range, which moves no finding; the rule runs at the default version,
+// as an example may use syntax newer than the rule's minimum.
 func TestSpecExamples(t *testing.T) {
 	rules, err := meta.All()
 	if err != nil {
@@ -51,16 +79,16 @@ func TestSpecExamples(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			example := specExample(string(md))
-			if !strings.Contains(example, ` descr="`) {
-				t.Fatal("the first example of the spec marks no finding, so the rule page shows none")
+			blocks := specExamples(string(md))
+			if len(blocks) == 0 || blocks[0].lang != "php" || !strings.Contains(blocks[0].body, ` descr="`) {
+				t.Fatal("the Examples section does not open with a php block marking a finding, so the rule page shows no example")
 			}
-			marked := []byte(example)
-			if !strings.HasPrefix(strings.TrimSpace(example), "<?") {
-				marked = append([]byte("<?php\n"), marked...)
+			var fixed []byte
+			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == "php" && !strings.Contains(blocks[1].body, ` descr="`) {
+				fixed = withOpenTag(blocks[1].body)
 			}
-			req := Request{Path: r.ID + ".php", Rules: []string{r.ID}}
-			res, err := Check(engine, req, marked, nil, CompareOptions{Messages: true})
+			req := Request{Path: r.ID + ".php", Rules: []string{r.ID}, AllowRisky: true}
+			res, err := Check(engine, req, withOpenTag(blocks[0].body), fixed, CompareOptions{Messages: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,14 +101,16 @@ func TestSpecExamples(t *testing.T) {
 	}
 }
 
-func TestSpecExample(t *testing.T) {
-	md := "# R\n\n## Detection\n\n```php\nskip();\n```\n\n## Examples\n\nProse.\n\n```php\nfirst();\n```\n\n```php\nsecond();\n```\n\n## Divergences\n"
-	if got := specExample(md); got != "first();\n" {
-		t.Errorf("got %q", got)
+func TestSpecExampleParsing(t *testing.T) {
+	md := "---\nphp: { min: \"7.4\", max: \"\" }\n---\n# R\n\n## Detection\n\n```php\nskip();\n```\n\n## Examples (PHP 8)\n\nProse.\n\n```php\nfirst();\n```\n```text\n```\n```\n\n## Divergences\n"
+	got := specExamples(md)
+	if len(got) != 2 || got[0] != (specBlock{lang: "php", body: "first();\n", prose: "(PHP 8)\n\nProse."}) || got[1] != (specBlock{lang: "text"}) {
+		t.Errorf("got %+v", got)
 	}
-	for _, md := range []string{"# R\n", "## Examples\n\nnone\n\n## Next\n\n```php\nx();\n```\n"} {
-		if got := specExample(md); got != "" {
-			t.Errorf("%q: got %q", md, got)
-		}
+	if got := specExamples("# R\n"); got != nil {
+		t.Errorf("no section: got %+v", got)
+	}
+	if string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
+		t.Error("open tag")
 	}
 }
