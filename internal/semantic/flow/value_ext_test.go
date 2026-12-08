@@ -27,6 +27,7 @@ func extFields() []extField {
 		{"interval", func(v *Value) { v.setInterval(interval) }, func(v *Value) { v.setInterval(nil) }, func(v Value) bool { return v.interval() == interval }},
 		{"elements", func(v *Value) { v.setElements(elements) }, func(v *Value) { v.setElements(nil) }, func(v Value) bool { return v.elements() == elements }},
 		{"origins", func(v *Value) { v.setOrigins(origins) }, func(v *Value) { v.setOrigins(nil) }, func(v Value) bool { return v.origins() == origins }},
+		{"pinned", func(v *Value) { v.setPinned(tested) }, func(v *Value) { v.setPinned(nil) }, func(v Value) bool { return v.pinned() == tested }},
 		{"tested", func(v *Value) { v.setTested(tested) }, func(v *Value) { v.setTested(nil) }, func(v Value) bool { return v.tested() == tested }},
 		{"unless", func(v *Value) { v.setUnlessFacts(unless, true, true, true, true) }, func(v *Value) { v.setUnlessFacts(nil, false, false, false, false) }, func(v Value) bool {
 			return v.unless() == unless && v.unlessFalse() && v.unlessNull() && v.skippedFalse() && v.skippedNull()
@@ -107,6 +108,8 @@ func TestSameExtComparesEveryField(t *testing.T) {
 			cell.SetUint(1)
 		case reflect.Pointer:
 			cell.Set(reflect.New(field.Type.Elem()))
+		case reflect.Interface:
+			cell.Set(reflect.ValueOf(syntax.Expr(&syntax.Binary{})))
 		default:
 			t.Fatalf("valueExt.%s has a kind this test does not set", field.Name)
 		}

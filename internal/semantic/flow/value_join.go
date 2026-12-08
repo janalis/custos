@@ -56,8 +56,15 @@ func merged(a, b Value) (Value, valueExt) {
 		x.upload = ua
 	}
 	v.plain, v.deep = a.plain && b.plain, a.deep && b.deep
-	if a.Expr == b.Expr {
+	switch {
+	case a.Expr == b.Expr:
 		v.Expr = a.Expr
+	case a.pinned() != nil && a.pinned() == b.Expr:
+		v.Expr = b.Expr
+	case b.pinned() != nil && b.pinned() == a.Expr:
+		v.Expr = a.Expr
+	case a.pinned() != nil && a.pinned() == b.pinned():
+		v.Expr = a.pinned()
 	}
 	if a.Invalidated == b.Invalidated {
 		v.Invalidated = a.Invalidated
@@ -163,7 +170,7 @@ func sameExt(a, b *valueExt) bool {
 	if b == nil {
 		b = &none
 	}
-	if a.truth != b.truth || a.storedIdentity != b.storedIdentity || !sameRecord(a.record, b.record) || !sameScalar(a.literal, b.literal) || !sameReturned(a.returned, b.returned) || !sameCallableTargets(a.targets, b.targets) || !sameInts(a.interval, b.interval) || a.tested != b.tested || a.unless != b.unless || a.unlessFalse != b.unlessFalse || a.unlessNull != b.unlessNull || a.skippedFalse != b.skippedFalse || a.skippedNull != b.skippedNull || a.matched != b.matched || a.entry != b.entry || a.replaced != b.replaced {
+	if a.truth != b.truth || a.storedIdentity != b.storedIdentity || !sameRecord(a.record, b.record) || !sameScalar(a.literal, b.literal) || !sameReturned(a.returned, b.returned) || !sameCallableTargets(a.targets, b.targets) || !sameInts(a.interval, b.interval) || a.tested != b.tested || a.pinned != b.pinned || a.unless != b.unless || a.unlessFalse != b.unlessFalse || a.unlessNull != b.unlessNull || a.skippedFalse != b.skippedFalse || a.skippedNull != b.skippedNull || a.matched != b.matched || a.entry != b.entry || a.replaced != b.replaced {
 		return false
 	}
 	return a.headerMask == b.headerMask && a.lengthKnown == b.lengthKnown && (!a.lengthKnown || a.length == b.length) && a.elements == b.elements && sameOrigins(a.origins, b.origins) && a.upload == b.upload && a.scalars == b.scalars

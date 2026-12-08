@@ -26,6 +26,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An allow-list test written value-first, such as `'report.txt' === $file`,
+  now clears request data inside the branch as `$file === 'report.txt'`
+  does. Security rules such as UntrustedFilesystemPath and
+  UntrustedNetworkDestination reported the Yoda form of a correct allow-list.
+- A variable compared with a literal (`if ($r === 1) {}`) keeps its known
+  origin after the branch. Rules that follow a value, such as
+  NonblockingWaitZeroTreatedAsReaped, missed findings past such a test.
 - QuadraticLongestZeroSumSubarray, RepeatedRangePredecessorScan,
   RepeatedRangeSuccessorScan, RepeatedStringSliceDrain and
   ShrinkingCommonPrefixScan now also report code that writes the comparison in

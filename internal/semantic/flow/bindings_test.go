@@ -957,15 +957,18 @@ func TestGuardsExcludeFailureSentinels(t *testing.T) {
 	}
 }
 
-// A literal pinned by a constant-first comparison keeps the tested value's
-// origin on the paths that rejoin, exactly like an unguarded read.
+// A literal pinned by an identity test, in either operand order, keeps the
+// tested value's origin on the paths that rejoin, exactly like an unguarded
+// read.
 func TestMirroredComparisonsKeepOrigin(t *testing.T) {
 	for _, tc := range []struct {
 		src      string
 		resolved bool
 	}{
 		{`$x=f(); if(1 === $x){} probe($x);`, true},
-		{`$x=f(); if($x === 1){} probe($x);`, false},
+		{`$x=f(); if($x === 1){} probe($x);`, true},
+		{`$x=f(); if($x === 1){} elseif($x === 2){} probe($x);`, true},
+		{`$x=f(); if($x === 1){$x = g();} probe($x);`, false},
 		{`$x=$_GET['x']; if(4 !== strlen($x)){return;} probe($x);`, true},
 	} {
 		e, f := environment(t, tc.src, nil)
