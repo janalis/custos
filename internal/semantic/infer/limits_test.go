@@ -195,7 +195,10 @@ func TestExitRegionsBounded(t *testing.T) {
 	}
 }
 
-// Many variable-property guards and alias reads stay linear.
+// Many variable-property guards and alias reads stay linear. The work takes
+// about 0.65 s of CPU on a development machine but has reached 2.16 s on CI
+// runners, which the calibration does not see; a super-linear regression
+// would cost orders of magnitude more than the 6 s budget.
 func TestPropertyGuardsAndBooleanAliasesBounded(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("<?php\nclass R { public ?R $n = null; }\nfunction f(R $r, ?int $x) {\n")
@@ -203,7 +206,7 @@ func TestPropertyGuardsAndBooleanAliasesBounded(t *testing.T) {
 		fmt.Fprintf(&b, " if ($r->n === null) { return; } $y = $r->n; $ok%d = $x !== null; if ($ok%d) { $z = $x; }\n", i%50, i%50)
 	}
 	b.WriteString("}\n")
-	if d := typeAll(t, b.String()); d > testbudget.Of(2*time.Second) && !raceEnabled {
+	if d := typeAll(t, b.String()); d > testbudget.Of(6*time.Second) && !raceEnabled {
 		t.Errorf("took %v", d)
 	}
 }
