@@ -14,7 +14,7 @@ Identify HEADERFUNCTION inline callback with reachable fallthrough or bare retur
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

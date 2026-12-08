@@ -14,7 +14,7 @@ Identify imagecreate or imagecreatetruecolor whose width or height is a known in
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

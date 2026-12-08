@@ -14,7 +14,7 @@ Identify discarded unlink call immediately followed by unconditional return true
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

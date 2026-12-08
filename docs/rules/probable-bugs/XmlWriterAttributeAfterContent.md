@@ -14,7 +14,7 @@ Identify writeAttribute or startAttribute on same resolved XMLWriter after text/
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{7}
 <?php

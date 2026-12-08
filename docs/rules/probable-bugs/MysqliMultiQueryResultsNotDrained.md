@@ -14,7 +14,7 @@ Identify query on same resolved mysqli after successful multi_query containing a
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

@@ -14,7 +14,7 @@ Identify outputMemory on a locally created XMLWriter whose latest successful ope
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{6}
 <?php

@@ -14,7 +14,7 @@ Identify sodium_crypto_kdf_derive_from_key whose context has known byte length o
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

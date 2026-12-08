@@ -14,7 +14,7 @@ Identify secretstream push on same local state after a prior push using TAG_FINA
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{9}
 <?php

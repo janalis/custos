@@ -14,7 +14,7 @@ Identify unchecked hash_file result consumed as file contents or as an expected 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

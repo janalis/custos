@@ -14,7 +14,7 @@ Identify truthiness test of pcntl_sigwaitinfo result followed by passing that un
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

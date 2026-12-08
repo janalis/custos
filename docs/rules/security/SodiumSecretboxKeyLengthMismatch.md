@@ -14,7 +14,7 @@ Identify sodium_crypto_secretbox or open when key byte length is proven other th
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

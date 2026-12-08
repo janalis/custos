@@ -14,7 +14,7 @@ Identify modulo when either operand is a proven finite fractional numeric value 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

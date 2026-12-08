@@ -14,7 +14,7 @@ Identify hash_update, hash_copy or hash_final on the same local context after un
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

@@ -14,7 +14,7 @@ Identify fgetcsv whose positive integer length is less than a fully known next p
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

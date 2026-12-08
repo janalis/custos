@@ -14,7 +14,7 @@ Identify discarded copy call in a function whose next reachable statement is unc
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

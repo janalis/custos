@@ -14,7 +14,7 @@ Identify direct readlink result passed as a filesystem path when same scope prov
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

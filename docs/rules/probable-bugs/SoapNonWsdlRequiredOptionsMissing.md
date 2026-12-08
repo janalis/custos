@@ -14,7 +14,7 @@ Identify new SoapClient with first argument null and fully known options array m
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

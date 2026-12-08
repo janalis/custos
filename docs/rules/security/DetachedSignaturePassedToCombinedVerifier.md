@@ -14,7 +14,7 @@ Identify sodium_crypto_sign_open whose signed-message argument is unchanged resu
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

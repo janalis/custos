@@ -14,7 +14,7 @@ Identify SimpleXMLElement::addChild value with known ampersand not part of a val
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

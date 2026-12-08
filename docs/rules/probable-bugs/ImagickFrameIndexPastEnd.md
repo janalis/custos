@@ -14,7 +14,7 @@ Identify resolved Imagick::setIteratorIndex whose argument is same unchanged rec
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

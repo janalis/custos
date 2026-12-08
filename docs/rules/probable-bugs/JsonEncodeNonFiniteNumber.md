@@ -14,7 +14,7 @@ Identify json_encode with proven NAN, INF or -INF reachable in a known value tre
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

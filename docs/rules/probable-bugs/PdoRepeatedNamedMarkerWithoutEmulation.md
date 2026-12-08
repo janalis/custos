@@ -14,7 +14,7 @@ Identify prepare on a proven PDO mysql native-preparation connection with EMULAT
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

@@ -14,7 +14,7 @@ Identify a position-dependent current or key read on a locally allocated finite 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{5}
 <?php

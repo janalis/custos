@@ -14,7 +14,7 @@ Identify shmop_write with constant data length greater than remaining capacity e
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

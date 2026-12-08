@@ -46,7 +46,7 @@ Requires PHP 7.1 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php

@@ -14,7 +14,7 @@ Identify json_decode or json_encode with known integer depth at most zero. Addit
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

@@ -14,7 +14,7 @@ Identify preg_replace_callback with an inline callback having a reachable fallth
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

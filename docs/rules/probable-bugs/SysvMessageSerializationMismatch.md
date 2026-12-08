@@ -14,7 +14,7 @@ Identify msg_receive when local successful msg_send on same queue and exact posi
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

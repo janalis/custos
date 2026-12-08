@@ -14,7 +14,7 @@ Identify method/property access on unchanged result of resolved Imagick::resizeI
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

@@ -14,7 +14,7 @@ Identify curl_exec result used in a truthiness-based failure branch when the sam
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

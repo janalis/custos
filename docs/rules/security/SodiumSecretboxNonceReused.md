@@ -14,7 +14,7 @@ Identify the second secretbox encryption on same proven key and nonce when plain
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

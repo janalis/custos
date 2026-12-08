@@ -14,7 +14,7 @@ Identify str_pad with a proven empty pad string only when requested length excee
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

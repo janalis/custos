@@ -14,7 +14,7 @@ Identify preg_match, preg_match_all, preg_replace or preg_split with known u mod
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

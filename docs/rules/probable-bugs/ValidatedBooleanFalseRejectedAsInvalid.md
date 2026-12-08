@@ -14,7 +14,7 @@ Identify FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{3}
 <?php

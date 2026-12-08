@@ -14,7 +14,7 @@ Identify ordinary unguarded reads of dynamic parse_url results, or literal resul
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

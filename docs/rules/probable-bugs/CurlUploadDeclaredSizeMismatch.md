@@ -14,7 +14,7 @@ Identify INFILESIZE set to a known nonnegative integer different from exact rema
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{6}
 <?php

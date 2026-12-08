@@ -14,7 +14,7 @@ Identify rewind on a locally created generator proven to have advanced beyond it
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

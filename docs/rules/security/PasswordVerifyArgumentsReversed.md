@@ -14,7 +14,7 @@ Identify password_verify when argument one is the unchanged output of password_h
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

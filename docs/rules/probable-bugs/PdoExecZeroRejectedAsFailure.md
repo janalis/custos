@@ -14,7 +14,7 @@ Identify proven PDO::exec result negated or loosely compared with false in a fai
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

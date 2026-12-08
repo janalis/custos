@@ -14,7 +14,7 @@ Identify umask called with a known nonzero mask whose return is strictly compare
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{3}
 <?php

@@ -14,7 +14,7 @@ Identify strict null comparison on property access of a locally constructed Simp
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

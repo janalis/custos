@@ -14,7 +14,7 @@ Identify intdiv whose dividend resolves to PHP_INT_MIN and divisor to -1; do not
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

@@ -87,12 +87,9 @@ No gating.
 
 ## Examples
 
-Each block is a separate file; its base name is given in the comment line
-above the block.
-
 <!-- custos-example: file=invoice.php -->
 
-`invoice.php` — reported (case differs):
+A class `Invoice` declared in `invoice.php`: the file name differs in case.
 
 ```php
 <?php
@@ -100,6 +97,9 @@ class <warning descr="File name does not match the class name; autoloading may f
 {
 }
 ```
+
+Each following block is a separate file; its base name is given in the line
+above the block.
 
 `Invoice.php` — no report:
 

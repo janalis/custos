@@ -14,7 +14,7 @@ Identify left or right shift whose shift count is a proven negative integer.
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

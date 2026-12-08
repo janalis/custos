@@ -14,7 +14,7 @@ Identify an assert call containing an assignment to a previously undefined local
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

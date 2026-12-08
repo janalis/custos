@@ -14,7 +14,7 @@ Identify concatenation of an unchecked realpath result followed by consumption b
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

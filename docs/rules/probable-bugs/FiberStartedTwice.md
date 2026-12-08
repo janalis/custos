@@ -14,7 +14,7 @@ Identify a second start on the same locally allocated Fiber after a successful f
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

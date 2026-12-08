@@ -14,7 +14,7 @@ Identify json_decode with constant invalid UTF-8 bytes unless flags include JSON
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

@@ -14,7 +14,7 @@ Identify array indexing on a direct or unchanged posix_getpwnam/posix_getpwuid r
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

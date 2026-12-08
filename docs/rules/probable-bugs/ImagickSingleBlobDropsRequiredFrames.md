@@ -16,7 +16,7 @@ Identify Imagick::getImageBlob only with preserveFrames true and local provenanc
 
 <!-- custos-example: option preserveFrames=true -->
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 Reported with the option `preserveFrames` set to `true`.
 

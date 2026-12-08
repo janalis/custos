@@ -14,7 +14,7 @@ Identify PRAGMA foreign_keys assignment inside a known active transaction on a r
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

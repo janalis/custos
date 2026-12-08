@@ -14,7 +14,7 @@ Identify openssl_public_encrypt or openssl_private_encrypt status consumed by bi
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

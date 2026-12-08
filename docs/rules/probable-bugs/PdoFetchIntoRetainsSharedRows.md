@@ -14,7 +14,7 @@ Identify array append of an unchanged fetch return in a loop when statement FETC
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{8}
 <?php

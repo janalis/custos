@@ -14,7 +14,7 @@ Identify query SQL containing unchanged real_escape_string output after set_char
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{7}
 <?php

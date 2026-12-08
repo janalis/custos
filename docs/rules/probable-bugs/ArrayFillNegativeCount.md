@@ -14,7 +14,7 @@ Identify array_fill when num/count argument is a proven negative integer.
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

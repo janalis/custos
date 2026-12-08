@@ -14,7 +14,7 @@ Identify glob with a constant pattern containing an unescaped brace alternative 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{3}
 <?php

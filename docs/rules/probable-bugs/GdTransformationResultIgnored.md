@@ -14,7 +14,7 @@ Identify discarded imagescale or imagecrop return followed by an image encoder r
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

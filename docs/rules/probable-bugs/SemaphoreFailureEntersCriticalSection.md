@@ -14,7 +14,7 @@ Identify discarded sem_acquire with nonblocking true followed by resolved shm_pu
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

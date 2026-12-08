@@ -14,7 +14,7 @@ Identify curl_setopt HTTPHEADER option with a value proven scalar rather than ar
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

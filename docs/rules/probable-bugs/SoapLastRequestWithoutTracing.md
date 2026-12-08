@@ -14,7 +14,7 @@ Identify __getLastRequest on locally constructed SoapClient whose options prove 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

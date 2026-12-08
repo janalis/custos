@@ -14,7 +14,7 @@ Identify Fiber::suspend inside the true branch of a strict Fiber::getCurrent() =
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

@@ -14,7 +14,7 @@ Identify imagepng quality argument known integer outside -1 through9; -1 is the 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

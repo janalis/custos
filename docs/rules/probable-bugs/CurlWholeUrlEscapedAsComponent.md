@@ -14,7 +14,7 @@ Identify CURLOPT_URL receiving direct or unchanged curl_escape output whose orig
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

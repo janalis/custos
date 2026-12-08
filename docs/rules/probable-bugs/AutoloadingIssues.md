@@ -16,12 +16,9 @@ autoloader. Point at the class name when file and class names disagree.
 
 ## Example
 
-Each block is a separate file; its base name is given in the comment line
-above the block.
-
 <!-- custos-example: file=invoice.php -->
 
-`invoice.php` — reported (case differs):
+A class `Invoice` declared in `invoice.php`: the file name differs in case.
 
 Reported in a file named `invoice.php`.
 

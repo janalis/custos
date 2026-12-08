@@ -14,7 +14,7 @@ Identify getReturn on a locally allocated Fiber after start of a callback proven
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

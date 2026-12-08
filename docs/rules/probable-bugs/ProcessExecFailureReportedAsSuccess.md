@@ -14,7 +14,7 @@ Identify pcntl_exec followed immediately by exit(0) or exit without status in sa
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

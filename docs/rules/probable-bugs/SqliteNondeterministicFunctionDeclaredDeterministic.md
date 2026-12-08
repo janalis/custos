@@ -14,7 +14,7 @@ Identify SQLite3::createFunction with SQLITE3_DETERMINISTIC when inline callback
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

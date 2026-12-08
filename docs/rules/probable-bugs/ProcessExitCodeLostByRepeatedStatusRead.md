@@ -16,7 +16,7 @@ Identify exitcode read from second proc_get_status after first same-process resu
 
 <!-- custos-example: php=8.2 -->
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 Reported on PHP 8.2.
 

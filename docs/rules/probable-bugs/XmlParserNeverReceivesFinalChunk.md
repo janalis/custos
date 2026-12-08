@@ -14,7 +14,7 @@ Identify xml_parser_free on a locally created parser after at least one xml_pars
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

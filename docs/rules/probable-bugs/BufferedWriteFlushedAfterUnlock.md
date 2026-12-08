@@ -14,7 +14,7 @@ Identify fflush after proven fwrite on the same exclusively locked stream when L
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{6}
 <?php

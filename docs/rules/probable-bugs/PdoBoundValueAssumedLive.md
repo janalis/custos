@@ -14,7 +14,7 @@ Identify execute without parameters when a locally bound scalar variable was rea
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{8}
 <?php

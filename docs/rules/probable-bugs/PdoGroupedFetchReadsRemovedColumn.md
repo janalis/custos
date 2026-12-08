@@ -14,7 +14,7 @@ Identify read of first selected named column from a row in unchanged FETCH_GROUP
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

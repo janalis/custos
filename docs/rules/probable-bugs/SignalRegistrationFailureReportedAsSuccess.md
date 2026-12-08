@@ -14,7 +14,7 @@ Identify discarded pcntl_signal immediately followed by unconditional return tru
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

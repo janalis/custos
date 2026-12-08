@@ -14,7 +14,7 @@ Identify array_rand when count is a proven integer below one or greater than the
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

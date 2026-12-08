@@ -14,7 +14,7 @@ Identify imagecolorallocate or imagecolorallocatealpha result negated or loosely
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

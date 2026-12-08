@@ -14,7 +14,7 @@ Identify the return type of an explicitly nonvoid nongenerator function when str
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

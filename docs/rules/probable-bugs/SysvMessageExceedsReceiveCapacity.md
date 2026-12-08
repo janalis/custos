@@ -14,7 +14,7 @@ Identify msg_receive whose positive maxsize is smaller than byte length of prove
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

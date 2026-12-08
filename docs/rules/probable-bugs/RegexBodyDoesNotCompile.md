@@ -14,7 +14,7 @@ Identify a constant slash or tilde delimited regex body with an unterminated ord
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

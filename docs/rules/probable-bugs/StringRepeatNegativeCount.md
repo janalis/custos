@@ -14,7 +14,7 @@ Identify str_repeat when times is a proven negative integer.
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

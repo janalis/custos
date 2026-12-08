@@ -14,7 +14,7 @@ Identify range with a numeric step proven equal to zero; map supported named arg
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

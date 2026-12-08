@@ -14,7 +14,7 @@ Identify a color id from imagecolorallocate on a proven imagecreate palette imag
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

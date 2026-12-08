@@ -14,7 +14,7 @@ Identify strict comparison of xml_parse result to boolean false. The API returns
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

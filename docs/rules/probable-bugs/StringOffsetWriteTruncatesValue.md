@@ -14,7 +14,7 @@ Identify assignment of a proven string longer than one byte to an integer offset
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

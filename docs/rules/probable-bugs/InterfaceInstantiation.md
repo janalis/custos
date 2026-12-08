@@ -14,7 +14,7 @@ Identify new expressions whose statically resolved declaration is an interface, 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{6}
 <?php

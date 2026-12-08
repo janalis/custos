@@ -14,7 +14,7 @@ Identify parent fwrite to proc_open pipe whose known descriptor mode is w, or pa
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

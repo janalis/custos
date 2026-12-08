@@ -14,7 +14,7 @@ Identify boolean test of ftp_nb_get/put/fget/fput/continue in a branch returning
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

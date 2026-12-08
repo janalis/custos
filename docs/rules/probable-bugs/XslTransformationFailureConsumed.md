@@ -14,7 +14,7 @@ Identify transformToXML result on a resolved XSLTProcessor passed directly or un
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

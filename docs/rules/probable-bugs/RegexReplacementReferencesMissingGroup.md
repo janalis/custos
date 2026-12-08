@@ -14,7 +14,7 @@ Identify preg_replace with constant pattern and constant replacement referencing
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

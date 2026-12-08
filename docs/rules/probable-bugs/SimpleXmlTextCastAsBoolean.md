@@ -14,7 +14,7 @@ Identify boolean cast of a locally constructed SimpleXMLElement whose literal so
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php{4}
 <?php

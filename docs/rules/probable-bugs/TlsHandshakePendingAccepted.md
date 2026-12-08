@@ -14,7 +14,7 @@ Identify stream_socket_enable_crypto result tested only !== false and followed b
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{4}
 <?php

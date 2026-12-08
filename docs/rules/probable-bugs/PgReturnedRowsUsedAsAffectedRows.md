@@ -14,7 +14,7 @@ Identify pg_num_rows on unchanged successful pg_query result whose constant SQL 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

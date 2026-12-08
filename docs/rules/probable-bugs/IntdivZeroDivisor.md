@@ -14,7 +14,7 @@ Identify intdiv with second operand proven integer zero.
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

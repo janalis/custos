@@ -14,7 +14,7 @@ Identify resume on a locally allocated Fiber whose inline arrow or closure callb
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

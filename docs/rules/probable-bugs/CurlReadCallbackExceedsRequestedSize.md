@@ -14,7 +14,7 @@ Identify READFUNCTION callback whose every reachable nonempty return has length 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php

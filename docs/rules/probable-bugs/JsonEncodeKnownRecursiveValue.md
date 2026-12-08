@@ -14,7 +14,7 @@ Identify json_encode of a local array whose reference assignments prove a cycle 
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{5}
 <?php

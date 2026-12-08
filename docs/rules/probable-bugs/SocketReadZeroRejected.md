@@ -14,7 +14,7 @@ Identify socket_read in PHP_BINARY_READ mode tested by negation or loose false e
 
 ## Example
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php{3}
 <?php
