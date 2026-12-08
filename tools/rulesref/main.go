@@ -234,8 +234,7 @@ func example(b *strings.Builder, md string, fix bool) {
 	}
 	after := ""
 	if fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == "php" && !strings.Contains(blocks[1].Body, "descr=\"") && blocks[1].Body != string(clean) {
-		formatted, _ := phpexample.Source([]byte(blocks[1].Body), target, nil)
-		after = string(formatted)
+		after = string(phpexample.Layout([]byte(blocks[1].Body), target))
 	}
 	if after == "" {
 		fmt.Fprintf(b, "```php%s\n%s```\n", marks, clean)

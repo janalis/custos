@@ -43,7 +43,7 @@ class Cart
 namespace Shop;
 
 use Psr\Log\LoggerInterface;
-use Redis;
+use \Redis;
 
 use function Util\slugify;
 

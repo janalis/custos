@@ -101,7 +101,7 @@ class Box
 $a = $opts['k'] ?? 5;
 $b = $opts['k'] ?? null;
 $c = $row->id ?? ($fallback.'x');
-$d = $map[$k] ?? null;
+$d = $map[$k] ?? NULL;
 $e = $box->size ?? 0;
 $f = $box->inner ?? null;
 $g = $boxes[1]->size ?? null;

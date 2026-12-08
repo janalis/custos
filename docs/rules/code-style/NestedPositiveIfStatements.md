@@ -130,7 +130,7 @@ function else_cases($u, $v)
 {
     if ($u) {
         run();
-    } elseif ($v) {
+    } else if ($v) {
         // fallback
         stop();
     } else {

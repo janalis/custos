@@ -97,7 +97,7 @@ abstract class BaseTag
 }
 class Tag extends BaseTag
 {
-    public function __toString(): string
+    function __toString(): string
     {
         return "t";
     }
@@ -119,7 +119,7 @@ function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, str
         $p != 'x',
         'name' == $t,
         '0' == $i,
-        ($n) != '',
+        ($n) <> '',
         $n == 'paid',
 
         $v === 'ready',
@@ -132,7 +132,7 @@ function compare(Labeled $l, Plain $p, ChildTag $t, Invoice $i, ?Invoice $n, str
         $v == '12',
         $v != '-.5',
         $v == "",
-        $v != $w,
+        $v <> $w,
         $v == ('text'),
 
         new Stamp() == new DateTime(),

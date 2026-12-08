@@ -78,7 +78,7 @@ function render(array $rows, $cap)
     for ($n = 1; $n < count($rows); $n++) {
         echo $rows[$n];
     }       // counter does not start at 0
-    while ([$slot, $entry] = each($rows)) {
+    while (list($slot, $entry) = each($rows)) {
         unset($rows[$slot]);
     } // body uses the iterated container
 }

@@ -44,7 +44,7 @@ $isZero = 0 === $counter;
 $isNeg = -3 != $delta;
 $isOn = true == $flag;
 $isUnix = "/" !== $sep;
-$fileOk = __FILE__ != $path;
+$fileOk = __FILE__ <> $path;
 
 // no report
 $same = 'a' === $label;

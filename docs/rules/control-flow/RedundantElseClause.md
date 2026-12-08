@@ -115,7 +115,7 @@ function route($req, $list)
     } else $list = [];
     if ($req === 'f') {
         ;
-    } elseif ($req === 'g') {
+    } else if ($req === 'g') {
         return 6;
     } else {
         ;

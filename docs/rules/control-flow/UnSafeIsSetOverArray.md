@@ -62,7 +62,7 @@ class Ledger
 $grid = [];
 if (isset($grid['r'.$row])) {
     $both = isset($grid['a'], $grid['b']);
-    $cell = isset($grid['k']) ? $grid['k'] : null;
+    $cell = isset($grid['k']) ? $grid['k'] : NULL;
     $cell = !isset($grid['k']) ? null : $grid['k'];
     print isset($grid[$col]);
     $seen = !isset($grid['r'.$row]);

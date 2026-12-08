@@ -63,7 +63,7 @@ class Invoice
     public static $registry = [];
     public readonly int $number;
     protected $lines;
-    public private(set) string $currency;
+    private(set) string $currency;
 
     public function render()
     {

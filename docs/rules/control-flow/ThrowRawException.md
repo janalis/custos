@@ -66,7 +66,7 @@ function guard($n)
 
 class QuietFailure extends \LogicException
 {
-    public function __construct()
+    function __construct()
     {
         parent::__construct("quiet", 7);
     }
@@ -88,7 +88,7 @@ function guard($n)
         throw new \RuntimeException();
     }
     if ($n === 1) {
-        throw new OutOfRangeException();
+        throw new OutOfRangeException;
     }
     if ($n === 2) {
         throw new PlainFailure();

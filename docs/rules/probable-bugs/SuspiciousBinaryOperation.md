@@ -104,7 +104,7 @@ function checks($obj, $p, $q, array $tags, ?int $limit)
     ];
     $msg = 'tags: '.['a'];
     $ok = [
-        $p and false,
+        $p and FALSE,
         $p || true,
         $p && \true,
         $p or null,

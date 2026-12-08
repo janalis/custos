@@ -59,7 +59,7 @@ $fn = function (DOMNode &$node) {};
 <?php
 
 $cache = new ArrayObject([]);
-$queue = new SplQueue();
+$queue = new SplQueue;
 $plain = new SplStack();
 
 function attach(DOMNode $node, array &$list, &$any, int &$n)
@@ -73,7 +73,7 @@ interface Visitor
 {
     public function visit(
         Tree $tree,
-        mixed &$extra,
+        mixed &$extra
     );
 }
 

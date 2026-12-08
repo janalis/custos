@@ -115,9 +115,9 @@ namespace Shop {
     interface Pricing
     {
         /** @return int|null */
-        public function discount(): ?int;
+        function discount(): ?int;
 
-        public function undocumented();
+        function undocumented();
     }
 
     final class Cart

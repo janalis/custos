@@ -15,6 +15,8 @@ import (
 var highlights = regexp.MustCompile(`\{([0-9, -]+)\}`)
 
 // Markdown formats PHP fences while preserving intentional before-examples.
+// Before and After fix fences keep their constructs: they show the code a
+// rule reports and the code its quick-fix writes.
 // A preceding custos-example: preserve comment opts out one fence. A preceding
 // custos-example: php=5.3 comment selects the syntax target for one fence.
 func Markdown(src []byte, php phpversion.Version) []byte {
@@ -72,7 +74,7 @@ func Markdown(src []byte, php phpversion.Version) []byte {
 			ranges, valid := highlightRanges(raw, line)
 			if valid {
 				var mapped []syntax.Span
-				formatted, mapped = source(raw, target, ranges, len(ranges) > 0 || strings.Contains(info, "[Before]"))
+				formatted, mapped = source(raw, target, ranges, len(ranges) > 0 || strings.Contains(info, "[Before]") || strings.Contains(info, "[After fix]"))
 				if len(mapped) > 0 {
 					fence = highlights.ReplaceAllString(line, lineMarks(formatted, mapped))
 				}
