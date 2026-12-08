@@ -19,9 +19,10 @@ type valueExt struct {
 	// are tracked on their own. Only a binding carries them: the value of an
 	// expression never does.
 	elements *elementSet
-	// pinned is the binding as it was before an identity test narrowed it
-	// to a literal (`$r === 1`). The literal is only a narrowing of it: a
-	// join with a path that kept the binding joins with it instead.
+	// pinned is the binding an identity test narrowed to a literal
+	// (`$r === 1`), with what that test already proved on its true path
+	// (an interval, a length): it only ever stands in for the pin in a
+	// join with a path that kept the binding, never for the false path.
 	pinned *Value
 	// origins lists the expressions that may have produced a binding the
 	// paths disagree on (Expr is then nil), each with what its own paths
