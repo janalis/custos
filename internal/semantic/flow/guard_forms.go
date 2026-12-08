@@ -1,7 +1,6 @@
 package flow
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -63,21 +62,7 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		e.refine(n.Right, f, truth)
 	}
 	if (!truth && (n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd)) || (truth && (n.Op.Kind == syntax.TBooleanOr || n.Op.Kind == syntax.TOr)) {
-		// Each operand holds on its own paths: the left one, or the right
-		// one once the left one had not. The frame is what both
-		// refinements of it join to. A fact about the left operand on the
-		// second paths describes a value the right one may have replaced.
-		// The join keeps only what both refinements establish, so operands
-		// that read no variable in common would leave nothing to keep.
-		if readInCommon(n.Left, n.Right) {
-			other := clone(f)
-			if !e.rebinds(n.Right, n.Left, f) {
-				e.refine(n.Left, &other, !truth)
-			}
-			e.refine(n.Right, &other, truth)
-			e.refine(n.Left, f, truth)
-			f.absorb(other)
-		}
+		refineAllowList(n, f, truth)
 		// Either operand decided. The right one ran only once the left
 		// one had not: what it tests of a value it assigns in place is
 		// settled for that value, whichever operand decided.
@@ -105,18 +90,7 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 	if (truth && n.Op.Kind == syntax.TIsIdentical) || (!truth && n.Op.Kind == syntax.TIsNotIdentical) {
 		if variable, ok := syntax.UnwrapParens(n.Left).(*syntax.Variable); ok && variable.NameExpr == nil {
 			if _, literal := literalText(n.Right); literal {
-				// A literal is a string or a number: never false or null.
-				pin := Value{Complete: true, Expr: n.Right, Safe: allContexts, NonFalse: true, NonNull: true, plain: true, deep: true}
-				if before, tracked := f.vars.lookup(variable.Name); tracked {
-					// A pin inside a pin remembers the binding the first
-					// one narrowed.
-					if held := before.pinned(); held != nil {
-						pin.setPinned(held)
-					} else {
-						pin.setPinned(&before)
-					}
-				}
-				f.setVar(variable.Name, pin)
+				f.setVar(variable.Name, pinTo(n.Right, narrowed(f, variable.Name)))
 			}
 		}
 	}
@@ -270,23 +244,73 @@ func (e *Env) nonEmptyText(n *syntax.Binary, truth bool) syntax.Expr {
 	return args[0].Value
 }
 
-// readInCommon reports whether a and b read a plain variable in common.
-func readInCommon(a, b syntax.Expr) bool {
-	var names []string
-	syntax.Inspect(a, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil {
-			names = append(names, v.Name)
-		}
-		return true
-	})
-	common := false
-	if len(names) > 0 {
-		syntax.Inspect(b, func(n syntax.Node) bool {
-			if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil && slices.Contains(names, v.Name) {
-				common = true
-			}
-			return !common
-		})
+// pinTo is a binding pinned to literal by an identity test. It remembers
+// held, the binding the test narrowed (see valueExt.pinned).
+func pinTo(literal syntax.Expr, held *Value) Value {
+	// A literal is a string or a number: never false or null.
+	pin := Value{Complete: true, Expr: literal, Safe: allContexts, NonFalse: true, NonNull: true, plain: true, deep: true}
+	pin.setPinned(held)
+	return pin
+}
+
+// narrowed is the binding a test of the variable narrows: what the frame
+// holds, or, when a test already pinned it, what that test narrowed. It is
+// nil for a variable the frame does not track.
+func narrowed(f *frame, name string) *Value {
+	before, tracked := f.vars.lookup(name)
+	switch {
+	case !tracked:
+		return nil
+	case before.pinned() != nil:
+		return before.pinned()
 	}
-	return common
+	return &before
+}
+
+// refineAllowList refines an allow-list that held: identity tests of one
+// variable against literals, joined by `||` (`$f === 'a' || $f === 'b'`) or
+// negated and joined by `&&` that failed. The variable holds one of the
+// literals: the join of a pin to each, which all narrowed one binding.
+func refineAllowList(n *syntax.Binary, f *frame, truth bool) {
+	var name string
+	var literals []syntax.Expr
+	var collect func(x syntax.Expr) bool
+	collect = func(x syntax.Expr) bool {
+		b, ok := syntax.UnwrapParens(x).(*syntax.Binary)
+		if !ok {
+			return false
+		}
+		switch b.Op.Kind {
+		case syntax.TBooleanOr, syntax.TOr:
+			return truth && collect(b.Left) && collect(b.Right)
+		case syntax.TBooleanAnd, syntax.TAnd:
+			return !truth && collect(b.Left) && collect(b.Right)
+		case syntax.TIsIdentical, syntax.TIsNotIdentical:
+			if (b.Op.Kind == syntax.TIsIdentical) != truth {
+				return false
+			}
+		default:
+			return false
+		}
+		variable, literal := b.Left, b.Right
+		if constantOperand(variable) {
+			variable, literal = literal, variable
+		}
+		v, ok := syntax.UnwrapParens(variable).(*syntax.Variable)
+		if _, known := literalText(literal); !ok || v.NameExpr != nil || !known || name != "" && v.Name != name {
+			return false
+		}
+		name = v.Name
+		literals = append(literals, literal)
+		return true
+	}
+	if !collect(n) {
+		return
+	}
+	held := narrowed(f, name)
+	joined := pinTo(literals[0], held)
+	for _, literal := range literals[1:] {
+		joined = merge(joined, pinTo(literal, held))
+	}
+	f.setVar(name, joined)
 }

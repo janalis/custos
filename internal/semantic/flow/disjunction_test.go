@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // A disjunction of tests holds when either operand does: on the paths
@@ -38,8 +41,6 @@ func TestDisjunctionsRefineEachOperand(t *testing.T) {
 	}
 }
 
-// BenchmarkDisjunctions mixes disjunctions over unrelated variables, which
-// refine nothing more, with allow-lists over one variable, which do.
 // A right operand that assigns and tests a value in place keeps what the
 // relation between it and the left operand establishes.
 func TestDisjunctionsKeepValuesAssignedInPlace(t *testing.T) {
@@ -62,6 +63,50 @@ func TestDisjunctionsKeepValuesAssignedInPlace(t *testing.T) {
 	}
 }
 
+// Long and deeply nested conditions refine in time linear in their size.
+func TestDisjunctionsRefineInLinearTime(t *testing.T) {
+	var long strings.Builder
+	long.WriteString(`$x=$_GET['x']; if (`)
+	for i := range 400 {
+		if i > 0 {
+			long.WriteString(" || ")
+		}
+		fmt.Fprintf(&long, "$x === 'a%d'", i)
+	}
+	long.WriteString(`) { probe($x); }`)
+	nested := `$x === 'a0'`
+	for i := range 30 {
+		if i%2 == 0 {
+			nested = "(" + nested + " || $x === 'a')"
+		} else {
+			nested = "(" + nested + " && $x !== 'b')"
+		}
+	}
+	for _, src := range []string{long.String(), `$x=$_GET['x']; if (` + nested + `) { probe($x); }`} {
+		start := testbudget.CPU()
+		e, f := environment(t, src, nil)
+		e.Tainted(argument(callsNamed(f, "probe")[0]), Shell)
+		if d := testbudget.CPU() - start; d > testbudget.Of(2*time.Second) {
+			t.Fatalf("%d bytes refined in %v", len(src), d)
+		}
+	}
+	e, f := environment(t, long.String(), nil)
+	if e.Tainted(argument(callsNamed(f, "probe")[0]), Shell) {
+		t.Error("a long allow-list left request data")
+	}
+}
+
+// A disjunction leaves pending what an earlier short-circuit relates.
+func TestDisjunctionsKeepPendingRelations(t *testing.T) {
+	src := `$n = next($l); if ($n !== false && ($u = parse_url($n)) === false) { return; } if ($n === false || $n === 'x') { if ($n !== false) { probe($u); } }`
+	e, f := environment(t, "function t($l) { "+src+" }", nil)
+	if !e.Excludes(argument(callsNamed(f, "probe")[0]), "false") {
+		t.Error("the relation to the earlier test was lost")
+	}
+}
+
+// BenchmarkDisjunctions mixes disjunctions over unrelated variables, which
+// refine nothing more, with allow-lists over one variable, which do.
 func BenchmarkDisjunctions(b *testing.B) {
 	var src strings.Builder
 	src.WriteString("function f($c){ $x=$_GET['x']; $y=g();")
