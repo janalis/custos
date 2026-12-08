@@ -17,6 +17,14 @@ func Source(src []byte, php phpversion.Version, ranges []syntax.Span) ([]byte, [
 	return source(src, php, ranges, len(ranges) > 0)
 }
 
+// Layout applies the Symfony layout to src but keeps its constructs (token
+// spellings, array syntax, imports, visibility), as for a Before example: a
+// quick-fix result must show the code the fix writes.
+func Layout(src []byte, php phpversion.Version) []byte {
+	out, _ := source(src, php, nil, true)
+	return out
+}
+
 func source(src []byte, php phpversion.Version, ranges []syntax.Span, before bool) ([]byte, []syntax.Span) {
 	if len(bytes.TrimSpace(src)) == 0 {
 		return src, append([]syntax.Span(nil), ranges...)

@@ -61,3 +61,21 @@ func TestModeledPHPVersionNotes(t *testing.T) {
 		t.Fatal("quick-fix requirement became a diagnostic minimum")
 	}
 }
+
+// The After fix tab shows the code the quick-fix writes: the Symfony layout
+// applies, but no construct is rewritten (array syntax, operator spelling,
+// keyword case, else if, visibility, import slashes).
+func TestAfterFixKeepsTheFixConstructs(t *testing.T) {
+	spec := "---\nphp: { min: \"8.0\", max: \"\" }\n---\n\n## Examples\n\n```php\n<?php\nfunction f($a){<warning descr=\"Simplify.\">return $a;</warning>}\n```\n\n```php\n<?php\nuse \\Redis;\nclass C { const A = 1; }\nfunction f($a){if ($a<>FALSE) { return array(1); } else if ($a) { return NULL; }}\n```\n"
+	rule := meta.Rule{ID: "Sample", Group: "Code style", Severity: diagnostic.SeverityWarning}
+	output := page(rule, "code-style", meta.Description{Fix: true}, spec)
+	_, after, ok := strings.Cut(output, "[After fix]")
+	if !ok {
+		t.Fatal("no After fix tab", output)
+	}
+	for _, want := range []string{"use \\Redis;", "    const A = 1;", "$a <> FALSE", "return array(1);", "} else if ($a) {", "return NULL;", "function f($a)\n{"} {
+		if !strings.Contains(after, want) {
+			t.Errorf("After fix lacks %q:\n%s", want, after)
+		}
+	}
+}

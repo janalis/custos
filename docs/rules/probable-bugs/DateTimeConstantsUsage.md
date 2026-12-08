@@ -50,7 +50,7 @@ function formats(DateTimeImmutable $at)
 
 class Stamp
 {
-    public const ISO8601 = 'Y';
+    const ISO8601 = 'Y';
 }
 class LocalTime extends DateTime
 {

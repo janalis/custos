@@ -88,3 +88,10 @@ func TestMarkedConstructsAndImportsStayIntact(t *testing.T) {
 		t.Fatal("ordinary examples did not use Symfony syntax", string(modern))
 	}
 }
+
+func TestLayoutKeepsConstructs(t *testing.T) {
+	got := string(Layout([]byte("<?php\nfunction f(){return $a<>NULL ? array() : list($b)=$c;}\n"), phpversion.PHP84))
+	if want := "<?php\n\nfunction f()\n{\n    return $a <> NULL ? array() : list($b) = $c;\n}\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

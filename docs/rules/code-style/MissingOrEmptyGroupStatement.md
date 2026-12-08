@@ -54,7 +54,7 @@ function demo($flag, $rows, $n)
 
     if ($flag) {
         tick();
-    } elseif ($n) {
+    } else if ($n) {
         tock();
     }
 

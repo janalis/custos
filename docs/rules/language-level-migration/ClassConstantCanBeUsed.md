@@ -113,8 +113,8 @@ class Meter
 
 namespace Shop\Billing;
 
-use ArrayObject as Bag;
 use Shop\Billing\Invoice as Bill;
+use \ArrayObject as Bag;
 use Vendor\Kit\Meter;
 
 class Invoice

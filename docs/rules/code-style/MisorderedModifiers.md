@@ -82,7 +82,7 @@ abstract class Repository
 
     abstract protected function table();
 
-    final public static function hash()
+    final static function hash()
     {
     }
 
@@ -91,7 +91,7 @@ abstract class Repository
     {
     }
 
-    private static function lower()
+    PRIVATE STATIC function lower()
     {
     }
 

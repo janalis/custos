@@ -80,7 +80,7 @@ function check(Invoice $doc, Document $base, string $name, $loose)
 {
     return [
         $doc instanceof \Invoice,
-        get_class($doc) != 'Receipt',
+        get_class($doc) <> 'Receipt',
         get_parent_class($base) == "Document",
         $doc instanceof \Invoice,
         is_subclass_of($base, 'Receipt'),

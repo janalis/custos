@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A rule page's "After fix" tab keeps the fix example's code as written and
+  only lays it out in the Symfony style. It used to restyle that code too, so
+  17 pages showed changes such as `!=` for `<>`, `elseif` for `else if`, `[]`
+  for `array()`, an added `public`, or a dropped import slash.
 - Every Complexity rule page now shows an example with the reported lines
   highlighted and the message. The examples follow the Symfony coding standard.
 - The rules menu of the documentation lists each group's rules directly,
