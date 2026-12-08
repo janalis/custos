@@ -28,6 +28,11 @@ type frame struct {
 	// belong to another frame. A replacement tagged with the current map's
 	// sharing marker is private and can be updated without another allocation.
 	cellsShared bool
+	// skipping marks the frame of the path that skips the right operand of
+	// a short-circuit operation while its left operand refines it: what a
+	// test pins there is put back (see shortCircuit), so an allow-list is
+	// not worth refining. A clone does not carry it.
+	skipping bool
 	// related lists what holds between the left operand of a short-circuit
 	// operation and the variable its right operand assigns in place (see
 	// relation). The list is never modified once a frame holds it.

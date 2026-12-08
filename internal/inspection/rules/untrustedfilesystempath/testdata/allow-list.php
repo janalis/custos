@@ -18,6 +18,13 @@ function rejectedOtherwise()
     readfile($f);
 }
 
+function statementGuard()
+{
+    $f = $_GET['f'];
+    ($f === 'report.txt' || $f === 'summary.txt') or die('Unknown file');
+    readfile($f);
+}
+
 // One operand lets any value through.
 function looseAlternative($name)
 {

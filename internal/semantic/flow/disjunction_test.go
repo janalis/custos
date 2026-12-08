@@ -24,6 +24,12 @@ func TestDisjunctionsRefineEachOperand(t *testing.T) {
 		{`$x=$_GET['x']; if(!($x !== 'a' && $x !== 'b')){ probe($x); }`, false},
 		{`$x=$_GET['x']; if($x !== 'a' && $x !== 'b'){ return; } probe($x);`, false},
 		{`$x=$_GET['x']; if($x !== 'a' && 'b' !== $x){ return; } probe($x);`, false},
+		// A statement guard tests its left operand alone.
+		{`$x=$_GET['x']; ($x === 'a' || $x === 'b') or die(); probe($x);`, false},
+		{`$x=$_GET['x']; $x === 'a' || $x === 'b' or die(); probe($x);`, false},
+		{`$x=$_GET['x']; ($x === 'a' || $x === 'b') || throw new E(); probe($x);`, false},
+		{`$x=$_GET['x']; ($x !== 'a' && $x !== 'b') and throw new E(); probe($x);`, false},
+		{`$x=$_GET['x']; ($x === 'a' || $x !== 'b') or die(); probe($x);`, true},
 		// Only one operand tests the value, or one lets anything through.
 		{`$x=$_GET['x']; if($x === 'a' || $y === 'b'){ probe($x); }`, true},
 		{`$x=$_GET['x']; if($x === 'a' || $x !== 'b'){ probe($x); }`, true},

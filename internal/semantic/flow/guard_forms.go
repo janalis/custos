@@ -62,7 +62,7 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		e.refine(n.Right, f, truth)
 	}
 	if (!truth && (n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd)) || (truth && (n.Op.Kind == syntax.TBooleanOr || n.Op.Kind == syntax.TOr)) {
-		if !chainPrefix(written) {
+		if !f.skipping {
 			refineAllowList(n, f, truth)
 		}
 		// Either operand decided. The right one ran only once the left
@@ -268,27 +268,6 @@ func narrowed(f *frame, name string) *Value {
 	}
 	return &before
 }
-
-// chainPrefix reports a left operand of the same short-circuit operation:
-// the operation it begins is refined whole. Refined on its own, as the
-// path that skips the rest of a chain refines it, it would make every
-// chain walk each of its prefixes.
-func chainPrefix(n *syntax.Binary) bool {
-	var child syntax.Node = n
-	parent := n.Parent()
-	for {
-		paren, ok := parent.(*syntax.Paren)
-		if !ok {
-			break
-		}
-		child, parent = paren, paren.Parent()
-	}
-	outer, ok := parent.(*syntax.Binary)
-	return ok && syntax.Node(outer.Left) == child && orOperator(outer.Op.Kind) == orOperator(n.Op.Kind) && andOperator(outer.Op.Kind) == andOperator(n.Op.Kind)
-}
-
-func orOperator(k syntax.TokenKind) bool  { return k == syntax.TBooleanOr || k == syntax.TOr }
-func andOperator(k syntax.TokenKind) bool { return k == syntax.TBooleanAnd || k == syntax.TAnd }
 
 // refineAllowList refines an allow-list that held: identity tests of one
 // variable against literals, joined by `||` (`$f === 'a' || $f === 'b'`) or
