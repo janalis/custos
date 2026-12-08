@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Index a repeated set of byte prefixes instead of scanning every prefix for every string.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14,15}
+<?php
+
+function prefixFlags(array $texts, array $prefixes)
+{
+    $out = [];
+    foreach ($texts as $text) {
+        $found = false;
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($text, $prefix)) {
+                $found = true;
+                break;
+            }
+        }
+        $out[] = $found;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index prefix bytes once: repeated prefix-set scans can become O(B+T) expected time with O(B) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes exactly two ordinary array parameters. Its complete body initializes an empty output array, iterates the first parameter by value, initializes a false flag, then iterates the second parameter by value. The inner loop tests the resolved global str_starts_with builtin with the outer and inner values as two ordinary positional arguments. A match assigns true to the flag and immediately breaks the inner loop. Each outer iteration appends the flag to the output, and the callable returns that output.

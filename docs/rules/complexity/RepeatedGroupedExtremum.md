@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Find extrema by group once instead of rescanning rows for every requested key: O(n*m) grouped minimum or maximum selection becomes expected O(n+m) with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function categoryMinimums(array $keys, array $rows)
+{
+    $result = [];
+    foreach ($keys as $key) {
+        $matches = [];
+        foreach ($rows as $row) {
+            if ($row['category'] === $key) {
+                $matches[] = $row['amount'];
+            }
+        }
+        $result[$key] = min($matches);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Find extrema by group once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; preserve strict groups and empty-match exceptions.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes an empty match list, scans rows, appends a literal string amount field when a literal string grouping field is strictly identical to the requested key, assigns min or max of the match list to the result element for that key, and returns the result. Both iterations are by value without key binding. Each body contains only the recognized statements and the comparison has no alternative branch. Collections, key, row, matches and result are distinct variables. The extremum call resolves to the builtin with one ordinary positional argument. Exclude default, variadic and reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

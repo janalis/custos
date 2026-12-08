@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Index repeated bounded counts within array slices. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function bounded(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $count = 0;
+        foreach (array_slice($values, $query[0], $query[1]) as $value) {
+            if ($value >= $query[2] && $value <= $query[3]) {
+                ++$count;
+            }
+        }
+        $out[] = $count;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index bounded range counts: repeated slice scans can become O((n + q) log(n + q)) time with O(n + q) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 An exact function, method or closure with two ordinary array parameters initializes an empty output list. For each query initialize a counter to zero and traverse global `array_slice(values, query[0], query[1])`. Increment the counter only when the value is at least `query[2]` and at most `query[3]`, in that order. Append the counter after traversal and return the output list. Require positional arguments, distinct ordinary locals, unkeyed by-value loops and no additional effects. Exclude reference callables, parameters and captures, defaults, variadics, superglobals and captured algorithm-role locals.

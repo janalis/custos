@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Look up eligible native keys directly while retaining strict scans for numeric strings that PHP normalizes.
 
+## Example
+
+```php{7}
+<?php
+
+function keyMembership(array $needles, array $map)
+{
+    $result = [];
+    foreach ($needles as $needle) {
+        $result[] = in_array($needle, array_keys($map), true);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Look up integer and noncoercing string keys: eligible checks become expected O(1).</li>
+</ul>
+
 ## Detection
 
 A named function with ordinary, nonreference array parameters for needles and map has exactly three statements: initialize a distinct local output to an empty array, iterate needles by value without a key variable, and return the output. The loop body only appends global in_array(needle, array_keys(map), true). Both calls resolve to global builtins and have exactly their ordinary positional arguments, with literal true enabling strict membership. Needles, map, output and current needle names differ and are not superglobals. The function does not return by reference, use variadic or default parameters, contain body comments, or run in a file using ticks.

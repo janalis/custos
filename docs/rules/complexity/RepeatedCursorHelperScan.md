@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Bound repeated cursor helper scans.
 
+## Example
+
+```php{14}
+<?php
+
+function readPart($text, $offset, &$next)
+{
+    $next = $offset;
+    $part = substr($text, $offset);
+    preg_match('/x/', $part, $match);
+    $next += strlen($match[0]);
+}
+function readAll($text)
+{
+    $offset = 0;
+    while ($offset < strlen($text)) {
+        readPart($text, $offset, $next);
+        $offset = $next;
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 14: Bound repeated cursor helper scans.</li>
+</ul>
+
 ## Detection
 
 Detect repeated calls to a uniquely resolved project helper that processes an unbounded suffix of an input at a supplied cursor. Track source, cursor and optional next-cursor or budget roles through bounded helper composition. A cursor update alone does not establish bounded input work. Exclude helpers whose implementation is unavailable, ambiguous or dynamically dispatched without a stable target.

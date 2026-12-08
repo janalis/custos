@@ -46,18 +46,21 @@ PHP 8.0 and later.
 
 ```php
 <?php
-function minimumSum(array $values) {
+
+function minimumSum(array $values)
+{
     $size = count($values);
     $total = 0;
-    for ($start = 0; $start < $size; $start++) {
+    <warning descr="Assign minimum ownership spans with a monotonic stack: quadratic interval scans can become O(n) time with O(n) auxiliary space.">for ($start = 0; $start < $size; ++$start) {
         $minimum = PHP_INT_MAX;
-        for ($end = $start; $end < $size; $end++) {
+        for ($end = $start; $end < $size; ++$end) {
             if ($values[$end] < $minimum) {
                 $minimum = $values[$end];
             }
             $total += $minimum;
         }
-    }
+    }</warning>
+
     return $total;
 }
 ```

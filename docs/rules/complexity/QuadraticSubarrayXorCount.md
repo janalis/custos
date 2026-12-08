@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Count target-XOR subarrays using prefix frequencies instead of visiting every interval.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15}
+<?php
+
+function xorCount(array $values, int $target)
+{
+    $size = count($values);
+    $answer = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $mask = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            $mask ^= $values[$end];
+            if ($mask === $target) {
+                ++$answer;
+            }
+        }
+    }
+
+    return $answer;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Count matching prefix XORs: quadratic subarray scans can become expected O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes an answer to zero, and visits starting indices in an outer counted loop. Each iteration initializes a mask to zero. An inner loop starts at that index, XORs each input value into the mask, and increments the answer when the mask is strictly identical to the target. The callable returns the answer.

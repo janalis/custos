@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain a monotonic queue instead of copying and scanning every overlapping window for its minimum or maximum. For positive window widths, O(n*w) repeated work can become amortized O(n) time with O(n) auxiliary space.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function window_minima(array $values, int $width)
+{
+    $result = [];
+    for ($i = 0; $i <= count($values) - $width; ++$i) {
+        $result[] = min(array_slice($values, $i, $width));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain a monotonic window queue: O(n*w) repeated slicing and extremum scans can become amortized O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary array parameter followed by an integer width parameter, with no references, defaults or variadics. Its only statements initialize a distinct result variable to an empty array, run the counted loop and return the result.

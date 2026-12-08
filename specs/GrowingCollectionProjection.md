@@ -46,11 +46,13 @@ PHP 5.3 and later.
 
 ```php
 <?php
-function keyCounts($parts) {
+
+function keyCounts($parts)
+{
     $items = [];
     foreach ($parts as $part) {
         $items[] = $part;
-        count(array_keys($items));
+        <warning descr="Avoid rebuilding growing collection projections for a count or one element.">count(array_keys($items))</warning>;
     }
 }
 ```

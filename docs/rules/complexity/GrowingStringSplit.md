@@ -12,6 +12,27 @@ Group: [Complexity](/rules/#complexity)
 
 Report native splitting repeated over a string retaining nonempty loop-carried growth. The regional work counts processed bytes and materialized entries; limits and chunk sizes affect the cost. No universal whole-function quadratic bound is claimed.
 
+## Example
+
+```php{7}
+function pieces(array $items)
+{
+    $text = '';
+    foreach ($items as $piece) {
+        if (is_string($piece) && '' !== $piece) {
+            $text .= $piece;
+            $parts = explode(',', $text);
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly splitting a growing string; defer full-string work when possible.</li>
+</ul>
+
 ## Detection
 
 Require native string input that retains proven nonempty append growth across repeating iterations. Recognize resolved global `explode` with a nonempty literal separator and no limit or a literal integer limit of at least two; recognize `str_split` with no chunk size or a positive literal integer chunk size. Require ordinary positional arguments and successful native string provenance. Resolved forwarding helpers may preserve these argument requirements.

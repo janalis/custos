@@ -12,6 +12,30 @@ Group: [Complexity](/rules/#complexity)
 
 Index membership once instead of scanning the right collection for every left value: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10}
+<?php
+
+function matchingValues(array $left, array $right)
+{
+    $result = [];
+    foreach ($left as $value) {
+        if (in_array($value, $right, true)) {
+            $result[] = $value;
+        }
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index membership once: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space; preserve left duplicates and first-to-last order.</li>
+</ul>
+
 ## Detection
 
 Recognize strict positional global membership filtering in a by-value foreach: a direct or negated membership condition appends the current element to a distinct output array. The haystack is a distinct local known to be an array whose visible loop uses do not modify it. Methods and closures, keys, additional loop statements, prologues, and suffixes are supported. Also recognize a direct `array_filter` call with a single-parameter arrow or single-return closure predicate consisting of strict membership or its negation. Needles may include expressions such as a method call on the callback argument.

@@ -50,15 +50,18 @@ Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or l
 
 ```php
 <?php
-function rangeMasks(array $values, array $queries) {
+
+function rangeMasks(array $values, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index range bitwise AND: repeated slice scans can become O(n log n + q) time with O(n log n) auxiliary space.">foreach ($queries as $query) {
         $mask = PHP_INT_MAX;
         foreach (array_slice($values, $query[0], $query[1]) as $value) {
             $mask &= $value;
         }
         $out[] = $mask;
-    }
+    }</warning>
+
     return $out;
 }
 ```

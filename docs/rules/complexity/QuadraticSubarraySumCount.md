@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Replace a canonical quadratic count of subarrays having a target sum with prefix-sum frequencies.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15}
+<?php
+
+function countSums(array $values, int $target)
+{
+    $size = count($values);
+    $answer = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $sum = 0;
+        for ($j = $i; $j < $size; ++$j) {
+            $sum += $values[$j];
+            if ($sum === $target) {
+                ++$answer;
+            }
+        }
+    }
+
+    return $answer;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Count matching prefix sums: quadratic subarray-sum scans can become expected O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes an answer to zero, and visits each starting index in an outer counted loop. Each outer iteration initializes a running sum to zero. An inner counted loop starts at the outer index and visits the remaining indices, adding each input value to the running sum. When the running sum is strictly identical to the target, the answer is incremented. The callable returns the answer.

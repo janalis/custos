@@ -42,13 +42,14 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function differences(array $items) {
+function differences(array $items)
+{
     $values = [];
     $excluded = ['skip'];
     foreach ($items as $value) {
         if (is_int($value) || is_string($value)) {
             $values[] = $value;
-            $result = array_diff($values, $excluded);
+            $result = <warning descr="Avoid repeatedly comparing sets against a growing collection; maintain suitable state when valid.">array_diff($values, $excluded)</warning>;
         }
     }
 }

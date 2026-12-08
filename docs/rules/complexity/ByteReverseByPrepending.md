@@ -12,6 +12,41 @@ Group: [Complexity](/rules/#complexity)
 
 Replace a pure byte-reversal loop that repeatedly copies an expanding string prefix.
 
+## Example
+
+::: code-group
+
+```php{6,7,8} [Before]
+<?php
+
+function backwards(string $bytes)
+{
+    $result = '';
+    for ($i = 0; $i < strlen($bytes); ++$i) {
+        $result = $bytes[$i].$result;
+    }
+
+    return $result;
+}
+```
+
+```php [After fix]
+<?php
+
+function backwards(string $bytes)
+{
+    return \strrev($bytes);
+}
+```
+
+:::
+
+Reported:
+
+<ul>
+<li>line 6: Reverse the bytes directly: O(n²) prefix copying becomes O(n) time.</li>
+</ul>
+
 ## Detection
 
 A named function with one ordinary, nonreference string parameter has exactly three statements: initialize a separate local output to an empty quoted string, iterate a zero-based counter over the input byte length, and return the output. The for loop has one zero initializer, one strict less-than condition against a global strlen call with one ordinary positional input argument, and one increment of the same counter. The body only assigns the input byte at that counter concatenated before the output back to the output. Input, output and counter names must differ. The function does not return by reference, use a variadic or default parameter, refer to superglobals, contain body comments, or run in a file using ticks.

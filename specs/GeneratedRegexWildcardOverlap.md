@@ -48,10 +48,15 @@ PHP 5.3 and later. Guard recognition follows the configured native function vers
 
 ```php
 <?php
-function matchParts($parts, $text) {
+
+function matchParts($parts, $text)
+{
     $pattern = '/';
-    foreach ($parts as $part) { $pattern .= '.*'; }
+    foreach ($parts as $part) {
+        <warning descr="Prevent adjacent greedy wildcards in generated regex patterns; failing matches may repeat work.">$pattern .= '.*'</warning>;
+    }
     $pattern .= '/';
+
     return preg_match($pattern, $text);
 }
 ```

@@ -12,6 +12,27 @@ Group: [Complexity](/rules/#complexity)
 
 Review materializing an entire growing array just to inspect a count or one element.
 
+## Example
+
+```php{8}
+<?php
+
+function keyCounts($parts)
+{
+    $items = [];
+    foreach ($parts as $part) {
+        $items[] = $part;
+        count(array_keys($items));
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 8: Avoid rebuilding growing collection projections for a count or one element.</li>
+</ul>
+
 ## Detection
 
 Require a proven native array that retains appended elements across loop iterations. Recognize immediate `count(array_keys(array))` or `count(array_values(array))`, and element zero of `array_keys`, `array_values` or `array_reverse`. Each native call must resolve globally and use exactly its ordinary positional input argument. Follow uniquely resolved wrappers with the same consumer role.

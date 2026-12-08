@@ -12,6 +12,20 @@ Group: [Complexity](/rules/#complexity)
 
 Review an unanchored greedy repetition followed by an overlapping character and a rejecting suffix.
 
+## Example
+
+```php{3}
+<?php
+
+preg_replace('/([A-Z]+)([A-Z][a-z])/', '$1_$2', $text);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Review overlapping greedy repetition before a rejecting suffix; failed unanchored searches may repeat work.</li>
+</ul>
+
 ## Detection
 
 Inspect literal patterns passed to resolved native preg functions, including supported literal pattern arrays. Recognize an unanchored greedy one-or-more uppercase or lowercase character class followed by an overlapping character class and a disjoint rejecting class or literal. Transparent capturing and noncapturing groups do not alter this proof. Support exact ASCII uppercase and lowercase ranges and Unicode uppercase/lowercase properties with Unicode mode.

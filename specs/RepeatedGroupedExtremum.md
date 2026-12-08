@@ -44,9 +44,11 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function categoryMinimums(array $keys, array $rows) {
+
+function categoryMinimums(array $keys, array $rows)
+{
     $result = [];
-    foreach ($keys as $key) {
+    <warning descr="Find extrema by group once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; preserve strict groups and empty-match exceptions.">foreach ($keys as $key) {
         $matches = [];
         foreach ($rows as $row) {
             if ($row['category'] === $key) {
@@ -54,7 +56,8 @@ function categoryMinimums(array $keys, array $rows) {
             }
         }
         $result[$key] = min($matches);
-    }
+    }</warning>
+
     return $result;
 }
 ```

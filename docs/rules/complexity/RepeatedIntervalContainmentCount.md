@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Sort interval endpoints once instead of scanning every interval for each inclusive containment query. Two binary searches replace O(n*q) repeated scans with O((n+q) log(n+q)) time and O(n+q) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function containment_counts(array $intervals, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $count = 0;
+        foreach ($intervals as $interval) {
+            if ($interval[0] >= $query[0] && $interval[1] <= $query[1]) {
+                ++$count;
+            }
+        }
+        $result[] = $count;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sweep sorted endpoints for containment counts: O(n*q) scans can become O((n+q) log(n+q)) time with O(n+q) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A complete function, method, or block closure has two ordinary array parameters: intervals followed by queries. Its body initializes an empty result array, traverses queries by value without a key binding, and returns the result. Each query initializes an ordinary counter to decimal zero, traverses intervals by value without a key binding, and appends the counter.

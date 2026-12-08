@@ -46,9 +46,11 @@ The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function intervalSums(array $values, array $queries) {
+
+function intervalSums(array $values, array $queries)
+{
     $result = [];
-    foreach ($queries as $query) {
+    <warning descr="Sort once for interval sums: repeated scans can become expected O((n+q)*log(n)) time.">foreach ($queries as $query) {
         $sum = 0;
         foreach ($values as $value) {
             if ($value >= $query[0] && $value <= $query[1]) {
@@ -56,7 +58,8 @@ function intervalSums(array $values, array $queries) {
             }
         }
         $result[] = $sum;
-    }
+    }</warning>
+
     return $result;
 }
 ```

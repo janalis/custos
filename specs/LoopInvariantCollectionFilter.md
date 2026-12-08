@@ -46,10 +46,11 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function filtered(array $items) {
+function filtered(array $items)
+{
     $values = [0, 'alpha', 2];
     foreach ($items as $item) {
-        $selected = array_filter($values);
+        $selected = <warning descr="Avoid repeatedly filtering an unchanged collection; reuse the filtered result when valid.">array_filter($values)</warning>;
     }
 }
 ```

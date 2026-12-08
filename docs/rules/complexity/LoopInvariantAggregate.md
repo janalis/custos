@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Cache repeated array_sum, min or max evaluations when their integer array content remains invariant during the loop.
 
+## Example
+
+```php{7}
+<?php
+
+function compute(array $items)
+{
+    $data = [1, 2, 3];
+    foreach ($items as $item) {
+        $out[] = array_sum($data);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Cache the invariant computation at its first use in this loop.</li>
+</ul>
+
 ## Detection
 
 A resolved global array_sum, min or max call with one ordinary positional local-variable argument is evaluated repeatedly in a loop body, condition or step. Its operand remains stable across all loop paths, headers and nested effects. Evaluations in that loop's own initializer or foreach iterable are not repeated. Integer arrays are established from native array construction with nonreference, nonspread entries and native integer values. min and max additionally require a proven nonempty array. Any element write or binding replacement invalidates content stability.

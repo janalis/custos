@@ -12,6 +12,27 @@ Group: [Complexity](/rules/#complexity)
 
 Cache repeated strrev, str_rot13 or bin2hex evaluations when their native string value remains invariant during the loop.
 
+## Example
+
+```php{6}
+<?php
+
+function compute(array $items, string $text)
+{
+    foreach ($items as $item) {
+        $out[] = strrev($text);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Cache the invariant computation at its first use in this loop.</li>
+</ul>
+
 ## Detection
 
 A resolved global strrev, str_rot13 or bin2hex call with one ordinary positional local-variable argument is evaluated repeatedly in a loop body, condition or step. Its operand remains stable across all loop paths, headers and nested effects. Evaluations in that loop's own initializer or foreach iterable are not repeated. The operand has a native string type or native string-producing definition, not merely a PHPDoc type. No argument options, locale-sensitive transforms, encodings or callbacks are inferred. Any write to the operand invalidates value stability.

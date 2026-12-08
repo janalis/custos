@@ -12,6 +12,32 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain each fixed-width window XOR instead of repeatedly slicing and scanning. Repeated work can become O(n) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12}
+<?php
+
+function windowXors(array $values, int $width)
+{
+    $out = [];
+    for ($index = 0; $index <= count($values) - $width; ++$index) {
+        $mask = 0;
+        foreach (array_slice($values, $index, $width) as $value) {
+            $mask ^= $value;
+        }
+        $out[] = $mask;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain a rolling window XOR: repeated slicing and XOR can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 An exact function, method or closure accepts an ordinary array and integer width, initializes an empty output list, and iterates an index from zero through global count(values) minus width, inclusive, incrementing once each iteration. For each window initialize a mask to integer zero, traverse global array_slice(values, index, width), XOR each value into the mask, append the mask, and finally return the list. Require positional arguments, distinct ordinary local roles and no additional effects. Exclude reference callables, parameters or captures, defaults, variadics, superglobals and captured algorithm-role locals.

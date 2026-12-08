@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Answer repeated slice products with prefix products and zero counts. Repeated multiplication can become O(n + q) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function rangeProducts(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $out[] = array_product(array_slice($values, $query[0], $query[1]));
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index range products: repeated slice multiplication can become O(n + q) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 An exact function, method or closure with two ordinary array parameters initializes an empty output list, iterates queries, appends the global array_product(array_slice(values, query[0], query[1])) result, and returns the list. Require positional arguments, distinct ordinary local roles and an unkeyed by-value loop without additional effects. Exclude reference callables, parameters and captures, defaults, variadics, superglobals and captured algorithm-role locals.

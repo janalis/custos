@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Compare byte histograms instead of splitting and sorting both strings. O(n log n+m log m) sorting can become O(n+m) time with a fixed byte-alphabet auxiliary bound.
 
+## Example
+
+```php{7}
+<?php
+
+function byteAnagrams(string $left, string $right)
+{
+    $a = str_split($left);
+    $b = str_split($right);
+    sort($a, SORT_STRING);
+    sort($b, SORT_STRING);
+
+    return $a === $b;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Compare byte histograms: splitting and sorting anagrams can become O(n+m) time with fixed-alphabet auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with two ordinary string parameters assigns global str_split of each string to distinct locals, globally sorts both locals with explicit global SORT_STRING flags, then returns strict equality between the two arrays, in either operand order. Require exact bodies and positional arguments. Exclude references, defaults, variadics, superglobals, reference captures, captured algorithm-role locals, comments, ticks and line-number magic constants.

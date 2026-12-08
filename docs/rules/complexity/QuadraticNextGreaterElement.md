@@ -12,6 +12,36 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated searches for the first later greater value with a monotonic stack.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15,16}
+<?php
+
+function nextGreater(array $values)
+{
+    $size = count($values);
+    $out = [];
+    for ($i = 0; $i < $size; ++$i) {
+        $next = null;
+        for ($j = $i + 1; $j < $size; ++$j) {
+            if ($values[$j] > $values[$i]) {
+                $next = $values[$j];
+                break;
+            }
+        }
+        $out[] = $next;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Resolve next-greater values with a monotonic stack: quadratic searches can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes an empty output array, and visits each index from zero in an outer counted loop. Each iteration initializes a candidate to null. An inner loop starts one index later and searches the remaining input. On a strictly greater value it assigns that value to the candidate and immediately breaks. The outer loop appends the candidate, and the callable returns the output.

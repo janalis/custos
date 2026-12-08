@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Index suffix bytes once instead of comparing every suffix against every input string.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14,15}
+<?php
+
+function hasAnySuffix(array $strings, array $suffixes)
+{
+    $result = [];
+    foreach ($strings as $string) {
+        $found = false;
+        foreach ($suffixes as $suffix) {
+            if (str_ends_with($string, $suffix)) {
+                $found = true;
+                break;
+            }
+        }
+        $result[] = $found;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index suffix bytes once: repeated suffix-set scans can become O(B+T) expected time with O(B) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with two ordinary array parameters initializes an empty output list. For each input string it initializes a boolean result to false, scans the suffix array, and on a true global str_ends_with result sets the boolean true and breaks. It appends that boolean to the output list and returns the list. Require exact bodies, ordinary distinct locals, by-value loops without key binding, and ordinary positional builtin arguments. Exclude extra work, alternative branches, references, defaults, variadic parameters, superglobals, ticks and observable source-line constants. Closures must not capture any variable by reference or capture any algorithm-role local by value. Strict-types declarations are allowed.

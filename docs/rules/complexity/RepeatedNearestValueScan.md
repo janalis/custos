@@ -12,6 +12,37 @@ Group: [Complexity](/rules/#complexity)
 
 Sort integer candidates once and inspect the neighboring values for each query. O(n*q) repeated scans can become O((n+q) log n) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14,15,16,17}
+<?php
+
+function nearest_values(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $best = null;
+        $distance = PHP_INT_MAX;
+        foreach ($values as $value) {
+            $candidate = abs($value - $query);
+            if ($candidate < $distance) {
+                $distance = $candidate;
+                $best = $value;
+            }
+        }
+        $out[] = $best;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sort nearest-value candidates once: O(n*q) scans can become O((n+q) log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A complete function, method, or block closure has ordinary values-array and queries-array parameters. Its three statements initialize an empty result array, traverse queries by value without a key binding, and return the result.

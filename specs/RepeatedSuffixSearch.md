@@ -44,11 +44,14 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function suffixResults(string $text, array $needles) {
+
+function suffixResults(string $text, array $needles)
+{
     $result = [];
-    foreach ($needles as $needle) {
+    <warning descr="Test suffixes directly: replace repeated whole-string searches with suffix comparisons; preserve empty needles and binary strings.">foreach ($needles as $needle) {
         $result[] = strrpos($text, $needle) === strlen($text) - strlen($needle);
-    }
+    }</warning>
+
     return $result;
 }
 ```

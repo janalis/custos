@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain a rolling window total instead of copying and summing overlapping slices. For positive window widths, O(n*w) repeated work can become O(n) time with O(n) auxiliary space for normalized input values.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function windows(array $values, int $width)
+{
+    $result = [];
+    for ($i = 0; $i <= count($values) - $width; ++$i) {
+        $result[] = array_sum(array_slice($values, $i, $width));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain a rolling window total: O(n*w) repeated slicing and summing can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary array parameter followed by an integer width parameter, with no references, defaults or variadics. Its only statements initialize a distinct result variable to an empty array, run the counted loop and return the result.

@@ -15,6 +15,27 @@ loop-carried append growth. The modeled region work follows the sum of the
 collection sizes visited by the aggregate calls. No whole-function quadratic
 bound or equivalent incremental calculation is assumed.
 
+## Example
+
+```php{7}
+function totals(array $items)
+{
+    $values = [];
+    foreach ($items as $item) {
+        if (is_int($item)) {
+            $values[] = $item;
+            echo array_sum($values);
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly aggregating a growing collection; maintain an incremental result when valid.</li>
+</ul>
+
 ## Detection
 
 Require a proven native array with native integer elements, retained append

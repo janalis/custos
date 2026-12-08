@@ -12,6 +12,41 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated left and right maximum scans with two moving boundaries.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15,16,17,18,19,20,21}
+<?php
+
+function trappedWater(array $heights)
+{
+    $size = count($heights);
+    $water = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $left = 0;
+        for ($j = 0; $j <= $i; ++$j) {
+            if ($heights[$j] > $left) {
+                $left = $heights[$j];
+            }
+        }
+        $right = 0;
+        for ($j = $i; $j < $size; ++$j) {
+            if ($heights[$j] > $right) {
+                $right = $heights[$j];
+            }
+        }
+        $water += min($left, $right) - $heights[$i];
+    }
+
+    return $water;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Track water boundaries with two pointers: quadratic maximum scans can become O(n) time with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(heights), initializes trapped water to zero, and visits each index. For each index, it initializes a left maximum to zero, scans indices zero through that index inclusively, and updates the maximum when a height is greater. It then initializes a right maximum to zero, scans from that index through the remaining input, and updates the right maximum similarly. It adds min(left maximum, right maximum) minus the current height to the water count. The callable returns the count.

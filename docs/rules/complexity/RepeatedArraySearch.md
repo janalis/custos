@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Index the first matching key instead of repeatedly scanning the haystack: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function firstPositions(array $needles, array $haystack)
+{
+    $positions = [];
+    foreach ($needles as $needle) {
+        $positions[] = array_search($needle, $haystack, true);
+    }
+
+    return $positions;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index first matching keys: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space; preserve original keys and false for missing values.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an empty output list, iterates over needles, appends the result of array_search for that needle in the haystack with literal true strictness, and returns the output. The needle, input collections and result are distinct variables. Iteration has no key or reference binding and no additional work. Calls resolve to the builtin with exactly three ordinary positional arguments. Exclude default, reference and variadic parameters, comments, ticks and superglobals.

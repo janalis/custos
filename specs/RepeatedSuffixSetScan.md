@@ -48,9 +48,11 @@ Requires PHP 8.0 or later.
 
 ```php
 <?php
-function hasAnySuffix(array $strings, array $suffixes) {
+
+function hasAnySuffix(array $strings, array $suffixes)
+{
     $result = [];
-    foreach ($strings as $string) {
+    <warning descr="Index suffix bytes once: repeated suffix-set scans can become O(B+T) expected time with O(B) auxiliary space.">foreach ($strings as $string) {
         $found = false;
         foreach ($suffixes as $suffix) {
             if (str_ends_with($string, $suffix)) {
@@ -59,7 +61,8 @@ function hasAnySuffix(array $strings, array $suffixes) {
             }
         }
         $result[] = $found;
-    }
+    }</warning>
+
     return $result;
 }
 ```

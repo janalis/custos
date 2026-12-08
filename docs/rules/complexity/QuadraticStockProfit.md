@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated buy-and-later-sell comparisons with the smallest price seen so far.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14}
+<?php
+
+function stockProfit(array $prices)
+{
+    $size = count($prices);
+    $best = 0;
+    for ($buy = 0; $buy < $size; ++$buy) {
+        for ($sell = $buy + 1; $sell < $size; ++$sell) {
+            $profit = $prices[$sell] - $prices[$buy];
+            if ($profit > $best) {
+                $best = $profit;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Track the cheapest earlier price: quadratic stock-profit scans can become O(n) time with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(prices), initializes the best profit to zero, and visits each buying index in an outer counted loop. An inner loop starts at the following index and visits later selling indices. It assigns selling price minus buying price to a profit local and updates the best when that profit is greater. The callable returns the best profit.

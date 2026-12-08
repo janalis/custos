@@ -23,11 +23,12 @@ None.
 ## Examples
 
 ```php
-function collect(array $items) {
+function collect(array $items)
+{
     $state = [];
     foreach ($items as $item) {
         $state['errors'][] = $item;
-        echo serialize($state);
+        echo <warning descr="Avoid repeatedly serializing growing state; process only the retained data needed.">serialize($state)</warning>;
     }
 }
 ```
@@ -36,7 +37,8 @@ The serialization retains the growing `errors` path and repeats in the same
 loop. A diagnostic belongs to the processing call.
 
 ```php
-function collect(array $items) {
+function collect(array $items)
+{
     $state = [];
     foreach ($items as $item) {
         $state['errors'][] = $item;

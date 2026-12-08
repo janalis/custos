@@ -44,13 +44,16 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function uniqueCodes(array $codes) {
+
+function uniqueCodes(array $codes)
+{
     $result = [];
-    foreach ($codes as $code) {
+    <warning descr="Track seen values: O(n²) strict deduplication becomes expected O(n) with O(n) auxiliary space; preserve first occurrence order and strict types.">foreach ($codes as $code) {
         if (!in_array($code, $result, true)) {
             $result[] = $code;
         }
-    }
+    }</warning>
+
     return $result;
 }
 ```

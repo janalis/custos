@@ -48,17 +48,20 @@ The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function bounded(array $values, array $queries) {
+
+function bounded(array $values, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index bounded range counts: repeated slice scans can become O((n + q) log(n + q)) time with O(n + q) auxiliary space.">foreach ($queries as $query) {
         $count = 0;
         foreach (array_slice($values, $query[0], $query[1]) as $value) {
             if ($value >= $query[2] && $value <= $query[3]) {
-                $count++;
+                ++$count;
             }
         }
         $out[] = $count;
-    }
+    }</warning>
+
     return $out;
 }
 ```

@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Answer repeated slice rank queries with an offline value sweep. Repeated slice scanning can become O((n+q) log(n+q)) time with O(n+q) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function range_ranks(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $count = 0;
+        foreach (array_slice($values, $query[0], $query[1]) as $value) {
+            if ($value < $query[2]) {
+                ++$count;
+            }
+        }
+        $out[] = $count;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sweep values once for range ranks: repeated slice scans can become O((n+q) log(n+q)) time with O(n+q) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A complete function, method, or block closure has ordinary values-array and queries-array parameters. Its three statements initialize an empty result array, traverse queries by value without a key binding, and return the result.

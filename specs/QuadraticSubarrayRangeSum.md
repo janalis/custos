@@ -44,13 +44,15 @@ PHP 8.0 and later.
 
 ```php
 <?php
-function rangeSum(array $values) {
+
+function rangeSum(array $values)
+{
     $size = count($values);
     $total = 0;
-    for ($start = 0; $start < $size; $start++) {
+    <warning descr="Sum maximum and minimum ownership spans: quadratic range-sum scans can become O(n) time with O(n) auxiliary space.">for ($start = 0; $start < $size; ++$start) {
         $minimum = PHP_INT_MAX;
         $maximum = 0;
-        for ($end = $start; $end < $size; $end++) {
+        for ($end = $start; $end < $size; ++$end) {
             if ($values[$end] < $minimum) {
                 $minimum = $values[$end];
             }
@@ -59,7 +61,8 @@ function rangeSum(array $values) {
             }
             $total += $maximum - $minimum;
         }
-    }
+    }</warning>
+
     return $total;
 }
 ```

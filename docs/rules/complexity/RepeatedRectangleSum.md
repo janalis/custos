@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Build a two-dimensional prefix sum for repeated inclusive rectangle queries. Repeated cell scanning can become O(r*c+q) time with O(r*c) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function rectangle_sums(array $matrix, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $sum = 0;
+        for ($row = $query[0]; $row <= $query[2]; ++$row) {
+            for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                $sum += $matrix[$row][$col];
+            }
+        }
+        $out[] = $sum;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index rectangle sums once: repeated cell scans can become O(r*c+q) time with O(r*c) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A complete function, method, or block closure has ordinary matrix-array and queries-array parameters. Its three statements initialize an empty result array, traverse queries by value without a key binding, and return the result.

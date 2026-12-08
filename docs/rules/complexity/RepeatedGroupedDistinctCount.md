@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Index distinct values by group instead of repeatedly scanning rows and match lists: grouped distinct counting can become expected O(n+m) time with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function distinctCodes(array $keys, array $rows)
+{
+    $result = [];
+    foreach ($keys as $key) {
+        $unique = [];
+        foreach ($rows as $row) {
+            if ($row['category'] === $key && !in_array($row['code'], $unique, true)) {
+                $unique[] = $row['code'];
+            }
+        }
+        $result[$key] = count($unique);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index distinct values by group: repeated row and membership scans can become expected O(n+m) time with O(m) auxiliary space; preserve strict values and zero counts.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes an empty unique-value list, scans rows, appends a literal string value field when a literal string grouping field is strictly identical to the requested key and a strict in_array search of that value in the unique list is false, assigns count of the unique list to the result element for the requested key, and returns the result. Both loops are by value without key binding. Each body contains only those statements and the condition has no alternative branch. Input collections, key, row, unique list and result are distinct variables. Builtin calls use ordinary positional arguments and literal true strictness. Both appearances of the value field have identical literal spelling. Exclude default, reference and variadic parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

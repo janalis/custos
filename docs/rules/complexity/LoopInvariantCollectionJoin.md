@@ -12,6 +12,24 @@ Group: [Complexity](/rules/#complexity)
 
 Report direct native joining repeated over an unchanged collection of native strings. Reusing the joined result may avoid repeated entry and string-byte processing.
 
+## Example
+
+```php{5}
+function joined(array $items)
+{
+    $parts = ['alpha', 'beta'];
+    foreach ($items as $item) {
+        $text = implode(',', $parts);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Avoid repeatedly joining an unchanged collection; reuse the joined result when valid.</li>
+</ul>
+
 ## Detection
 
 Require a resolved global `implode` call with either one ordinary positional native string-array argument or two ordinary positional arguments consisting of a literal string separator followed by that array. Prove that the collection contents, keys, and order remain unchanged across a repeating loop. Recognize direct native calls only.

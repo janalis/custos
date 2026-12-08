@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Find the longest target-sum interval using earliest prefix positions.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15}
+<?php
+
+function longestTargetSum(array $values, int $target)
+{
+    $size = count($values);
+    $best = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $sum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            $sum += $values[$end];
+            if ($sum === $target && $end - $start + 1 > $best) {
+                $best = $end - $start + 1;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Retain earliest prefix positions: quadratic target-sum interval scans can become expected O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes the best length to zero, and visits starting indices in an outer counted loop. Each iteration initializes a sum to zero. An inner loop starts at that index, adds each value, and updates the best when the sum is strictly identical to the target and end minus start plus one exceeds the best. The callable returns the best length.

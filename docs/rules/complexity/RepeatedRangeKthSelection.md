@@ -12,6 +12,30 @@ Group: [Complexity](/rules/#complexity)
 
 Index repeated slice order statistics with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10}
+<?php
+
+function rangeSelections(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $slice = array_slice($values, $query[0], $query[1]);
+        sort($slice);
+        $out[] = $slice[$query[2]];
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index repeated range ranks: repeated slice sorting can become O(n log n+q log n) time with O(n log n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with two ordinary array parameters initializes an empty result list, iterates over queries, assigns array_slice(values, query[0], query[1]) to a distinct local slice, globally sorts it ascending or descending with default flags, appends slice[query[2]], and returns the result. Require exact bodies, positional resolved builtin calls, distinct ordinary locals, by-value loops without key binding, and square-bracket indexes. Exclude reference callables, reference/default/variadic parameters, reference captures, captured algorithm-role locals, superglobals and extra work.

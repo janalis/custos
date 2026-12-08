@@ -12,6 +12,38 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated distinct-byte substring scans with a sliding window of last positions.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15,16,17,18}
+<?php
+
+function distinctLength(string $text)
+{
+    $size = strlen($text);
+    $best = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $seen = [];
+        for ($j = $i; $j < $size; ++$j) {
+            if (isset($seen[$text[$j]])) {
+                break;
+            }
+            $seen[$text[$j]] = true;
+            if ($j - $i + 1 > $best) {
+                $best = $j - $i + 1;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Track last byte positions to avoid rescanning distinct-byte windows.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary string parameter. Its complete body caches strlen(input), initializes the best length to zero, and visits each starting index in an outer counted loop. Each outer iteration creates an empty seen array. An inner counted loop starts at the outer index. It breaks when isset(seen[input[index]]) is true; otherwise it marks that byte true and, when index minus start plus one exceeds the best length, assigns that length to the best. The callable returns the best length.

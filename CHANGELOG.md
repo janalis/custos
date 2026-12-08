@@ -5,6 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Every Complexity rule page now shows an example with the reported lines
+  highlighted and the message. The examples follow the Symfony coding standard.
+- The rules menu of the documentation lists each group's rules directly,
+  without sub-groups by initial letter.
+
+### Fixed
+
+- QuadraticLongestZeroSumSubarray, RepeatedRangePredecessorScan,
+  RepeatedRangeSuccessorScan, RepeatedStringSliceDrain and
+  ShrinkingCommonPrefixScan now also report code that writes the comparison in
+  Yoda order (`null === $best`, `'' !== $remaining`,
+  `0 !== strpos($string, $prefix)`), as Symfony-style code does.
+- The reasons a repeated-serialization cost stays unknown are listed in one
+  fixed order. They varied from run to run, so the same code could produce a
+  different complexity estimate text, and an editor update could disagree
+  with a full analysis.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

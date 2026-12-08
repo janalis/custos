@@ -44,18 +44,23 @@ The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function backwards(string $bytes) {
+
+function backwards(string $bytes)
+{
     $result = '';
-    for ($i = 0; $i < strlen($bytes); $i++) {
-        $result = $bytes[$i] . $result;
-    }
+    <warning descr="Reverse the bytes directly: O(n²) prefix copying becomes O(n) time.">for ($i = 0; $i < strlen($bytes); ++$i) {
+        $result = $bytes[$i].$result;
+    }</warning>
+
     return $result;
 }
 ```
 
 ```php
 <?php
-function backwards(string $bytes) {
+
+function backwards(string $bytes)
+{
     return \strrev($bytes);
 }
 ```

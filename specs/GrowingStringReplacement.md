@@ -42,11 +42,12 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function replaced(array $items) {
+function replaced(array $items)
+{
     $text = '';
     foreach ($items as $item) {
         $text .= 'x';
-        $result = str_replace('x', 'y', $text);
+        $result = <warning descr="Avoid repeatedly replacing text in a growing string; defer full-string work when possible.">str_replace('x', 'y', $text)</warning>;
     }
 }
 ```

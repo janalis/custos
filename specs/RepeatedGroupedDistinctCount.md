@@ -44,9 +44,11 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function distinctCodes(array $keys, array $rows) {
+
+function distinctCodes(array $keys, array $rows)
+{
     $result = [];
-    foreach ($keys as $key) {
+    <warning descr="Index distinct values by group: repeated row and membership scans can become expected O(n+m) time with O(m) auxiliary space; preserve strict values and zero counts.">foreach ($keys as $key) {
         $unique = [];
         foreach ($rows as $row) {
             if ($row['category'] === $key && !in_array($row['code'], $unique, true)) {
@@ -54,7 +56,8 @@ function distinctCodes(array $keys, array $rows) {
             }
         }
         $result[$key] = count($unique);
-    }
+    }</warning>
+
     return $result;
 }
 ```

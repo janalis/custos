@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Append the element directly: O(n²) accumulator copying becomes expected O(n) time with O(1) auxiliary space.
 
+## Example
+
+```php{7}
+<?php
+
+function collect(array $xs)
+{
+    $out = [];
+    foreach ($xs as $x) {
+        $out = array_merge($out, [$x]);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Append the element directly: O(n²) accumulator copying becomes expected O(n) time with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A by-value foreach contains a standalone assignment merging a local accumulator with one unkeyed, nonreference, nonspread scalar literal or variable element. The immediately preceding statement initializes the accumulator to an empty array. The accumulator differs from the iterable and iteration variables and does not appear as the appended value.

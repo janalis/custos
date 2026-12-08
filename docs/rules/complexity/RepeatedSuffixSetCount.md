@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Count matching suffix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function suffixCounts(array $texts, array $suffixes)
+{
+    $out = [];
+    foreach ($texts as $text) {
+        $count = 0;
+        foreach ($suffixes as $suffix) {
+            if (str_ends_with($text, $suffix)) {
+                ++$count;
+            }
+        }
+        $out[] = $count;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index suffix multiplicities: repeated suffix-set counting can become O(B+T) expected time with O(B) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with two ordinary array parameters initializes an empty output list. For each text initialize a counter to integer zero, scan suffixes, increment for every true global str_ends_with(text, suffix), append the count and return the output. Require exact bodies, positional arguments, distinct ordinary locals and by-value loops without keys. There is no break: duplicate patterns and empty suffixes count individually. Exclude reference callables/parameters/captures, captured algorithm-role locals, defaults, variadics, superglobals and extra effects.

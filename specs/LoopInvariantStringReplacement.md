@@ -46,10 +46,11 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function replaced(array $items) {
+function replaced(array $items)
+{
     $text = 'alpha';
     foreach ($items as $item) {
-        $result = str_replace('a', 'b', $text);
+        $result = <warning descr="Avoid repeatedly replacing text in unchanged input; reuse the result when valid.">str_replace('a', 'b', $text)</warning>;
     }
 }
 ```

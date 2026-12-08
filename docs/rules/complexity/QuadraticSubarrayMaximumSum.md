@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Sum subarray maxima using ownership spans instead of visiting every interval.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15}
+<?php
+
+function maximumSum(array $values)
+{
+    $size = count($values);
+    $total = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $maximum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            if ($values[$end] > $maximum) {
+                $maximum = $values[$end];
+            }
+            $total += $maximum;
+        }
+    }
+
+    return $total;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Assign maximum ownership spans with a monotonic stack: quadratic interval scans can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the total to zero, and visits starting indices in an outer counted loop. Each outer iteration initializes a maximum to zero. An inner loop starts at that index and visits the remaining values. It updates the maximum when the current value is greater and adds that maximum to the total on every iteration. The callable returns the total.

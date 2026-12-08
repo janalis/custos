@@ -12,6 +12,30 @@ Group: [Complexity](/rules/#complexity)
 
 Track seen values instead of scanning the growing result: O(n²) strict deduplication becomes expected O(n) with O(n) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10}
+<?php
+
+function uniqueCodes(array $codes)
+{
+    $result = [];
+    foreach ($codes as $code) {
+        if (!in_array($code, $result, true)) {
+            $result[] = $code;
+        }
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Track seen values: O(n²) strict deduplication becomes expected O(n) with O(n) auxiliary space; preserve first occurrence order and strict types.</li>
+</ul>
+
 ## Detection
 
 A function with one array parameter initializes a fresh empty result array, iterates over input values, appends a value only when a direct strict in_array search of that value in the result is false, and returns the result. The input, iteration value and result are distinct ordinary variables. The loop has no key or reference binding, its body contains only that condition, and the condition has no alternative branches. The append has no key or reference operation. Parameters have no default, variadic or reference behavior. Exclude comments, ticks and superglobals. Calls must resolve to the global builtin and use exactly three ordinary positional arguments with literal true strictness.

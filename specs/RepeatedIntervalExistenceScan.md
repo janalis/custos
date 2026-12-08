@@ -41,7 +41,24 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 ## Examples
 
 ```php
-<?php function intervals(array $values,array $queries){$result=[];foreach($queries as $query){$count=false;foreach($values as $value){if($value>=$query[0]&&$value<=$query[1]){$count=true;break;}}$result[]=$count;}return $result;}
+<?php
+
+function intervals(array $values, array $queries)
+{
+    $result = [];
+    <warning descr="Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space.">foreach ($queries as $query) {
+        $count = false;
+        foreach ($values as $value) {
+            if ($value >= $query[0] && $value <= $query[1]) {
+                $count = true;
+                break;
+            }
+        }
+        $result[] = $count;
+    }</warning>
+
+    return $result;
+}
 ```
 
 ## Divergences

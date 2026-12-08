@@ -12,6 +12,30 @@ Group: [Complexity](/rules/#complexity)
 
 Track seen integers instead of sorting solely to detect duplicate values.
 
+## Example
+
+```php{5}
+<?php
+
+function duplicates(array $items)
+{
+    sort($items);
+    for ($i = 1; $i < count($items); ++$i) {
+        if ($items[$i] === $items[$i - 1]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Track seen integers: sorting for duplicates can become expected O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A named function with one ordinary, nonreference array parameter contains exactly three statements: sort the parameter with the global sort or rsort call, scan adjacent sorted elements, and return false. Sorting has one ordinary positional argument and no explicit flags. The for loop initializes a distinct local counter to one, compares it strictly below the global count of the parameter using one ordinary positional argument, and increments the same counter. The loop body only returns true when the current element is strictly identical to its predecessor at counter minus one. Input and counter names differ and are not superglobals. The function does not return by reference, use a variadic or default parameter, contain body comments, or run in a file using ticks.

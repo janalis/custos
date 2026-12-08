@@ -12,6 +12,25 @@ Group: [Complexity](/rules/#complexity)
 
 Select the requested middle order statistic instead of sorting the entire array. Deterministic median-of-medians selection can replace O(n log n) full sorting with worst-case O(n) time and O(n) auxiliary space.
 
+## Example
+
+```php{5}
+<?php
+
+function middle(array $values)
+{
+    sort($values);
+
+    return $values[intdiv(count($values), 2)];
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Select the middle value directly: O(n log n) full sorting can become worst-case O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has one ordinary array parameter without a reference, default or variadic binding and does not return by reference. Its only statements call the global sort or rsort on that parameter with default flags, then return the parameter's element at the global intdiv of its global count by the decimal integer two.

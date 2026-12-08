@@ -12,6 +12,32 @@ Group: [Complexity](/rules/#complexity)
 
 Look up integer complements instead of testing every pair of positions. A hash set can replace O(n²) pair searching with expected O(n) time and O(n) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12}
+<?php
+
+function has_pair(array $values, int $target)
+{
+    $n = count($values);
+    for ($i = 0; $i < $n; ++$i) {
+        for ($j = $i + 1; $j < $n; ++$j) {
+            if ($values[$i] + $values[$j] === $target) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Look up integer complements: O(n²) pair searching can become expected O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary array parameter followed by an integer target parameter, with no references, defaults or variadics. Its only statements store the input's global count in a local bound, run the nested loops and return false. The function does not return by reference.

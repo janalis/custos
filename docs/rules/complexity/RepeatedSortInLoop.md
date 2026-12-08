@@ -12,6 +12,27 @@ Group: [Complexity](/rules/#complexity)
 
 Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.
 
+## Example
+
+```php{6}
+<?php
+
+function ordered(array $xs, array $ys)
+{
+    foreach ($xs as $x) {
+        sort($ys);
+    }
+
+    return $ys;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.</li>
+</ul>
+
 ## Detection
 
 A by-value foreach contains a resolved global sort, rsort, asort, arsort, ksort or krsort call with one ordinary array local argument. That variable differs from the iterable, key and value variables. Accept named functions, methods, closures and larger surrounding regions. Apart from the candidate sort itself, every loop path must preserve the operand contents; aliases, references, unknown effects and observable local environments prevent proof. Preserve other loop statements and result consumers.

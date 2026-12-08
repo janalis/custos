@@ -12,6 +12,26 @@ Group: [Complexity](/rules/#complexity)
 
 Compare integer frequencies instead of sorting both arrays: O(n*log(n)+m*log(m)) sorting can become expected O(n+m) time with O(n) auxiliary space.
 
+## Example
+
+```php{5}
+<?php
+
+function sameValues(array $left, array $right)
+{
+    sort($left);
+    sort($right);
+
+    return $left === $right;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Compare integer frequencies: sorting both arrays can become expected O(n+m) time with O(n) auxiliary space; preserve duplicate multiplicities.</li>
+</ul>
+
 ## Detection
 
 A function with two distinct ordinary array parameters sorts its first parameter and then its second parameter exactly once using the same builtin sort or rsort direction, then returns strict identity between those two arrays in either operand order. Each sort uses one ordinary positional argument. There is no other work. Exclude default, variadic and reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

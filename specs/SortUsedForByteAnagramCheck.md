@@ -44,11 +44,14 @@ The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function byteAnagrams(string $left, string $right) {
+
+function byteAnagrams(string $left, string $right)
+{
     $a = str_split($left);
     $b = str_split($right);
-    sort($a, SORT_STRING);
+    <warning descr="Compare byte histograms: splitting and sorting anagrams can become O(n+m) time with fixed-alphabet auxiliary space.">sort($a, SORT_STRING);</warning>
     sort($b, SORT_STRING);
+
     return $a === $b;
 }
 ```

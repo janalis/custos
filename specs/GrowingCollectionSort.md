@@ -26,17 +26,19 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function orderedPrefixes(array $items) {
+function orderedPrefixes(array $items)
+{
     $values = [];
     foreach ($items as $item) {
         $values[] = $item;
-        sort($values);
+        <warning descr="Avoid repeatedly sorting a growing collection; defer ordering when possible.">sort($values)</warning>;
     }
 }
 ```
 
 ```php
-function independentSorts(array $items) {
+function independentSorts(array $items)
+{
     foreach ($items as $item) {
         $values = [$item];
         sort($values);

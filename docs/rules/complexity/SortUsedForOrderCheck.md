@@ -12,6 +12,26 @@ Group: [Complexity](/rules/#complexity)
 
 Check neighboring integers instead of sorting a copy solely to test whether a list is already ordered.
 
+## Example
+
+```php{6}
+<?php
+
+function ordered(array $items)
+{
+    $copy = $items;
+    sort($copy);
+
+    return $copy === $items;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Check adjacent integers: sorting a copy can become an O(n) order check with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A named function with one ordinary, nonreference array parameter has exactly three statements: copy the parameter into a distinct local variable, call the global sort or rsort function with exactly that copy as one ordinary positional argument, and return a strict identity comparison between the copy and original parameter, in either operand order. The function does not return by reference, use a variadic or default parameter, refer to superglobals, contain body comments, or run in a file using ticks.

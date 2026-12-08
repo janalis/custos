@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Index first byte positions when a pure function repeatedly searches one string for single-byte needles.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function positions(string $text, array $needles)
+{
+    $result = [];
+    foreach ($needles as $needle) {
+        $result[] = strpos($text, $needle);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index first byte positions: O(n*m) repeated searching can become O(n+m) time for single-byte needles.</li>
+</ul>
+
 ## Detection
 
 A named function with two ordinary, nonreference parameters, string text followed by an array of needles, contains exactly three statements: initialize a separate local output to an empty array, iterate needles by value without a key variable, and return the output. The foreach body only appends the result of the global strpos call with exactly two ordinary positional arguments: the text parameter and current needle. Text, needle array, output and current needle names must differ. The function does not return by reference, use variadic or default parameters, refer to superglobals, contain body comments, or run in a file using ticks.

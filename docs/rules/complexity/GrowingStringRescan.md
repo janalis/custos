@@ -12,6 +12,27 @@ Group: [Complexity](/rules/#complexity)
 
 Review repeated searches of a string that retains nonempty appended bytes across loop iterations.
 
+## Example
+
+```php{8}
+<?php
+
+function searchParts($parts)
+{
+    $text = '';
+    foreach ($parts as $part) {
+        $text .= 'x';
+        strpos($text, 'needle');
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 8: Avoid repeatedly searching retained growing strings; work follows the sum of inspected bytes.</li>
+</ul>
+
 ## Detection
 
 Require a proven native string with retained loop-carried nonempty growth. Recognize nonempty literal fragments, proven single bytes, and native-string fragments under a nonempty guard. A resolved native `str_contains`, `strpos`, `stripos` or `substr_count` inspects that growing string with a stable nonempty native-string needle. Recognize uniquely resolved project wrappers that preserve these argument roles.

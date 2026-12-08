@@ -12,6 +12,29 @@ Group: [Complexity](/rules/#complexity)
 
 Index the unchanged membership array: O(n*m) scanning can become expected O(n+m) with O(m) extra space; preserve strict value types.
 
+## Example
+
+```php{6}
+<?php
+
+function overlaps(array $xs, array $ys)
+{
+    foreach ($xs as $x) {
+        if (in_array($x, $ys, true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index the unchanged membership array: O(n*m) scanning can become expected O(n+m) with O(m) extra space; preserve strict value types.</li>
+</ul>
+
 ## Detection
 
 A strict positional global `in_array` call appears in a by-value `foreach` body. Its haystack is a distinct local known to be an array, whose visible loop uses do not modify it. The needle may be an expression, including a method call. Functions, methods, and closures are eligible, with ordinary statements before, inside, and after the loop. Surrounding statements, match branches, iteration keys, and return values are retained.

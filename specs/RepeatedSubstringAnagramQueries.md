@@ -48,12 +48,15 @@ Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or l
 
 ```php
 <?php
-function anagramQueries(string $text, array $queries) {
+
+function anagramQueries(string $text, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index substring byte counts: repeated anagram queries can become O(n + sigma q log n) time with O(n + sigma) auxiliary space.">foreach ($queries as $query) {
         $out[] = count_chars(substr($text, $query[0], $query[2]), 1)
             === count_chars(substr($text, $query[1], $query[2]), 1);
-    }
+    }</warning>
+
     return $out;
 }
 ```

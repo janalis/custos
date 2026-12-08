@@ -44,18 +44,21 @@ PHP 8.0 and later.
 
 ```php
 <?php
-function xorCount(array $values, int $target) {
+
+function xorCount(array $values, int $target)
+{
     $size = count($values);
     $answer = 0;
-    for ($start = 0; $start < $size; $start++) {
+    <warning descr="Count matching prefix XORs: quadratic subarray scans can become expected O(n) time with O(n) auxiliary space.">for ($start = 0; $start < $size; ++$start) {
         $mask = 0;
-        for ($end = $start; $end < $size; $end++) {
+        for ($end = $start; $end < $size; ++$end) {
             $mask ^= $values[$end];
             if ($mask === $target) {
-                $answer++;
+                ++$answer;
             }
         }
-    }
+    }</warning>
+
     return $answer;
 }
 ```

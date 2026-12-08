@@ -56,17 +56,20 @@ Diagnostics have no restriction. Quick-fixes require PHP 8.0 or newer.
 
 ```php
 <?php
-function rectangle_sums(array $matrix, array $queries) {
+
+function rectangle_sums(array $matrix, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index rectangle sums once: repeated cell scans can become O(r*c+q) time with O(r*c) auxiliary space.">foreach ($queries as $query) {
         $sum = 0;
-        for ($row = $query[0]; $row <= $query[2]; $row++) {
-            for ($col = $query[1]; $col <= $query[3]; $col++) {
+        for ($row = $query[0]; $row <= $query[2]; ++$row) {
+            for ($col = $query[1]; $col <= $query[3]; ++$col) {
                 $sum += $matrix[$row][$col];
             }
         }
         $out[] = $sum;
-    }
+    }</warning>
+
     return $out;
 }
 ```

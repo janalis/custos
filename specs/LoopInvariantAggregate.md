@@ -48,11 +48,14 @@ The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function compute(array $items) {
+
+function compute(array $items)
+{
     $data = [1, 2, 3];
     foreach ($items as $item) {
-        $out[] = array_sum($data);
+        $out[] = <warning descr="Cache the invariant computation at its first use in this loop.">array_sum($data)</warning>;
     }
+
     return $out;
 }
 ```
@@ -61,13 +64,16 @@ After the risky quick-fix:
 
 ```php
 <?php
-function compute(array $items) {
+
+function compute(array $items)
+{
     $data = [1, 2, 3];
     $__custosInvariant111 = null;
     foreach ($items as $item) {
         $out[] = ($__custosInvariant111 ??= array_sum($data));
     }
     unset($__custosInvariant111);
+
     return $out;
 }
 ```

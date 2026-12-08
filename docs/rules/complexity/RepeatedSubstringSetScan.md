@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Index a repeated set of byte substrings instead of searching every pattern in every text.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14,15}
+<?php
+
+function substringFlags(array $texts, array $patterns)
+{
+    $out = [];
+    foreach ($texts as $text) {
+        $found = false;
+        foreach ($patterns as $pattern) {
+            if (str_contains($text, $pattern)) {
+                $found = true;
+                break;
+            }
+        }
+        $out[] = $found;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index substring bytes once: repeated substring-set scans can become O(B+T) expected time with O(B) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes exactly two ordinary array parameters. Its complete body initializes an empty output array, iterates the first parameter by value, initializes a false flag, then iterates the second parameter by value. The inner loop tests the resolved global str_contains builtin with the outer and inner values as two ordinary positional arguments. A match assigns true to the flag and immediately breaks the inner loop. Each outer iteration appends the flag to the output, and the callable returns that output.

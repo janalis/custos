@@ -62,19 +62,21 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function matchingPrefixes(array $items) {
+function matchingPrefixes(array $items)
+{
     $values = [];
     foreach ($items as $item) {
         if (is_int($item) || is_string($item)) {
             $values[] = $item;
-            echo in_array('wanted', $values, true);
+            echo <warning descr="Avoid repeatedly searching a growing collection; maintain a suitable index when valid.">in_array('wanted', $values, true)</warning>;
         }
     }
 }
 ```
 
 ```php
-function independentSearches(array $items) {
+function independentSearches(array $items)
+{
     foreach ($items as $item) {
         if (is_string($item)) {
             $values = [$item];

@@ -44,11 +44,14 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function firstPositions(array $needles, array $haystack) {
+
+function firstPositions(array $needles, array $haystack)
+{
     $positions = [];
-    foreach ($needles as $needle) {
+    <warning descr="Index first matching keys: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space; preserve original keys and false for missing values.">foreach ($needles as $needle) {
         $positions[] = array_search($needle, $haystack, true);
-    }
+    }</warning>
+
     return $positions;
 }
 ```

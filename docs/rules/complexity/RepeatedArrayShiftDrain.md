@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated front removal when a function only drains an array into a fresh result list.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function drain(array $items)
+{
+    $result = [];
+    while (!empty($items)) {
+        $result[] = array_shift($items);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Collect the array values directly: O(n²) repeated front removal becomes O(n) for a scalar array.</li>
+</ul>
+
 ## Detection
 
 A named function with one ordinary, nonreference array parameter has exactly three statements: initialize a separate local output to an empty array, drain the input while it is not empty, and return the output. The while condition is the negation of empty applied to the parameter. The loop body is exactly one ordinary append assignment to the output, whose value is the global array_shift call with one ordinary positional argument naming the input. The function does not return by reference, use a variadic or default parameter, refer to superglobals, contain body comments, or run in a file using ticks.

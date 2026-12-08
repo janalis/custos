@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Cache repeated array_keys evaluations when their array keys and iteration order remain invariant during the loop.
 
+## Example
+
+```php{7}
+<?php
+
+function compute(array $items)
+{
+    $data = [1, 2, 3];
+    foreach ($items as $item) {
+        $out[] = array_keys($data);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Cache the invariant computation at its first use in this loop.</li>
+</ul>
+
 ## Detection
 
 A resolved global array_keys call with one ordinary positional local-variable argument is evaluated repeatedly in a loop body, condition or step. Its operand remains stable across all loop paths, headers and nested effects. Evaluations in that loop's own initializer or foreach iterable are not repeated. The operand is an ordinary native array local. Writes to an existing element may preserve keys and order only when a dominating existence certificate proves the target exists: array_key_exists, isset, or a strict fetched-value test whose successful value is not null. A variable key must remain unchanged through the complete assignment evaluation, and its certificate must be checked within the same nested-loop iteration. Literal keys can retain their certificate across a nested cycle. Deletion, append, unknown key writes, replacement and reordering invalidate the proof.

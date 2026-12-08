@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Count matching prefix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function prefixCounts(array $texts, array $prefixes)
+{
+    $out = [];
+    foreach ($texts as $text) {
+        $count = 0;
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($text, $prefix)) {
+                ++$count;
+            }
+        }
+        $out[] = $count;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index prefix multiplicities: repeated prefix-set counting can become O(B+T) expected time with O(B) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with two ordinary array parameters initializes an empty output list. For each text initialize a counter to integer zero, scan prefixes, increment for every true global str_starts_with(text, prefix), append the count and return the output. Require exact bodies, positional arguments, distinct ordinary locals and by-value loops without keys. There is no break: duplicate patterns and empty prefixes count individually. Exclude reference callables/parameters/captures, captured algorithm-role locals, defaults, variadics, superglobals and extra effects.

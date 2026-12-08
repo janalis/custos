@@ -83,9 +83,6 @@ func run(root string, stdout, stderr io.Writer) int {
 			group.Items = append(group.Items, sideItem{Text: r.ID, Link: "/rules/" + slug + "/" + r.ID})
 			files[filepath.Join(outDir, slug, r.ID+".md")] = page(r, slug, d, md)
 		}
-		if len(group.Items) > splitOver {
-			group.Items = byLetters(group.Items, &collapsed)
-		}
 		side = append(side, group)
 	}
 	files[filepath.Join(outDir, "index.md")] = index.String()
@@ -114,48 +111,6 @@ func run(root string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "%s: %d rules in %d groups\n", outDir, len(rules), len(groups))
 	return 0
-}
-
-// A sidebar group with more than splitOver rules is split into collapsed
-// sub-groups by initial letter, each holding at most bucketMax rules
-// unless one letter alone has more.
-const (
-	splitOver = 60
-	bucketMax = 50
-)
-
-// byLetters groups items (sorted by text) into runs of consecutive initial
-// letters labeled "A–C" (or "A" for one letter).
-func byLetters(items []sideItem, collapsed *bool) []sideItem {
-	var out []sideItem
-	var first, last byte
-	var cur []sideItem
-	flush := func() {
-		text := string(first)
-		if last != first {
-			text += "–" + string(last)
-		}
-		out = append(out, sideItem{Text: text, Collapsed: collapsed, Items: cur})
-	}
-	for i := 0; i < len(items); {
-		letter := items[i].Text[0]
-		j := i
-		for j < len(items) && items[j].Text[0] == letter {
-			j++
-		}
-		if cur != nil && len(cur)+j-i > bucketMax {
-			flush()
-			cur = nil
-		}
-		if cur == nil {
-			first = letter
-		}
-		last = letter
-		cur = append(cur, items[i:j]...)
-		i = j
-	}
-	flush()
-	return out
 }
 
 // readSpec returns specs/<id>.md, or "" when the rule has none.

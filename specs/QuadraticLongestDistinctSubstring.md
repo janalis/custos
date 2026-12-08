@@ -44,12 +44,14 @@ PHP 8.0 and later.
 
 ```php
 <?php
-function distinctLength(string $text) {
+
+function distinctLength(string $text)
+{
     $size = strlen($text);
     $best = 0;
-    for ($i = 0; $i < $size; $i++) {
+    <warning descr="Track last byte positions to avoid rescanning distinct-byte windows.">for ($i = 0; $i < $size; ++$i) {
         $seen = [];
-        for ($j = $i; $j < $size; $j++) {
+        for ($j = $i; $j < $size; ++$j) {
             if (isset($seen[$text[$j]])) {
                 break;
             }
@@ -58,7 +60,8 @@ function distinctLength(string $text) {
                 $best = $j - $i + 1;
             }
         }
-    }
+    }</warning>
+
     return $best;
 }
 ```

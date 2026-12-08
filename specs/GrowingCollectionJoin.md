@@ -62,19 +62,21 @@ PHP 5.3 and later. Legacy array-first overloads are outside scope.
 ## Examples
 
 ```php
-function renderPrefixes(array $items) {
+function renderPrefixes(array $items)
+{
     $pieces = [];
     foreach ($items as $item) {
         if (is_string($item)) {
             $pieces[] = $item;
-            echo implode(',', $pieces);
+            echo <warning descr="Avoid repeatedly joining a growing collection; defer rendering when possible.">implode(',', $pieces)</warning>;
         }
     }
 }
 ```
 
 ```php
-function renderIndependent(array $items) {
+function renderIndependent(array $items)
+{
     foreach ($items as $item) {
         if (is_string($item)) {
             $pieces = [$item];

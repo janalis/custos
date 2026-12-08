@@ -12,6 +12,31 @@ Group: [Complexity](/rules/#complexity)
 
 Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.
 
+## Example
+
+```php{5,6,7,8,9,10,11}
+<?php
+
+function duplicates(array $xs)
+{
+    foreach ($xs as $i => $x) {
+        foreach ($xs as $j => $y) {
+            if ($i !== $j && $x === $y) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.</li>
+</ul>
+
 ## Detection
 
 Two by-value foreach loops traverse the same collection with distinct key and value variables. The inner body only returns true when the outer key is strictly different from the inner key and the outer value is strictly identical to the inner value, in that order.

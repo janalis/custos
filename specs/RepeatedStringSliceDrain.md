@@ -16,7 +16,7 @@ Split a string into bytes once instead of repeatedly copying its shrinking suffi
 
 The complete function has one ordinary string parameter, with no reference, default or variadic binding, and does not return by reference. Its only statements initialize a separate local result array to empty, run the while loop and return that result.
 
-The loop continues while the input parameter is strictly different from the empty string. Its body has exactly two statements, in order: append the parameter's byte at integer index zero to the result, then assign the global substr of that parameter at integer offset one back to the parameter. The substr call has exactly two positional arguments, with no reference arguments, names or unpacking. Input and output variables must not be superglobals or the reserved this variable.
+The loop continues while the input parameter is strictly different from the empty string, compared in either operand order. Its body has exactly two statements, in order: append the parameter's byte at integer index zero to the result, then assign the global substr of that parameter at integer offset one back to the parameter. The substr call has exactly two positional arguments, with no reference arguments, names or unpacking. Input and output variables must not be superglobals or the reserved this variable.
 
 ## Exceptions (no report)
 
@@ -46,20 +46,25 @@ PHP 8.0 and newer only.
 
 ```php
 <?php
-function bytes(string $remaining) {
+
+function bytes(string $remaining)
+{
     $result = [];
-    while ($remaining !== '') {
+    <warning descr="Split the string into bytes once: O(n²) repeated suffix copying can become O(n) time.">while ('' !== $remaining) {
         $result[] = $remaining[0];
         $remaining = substr($remaining, 1);
-    }
+    }</warning>
+
     return $result;
 }
 ```
 
 ```php
 <?php
-function bytes(string $remaining) {
-    return $remaining === '' ? array() : \str_split($remaining);
+
+function bytes(string $remaining)
+{
+    return '' === $remaining ? [] : \str_split($remaining);
 }
 ```
 

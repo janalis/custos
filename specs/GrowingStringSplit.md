@@ -42,12 +42,13 @@ PHP 5.3 and later, subject to the native function’s availability.
 ## Examples
 
 ```php
-function pieces(array $items) {
+function pieces(array $items)
+{
     $text = '';
     foreach ($items as $piece) {
-        if (is_string($piece) && $piece !== '') {
+        if (is_string($piece) && '' !== $piece) {
             $text .= $piece;
-            $parts = explode(',', $text);
+            $parts = <warning descr="Avoid repeatedly splitting a growing string; defer full-string work when possible.">explode(',', $text)</warning>;
         }
     }
 }

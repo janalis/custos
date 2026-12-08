@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain rolling integer frequencies instead of slicing and deduplicating every overlapping window.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function distinctWindows(array $items, int $width)
+{
+    $result = [];
+    for ($i = 0; $i <= count($items) - $width; ++$i) {
+        $result[] = count(array_unique(array_slice($items, $i, $width)));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain rolling distinct counts: repeated slice deduplication can become expected O(n) time for integer windows.</li>
+</ul>
+
 ## Detection
 
 A named function with ordinary, nonreference array input and integer width parameters has exactly three statements: initialize a distinct local output to an empty array, iterate complete windows, and return the output. The for loop initializes a distinct counter to zero, continues while the counter is less than or equal to global count(input) minus width, and increments that counter. Its body only appends global count(array_unique(array_slice(input, counter, width))) to the output. The nested calls resolve to their global builtins, use ordinary positional arguments, and have no extra flags or arguments. Input, width, output and counter names differ and are not superglobals. The function does not return by reference, use variadic or default parameters, contain body comments, or run in a file using ticks.

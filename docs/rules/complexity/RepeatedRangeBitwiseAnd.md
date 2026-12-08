@@ -12,6 +12,32 @@ Group: [Complexity](/rules/#complexity)
 
 Answer repeated slice bitwise-AND queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12}
+<?php
+
+function rangeMasks(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $mask = PHP_INT_MAX;
+        foreach (array_slice($values, $query[0], $query[1]) as $value) {
+            $mask &= $value;
+        }
+        $out[] = $mask;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index range bitwise AND: repeated slice scans can become O(n log n + q) time with O(n log n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 An exact function, method or closure with two ordinary array parameters initializes an empty output list. For each query initialize a mask to global PHP_INT_MAX, iterate the global array_slice(values, query[0], query[1]) result, apply mask &= value, append the mask, and finally return the output list. Require positional arguments, distinct ordinary local roles, unkeyed by-value loops and no additional effects. Exclude reference callables, parameters or captures, defaults, variadics, superglobals, and captured algorithm-role locals.

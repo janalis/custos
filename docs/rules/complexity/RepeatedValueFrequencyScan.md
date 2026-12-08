@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function ranks(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $rank = 0;
+        foreach ($values as $value) {
+            if ($value === $query) {
+                ++$rank;
+            }
+        }
+        $result[] = $rank;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 Two ordinary array parameters contain values and queries. Initialize an empty output list. For each query initialize a count to zero, scan values and increment count on strict identity, then append count. Return the output list, preserving query order and repetitions. Require exact whole-function bodies, distinct ordinary locals, by-value loops without key bindings, ordinary array parameters without defaults or references, and no alternative branches or extra work. Exclude comments, superglobals, ticks declarations, and files containing line-number magic constants. Strict-types declarations are allowed. Source-line changes could otherwise alter observed results in an unrelated function.

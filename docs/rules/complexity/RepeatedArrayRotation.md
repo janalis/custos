@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated shift-and-append array rotations with two slices and one fresh merge.
 
+## Example
+
+```php{5,6,7,8}
+<?php
+
+function rotateList(array $values, int $steps)
+{
+    for ($i = 0; $i < $steps; ++$i) {
+        $first = array_shift($values);
+        $values[] = $first;
+    }
+
+    return $values;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Rotate a list with two slices: repeated shifts can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes an ordinary array parameter and an ordinary integer steps parameter. Its complete body runs a counted loop from zero while the index is less than steps. Each iteration assigns the resolved global array_shift(input) to a fresh first-value local, then appends that local to the same input. The callable returns the input array.

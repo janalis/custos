@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Index latest occurrences instead of repeatedly slicing and deduplicating: repeated range distinct counts can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function distinctRanges(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $result[] = count(array_unique(array_slice($values, $query[0], $query[1])));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index latest occurrences: repeated slice deduplication can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space; retain query order and empty-range zeros.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an empty output list, iterates over queries, appends count of array_unique of array_slice of the values using query fields zero and one as offset and length, and returns the output. The value array, queries, query variable and result are distinct ordinary variables. Iteration has no key or reference binding and contains no additional work. Builtin calls use ordinary positional arguments, with the default uniqueness comparison. Exclude default, reference and variadic parameters and superglobals. Comments and ticks exclude the quick-fix. Strict-types declarations are allowed.

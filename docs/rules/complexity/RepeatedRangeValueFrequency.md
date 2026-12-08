@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Index value positions once instead of slicing and counting each queried range. Repeated O(q*w) copying and strict comparisons can become expected O(n+q log n) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function rangeCounts(array $values, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $count = 0;
+        foreach (array_slice($values, $query[0], $query[1]) as $value) {
+            if ($value === $query[2]) {
+                ++$count;
+            }
+        }
+        $out[] = $count;
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index range value positions: repeated slicing and counting can become expected O(n+q log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with two ordinary array parameters initializes an empty output list. For every query it initializes an integer counter to zero, iterates over global array_slice(values, query[0], query[1]), increments the counter when the value is strictly identical to query[2], appends the counter and returns the output. Also accept a separate slice assignment adjacent to the counter initialization in either order, followed by iteration over that distinct slice variable. There is no intervening work, other use or capture of the materialized slice. Require exact bodies, distinct ordinary locals, positional resolved builtin arguments, square-bracket query indexes and by-value loops without key binding. Exclude reference callables, defaults, variadics, reference parameters, any reference captures, captured algorithm-role locals and superglobals.

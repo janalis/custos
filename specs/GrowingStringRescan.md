@@ -46,11 +46,13 @@ PHP 5.3 and later, subject to native function availability.
 
 ```php
 <?php
-function searchParts($parts) {
+
+function searchParts($parts)
+{
     $text = '';
     foreach ($parts as $part) {
         $text .= 'x';
-        strpos($text, 'needle');
+        <warning descr="Avoid repeatedly searching retained growing strings; work follows the sum of inspected bytes.">strpos($text, 'needle')</warning>;
     }
 }
 ```

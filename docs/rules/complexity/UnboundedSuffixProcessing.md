@@ -12,6 +12,25 @@ Group: [Complexity](/rules/#complexity)
 
 Bound input before copying a cursor suffix.
 
+## Example
+
+```php{5}
+<?php
+
+function suffix($text, $offset)
+{
+    $part = substr($text, $offset);
+
+    return preg_match('/x/', $part);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Bound input before copying a cursor suffix.</li>
+</ul>
+
 ## Detection
 
 Detect an operation that copies an input suffix at a nonconstant cursor or offset and passes the derived string to a resolved native regular expression operation. A standalone helper exposes an unbounded per-call copy cost; it does not alone establish quadratic total work. An optional regex scan is a separate cost: a match limit alone does not bound the input examined. Report the expensive operation, preserving source provenance through proven aliases, string casts and constant-prefix concatenation. A declared byte window or other established input bound excludes the report.
