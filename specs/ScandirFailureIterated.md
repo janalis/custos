@@ -65,11 +65,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-foreach (scandir($directory) as $entry) { echo $entry; }
+foreach (<warning descr="Check directory enumeration before iterating.">scandir($directory)</warning> as $entry) { echo $entry; }
 ```
 
 Valid case:

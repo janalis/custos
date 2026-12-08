@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-preg_match('~.+~u', "\xFF");
+<error descr="Supply valid UTF-8 to a Unicode pattern.">preg_match('~.+~u', "\xFF")</error>;
 ```
 
 Valid case:

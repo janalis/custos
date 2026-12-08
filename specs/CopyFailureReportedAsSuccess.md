@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-function duplicate($a, $b) { copy($a, $b); return true; }
+function duplicate($a, $b) { <warning descr="Return the copy result or handle failure.">copy($a, $b)</warning>; return true; }
 ```
 
 Valid case:

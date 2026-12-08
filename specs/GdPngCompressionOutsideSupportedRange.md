@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-imagepng($image, $path, 90);
+<error descr="Supply PNG compression between zero and nine.">imagepng($image, $path, 90)</error>;
 ```
 
 Valid case:

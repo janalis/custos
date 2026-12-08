@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$h = fopen('data://text/plain,abcdefgh,ij%0A', 'r'); fgetcsv($h, 4);
+$h = fopen('data://text/plain,abcdefgh,ij%0A', 'r'); <warning descr="Allow enough bytes for the complete CSV record.">fgetcsv($h, 4)</warning>;
 ```
 
 Valid case:

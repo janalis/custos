@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-curl_setopt($ch, CURLOPT_URL, curl_escape($ch, 'https://example.net/a'));
+<warning descr="Escape URL components before assembling the URL.">curl_setopt($ch, CURLOPT_URL, curl_escape($ch, 'https://example.net/a'))</warning>;
 ```
 
 Valid case:

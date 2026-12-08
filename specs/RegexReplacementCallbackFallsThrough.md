@@ -47,11 +47,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-preg_replace_callback('~[a-z]+~', function($m) { strtoupper($m[0]); }, $text);
+<warning descr="Return the replacement from the callback.">preg_replace_callback('~[a-z]+~', function($m) { strtoupper($m[0]); }, $text)</warning>;
 ```
 
 Valid case:

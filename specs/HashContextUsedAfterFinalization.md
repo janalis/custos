@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$h = hash_init('sha256'); hash_final($h); hash_update($h, 'next');
+$h = hash_init('sha256'); hash_final($h); <error descr="Create a new hash context after finalization.">hash_update($h, 'next')</error>;
 ```
 
 Valid case:

@@ -212,6 +212,8 @@ Not applicable (JSON input).
 
 All examples assume both bool options on and the default DEV list.
 
+<!-- custos-example: option REPORT_MISSING_ROAVE_ADVISORIES=true -->
+
 Misplaced packages plus missing advisory (new section, F1):
 
 ```json
@@ -225,6 +227,8 @@ Misplaced packages plus missing advisory (new section, F1):
   "license": "MIT"
 }
 ```
+
+After the quick-fix (`ADV` stands for the advisories package):
 
 ```json
 {

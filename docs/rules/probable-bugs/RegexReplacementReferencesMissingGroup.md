@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify preg_replace with constant pattern and constant replacement referencing a numeric group absent from a fully parsed pattern. Support dollar and backslash forms and escaping; exclude branch-reset or conditional syntax if exact group numbering cannot be proved.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+preg_replace('~([a-z]+)~', '$2', $text);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Reference a capture present in the pattern.</li>
+</ul>
+
 ## Detection
 
 - Report preg_replace with constant pattern and constant replacement referencing a numeric group absent from a fully parsed pattern. Support dollar and backslash forms and escaping; exclude branch-reset or conditional syntax if exact group numbering cannot be proved.

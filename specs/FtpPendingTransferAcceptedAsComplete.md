@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if (ftp_nb_get($ftp, $local, $remote, FTP_BINARY)) { return true; }
+if (<warning descr="Wait for FTP_FINISHED before reporting success.">ftp_nb_get($ftp, $local, $remote, FTP_BINARY)</warning>) { return true; }
 ```
 
 Valid case:

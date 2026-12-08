@@ -12,6 +12,26 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify stream_socket_enable_crypto result tested only !== false and followed by fwrite in accepted branch, with same stream proven nonblocking through successful stream_set_blocking(false). Only true confirms established handshake.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+if (stream_set_blocking($s, false)) {
+    if (stream_socket_enable_crypto($s, true, STREAM_CRYPTO_METHOD_TLS_CLIENT) !== false) {
+        fwrite($s, $secret);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Require a completed TLS handshake before writing.</li>
+</ul>
+
 ## Detection
 
 - Report stream_socket_enable_crypto result tested only !== false and followed by fwrite in accepted branch, with same stream proven nonblocking through successful stream_set_blocking(false). Only true confirms established handshake.

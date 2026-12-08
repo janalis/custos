@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-json_decode("\"\xFF\"", true, 512, JSON_THROW_ON_ERROR);
+<error descr="Decode valid UTF-8 JSON input.">json_decode("\"\xFF\"", true, 512, JSON_THROW_ON_ERROR)</error>;
 ```
 
 Valid case:

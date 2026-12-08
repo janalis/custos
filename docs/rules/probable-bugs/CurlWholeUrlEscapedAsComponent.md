@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify CURLOPT_URL receiving direct or unchanged curl_escape output whose original constant argument contains an absolute URL scheme and authority. Partial-component assembly excludes.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+curl_setopt($ch, CURLOPT_URL, curl_escape($ch, 'https://example.net/a'));
+```
+
+Reported:
+
+<ul>
+<li>line 3: Escape URL components before assembling the URL.</li>
+</ul>
+
 ## Detection
 
 - Report CURLOPT_URL receiving direct or unchanged curl_escape output whose original constant argument contains an absolute URL scheme and authority. Partial-component assembly excludes.

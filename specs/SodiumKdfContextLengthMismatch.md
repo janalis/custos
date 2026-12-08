@@ -44,11 +44,11 @@ Requires PHP 7.2 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-sodium_crypto_kdf_derive_from_key(32, 2, 'short', $key);
+<error descr="Supply an eight-byte KDF context.">sodium_crypto_kdf_derive_from_key(32, 2, 'short', $key)</error>;
 ```
 
 Valid case:

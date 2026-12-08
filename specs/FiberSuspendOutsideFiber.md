@@ -44,11 +44,11 @@ Requires PHP 8.1 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if (Fiber::getCurrent() === null) { Fiber::suspend(); }
+if (Fiber::getCurrent() === null) { <error descr="Suspend only inside a running fiber.">Fiber::suspend()</error>; }
 ```
 
 Valid case:

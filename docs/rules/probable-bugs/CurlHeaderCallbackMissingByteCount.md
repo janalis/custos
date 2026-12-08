@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify HEADERFUNCTION inline callback with reachable fallthrough or bare return. Explicit integer returns and special libcurl abort values exclude.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $line) { echo $line; });
+```
+
+Reported:
+
+<ul>
+<li>line 3: Return the consumed header byte count.</li>
+</ul>
+
 ## Detection
 
 - Report HEADERFUNCTION inline callback with reachable fallthrough or bare return. Explicit integer returns and special libcurl abort values exclude.

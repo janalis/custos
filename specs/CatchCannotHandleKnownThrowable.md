@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php
 <?php
-try { throw new Error('failed'); } catch (Exception $e) {}
+try { throw new Error('failed'); } catch (<warning descr="Catch a type that handles the thrown value.">Exception</warning> $e) {}
 ```
 
 Valid case:

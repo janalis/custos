@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-str_repeat('cd', -3);
+<error descr="Supply a nonnegative repetition count.">str_repeat('cd', -3)</error>;
 ```
 
 Valid case:

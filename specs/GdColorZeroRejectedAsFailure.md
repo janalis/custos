@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if (!$color = imagecolorallocate($image, 0, 0, 0)) { throw new RuntimeException(); }
+if (<warning descr="Compare color allocation failure strictly with false.">!$color = imagecolorallocate($image, 0, 0, 0)</warning>) { throw new RuntimeException(); }
 ```
 
 Valid case:

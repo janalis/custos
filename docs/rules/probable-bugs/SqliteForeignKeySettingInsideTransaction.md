@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify PRAGMA foreign_keys assignment inside a known active transaction on a resolved SQLite3 or PDO sqlite connection. Parse complete literal SQL statements; BEGIN opens, COMMIT/END/ROLLBACK close, and unknown transaction state excludes.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$db = new SQLite3(':memory:');
+$db->exec('BEGIN; PRAGMA foreign_keys=ON;');
+```
+
+Reported:
+
+<ul>
+<li>line 4: Change foreign-key enforcement before the transaction.</li>
+</ul>
+
 ## Detection
 
 - Report an `exec()` call on a resolved SQLite3 or PDO sqlite connection whose literal SQL assigns PRAGMA foreign_keys while a transaction is proven open. Parse complete literal SQL statements; BEGIN opens, COMMIT/END/ROLLBACK close, and unknown transaction state excludes.

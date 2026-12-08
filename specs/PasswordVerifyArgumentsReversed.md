@@ -44,11 +44,11 @@ Requires PHP 5.5 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$hash = password_hash($password, PASSWORD_DEFAULT); password_verify($hash, $password);
+$hash = password_hash($password, PASSWORD_DEFAULT); <error descr="Pass the password before its stored hash.">password_verify($hash, $password)</error>;
 ```
 
 Valid case:

@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$cipher = openssl_public_encrypt($data, $out, $key); echo base64_encode($cipher);
+$cipher = openssl_public_encrypt($data, $out, $key); echo <warning descr="Use the encryption output as ciphertext.">base64_encode($cipher)</warning>;
 ```
 
 Valid case:

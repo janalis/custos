@@ -44,11 +44,11 @@ Requires PHP 7.2 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-sodium_crypto_secretstream_xchacha20poly1305_push($s, 'end', '', SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL); sodium_crypto_secretstream_xchacha20poly1305_push($s, 'more');
+sodium_crypto_secretstream_xchacha20poly1305_push($s, 'end', '', SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL); <error descr="Start a new stream after the final tag.">sodium_crypto_secretstream_xchacha20poly1305_push($s, 'more')</error>;
 ```
 
 Valid case:

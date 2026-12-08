@@ -16,6 +16,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   it does, or showed a different fix result. A page whose example needs a PHP
   version, an option, a comparison style, a file name or a complete project
   now says so.
+- Every rule page now shows an example with the reported lines highlighted:
+  the Probable bugs and Security pages that had none gained one, and the
+  SecurityAdvisories page shows its `composer.json` example.
 - Every Complexity rule page now shows an example with the reported lines
   highlighted and the message. The examples follow the Symfony coding standard.
 - The rules menu of the documentation lists each group's rules directly,

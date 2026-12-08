@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$image = new Imagick($path); $image->setIteratorIndex($image->getNumberImages());
+$image = new Imagick($path); <error descr="Select an index below the image count.">$image->setIteratorIndex($image->getNumberImages())</error>;
 ```
 
 Valid case:

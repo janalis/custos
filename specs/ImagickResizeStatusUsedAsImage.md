@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$image = new Imagick(); $small = $image->resizeImage(80, 80, Imagick::FILTER_LANCZOS, 1); $small->getImageBlob();
+$image = new Imagick(); $small = $image->resizeImage(80, 80, Imagick::FILTER_LANCZOS, 1); <warning descr="Use the mutated Imagick object after resizing.">$small->getImageBlob()</warning>;
 ```
 
 Valid case:

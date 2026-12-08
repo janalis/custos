@@ -53,11 +53,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if (socket_set_nonblock($s)) { if (!socket_connect($s, $host, 443)) { throw new RuntimeException(); } }
+if (socket_set_nonblock($s)) { if (!<warning descr="Handle a pending nonblocking connection.">socket_connect($s, $host, 443)</warning>) { throw new RuntimeException(); } }
 ```
 
 Finding, unchecked switch:

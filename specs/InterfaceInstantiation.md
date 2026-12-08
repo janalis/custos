@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-interface Repository {} new Repository();
+interface Repository {} <error descr="Instantiate an implementing class.">new Repository()</error>;
 ```
 
 Valid case:

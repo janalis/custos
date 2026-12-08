@@ -12,6 +12,27 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify discarded pcntl_signal immediately followed by unconditional return true in same function.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+function install($handler)
+{
+    pcntl_signal(SIGTERM, $handler);
+
+    return true;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Return registration status or handle failure.</li>
+</ul>
+
 ## Detection
 
 - Report discarded pcntl_signal immediately followed by unconditional return true in same function.

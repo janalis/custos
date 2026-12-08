@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify INFILESIZE set to a known nonnegative integer different from exact remaining bytes of the same handle assigned to INFILE, with UPLOAD true and a locally known data:// read source. Unknown size or cursor excludes.
 
+## Example
+
+Finding:
+
+```php{6}
+<?php
+
+$h = fopen('data://text/plain,abcdef', 'r');
+curl_setopt($ch, CURLOPT_UPLOAD, true);
+curl_setopt($ch, CURLOPT_INFILE, $h);
+curl_setopt($ch, CURLOPT_INFILESIZE, 99);
+```
+
+Reported:
+
+<ul>
+<li>line 6: Match the declared upload size to remaining bytes.</li>
+</ul>
+
 ## Detection
 
 - Report INFILESIZE set to a known nonnegative integer different from exact remaining bytes of the same handle assigned to INFILE, with UPLOAD true and a locally known data:// read source. Unknown size or cursor excludes.

@@ -46,11 +46,11 @@ Requires PHP 7.2 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-sodium_crypto_secretbox($message, $nonce, random_bytes(16));
+<error descr="Supply a correctly sized secretbox key.">sodium_crypto_secretbox($message, $nonce, random_bytes(16))</error>;
 ```
 
 Valid case:

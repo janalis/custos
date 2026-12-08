@@ -47,11 +47,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-imagecreatetruecolor(0, 80);
+<error descr="Supply positive image dimensions.">imagecreatetruecolor(0, 80)</error>;
 ```
 
 Valid case:

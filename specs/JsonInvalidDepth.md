@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-json_decode('{}', true, 0);
+<error descr="Supply a supported JSON depth.">json_decode('{}', true, 0)</error>;
 ```
 
 Valid case:

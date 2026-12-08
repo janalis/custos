@@ -44,11 +44,13 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable this rule and set `preserveFrames` to `true`):
+<!-- custos-example: option preserveFrames=true -->
+
+Finding (the rule is off by default: enable it):
 
 ```php
 <?php
-$frames = new Imagick(); if ($frames->newImage(4, 4, 'green')) { if ($frames->newImage(4, 4, 'yellow')) { echo $frames->getImageBlob(); } }
+$frames = new Imagick(); if ($frames->newImage(4, 4, 'green')) { if ($frames->newImage(4, 4, 'yellow')) { echo <warning descr="Export every frame when frame preservation is enabled.">$frames->getImageBlob()</warning>; } }
 ```
 
 Valid case:

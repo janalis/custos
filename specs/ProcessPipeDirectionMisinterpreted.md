@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$p = proc_open(['cat'], [0 => ['pipe', 'w']], $pipes); if (is_resource($p)) { fwrite($pipes[0], 'input'); }
+$p = proc_open(['cat'], [0 => ['pipe', 'w']], $pipes); if (is_resource($p)) { <warning descr="Choose pipe modes from the child perspective.">fwrite($pipes[0], 'input')</warning>; }
 ```
 
 Valid case:

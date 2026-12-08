@@ -51,11 +51,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$pdo = new PDO($dsn); $rows = $pdo->query("SELECT 'x' AS category, 7 AS value")->fetchAll(PDO::FETCH_GROUP + PDO::FETCH_ASSOC); echo $rows['x'][0]['category'];
+$pdo = new PDO($dsn); $rows = $pdo->query("SELECT 'x' AS category, 7 AS value")->fetchAll(PDO::FETCH_GROUP + PDO::FETCH_ASSOC); echo <warning descr="Read the group column from the group key.">$rows['x'][0]['category']</warning>;
 ```
 
 Valid case:

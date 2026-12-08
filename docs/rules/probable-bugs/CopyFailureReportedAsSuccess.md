@@ -12,6 +12,27 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify discarded copy call in a function whose next reachable statement is unconditional return true; exclude throws, checks and propagated return copy.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+function duplicate($a, $b)
+{
+    copy($a, $b);
+
+    return true;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Return the copy result or handle failure.</li>
+</ul>
+
 ## Detection
 
 - Report discarded copy call in a function whose next reachable statement is unconditional return true; exclude throws, checks and propagated return copy.

@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$queue = msg_get_queue(4311); if (msg_send($queue, 7, 'payload', false)) { msg_receive($queue, 7, $type, 64, $message, true); }
+$queue = msg_get_queue(4311); if (msg_send($queue, 7, 'payload', false)) { <warning descr="Use matching serialization flags for the message.">msg_receive($queue, 7, $type, 64, $message, true)</warning>; }
 ```
 
 Valid case:

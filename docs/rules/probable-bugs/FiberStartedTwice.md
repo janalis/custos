@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify a second start on the same locally allocated Fiber after a successful first start on an unconditional straight-line path; no reset or reassignment may intervene.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+$f = new Fiber(fn () => Fiber::suspend());
+$f->start();
+$f->start();
+```
+
+Reported:
+
+<ul>
+<li>line 5: Start each fiber only once.</li>
+</ul>
+
 ## Detection
 
 - Report a second start on the same locally allocated Fiber after a successful first start on an unconditional straight-line path; no reset or reassignment may intervene.

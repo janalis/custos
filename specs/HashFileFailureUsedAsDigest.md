@@ -50,11 +50,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-file_put_contents($manifest, hash_file('sha256', $path));
+<warning descr="Reject file hashing failure before using the digest.">file_put_contents($manifest, hash_file('sha256', $path))</warning>;
 ```
 
 Valid case:

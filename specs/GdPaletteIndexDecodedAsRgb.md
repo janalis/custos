@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$image = imagecreate(3, 3); $c = imagecolorallocate($image, 255, 0, 0); $red = ($c >> 16) & 255;
+$image = imagecreate(3, 3); $c = imagecolorallocate($image, 255, 0, 0); $red = <warning descr="Look up palette components instead of shifting the index.">($c >> 16) & 255</warning>;
 ```
 
 Valid case:

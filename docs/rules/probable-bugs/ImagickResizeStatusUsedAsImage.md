@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify method/property access on unchanged result of resolved Imagick::resizeImage; it returns a boolean, not a replacement image.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+$image = new Imagick();
+$small = $image->resizeImage(80, 80, Imagick::FILTER_LANCZOS, 1);
+$small->getImageBlob();
+```
+
+Reported:
+
+<ul>
+<li>line 5: Use the mutated Imagick object after resizing.</li>
+</ul>
+
 ## Detection
 
 - Report method/property access on unchanged result of resolved Imagick::resizeImage; it returns a boolean, not a replacement image.

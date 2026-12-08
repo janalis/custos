@@ -12,6 +12,26 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify outputMemory on a locally created XMLWriter whose latest successful open operation is openUri. Failed open or unknown state exclude.
 
+## Example
+
+Finding:
+
+```php{6}
+<?php
+
+$w = new XMLWriter();
+if ($w->openUri($path)) {
+    $w->writeElement('item', 'q');
+    echo $w->outputMemory();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Use URI output for a URI-backed XML writer.</li>
+</ul>
+
 ## Detection
 
 - Report outputMemory on a locally created XMLWriter whose latest successful open operation is openUri. Failed open or unknown state exclude.

@@ -12,6 +12,28 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify array append of an unchanged fetch return in a loop when statement FETCH_INTO mode targets same known object on every fetch. Cloned snapshots and immediate single-row consumption exclude.
 
+## Example
+
+Finding (the rule is off by default: enable it):
+
+```php{8}
+<?php
+
+$pdo = new PDO($dsn);
+$s = $pdo->query('SELECT name FROM people');
+$object = new stdClass();
+$s->setFetchMode(PDO::FETCH_INTO, $object);
+while ($row = $s->fetch()) {
+    $rows[] = $row;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 8: Clone fetched objects before retaining snapshots.</li>
+</ul>
+
 ## Detection
 
 - Report array append of an unchanged fetch return in a loop when statement FETCH_INTO mode targets same known object on every fetch. Cloned snapshots and immediate single-row consumption exclude.

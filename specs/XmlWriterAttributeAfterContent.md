@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$w = new XMLWriter(); $w->openMemory(); $w->startElement('item'); $w->text('body'); $w->writeAttribute('id', '7');
+$w = new XMLWriter(); $w->openMemory(); $w->startElement('item'); $w->text('body'); <warning descr="Write attributes before element content.">$w->writeAttribute('id', '7')</warning>;
 ```
 
 Valid case:

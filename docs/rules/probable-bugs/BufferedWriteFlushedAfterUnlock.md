@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify fflush after proven fwrite on the same exclusively locked stream when LOCK_UN occurs between write and flush and no intervening flush or close occurred.
 
+## Example
+
+Finding:
+
+```php{6}
+<?php
+
+flock($h, LOCK_EX);
+fwrite($h, $data);
+flock($h, LOCK_UN);
+fflush($h);
+```
+
+Reported:
+
+<ul>
+<li>line 6: Flush buffered writes before releasing the lock.</li>
+</ul>
+
 ## Detection
 
 - Report fflush after proven fwrite on the same exclusively locked stream when LOCK_UN occurs between write and flush and no intervening flush or close occurred.

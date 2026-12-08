@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify strict null comparison on property access of a locally constructed SimpleXMLElement when its exact well-formed literal XML has no such child in matching namespace. Existing child, unknown XML or namespaces exclude.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$xml = new SimpleXMLElement('<root/>');
+if ($xml->missing === null) {
+    reject();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Check XML child existence with isset.</li>
+</ul>
+
 ## Detection
 
 - Report strict null comparison on property access of a locally constructed SimpleXMLElement when its exact well-formed literal XML has no such child in matching namespace. Existing child, unknown XML or namespaces exclude.

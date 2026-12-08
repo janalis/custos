@@ -52,11 +52,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$processor = new XSLTProcessor(); file_put_contents($output, $processor->transformToXML($document));
+$processor = new XSLTProcessor(); <warning descr="Reject transformation failure before using the XML.">file_put_contents($output, $processor->transformToXML($document))</warning>;
 ```
 
 Valid case:

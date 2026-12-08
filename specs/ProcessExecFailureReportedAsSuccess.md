@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-pcntl_exec('/missing/program', []); exit(0);
+<warning descr="Report failure when process replacement returns.">pcntl_exec('/missing/program', [])</warning>; exit(0);
 ```
 
 Valid case:

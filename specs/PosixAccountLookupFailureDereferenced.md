@@ -59,11 +59,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$account = posix_getpwnam($name); echo $account['uid'];
+$account = posix_getpwnam($name); echo <warning descr="Reject account lookup failure before indexing.">$account['uid']</warning>;
 ```
 
 Valid case:

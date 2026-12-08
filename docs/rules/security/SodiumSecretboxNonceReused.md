@@ -12,6 +12,24 @@ Group: [Security](/rules/#security)
 
 Identify the second secretbox encryption on same proven key and nonce when plaintexts are proven distinct. Identical plaintexts, unknown equality, new nonce and new key exclude.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+$n = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+sodium_crypto_secretbox('alpha', $n, $k);
+sodium_crypto_secretbox('beta', $n, $k);
+```
+
+Reported:
+
+<ul>
+<li>line 5: Use a fresh nonce for each distinct message.</li>
+</ul>
+
 ## Detection
 
 - Report the second secretbox encryption on same proven key and nonce when plaintexts are proven distinct. Identical plaintexts, unknown equality, new nonce and new key exclude.

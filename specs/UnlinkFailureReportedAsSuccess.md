@@ -53,11 +53,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-function removeFile($p) { unlink($p); return true; }
+function removeFile($p) { <warning descr="Return the deletion result or handle failure.">unlink($p)</warning>; return true; }
 ```
 
 Valid cases:

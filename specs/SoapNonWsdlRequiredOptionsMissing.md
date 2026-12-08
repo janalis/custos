@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-new SoapClient(null, ['location' => 'https://example.net/soap']);
+<warning descr="Supply location and uri in non-WSDL mode.">new SoapClient(null, ['location' => 'https://example.net/soap'])</warning>;
 ```
 
 Valid case:

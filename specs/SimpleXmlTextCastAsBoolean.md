@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php
 <?php
-$xml = new SimpleXMLElement('<enabled>false</enabled>'); $enabled = (bool)$xml;
+$xml = new SimpleXMLElement('<enabled>false</enabled>'); $enabled = <warning descr="Parse XML boolean text explicitly.">(bool)$xml</warning>;
 ```
 
 Valid case:

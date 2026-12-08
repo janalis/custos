@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$w = new XMLWriter(); if ($w->openUri($path)) { $w->writeElement('item', 'q'); echo $w->outputMemory(); }
+$w = new XMLWriter(); if ($w->openUri($path)) { $w->writeElement('item', 'q'); echo <warning descr="Use URI output for a URI-backed XML writer.">$w->outputMemory()</warning>; }
 ```
 
 Valid case:

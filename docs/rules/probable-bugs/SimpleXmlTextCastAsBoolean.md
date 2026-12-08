@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify boolean cast of a locally constructed SimpleXMLElement whose literal sole text content is a boolean spelling true/false and whose element has no children or attributes. Literal false produces true under object conversion; disabled by default because parsing intent remains optional.
 
+## Example
+
+Finding (the rule is off by default: enable it):
+
+```php{4}
+<?php
+
+$xml = new SimpleXMLElement('<enabled>false</enabled>');
+$enabled = (bool) $xml;
+```
+
+Reported:
+
+<ul>
+<li>line 4: Parse XML boolean text explicitly.</li>
+</ul>
+
 ## Detection
 
 - Report boolean cast of a locally constructed SimpleXMLElement whose literal sole text content is a boolean spelling true/false and whose element has no children or attributes. Literal false produces true under object conversion; disabled by default because parsing intent remains optional.

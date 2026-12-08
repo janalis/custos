@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify rewind on a locally created generator proven to have advanced beyond its initial yield using next or send. Require a known generator body with at least two reachable yields.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+$g = (function () { yield 7; yield 11; })();
+$g->next();
+$g->rewind();
+```
+
+Reported:
+
+<ul>
+<li>line 5: Create another generator instead of rewinding it.</li>
+</ul>
+
 ## Detection
 
 - Report rewind on a locally created generator proven to have advanced beyond its initial yield using next or send. Require a known generator body with at least two reachable yields.

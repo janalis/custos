@@ -12,6 +12,23 @@ Group: [Security](/rules/#security)
 
 Identify openssl_sign whose status is discarded and whose output signature is subsequently encoded, emitted or stored on an unconditional path.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+openssl_sign($data, $signature, $key, OPENSSL_ALGO_SHA256);
+echo base64_encode($signature);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Check signing success before publishing the signature.</li>
+</ul>
+
 ## Detection
 
 - D1. Report openssl_sign whose status is discarded and whose output signature is subsequently encoded, emitted or stored on an unconditional path.

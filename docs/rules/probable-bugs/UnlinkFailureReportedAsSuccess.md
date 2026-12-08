@@ -12,6 +12,27 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify discarded unlink call immediately followed by unconditional return true in the same function.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+function removeFile($p)
+{
+    unlink($p);
+
+    return true;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Return the deletion result or handle failure.</li>
+</ul>
+
 ## Detection
 
 - Report discarded unlink call immediately followed by unconditional return true in the same function.

@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify assignment of a proven string longer than one byte to an integer offset on a value proven to be a string; multibyte character strings still count bytes.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$s = 'dog';
+$s[0] = 'AB';
+```
+
+Reported:
+
+<ul>
+<li>line 4: Assign one byte to a string offset.</li>
+</ul>
+
 ## Detection
 
 - Report assignment of a proven string longer than one byte to an integer offset on a value proven to be a string; multibyte character strings still count bytes.

@@ -47,11 +47,11 @@ Requires PHP 8.1 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$f = new Fiber(fn() => Fiber::suspend()); $f->start(); $f->start();
+$f = new Fiber(fn() => Fiber::suspend()); $f->start(); <error descr="Start each fiber only once.">$f->start()</error>;
 ```
 
 Valid case:

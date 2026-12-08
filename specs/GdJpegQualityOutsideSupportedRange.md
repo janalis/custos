@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-imagejpeg($image, $path, 150);
+<error descr="Supply JPEG quality between zero and 100.">imagejpeg($image, $path, 150)</error>;
 ```
 
 Valid case:

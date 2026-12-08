@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify socket_read in PHP_BINARY_READ mode tested by negation or loose false equality in a branch throwing or returning false. Strict false and explicit empty string checks exclude.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+if (!$data = socket_read($s, 1024, PHP_BINARY_READ)) {
+    throw new RuntimeException();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Compare socket read failure strictly with false.</li>
+</ul>
+
 ## Detection
 
 - Report socket_read in PHP_BINARY_READ mode tested by negation or loose false equality in a branch throwing or returning false. Strict false and explicit empty string checks exclude.

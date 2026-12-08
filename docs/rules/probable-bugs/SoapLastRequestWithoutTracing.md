@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify __getLastRequest on locally constructed SoapClient whose options prove trace false or omitted default, without mutation or unknown calls. Unknown option maps exclude.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$c = new SoapClient($wsdl, ['trace' => false]);
+echo $c->__getLastRequest();
+```
+
+Reported:
+
+<ul>
+<li>line 4: Enable SOAP tracing before retrieving the request.</li>
+</ul>
+
 ## Detection
 
 - Report __getLastRequest on locally constructed SoapClient whose options prove trace false or omitted default, without mutation or unknown calls. Unknown option maps exclude.

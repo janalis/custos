@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$pdo = new PDO($dsn); if (!$pdo->exec('DELETE FROM jobs WHERE done = 1')) { throw new RuntimeException(); }
+$pdo = new PDO($dsn); if (!<warning descr="Compare database execution failure strictly with false.">$pdo->exec('DELETE FROM jobs WHERE done = 1')</warning>) { throw new RuntimeException(); }
 ```
 
 Valid case:

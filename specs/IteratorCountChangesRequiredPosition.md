@@ -47,11 +47,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php
 <?php
-$it = new ArrayIterator([7, 11]); iterator_count($it); echo $it->current();
+$it = new ArrayIterator([7, 11]); iterator_count($it); echo <warning descr="Restore the iterator position after counting.">$it->current()</warning>;
 ```
 
 Valid case:

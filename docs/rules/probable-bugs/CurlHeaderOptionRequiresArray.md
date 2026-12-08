@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify curl_setopt HTTPHEADER option with a value proven scalar rather than array; curl_setopt_array requires exact option-map extraction.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+curl_setopt($ch, CURLOPT_HTTPHEADER, 'Accept: text/plain');
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply headers as an array.</li>
+</ul>
+
 ## Detection
 
 - Report curl_setopt HTTPHEADER option with a value proven scalar rather than array; curl_setopt_array requires exact option-map extraction.

@@ -12,6 +12,27 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify query SQL containing unchanged real_escape_string output after set_charset on same mysqli connection to a proven different charset. Require known charset before escaping and successful charset change; unknown changes exclude.
 
+## Example
+
+Finding:
+
+```php{7}
+<?php
+
+$db = new mysqli();
+$db->set_charset('utf8mb4');
+$v = $db->real_escape_string($input);
+if ($db->set_charset('gbk')) {
+    $db->query("SELECT '$v'");
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Escape values after selecting the connection charset.</li>
+</ul>
+
 ## Detection
 
 - Report query SQL containing unchanged real_escape_string output after set_charset on same mysqli connection to a proven different charset. Require known charset before escaping and successful charset change; unknown changes exclude.

@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify SQLite3::createFunction with SQLITE3_DETERMINISTIC when inline callback directly returns random_int, random_bytes, time or microtime, without composition. Unknown callback behavior cannot prove nondeterminism.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$db = new SQLite3(':memory:');
+$db->createFunction('dice', fn () => random_int(1, 6), 0, SQLITE3_DETERMINISTIC);
+```
+
+Reported:
+
+<ul>
+<li>line 4: Remove the deterministic flag from this callback.</li>
+</ul>
+
 ## Detection
 
 - Report SQLite3::createFunction with SQLITE3_DETERMINISTIC when inline callback directly returns random_int, random_bytes, time or microtime, without composition. Unknown callback behavior cannot prove nondeterminism.

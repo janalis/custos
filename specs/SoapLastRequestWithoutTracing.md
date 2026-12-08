@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$c = new SoapClient($wsdl, ['trace' => false]); echo $c->__getLastRequest();
+$c = new SoapClient($wsdl, ['trace' => false]); echo <warning descr="Enable SOAP tracing before retrieving the request.">$c->__getLastRequest()</warning>;
 ```
 
 Valid case:

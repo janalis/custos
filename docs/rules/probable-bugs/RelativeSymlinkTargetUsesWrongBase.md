@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify direct readlink result passed as a filesystem path when same scope proves the symlink target is relative and the link path directory differs from known current directory. A relative link target alone cannot prove the cwd mismatch; unknown cwd excludes.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+chdir('/tmp');
+symlink('../data.txt', '/srv/links/current');
+file_get_contents(readlink('/srv/links/current'));
+```
+
+Reported:
+
+<ul>
+<li>line 5: Resolve the link target against its directory.</li>
+</ul>
+
 ## Detection
 
 - Report direct readlink result passed as a filesystem path when same scope proves the symlink target is relative and the link path directory differs from known current directory. A relative link target alone cannot prove the cwd mismatch; unknown cwd excludes.

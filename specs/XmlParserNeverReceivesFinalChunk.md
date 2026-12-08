@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$p = xml_parser_create(); xml_parse($p, '<root>'); xml_parser_free($p);
+$p = xml_parser_create(); xml_parse($p, '<root>'); <warning descr="Finish parsing before freeing the XML parser.">xml_parser_free($p)</warning>;
 ```
 
 Valid case:

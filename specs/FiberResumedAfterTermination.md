@@ -46,11 +46,11 @@ Requires PHP 8.1 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$f = new Fiber(fn() => 7); $f->start(); $f->resume();
+$f = new Fiber(fn() => 7); $f->start(); <error descr="Resume a fiber before it terminates.">$f->resume()</error>;
 ```
 
 Valid case:

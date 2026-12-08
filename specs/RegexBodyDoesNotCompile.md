@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-preg_match('~[~', $text);
+<error descr="Correct the regular expression body.">preg_match('~[~', $text)</error>;
 ```
 
 Valid case:

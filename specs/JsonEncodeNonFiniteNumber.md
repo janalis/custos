@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-json_encode(['amount' => INF], JSON_THROW_ON_ERROR);
+<error descr="Encode finite numbers in JSON.">json_encode(['amount' => INF], JSON_THROW_ON_ERROR)</error>;
 ```
 
 Valid case:

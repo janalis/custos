@@ -12,6 +12,23 @@ Group: [Security](/rules/#security)
 
 Identify openssl_public_encrypt or openssl_private_encrypt status consumed by binary/text encoding or a string-output operation as ciphertext, while output parameter is a distinct variable.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$cipher = openssl_public_encrypt($data, $out, $key);
+echo base64_encode($cipher);
+```
+
+Reported:
+
+<ul>
+<li>line 4: Use the encryption output as ciphertext.</li>
+</ul>
+
 ## Detection
 
 - Report openssl_public_encrypt or openssl_private_encrypt status consumed by binary/text encoding or a string-output operation as ciphertext, while output parameter is a distinct variable.

@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-curl_setopt($ch, CURLOPT_HTTPHEADER, 'Accept: text/plain');
+<error descr="Supply headers as an array.">curl_setopt($ch, CURLOPT_HTTPHEADER, 'Accept: text/plain')</error>;
 ```
 
 Valid case:

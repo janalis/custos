@@ -83,11 +83,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$parts = parse_url($raw); echo $parts['host'];
+$parts = parse_url($raw); echo <warning descr="Reject URL parsing failure before indexing.">$parts['host']</warning>;
 ```
 
 Valid case:

@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify left or right shift whose shift count is a proven negative integer.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+$mask = 2 << -3;
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a nonnegative shift count.</li>
+</ul>
+
 ## Detection
 
 - Report left or right shift whose shift count is a proven negative integer.

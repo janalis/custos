@@ -45,11 +45,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-imagecolorallocatealpha($image, 30, 50, 70, 255);
+<error descr="Supply GD alpha between zero and 127.">imagecolorallocatealpha($image, 30, 50, 70, 255)</error>;
 ```
 
 Valid cases:

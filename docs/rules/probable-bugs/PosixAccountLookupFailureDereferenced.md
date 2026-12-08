@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify array indexing on a direct or unchanged posix_getpwnam/posix_getpwuid result that a failed lookup (`false`) can still reach.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$account = posix_getpwnam($name);
+echo $account['uid'];
+```
+
+Reported:
+
+<ul>
+<li>line 4: Reject account lookup failure before indexing.</li>
+</ul>
+
 ## Detection
 
 - Report array indexing on a direct or unchanged posix_getpwnam/posix_getpwuid result unless a guard proves the failure value `false` cannot reach the read (see D4).

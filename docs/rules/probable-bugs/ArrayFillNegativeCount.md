@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify array_fill when num/count argument is a proven negative integer.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+array_fill(0, -4, 'q');
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a nonnegative array fill count.</li>
+</ul>
+
 ## Detection
 
 - Report array_fill when num/count argument is a proven negative integer.

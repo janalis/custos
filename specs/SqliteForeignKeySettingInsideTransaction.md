@@ -51,11 +51,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$db = new SQLite3(':memory:'); $db->exec('BEGIN; PRAGMA foreign_keys=ON;');
+$db = new SQLite3(':memory:'); <warning descr="Change foreign-key enforcement before the transaction.">$db->exec('BEGIN; PRAGMA foreign_keys=ON;')</warning>;
 ```
 
 Valid case:

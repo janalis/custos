@@ -46,11 +46,11 @@ Requires PHP 7.0 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-intdiv(14, 0);
+<error descr="Supply a nonzero integer divisor.">intdiv(14, 0)</error>;
 ```
 
 Valid cases:

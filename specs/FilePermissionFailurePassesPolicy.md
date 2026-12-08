@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if ((fileperms($path) & 0002) === 0) { return true; }
+if (<warning descr="Reject permission lookup failure before checking bits.">(fileperms($path) & 0002) === 0</warning>) { return true; }
 ```
 
 Valid case:

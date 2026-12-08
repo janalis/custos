@@ -53,11 +53,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$r = 9 % 0.25;
+$r = <error descr="Use fmod for fractional operands.">9 % 0.25</error>;
 ```
 
 Valid case:

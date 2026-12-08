@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify imagecreate or imagecreatetruecolor whose width or height is a known integer at most zero.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+imagecreatetruecolor(0, 80);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply positive image dimensions.</li>
+</ul>
+
 ## Detection
 
 - Report imagecreate or imagecreatetruecolor whose width or height is a known integer at most zero.

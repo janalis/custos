@@ -14,6 +14,28 @@ PSR-0/PSR-4 autoloaders locate a class by its name, so a file that declares a
 single class whose name does not match the file name will not be found by the
 autoloader. Point at the class name when file and class names disagree.
 
+## Example
+
+<!-- custos-example: file=invoice.php -->
+
+A class `Invoice` declared in `invoice.php`: the file name differs in case.
+
+Reported in a file named `invoice.php`.
+
+```php{3}
+<?php
+
+class Invoice
+{
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: File name does not match the class name; autoloading may fail.</li>
+</ul>
+
 ## PHP versions
 
 No gating.

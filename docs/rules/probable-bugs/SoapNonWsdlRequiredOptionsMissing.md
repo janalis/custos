@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify new SoapClient with first argument null and fully known options array missing uri or location. Unpacked or dynamically keyed options exclude.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+new SoapClient(null, ['location' => 'https://example.net/soap']);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply location and uri in non-WSDL mode.</li>
+</ul>
+
 ## Detection
 
 - Report new SoapClient with first argument null and fully known options array missing uri or location. Unpacked or dynamically keyed options exclude.

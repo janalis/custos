@@ -44,11 +44,11 @@ Requires PHP 5.5 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$g = (function() { yield 7; yield 11; })(); $g->next(); $g->rewind();
+$g = (function() { yield 7; yield 11; })(); $g->next(); <error descr="Create another generator instead of rewinding it.">$g->rewind()</error>;
 ```
 
 Valid case:

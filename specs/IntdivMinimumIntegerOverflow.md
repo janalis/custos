@@ -47,11 +47,11 @@ Requires PHP 7.0 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-intdiv(PHP_INT_MIN, -1);
+<error descr="Avoid dividing PHP_INT_MIN by negative one.">intdiv(PHP_INT_MIN, -1)</error>;
 ```
 
 Valid case:

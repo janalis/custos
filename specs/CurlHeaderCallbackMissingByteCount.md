@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-curl_setopt($ch, CURLOPT_HEADERFUNCTION, function($ch, $line) { echo $line; });
+<warning descr="Return the consumed header byte count.">curl_setopt($ch, CURLOPT_HEADERFUNCTION, function($ch, $line) { echo $line; })</warning>;
 ```
 
 Valid case:

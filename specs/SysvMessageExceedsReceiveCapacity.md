@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$queue = msg_get_queue(4312); if (msg_send($queue, 8, 'pineapple', false)) { msg_receive($queue, 8, $type, 4, $message, false); }
+$queue = msg_get_queue(4312); if (msg_send($queue, 8, 'pineapple', false)) { <warning descr="Allow enough receive capacity for the message.">msg_receive($queue, 8, $type, 4, $message, false)</warning>; }
 ```
 
 Valid case:

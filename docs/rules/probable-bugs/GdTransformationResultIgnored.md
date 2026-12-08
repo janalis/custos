@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify discarded imagescale or imagecrop return followed by an image encoder receiving same unchanged source image in straight-line scope. Standalone discard and unknown consumers exclude.
 
+## Example
+
+Finding:
+
+```php{5}
+<?php
+
+$canvas = imagecreatetruecolor(32, 32);
+imagescale($canvas, 16, 16);
+imagepng($canvas, $path);
+```
+
+Reported:
+
+<ul>
+<li>line 5: Use the image returned by the transformation.</li>
+</ul>
+
 ## Detection
 
 - Report discarded imagescale or imagecrop return followed by an image encoder receiving same unchanged source image in straight-line scope. Standalone discard and unknown consumers exclude.

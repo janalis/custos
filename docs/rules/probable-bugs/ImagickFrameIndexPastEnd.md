@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify resolved Imagick::setIteratorIndex whose argument is same unchanged receiver getNumberImages result, or a constant index proven at least known positive frame count. Negative indices may have documented special meaning and are excluded.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$image = new Imagick($path);
+$image->setIteratorIndex($image->getNumberImages());
+```
+
+Reported:
+
+<ul>
+<li>line 4: Select an index below the image count.</li>
+</ul>
+
 ## Detection
 
 - Report resolved Imagick::setIteratorIndex whose argument is same unchanged receiver getNumberImages result, or a constant index proven at least known positive frame count. Negative indices may have documented special meaning and are excluded.

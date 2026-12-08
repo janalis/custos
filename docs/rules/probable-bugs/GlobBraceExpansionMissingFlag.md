@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify glob with a constant pattern containing an unescaped brace alternative with a comma when known flags omit GLOB_BRACE. Literal brace matching is intentionally configurable by disabling this heuristic.
 
+## Example
+
+Finding (the rule is off by default: enable it):
+
+```php{3}
+<?php
+
+glob('src/*.{php,phtml}');
+```
+
+Reported:
+
+<ul>
+<li>line 3: Enable brace expansion for this glob pattern.</li>
+</ul>
+
 ## Detection
 
 - Report glob with a constant pattern containing an unescaped brace alternative with a comma when known flags omit GLOB_BRACE. Literal brace matching is intentionally configurable by disabling this heuristic.

@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding (the rule is off by default: enable it):
 
 ```php
 <?php
-if (umask(0077) !== 0077) { throw new RuntimeException(); }
+if (<warning descr="Read the new mask with a separate umask call.">umask(0077) !== 0077</warning>) { throw new RuntimeException(); }
 ```
 
 Valid case:

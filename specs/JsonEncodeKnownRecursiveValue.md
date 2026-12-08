@@ -48,11 +48,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$a = []; $a['loop'] = &$a; json_encode($a, JSON_THROW_ON_ERROR);
+$a = []; $a['loop'] = &$a; <error descr="Remove the cycle before JSON encoding.">json_encode($a, JSON_THROW_ON_ERROR)</error>;
 ```
 
 Valid case:

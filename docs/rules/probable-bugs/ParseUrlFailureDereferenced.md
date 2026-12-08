@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify ordinary unguarded reads of dynamic parse_url results, or literal results with a supported parsing-failure proof. Restrict to array-returning mode; missing keys are another concern.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$parts = parse_url($raw);
+echo $parts['host'];
+```
+
+Reported:
+
+<ul>
+<li>line 4: Reject URL parsing failure before indexing.</li>
+</ul>
+
 ## Detection
 
 A resolved same-file reference parameter, reference capture or global writer

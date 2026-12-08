@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify an assert call containing an assignment to a previously undefined local when a reachable subsequent read requires that local before any unconditional assignment. Restrict to straight-line scope; exclude parameters, global/static locals, references, any earlier local definition or prior read. Do not guess about other side effects.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+assert(($result = 7) > 0);
+echo $result;
+```
+
+Reported:
+
+<ul>
+<li>line 3: Move required assignments outside assertions.</li>
+</ul>
+
 ## Detection
 
 - Report an assert call containing an assignment to a previously undefined local when a reachable subsequent read requires that local before any unconditional assignment. Restrict to straight-line scope; exclude parameters, global/static locals, references, any earlier local definition or prior read. Do not guess about other side effects.

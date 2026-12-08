@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$xml = new SimpleXMLElement('<root/>'); if ($xml->missing === null) { reject(); }
+$xml = new SimpleXMLElement('<root/>'); if (<warning descr="Check XML child existence with isset.">$xml->missing === null</warning>) { reject(); }
 ```
 
 Valid case:

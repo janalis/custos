@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if ($signal = pcntl_sigwaitinfo([SIGTERM], $info)) { handleSignal($signal); }
+if (<warning descr="Reject signal-wait failure before handling the result.">$signal = pcntl_sigwaitinfo([SIGTERM], $info)</warning>) { handleSignal($signal); }
 ```
 
 Valid case:

@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify concatenation of an unchecked realpath result followed by consumption by a resolved filesystem path API; require local exact provenance.
 
+## Example
+
+Finding:
+
+```php{4}
+<?php
+
+$root = realpath($path);
+file_get_contents($root.'/config.json');
+```
+
+Reported:
+
+<ul>
+<li>line 4: Reject canonicalization failure before joining paths.</li>
+</ul>
+
 ## Detection
 
 - Report concatenation of an unchecked realpath result followed by consumption by a resolved filesystem path API; require local exact provenance.

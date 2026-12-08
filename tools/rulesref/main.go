@@ -190,9 +190,11 @@ func page(r meta.Rule, slug string, d meta.Description, md string) string {
 // a Before / After tab pair.
 func example(b *strings.Builder, md string, fix bool) {
 	blocks := specmd.Blocks(specmd.Section(md, "Examples"))
-	if len(blocks) == 0 || blocks[0].Lang != "php" {
+	// A json example is a Composer manifest, shown as written.
+	if len(blocks) == 0 || blocks[0].Lang != "php" && blocks[0].Lang != "json" {
 		return
 	}
+	lang := blocks[0].Lang
 	clean, exps, err := conformance.ParseMarkup([]byte(blocks[0].Body))
 	if err != nil || len(exps) == 0 {
 		return
@@ -200,7 +202,7 @@ func example(b *strings.Builder, md string, fix bool) {
 
 	min, max := specmd.PHP(md)
 	target := phpexample.Version(min, max)
-	if !strings.Contains(blocks[0].Prose, "<!-- custos-example: preserve -->") {
+	if lang == "php" && !strings.Contains(blocks[0].Prose, "<!-- custos-example: preserve -->") {
 		ranges := make([]syntax.Span, len(exps))
 		for i, e := range exps {
 			ranges[i] = syntax.Span{Start: uint32(e.Start), End: uint32(e.End)}
@@ -236,13 +238,16 @@ func example(b *strings.Builder, md string, fix bool) {
 		b.WriteString(note + "\n\n")
 	}
 	after := ""
-	if fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == "php" && !strings.Contains(blocks[1].Body, "descr=\"") && blocks[1].Body != string(clean) {
-		after = string(phpexample.Layout([]byte(blocks[1].Body), target))
+	if fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == lang && !strings.Contains(blocks[1].Body, "descr=\"") && blocks[1].Body != string(clean) {
+		after = blocks[1].Body
+		if lang == "php" {
+			after = string(phpexample.Layout([]byte(after), target))
+		}
 	}
 	if after == "" {
-		fmt.Fprintf(b, "```php%s\n%s```\n", marks, clean)
+		fmt.Fprintf(b, "```%s%s\n%s```\n", lang, marks, clean)
 	} else {
-		fmt.Fprintf(b, "::: code-group\n\n```php%s [Before]\n%s```\n\n```php [After fix]\n%s```\n\n:::\n", marks, clean, after)
+		fmt.Fprintf(b, "::: code-group\n\n```%s%s [Before]\n%s```\n\n```%s [After fix]\n%s```\n\n:::\n", lang, marks, clean, lang, after)
 	}
 	if len(msgs) > 0 {
 		b.WriteString("\nReported:\n\n<ul>\n" + strings.Join(msgs, "\n") + "\n</ul>\n")

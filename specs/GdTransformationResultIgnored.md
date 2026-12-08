@@ -45,11 +45,11 @@ Requires PHP 5.5 or later. Do not apply extension contracts when the resolved AP
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$canvas = imagecreatetruecolor(32, 32); imagescale($canvas, 16, 16); imagepng($canvas, $path);
+$canvas = imagecreatetruecolor(32, 32); imagescale($canvas, 16, 16); <warning descr="Use the image returned by the transformation.">imagepng($canvas, $path)</warning>;
 ```
 
 Valid case:

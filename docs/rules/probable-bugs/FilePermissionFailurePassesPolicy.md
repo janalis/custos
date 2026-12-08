@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+if ((fileperms($path) & 0002) === 0) {
+    return true;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Reject permission lookup failure before checking bits.</li>
+</ul>
+
 ## Detection
 
 - Report unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance.

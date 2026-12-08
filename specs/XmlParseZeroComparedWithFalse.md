@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-if (xml_parse($p, $chunk, true) === false) { reject(); }
+if (<warning descr="Compare XML parsing failure with integer zero.">xml_parse($p, $chunk, true) === false</warning>) { reject(); }
 ```
 
 Valid case:

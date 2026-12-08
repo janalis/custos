@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-range(3, 9, 0);
+<error descr="Supply a nonzero range step.">range(3, 9, 0)</error>;
 ```
 
 Valid case:

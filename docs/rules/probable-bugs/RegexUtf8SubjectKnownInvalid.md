@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify preg_match, preg_match_all, preg_replace or preg_split with known u modifier and a constant subject whose bytes fail strict UTF-8 validation; exclude byte-oriented patterns.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+preg_match('~.+~u', "\xFF");
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply valid UTF-8 to a Unicode pattern.</li>
+</ul>
+
 ## Detection
 
 - Report preg_match, preg_match_all, preg_replace or preg_split with known u modifier and a constant subject whose bytes fail strict UTF-8 validation; exclude byte-oriented patterns.

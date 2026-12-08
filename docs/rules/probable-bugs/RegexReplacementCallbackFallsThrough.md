@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify preg_replace_callback with an inline callback having a reachable fallthrough path and no generator semantics. An explicit return on every path excludes.
 
+## Example
+
+Finding:
+
+```php{3}
+<?php
+
+preg_replace_callback('~[a-z]+~', function ($m) { strtoupper($m[0]); }, $text);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Return the replacement from the callback.</li>
+</ul>
+
 ## Detection
 
 - Report preg_replace_callback with an inline callback having a reachable fallthrough path and no generator semantics. An explicit return on every path excludes.

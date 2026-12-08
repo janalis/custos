@@ -44,11 +44,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-$mask = 2 << -3;
+$mask = <error descr="Supply a nonnegative shift count.">2 << -3</error>;
 ```
 
 Valid case:

@@ -46,11 +46,11 @@ Available on every supported PHP version where the referenced API exists. Do not
 
 ## Examples
 
-Finding (enable the rule explicitly when disabled by default):
+Finding:
 
 ```php
 <?php
-str_pad('q', 8, '');
+<error descr="Supply a nonempty padding string.">str_pad('q', 8, '')</error>;
 ```
 
 Valid case:

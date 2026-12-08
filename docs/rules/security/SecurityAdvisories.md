@@ -26,6 +26,35 @@ Throughout this spec:
 - **DEV** is the effective development-package list (option
   `optionConfiguration`, see Options).
 
+## Example
+
+All examples assume both bool options on and the default DEV list.
+
+<!-- custos-example: option REPORT_MISSING_ROAVE_ADVISORIES=true -->
+
+Misplaced packages plus missing advisory (new section, F1):
+
+Reported with the option `REPORT_MISSING_ROAVE_ADVISORIES` set to `true`.
+
+```json{3,6}
+{
+  "name": "bakery/oven",
+  "require": {
+    "php": ">=8.1",
+    "guzzlehttp/guzzle": "^7.0",
+    "Mockery/Mockery": "^1.6"
+  },
+  "license": "MIT"
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Add the security advisories package (dev-latest) to require-dev.</li>
+<li>line 6: Development package in require; move it to require-dev.</li>
+</ul>
+
 ## PHP versions
 
 Not applicable (JSON input).
