@@ -50,11 +50,14 @@ Diagnostics have no explicit gating. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function byteCounts(string $text, array $queries) {
+
+function byteCounts(string $text, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index substring byte positions: repeated slicing and counting can become O(n+q log n) time with O(n) auxiliary space.">foreach ($queries as $query) {
         $out[] = substr_count(substr($text, $query[0], $query[1]), $query[2]);
-    }
+    }</warning>
+
     return $out;
 }
 ```

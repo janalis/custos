@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated prepending when a function only collects an array’s values in reverse order.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function reversed(array $items)
+{
+    $result = [];
+    foreach ($items as $value) {
+        array_unshift($result, $value);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Reverse the array values directly: O(n²) repeated prepending becomes O(n) for a scalar array.</li>
+</ul>
+
 ## Detection
 
 A named function with one ordinary, nonreference array parameter has exactly three statements: initialize a separate local output to an empty array, iterate the input by value without a key variable, and return the output. The foreach body is exactly one global array_unshift call with two ordinary positional arguments: the output and current value. Input, output and value variables have distinct names. The function does not return by reference, use a variadic or default parameter, refer to superglobals, contain body comments, or run in a file using ticks.

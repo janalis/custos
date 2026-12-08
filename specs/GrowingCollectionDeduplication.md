@@ -63,19 +63,21 @@ PHP 5.3 and later. Only default string comparison and `SORT_STRING` are in scope
 ## Examples
 
 ```php
-function distinctPrefixes(array $items) {
+function distinctPrefixes(array $items)
+{
     $values = [];
     foreach ($items as $item) {
         if (is_string($item)) {
             $values[] = $item;
-            echo count(array_unique($values));
+            echo count(<warning descr="Avoid repeatedly deduplicating a growing collection; maintain membership incrementally when valid.">array_unique($values)</warning>);
         }
     }
 }
 ```
 
 ```php
-function compactDuringCollection(array $items) {
+function compactDuringCollection(array $items)
+{
     $values = [];
     foreach ($items as $item) {
         if (is_string($item)) {

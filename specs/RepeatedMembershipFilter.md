@@ -52,13 +52,16 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function matchingValues(array $left, array $right) {
+
+function matchingValues(array $left, array $right)
+{
     $result = [];
-    foreach ($left as $value) {
+    <warning descr="Index membership once: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space; preserve left duplicates and first-to-last order.">foreach ($left as $value) {
         if (in_array($value, $right, true)) {
             $result[] = $value;
         }
-    }
+    }</warning>
+
     return $result;
 }
 ```

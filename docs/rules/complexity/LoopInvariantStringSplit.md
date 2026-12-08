@@ -15,6 +15,24 @@ loop. Reusing a result may avoid repeated input processing and array creation.
 This diagnostic does not assume the call executes when the loop has no
 iterations, and provides no eager-hoisting quick-fix.
 
+## Example
+
+```php{4}
+function parsedRows(string $text, array $items)
+{
+    foreach ($items as $item) {
+        $parts = explode(',', $text);
+        echo count($parts);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Avoid repeatedly splitting unchanged input; reuse the split result when valid.</li>
+</ul>
+
 ## Detection
 
 Require a direct resolved global `explode` or `str_split` call in a repeating

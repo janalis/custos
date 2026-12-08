@@ -313,17 +313,22 @@ func (g *growthModel) process(c *scanCallable, n syntax.Node, parts []growthPart
 			root = "$" + c.params[p.param].Var.Name
 		}
 		fact := ScanFact{Kind: GrowingStateSerialization, Span: n.Span(), Source: root, Offset: paths[0], Via: via, Repeated: true, Conditional: p.conditional, Unknown: []string{"work follows the sum of retained state sizes; payload sizes and iteration count are not proven"}}
+		// The conditions are map keys: collect them first so the reasons
+		// come in one order, once each, in full and incremental builds alike.
+		var dispatch, configured, references bool
 		for condition := range p.excluded {
-			if strings.Contains(condition, "?dispatch") {
-				fact.Unknown = append(fact.Unknown, "overridable helper dispatch is not proven")
-			}
-			if strings.Contains(condition, "?configured-exclusion") {
-				fact.Unknown = append(fact.Unknown, "configured exclusions may remove the growth path")
-			}
-			if strings.Contains(condition, "?reference-effects") {
-				fact.Unknown = append(fact.Unknown, "a prior reference-capable call leaves initial contents or escaped aliases unknown")
-			}
-
+			dispatch = dispatch || strings.Contains(condition, "?dispatch")
+			configured = configured || strings.Contains(condition, "?configured-exclusion")
+			references = references || strings.Contains(condition, "?reference-effects")
+		}
+		if dispatch {
+			fact.Unknown = append(fact.Unknown, "overridable helper dispatch is not proven")
+		}
+		if configured {
+			fact.Unknown = append(fact.Unknown, "configured exclusions may remove the growth path")
+		}
+		if references {
+			fact.Unknown = append(fact.Unknown, "a prior reference-capable call leaves initial contents or escaped aliases unknown")
 		}
 		found := false
 		for i, old := range g.facts[c.file.Path] {

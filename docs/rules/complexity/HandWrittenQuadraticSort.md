@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Replace an adjacent-swap quadratic sort with a builtin sort when the input is an integer list.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function ordered(array $items)
+{
+    $n = count($items);
+    for ($i = 0; $i < $n; ++$i) {
+        for ($j = 0; $j < $n - $i - 1; ++$j) {
+            if ($items[$j] > $items[$j + 1]) {
+                $saved = $items[$j];
+                $items[$j] = $items[$j + 1];
+                $items[$j + 1] = $saved;
+            }
+        }
+    }
+
+    return $items;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Replace the adjacent-swap sort: O(n²) comparisons can become expected O(n*log(n)) for an integer list.</li>
+</ul>
+
 ## Detection
 
 A named function with one nonreference array parameter contains exactly a global count assignment using one ordinary positional argument, a pair of canonical adjacent-swap for loops, and a return of the parameter. Both counters initialize to zero and increment by one. The outer counter is less than the count or count minus one. The inner counter is less than count minus one, optionally subtracting the outer counter first. The inner body only compares adjacent elements at the inner counter and that counter plus one, then uses exactly three plain assignments through a temporary variable to swap those elements. A greater-than comparison sorts ascending; a less-than comparison sorts descending. Array, count, counters and temporary names must all differ.

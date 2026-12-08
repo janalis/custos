@@ -63,19 +63,21 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function totals(array $items) {
+function totals(array $items)
+{
     $values = [];
     foreach ($items as $item) {
         if (is_int($item)) {
             $values[] = $item;
-            echo array_sum($values);
+            echo <warning descr="Avoid repeatedly aggregating a growing collection; maintain an incremental result when valid.">array_sum($values)</warning>;
         }
     }
 }
 ```
 
 ```php
-function independentTotals(array $items) {
+function independentTotals(array $items)
+{
     foreach ($items as $item) {
         if (is_int($item)) {
             $values = [$item];

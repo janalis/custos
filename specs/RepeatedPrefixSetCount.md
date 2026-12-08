@@ -46,15 +46,20 @@ Requires PHP 8.0 or later.
 
 ```php
 <?php
-function prefixCounts(array $texts, array $prefixes) {
+
+function prefixCounts(array $texts, array $prefixes)
+{
     $out = [];
-    foreach ($texts as $text) {
+    <warning descr="Index prefix multiplicities: repeated prefix-set counting can become O(B+T) expected time with O(B) auxiliary space.">foreach ($texts as $text) {
         $count = 0;
         foreach ($prefixes as $prefix) {
-            if (str_starts_with($text, $prefix)) { $count++; }
+            if (str_starts_with($text, $prefix)) {
+                ++$count;
+            }
         }
         $out[] = $count;
-    }
+    }</warning>
+
     return $out;
 }
 ```

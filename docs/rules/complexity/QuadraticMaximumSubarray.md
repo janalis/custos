@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Replace a canonical quadratic maximum-subarray scan with a linear running sum.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15}
+<?php
+
+function maximumSum(array $values)
+{
+    $size = count($values);
+    $best = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $sum = 0;
+        for ($j = $i; $j < $size; ++$j) {
+            $sum += $values[$j];
+            if ($sum > $best) {
+                $best = $sum;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Keep a running maximum-subarray sum: quadratic scans can become O(n) time with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the best sum to zero, and visits each starting index in an outer counted loop. Each outer iteration initializes a running sum to zero. An inner counted loop starts at the outer index and visits the remaining indices, adding each input value to the running sum. When the running sum exceeds the best sum, it assigns the running sum to the best. The callable returns the best sum.

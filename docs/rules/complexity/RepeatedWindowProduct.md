@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain each fixed-width window product instead of repeatedly slicing and multiplying. Repeated work can become O(n) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function products(array $values, int $width)
+{
+    $out = [];
+    for ($index = 0; $index <= count($values) - $width; ++$index) {
+        $out[] = array_product(array_slice($values, $index, $width));
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain a rolling window product: repeated slicing and multiplication can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 An exact function, method or closure accepts an ordinary array and integer width, initializes an empty output list, and iterates an index from zero through global count(values) minus width, inclusive, incrementing once each iteration. Append global array_product(array_slice(values, index, width)) and return the list. Require positional arguments, distinct ordinary local roles and no additional effects. Exclude reference callables, parameters or captures, defaults, variadics, superglobals and captured algorithm-role locals.

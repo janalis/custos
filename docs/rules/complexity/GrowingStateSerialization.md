@@ -16,6 +16,25 @@ sites. If each iteration adds a bounded amount and processes the retained
 accumulation, that sum can be quadratic in the iteration count. Unknown payload
 sizes, dispatch, and iteration counts remain unknown.
 
+## Example
+
+```php{6}
+function collect(array $items)
+{
+    $state = [];
+    foreach ($items as $item) {
+        $state['errors'][] = $item;
+        echo serialize($state);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Avoid repeatedly serializing growing state; process only the retained data needed.</li>
+</ul>
+
 ## Detection
 
 Track ordinary array append and string append on loop-carried local roots and

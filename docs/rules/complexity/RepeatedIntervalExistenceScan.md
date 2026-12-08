@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14,15}
+<?php
+
+function intervals(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $count = false;
+        foreach ($values as $value) {
+            if ($value >= $query[0] && $value <= $query[1]) {
+                $count = true;
+                break;
+            }
+        }
+        $result[] = $count;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 Two ordinary array parameters contain values and queries. Initialize an empty output list. For each query initialize a flag to false. Scan values; when value is greater than or equal to query element zero and less than or equal to query element one, set the flag true and break. Append the flag and return the output list. Require exact whole-function bodies, distinct ordinary locals, by-value loops without key bindings, ordinary array parameters without defaults or references, and no alternative branches or extra work. Exclude superglobals. Comments and ticks declarations prevent a quick-fix; allow strict-types declarations.

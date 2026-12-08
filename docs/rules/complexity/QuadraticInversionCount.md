@@ -12,6 +12,33 @@ Group: [Complexity](/rules/#complexity)
 
 Count earlier larger values with compressed ranks instead of comparing every pair of positions. A Fenwick frequency tree can replace O(n²) pair comparisons with O(n log n) time and O(n) auxiliary space.
 
+## Example
+
+```php{7,8,9,10,11,12,13}
+<?php
+
+function inversions(array $values)
+{
+    $total = 0;
+    $n = count($values);
+    for ($i = 0; $i < $n; ++$i) {
+        for ($j = $i + 1; $j < $n; ++$j) {
+            if ($values[$i] > $values[$j]) {
+                ++$total;
+            }
+        }
+    }
+
+    return $total;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Count earlier larger ranks: O(n²) pair comparisons can become O(n log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has one ordinary array parameter without a reference, default or variadic binding and does not return by reference. Its only statements initialize a separate total to decimal integer zero, store the input's global count in a local bound, run the nested loops and return the total.

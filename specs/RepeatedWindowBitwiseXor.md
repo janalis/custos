@@ -46,13 +46,18 @@ Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or l
 
 ```php
 <?php
-function windowXors(array $values, int $width) {
+
+function windowXors(array $values, int $width)
+{
     $out = [];
-    for ($index = 0; $index <= count($values) - $width; $index++) {
+    <warning descr="Maintain a rolling window XOR: repeated slicing and XOR can become O(n) time with O(n) auxiliary space.">for ($index = 0; $index <= count($values) - $width; ++$index) {
         $mask = 0;
-        foreach (array_slice($values, $index, $width) as $value) { $mask ^= $value; }
+        foreach (array_slice($values, $index, $width) as $value) {
+            $mask ^= $value;
+        }
         $out[] = $mask;
-    }
+    }</warning>
+
     return $out;
 }
 ```

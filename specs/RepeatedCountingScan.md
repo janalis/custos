@@ -44,17 +44,20 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function categoryCounts(array $keys, array $rows) {
+
+function categoryCounts(array $keys, array $rows)
+{
     $counts = [];
-    foreach ($keys as $key) {
+    <warning descr="Count rows once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero counts and native result keys.">foreach ($keys as $key) {
         $count = 0;
         foreach ($rows as $row) {
             if ($row['category'] === $key) {
-                $count++;
+                ++$count;
             }
         }
         $counts[$key] = $count;
-    }
+    }</warning>
+
     return $counts;
 }
 ```

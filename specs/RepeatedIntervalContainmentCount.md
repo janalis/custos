@@ -54,17 +54,20 @@ Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
 
 ```php
 <?php
-function containment_counts(array $intervals, array $queries) {
+
+function containment_counts(array $intervals, array $queries)
+{
     $result = [];
-    foreach ($queries as $query) {
+    <warning descr="Sweep sorted endpoints for containment counts: O(n*q) scans can become O((n+q) log(n+q)) time with O(n+q) auxiliary space.">foreach ($queries as $query) {
         $count = 0;
         foreach ($intervals as $interval) {
             if ($interval[0] >= $query[0] && $interval[1] <= $query[1]) {
-                $count++;
+                ++$count;
             }
         }
         $result[] = $count;
-    }
+    }</warning>
+
     return $result;
 }
 ```

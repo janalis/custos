@@ -56,9 +56,11 @@ Diagnostics have no restriction. Quick-fixes require PHP 8.0 or newer.
 
 ```php
 <?php
-function nearest_values(array $values, array $queries) {
+
+function nearest_values(array $values, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Sort nearest-value candidates once: O(n*q) scans can become O((n+q) log n) time with O(n) auxiliary space.">foreach ($queries as $query) {
         $best = null;
         $distance = PHP_INT_MAX;
         foreach ($values as $value) {
@@ -69,7 +71,8 @@ function nearest_values(array $values, array $queries) {
             }
         }
         $out[] = $best;
-    }
+    }</warning>
+
     return $out;
 }
 ```

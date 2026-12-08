@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Test suffixes directly instead of searching the entire string for every needle.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function suffixResults(string $text, array $needles)
+{
+    $result = [];
+    foreach ($needles as $needle) {
+        $result[] = strrpos($text, $needle) === strlen($text) - strlen($needle);
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Test suffixes directly: replace repeated whole-string searches with suffix comparisons; preserve empty needles and binary strings.</li>
+</ul>
+
 ## Detection
 
 A function with ordinary string-text and array-needles parameters initializes an empty output list, iterates over needles, appends strict identity between strrpos(text, needle) and strlen(text) minus strlen(needle), and returns the output. The text, needles, iteration value and result are distinct ordinary variables. Iteration has no key or reference binding and contains no additional work. All calls resolve to the named global builtins with ordinary positional arguments. The search is on the left of the strict identity; the length subtraction is on the right. Exclude default, reference or variadic parameters and superglobals. Comments, ticks, and files containing line-number magic constants exclude the candidate. Generated source lines could otherwise change observed results in an unrelated function. Strict-types declarations are allowed.

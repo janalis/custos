@@ -12,6 +12,32 @@ Group: [Complexity](/rules/#complexity)
 
 Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.
 
+## Example
+
+```php{6,7,8,9,10,11,12}
+<?php
+
+function pairs(array $xs, array $ys)
+{
+    $out = [];
+    foreach ($xs as $x) {
+        foreach ($ys as $y) {
+            if ($x['id'] === $y['ref']) {
+                $out[] = [$x, $y];
+            }
+        }
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.</li>
+</ul>
+
 ## Detection
 
 Two by-value foreach loops traverse distinct variable collections with distinct value variables. The inner body compares two literal string fields using strict identity. When equal, it appends exactly the outer and inner rows as a two-element list to a separate local output array. There are no alternative branches.

@@ -52,17 +52,20 @@ Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
 
 ```php
 <?php
-function overlap_counts(array $intervals, array $queries) {
+
+function overlap_counts(array $intervals, array $queries)
+{
     $result = [];
-    foreach ($queries as $query) {
+    <warning descr="Sort endpoints once for overlap counts: O(n*q) scans can become O((n+q) log n) time with O(n) auxiliary space.">foreach ($queries as $query) {
         $count = 0;
         foreach ($intervals as $interval) {
             if ($interval[0] <= $query[1] && $interval[1] >= $query[0]) {
-                $count++;
+                ++$count;
             }
         }
         $result[] = $count;
-    }
+    }</warning>
+
     return $result;
 }
 ```

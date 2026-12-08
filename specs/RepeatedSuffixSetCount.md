@@ -46,15 +46,20 @@ Requires PHP 8.0 or later.
 
 ```php
 <?php
-function suffixCounts(array $texts, array $suffixes) {
+
+function suffixCounts(array $texts, array $suffixes)
+{
     $out = [];
-    foreach ($texts as $text) {
+    <warning descr="Index suffix multiplicities: repeated suffix-set counting can become O(B+T) expected time with O(B) auxiliary space.">foreach ($texts as $text) {
         $count = 0;
         foreach ($suffixes as $suffix) {
-            if (str_ends_with($text, $suffix)) { $count++; }
+            if (str_ends_with($text, $suffix)) {
+                ++$count;
+            }
         }
         $out[] = $count;
-    }
+    }</warning>
+
     return $out;
 }
 ```

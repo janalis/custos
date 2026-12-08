@@ -12,6 +12,39 @@ Group: [Complexity](/rules/#complexity)
 
 Sum subarray ranges using maximum and minimum ownership spans instead of visiting every interval.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15,16,17,18,19}
+<?php
+
+function rangeSum(array $values)
+{
+    $size = count($values);
+    $total = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $minimum = PHP_INT_MAX;
+        $maximum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            if ($values[$end] < $minimum) {
+                $minimum = $values[$end];
+            }
+            if ($values[$end] > $maximum) {
+                $maximum = $values[$end];
+            }
+            $total += $maximum - $minimum;
+        }
+    }
+
+    return $total;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Sum maximum and minimum ownership spans: quadratic range-sum scans can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the total to zero, and visits starting indices in an outer counted loop. Each iteration initializes a minimum to the global PHP_INT_MAX and a maximum to zero. An inner loop starts at that index and visits the remaining values. It conditionally updates the minimum when the current value is smaller, then the maximum when the value is greater, and adds maximum minus minimum to the total. The callable returns the total.

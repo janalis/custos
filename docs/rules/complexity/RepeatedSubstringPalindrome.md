@@ -12,6 +12,29 @@ Group: [Complexity](/rules/#complexity)
 
 Index odd and even byte-palindrome radii once instead of copying and reversing each queried substring. Repeated O(q*w) work can become O(n+q) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9}
+<?php
+
+function palindromeRanges(string $text, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $slice = substr($text, $query[0], $query[1]);
+        $out[] = $slice === strrev($slice);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index substring palindrome radii: repeated slicing and reversal can become O(n+q) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with ordinary string-text and array-query parameters initializes an empty output list. For each query it assigns global substr(text, query[0], query[1]) to a distinct local slice, appends slice strictly identical to global strrev(slice), and returns the output. Require exact bodies, distinct ordinary locals, square-bracket indexes, ordinary positional builtin arguments and by-value iteration without key binding. Exclude reference callables and parameters, defaults, variadics, superglobals, reference captures and captured algorithm-role locals.

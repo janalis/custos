@@ -48,11 +48,14 @@ Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or l
 
 ```php
 <?php
-function products(array $values, int $width) {
+
+function products(array $values, int $width)
+{
     $out = [];
-    for ($index = 0; $index <= count($values) - $width; $index++) {
+    <warning descr="Maintain a rolling window product: repeated slicing and multiplication can become O(n) time with O(n) auxiliary space.">for ($index = 0; $index <= count($values) - $width; ++$index) {
         $out[] = array_product(array_slice($values, $index, $width));
-    }
+    }</warning>
+
     return $out;
 }
 ```

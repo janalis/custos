@@ -50,11 +50,14 @@ Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or l
 
 ```php
 <?php
-function rangeProducts(array $values, array $queries) {
+
+function rangeProducts(array $values, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index range products: repeated slice multiplication can become O(n + q) time with O(n) auxiliary space.">foreach ($queries as $query) {
         $out[] = array_product(array_slice($values, $query[0], $query[1]));
-    }
+    }</warning>
+
     return $out;
 }
 ```

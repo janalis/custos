@@ -12,6 +12,27 @@ Group: [Complexity](/rules/#complexity)
 
 Report default native filtering repeated over a collection retaining loop-carried append growth. The regional work counts visited entries and output entries, without assuming every input is retained.
 
+## Example
+
+```php{7}
+function selected(array $items)
+{
+    $values = [];
+    foreach ($items as $value) {
+        if (is_int($value) || is_string($value)) {
+            $values[] = $value;
+            $filtered = array_filter($values);
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly filtering a growing collection; defer full-collection work when possible.</li>
+</ul>
+
 ## Detection
 
 Require a proven native array whose retained elements are native integers or strings, including mixtures of those types. Recognize a resolved global `array_filter` call with exactly one ordinary positional argument. Growth must survive a repeating loop backedge. Resolved forwarding helpers may preserve the same native argument proof.

@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Sort once and binary-search ranks instead of scanning all values for each query: O(n*q) rank counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function ranks(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $rank = 0;
+        foreach ($values as $value) {
+            if ($value < $query) {
+                ++$rank;
+            }
+        }
+        $result[] = $rank;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sort once and binary-search ranks: O(n*q) counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space; count every strictly smaller value.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an empty output list, iterates over queries, initializes a local integer rank to zero, scans values, increments rank when the value is strictly less than the query, appends rank to the output, and returns the output. Both loops are by value without key binding. Each body contains exactly the recognized statements, and the comparison has no alternative branch. Collections, query, value, rank and result variables are distinct. Exclude default, variadic or reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

@@ -46,16 +46,19 @@ The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function firstRows(array $keys, array $rows) {
+
+function firstRows(array $keys, array $rows)
+{
     $result = [];
-    foreach ($keys as $key) {
+    <warning descr="Index first matching rows: repeated scans can become expected O(n+m) lookups.">foreach ($keys as $key) {
         foreach ($rows as $row) {
             if ($row['group'] === $key) {
                 $result[$key] = $row;
                 break;
             }
         }
-    }
+    }</warning>
+
     return $result;
 }
 ```

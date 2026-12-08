@@ -12,6 +12,25 @@ Group: [Complexity](/rules/#complexity)
 
 Find an extremum directly instead of sorting an array only to read its first value. A linear minimum or maximum scan replaces O(n log n) modeled sorting work with O(n) time and O(1) auxiliary space.
 
+## Example
+
+```php{5}
+<?php
+
+function smallest(array $values)
+{
+    sort($values);
+
+    return $values[0];
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Find the extremum directly: sorting only to read its first value can become O(n) time with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has one ordinary array parameter and exactly two statements: a global sort or rsort call with that parameter as its sole positional argument, followed by a return of that array's element at integer index zero. The parameter has no default, reference or variadic binding, the function does not return by reference, and its parameter is not a superglobal. No explicit sort flags, named arguments, argument unpacking or reference arguments are accepted.

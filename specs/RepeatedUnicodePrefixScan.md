@@ -45,7 +45,14 @@ PHP 5.3 and later, with syntax and native API availability determined by the con
 ## Examples
 
 ```php
-<?php function countPrefixes($text) { for ($i = 0; $i < strlen($text); $i++) { grapheme_strlen(substr($text, 0, $i)); } }
+<?php
+
+function countPrefixes($text)
+{
+    for ($i = 0; $i < strlen($text); ++$i) {
+        <warning descr="Avoid rescanning growing Unicode prefixes.">grapheme_strlen(substr($text, 0, $i))</warning>;
+    }
+}
 ```
 
 ## Divergences

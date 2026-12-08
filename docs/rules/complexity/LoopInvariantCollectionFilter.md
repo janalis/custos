@@ -12,6 +12,24 @@ Group: [Complexity](/rules/#complexity)
 
 Report direct default native filtering repeated over an unchanged collection of native integers or strings. Reusing the result may avoid repeated entry processing and output construction.
 
+## Example
+
+```php{5}
+function filtered(array $items)
+{
+    $values = [0, 'alpha', 2];
+    foreach ($items as $item) {
+        $selected = array_filter($values);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Avoid repeatedly filtering an unchanged collection; reuse the filtered result when valid.</li>
+</ul>
+
 ## Detection
 
 Require a resolved global `array_filter` call with exactly one ordinary positional native array argument. All elements must be native integers or strings, including mixtures. Prove that the collection contents, keys, and order remain unchanged across a repeating loop. Recognize direct native calls only.

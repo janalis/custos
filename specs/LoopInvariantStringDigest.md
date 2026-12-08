@@ -42,10 +42,11 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function digests(array $items) {
+function digests(array $items)
+{
     $text = 'stable';
     foreach ($items as $item) {
-        $digest = sha1($text);
+        $digest = <warning descr="Avoid repeatedly hashing unchanged text; reuse the digest when valid.">sha1($text)</warning>;
     }
 }
 ```

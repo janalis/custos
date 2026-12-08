@@ -12,6 +12,32 @@ Group: [Complexity](/rules/#complexity)
 
 Count right-side frequencies instead of comparing the full Cartesian product: O(n*m) strict equal-pair counting becomes expected O(n+m) time with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12}
+<?php
+
+function matchingPairs(array $left, array $right)
+{
+    $total = 0;
+    foreach ($left as $a) {
+        foreach ($right as $b) {
+            if ($a === $b) {
+                ++$total;
+            }
+        }
+    }
+
+    return $total;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Count right-side frequencies: O(n*m) strict comparisons become expected O(n+m) time with O(m) auxiliary space; retain full Cartesian duplicate multiplicities.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an integer total to zero, iterates over left values and then right values, increments total when the values are strictly identical, and returns total. Both loops use distinct ordinary variables without key or reference binding. Each body contains only the recognized statement, and the comparison has no alternative branch. Collections, iteration variables and total are distinct. Exclude default, reference and variadic parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

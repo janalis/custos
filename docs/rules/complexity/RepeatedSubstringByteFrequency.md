@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Index byte positions once instead of copying and counting every queried substring. Repeated O(q*w) copying and scanning can become O(n+q log n) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function byteCounts(string $text, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $out[] = substr_count(substr($text, $query[0], $query[1]), $query[2]);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index substring byte positions: repeated slicing and counting can become O(n+q log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or closure with ordinary string-text and array-query parameters initializes an empty output list. Each query appends global substr_count(global substr(text, query[0], query[1]), query[2]), then the callable returns the list. Require exact bodies, distinct ordinary locals, positional resolved builtin arguments, square-bracket query indexes and by-value iteration without key binding. Exclude reference callables, reference/default/variadic parameters, superglobals, reference captures and captured algorithm-role locals.

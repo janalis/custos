@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated string prefix copying when a function only joins array fragments in reverse order.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function joined(array $fragments)
+{
+    $result = '';
+    foreach ($fragments as $fragment) {
+        $result = $fragment.$result;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Join reversed fragments: O(n*(L+1)) repeated prefix copying can become O(n+L) time.</li>
+</ul>
+
 ## Detection
 
 A named function with one ordinary, nonreference array parameter has exactly three statements: initialize a separate local output to an empty string, iterate the input by value without a key variable, and return the output. The foreach body only assigns the current fragment concatenated before the output back to that output. Input, output and fragment variables have distinct names. The function does not return by reference, use a variadic or default parameter, refer to superglobals, contain body comments, or run in a file using ticks.

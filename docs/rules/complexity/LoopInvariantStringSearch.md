@@ -12,6 +12,24 @@ Group: [Complexity](/rules/#complexity)
 
 Report direct native string searches repeated with unchanged native string inputs in a loop. Reusing a result may avoid repeated scanning; early matches can reduce work.
 
+## Example
+
+```php{5}
+function matches(array $items)
+{
+    $text = 'alpha,beta';
+    foreach ($items as $item) {
+        $position = strpos($text, 'beta');
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Avoid repeatedly searching unchanged strings; reuse the search result when valid.</li>
+</ul>
+
 ## Detection
 
 Require a resolved global `strpos`, `substr_count`, or `str_contains` call with exactly two ordinary positional native string arguments. Both haystack and needle must remain unchanged across a repeating loop, and the needle must be proven nonempty. Recognize direct native calls only; forwarding helpers are outside this rule’s scope. `str_contains` requires PHP 8.0 or later.

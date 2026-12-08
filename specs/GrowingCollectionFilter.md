@@ -42,12 +42,13 @@ PHP 5.3 and later, subject to the native function’s availability.
 ## Examples
 
 ```php
-function selected(array $items) {
+function selected(array $items)
+{
     $values = [];
     foreach ($items as $value) {
         if (is_int($value) || is_string($value)) {
             $values[] = $value;
-            $filtered = array_filter($values);
+            $filtered = <warning descr="Avoid repeatedly filtering a growing collection; defer full-collection work when possible.">array_filter($values)</warning>;
         }
     }
 }

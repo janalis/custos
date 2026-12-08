@@ -44,11 +44,14 @@ The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function distinctWindows(array $items, int $width) {
+
+function distinctWindows(array $items, int $width)
+{
     $result = [];
-    for ($i = 0; $i <= count($items) - $width; $i++) {
+    <warning descr="Maintain rolling distinct counts: repeated slice deduplication can become expected O(n) time for integer windows.">for ($i = 0; $i <= count($items) - $width; ++$i) {
         $result[] = count(array_unique(array_slice($items, $i, $width)));
-    }
+    }</warning>
+
     return $result;
 }
 ```

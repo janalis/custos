@@ -12,6 +12,29 @@ Group: [Complexity](/rules/#complexity)
 
 Answer repeated byte-anagram queries from byte-position indexes. Repeated slicing and counting can become O(n + sigma q log n) time with O(n + sigma) auxiliary space, excluding output, where sigma is the number of distinct text bytes and is at most 256.
 
+## Example
+
+```php{6,7,8,9}
+<?php
+
+function anagramQueries(string $text, array $queries)
+{
+    $out = [];
+    foreach ($queries as $query) {
+        $out[] = count_chars(substr($text, $query[0], $query[2]), 1)
+            === count_chars(substr($text, $query[1], $query[2]), 1);
+    }
+
+    return $out;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index substring byte counts: repeated anagram queries can become O(n + sigma q log n) time with O(n + sigma) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 An exact function, method or closure with string text and array query parameters initializes an empty output list. For each query append the strict equality of global count_chars(substr(text, query[0], query[2]), 1) and count_chars(substr(text, query[1], query[2]), 1), then return the list. Require positional arguments, distinct ordinary local roles, an unkeyed by-value loop and no extra effects. Exclude reference callables, parameters and captures, defaults, variadics, superglobals and captured algorithm-role locals.

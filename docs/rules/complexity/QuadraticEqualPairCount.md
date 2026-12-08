@@ -12,6 +12,33 @@ Group: [Complexity](/rules/#complexity)
 
 Count prior occurrences instead of comparing every pair: O(n²) strict equal-pair counting becomes expected O(n) time with O(n) auxiliary space.
 
+## Example
+
+```php{7,8,9,10,11,12,13}
+<?php
+
+function equalPairs(array $values)
+{
+    $total = 0;
+    $n = count($values);
+    for ($i = 0; $i < $n; ++$i) {
+        for ($j = $i + 1; $j < $n; ++$j) {
+            if ($values[$i] === $values[$j]) {
+                ++$total;
+            }
+        }
+    }
+
+    return $total;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Count prior occurrences: O(n²) strict pair comparisons become expected O(n) time with O(n) auxiliary space; count each unordered equal pair once.</li>
+</ul>
+
 ## Detection
 
 A function with one ordinary array parameter initializes an integer total to zero, saves count of the input to a local variable, traverses indices i from zero and j from i+1 while both are below the saved count, increments total when the two indexed values are strictly identical, and returns total. Both loops increment their own index by one, each body contains only the recognized statement, and the comparison has no alternative branch. Input, total, count and indices are distinct ordinary variables. The count call resolves to the builtin with one ordinary positional argument. Exclude default, variadic or reference parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

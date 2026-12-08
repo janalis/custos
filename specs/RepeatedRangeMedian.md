@@ -48,13 +48,16 @@ Diagnostics have no restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function rangeMedians(array $values, array $queries) {
+
+function rangeMedians(array $values, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index repeated range middle ranks: repeated slice sorting can become O(n log n+q log n) time with O(n log n) auxiliary space.">foreach ($queries as $query) {
         $slice = array_slice($values, $query[0], $query[1]);
         sort($slice);
         $out[] = $slice[intdiv(count($slice), 2)];
-    }
+    }</warning>
+
     return $out;
 }
 ```

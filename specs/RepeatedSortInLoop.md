@@ -48,7 +48,15 @@ Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or l
 
 ```php
 <?php
-function ordered(array $xs, array $ys) { foreach($xs as $x) { sort($ys); } return $ys; }
+
+function ordered(array $xs, array $ys)
+{
+    foreach ($xs as $x) {
+        <warning descr="Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.">sort($ys)</warning>;
+    }
+
+    return $ys;
+}
 ```
 
 ## Divergences

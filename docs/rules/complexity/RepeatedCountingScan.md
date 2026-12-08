@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Count rows once instead of scanning them for every requested key: O(n*m) repeated counting becomes expected O(n+m) with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function categoryCounts(array $keys, array $rows)
+{
+    $counts = [];
+    foreach ($keys as $key) {
+        $count = 0;
+        foreach ($rows as $row) {
+            if ($row['category'] === $key) {
+                ++$count;
+            }
+        }
+        $counts[$key] = $count;
+    }
+
+    return $counts;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Count rows once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero counts and native result keys.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary parameters initializes an empty result array, loops over requested keys, resets a local counter to integer zero, scans rows, increments the counter exactly once for each row whose literal string field is strictly identical to the requested key, assigns the counter to the result element for that key, and returns the result array. Both loops have by-value variables and no key binding. Every collection, key, row, counter and result variable is distinct. Parameters have no reference, variadic or default behavior. Exclude comments, ticks and superglobals.

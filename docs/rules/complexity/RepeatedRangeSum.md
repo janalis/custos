@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Precompute prefix totals instead of repeatedly copying and summing arbitrary ranges. Worst-case O(n*q) repeated slice work can become O(n+q) time with O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function totals(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $result[] = array_sum(array_slice($values, $query[0], $query[1]));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Precompute range totals: O(n*q) repeated slicing and summing can become O(n+q) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary values-array parameter followed by an ordinary queries-array parameter, with no references, defaults or variadics. Its only statements initialize a separate result array to empty, traverse queries by value with a plain query variable and no key binding, and return the result.

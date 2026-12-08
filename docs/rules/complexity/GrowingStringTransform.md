@@ -15,6 +15,27 @@ loop-carried nonempty append growth. The modeled region counts processed and
 produced bytes across calls. It does not assert a universal whole-function
 quadratic bound or equivalent incremental transformation.
 
+## Example
+
+```php{7}
+function reversedPrefixes(array $pieces)
+{
+    $text = '';
+    foreach ($pieces as $piece) {
+        if (is_string($piece) && '' !== $piece) {
+            $text .= $piece;
+            echo strrev($text);
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly transforming a growing string; defer full-string work when possible.</li>
+</ul>
+
 ## Detection
 
 Require proven native string state, nonempty append growth retained across a

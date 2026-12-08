@@ -12,6 +12,33 @@ Group: [Complexity](/rules/#complexity)
 
 Index the first matching row once instead of scanning all rows for every requested key.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13}
+<?php
+
+function firstRows(array $keys, array $rows)
+{
+    $result = [];
+    foreach ($keys as $key) {
+        foreach ($rows as $row) {
+            if ($row['group'] === $key) {
+                $result[$key] = $row;
+                break;
+            }
+        }
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index first matching rows: repeated scans can become expected O(n+m) lookups.</li>
+</ul>
+
 ## Detection
 
 A named function with ordinary, nonreference array parameters for requested keys and rows has exactly three statements: initialize a distinct local output to an empty array, iterate requested keys by value without a key variable, and return the output. Each request iteration contains only a by-value, keyless rows loop. The inner body only tests row[group] === requestedKey, where group is an ordinary noninterpolated quoted string literal. On a match it assigns the entire current row to output[requestedKey], then executes a plain break. There are no alternative branches or additional statements. Keys, rows, output, current key and current row names differ and are not superglobals. The function does not return by reference, use variadic or default parameters, contain body comments, or run in a file using ticks.

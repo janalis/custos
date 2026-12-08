@@ -52,15 +52,18 @@ Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
 
 ```php
 <?php
-function has_pair(array $values, int $target) {
+
+function has_pair(array $values, int $target)
+{
     $n = count($values);
-    for ($i = 0; $i < $n; $i++) {
-        for ($j = $i + 1; $j < $n; $j++) {
+    <warning descr="Look up integer complements: O(n²) pair searching can become expected O(n) time with O(n) auxiliary space.">for ($i = 0; $i < $n; ++$i) {
+        for ($j = $i + 1; $j < $n; ++$j) {
             if ($values[$i] + $values[$j] === $target) {
                 return true;
             }
         }
-    }
+    }</warning>
+
     return false;
 }
 ```

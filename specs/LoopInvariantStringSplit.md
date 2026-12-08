@@ -62,16 +62,18 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function parsedRows(string $text, array $items) {
+function parsedRows(string $text, array $items)
+{
     foreach ($items as $item) {
-        $parts = explode(',', $text);
+        $parts = <warning descr="Avoid repeatedly splitting unchanged input; reuse the split result when valid.">explode(',', $text)</warning>;
         echo count($parts);
     }
 }
 ```
 
 ```php
-function changingRows(string $text, array $items) {
+function changingRows(string $text, array $items)
+{
     foreach ($items as $item) {
         $text .= 'x';
         echo count(explode(',', $text));

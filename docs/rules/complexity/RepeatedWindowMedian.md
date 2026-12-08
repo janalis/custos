@@ -12,6 +12,30 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain rolling value frequencies instead of copying and sorting every overlapping window for its indexed middle value. Compressed ranks and a Fenwick frequency tree can replace O(n*w log w) repeated sorting with O(n log n) time and O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10}
+<?php
+
+function middle_windows(array $values, int $width)
+{
+    $result = [];
+    for ($i = 0; $i <= count($values) - $width; ++$i) {
+        $window = array_slice($values, $i, $width);
+        sort($window);
+        $result[] = $window[intdiv(count($window), 2)];
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain rolling middle ranks: O(n*w log w) repeated sorting can become O(n log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary array parameter followed by an integer width parameter, with no references, defaults or variadics. Its only statements initialize a separate result array to empty, run the counted loop and return the result. The function does not return by reference.

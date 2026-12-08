@@ -12,11 +12,47 @@ Group: [Complexity](/rules/#complexity)
 
 Split a string into bytes once instead of repeatedly copying its shrinking suffix. The recognized byte-draining algorithm can improve from O(n²) to O(n) time, where n is the input byte length.
 
+## Example
+
+::: code-group
+
+```php{6,7,8,9} [Before]
+<?php
+
+function bytes(string $remaining)
+{
+    $result = [];
+    while ('' !== $remaining) {
+        $result[] = $remaining[0];
+        $remaining = substr($remaining, 1);
+    }
+
+    return $result;
+}
+```
+
+```php [After fix]
+<?php
+
+function bytes(string $remaining)
+{
+    return $remaining === '' ? [] : \str_split($remaining);
+}
+```
+
+:::
+
+Reported:
+
+<ul>
+<li>line 6: Split the string into bytes once: O(n²) repeated suffix copying can become O(n) time.</li>
+</ul>
+
 ## Detection
 
 The complete function has one ordinary string parameter, with no reference, default or variadic binding, and does not return by reference. Its only statements initialize a separate local result array to empty, run the while loop and return that result.
 
-The loop continues while the input parameter is strictly different from the empty string. Its body has exactly two statements, in order: append the parameter's byte at integer index zero to the result, then assign the global substr of that parameter at integer offset one back to the parameter. The substr call has exactly two positional arguments, with no reference arguments, names or unpacking. Input and output variables must not be superglobals or the reserved this variable.
+The loop continues while the input parameter is strictly different from the empty string, compared in either operand order. Its body has exactly two statements, in order: append the parameter's byte at integer index zero to the result, then assign the global substr of that parameter at integer offset one back to the parameter. The substr call has exactly two positional arguments, with no reference arguments, names or unpacking. Input and output variables must not be superglobals or the reserved this variable.
 
 ## Exceptions (no report)
 

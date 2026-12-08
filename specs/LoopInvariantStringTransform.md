@@ -48,11 +48,13 @@ The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function compute(array $items, string $text) {
 
+function compute(array $items, string $text)
+{
     foreach ($items as $item) {
-        $out[] = strrev($text);
+        $out[] = <warning descr="Cache the invariant computation at its first use in this loop.">strrev($text)</warning>;
     }
+
     return $out;
 }
 ```
@@ -61,13 +63,15 @@ After the risky quick-fix:
 
 ```php
 <?php
-function compute(array $items, string $text) {
 
+function compute(array $items, string $text)
+{
     $__custosInvariant107 = null;
     foreach ($items as $item) {
         $out[] = ($__custosInvariant107 ??= strrev($text));
     }
     unset($__custosInvariant107);
+
     return $out;
 }
 ```

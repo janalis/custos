@@ -46,11 +46,14 @@ The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function keyMembership(array $needles, array $map) {
+
+function keyMembership(array $needles, array $map)
+{
     $result = [];
     foreach ($needles as $needle) {
-        $result[] = in_array($needle, array_keys($map), true);
+        $result[] = <warning descr="Look up integer and noncoercing string keys: eligible checks become expected O(1).">in_array($needle, array_keys($map), true)</warning>;
     }
+
     return $result;
 }
 ```

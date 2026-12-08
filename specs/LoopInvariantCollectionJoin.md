@@ -46,10 +46,11 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function joined(array $items) {
+function joined(array $items)
+{
     $parts = ['alpha', 'beta'];
     foreach ($items as $item) {
-        $text = implode(',', $parts);
+        $text = <warning descr="Avoid repeatedly joining an unchanged collection; reuse the joined result when valid.">implode(',', $parts)</warning>;
     }
 }
 ```

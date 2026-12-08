@@ -15,6 +15,27 @@ append growth. The modeled work counts entries examined and relevant string
 comparison bytes. Early matches can reduce work; no universal whole-function
 quadratic bound or constant-time replacement is assumed.
 
+## Example
+
+```php{7}
+function matchingPrefixes(array $items)
+{
+    $values = [];
+    foreach ($items as $item) {
+        if (is_int($item) || is_string($item)) {
+            $values[] = $item;
+            echo in_array('wanted', $values, true);
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly searching a growing collection; maintain a suitable index when valid.</li>
+</ul>
+
 ## Detection
 
 Require a proven native array whose retained elements are native integers or

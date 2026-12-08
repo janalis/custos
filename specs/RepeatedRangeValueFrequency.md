@@ -48,17 +48,20 @@ Diagnostics have no explicit gating. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function rangeCounts(array $values, array $queries) {
+
+function rangeCounts(array $values, array $queries)
+{
     $out = [];
-    foreach ($queries as $query) {
+    <warning descr="Index range value positions: repeated slicing and counting can become expected O(n+q log n) time with O(n) auxiliary space.">foreach ($queries as $query) {
         $count = 0;
         foreach (array_slice($values, $query[0], $query[1]) as $value) {
             if ($value === $query[2]) {
-                $count++;
+                ++$count;
             }
         }
         $out[] = $count;
-    }
+    }</warning>
+
     return $out;
 }
 ```

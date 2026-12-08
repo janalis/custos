@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Index repeated range minima or maxima instead of copying and scanning every slice. An iterative range tree can replace worst-case O(n*q) repeated work with O(n+q log n) time and O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function minima(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $result[] = min(array_slice($values, $query[0], $query[1]));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Index repeated range extrema: O(n*q) slicing and scanning can become O(n+q log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary values-array parameter followed by an ordinary queries-array parameter, with no references, defaults or variadics. Its only statements initialize a separate result array to empty, traverse queries by value with a plain query variable and no key binding, and return the result.

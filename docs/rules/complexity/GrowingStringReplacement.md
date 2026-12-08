@@ -12,6 +12,25 @@ Group: [Complexity](/rules/#complexity)
 
 Report native replacement repeated over a string retaining nonempty loop-carried growth. Regional work counts examined source bytes and produced output bytes; match distribution affects work.
 
+## Example
+
+```php{6}
+function replaced(array $items)
+{
+    $text = '';
+    foreach ($items as $item) {
+        $text .= 'x';
+        $result = str_replace('x', 'y', $text);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Avoid repeatedly replacing text in a growing string; defer full-string work when possible.</li>
+</ul>
+
 ## Detection
 
 Require a resolved global `str_replace` call with exactly three ordinary positional arguments: nonempty literal string search, literal string replacement, and proven growing native string subject. Growth must survive repeating iterations. Resolved forwarding helpers must preserve these literal and native-source requirements.

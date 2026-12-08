@@ -60,19 +60,21 @@ PHP 5.3 and later.
 ## Examples
 
 ```php
-function reversedPrefixes(array $pieces) {
+function reversedPrefixes(array $pieces)
+{
     $text = '';
     foreach ($pieces as $piece) {
-        if (is_string($piece) && $piece !== '') {
+        if (is_string($piece) && '' !== $piece) {
             $text .= $piece;
-            echo strrev($text);
+            echo <warning descr="Avoid repeatedly transforming a growing string; defer full-string work when possible.">strrev($text)</warning>;
         }
     }
 }
 ```
 
 ```php
-function replaceDuringCollection(array $pieces) {
+function replaceDuringCollection(array $pieces)
+{
     $text = '';
     foreach ($pieces as $piece) {
         if (is_string($piece)) {

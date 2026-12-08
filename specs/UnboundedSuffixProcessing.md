@@ -45,7 +45,14 @@ PHP 5.3 and later, with syntax and native API availability determined by the con
 ## Examples
 
 ```php
-<?php function suffix($text, $offset) { $part = substr($text, $offset); return preg_match('/x/', $part); }
+<?php
+
+function suffix($text, $offset)
+{
+    $part = <warning descr="Bound input before copying a cursor suffix.">substr($text, $offset)</warning>;
+
+    return preg_match('/x/', $part);
+}
 ```
 
 ## Divergences

@@ -12,6 +12,37 @@ Group: [Complexity](/rules/#complexity)
 
 Replace a canonical quadratic dynamic program for strictly increasing subsequence length with binary searches over minimal tails.
 
+## Example
+
+```php{8,9,10,11,12,13,14,15,16,17}
+<?php
+
+function increasingLength(array $values)
+{
+    $size = count($values);
+    $lengths = array_fill(0, $size, 1);
+    $best = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        for ($j = 0; $j < $i; ++$j) {
+            if ($values[$j] < $values[$i] && $lengths[$j] + 1 > $lengths[$i]) {
+                $lengths[$i] = $lengths[$j] + 1;
+            }
+        }
+        if ($lengths[$i] > $best) {
+            $best = $lengths[$i];
+        }
+    }
+
+    return $best;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 8: Track minimal subsequence tails: quadratic increasing-subsequence length can become O(n log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body assigns the input count to a fresh length local, initializes a lengths array with array_fill(0, length, 1), and initializes a best length to zero. An outer counted loop visits indices from zero through length minus one. An inner counted loop visits earlier indices. When an earlier input value is strictly smaller than the current input value and its subsequence length plus one exceeds the current length, the program assigns that earlier length plus one to the current length. After the inner loop, it replaces the best length with the current length only when the current length is greater. The callable returns the best length. A second exact form tests only whether the earlier value is smaller, assigns max(current length, earlier length + 1), then assigns max(best length, current length) after the inner loop. Both max calls must resolve to the global builtin with two ordinary positional arguments.

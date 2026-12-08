@@ -15,6 +15,27 @@ loop-carried append growth. The modeled region counts visited collection
 entries and processed string bytes across calls. Implementation-dependent deduplication overhead and
 unrelated work remain unknown.
 
+## Example
+
+```php{7}
+function distinctPrefixes(array $items)
+{
+    $values = [];
+    foreach ($items as $item) {
+        if (is_string($item)) {
+            $values[] = $item;
+            echo count(array_unique($values));
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly deduplicating a growing collection; maintain membership incrementally when valid.</li>
+</ul>
+
 ## Detection
 
 Require a proven native array of native strings, retained append growth across

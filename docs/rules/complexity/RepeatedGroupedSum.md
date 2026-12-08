@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Sum rows into groups once instead of rescanning them for every requested key: O(n*m) repeated grouped summation becomes expected O(n+m) with O(m) auxiliary space.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function categoryTotals(array $keys, array $rows)
+{
+    $totals = [];
+    foreach ($keys as $key) {
+        $total = 0;
+        foreach ($rows as $row) {
+            if ($row['category'] === $key) {
+                $total += $row['amount'];
+            }
+        }
+        $totals[$key] = $total;
+    }
+
+    return $totals;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sum rows into groups once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero totals and native result keys.</li>
+</ul>
+
 ## Detection
 
 A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes a local integer total to zero, scans rows, adds a literal string amount field when a literal string grouping field is strictly identical to the requested key, assigns the total to the result element for that key, and returns the result. Both iterations are by value without key binding. Each body contains only those statements, and the comparison has no alternative branch. Collections, key, row, total and result variables are distinct. Exclude reference, default or variadic parameters, comments, ticks and superglobals. Strict-types declarations are allowed.

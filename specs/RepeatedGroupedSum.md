@@ -44,9 +44,11 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 
 ```php
 <?php
-function categoryTotals(array $keys, array $rows) {
+
+function categoryTotals(array $keys, array $rows)
+{
     $totals = [];
-    foreach ($keys as $key) {
+    <warning descr="Sum rows into groups once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero totals and native result keys.">foreach ($keys as $key) {
         $total = 0;
         foreach ($rows as $row) {
             if ($row['category'] === $key) {
@@ -54,7 +56,8 @@ function categoryTotals(array $keys, array $rows) {
             }
         }
         $totals[$key] = $total;
-    }
+    }</warning>
+
     return $totals;
 }
 ```

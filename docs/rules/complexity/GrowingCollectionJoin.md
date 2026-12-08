@@ -15,6 +15,27 @@ append growth. Model entry visits plus bytes read and rendered at the join
 sites, including separator bytes. Output sizes, iteration counts, and whole-function
 costs remain separate facts.
 
+## Example
+
+```php{7}
+function renderPrefixes(array $items)
+{
+    $pieces = [];
+    foreach ($items as $item) {
+        if (is_string($item)) {
+            $pieces[] = $item;
+            echo implode(',', $pieces);
+        }
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Avoid repeatedly joining a growing collection; defer rendering when possible.</li>
+</ul>
+
 ## Detection
 
 Require a proven native array of native strings, retained append growth across

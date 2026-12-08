@@ -12,6 +12,24 @@ Group: [Complexity](/rules/#complexity)
 
 Report direct native replacement repeated over unchanged native string input. Reusing the result may avoid repeated subject processing and output construction.
 
+## Example
+
+```php{5}
+function replaced(array $items)
+{
+    $text = 'alpha';
+    foreach ($items as $item) {
+        $result = str_replace('a', 'b', $text);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Avoid repeatedly replacing text in unchanged input; reuse the result when valid.</li>
+</ul>
+
 ## Detection
 
 Require a resolved global `str_replace` call with exactly three ordinary positional arguments: a nonempty literal string search, a literal string replacement, and a native string subject that remains unchanged across a repeating loop. Recognize direct native calls only.

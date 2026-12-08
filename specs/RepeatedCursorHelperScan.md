@@ -45,7 +45,23 @@ PHP 5.3 and later, with syntax and native API availability determined by the con
 ## Examples
 
 ```php
-<?php function readPart($text, $offset, &$next) { $next = $offset; $part = substr($text, $offset); preg_match('/x/', $part, $match); $next += strlen($match[0]); } function readAll($text) { $offset = 0; while ($offset < strlen($text)) { readPart($text, $offset, $next); $offset = $next; } }
+<?php
+
+function readPart($text, $offset, &$next)
+{
+    $next = $offset;
+    $part = substr($text, $offset);
+    preg_match('/x/', $part, $match);
+    $next += strlen($match[0]);
+}
+function readAll($text)
+{
+    $offset = 0;
+    while ($offset < strlen($text)) {
+        <warning descr="Bound repeated cursor helper scans.">readPart($text, $offset, $next)</warning>;
+        $offset = $next;
+    }
+}
 ```
 
 ## Divergences

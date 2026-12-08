@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Sort values once and use prefix sums with binary searches instead of scanning them for every inclusive value interval.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function intervalSums(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $sum = 0;
+        foreach ($values as $value) {
+            if ($value >= $query[0] && $value <= $query[1]) {
+                $sum += $value;
+            }
+        }
+        $result[] = $sum;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sort once for interval sums: repeated scans can become expected O((n+q)*log(n)) time.</li>
+</ul>
+
 ## Detection
 
 A named function with ordinary, nonreference array parameters for values and queries has exactly three statements: initialize a distinct local output to an empty array, iterate queries by value without a key variable, and return the output. Each query iteration initializes a distinct local sum to integer zero, iterates values by value without a key variable, then appends the sum. The inner body only adds the current value with += when value >= query[0] && value <= query[1]. The condition, integer field keys and statement order are exact; there are no alternative branches. Values, queries, output, current query, sum and current value names differ and are not superglobals. The function does not return by reference, use variadic or default parameters, contain body comments, or run in a file using ticks.

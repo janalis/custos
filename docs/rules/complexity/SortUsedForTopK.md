@@ -12,6 +12,25 @@ Group: [Complexity](/rules/#complexity)
 
 Retain only the requested sorted prefix instead of sorting every input value. A bounded heap can replace O(n log n) full sorting with O(n log(k+1)) time and O(k) heap storage when the input contains more than k values.
 
+## Example
+
+```php{5}
+<?php
+
+function smallest_three(array $values)
+{
+    sort($values);
+
+    return array_slice($values, 0, 3);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Retain only the requested sorted prefix: O(n log n) full sorting can become O(n log(k+1)) time with O(k) heap storage.</li>
+</ul>
+
 ## Detection
 
 The complete function has one ordinary array parameter without a reference, default or variadic binding, and does not return by reference. Its only statements call the global sort or rsort on that parameter with default flags, then return the global array_slice of that same parameter at decimal integer offset zero with a positive decimal integer literal length.

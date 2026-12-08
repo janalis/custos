@@ -12,6 +12,29 @@ Group: [Complexity](/rules/#complexity)
 
 Review generated adjacent greedy wildcards before they reach a regex engine.
 
+## Example
+
+```php{7}
+<?php
+
+function matchParts($parts, $text)
+{
+    $pattern = '/';
+    foreach ($parts as $part) {
+        $pattern .= '.*';
+    }
+    $pattern .= '/';
+
+    return preg_match($pattern, $text);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Prevent adjacent greedy wildcards in generated regex patterns; failing matches may repeat work.</li>
+</ul>
+
 ## Detection
 
 Recognize concatenated adjacent `.*` fragments or a loop that can repeatedly append a greedy `.*` fragment to the same ordinary local. Require the destination to reach a resolved native preg pattern argument, directly or through the return of a uniquely resolved project builder. A regex-shaped string or suggestive function name alone is insufficient.

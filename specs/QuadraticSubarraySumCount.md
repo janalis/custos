@@ -44,18 +44,21 @@ PHP 8.0 and later.
 
 ```php
 <?php
-function countSums(array $values, int $target) {
+
+function countSums(array $values, int $target)
+{
     $size = count($values);
     $answer = 0;
-    for ($i = 0; $i < $size; $i++) {
+    <warning descr="Count matching prefix sums: quadratic subarray-sum scans can become expected O(n) time with O(n) auxiliary space.">for ($i = 0; $i < $size; ++$i) {
         $sum = 0;
-        for ($j = $i; $j < $size; $j++) {
+        for ($j = $i; $j < $size; ++$j) {
             $sum += $values[$j];
             if ($sum === $target) {
-                $answer++;
+                ++$answer;
             }
         }
-    }
+    }</warning>
+
     return $answer;
 }
 ```

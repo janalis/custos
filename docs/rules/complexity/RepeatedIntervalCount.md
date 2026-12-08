@@ -12,6 +12,34 @@ Group: [Complexity](/rules/#complexity)
 
 Sort integer values once instead of scanning the entire input for every inclusive interval. Two binary searches can replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output.
 
+## Example
+
+```php{6,7,8,9,10,11,12,13,14}
+<?php
+
+function interval_counts(array $values, array $queries)
+{
+    $result = [];
+    foreach ($queries as $query) {
+        $count = 0;
+        foreach ($values as $value) {
+            if ($value >= $query[0] && $value <= $query[1]) {
+                ++$count;
+            }
+        }
+        $result[] = $count;
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Sort once for interval counts: O(n*q) repeated scans can become O((n+q) log n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has an ordinary values-array parameter followed by an ordinary queries-array parameter, with no references, defaults or variadics. Its only statements initialize a separate result array to empty, traverse queries by value with a plain query variable and no key binding, and return the result.

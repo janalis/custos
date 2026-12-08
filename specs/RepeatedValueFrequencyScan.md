@@ -43,7 +43,23 @@ Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
 ## Examples
 
 ```php
-<?php function ranks(array $values,array $queries) { $result=[]; foreach($queries as $query) { $rank=0; foreach($values as $value) { if($value===$query) { $rank++; } } $result[]=$rank; } return $result; }
+<?php
+
+function ranks(array $values, array $queries)
+{
+    $result = [];
+    <warning descr="Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.">foreach ($queries as $query) {
+        $rank = 0;
+        foreach ($values as $value) {
+            if ($value === $query) {
+                ++$rank;
+            }
+        }
+        $result[] = $rank;
+    }</warning>
+
+    return $result;
+}
 ```
 
 ## Divergences

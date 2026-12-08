@@ -12,6 +12,38 @@ Group: [Complexity](/rules/#complexity)
 
 Replace repeated histogram interval scans with a monotonic stack.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15,16,17,18}
+<?php
+
+function histogramArea(array $heights)
+{
+    $size = count($heights);
+    $best = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $minimum = PHP_INT_MAX;
+        for ($j = $i; $j < $size; ++$j) {
+            if ($heights[$j] < $minimum) {
+                $minimum = $heights[$j];
+            }
+            $area = $minimum * ($j - $i + 1);
+            if ($area > $best) {
+                $best = $area;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Resolve histogram spans with a monotonic stack: quadratic interval scans can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(heights), initializes the best area to zero, and visits starting indices in an outer counted loop. Each outer iteration initializes a minimum height to the global PHP_INT_MAX. An inner counted loop starts at that index and visits the remaining bars. It updates the minimum when the current height is smaller, computes minimum times (end minus start plus one), and updates the best area when that area is greater. The callable returns the best area.

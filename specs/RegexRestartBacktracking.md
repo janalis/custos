@@ -45,7 +45,9 @@ PHP 5.3 and later, subject to the native function's availability.
 ## Examples
 
 ```php
-<?php preg_replace('/([A-Z]+)([A-Z][a-z])/', '$1_$2', $text);
+<?php
+
+preg_replace(<warning descr="Review overlapping greedy repetition before a rejecting suffix; failed unanchored searches may repeat work.">'/([A-Z]+)([A-Z][a-z])/'</warning>, '$1_$2', $text);
 ```
 
 ## Divergences

@@ -12,6 +12,35 @@ Group: [Complexity](/rules/#complexity)
 
 Sum subarray minima using each position's ownership span instead of visiting every interval.
 
+## Example
+
+```php{7,8,9,10,11,12,13,14,15}
+<?php
+
+function minimumSum(array $values)
+{
+    $size = count($values);
+    $total = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $minimum = PHP_INT_MAX;
+        for ($end = $start; $end < $size; ++$end) {
+            if ($values[$end] < $minimum) {
+                $minimum = $values[$end];
+            }
+            $total += $minimum;
+        }
+    }
+
+    return $total;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 7: Assign minimum ownership spans with a monotonic stack: quadratic interval scans can become O(n) time with O(n) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the total to zero, and visits starting indices in an outer counted loop. Each outer iteration initializes a minimum to the global PHP_INT_MAX. An inner loop starts at that index and visits the remaining values. It updates the minimum when the current value is smaller and adds that minimum to the total on every iteration. The callable returns the total.

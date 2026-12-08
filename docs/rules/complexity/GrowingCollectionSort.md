@@ -15,6 +15,25 @@ append growth. Under a unit-cost comparison model the accumulated work follows
 the sum of `m_i log(max(2, m_i))`, where `m_i` is the retained collection size at each
 sort. This is not a universal whole-function quadratic bound.
 
+## Example
+
+```php{6}
+function orderedPrefixes(array $items)
+{
+    $values = [];
+    foreach ($items as $item) {
+        $values[] = $item;
+        sort($values);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Avoid repeatedly sorting a growing collection; defer ordering when possible.</li>
+</ul>
+
 ## Detection
 
 Require a proven native collection, append growth carried between loop

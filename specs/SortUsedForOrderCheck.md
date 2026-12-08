@@ -44,9 +44,12 @@ The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
 
 ```php
 <?php
-function ordered(array $items) {
+
+function ordered(array $items)
+{
     $copy = $items;
-    sort($copy);
+    <warning descr="Check adjacent integers: sorting a copy can become an O(n) order check with O(1) auxiliary space.">sort($copy)</warning>;
+
     return $copy === $items;
 }
 ```

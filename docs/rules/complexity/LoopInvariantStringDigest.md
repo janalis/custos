@@ -12,6 +12,24 @@ Group: [Complexity](/rules/#complexity)
 
 Report repeated direct native digest computation on unchanged native string input inside a loop. Reusing the digest may avoid repeated input processing.
 
+## Example
+
+```php{5}
+function digests(array $items)
+{
+    $text = 'stable';
+    foreach ($items as $item) {
+        $digest = sha1($text);
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Avoid repeatedly hashing unchanged text; reuse the digest when valid.</li>
+</ul>
+
 ## Detection
 
 Require a resolved global `md5` or `sha1` call with exactly one ordinary positional argument whose native string value remains unchanged across a repeating loop. Recognize direct native calls only; forwarding helpers are outside this rule’s scope. Empty native strings are eligible.

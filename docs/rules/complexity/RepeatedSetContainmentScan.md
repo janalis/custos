@@ -12,6 +12,29 @@ Group: [Complexity](/rules/#complexity)
 
 Index strict membership once when a pure function checks that every needle occurs in a haystack array.
 
+## Example
+
+```php{5,6,7,8,9}
+<?php
+
+function containsAll(array $needles, array $haystack)
+{
+    foreach ($needles as $needle) {
+        if (!in_array($needle, $haystack, true)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Index strict membership once: repeated scans can become expected O(n+m) set containment checks.</li>
+</ul>
+
 ## Detection
 
 A named function with two ordinary, nonreference array parameters, needles followed by haystack, has exactly two statements: iterate needles by value without a key variable, then return true. The loop body only returns false when the negation of a global in_array call is true. That call has exactly three ordinary positional arguments: the current needle, the haystack parameter and literal true for strict comparison. Needles, haystack and current value names differ and are not superglobals. The function does not return by reference, use variadic or default parameters, contain body comments, or run in a file using ticks.

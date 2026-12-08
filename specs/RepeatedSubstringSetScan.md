@@ -44,9 +44,11 @@ PHP 8.0 and later.
 
 ```php
 <?php
-function substringFlags(array $texts, array $patterns) {
+
+function substringFlags(array $texts, array $patterns)
+{
     $out = [];
-    foreach ($texts as $text) {
+    <warning descr="Index substring bytes once: repeated substring-set scans can become O(B+T) expected time with O(B) auxiliary space.">foreach ($texts as $text) {
         $found = false;
         foreach ($patterns as $pattern) {
             if (str_contains($text, $pattern)) {
@@ -55,7 +57,8 @@ function substringFlags(array $texts, array $patterns) {
             }
         }
         $out[] = $found;
-    }
+    }</warning>
+
     return $out;
 }
 ```

@@ -12,6 +12,28 @@ Group: [Complexity](/rules/#complexity)
 
 Maintain a running total instead of repeatedly copying and summing longer prefixes. The recognized prefix-sum algorithm can improve from O(n²) to O(n) time with O(1) auxiliary space, excluding its output.
 
+## Example
+
+```php{6,7,8}
+<?php
+
+function totals(array $values)
+{
+    $result = [];
+    for ($i = 1; $i <= count($values); ++$i) {
+        $result[] = array_sum(array_slice($values, 0, $i));
+    }
+
+    return $result;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Maintain a running prefix total: O(n²) repeated slicing and summing can become O(n) time with O(1) auxiliary space.</li>
+</ul>
+
 ## Detection
 
 The complete function has one ordinary array parameter, no reference parameters, and only an empty-result initialization, the counted loop and a return of that result. A counted loop starts its plain counter at one, increments it by one and continues while the counter is less than or equal to the ordinary count of an unchanged input array. Its only body statement appends the sum of a zero-offset slice of that input, whose length is the counter, to a separate result array. All builtin calls resolve to their global definitions, with positional arguments, no unpacking and no reference arguments. The result array is initialized to an empty array immediately before the loop. The counter, input and result variables are distinct.

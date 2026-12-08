@@ -12,6 +12,25 @@ Group: [Complexity](/rules/#complexity)
 
 Avoid rescanning growing Unicode prefixes.
 
+## Example
+
+```php{6}
+<?php
+
+function countPrefixes($text)
+{
+    for ($i = 0; $i < strlen($text); ++$i) {
+        grapheme_strlen(substr($text, 0, $i));
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Avoid rescanning growing Unicode prefixes.</li>
+</ul>
+
 ## Detection
 
 Detect repeated Unicode or grapheme length scans of input prefixes ending at a changing offset. Recognize proven direct operations and uniquely resolved project wrappers. Exclude constant-size prefixes, byte-length-only operations and helpers without an established Unicode-scan summary.
