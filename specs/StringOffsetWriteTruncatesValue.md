@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$s = 'dog'; $s[0] = 'AB';
+$s = 'dog'; <error descr="Assign one byte to a string offset.">$s[0] = 'AB'</error>;
 ```
 
 Valid case:

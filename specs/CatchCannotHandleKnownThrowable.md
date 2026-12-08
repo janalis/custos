@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-try { throw new Error('failed'); } catch (Exception $e) {}
+try { throw new Error('failed'); } catch (<warning descr="Catch a type that handles the thrown value.">Exception</warning> $e) {}
 ```
 
 Valid case:

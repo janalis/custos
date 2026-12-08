@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify a constant slash or tilde delimited regex body with an unterminated ordinary character class or group, or unmatched closing parenthesis. Validate delimiter/modifier shape first. Exclude advanced (? syntax, extended mode, quoted \Q regions, escapes not fully parsed and paired delimiters, so that valid PCRE features are never reported.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+preg_match('~[~', $text);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Correct the regular expression body.</li>
+</ul>
+
 ## Detection
 
 - Report a constant slash or tilde delimited regex body with an unterminated ordinary character class or group, or unmatched closing parenthesis. Validate delimiter/modifier shape first. Exclude advanced (? syntax, extended mode, quoted \Q regions, escapes not fully parsed and paired delimiters, so that valid PCRE features are never reported.

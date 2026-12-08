@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-range(3, 9, 0);
+<error descr="Supply a nonzero range step.">range(3, 9, 0)</error>;
 ```
 
 Valid case:

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-new SoapClient(null, ['location' => 'https://example.net/soap']);
+<warning descr="Supply location and uri in non-WSDL mode.">new SoapClient(null, ['location' => 'https://example.net/soap'])</warning>;
 ```
 
 Valid case:

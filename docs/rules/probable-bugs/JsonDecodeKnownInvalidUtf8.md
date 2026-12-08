@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify json_decode with constant invalid UTF-8 bytes unless flags include JSON_INVALID_UTF8_IGNORE or JSON_INVALID_UTF8_SUBSTITUTE; validation uses actual string bytes.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+json_decode("\"\xFF\"", true, 512, JSON_THROW_ON_ERROR);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Decode valid UTF-8 JSON input.</li>
+</ul>
+
 ## Detection
 
 - Report json_decode with constant invalid UTF-8 bytes unless flags include JSON_INVALID_UTF8_IGNORE or JSON_INVALID_UTF8_SUBSTITUTE; validation uses actual string bytes.

@@ -90,6 +90,17 @@ No gating.
 Each block is a separate file; its base name is given in the comment line
 above the block.
 
+<!-- custos-example: file=invoice.php -->
+
+`invoice.php` — reported (case differs):
+
+```php
+<?php
+class <warning descr="File name does not match the class name; autoloading may fail.">Invoice</warning>
+{
+}
+```
+
 `Invoice.php` — no report:
 
 ```php
@@ -97,15 +108,6 @@ above the block.
 namespace Billing;
 
 final class Invoice
-{
-}
-```
-
-`invoice.php` — reported (case differs):
-
-```php
-<?php
-class <warning descr="File name does not match the class name; autoloading may fail.">Invoice</warning>
 {
 }
 ```

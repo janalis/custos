@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$mask = 2 << -3;
+$mask = <error descr="Supply a nonnegative shift count.">2 << -3</error>;
 ```
 
 Valid case:

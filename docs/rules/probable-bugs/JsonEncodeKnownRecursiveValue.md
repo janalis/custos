@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify json_encode of a local array whose reference assignments prove a cycle reachable from encoded root. JSON_PARTIAL_OUTPUT_ON_ERROR explicitly permits replacement and excludes.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$a = [];
+$a['loop'] = &$a;
+json_encode($a, JSON_THROW_ON_ERROR);
+```
+
+Reported:
+
+<ul>
+<li>line 5: Remove the cycle before JSON encoding.</li>
+</ul>
+
 ## Detection
 
 - Report json_encode of a local array whose reference assignments prove a cycle reachable from encoded root. JSON_PARTIAL_OUTPUT_ON_ERROR explicitly permits replacement and excludes.

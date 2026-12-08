@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$canvas = imagecreatetruecolor(32, 32); imagescale($canvas, 16, 16); imagepng($canvas, $path);
+$canvas = imagecreatetruecolor(32, 32); imagescale($canvas, 16, 16); <warning descr="Use the image returned by the transformation.">imagepng($canvas, $path)</warning>;
 ```
 
 Valid case:

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if (umask(0077) !== 0077) { throw new RuntimeException(); }
+if (<warning descr="Read the new mask with a separate umask call.">umask(0077) !== 0077</warning>) { throw new RuntimeException(); }
 ```
 
 Valid case:

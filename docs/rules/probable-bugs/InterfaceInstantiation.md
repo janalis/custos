@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify new expressions whose statically resolved declaration is an interface, including class-string literals resolved to that declaration.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{6}
+<?php
+
+interface Repository
+{
+}
+new Repository();
+```
+
+Reported:
+
+<ul>
+<li>line 6: Instantiate an implementing class.</li>
+</ul>
+
 ## Detection
 
 - Report new expressions whose statically resolved declaration is an interface, including class-string literals resolved to that declaration.

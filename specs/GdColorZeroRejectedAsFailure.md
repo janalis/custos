@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if (!$color = imagecolorallocate($image, 0, 0, 0)) { throw new RuntimeException(); }
+if (<warning descr="Compare color allocation failure strictly with false.">!$color = imagecolorallocate($image, 0, 0, 0)</warning>) { throw new RuntimeException(); }
 ```
 
 Valid case:

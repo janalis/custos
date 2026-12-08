@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify str_pad with a proven empty pad string only when requested length exceeds known byte length of input.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+str_pad('q', 8, '');
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a nonempty padding string.</li>
+</ul>
+
 ## Detection
 
 - Report str_pad with a proven empty pad string only when requested length exceeds known byte length of input.

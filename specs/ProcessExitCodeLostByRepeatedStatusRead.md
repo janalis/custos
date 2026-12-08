@@ -44,11 +44,13 @@ Available on every supported PHP version where the referenced API exists. Applie
 
 ## Examples
 
+<!-- custos-example: php=8.2 -->
+
 Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$process = proc_open('cat', [], $pipes); $status = proc_get_status($process); if (!$status['running']) { $exit = proc_get_status($process)['exitcode']; }
+$process = proc_open('cat', [], $pipes); $status = proc_get_status($process); if (!$status['running']) { $exit = <warning descr="Keep the exit code from the first completed status.">proc_get_status($process)['exitcode']</warning>; }
 ```
 
 Valid case:

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-function install($handler) { pcntl_signal(SIGTERM, $handler); return true; }
+function install($handler) { <warning descr="Return registration status or handle failure.">pcntl_signal(SIGTERM, $handler)</warning>; return true; }
 ```
 
 Valid case:

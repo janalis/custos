@@ -12,6 +12,23 @@ Group: [Security](/rules/#security)
 
 Identify password_verify when argument one is the unchanged output of password_hash(argument two), with both same-scope identities proven.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$hash = password_hash($password, PASSWORD_DEFAULT);
+password_verify($hash, $password);
+```
+
+Reported:
+
+<ul>
+<li>line 4: Pass the password before its stored hash.</li>
+</ul>
+
 ## Detection
 
 - Report password_verify when argument one is the unchanged output of password_hash(argument two), with both same-scope identities proven.

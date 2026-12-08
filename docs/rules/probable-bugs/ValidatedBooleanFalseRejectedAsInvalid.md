@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch that unconditionally throws or returns explicit failure, when JSON-like known input is a valid false spelling; FILTER_NULL_ON_FAILURE and null comparisons exclude. Unknown input alone is insufficient to prove intent.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+if (filter_var('false', FILTER_VALIDATE_BOOLEAN) === false) {
+    throw new InvalidArgumentException();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Distinguish valid false from invalid boolean input.</li>
+</ul>
+
 ## Detection
 
 - Report FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch that unconditionally throws or returns explicit failure, when JSON-like known input is a valid false spelling; FILTER_NULL_ON_FAILURE and null comparisons exclude. Unknown input alone is insufficient to prove intent.

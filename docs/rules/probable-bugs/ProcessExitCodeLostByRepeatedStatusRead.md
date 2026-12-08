@@ -12,6 +12,30 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify exitcode read from second proc_get_status after first same-process result proved running false in a dominating branch, on PHP before8.3 only.
 
+## Example
+
+<!-- custos-example: php=8.2 -->
+
+Finding (enable the rule explicitly when disabled by default):
+
+Reported on PHP 8.2.
+
+```php{6}
+<?php
+
+$process = proc_open('cat', [], $pipes);
+$status = proc_get_status($process);
+if (!$status['running']) {
+    $exit = proc_get_status($process)['exitcode'];
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Keep the exit code from the first completed status.</li>
+</ul>
+
 ## Detection
 
 - Report exitcode read from second proc_get_status after first same-process result proved running false in a dominating branch, on PHP before8.3 only.

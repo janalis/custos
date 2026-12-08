@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify a catch clause when its directly enclosing try consists of one explicit throw of a resolved Error subtype and every catch type excludes that subtype; exclude finally and calls that can throw another type.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+try {
+    throw new Error('failed');
+} catch (Exception $e) {}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Catch a type that handles the thrown value.</li>
+</ul>
+
 ## Detection
 
 - Report a catch clause when its directly enclosing try consists of one explicit throw of a resolved Error subtype and every catch type excludes that subtype; exclude finally and calls that can throw another type.

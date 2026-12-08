@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify prepare on a proven PDO mysql native-preparation connection with EMULATE_PREPARES false and SQL containing repeated same named marker outside literals/comments. Exclude drivers permitting repetition, unresolved driver, emulation true and SQL parser uncertainty.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$pdo = new PDO('mysql:host=localhost;dbname=sample');
+$pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, false);
+$pdo->prepare('SELECT :n + :n');
+```
+
+Reported:
+
+<ul>
+<li>line 5: Use a distinct marker for each native parameter.</li>
+</ul>
+
 ## Detection
 
 - Report prepare on a proven PDO mysql native-preparation connection with EMULATE_PREPARES false and SQL containing repeated same named marker outside literals/comments. Exclude drivers permitting repetition, unresolved driver, emulation true and SQL parser uncertainty.

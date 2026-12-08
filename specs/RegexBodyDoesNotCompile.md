@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-preg_match('~[~', $text);
+<error descr="Correct the regular expression body.">preg_match('~[~', $text)</error>;
 ```
 
 Valid case:

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-pcntl_exec('/missing/program', []); exit(0);
+<warning descr="Report failure when process replacement returns.">pcntl_exec('/missing/program', [])</warning>; exit(0);
 ```
 
 Valid case:

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-glob('src/*.{php,phtml}');
+<warning descr="Enable brace expansion for this glob pattern.">glob('src/*.{php,phtml}')</warning>;
 ```
 
 Valid case:

@@ -51,7 +51,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$f = new Fiber(fn() => Fiber::suspend()); $f->start(); $f->start();
+$f = new Fiber(fn() => Fiber::suspend()); $f->start(); <error descr="Start each fiber only once.">$f->start()</error>;
 ```
 
 Valid case:

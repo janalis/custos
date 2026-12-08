@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-interface Repository {} new Repository();
+interface Repository {} <error descr="Instantiate an implementing class.">new Repository()</error>;
 ```
 
 Valid case:

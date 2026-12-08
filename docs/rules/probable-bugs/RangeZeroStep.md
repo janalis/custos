@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify range with a numeric step proven equal to zero; map supported named arguments.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+range(3, 9, 0);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a nonzero range step.</li>
+</ul>
+
 ## Detection
 
 - Report range with a numeric step proven equal to zero; map supported named arguments.

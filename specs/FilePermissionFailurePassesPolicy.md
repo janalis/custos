@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if ((fileperms($path) & 0002) === 0) { return true; }
+if (<warning descr="Reject permission lookup failure before checking bits.">(fileperms($path) & 0002) === 0</warning>) { return true; }
 ```
 
 Valid case:

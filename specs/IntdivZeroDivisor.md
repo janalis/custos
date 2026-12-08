@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-intdiv(14, 0);
+<error descr="Supply a nonzero integer divisor.">intdiv(14, 0)</error>;
 ```
 
 Valid cases:

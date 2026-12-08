@@ -12,6 +12,22 @@ Group: [Security](/rules/#security)
 
 Identify unchecked hash_file result consumed as file contents or as an expected digest in strict comparison; exclude result propagation and guarded false rejection.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+file_put_contents($manifest, hash_file('sha256', $path));
+```
+
+Reported:
+
+<ul>
+<li>line 3: Reject file hashing failure before using the digest.</li>
+</ul>
+
 ## Detection
 
 - Report unchecked hash_file result consumed as file contents or as an expected digest in strict comparison; exclude result propagation and guarded false rejection.

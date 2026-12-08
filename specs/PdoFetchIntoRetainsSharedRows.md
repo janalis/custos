@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$pdo = new PDO($dsn); $s = $pdo->query('SELECT name FROM people'); $object = new stdClass(); $s->setFetchMode(PDO::FETCH_INTO, $object); while ($row = $s->fetch()) { $rows[] = $row; }
+$pdo = new PDO($dsn); $s = $pdo->query('SELECT name FROM people'); $object = new stdClass(); $s->setFetchMode(PDO::FETCH_INTO, $object); while ($row = $s->fetch()) { <warning descr="Clone fetched objects before retaining snapshots.">$rows[] = $row</warning>; }
 ```
 
 Valid case:

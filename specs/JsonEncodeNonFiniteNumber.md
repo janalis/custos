@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-json_encode(['amount' => INF], JSON_THROW_ON_ERROR);
+<error descr="Encode finite numbers in JSON.">json_encode(['amount' => INF], JSON_THROW_ON_ERROR)</error>;
 ```
 
 Valid case:

@@ -12,6 +12,28 @@ Group: [Security](/rules/#security)
 
 Identify secretstream push on same local state after a prior push using TAG_FINAL, with unchanged state identity.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{9}
+<?php
+
+sodium_crypto_secretstream_xchacha20poly1305_push(
+    $s,
+    'end',
+    '',
+    SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL
+);
+sodium_crypto_secretstream_xchacha20poly1305_push($s, 'more');
+```
+
+Reported:
+
+<ul>
+<li>line 9: Start a new stream after the final tag.</li>
+</ul>
+
 ## Detection
 
 - Report secretstream push on same local state after a prior push using TAG_FINAL, with unchanged state identity.

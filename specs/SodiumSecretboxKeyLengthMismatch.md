@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-sodium_crypto_secretbox($message, $nonce, random_bytes(16));
+<error descr="Supply a correctly sized secretbox key.">sodium_crypto_secretbox($message, $nonce, random_bytes(16))</error>;
 ```
 
 Valid case:

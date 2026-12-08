@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify imagepng quality argument known integer outside -1 through9; -1 is the supported default sentinel.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+imagepng($image, $path, 90);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply PNG compression between zero and nine.</li>
+</ul>
+
 ## Detection
 
 - Report imagepng quality argument known integer outside -1 through9; -1 is the supported default sentinel.

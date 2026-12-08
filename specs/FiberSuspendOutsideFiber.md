@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if (Fiber::getCurrent() === null) { Fiber::suspend(); }
+if (Fiber::getCurrent() === null) { <error descr="Suspend only inside a running fiber.">Fiber::suspend()</error>; }
 ```
 
 Valid case:

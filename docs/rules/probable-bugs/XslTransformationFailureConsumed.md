@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify transformToXML result on a resolved XSLTProcessor passed directly or unchanged to file_put_contents or echo without rejecting false.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$processor = new XSLTProcessor();
+file_put_contents($output, $processor->transformToXML($document));
+```
+
+Reported:
+
+<ul>
+<li>line 4: Reject transformation failure before using the XML.</li>
+</ul>
+
 ## Detection
 
 - Report transformToXML result on a resolved XSLTProcessor passed directly or unchanged to file_put_contents or echo without rejecting false.

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-function duplicate($a, $b) { copy($a, $b); return true; }
+function duplicate($a, $b) { <warning descr="Return the copy result or handle failure.">copy($a, $b)</warning>; return true; }
 ```
 
 Valid case:

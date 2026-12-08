@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify foreach iterable directly produced by scandir or its unchanged local result without a dominating false-rejecting guard.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+foreach (scandir($directory) as $entry) {
+    echo $entry;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Check directory enumeration before iterating.</li>
+</ul>
+
 ## Detection
 
 Follow each producer reaching a local read, including results written on an

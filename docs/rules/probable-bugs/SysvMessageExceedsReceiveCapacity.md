@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify msg_receive whose positive maxsize is smaller than byte length of proven same-queue same-type successfully sent nonserialized constant string, without MSG_NOERROR. Serialized or competing messages exclude.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$queue = msg_get_queue(4312);
+if (msg_send($queue, 8, 'pineapple', false)) {
+    msg_receive($queue, 8, $type, 4, $message, false);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Allow enough receive capacity for the message.</li>
+</ul>
+
 ## Detection
 
 - Report msg_receive whose positive maxsize is smaller than byte length of proven same-queue same-type successfully sent nonserialized constant string, without MSG_NOERROR. Serialized or competing messages exclude.

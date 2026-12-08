@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-assert(($result = 7) > 0); echo $result;
+<warning descr="Move required assignments outside assertions.">assert(($result = 7) > 0)</warning>; echo $result;
 ```
 
 Valid case:

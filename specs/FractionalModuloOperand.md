@@ -57,7 +57,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$r = 9 % 0.25;
+$r = <error descr="Use fmod for fractional operands.">9 % 0.25</error>;
 ```
 
 Valid case:

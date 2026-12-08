@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-str_repeat('cd', -3);
+<error descr="Supply a nonnegative repetition count.">str_repeat('cd', -3)</error>;
 ```
 
 Valid case:

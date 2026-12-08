@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify boolean test of ftp_nb_get/put/fget/fput/continue in a branch returning true or emitting constant completion text. Require literal complete output or explicit success return; variable names cannot establish intent.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+if (ftp_nb_get($ftp, $local, $remote, FTP_BINARY)) {
+    return true;
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Wait for FTP_FINISHED before reporting success.</li>
+</ul>
+
 ## Detection
 
 - Report boolean test of ftp_nb_get/put/fget/fput/continue in a branch returning true or emitting constant completion text. Require literal complete output or explicit success return; variable names cannot establish intent.

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-curl_setopt($ch, CURLOPT_HEADERFUNCTION, function($ch, $line) { echo $line; });
+<warning descr="Return the consumed header byte count.">curl_setopt($ch, CURLOPT_HEADERFUNCTION, function($ch, $line) { echo $line; })</warning>;
 ```
 
 Valid case:

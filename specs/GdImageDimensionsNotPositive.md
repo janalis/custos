@@ -51,7 +51,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-imagecreatetruecolor(0, 80);
+<error descr="Supply positive image dimensions.">imagecreatetruecolor(0, 80)</error>;
 ```
 
 Valid case:

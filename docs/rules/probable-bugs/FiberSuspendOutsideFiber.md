@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify Fiber::suspend inside the true branch of a strict Fiber::getCurrent() === null guard, with no callback boundary between guard and call.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+if (Fiber::getCurrent() === null) {
+    Fiber::suspend();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Suspend only inside a running fiber.</li>
+</ul>
+
 ## Detection
 
 - Report Fiber::suspend inside the true branch of a strict Fiber::getCurrent() === null guard, with no callback boundary between guard and call.

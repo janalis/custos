@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$lock = sem_get(4314); sem_acquire($lock, true); shm_put_var($memory, 7, 'updated'); sem_release($lock);
+$lock = sem_get(4314); sem_acquire($lock, true); <warning descr="Check semaphore acquisition before shared-state mutation.">shm_put_var($memory, 7, 'updated')</warning>; sem_release($lock);
 ```
 
 Valid case:

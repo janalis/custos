@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify proven PDO::exec result negated or loosely compared with false in a failure branch throwing or returning false. Strict false excludes.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$pdo = new PDO($dsn);
+if (!$pdo->exec('DELETE FROM jobs WHERE done = 1')) {
+    throw new RuntimeException();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Compare database execution failure strictly with false.</li>
+</ul>
+
 ## Detection
 
 - Report proven PDO::exec result negated or loosely compared with false in a failure branch throwing or returning false. Strict false excludes.

@@ -56,7 +56,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$root = realpath($path); file_get_contents($root . '/config.json');
+$root = realpath($path); <warning descr="Reject canonicalization failure before joining paths.">file_get_contents($root . '/config.json')</warning>;
 ```
 
 Valid case:

@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-curl_setopt($ch, CURLOPT_URL, curl_escape($ch, 'https://example.net/a'));
+<warning descr="Escape URL components before assembling the URL.">curl_setopt($ch, CURLOPT_URL, curl_escape($ch, 'https://example.net/a'))</warning>;
 ```
 
 Valid case:

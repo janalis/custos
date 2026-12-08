@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$pdo = new PDO($dsn); if (!$pdo->exec('DELETE FROM jobs WHERE done = 1')) { throw new RuntimeException(); }
+$pdo = new PDO($dsn); if (!<warning descr="Compare database execution failure strictly with false.">$pdo->exec('DELETE FROM jobs WHERE done = 1')</warning>) { throw new RuntimeException(); }
 ```
 
 Valid case:

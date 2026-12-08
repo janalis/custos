@@ -12,6 +12,22 @@ Group: [Security](/rules/#security)
 
 Identify sodium_crypto_kdf_derive_from_key whose context has known byte length other than SODIUM_CRYPTO_KDF_CONTEXTBYTES, eight.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+sodium_crypto_kdf_derive_from_key(32, 2, 'short', $key);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply an eight-byte KDF context.</li>
+</ul>
+
 ## Detection
 
 - Report sodium_crypto_kdf_derive_from_key whose context has known byte length other than SODIUM_CRYPTO_KDF_CONTEXTBYTES, eight.

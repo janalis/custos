@@ -12,6 +12,23 @@ Group: [Security](/rules/#security)
 
 Identify sodium_crypto_sign_open whose signed-message argument is unchanged result of sodium_crypto_sign_detached; no concatenation may intervene.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$sig = sodium_crypto_sign_detached($message, $secret);
+sodium_crypto_sign_open($sig, $public);
+```
+
+Reported:
+
+<ul>
+<li>line 4: Verify detached signatures with the detached API.</li>
+</ul>
+
 ## Detection
 
 - Report sodium_crypto_sign_open whose signed-message argument is unchanged result of sodium_crypto_sign_detached; no concatenation may intervene.

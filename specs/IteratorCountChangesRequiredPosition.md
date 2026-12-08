@@ -51,7 +51,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$it = new ArrayIterator([7, 11]); iterator_count($it); echo $it->current();
+$it = new ArrayIterator([7, 11]); iterator_count($it); echo <warning descr="Restore the iterator position after counting.">$it->current()</warning>;
 ```
 
 Valid case:

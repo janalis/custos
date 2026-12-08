@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$f = new Fiber(fn() => 7); $f->start(); $f->resume();
+$f = new Fiber(fn() => 7); $f->start(); <error descr="Resume a fiber before it terminates.">$f->resume()</error>;
 ```
 
 Valid case:

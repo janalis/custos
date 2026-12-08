@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify parent fwrite to proc_open pipe whose known descriptor mode is w, or parent fread/stream_get_contents on mode r. Child-relative r yields parent writable pipe; child-relative w yields parent readable pipe. Require successful process creation and exact pipe descriptor provenance.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$p = proc_open(['cat'], [0 => ['pipe', 'w']], $pipes);
+if (is_resource($p)) {
+    fwrite($pipes[0], 'input');
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Choose pipe modes from the child perspective.</li>
+</ul>
+
 ## Detection
 
 - Report parent fwrite to proc_open pipe whose known descriptor mode is w, or parent fread/stream_get_contents on mode r. Child-relative r yields parent writable pipe; child-relative w yields parent readable pipe. Require successful process creation and exact pipe descriptor provenance.

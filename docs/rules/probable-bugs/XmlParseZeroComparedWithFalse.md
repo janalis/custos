@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify strict comparison of xml_parse result to boolean false. The API returns integer zero on failure; loose false and strict zero comparisons exclude.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+if (xml_parse($p, $chunk, true) === false) {
+    reject();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Compare XML parsing failure with integer zero.</li>
+</ul>
+
 ## Detection
 
 - Report strict comparison of xml_parse result to boolean false. The API returns integer zero on failure; loose false and strict zero comparisons exclude.

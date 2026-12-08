@@ -12,6 +12,26 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify writeAttribute or startAttribute on same resolved XMLWriter after text/writeElement in its current element, with no new startElement or endElement. Maintain bounded local element stack; unknown writer calls invalidate state.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{7}
+<?php
+
+$w = new XMLWriter();
+$w->openMemory();
+$w->startElement('item');
+$w->text('body');
+$w->writeAttribute('id', '7');
+```
+
+Reported:
+
+<ul>
+<li>line 7: Write attributes before element content.</li>
+</ul>
+
 ## Detection
 
 - Report writeAttribute or startAttribute on same resolved XMLWriter after text/writeElement in its current element, with no new startElement or endElement. Maintain bounded local element stack; unknown writer calls invalidate state.

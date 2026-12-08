@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify truthiness test of pcntl_sigwaitinfo result followed by passing that unchanged result to a call in true branch. Failure -1 is truthy; explicit >0 or !== -1 excludes.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+if ($signal = pcntl_sigwaitinfo([SIGTERM], $info)) {
+    handleSignal($signal);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Reject signal-wait failure before handling the result.</li>
+</ul>
+
 ## Detection
 
 - Report truthiness test of pcntl_sigwaitinfo result followed by passing that unchanged result to a call in true branch. Failure -1 is truthy; explicit >0 or !== -1 excludes. The tested operand is either a variable holding the result or an assignment of the result written in the condition itself.

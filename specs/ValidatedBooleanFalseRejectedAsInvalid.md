@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if (filter_var('false', FILTER_VALIDATE_BOOLEAN) === false) { throw new InvalidArgumentException(); }
+if (<warning descr="Distinguish valid false from invalid boolean input.">filter_var('false', FILTER_VALIDATE_BOOLEAN) === false</warning>) { throw new InvalidArgumentException(); }
 ```
 
 Valid case:

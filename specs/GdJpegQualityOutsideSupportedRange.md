@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-imagejpeg($image, $path, 150);
+<error descr="Supply JPEG quality between zero and 100.">imagejpeg($image, $path, 150)</error>;
 ```
 
 Valid case:

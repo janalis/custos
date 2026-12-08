@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify imagecolorallocatealpha or imagecolorclosestalpha with known integer alpha below zero or above127.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+imagecolorallocatealpha($image, 30, 50, 70, 255);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply GD alpha between zero and 127.</li>
+</ul>
+
 ## Detection
 
 - Report imagecolorallocatealpha or imagecolorclosestalpha with known integer alpha below zero or above127.

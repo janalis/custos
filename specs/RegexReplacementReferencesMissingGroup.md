@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-preg_replace('~([a-z]+)~', '$2', $text);
+<error descr="Reference a capture present in the pattern.">preg_replace('~([a-z]+)~', '$2', $text)</error>;
 ```
 
 Valid case:

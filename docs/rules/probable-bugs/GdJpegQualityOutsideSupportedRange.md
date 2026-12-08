@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify imagejpeg quality argument known integer outside -1 through100; retain -1 default sentinel.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+imagejpeg($image, $path, 150);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply JPEG quality between zero and 100.</li>
+</ul>
+
 ## Detection
 
 - Report imagejpeg quality argument known integer outside -1 through100; retain -1 default sentinel.

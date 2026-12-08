@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify pg_num_rows on unchanged successful pg_query result whose constant SQL is INSERT, UPDATE or DELETE without RETURNING. Parse literals/comments rather than substring matching.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$r = pg_query($db, 'UPDATE jobs SET done = true');
+if ($r !== false) {
+    echo pg_num_rows($r);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Use affected-row count for this statement.</li>
+</ul>
+
 ## Detection
 
 - Report pg_num_rows on unchanged successful pg_query result whose constant SQL is INSERT, UPDATE or DELETE without RETURNING. Parse literals/comments rather than substring matching.

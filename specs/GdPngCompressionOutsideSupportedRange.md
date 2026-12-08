@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-imagepng($image, $path, 90);
+<error descr="Supply PNG compression between zero and nine.">imagepng($image, $path, 90)</error>;
 ```
 
 Valid case:

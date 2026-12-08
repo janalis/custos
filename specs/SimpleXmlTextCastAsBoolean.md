@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$xml = new SimpleXMLElement('<enabled>false</enabled>'); $enabled = (bool)$xml;
+$xml = new SimpleXMLElement('<enabled>false</enabled>'); $enabled = <warning descr="Parse XML boolean text explicitly.">(bool)$xml</warning>;
 ```
 
 Valid case:

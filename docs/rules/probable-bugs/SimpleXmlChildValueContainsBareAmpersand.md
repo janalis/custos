@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify SimpleXMLElement::addChild value with known ampersand not part of a valid entity/reference. Exclude named entities whose declarations may come from the document DTD, unknown values and name-only calls.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$xml = new SimpleXMLElement('<root/>');
+$xml->addChild('label', 'C & D');
+```
+
+Reported:
+
+<ul>
+<li>line 4: Escape bare ampersands in XML child values.</li>
+</ul>
+
 ## Detection
 
 - Report SimpleXMLElement::addChild value with known ampersand not part of a valid entity/reference. Exclude named entities whose declarations may come from the document DTD, unknown values and name-only calls.

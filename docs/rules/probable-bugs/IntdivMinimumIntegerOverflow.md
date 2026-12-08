@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify intdiv whose dividend resolves to PHP_INT_MIN and divisor to -1; do not assume a particular machine integer width.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+intdiv(PHP_INT_MIN, -1);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Avoid dividing PHP_INT_MIN by negative one.</li>
+</ul>
+
 ## Detection
 
 - Report intdiv whose dividend resolves to PHP_INT_MIN and divisor to -1; do not assume a particular machine integer width.

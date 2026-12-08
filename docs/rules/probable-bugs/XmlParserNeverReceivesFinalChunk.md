@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify xml_parser_free on a locally created parser after at least one xml_parse call, with no xml_parse true final argument and no xml_parse_into_struct completion. Unknown parser aliases or paths exclude.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$p = xml_parser_create();
+xml_parse($p, '<root>');
+xml_parser_free($p);
+```
+
+Reported:
+
+<ul>
+<li>line 5: Finish parsing before freeing the XML parser.</li>
+</ul>
+
 ## Detection
 
 - Report xml_parser_free on a locally created parser after at least one xml_parse call, with no xml_parse true final argument and no xml_parse_into_struct completion. Unknown parser aliases or paths exclude.

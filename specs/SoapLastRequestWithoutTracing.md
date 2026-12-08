@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$c = new SoapClient($wsdl, ['trace' => false]); echo $c->__getLastRequest();
+$c = new SoapClient($wsdl, ['trace' => false]); echo <warning descr="Enable SOAP tracing before retrieving the request.">$c->__getLastRequest()</warning>;
 ```
 
 Valid case:

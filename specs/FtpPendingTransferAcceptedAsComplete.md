@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if (ftp_nb_get($ftp, $local, $remote, FTP_BINARY)) { return true; }
+if (<warning descr="Wait for FTP_FINISHED before reporting success.">ftp_nb_get($ftp, $local, $remote, FTP_BINARY)</warning>) { return true; }
 ```
 
 Valid case:

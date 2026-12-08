@@ -12,6 +12,26 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify a `socket_connect` failure branch that throws or returns false although the same socket was switched to nonblocking mode and the branch never looks at the failure reason. A nonblocking connect normally reports failure while the connection is still being established, so the branch rejects a connection that may yet succeed.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+if (socket_set_nonblock($s)) {
+    if (!socket_connect($s, $host, 443)) {
+        throw new RuntimeException();
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Handle a pending nonblocking connection.</li>
+</ul>
+
 ## Detection
 
 - Report a `socket_connect` call whose result is tested for failure (`!call`, `call == false`, optionally through `@`, parentheses or an assignment) by an `if` whose body throws or returns false, when all of the following hold:

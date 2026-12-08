@@ -209,8 +209,7 @@ func mustJSON(v any) string {
 // requires exactly the findings the example marks, and, when the page shows
 // the quick-fix result, exactly that result, so the documentation cannot
 // drift from the rule. The page formats the example for the spec's PHP
-// range, which moves no finding. Every Complexity rule must have such an
-// example; other rules are checked when they have one.
+// range, which moves no finding. Every rule must have such an example.
 func TestSpecExamples(t *testing.T) {
 	rules, err := meta.All()
 	if err != nil {
@@ -228,26 +227,31 @@ func TestSpecExamples(t *testing.T) {
 		blocks := specExamples(string(md))
 		// Marked as the rule reference sees it: at least one expectation.
 		marked := false
-		if len(blocks) > 0 && blocks[0].lang == "php" {
+		if len(blocks) > 0 && (blocks[0].lang == "php" || blocks[0].lang == "json") {
 			_, exps, err := ParseMarkup([]byte(blocks[0].body))
 			marked = err == nil && len(exps) > 0
 		}
-		if !marked && r.Group != "Complexity" {
-			continue
-		}
 		t.Run(r.ID, func(t *testing.T) {
 			if !marked {
-				t.Fatal("the Examples section does not open with a php block marking a finding, so the rule page shows no example")
+				t.Fatal("the Examples section does not open with a php (or composer.json) block marking a finding, so the rule page shows no example")
 			}
 			for _, p := range checkDirectives(r, string(md), blocks[0].prose) {
 				t.Error(p)
 			}
-			var fixed []byte
-			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == "php" && !strings.Contains(blocks[1].body, ` descr="`) {
-				fixed = withOpenTag(blocks[1].body)
-			}
+			lang := blocks[0].lang
+			source := withOpenTag
 			req := exampleRequest(r.ID, blocks[0].prose)
-			res, err := Check(engine, req, withOpenTag(blocks[0].body), fixed, CompareOptions{Messages: true})
+			if lang == "json" { // a Composer manifest
+				source = func(body string) []byte { return []byte(body) }
+				if !exampleFile.MatchString(blocks[0].prose) {
+					req.Path = "composer.json"
+				}
+			}
+			var fixed []byte
+			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == lang && !strings.Contains(blocks[1].body, ` descr="`) {
+				fixed = source(blocks[1].body)
+			}
+			res, err := Check(engine, req, source(blocks[0].body), fixed, CompareOptions{Messages: true})
 			if err != nil {
 				t.Fatal(err)
 			}

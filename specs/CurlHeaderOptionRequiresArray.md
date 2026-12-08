@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-curl_setopt($ch, CURLOPT_HTTPHEADER, 'Accept: text/plain');
+<error descr="Supply headers as an array.">curl_setopt($ch, CURLOPT_HTTPHEADER, 'Accept: text/plain')</error>;
 ```
 
 Valid case:

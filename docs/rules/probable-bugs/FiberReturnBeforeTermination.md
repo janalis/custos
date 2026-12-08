@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify getReturn on a locally allocated Fiber after start of a callback proven to suspend before termination, without a subsequent completion-proving resume.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$f = new Fiber(fn () => Fiber::suspend());
+$f->start();
+$f->getReturn();
+```
+
+Reported:
+
+<ul>
+<li>line 5: Read the fiber return after termination.</li>
+</ul>
+
 ## Detection
 
 - Report getReturn on a locally allocated Fiber after start of a callback proven to suspend before termination, when nothing can have completed the fiber before the read. The proof requires that the receiver variable is named only by its allocation, by start calls that dominate the read, and by the read itself in all code that can run before the read: everything textually before it in the same variable scope, plus the whole outermost enclosing loop when the read sits in one.

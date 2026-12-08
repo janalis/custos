@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify intdiv with second operand proven integer zero.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+intdiv(14, 0);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a nonzero integer divisor.</li>
+</ul>
+
 ## Detection
 
 - Report intdiv with second operand proven integer zero.

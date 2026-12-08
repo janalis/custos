@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if ($signal = pcntl_sigwaitinfo([SIGTERM], $info)) { handleSignal($signal); }
+if (<warning descr="Reject signal-wait failure before handling the result.">$signal = pcntl_sigwaitinfo([SIGTERM], $info)</warning>) { handleSignal($signal); }
 ```
 
 Valid case:

@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify discarded sem_acquire with nonblocking true followed by resolved shm_put_var/shm_remove_var and then sem_release of the same unchanged semaphore in the same straight-line scope. The acquire/mutate/release structure establishes explicit locking behavior; arbitrary custom functions cannot prove this contract and are excluded.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$lock = sem_get(4314);
+sem_acquire($lock, true);
+shm_put_var($memory, 7, 'updated');
+sem_release($lock);
+```
+
+Reported:
+
+<ul>
+<li>line 5: Check semaphore acquisition before shared-state mutation.</li>
+</ul>
+
 ## Detection
 
 - Report discarded sem_acquire with nonblocking true followed by resolved shm_put_var/shm_remove_var and then sem_release of the same unchanged semaphore in the same straight-line scope. The acquire/mutate/release structure establishes explicit locking behavior; arbitrary custom functions cannot prove this contract and are excluded.

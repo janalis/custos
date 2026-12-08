@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify umask called with a known nonzero mask whose return is strictly compared with that same supplied mask, and inequality causes unconditional throw or explicit failure.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+if (umask(0077) !== 0077) {
+    throw new RuntimeException();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Read the new mask with a separate umask call.</li>
+</ul>
+
 ## Detection
 
 - Report umask called with a known nonzero mask whose return is strictly compared with that same supplied mask, and inequality causes unconditional throw or explicit failure.

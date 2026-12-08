@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify json_decode or json_encode with known integer depth at most zero. Additionally report json_decode depth above 2147483647; do not assume the decoder upper bound applies to json_encode.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+json_decode('{}', true, 0);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a supported JSON depth.</li>
+</ul>
+
 ## Detection
 
 - Report json_decode or json_encode with known integer depth at most zero. Additionally report json_decode depth above 2147483647; do not assume the decoder upper bound applies to json_encode.

@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify curl_exec result used in a truthiness-based failure branch when the same handle has RETURNTRANSFER proven true, and failure branch throws or returns false. Unknown response still merits this contract warning.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+if (!curl_exec($ch)) {
+    throw new RuntimeException();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 4: Compare cURL transport failure strictly with false.</li>
+</ul>
+
 ## Detection
 
 - Report curl_exec result used in a truthiness-based failure branch when the same handle has RETURNTRANSFER proven true, and failure branch throws or returns false. Unknown response still merits this contract warning.

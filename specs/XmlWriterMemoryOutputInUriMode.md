@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$w = new XMLWriter(); if ($w->openUri($path)) { $w->writeElement('item', 'q'); echo $w->outputMemory(); }
+$w = new XMLWriter(); if ($w->openUri($path)) { $w->writeElement('item', 'q'); echo <warning descr="Use URI output for a URI-backed XML writer.">$w->outputMemory()</warning>; }
 ```
 
 Valid case:

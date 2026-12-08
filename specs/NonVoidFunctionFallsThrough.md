@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-function countItems(bool $ready): int { if ($ready) return 7; }
+function countItems(bool $ready): <error descr="Return a value on every reachable path.">int</error> { if ($ready) return 7; }
 ```
 
 Valid case:

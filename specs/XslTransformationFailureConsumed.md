@@ -56,7 +56,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$processor = new XSLTProcessor(); file_put_contents($output, $processor->transformToXML($document));
+$processor = new XSLTProcessor(); <warning descr="Reject transformation failure before using the XML.">file_put_contents($output, $processor->transformToXML($document))</warning>;
 ```
 
 Valid case:

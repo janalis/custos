@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-imagecolorallocatealpha($image, 30, 50, 70, 255);
+<error descr="Supply GD alpha between zero and 127.">imagecolorallocatealpha($image, 30, 50, 70, 255)</error>;
 ```
 
 Valid cases:

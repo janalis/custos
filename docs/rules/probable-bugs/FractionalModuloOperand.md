@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify modulo when either operand is a proven finite fractional numeric value with a nonzero fractional part. Integral floats and unknown numeric strings are excluded.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+$r = 9 % 0.25;
+```
+
+Reported:
+
+<ul>
+<li>line 3: Use fmod for fractional operands.</li>
+</ul>
+
 ## Detection
 
 A case condition runs before its own statements, including a return or break.

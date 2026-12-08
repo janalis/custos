@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$segment = shmop_open(4313, 'n', 0600, 24); shmop_write($segment, 'elephant', shmop_size($segment) - 3);
+$segment = shmop_open(4313, 'n', 0600, 24); <error descr="Keep writes within shared-memory capacity.">shmop_write($segment, 'elephant', shmop_size($segment) - 3)</error>;
 ```
 
 Valid case:

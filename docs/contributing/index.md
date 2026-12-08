@@ -144,7 +144,7 @@ fence. These comments do not appear in the rendered page.
 A rule page's example is checked against the rule: `TestSpecExamples`
 (`internal/testing/conformance`) runs the rule on the spec's first example and
 requires exactly the findings it marks, and the quick-fix result when the page
-shows one. Every Complexity rule must have a marked example. An example that
+shows one. Every rule must have a marked example. An example that
 needs a setup declares it in `custos-example` comments before its first block;
 the page then states it ("Reported on PHP 7.0, with the option …"), and the
 check rejects a directive it cannot honor:

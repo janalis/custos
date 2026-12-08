@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify a position-dependent current or key read on a locally allocated finite ArrayIterator after iterator_count consumes it, without rewind or seek. Unknown iterator implementations are excluded.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$it = new ArrayIterator([7, 11]);
+iterator_count($it);
+echo $it->current();
+```
+
+Reported:
+
+<ul>
+<li>line 5: Restore the iterator position after counting.</li>
+</ul>
+
 ## Detection
 
 - Report a position-dependent current or key read on a locally allocated finite, non-empty ArrayIterator after iterator_count consumes it, without rewind or seek. Unknown iterator implementations are excluded.

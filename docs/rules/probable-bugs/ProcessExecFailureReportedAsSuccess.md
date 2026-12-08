@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify pcntl_exec followed immediately by exit(0) or exit without status in same straight-line scope; successful exec never returns.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+pcntl_exec('/missing/program', []);
+exit(0);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Report failure when process replacement returns.</li>
+</ul>
+
 ## Detection
 
 - Report pcntl_exec followed immediately by exit(0) or exit without status in same straight-line scope; successful exec never returns.

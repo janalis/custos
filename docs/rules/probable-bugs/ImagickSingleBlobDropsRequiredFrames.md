@@ -12,6 +12,31 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify Imagick::getImageBlob only with preserveFrames true and local provenance proving at least two image frames, such as two successful newImage/addImage operations. Filename extensions and comments cannot establish frame count. getImagesBlob and known single-frame images exclude.
 
+## Example
+
+<!-- custos-example: option preserveFrames=true -->
+
+Finding (enable the rule explicitly when disabled by default):
+
+Reported with the option `preserveFrames` set to `true`.
+
+```php{6}
+<?php
+
+$frames = new Imagick();
+if ($frames->newImage(4, 4, 'green')) {
+    if ($frames->newImage(4, 4, 'yellow')) {
+        echo $frames->getImageBlob();
+    }
+}
+```
+
+Reported:
+
+<ul>
+<li>line 6: Export every frame when frame preservation is enabled.</li>
+</ul>
+
 ## Detection
 
 - Report Imagick::getImageBlob only with preserveFrames true and local provenance proving at least two image frames, such as two successful newImage/addImage operations. Filename extensions and comments cannot establish frame count. getImagesBlob and known single-frame images exclude.

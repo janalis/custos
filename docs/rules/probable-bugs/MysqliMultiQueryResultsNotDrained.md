@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify query on same resolved mysqli after successful multi_query containing at least two known statements, before a complete more_results/next_result drain loop. Unknown calls invalidate proof; first result alone does not drain subsequent results.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$db = new mysqli();
+if ($db->multi_query('SELECT 7; SELECT 11')) {
+    $db->query('SELECT 14');
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Drain all multi-query results before another query.</li>
+</ul>
+
 ## Detection
 
 - Report query on same resolved mysqli after successful multi_query containing at least two known statements, before a complete more_results/next_result drain loop. Unknown calls invalidate proof; first result alone does not drain subsequent results.

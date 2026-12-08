@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify array_rand when count is a proven integer below one or greater than the exact cardinality of a known array; empty arrays with omitted count also violate.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+array_rand(['oak', 'elm'], 4);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Request a count within the array size.</li>
+</ul>
+
 ## Detection
 
 - Report array_rand when count is a proven integer below one or greater than the exact cardinality of a known array; empty arrays with omitted count also violate.

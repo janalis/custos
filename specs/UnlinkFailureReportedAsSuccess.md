@@ -57,7 +57,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-function removeFile($p) { unlink($p); return true; }
+function removeFile($p) { <warning descr="Return the deletion result or handle failure.">unlink($p)</warning>; return true; }
 ```
 
 Valid cases:

@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify fgetcsv whose positive integer length is less than a fully known next physical record and splits outside a quoted field. Require local data:// source provenance and full dialect understanding; unknown files exclude.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$h = fopen('data://text/plain,abcdefgh,ij%0A', 'r');
+fgetcsv($h, 4);
+```
+
+Reported:
+
+<ul>
+<li>line 4: Allow enough bytes for the complete CSV record.</li>
+</ul>
+
 ## Detection
 
 - Report fgetcsv whose positive integer length is less than a fully known next physical record and splits outside a quoted field. Require local data:// source provenance and full dialect understanding; unknown files exclude.

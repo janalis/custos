@@ -12,6 +12,25 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify msg_receive when local successful msg_send on same queue and exact positive matching type uses a different serialize flag. Require known flags, no unknown queue operation and no competing-sender evidence; unknown message selection excludes.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$queue = msg_get_queue(4311);
+if (msg_send($queue, 7, 'payload', false)) {
+    msg_receive($queue, 7, $type, 64, $message, true);
+}
+```
+
+Reported:
+
+<ul>
+<li>line 5: Use matching serialization flags for the message.</li>
+</ul>
+
 ## Detection
 
 - Report msg_receive when local successful msg_send on same queue and exact positive matching type uses a different serialize flag. Require known flags, no unknown queue operation and no competing-sender evidence; unknown message selection excludes.

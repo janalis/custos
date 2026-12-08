@@ -69,7 +69,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-foreach (scandir($directory) as $entry) { echo $entry; }
+foreach (<warning descr="Check directory enumeration before iterating.">scandir($directory)</warning> as $entry) { echo $entry; }
 ```
 
 Valid case:

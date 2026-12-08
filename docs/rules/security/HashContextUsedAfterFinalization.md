@@ -12,6 +12,24 @@ Group: [Security](/rules/#security)
 
 Identify hash_update, hash_copy or hash_final on the same local context after unconditional hash_final, with no replacement.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$h = hash_init('sha256');
+hash_final($h);
+hash_update($h, 'next');
+```
+
+Reported:
+
+<ul>
+<li>line 5: Create a new hash context after finalization.</li>
+</ul>
+
 ## Detection
 
 - Report hash_update, hash_copy or hash_final on the same local context after unconditional hash_final, with no replacement.

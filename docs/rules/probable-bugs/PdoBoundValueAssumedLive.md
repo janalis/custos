@@ -12,6 +12,27 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify execute without parameters when a locally bound scalar variable was reassigned after bindValue and no rebind occurred. Only track resolved PDOStatement and same variable used as binding input; changing it may be intentional so disabled by default.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{8}
+<?php
+
+$pdo = new PDO($dsn);
+$s = $pdo->prepare('SELECT :n');
+$n = 7;
+$s->bindValue(':n', $n);
+$n = 11;
+$s->execute();
+```
+
+Reported:
+
+<ul>
+<li>line 8: Rebind the changed value before execution.</li>
+</ul>
+
 ## Detection
 
 - Report execute without parameters when a locally bound scalar variable was reassigned after bindValue and no rebind occurred. Only track resolved PDOStatement and same variable used as binding input; changing it may be intentional so disabled by default.

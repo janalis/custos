@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-json_decode('{}', true, 0);
+<error descr="Supply a supported JSON depth.">json_decode('{}', true, 0)</error>;
 ```
 
 Valid case:

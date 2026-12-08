@@ -80,6 +80,19 @@ func TestAfterFixKeepsTheFixConstructs(t *testing.T) {
 	}
 }
 
+// A json example is a Composer manifest: shown as written, with its
+// findings, and its quick-fix result when the next block shows it.
+func TestManifestExample(t *testing.T) {
+	spec := "# Sample\n\n## Examples\n\n```json\n{\n  <warning descr=\"Move it.\">\"a\"</warning>:   1\n}\n```\n\n```json\n{\n  \"b\": 1\n}\n```\n"
+	output := page(meta.Rule{ID: "Sample", Group: "Security", Severity: diagnostic.SeverityWarning}, "security", meta.Description{Fix: true}, spec)
+	if !strings.Contains(output, "```json{2} [Before]\n{\n  \"a\":   1\n}\n```\n\n```json [After fix]\n{\n  \"b\": 1\n}\n```") || !strings.Contains(output, "line 2: Move it.") {
+		t.Fatal(output)
+	}
+	if plain := page(meta.Rule{ID: "Sample"}, "security", meta.Description{}, spec); !strings.Contains(plain, "```json{2}\n{\n") {
+		t.Fatal(plain)
+	}
+}
+
 // An example that assumes non-default options says so on the page.
 func TestExampleOptionsAreListed(t *testing.T) {
 	spec := "# Sample\n\n## Examples\n\n<!-- custos-example: option LIMIT=3 -->\n<!-- custos-example: option STRICT=true -->\n\n```php\n<?php\n<warning descr=\"Too many.\">f();</warning>\n```\n"

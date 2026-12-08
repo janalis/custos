@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-if (xml_parse($p, $chunk, true) === false) { reject(); }
+if (<warning descr="Compare XML parsing failure with integer zero.">xml_parse($p, $chunk, true) === false</warning>) { reject(); }
 ```
 
 Valid case:

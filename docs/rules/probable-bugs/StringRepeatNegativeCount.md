@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify str_repeat when times is a proven negative integer.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+str_repeat('cd', -3);
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a nonnegative repetition count.</li>
+</ul>
+
 ## Detection
 
 - Report str_repeat when times is a proven negative integer.

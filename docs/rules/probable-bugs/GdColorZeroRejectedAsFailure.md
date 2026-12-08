@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify imagecolorallocate or imagecolorallocatealpha result negated or loosely equal false in a failure branch throwing or returning false; zero is a valid color identifier.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+if (!$color = imagecolorallocate($image, 0, 0, 0)) {
+    throw new RuntimeException();
+}
+```
+
+Reported:
+
+<ul>
+<li>line 3: Compare color allocation failure strictly with false.</li>
+</ul>
+
 ## Detection
 
 - Report imagecolorallocate or imagecolorallocatealpha result negated or loosely equal false in a failure branch throwing or returning false; zero is a valid color identifier.

@@ -12,6 +12,22 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify READFUNCTION callback whose every reachable nonempty return has length provably greater than its third parameter. Restrict initial analysis to str_repeat of one byte and requested size plus positive integer; exclude error/pause sentinels.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+curl_setopt($ch, CURLOPT_READFUNCTION, fn ($ch, $h, $limit) => str_repeat('x', $limit + 2));
+```
+
+Reported:
+
+<ul>
+<li>line 3: Return no more than the requested byte count.</li>
+</ul>
+
 ## Detection
 
 - Report READFUNCTION callback whose every reachable nonempty return has length provably greater than its third parameter. Restrict initial analysis to str_repeat of one byte and requested size plus positive integer; exclude error/pause sentinels.

@@ -54,7 +54,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-openssl_sign($data, $signature, $key, OPENSSL_ALGO_SHA256); echo base64_encode($signature);
+<warning descr="Check signing success before publishing the signature.">openssl_sign($data, $signature, $key, OPENSSL_ALGO_SHA256)</warning>; echo base64_encode($signature);
 ```
 
 Valid case:

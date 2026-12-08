@@ -12,6 +12,23 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify shmop_write with constant data length greater than remaining capacity established by offset shmop_size(same segment) minus positive constant. Also support exact known segment size. Unknown byte lengths or capacity exclude.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{4}
+<?php
+
+$segment = shmop_open(4313, 'n', 0600, 24);
+shmop_write($segment, 'elephant', shmop_size($segment) - 3);
+```
+
+Reported:
+
+<ul>
+<li>line 4: Keep writes within shared-memory capacity.</li>
+</ul>
+
 ## Detection
 
 - Report shmop_write with constant data length greater than remaining capacity established by offset shmop_size(same segment) minus positive constant. Also support exact known segment size. Unknown byte lengths or capacity exclude.

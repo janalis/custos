@@ -52,7 +52,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$h = hash_init('sha256'); hash_final($h); hash_update($h, 'next');
+$h = hash_init('sha256'); hash_final($h); <error descr="Create a new hash context after finalization.">hash_update($h, 'next')</error>;
 ```
 
 Valid case:

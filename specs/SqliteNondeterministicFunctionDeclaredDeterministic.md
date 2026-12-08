@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$db = new SQLite3(':memory:'); $db->createFunction('dice', fn() => random_int(1, 6), 0, SQLITE3_DETERMINISTIC);
+$db = new SQLite3(':memory:'); <warning descr="Remove the deterministic flag from this callback.">$db->createFunction('dice', fn() => random_int(1, 6), 0, SQLITE3_DETERMINISTIC)</warning>;
 ```
 
 Valid case:

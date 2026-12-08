@@ -48,7 +48,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-chdir('/tmp'); symlink('../data.txt', '/srv/links/current'); file_get_contents(readlink('/srv/links/current'));
+chdir('/tmp'); symlink('../data.txt', '/srv/links/current'); <warning descr="Resolve the link target against its directory.">file_get_contents(readlink('/srv/links/current'))</warning>;
 ```
 
 Valid case:

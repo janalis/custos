@@ -50,7 +50,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$image = imagecreate(3, 3); $c = imagecolorallocate($image, 255, 0, 0); $red = ($c >> 16) & 255;
+$image = imagecreate(3, 3); $c = imagecolorallocate($image, 255, 0, 0); $red = <warning descr="Look up palette components instead of shifting the index.">($c >> 16) & 255</warning>;
 ```
 
 Valid case:

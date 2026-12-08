@@ -12,6 +12,24 @@ Group: [Probable bugs](/rules/#probable-bugs)
 
 Identify a color id from imagecolorallocate on a proven imagecreate palette image used in packed RGB extraction with rightshift8/16 and mask255. imagecreatetruecolor, imagepalettetotruecolor and imagecolorsforindex exclude.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{5}
+<?php
+
+$image = imagecreate(3, 3);
+$c = imagecolorallocate($image, 255, 0, 0);
+$red = ($c >> 16) & 255;
+```
+
+Reported:
+
+<ul>
+<li>line 5: Look up palette components instead of shifting the index.</li>
+</ul>
+
 ## Detection
 
 - Report a color id from imagecolorallocate on a proven imagecreate palette image used in packed RGB extraction with rightshift8/16 and mask255. imagecreatetruecolor, imagepalettetotruecolor and imagecolorsforindex exclude.

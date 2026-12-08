@@ -49,7 +49,7 @@ Finding (enable the rule explicitly when disabled by default):
 
 ```php
 <?php
-$image = new Imagick($path); $image->setIteratorIndex($image->getNumberImages());
+$image = new Imagick($path); <error descr="Select an index below the image count.">$image->setIteratorIndex($image->getNumberImages())</error>;
 ```
 
 Valid case:

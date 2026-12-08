@@ -12,6 +12,22 @@ Group: [Security](/rules/#security)
 
 Identify sodium_crypto_secretbox or open when key byte length is proven other than SODIUM_CRYPTO_SECRETBOX_KEYBYTES; unknown length excludes.
 
+## Example
+
+Finding (enable the rule explicitly when disabled by default):
+
+```php{3}
+<?php
+
+sodium_crypto_secretbox($message, $nonce, random_bytes(16));
+```
+
+Reported:
+
+<ul>
+<li>line 3: Supply a correctly sized secretbox key.</li>
+</ul>
+
 ## Detection
 
 - Report sodium_crypto_secretbox or open when key byte length is proven other than SODIUM_CRYPTO_SECRETBOX_KEYBYTES; unknown length excludes.
