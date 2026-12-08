@@ -31,8 +31,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   does. Security rules such as UntrustedFilesystemPath and
   UntrustedNetworkDestination reported the Yoda form of a correct allow-list.
 - A variable compared with a literal (`if ($r === 1) {}`) keeps its known
-  origin after the branch. Rules that follow a value, such as
-  NonblockingWaitZeroTreatedAsReaped, missed findings past such a test.
+  origin after the branch, unless the branch writes it. Rules that follow a
+  value, such as NonblockingWaitZeroTreatedAsReaped, missed findings past
+  such a test.
 - QuadraticLongestZeroSumSubarray, RepeatedRangePredecessorScan,
   RepeatedRangeSuccessorScan, RepeatedStringSliceDrain and
   ShrinkingCommonPrefixScan now also report code that writes the comparison in

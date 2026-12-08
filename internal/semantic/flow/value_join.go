@@ -44,6 +44,9 @@ func merged(a, b Value) (Value, valueExt) {
 	if sameRecord(a.record(), b.record()) {
 		x.record = a.record()
 	}
+	if a.pinned() == b.pinned() {
+		x.pinned = a.pinned()
+	}
 	x.elements = common(a.elements(), b.elements())
 	x.targets = joinCallableValues(a, b)
 	x.returned = joinReturned(a.returned(), b.returned())
