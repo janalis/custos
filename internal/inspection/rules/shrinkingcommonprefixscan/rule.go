@@ -120,10 +120,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	condition, ok := loop.Cond.(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TIsNotIdentical || !integer(condition.Right, "0") {
+	if !ok || condition.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	search := args(ctx, condition.Left, "strpos", 2)
+	position, ok := astquery.ComparedTo(condition, func(e syntax.Expr) bool { return integer(e, "0") })
+	if !ok {
+		return
+	}
+	search := args(ctx, position, "strpos", 2)
 	if len(search) != 2 || variable(search[0]) != current || variable(search[1]) != prefix {
 		return
 	}

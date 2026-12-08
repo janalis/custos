@@ -167,7 +167,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	null, ok := syntax.UnwrapParens(choice.Left).(*syntax.Binary)
-	if !ok || null.Op.Kind != syntax.TIsIdentical || variable(null.Left) != counter || !syntax.IsNullConst(null.Right) {
+	if !ok || null.Op.Kind != syntax.TIsIdentical {
+		return
+	}
+	if unset, ok := astquery.ComparedTo(null, syntax.IsNullConst); !ok || variable(unset) != counter {
 		return
 	}
 	less, ok := syntax.UnwrapParens(choice.Right).(*syntax.Binary)

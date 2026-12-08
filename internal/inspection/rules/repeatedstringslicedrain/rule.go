@@ -77,11 +77,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	condition, ok := loop.Cond.(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TIsNotIdentical || variable(condition.Left) != input {
+	if !ok || condition.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	end, ok := condition.Right.(*syntax.Literal)
-	if !ok || end.LitKind != syntax.LitString || (end.Raw != "''" && end.Raw != "\"\"") {
+	if subject, ok := astquery.ComparedTo(condition, emptyString); !ok || variable(subject) != input {
 		return
 	}
 	body, ok := loop.Body.(*syntax.Block)
@@ -154,4 +153,10 @@ func fileHasTicks(file *syntax.File) bool {
 		})
 		return found
 	}).(bool)
+}
+
+// emptyString reports whether e is the literal empty string.
+func emptyString(e syntax.Expr) bool {
+	end, ok := e.(*syntax.Literal)
+	return ok && end.LitKind == syntax.LitString && (end.Raw == "''" || end.Raw == "\"\"")
 }
