@@ -612,7 +612,7 @@
     "summary": "Detect a write following flock requiring an exclusive lock where acquisition success is not established."
   },
   "FilePermissionFailurePassesPolicy": {
-    "summary": "Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance. The zero may be written on either side of the comparison (`0 === (fileperms($path) \u0026 0002)`)."
+    "summary": "Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance. The zero may be written on either side of the comparison, and the bitmask on either side of `\u0026` (`0 === (0002 \u0026 fileperms($path))`)."
   },
   "FileReadFailureUnchecked": {
     "summary": "Detect file_get_contents or stream_get_contents result consumed as a string without excluding false."

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -356,8 +357,8 @@ func TestSpecExamplesIgnoreOperandOrder(t *testing.T) {
 }
 
 // checkSwaps requires rule id to report as many findings on each swapped
-// form of src as on src.
-func checkSwaps(t *testing.T, req Request, id string, src []byte) {
+// form of src as on src, except for the comparisons written as in skip.
+func checkSwaps(t *testing.T, req Request, id string, src []byte, skip ...string) {
 	t.Helper()
 	swaps := swappedComparisons(req.Path, src)
 	if len(swaps) == 0 {
@@ -365,6 +366,9 @@ func checkSwaps(t *testing.T, req Request, id string, src []byte) {
 	}
 	want := ruleFindings(t, req, id, src)
 	for _, swapped := range swaps {
+		if slices.Contains(skip, swapped.from) {
+			continue
+		}
 		if got := ruleFindings(t, req, id, swapped.src); got != want {
 			t.Errorf("%s: %d findings instead of %d once `%s` is written `%s`", id, got, want, swapped.from, swapped.to)
 		}
@@ -417,7 +421,12 @@ func swappedComparisons(path string, src []byte) []swappedComparison {
 		if l.Start > 0 && wordByte(src[l.Start-1]) {
 			sep = " "
 		}
-		mut := string(src[:l.Start]) + sep + to + string(src[r.End:])
+		// `$a==1and $b` keeps one before a following word, too.
+		end := ""
+		if int(r.End) < len(src) && wordByte(src[r.End]) && wordByte(src[l.End-1]) {
+			end = " "
+		}
+		mut := string(src[:l.Start]) + sep + to + end + string(src[r.End:])
 		out = append(out, swappedComparison{[]byte(mut), string(src[b.Span().Start:b.Span().End]), to})
 		return true
 	})
@@ -464,16 +473,16 @@ func wordByte(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }
 
-// orderSensitiveFixtures are own fixtures whose findings depend on the
-// written operand order, with the reason.
-var orderSensitiveFixtures = map[string]string{
+// orderSensitiveFixtures lists, per own fixture, the comparisons (as
+// written) whose findings depend on the operand order.
+var orderSensitiveFixtures = map[string][]string{
 	// D6 reports `f($x == 1)`, a misplaced parenthesis of `f($x) == 1`;
 	// the Yoda `1 == f($x)` cannot be mistyped that way.
-	"SuspiciousBinaryOperation/branches.php": "misplaced call parenthesis",
+	"SuspiciousBinaryOperation/branches.php": {"$x == 1"},
 	// Flow pins `$r` to 1 after `$r === 1` but not after `1 === $r`, so
-	// the wait call is no longer the variable's known value past the
-	// plain-order test.
-	"NonblockingWaitZeroTreatedAsReaped/unhandled-zero.php": "flow pins only the plain order",
+	// past the plain-order test the wait call is no longer the variable's
+	// known value.
+	"NonblockingWaitZeroTreatedAsReaped/unhandled-zero.php": {"1 === $r"},
 }
 
 // TestOwnFixturesIgnoreOperandOrder applies the operand swap of
@@ -490,7 +499,7 @@ func TestOwnFixturesIgnoreOperandOrder(t *testing.T) {
 		dir := filepath.Join(ownRoot, strings.ToLower(r.ID), "testdata")
 		files, _ := filepath.Glob(filepath.Join(dir, "*.php"))
 		for _, f := range files {
-			if strings.HasSuffix(f, ".fixed.php") || orderSensitiveFixtures[r.ID+"/"+filepath.Base(f)] != "" {
+			if strings.HasSuffix(f, ".fixed.php") {
 				continue
 			}
 			req, marked, _ := ownCase(t, r.ID, dir, f, ".json")
@@ -498,7 +507,7 @@ func TestOwnFixturesIgnoreOperandOrder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			checkSwaps(t, req, r.ID, clean)
+			checkSwaps(t, req, r.ID, clean, orderSensitiveFixtures[r.ID+"/"+filepath.Base(f)]...)
 		}
 	}
 }

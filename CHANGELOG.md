@@ -40,8 +40,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - ZipExtractionExceedsConfiguredBudget no longer reports an extraction whose
   per-entry check rejects a failed stat with `false === $s`; it accepted only
   `$s === false`.
-- NonblockingWaitZeroTreatedAsReaped also reports `0 <= $r`, the mirrored form
-  of `$r >= 0`.
+- NonblockingWaitZeroTreatedAsReaped also reports `0 <= $r`, `$r > -1` and
+  `-1 < $r`, which accept a pending result as `$r >= 0` does.
+- WaitStatusUsedAsExitCode also reports an ordering comparison with the exit
+  code written first (`3 < $status`), and FilePermissionFailurePassesPolicy a
+  mask written before the permissions (`0002 & fileperms($path)`).
 - The reasons a repeated-serialization cost stays unknown are listed in one
   fixed order. They varied from run to run, so the same code could produce a
   different complexity estimate text, and an editor update could disagree

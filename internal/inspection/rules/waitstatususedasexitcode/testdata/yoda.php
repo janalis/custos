@@ -8,5 +8,4 @@ function yodaWait() { pcntl_wait($status); if (<warning descr="Decode the child 
 function yodaZero($child) { pcntl_waitpid($child, $status); if (0 === $status) { echo "ok"; } }
 // Mirrored, but the status is decoded first.
 function yodaDecoded($child) { pcntl_waitpid($child, $status); $status = pcntl_wexitstatus($status); if (3 === $status) { echo "exit three"; } }
-// A swapped ordering comparison is not matched.
-function yodaOrdering($child) { pcntl_waitpid($child, $status); if (3 < $status) { echo "above three"; } }
+function yodaOrdering($child) { pcntl_waitpid($child, $status); if (<warning descr="Decode the child wait status.">3 < $status</warning>) { echo "above three"; } }

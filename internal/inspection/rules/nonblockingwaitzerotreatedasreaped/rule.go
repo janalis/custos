@@ -43,6 +43,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		// `0 <= $r`, the Yoda form of `$r >= 0`.
 		want = 0
 		ok = match(b.Right, b.Left)
+	case syntax.TGreater:
+		// `$r > -1` accepts zero as `$r >= 0` does.
+		want = -1
+		ok = match(b.Left, b.Right)
+	case syntax.TLess:
+		// `-1 < $r`.
+		want = -1
+		ok = match(b.Right, b.Left)
 	}
 	if !ok {
 		return

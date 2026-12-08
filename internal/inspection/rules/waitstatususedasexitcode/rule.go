@@ -36,11 +36,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	var status syntax.Expr
 	var ok bool
 	switch b.Op.Kind {
-	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical:
-		// Equality is symmetric: the constant may be written on either side.
+	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical,
+		syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
+		// Any comparison with an exit-code constant misreads the raw
+		// status, whichever side the constant is written on.
 		status, _, ok = astquery.Operands(b, match)
-	case syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
-		status, ok = b.Left, match(b.Left, b.Right)
 	}
 	if ok && !rewritten(ctx, b, status, wait) {
 		ctx.ReportNode(b, message)

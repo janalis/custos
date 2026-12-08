@@ -36,15 +36,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}); !ok {
 		return
 	}
-	bits, known := semanticquery.NativeInt(ctx, mask.Right)
-	if !known || bits == 0 {
+	// `$perms & 0002` or `0002 & $perms`: the mask is commutative.
+	perms, _, ok := astquery.Operands(mask, func(_, bitsExpr syntax.Expr) bool {
+		bits, known := semanticquery.NativeInt(ctx, bitsExpr)
+		return known && bits != 0
+	})
+	if !ok || !semanticquery.UnaliasedLocal(ctx, perms, n) {
 		return
 	}
-	if !semanticquery.UnaliasedLocal(ctx, mask.Left, n) {
-		return
-	}
-	c, ck := semanticquery.NativeLocalBuiltinResult(ctx, mask.Left, "false", "fileperms").(*syntax.FuncCall)
-	if !ck || !semanticquery.NativeBuiltin(ctx, c, "fileperms") || semanticquery.NativeFailureExcludedSingle(ctx, mask.Left, types.Of("int", "false"), "false") {
+	c, ck := semanticquery.NativeLocalBuiltinResult(ctx, perms, "false", "fileperms").(*syntax.FuncCall)
+	if !ck || !semanticquery.NativeBuiltin(ctx, c, "fileperms") || semanticquery.NativeFailureExcludedSingle(ctx, perms, types.Of("int", "false"), "false") {
 		return
 	}
 	branch, ok := b.Parent().(*syntax.If)
