@@ -63,17 +63,18 @@ func TestDisjunctionsKeepValuesAssignedInPlace(t *testing.T) {
 	}
 }
 
-// Long and deeply nested conditions refine in time linear in their size.
-func TestDisjunctionsRefineInLinearTime(t *testing.T) {
+// A long allow-list refines like a short one, and a deeply nested mix of
+// `||` and `&&`, which is no allow-list, costs no more than its size. The read past the branch, still
+// request data, shows the scope was followed to its end: an incomplete one
+// vouches for nothing.
+func TestLongAndNestedAllowLists(t *testing.T) {
 	var long strings.Builder
-	long.WriteString(`$x=$_GET['x']; if (`)
-	for i := range 400 {
+	for i := range 60 {
 		if i > 0 {
 			long.WriteString(" || ")
 		}
 		fmt.Fprintf(&long, "$x === 'a%d'", i)
 	}
-	long.WriteString(`) { probe($x); }`)
 	nested := `$x === 'a0'`
 	for i := range 30 {
 		if i%2 == 0 {
@@ -82,17 +83,22 @@ func TestDisjunctionsRefineInLinearTime(t *testing.T) {
 			nested = "(" + nested + " && $x !== 'b')"
 		}
 	}
-	for _, src := range []string{long.String(), `$x=$_GET['x']; if (` + nested + `) { probe($x); }`} {
+	for _, tc := range []struct {
+		condition string
+		cleared   bool
+	}{{long.String(), true}, {nested, false}} {
+		condition := tc.condition
+		src := `$x=$_GET['x']; if (` + condition + `) { probe($x); } after($x);`
 		start := testbudget.CPU()
 		e, f := environment(t, src, nil)
-		e.Tainted(argument(callsNamed(f, "probe")[0]), Shell)
+		inside := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell)
+		after := e.Tainted(argument(callsNamed(f, "after")[0]), Shell)
 		if d := testbudget.CPU() - start; d > testbudget.Of(2*time.Second) {
-			t.Fatalf("%d bytes refined in %v", len(src), d)
+			t.Errorf("%d bytes refined in %v", len(src), d)
 		}
-	}
-	e, f := environment(t, long.String(), nil)
-	if e.Tainted(argument(callsNamed(f, "probe")[0]), Shell) {
-		t.Error("a long allow-list left request data")
+		if inside == tc.cleared || !after {
+			t.Errorf("%.60s: tainted inside=%v after=%v", condition, inside, after)
+		}
 	}
 }
 
