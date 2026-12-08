@@ -16,7 +16,9 @@ written as a ternary over `is_object()`, is what PHP 8.0's
 
 ## Example
 
-Language level 8.1:
+<!-- custos-example: php=8.1 -->
+
+Reported on PHP 8.1.
 
 ```php{8,9}
 <?php

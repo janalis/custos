@@ -81,7 +81,7 @@ None.
 
 ## Examples
 
-At PHP 8.x:
+<!-- custos-example: php=8.0 -->
 
 ```php
 <?php

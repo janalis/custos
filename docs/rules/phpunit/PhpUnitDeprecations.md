@@ -18,8 +18,6 @@ in 9.1 in favor of their `...DoesNotExist()` counterparts).
 
 ## Example
 
-With `PHP_UNIT_VERSION = PHPUNIT80`:
-
 ```php{7,12,13,14,15}
 <?php
 

@@ -17,7 +17,9 @@ PHP 5.6+, as a class constant.
 
 ## Example
 
-At PHP 8.x:
+<!-- custos-example: php=8.0 -->
+
+Reported on PHP 8.0.
 
 ```php{10,11,12}
 <?php

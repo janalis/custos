@@ -144,12 +144,18 @@ fence. These comments do not appear in the rendered page.
 A rule page's example is checked against the rule: `TestSpecExamples`
 (`internal/testing/conformance`) runs the rule on the spec's first example and
 requires exactly the findings it marks, and the quick-fix result when the page
-shows one. The rule runs at the `php=` version of the example, else at the
-spec's maximum version, else at the default. An example that assumes a
-non-default option declares it before its first block with
-`<!-- custos-example: option NAME=VALUE -->` (one per option; VALUE as in
-`custos.json`); the page then names the option. Every Complexity rule must
-have a marked example.
+shows one. Every Complexity rule must have a marked example. An example that
+needs a setup declares it in `custos-example` comments before its first block;
+the page then states it ("Reported on PHP 7.0, with the option …"), and the
+check rejects a directive it cannot honor:
+
+| Directive | Effect |
+| :--- | :--- |
+| `php=7.0` | The rule runs at that PHP version (else at the spec's maximum version, else at the default). |
+| `option NAME=VALUE` | Sets a non-default option; VALUE is written as in `custos.json` (`true`, `3`, `"PHPUNIT90"`, `["a"]`). |
+| `style=yoda` | Sets `comparisonStyle` (`regular` or `yoda`). |
+| `file=preload.php` | Analyzes the example under that file name. |
+| `complete-project` | Treats the project as complete: every Composer dependency is installed. |
 
 ## Adding a format setting
 

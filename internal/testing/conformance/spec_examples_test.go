@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/meta"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const specsRoot = "../../../specs"
@@ -100,9 +101,20 @@ func exampleRequest(id, md, prose string) Request {
 		if req.Options == nil {
 			req.Options = map[string]string{}
 		}
-		req.Options[id+"."+m[1]] = m[2]
+		req.Options[id+"."+m[1]] = harnessValue(m[2])
 	}
 	return req
+}
+
+// harnessValue turns an option value written as in custos.json into the
+// raw form the harness reads (see convertOption): a JSON string becomes its
+// text, other values stay as written.
+func harnessValue(raw string) string {
+	var s string
+	if json.Unmarshal([]byte(raw), &s) == nil {
+		return s
+	}
+	return raw
 }
 
 // checkDirectives reports the example directives in prose that the rule
@@ -116,8 +128,14 @@ func checkDirectives(r meta.Rule, prose string) []string {
 		key, value, _ := strings.Cut(d, "=")
 		switch {
 		case d == "preserve" || d == "complete-project":
-		case key == "php" && examplePHP.MatchString(m[0]):
-		case key == "file" && value != "":
+		case key == "php":
+			if _, err := phpversion.Parse(value); err != nil || !examplePHP.MatchString(m[0]) {
+				problems = append(problems, "php must be a PHP version such as 7.4: "+d)
+			}
+		case key == "file":
+			if !exampleFile.MatchString(m[0]) {
+				problems = append(problems, "file must be a file name without spaces: "+d)
+			}
 		case key == "style":
 			if value != "regular" && value != "yoda" {
 				problems = append(problems, "style must be regular or yoda: "+d)
@@ -141,12 +159,35 @@ func checkOption(r meta.Rule, name, raw string) []string {
 		if err := json.Unmarshal([]byte(raw), &v); err != nil {
 			return []string{"option " + name + ": the value is not written as in custos.json: " + raw}
 		}
+		if !optionTyped(o.Type, v) {
+			return []string{"option " + name + " is a " + o.Type + ": " + raw}
+		}
 		if def, _ := json.Marshal(o.Default); o.Default != nil && string(def) == mustJSON(v) {
 			return []string{"option " + name + " is set to its default " + raw}
 		}
 		return nil
 	}
 	return []string{"the rule declares no option " + name}
+}
+
+// optionTyped reports whether the decoded JSON value v fits an option of
+// the given type.
+func optionTyped(typ string, v any) bool {
+	switch typ {
+	case "bool":
+		_, ok := v.(bool)
+		return ok
+	case "int":
+		n, ok := v.(float64)
+		return ok && n == float64(int64(n))
+	case "string", "enum":
+		_, ok := v.(string)
+		return ok
+	case "list":
+		_, ok := v.([]any)
+		return ok
+	}
+	return true
 }
 
 func mustJSON(v any) string {
@@ -175,7 +216,12 @@ func TestSpecExamples(t *testing.T) {
 			t.Fatal(err)
 		}
 		blocks := specExamples(string(md))
-		marked := len(blocks) > 0 && blocks[0].lang == "php" && strings.Contains(blocks[0].body, ` descr="`)
+		// Marked as the rule reference sees it: at least one expectation.
+		marked := false
+		if len(blocks) > 0 && blocks[0].lang == "php" {
+			_, exps, err := ParseMarkup([]byte(blocks[0].body))
+			marked = err == nil && len(exps) > 0
+		}
 		if !marked && r.Group != "Complexity" {
 			continue
 		}
@@ -217,8 +263,8 @@ func TestSpecExampleParsing(t *testing.T) {
 	if req := exampleRequest("R", md, ""); req.PHP != "7.0" || req.Options != nil {
 		t.Errorf("spec maximum: %+v", req)
 	}
-	req := exampleRequest("R", md, "<!-- custos-example: php=5.6 -->\n<!-- custos-example: option A=true -->\n<!-- custos-example: option B=[\"x\"] -->")
-	if req.PHP != "5.6" || len(req.Options) != 2 || req.Options["R.A"] != "true" || req.Options["R.B"] != `["x"]` {
+	req := exampleRequest("R", md, "<!-- custos-example: php=5.6 -->\n<!-- custos-example: option A=true -->\n<!-- custos-example: option B=[\"x\"] -->\n<!-- custos-example: option C=\"PHPUNIT90\" -->\n<!-- custos-example: option D=\"a\\\\b\" -->")
+	if req.PHP != "5.6" || len(req.Options) != 4 || req.Options["R.A"] != "true" || req.Options["R.B"] != `["x"]` || req.Options["R.C"] != "PHPUNIT90" || req.Options["R.D"] != `a\b` {
 		t.Errorf("directives: %+v", req)
 	}
 	req = exampleRequest("R", "", "<!-- custos-example: style=yoda -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->")
@@ -234,13 +280,13 @@ func TestSpecExampleParsing(t *testing.T) {
 }
 
 func TestCheckDirectives(t *testing.T) {
-	r := meta.Rule{ID: "R", Options: []meta.Option{{Name: "ON", Type: "bool", Default: true}, {Name: "LIST", Type: "list"}}}
-	ok := "<!-- custos-example: preserve -->\n<!-- custos-example: php=7.0 -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: style=yoda -->\n<!-- custos-example: option ON=false -->\n<!-- custos-example: option LIST=[\"a\"] -->"
+	r := meta.Rule{ID: "R", Options: []meta.Option{{Name: "ON", Type: "bool", Default: true}, {Name: "LIST", Type: "list"}, {Name: "N", Type: "int"}, {Name: "E", Type: "enum"}, {Name: "S", Type: "string"}, {Name: "X", Type: "other"}}}
+	ok := "<!-- custos-example: preserve -->\n<!-- custos-example: php=7.0 -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: style=yoda -->\n<!-- custos-example: option ON=false -->\n<!-- custos-example: option LIST=[\"a\"] -->\n<!-- custos-example: option N=3 -->\n<!-- custos-example: option E=\"V2\" -->\n<!-- custos-example: option S=\"a.b\" -->\n<!-- custos-example: option X=1 -->"
 	if got := checkDirectives(r, ok); got != nil {
 		t.Errorf("valid directives: %q", got)
 	}
-	bad := "<!-- custos-example: complete-projects -->\n<!-- custos-example: style=Yoda -->\n<!-- custos-example: option ON=true -->\n<!-- custos-example: option LIST=a, b -->\n<!-- custos-example: option OFF=1 -->\n<!-- custos-example: php=x -->"
-	if got := checkDirectives(r, bad); len(got) != 6 {
+	bad := "<!-- custos-example: complete-projects -->\n<!-- custos-example: style=Yoda -->\n<!-- custos-example: option ON=true -->\n<!-- custos-example: option LIST=a, b -->\n<!-- custos-example: option OFF=1 -->\n<!-- custos-example: php=x -->\n<!-- custos-example: php=8 -->\n<!-- custos-example: file=a b.php -->\n<!-- custos-example: option ON=1 -->\n<!-- custos-example: option N=1.5 -->\n<!-- custos-example: option E=2 -->\n<!-- custos-example: option LIST=\"a\" -->"
+	if got := checkDirectives(r, bad); len(got) != 12 {
 		t.Errorf("invalid directives: %q", got)
 	}
 }
