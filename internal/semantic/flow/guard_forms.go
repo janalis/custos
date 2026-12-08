@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -62,6 +63,21 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		e.refine(n.Right, f, truth)
 	}
 	if (!truth && (n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd)) || (truth && (n.Op.Kind == syntax.TBooleanOr || n.Op.Kind == syntax.TOr)) {
+		// Each operand holds on its own paths: the left one, or the right
+		// one once the left one had not. The frame is what both
+		// refinements of it join to. A fact about the left operand on the
+		// second paths describes a value the right one may have replaced.
+		// The join keeps only what both refinements establish, so operands
+		// that read no variable in common would leave nothing to keep.
+		if readInCommon(n.Left, n.Right) {
+			other := clone(f)
+			if !e.rebinds(n.Right, n.Left, f) {
+				e.refine(n.Left, &other, !truth)
+			}
+			e.refine(n.Right, &other, truth)
+			e.refine(n.Left, f, truth)
+			f.absorb(other)
+		}
 		// Either operand decided. The right one ran only once the left
 		// one had not: what it tests of a value it assigns in place is
 		// settled for that value, whichever operand decided.
@@ -252,4 +268,25 @@ func (e *Env) nonEmptyText(n *syntax.Binary, truth bool) syntax.Expr {
 		return nil
 	}
 	return args[0].Value
+}
+
+// readInCommon reports whether a and b read a plain variable in common.
+func readInCommon(a, b syntax.Expr) bool {
+	var names []string
+	syntax.Inspect(a, func(n syntax.Node) bool {
+		if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil {
+			names = append(names, v.Name)
+		}
+		return true
+	})
+	common := false
+	if len(names) > 0 {
+		syntax.Inspect(b, func(n syntax.Node) bool {
+			if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil && slices.Contains(names, v.Name) {
+				common = true
+			}
+			return !common
+		})
+	}
+	return common
 }

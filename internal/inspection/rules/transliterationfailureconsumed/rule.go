@@ -5,7 +5,6 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	"github.com/janalis/custos/internal/semantic/types"
 )
 
 const message = "Check transliteration before consuming text."
@@ -35,9 +34,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		valid = semanticquery.NativeMethod(ctx, m, "Transliterator", "transliterate")
 	}
 	if !valid || ctx.Flow().Excludes(input, "false") {
-		return
-	}
-	if v, ok := syntax.UnwrapParens(input).(*syntax.Variable); ok && !semanticquery.NativeLabeled(ctx, v) && semanticquery.NativeNarrowedExcludes(ctx, v, types.Of("string", "false"), "false") {
 		return
 	}
 	ctx.ReportNode(c, message)

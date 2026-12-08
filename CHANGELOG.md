@@ -26,6 +26,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- An allow-list of several values, `if ($f === 'a.txt' || $f === 'b.txt')`
+  or `if ($f !== 'a.txt' && $f !== 'b.txt') { return; }`, now clears request
+  data, as one test or an `elseif` chain did. Security rules such as
+  UntrustedFilesystemPath reported it.
 - An allow-list test written value-first, such as `'report.txt' === $file`,
   now clears request data inside the branch as `$file === 'report.txt'`
   does. Security rules such as UntrustedFilesystemPath and
