@@ -70,17 +70,19 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || comparison.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	search := nativeArgs(ctx, comparison.Left, "strrpos", 2)
-	if len(search) != 2 || variable(search[0]) != haystack || variable(search[1]) != item {
-		return
-	}
-	difference, ok := comparison.Right.(*syntax.Binary)
-	if !ok || difference.Op.Kind != syntax.TMinus {
-		return
-	}
-	textLength := nativeArgs(ctx, difference.Left, "strlen", 1)
-	needleLength := nativeArgs(ctx, difference.Right, "strlen", 1)
-	if len(textLength) != 1 || variable(textLength[0]) != haystack || len(needleLength) != 1 || variable(needleLength[0]) != item {
+	if _, _, ok := astquery.Operands(comparison, func(first, second syntax.Expr) bool {
+		search := nativeArgs(ctx, first, "strrpos", 2)
+		if len(search) != 2 || variable(search[0]) != haystack || variable(search[1]) != item {
+			return false
+		}
+		difference, ok := second.(*syntax.Binary)
+		if !ok || difference.Op.Kind != syntax.TMinus {
+			return false
+		}
+		textLength := nativeArgs(ctx, difference.Left, "strlen", 1)
+		needleLength := nativeArgs(ctx, difference.Right, "strlen", 1)
+		return len(textLength) == 1 && variable(textLength[0]) == haystack && len(needleLength) == 1 && variable(needleLength[0]) == item
+	}); !ok {
 		return
 	}
 

@@ -31,12 +31,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || cond.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	zero, known := semanticquery.NativeInt(ctx, cond.Right)
-	if !known || zero != 0 {
-		return
-	}
-	fork, ok := semanticquery.NativeValue(ctx, cond.Left).(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, fork, "pcntl_fork") {
+	if _, _, ok := astquery.Operands(cond, func(pid, constant syntax.Expr) bool {
+		zero, known := semanticquery.NativeInt(ctx, constant)
+		if !known || zero != 0 {
+			return false
+		}
+		fork, ok := semanticquery.NativeValue(ctx, pid).(*syntax.FuncCall)
+		return ok && semanticquery.NativeBuiltin(ctx, fork, "pcntl_fork")
+	}); !ok {
 		return
 	}
 	body, ok := branch.Body.(*syntax.Block)

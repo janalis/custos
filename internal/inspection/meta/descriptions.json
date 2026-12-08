@@ -389,7 +389,7 @@
     "summary": "Turning off cURL's TLS peer or host-name verification\n(`CURLOPT_SSL_VERIFYPEER`, `CURLOPT_SSL_VERIFYHOST`) lets anyone in the\nmiddle impersonate the server. Report places where these options are set to a\ndisabling value."
   },
   "CurlTransportSuccessAsHttpSuccess": {
-    "summary": "Detect curl_exec success used as the sole condition for a literal successful return when no HTTP response-code validation occurs for that handle."
+    "summary": "Detect curl_exec success used as the sole condition for a literal successful return when no HTTP response-code validation occurs for that handle. The comparison with false is matched with either operand first, so `false !== curl_exec($ch)` counts too."
   },
   "CurlUploadDeclaredSizeMismatch": {
     "summary": "Identify INFILESIZE set to a known nonnegative integer different from exact remaining bytes of the same handle assigned to INFILE, with UPLOAD true and a locally known data:// read source. Unknown size or cursor excludes."
@@ -612,7 +612,7 @@
     "summary": "Detect a write following flock requiring an exclusive lock where acquisition success is not established."
   },
   "FilePermissionFailurePassesPolicy": {
-    "summary": "Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance."
+    "summary": "Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance. The zero may be written on either side of the comparison (`0 === (fileperms($path) \u0026 0002)`)."
   },
   "FileReadFailureUnchecked": {
     "summary": "Detect file_get_contents or stream_get_contents result consumed as a string without excluding false."
@@ -2330,7 +2330,7 @@
     "fix": true
   },
   "TlsHandshakePendingAccepted": {
-    "summary": "Identify stream_socket_enable_crypto result tested only !== false and followed by fwrite in accepted branch, with same stream proven nonblocking through successful stream_set_blocking(false). Only true confirms established handshake."
+    "summary": "Identify stream_socket_enable_crypto result tested only !== false and followed by fwrite in accepted branch, with same stream proven nonblocking through successful stream_set_blocking(false). Only true confirms established handshake. The test against false is matched with either operand first (`false !== stream_socket_enable_crypto(...)`)."
   },
   "TraitInstantiation": {
     "phpMin": "5.4",
@@ -2371,7 +2371,7 @@
     "fix": true
   },
   "UmaskSetterReturnMisread": {
-    "summary": "Identify umask called with a known nonzero mask whose return is strictly compared with that same supplied mask, and inequality causes unconditional throw or explicit failure."
+    "summary": "Identify umask called with a known nonzero mask whose return is strictly compared with that same supplied mask, and inequality causes unconditional throw or explicit failure. Either operand may come first (`0077 !== umask(0077)`)."
   },
   "UnNecessaryDoubleQuotes": {
     "summary": "A double-quoted string that contains no interpolation and no escape sequence\nbehaves exactly like a single-quoted one. Single quotes make it obvious that\nnothing is evaluated inside.",
@@ -2551,7 +2551,7 @@
     "summary": "Detect substr on a literal valid UTF-8 string with statically known offsets selecting an incomplete code-point byte sequence."
   },
   "ValidatedBooleanFalseRejectedAsInvalid": {
-    "summary": "Identify FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch that unconditionally throws or returns explicit failure, when JSON-like known input is a valid false spelling; FILTER_NULL_ON_FAILURE and null comparisons exclude. Unknown input alone is insufficient to prove intent."
+    "summary": "Identify FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch that unconditionally throws or returns explicit failure, when JSON-like known input is a valid false spelling; FILTER_NULL_ON_FAILURE and null comparisons exclude. Unknown input alone is insufficient to prove intent. The comparison with false is matched with either operand first."
   },
   "ValidatedIntegerZeroRejected": {
     "summary": "Detect FILTER_VALIDATE_INT result tested for falsiness when zero is permitted by configured min/max bounds.",

@@ -42,7 +42,7 @@ Reported:
 
 ## Detection
 
-A function with two ordinary parameters initializes an empty result array, loops over requested keys, resets a local counter to integer zero, scans rows, increments the counter exactly once for each row whose literal string field is strictly identical to the requested key, assigns the counter to the result element for that key, and returns the result array. Both loops have by-value variables and no key binding. Every collection, key, row, counter and result variable is distinct. Parameters have no reference, variadic or default behavior. Exclude comments, ticks and superglobals.
+A function with two ordinary parameters initializes an empty result array, loops over requested keys, resets a local counter to integer zero, scans rows, increments the counter exactly once for each row whose literal string field is strictly identical to the requested key, assigns the counter to the result element for that key, and returns the result array. Both loops have by-value variables and no key binding. Every collection, key, row, counter and result variable is distinct. Parameters have no reference, variadic or default behavior. Exclude comments, ticks and superglobals. The strict identity comparison is matched with its operands in either order.
 
 ## Exceptions (no report)
 

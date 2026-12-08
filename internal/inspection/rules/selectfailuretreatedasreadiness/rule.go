@@ -3,6 +3,7 @@ package selectfailuretreatedasreadiness
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/types"
@@ -23,12 +24,15 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if b.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	value, ok := semanticquery.NativeInt(ctx, b.Right)
-	if !ok || value != 0 {
-		return
-	}
-	call, ok := semanticquery.NativeValue(ctx, b.Left).(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, call, "stream_select") || failureExcluded(ctx, b) {
+	result, _, ok := astquery.Operands(b, func(result, constant syntax.Expr) bool {
+		value, ok := semanticquery.NativeInt(ctx, constant)
+		if !ok || value != 0 {
+			return false
+		}
+		call, ok := semanticquery.NativeValue(ctx, result).(*syntax.FuncCall)
+		return ok && semanticquery.NativeBuiltin(ctx, call, "stream_select")
+	})
+	if !ok || failureExcluded(ctx, result) {
 		return
 	}
 	ctx.ReportNode(b, message)
@@ -37,9 +41,9 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 // failureExcluded reports whether a test of the same stored result already
 // ruled failure out before the readiness comparison runs.
 // Direct calls never qualify: a second call is a different result.
-func failureExcluded(ctx *analysis.Context, b *syntax.Binary) bool {
-	if _, ok := syntax.UnwrapParens(b.Left).(*syntax.Variable); !ok {
+func failureExcluded(ctx *analysis.Context, result syntax.Expr) bool {
+	if _, ok := syntax.UnwrapParens(result).(*syntax.Variable); !ok {
 		return false
 	}
-	return semanticquery.NativeFailureExcluded(ctx, b.Left, types.Of("int", "false"), "false")
+	return semanticquery.NativeFailureExcluded(ctx, result, types.Of("int", "false"), "false")
 }

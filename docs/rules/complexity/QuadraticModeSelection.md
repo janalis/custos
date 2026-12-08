@@ -46,7 +46,7 @@ Reported:
 
 ## Detection
 
-One ordinary array parameter. Initialize maximum to integer zero and winner to null. For each candidate scan the same array, count strict identical values starting from zero, and update maximum and winner only when count exceeds maximum. Return winner. Empty input returns null and equal-frequency ties select the earliest input value. Require exact whole-function bodies, distinct ordinary locals, by-value loops without key bindings, ordinary array parameters without defaults or references, and no alternative branches or extra work. Exclude comments, superglobals, ticks declarations, and files containing line-number magic constants. Strict-types declarations are allowed. Source-line changes could otherwise alter observed results in an unrelated function.
+One ordinary array parameter. Initialize maximum to integer zero and winner to null. For each candidate scan the same array, count strict identical values starting from zero (the candidate and the scanned value may be compared in either order), and update maximum and winner only when count exceeds maximum. Return winner. Empty input returns null and equal-frequency ties select the earliest input value. Require exact whole-function bodies, distinct ordinary locals, by-value loops without key bindings, ordinary array parameters without defaults or references, and no alternative branches or extra work. Exclude comments, superglobals, ticks declarations, and files containing line-number magic constants. Strict-types declarations are allowed. Source-line changes could otherwise alter observed results in an unrelated function.
 
 ## Exceptions (no report)
 

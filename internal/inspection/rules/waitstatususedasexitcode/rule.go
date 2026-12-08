@@ -21,20 +21,28 @@ func (rule) Flow()                    {}
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KBinary} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	b := n.(*syntax.Binary)
+	var wait *syntax.FuncCall
+	match := func(status, constant syntax.Expr) bool {
+		value, ok := semanticquery.NativeInt(ctx, constant)
+		if !ok || value < 1 || value > 255 {
+			return false
+		}
+		wait = semanticquery.OutputParameterCall(ctx, b, status, []string{"pcntl_waitpid"}, 1, "status")
+		if wait == nil {
+			wait = semanticquery.OutputParameterCall(ctx, b, status, []string{"pcntl_wait"}, 0, "status")
+		}
+		return wait != nil
+	}
+	var status syntax.Expr
+	var ok bool
 	switch b.Op.Kind {
-	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical, syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
-	default:
-		return
+	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical:
+		// Equality is symmetric: the constant may be written on either side.
+		status, _, ok = astquery.Operands(b, match)
+	case syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
+		status, ok = b.Left, match(b.Left, b.Right)
 	}
-	value, ok := semanticquery.NativeInt(ctx, b.Right)
-	if !ok || value < 1 || value > 255 {
-		return
-	}
-	wait := semanticquery.OutputParameterCall(ctx, b, b.Left, []string{"pcntl_waitpid"}, 1, "status")
-	if wait == nil {
-		wait = semanticquery.OutputParameterCall(ctx, b, b.Left, []string{"pcntl_wait"}, 0, "status")
-	}
-	if wait != nil && !rewritten(ctx, b, wait) {
+	if ok && !rewritten(ctx, b, status, wait) {
 		ctx.ReportNode(b, message)
 	}
 }
@@ -44,8 +52,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 // target, ++/--, unset, global/static, catch), written through an element, or
 // bound to a reference after the wait call. A write later in a loop that
 // repeats the comparison without repeating the wait call counts as well.
-func rewritten(ctx *analysis.Context, b *syntax.Binary, wait *syntax.FuncCall) bool {
-	status := syntax.UnwrapParens(b.Left).(*syntax.Variable)
+func rewritten(ctx *analysis.Context, b *syntax.Binary, compared syntax.Expr, wait *syntax.FuncCall) bool {
+	status := syntax.UnwrapParens(compared).(*syntax.Variable)
 	scope := syntax.EnclosingVariableScope(b)
 	from, to := wait.Span().End, b.Span().Start
 	for p := b.Parent(); p != nil && p != scope; p = p.Parent() {

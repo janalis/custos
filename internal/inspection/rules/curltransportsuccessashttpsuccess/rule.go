@@ -46,8 +46,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || b.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	truth, known := astquery.BoolConst(b.Right)
-	if !known || truth {
+	// The call is one operand; the other, on either side, must be false.
+	if _, ok := astquery.ComparedTo(b, func(e syntax.Expr) bool {
+		truth, known := astquery.BoolConst(e)
+		return known && !truth
+	}); !ok {
 		return
 	}
 	parent, _ := astquery.ParentSkipParens(b)
@@ -63,7 +66,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	truth, known = astquery.BoolConst(ret.Expr)
+	truth, known := astquery.BoolConst(ret.Expr)
 	if known && truth {
 		ctx.ReportNode(call, message)
 	}

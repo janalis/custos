@@ -173,10 +173,14 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedExtremum, boo
 		return no, false
 	}
 	eq, ok := test.Cond.(*syntax.Binary)
-	if !ok || eq.Op.Kind != syntax.TIsIdentical || variable(eq.Right) != variable(outer.Value) {
+	if !ok || eq.Op.Kind != syntax.TIsIdentical {
 		return no, false
 	}
-	fetch, ok := eq.Left.(*syntax.ArrayDimFetch)
+	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool { return variable(second) == variable(outer.Value) })
+	if !ok {
+		return no, false
+	}
+	fetch, ok := read.(*syntax.ArrayDimFetch)
 	if !ok || variable(fetch.Var) != variable(inner.Value) {
 		return no, false
 	}

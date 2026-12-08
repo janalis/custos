@@ -14,7 +14,7 @@ Count target-XOR subarrays using prefix frequencies instead of visiting every in
 
 ## Detection
 
-A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes an answer to zero, and visits starting indices in an outer counted loop. Each iteration initializes a mask to zero. An inner loop starts at that index, XORs each input value into the mask, and increments the answer when the mask is strictly identical to the target. The callable returns the answer.
+A function, method or block closure takes an ordinary array parameter and an ordinary integer target parameter. Its complete body caches count(input), initializes an answer to zero, and visits starting indices in an outer counted loop. Each iteration initializes a mask to zero. An inner loop starts at that index, XORs each input value into the mask, and increments the answer when the mask is strictly identical to the target. The mask and the target may be written on either side of that test. The callable returns the answer.
 
 Count resolves to the global builtin with one ordinary positional argument. All roles use distinct ordinary locals. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 

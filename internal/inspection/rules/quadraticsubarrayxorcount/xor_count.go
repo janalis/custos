@@ -108,7 +108,12 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 		return nil, nil
 	}
 	better, ok := selectBest.Cond.(*syntax.Binary)
-	if !ok || better.Op.Kind != syntax.TIsIdentical || variable(better.Left) != sum || variable(better.Right) != target {
+	if !ok || better.Op.Kind != syntax.TIsIdentical {
+		return nil, nil
+	}
+	if _, _, ok := astquery.Operands(better, func(first, second syntax.Expr) bool {
+		return variable(first) == sum && variable(second) == target
+	}); !ok {
 		return nil, nil
 	}
 	increment, ok := only(selectBest.Body).(*syntax.ExprStmt)

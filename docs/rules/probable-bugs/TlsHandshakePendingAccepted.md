@@ -10,7 +10,7 @@ title: TlsHandshakePendingAccepted
 
 Group: [Probable bugs](/rules/#probable-bugs)
 
-Identify stream_socket_enable_crypto result tested only !== false and followed by fwrite in accepted branch, with same stream proven nonblocking through successful stream_set_blocking(false). Only true confirms established handshake.
+Identify stream_socket_enable_crypto result tested only !== false and followed by fwrite in accepted branch, with same stream proven nonblocking through successful stream_set_blocking(false). Only true confirms established handshake. The test against false is matched with either operand first (`false !== stream_socket_enable_crypto(...)`).
 
 ## Example
 

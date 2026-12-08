@@ -14,7 +14,7 @@ Index odd and even byte-palindrome radii once instead of copying and reversing e
 
 ## Detection
 
-A function, method or closure with ordinary string-text and array-query parameters initializes an empty output list. For each query it assigns global substr(text, query[0], query[1]) to a distinct local slice, appends slice strictly identical to global strrev(slice), and returns the output. Require exact bodies, distinct ordinary locals, square-bracket indexes, ordinary positional builtin arguments and by-value iteration without key binding. Exclude reference callables and parameters, defaults, variadics, superglobals, reference captures and captured algorithm-role locals.
+A function, method or closure with ordinary string-text and array-query parameters initializes an empty output list. For each query it assigns global substr(text, query[0], query[1]) to a distinct local slice, appends slice strictly identical to global strrev(slice), and returns the output. Require exact bodies, distinct ordinary locals, square-bracket indexes, ordinary positional builtin arguments and by-value iteration without key binding. Exclude reference callables and parameters, defaults, variadics, superglobals, reference captures and captured algorithm-role locals. The strict identity comparison is matched with its operands in either order.
 
 ## Exceptions (no report)
 

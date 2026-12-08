@@ -3,6 +3,7 @@ package umasksetterreturnmisread
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -25,13 +26,15 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if b.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	c, ok := syntax.UnwrapParens(b.Left).(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, c, "umask") {
-		return
-	}
-	set, k := semanticquery.NativeInt(ctx, semanticquery.CallArgument(c.Args, 0, "mask"))
-	expected, ek := semanticquery.NativeInt(ctx, b.Right)
-	if !k || !ek || set == 0 || set != expected {
+	if _, _, ok := astquery.Operands(b, func(call, mask syntax.Expr) bool {
+		c, ok := syntax.UnwrapParens(call).(*syntax.FuncCall)
+		if !ok || !semanticquery.NativeBuiltin(ctx, c, "umask") {
+			return false
+		}
+		set, k := semanticquery.NativeInt(ctx, semanticquery.CallArgument(c.Args, 0, "mask"))
+		expected, ek := semanticquery.NativeInt(ctx, mask)
+		return k && ek && set != 0 && set == expected
+	}); !ok {
 		return
 	}
 	branch, ok := b.Parent().(*syntax.If)

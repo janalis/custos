@@ -42,7 +42,7 @@ Reported:
 
 The complete function has an ordinary array parameter followed by an integer target parameter, with no references, defaults or variadics. Its only statements store the input's global count in a local bound, run the nested loops and return false. The function does not return by reference.
 
-The outer loop starts its index at decimal integer zero, increments it by one and continues while it is less than the saved bound. The inner loop starts its separate index at outer-index plus decimal integer one, increments it by one and uses the same strict bound. Its only statement returns true when the sum of the input values at the outer and inner indexes, in that order, is strictly identical to the target. No else or elseif branches are allowed.
+The outer loop starts its index at decimal integer zero, increments it by one and continues while it is less than the saved bound. The inner loop starts its separate index at outer-index plus decimal integer one, increments it by one and uses the same strict bound. Its only statement returns true when the sum of the input values at the outer and inner indexes, in that order, is strictly identical to the target. The sum and the target may stand on either side of that identity test. No else or elseif branches are allowed.
 
 Input, target, bound and both indexes are distinct ordinary variable cells, not superglobals or the reserved this variable. Array offsets use square brackets. The count call has exactly one positional input argument, with no names, references or unpacking.
 

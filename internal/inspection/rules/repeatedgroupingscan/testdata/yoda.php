@@ -1,0 +1,3 @@
+<?php function groupedMirrored(array $keys,array $rows) { $groups=[]; <warning descr="Group rows once: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space; preserve repeated requested keys and row order.">foreach($keys as $key) { foreach($rows as $row) { if($key===$row['kind']) { $groups[$key][]=$row; } } }</warning> return $groups; }
+ function groupedLoose(array $keys,array $rows) { $groups=[]; foreach($keys as $key) { foreach($rows as $row) { if($key==$row['kind']) { $groups[$key][]=$row; } } } return $groups; }
+ function groupedUnrelated(array $keys,array $rows) { $groups=[]; foreach($keys as $key) { foreach($rows as $row) { if('a'===$row['kind']) { $groups[$key][]=$row; } } } return $groups; }

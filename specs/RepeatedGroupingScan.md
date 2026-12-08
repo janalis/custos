@@ -14,7 +14,7 @@ Group rows once instead of scanning them for every requested key: O(n*m) scannin
 
 ## Detection
 
-A function takes exactly two ordinary parameters: requested keys and rows. Its body initializes a separate empty output array, loops over requested keys and then rows, appends each row to the output element for the requested key when a literal string field of that row is strictly identical to the requested key, and returns the output array. Each loop has exactly that body and no key or reference binding. All collection, key, row and result variables are distinct. Parameters have no reference, variadic or default behavior. Comments, ticks and superglobals exclude the function.
+A function takes exactly two ordinary parameters: requested keys and rows. Its body initializes a separate empty output array, loops over requested keys and then rows, appends each row to the output element for the requested key when a literal string field of that row is strictly identical to the requested key, and returns the output array. Each loop has exactly that body and no key or reference binding. All collection, key, row and result variables are distinct. Parameters have no reference, variadic or default behavior. Comments, ticks and superglobals exclude the function. The strict identity comparison is matched with its operands in either order.
 
 ## Exceptions (no report)
 

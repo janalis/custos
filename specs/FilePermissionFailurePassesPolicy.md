@@ -10,7 +10,7 @@ php: { min: "", max: "" }
 
 ## Summary
 
-Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance.
+Identify unchecked fileperms result masked with a nonzero permission bitmask, compared equal to zero in a branch returning true or performing the guarded operation. Require direct result provenance. The zero may be written on either side of the comparison (`0 === (fileperms($path) & 0002)`).
 
 ## Detection
 

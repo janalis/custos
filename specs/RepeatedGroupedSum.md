@@ -14,7 +14,7 @@ Sum rows into groups once instead of rescanning them for every requested key: O(
 
 ## Detection
 
-A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes a local integer total to zero, scans rows, adds a literal string amount field when a literal string grouping field is strictly identical to the requested key, assigns the total to the result element for that key, and returns the result. Both iterations are by value without key binding. Each body contains only those statements, and the comparison has no alternative branch. Collections, key, row, total and result variables are distinct. Exclude reference, default or variadic parameters, comments, ticks and superglobals. Strict-types declarations are allowed.
+A function with two ordinary array parameters initializes an empty result, loops over requested keys, initializes a local integer total to zero, scans rows, adds a literal string amount field when a literal string grouping field is strictly identical to the requested key, assigns the total to the result element for that key, and returns the result. Both iterations are by value without key binding. Each body contains only those statements, and the comparison has no alternative branch. Collections, key, row, total and result variables are distinct. Exclude reference, default or variadic parameters, comments, ticks and superglobals. Strict-types declarations are allowed. The strict identity comparison is matched with its operands in either order.
 
 ## Exceptions (no report)
 

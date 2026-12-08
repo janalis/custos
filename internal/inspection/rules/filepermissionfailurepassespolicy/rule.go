@@ -3,6 +3,7 @@ package filepermissionfailurepassespolicy
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/types"
@@ -26,9 +27,13 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if b.Op.Kind != syntax.TIsIdentical && b.Op.Kind != syntax.TIsEqual {
 		return
 	}
-	zero, k := semanticquery.NativeInt(ctx, b.Right)
-	mask, ok := syntax.UnwrapParens(b.Left).(*syntax.Binary)
-	if !k || zero != 0 || !ok || mask.Op.Kind != syntax.TAmpersand {
+	var mask *syntax.Binary
+	if _, _, ok := astquery.Operands(b, func(masked, constant syntax.Expr) bool {
+		zero, k := semanticquery.NativeInt(ctx, constant)
+		var ok bool
+		mask, ok = syntax.UnwrapParens(masked).(*syntax.Binary)
+		return k && zero == 0 && ok && mask.Op.Kind == syntax.TAmpersand
+	}); !ok {
 		return
 	}
 	bits, known := semanticquery.NativeInt(ctx, mask.Right)

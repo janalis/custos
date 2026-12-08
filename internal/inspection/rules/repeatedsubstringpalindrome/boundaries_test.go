@@ -48,7 +48,7 @@ func TestRejectedShapes(t *testing.T) {
 		{`$result[]=$window===strrev($window);`, `$result=$window===strrev($window);`},
 		{`$result[]=$window===strrev($window);`, `$result[0]=$window===strrev($window);`},
 		{`$window===strrev($window)`, `$window==strrev($window)`},
-		{`$window===strrev($window)`, `strrev($window)===$window`},
+		{`$window===strrev($window)`, `strrev($window)===$text`},
 		{`$window===strrev($window)`, `$window`},
 		{`strrev($window)`, `strrev()`},
 		{`strrev($window)`, `strrev(value:$window)`},

@@ -73,7 +73,7 @@ func TestRejectedShapes(t *testing.T) {
 		{`array_slice($values,$query[0],$query[1])`, `other($values,$query[0],$query[1])`},
 		{`if($value===$query[2])`, `if(true)`},
 		{`if($value===$query[2])`, `if($value==$query[2])`},
-		{`if($value===$query[2])`, `if($query[2]===$value)`},
+		{`if($value===$query[2])`, `if($query[1]===$value)`},
 	} {
 		src := strings.Replace(original, c[0], c[1], 1)
 		f := syntax.ParseBest("bad.php", []byte(src), syntax.Options{})

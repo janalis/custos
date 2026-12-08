@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/meta"
+	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
@@ -317,4 +318,120 @@ func TestCheckDirectivesSetup(t *testing.T) {
 	if got := checkDirectives(r, "", "<!-- custos-example: option LIST=[] -->"); len(got) != 1 {
 		t.Errorf("list option at its default: %q", got)
 	}
+}
+
+// orderSensitive are rules whose finding depends on which side of a
+// comparison an operand is written on.
+var orderSensitive = map[string]bool{"ComparisonOperandsOrder": true}
+
+// TestSpecExamplesIgnoreOperandOrder swaps the operands of each equality
+// comparison in every rule page's example, one at a time, and requires the
+// rule to report the same number of findings: `null === $x` (the Yoda style
+// the Symfony standard enforces) and `$key === $row['id']` mean what their
+// mirrored forms mean.
+func TestSpecExamplesIgnoreOperandOrder(t *testing.T) {
+	rules, err := meta.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rules {
+		if !wanted([]string{r.ID}) || orderSensitive[r.ID] {
+			continue
+		}
+		md, err := os.ReadFile(filepath.Join(specsRoot, r.ID+".md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		blocks := specExamples(string(md))
+		if len(blocks) == 0 || blocks[0].lang != "php" {
+			continue
+		}
+		clean, _, err := ParseMarkup(withOpenTag(blocks[0].body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := exampleRequest(r.ID, blocks[0].prose)
+		for _, swapped := range swappedComparisons(req.Path, clean) {
+			if got, want := ruleFindings(t, req, r.ID, swapped.src), ruleFindings(t, req, r.ID, clean); got != want {
+				t.Errorf("%s: %d findings instead of %d once `%s` is written `%s`", r.ID, got, want, swapped.from, swapped.to)
+			}
+		}
+	}
+}
+
+func ruleFindings(t *testing.T, req Request, id string, src []byte) int {
+	t.Helper()
+	req.Source = src
+	fs, err := engine.Analyze(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range fs {
+		if f.Rule == id {
+			n++
+		}
+	}
+	return n
+}
+
+type swappedComparison struct {
+	src      []byte
+	from, to string
+}
+
+// swappedComparisons returns src once per equality comparison, with that
+// comparison's operands swapped. Comparisons whose swap would regroup the
+// expression (an operand of lower precedence, or a comparison parent, which
+// does not chain) are left out.
+func swappedComparisons(path string, src []byte) []swappedComparison {
+	var out []swappedComparison
+	f := syntax.Parse(path, src, parseOpts())
+	syntax.InspectFile(f, func(n syntax.Node) bool {
+		b, ok := n.(*syntax.Binary)
+		if !ok || !equality(src, b) || !tight(src, b.Left) || !tight(src, b.Right) {
+			return true
+		}
+		if p, ok := b.Parent().(*syntax.Binary); ok && comparison(src, p) {
+			return true
+		}
+		l, r, op := b.Left.Span(), b.Right.Span(), b.Op.Span
+		to := string(src[r.Start:r.End]) + " " + string(src[op.Start:op.End]) + " " + string(src[l.Start:l.End])
+		mut := string(src[:l.Start]) + to + string(src[r.End:])
+		out = append(out, swappedComparison{[]byte(mut), string(src[b.Span().Start:b.Span().End]), to})
+		return true
+	})
+	return out
+}
+
+func equality(src []byte, b *syntax.Binary) bool {
+	switch string(src[b.Op.Span.Start:b.Op.Span.End]) {
+	case "===", "!==", "==", "!=", "<>":
+		return true
+	}
+	return false
+}
+
+func comparison(src []byte, b *syntax.Binary) bool {
+	switch string(src[b.Op.Span.Start:b.Op.Span.End]) {
+	case "<", "<=", ">", ">=", "<=>":
+		return true
+	}
+	return equality(src, b)
+}
+
+// tight reports whether e binds tighter than a comparison, so it keeps its
+// grouping on either side of one.
+func tight(src []byte, e syntax.Expr) bool {
+	switch x := e.(type) {
+	case *syntax.Binary:
+		switch string(src[x.Op.Span.Start:x.Op.Span.End]) {
+		case "+", "-", "*", "/", "%", ".", "**", "<<", ">>":
+			return true
+		}
+		return false
+	case *syntax.Assign, *syntax.Ternary:
+		return false
+	}
+	return true
 }

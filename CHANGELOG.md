@@ -31,6 +31,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   ShrinkingCommonPrefixScan now also report code that writes the comparison in
   Yoda order (`null === $best`, `'' !== $remaining`,
   `0 !== strpos($string, $prefix)`), as Symfony-style code does.
+- 32 more rules report an equality comparison written in either operand
+  order. Eleven Probable bugs rules missed the Yoda form Symfony-style code
+  uses, such as `false !== curl_exec($ch)`, `0 === $pid` or
+  `-1 !== $result`. Twenty-one Complexity rules missed a comparison between
+  two values written the other way round, such as `$key === $row['category']`
+  or `$target === $sum`.
 - The reasons a repeated-serialization cost stays unknown are listed in one
   fixed order. They varied from run to run, so the same code could produce a
   different complexity estimate text, and an editor update could disagree

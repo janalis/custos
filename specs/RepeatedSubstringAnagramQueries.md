@@ -14,7 +14,7 @@ Answer repeated byte-anagram queries from byte-position indexes. Repeated slicin
 
 ## Detection
 
-An exact function, method or closure with string text and array query parameters initializes an empty output list. For each query append the strict equality of global count_chars(substr(text, query[0], query[2]), 1) and count_chars(substr(text, query[1], query[2]), 1), then return the list. Require positional arguments, distinct ordinary local roles, an unkeyed by-value loop and no extra effects. Exclude reference callables, parameters and captures, defaults, variadics, superglobals and captured algorithm-role locals.
+An exact function, method or closure with string text and array query parameters initializes an empty output list. For each query append the strict equality of global count_chars(substr(text, query[0], query[2]), 1) and count_chars(substr(text, query[1], query[2]), 1), then return the list. Require positional arguments, distinct ordinary local roles, an unkeyed by-value loop and no extra effects. Exclude reference callables, parameters and captures, defaults, variadics, superglobals and captured algorithm-role locals. The strict identity comparison is matched with its operands in either order.
 
 The query body may assign the left substring and then the right substring to distinct ordinary locals, followed by the strict comparison of global `count_chars` on each respective local in mode 1. Require exactly those three statements, with no other use, aliasing or capture of either substring local.
 

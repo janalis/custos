@@ -10,7 +10,7 @@ title: ValidatedBooleanFalseRejectedAsInvalid
 
 Group: [Probable bugs](/rules/#probable-bugs)
 
-Identify FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch that unconditionally throws or returns explicit failure, when JSON-like known input is a valid false spelling; FILTER_NULL_ON_FAILURE and null comparisons exclude. Unknown input alone is insufficient to prove intent.
+Identify FILTER_VALIDATE_BOOLEAN result compared strictly with false in a branch that unconditionally throws or returns explicit failure, when JSON-like known input is a valid false spelling; FILTER_NULL_ON_FAILURE and null comparisons exclude. Unknown input alone is insufficient to prove intent. The comparison with false is matched with either operand first.
 
 ## Example
 

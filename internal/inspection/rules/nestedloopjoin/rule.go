@@ -3,6 +3,7 @@ package nestedloopjoin
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -46,14 +47,13 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || eq.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	l, ok := eq.Left.(*syntax.ArrayDimFetch)
-	if !ok || variable(l.Var) != left {
+	lhs, rhs, ok := astquery.Operands(eq, func(a, b syntax.Expr) bool {
+		return field(a, left) && field(b, right)
+	})
+	if !ok {
 		return
 	}
-	r, ok := eq.Right.(*syntax.ArrayDimFetch)
-	if !ok || variable(r.Var) != right {
-		return
-	}
+	l, r := lhs.(*syntax.ArrayDimFetch), rhs.(*syntax.ArrayDimFetch)
 	lk, ok := l.Dim.(*syntax.Literal)
 	if !ok || lk.LitKind != syntax.LitString {
 		return
@@ -98,6 +98,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	ctx.ReportNode(outer, "Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.", indexedFix(ctx, outer, inner, l, r, out)...)
+}
+
+// field reports whether e reads a dimension of variable name.
+func field(e syntax.Expr, name string) bool {
+	d, ok := e.(*syntax.ArrayDimFetch)
+	return ok && variable(d.Var) == name
 }
 
 func variable(e syntax.Expr) string {

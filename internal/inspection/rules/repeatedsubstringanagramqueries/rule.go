@@ -132,19 +132,19 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || equal.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	for index, side := range []syntax.Expr{equal.Left, equal.Right} {
-		counts := args(ctx, side, "count_chars", 2)
+	side := func(index int, expr syntax.Expr) bool {
+		counts := args(ctx, expr, "count_chars", 2)
 		if len(counts) != 2 {
-			return
+			return false
 		}
 		mode, ok := counts[1].(*syntax.Literal)
 		if !ok || mode.LitKind != syntax.LitInt || mode.Raw != "1" {
-			return
+			return false
 		}
 		sliceExpr := counts[0]
 		if locals[0] != "" {
 			if variable(sliceExpr) != locals[index] {
-				return
+				return false
 			}
 			sliceExpr = materialized[index]
 		}
@@ -153,9 +153,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		if index == 1 {
 			offset = "1"
 		}
-		if len(slice) != 3 || variable(slice[0]) != values || !queryIndex(slice[1], query, offset) || !queryIndex(slice[2], query, "2") {
-			return
-		}
+		return len(slice) == 3 && variable(slice[0]) == values && queryIndex(slice[1], query, offset) && queryIndex(slice[2], query, "2")
+	}
+	if _, _, ok := astquery.Operands(equal, func(first, second syntax.Expr) bool { return side(0, first) && side(1, second) }); !ok {
+		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)
 	if !ok || variable(ret.Expr) != out {

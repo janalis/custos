@@ -1,0 +1,6 @@
+<?php
+function bothMirrored(array $xs) { <warning descr="Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.">foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($j!==$i && $y===$x) {return true;} } }</warning> return false; }
+function keysMirrored(array $xs) { <warning descr="Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.">foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($j!==$i && $x===$y) {return true;} } }</warning> return false; }
+function valuesMirrored(array $xs) { <warning descr="Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.">foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($i!==$j && $y===$x) {return true;} } }</warning> return false; }
+function looseMirrored(array $xs) { foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($j!=$i && $y==$x) {return true;} } } return false; }
+function sameKeyMirrored(array $xs) { foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($j!==$j && $y===$x) {return true;} } } return false; }

@@ -117,7 +117,12 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		return nil, false
 	}
 	eq, ok := test.Cond.(*syntax.Binary)
-	if !ok || eq.Op.Kind != syntax.TIsIdentical || variable(eq.Left) != variable(outer.Value) || variable(eq.Right) != variable(inner.Value) {
+	if !ok || eq.Op.Kind != syntax.TIsIdentical {
+		return nil, false
+	}
+	if _, _, ok := astquery.Operands(eq, func(first, second syntax.Expr) bool {
+		return variable(first) == variable(outer.Value) && variable(second) == variable(inner.Value)
+	}); !ok {
 		return nil, false
 	}
 	increment, ok := sole(test.Body).(*syntax.ExprStmt)
