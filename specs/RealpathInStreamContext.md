@@ -104,7 +104,7 @@ No gating.
 ```php
 <?php
 $root = <warning descr="Use 'dirname(dirname(__DIR__, 1)) . '/var'' instead: realpath() fails inside stream wrappers.">realpath(dirname(__DIR__, 1) . '/../var')</warning>;
-$cfg  = <warning descr="Use 'dirname(dirname($app)) . &quot;/etc&quot;' instead: realpath() fails inside stream wrappers.">realpath($app . "/../../etc")</warning>;
+$cfg  = <warning descr="Use 'dirname(dirname($app)) . &quot;/etc&quot;' instead: realpath() fails inside stream wrappers.">realpath($app . "/../../etc")</warning>;   // $app may be a symlink: no fix
 $odd  = <warning descr="realpath() fails inside stream wrappers such as phar://; prefer dirname().">realpath($app . '/lib' . '/..')</warning>;
 $rel  = <warning descr="realpath() fails inside stream wrappers such as phar://; prefer dirname().">realpath('../shared')</warning>;
 require <warning descr="Use ''/opt/app/boot.php'' instead: realpath() fails inside stream wrappers.">realpath('/opt/app/boot.php')</warning>;
@@ -116,7 +116,7 @@ $two  = realpath('/tmp', 'x');
 ```php
 <?php
 $root = dirname(dirname(__DIR__, 1)) . '/var';
-$cfg  = dirname(dirname($app)) . "/etc";
+$cfg  = realpath($app . "/../../etc");   // $app may be a symlink: no fix
 $odd  = realpath($app . '/lib' . '/..');
 $rel  = realpath('../shared');
 require '/opt/app/boot.php';

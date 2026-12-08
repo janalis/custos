@@ -153,7 +153,7 @@ custos conformance should run it at 5.6.
 
 ## Examples
 
-Target PHP 5.6:
+<!-- custos-example: php=5.6 -->
 
 ```php
 <?php

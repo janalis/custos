@@ -16,7 +16,9 @@ such directives, naming the version and the replacement when there is one.
 
 ## Example
 
-Target PHP 5.6:
+<!-- custos-example: php=5.6 -->
+
+Reported on PHP 5.6.
 
 ```php{3,4,5,6}
 <?php

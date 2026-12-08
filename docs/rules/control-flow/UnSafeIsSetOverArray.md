@@ -18,7 +18,12 @@ flags concatenated index expressions that should be computed beforehand.
 
 ## Example
 
-Options: all three `true`, regular comparison style.
+Regular comparison style.
+
+<!-- custos-example: option SUGGEST_TO_USE_ARRAY_KEY_EXISTS=true -->
+<!-- custos-example: option SUGGEST_TO_USE_NULL_COMPARISON=true -->
+
+Reported with the option `SUGGEST_TO_USE_ARRAY_KEY_EXISTS` set to `true` and `SUGGEST_TO_USE_NULL_COMPARISON` set to `true`.
 
 ::: code-group
 

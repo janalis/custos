@@ -29,7 +29,7 @@ if ($z->open($path)) {
 <?php
 
 $z = new ZipArchive();
-if (($z->open($path) === true)) {
+if ($z->open($path) === true) {
     echo "ready";
 }
 ```

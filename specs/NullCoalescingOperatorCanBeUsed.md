@@ -261,7 +261,7 @@ class Box {
 $a = <weak_warning descr="Simplify to '$opts['k'] ?? 5' using the null coalescing operator.">isset($opts['k']) ? $opts['k'] : 5</weak_warning>;
 $b = <weak_warning descr="Simplify to '$opts['k'] ?? null' using the null coalescing operator.">!isset($opts['k']) ? null : $opts['k']</weak_warning>;
 $c = <weak_warning descr="Simplify to '$row->id ?? ($fallback . 'x')' using the null coalescing operator.">null === $row->id ? $fallback . 'x' : $row->id</weak_warning>;
-$d = <weak_warning descr="Simplify to '$map[$k] ?? null' using the null coalescing operator.">(array_key_exists($k, $map)) ? $map[$k] : NULL</weak_warning>;
+$d = <weak_warning descr="Simplify to '$map[$k] ?? NULL' using the null coalescing operator.">(array_key_exists($k, $map)) ? $map[$k] : NULL</weak_warning>;
 $e = <weak_warning descr="Simplify to '$box->size ?? 0' using the null coalescing operator.">$box ? $box->size : 0</weak_warning>;
 $f = <weak_warning descr="Simplify to '$box->inner ?? null' using the null coalescing operator.">!$box ? null : $box->inner</weak_warning>;
 $g = <weak_warning descr="Simplify to '$boxes[1]->size ?? null' using the null coalescing operator.">!empty($boxes[1]) ? $boxes[1]->size : null</weak_warning>;

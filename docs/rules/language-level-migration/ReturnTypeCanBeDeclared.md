@@ -17,11 +17,13 @@ engine enforce the contract and documents it in the signature.
 
 ## Example
 
-All examples assume L = 7.1 (or later, below 8.0) with default options.
+<!-- custos-example: php=7.1 -->
+
+Reported on PHP 7.1.
 
 ::: code-group
 
-```php{9,22,27,32,39,44,50} [Before]
+```php{9,22,27,32,39,44,50,66} [Before]
 <?php
 
 namespace Shop {
@@ -115,7 +117,7 @@ namespace Shop {
     interface Pricing
     {
         /** @return int|null */
-        function discount(): ?int;
+        function discount();
 
         function undocumented();
     }
@@ -128,7 +130,7 @@ namespace Shop {
         }
 
         /** @param float $p */
-        public function price($p): float
+        public function price($p)
         {
             return $p;
         }
@@ -172,7 +174,7 @@ namespace Shop {
             return $f ? 1 : 'one';
         }
 
-        public function chars($s)
+        public function chars($s): \Generator
         {
             yield $s;
 
@@ -196,13 +198,14 @@ namespace Shop\Billing {
 Reported:
 
 <ul>
-<li>line 9: Declare &#39;: ?int&#39; as the return type.</li>
+<li>line 9: Declare &#39;: ?int&#39; as the return type (update the whole hierarchy with a signature refactoring).</li>
 <li>line 22: Declare &#39;: float&#39; as the return type.</li>
 <li>line 27: Declare &#39;: void&#39; as the return type.</li>
 <li>line 32: Declare &#39;: ?\ArrayObject&#39; as the return type.</li>
 <li>line 39: Declare &#39;: Bill&#39; as the return type.</li>
 <li>line 44: Declare &#39;: Billing\Receipt&#39; as the return type.</li>
 <li>line 50: Declare &#39;: self&#39; as the return type.</li>
+<li>line 66: Declare &#39;: \Generator&#39; as the return type.</li>
 </ul>
 
 ## PHP versions

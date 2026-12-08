@@ -593,7 +593,9 @@ filled, in order, with the original arguments that follow the message
 
 ## Examples
 
-Docblock checks (`SUGGEST_TO_USE_NAMED_DATASETS` on):
+Docblock checks:
+
+<!-- custos-example: option SUGGEST_TO_USE_NAMED_DATASETS=true -->
 
 ```php
 <?php

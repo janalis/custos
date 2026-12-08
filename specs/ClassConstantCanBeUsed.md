@@ -209,8 +209,9 @@ Everything is gated on PHP language level ≥ 5.5.
 
 ## Examples
 
-Options: `IMPORT_CLASSES_ON_QF=true`, `USE_RELATIVE_QF=true`,
-`LOOK_ROOT_NS_UP=true`.
+<!-- custos-example: option IMPORT_CLASSES_ON_QF=true -->
+<!-- custos-example: option USE_RELATIVE_QF=true -->
+<!-- custos-example: option LOOK_ROOT_NS_UP=true -->
 
 ```php
 <?php
@@ -294,7 +295,7 @@ class Clerk {
             '\ArrayObject',
             Bag::class,
             Bill::class,
-            \Shop\Billing\Ledger::class,
+            Ledger::class,
             Ledger::class,
             Tax\Rate::class,
             \Vendor\Kit\Ledger::class,
@@ -328,8 +329,8 @@ Walk-through of the less obvious results:
 - `'\ArrayObject'` and `'\Vendor\Kit\Meter'`: the value starts with a
   backslash → reported without a fix (F0).
 - `"Shop\\Billing\\Ledger"`: the class lives directly in the enclosing
-  namespace, so the namespace-collision check (`Shop\Billing\Ledger` exists)
-  finds the class itself → no import, stays fully qualified.
+  namespace, so it is written with its short name `Ledger` and needs no
+  import (F3 step 2).
 - `'Shop\Billing\Tax\Rate'`: below the enclosing namespace, no collision →
   relative name `Tax\Rate` (USE_RELATIVE_QF), no import.
 - `'Vendor\Kit\Ledger'`: `Shop\Billing\Ledger` exists → stays fully qualified.

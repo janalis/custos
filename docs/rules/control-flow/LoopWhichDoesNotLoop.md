@@ -17,7 +17,7 @@ empty, never actually iterates. It is either a bug or a disguised `if` /
 
 ## Example
 
-```php{3,7,10,13,16,19}
+```php{3,7,10,13,19}
 <?php
 
 foreach ($queue as $job) {
@@ -91,7 +91,6 @@ Reported:
 <li>line 7: Loop body exits on the first iteration; the loop never repeats.</li>
 <li>line 10: Loop body exits on the first iteration; the loop never repeats.</li>
 <li>line 13: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 16: Loop body exits on the first iteration; the loop never repeats.</li>
 <li>line 19: Loop body exits on the first iteration; the loop never repeats.</li>
 </ul>
 

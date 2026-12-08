@@ -31,8 +31,8 @@ function render(array $rows, $cap)
         print $rows[$n];
         echo $rows[$n]->title, " ({$rows[$n]}) ";
         $label = strtoupper($rows[$n]);
-        $alias = &$rows[$n];
         if ($rows[$n] instanceof Stringable) {}
+        $alias = &$rows[$n];
     }
     for ($n = 0; count($rows) > $n; ++$n) {
         $rows[$n][1] = 'x';
@@ -62,8 +62,8 @@ function render(array $rows, $cap)
         print $rows[$n];
         echo $nValue->title, " ($nValue) ";
         $label = strtoupper($nValue);
-        $alias = &$rows[$n];
         if ($nValue instanceof Stringable) {}
+        $alias = &$rows[$n];
     }
     foreach ($rows as $n => $nValue) {
         $rows[$n][1] = 'x';

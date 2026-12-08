@@ -16,7 +16,10 @@ Suggest renaming legacy random calls to their modern counterpart.
 
 ## Example
 
-Option `SUGGEST_USING_RANDOM_INT = false`, PHP 7.0:
+<!-- custos-example: php=7.0 -->
+<!-- custos-example: option SUGGEST_USING_RANDOM_INT=false -->
+
+Reported on PHP 7.0, with the option `SUGGEST_USING_RANDOM_INT` set to `false`.
 
 ::: code-group
 

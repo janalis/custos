@@ -298,7 +298,7 @@ return [
     <weak_warning descr="Operand already has the target type; remove the cast.">(array)</weak_warning> $list,
     <weak_warning descr="Operand already has the target type; remove the cast.">(bool)</weak_warning> $flag,
     <weak_warning descr="Operand already has the target type; remove the cast.">(double)</weak_warning> $ratio,
-    <weak_warning descr="Operand already has the target type; remove the cast.">(integer)</weak_warning> ($count * 3),
+    (integer) ($count * 3),
     <weak_warning descr="Operand already has the target type; remove the cast.">(float)</weak_warning> ($count - 0.5),
     (int) ($count / 2),
     <weak_warning descr="Operand already has the target type; remove the cast.">(float)</weak_warning>-2.25,
@@ -322,7 +322,7 @@ class Meter {
 
     public function read(?Meter $other) {
         return [
-            <weak_warning descr="Operand already has the target type; remove the cast.">(int)</weak_warning> $this->hidden,
+            (int) $this->hidden,
             (int) $this->shown,
             <weak_warning descr="Operand already has the target type; remove the cast.">(int)</weak_warning> $this->size(),
             (int) $this->legacy(),
@@ -340,7 +340,7 @@ function joins(string $a, int $b, ?string $c, $d, \Stringable $e, string|false $
 
 function stamps() {
     return [
-        <weak_warning descr="Operand already has the target type; remove the cast.">(int)</weak_warning> (microtime() * 10),
+        (int) (microtime() * 10),
         (int) (microtime(true) * 10),
         (bool) end($GLOBALS),
     ];
@@ -355,15 +355,12 @@ After fix (changed lines):
     $list,
     $flag,
     $ratio,
-    ($count * 3),
     ($count - 0.5),
     -2.25,
     return [$n, (int) $loose];
-            $this->hidden,
             $this->size(),
     $a .= $b;
     return 'n=' . $b . 2.5;
-        (microtime() * 10),
 ```
 
 ## Divergences

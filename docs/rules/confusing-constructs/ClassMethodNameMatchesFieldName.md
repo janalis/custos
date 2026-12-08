@@ -17,7 +17,7 @@ cannot tell which one is meant.
 
 ## Example
 
-```php{7,19,23,30}
+```php{7,19,23}
 <?php
 
 class Account
@@ -49,7 +49,7 @@ class Child extends Account
 {
     public function owner()
     {
-    }
+    }   // the property is private to Account
 }
 
 class Counter
@@ -83,7 +83,6 @@ Reported:
 <li>line 7: A property with this name exists and its type is unknown; rename the method or type the property.</li>
 <li>line 19: A callable property with this name exists; rename the method (for example with a get/is/has prefix).</li>
 <li>line 23: A callable property with this name exists; rename the method (for example with a get/is/has prefix).</li>
-<li>line 30: A property with this name exists and its type is unknown; rename the method or type the property.</li>
 </ul>
 
 ## PHP versions

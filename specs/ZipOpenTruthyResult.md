@@ -54,7 +54,7 @@ $z=new ZipArchive(); if(<warning descr="Accept only true from ZipArchive::open."
 
 ```php
 <?php
-$z=new ZipArchive(); if(($z->open($path)===true)){echo "ready";}
+$z=new ZipArchive(); if($z->open($path) === true){echo "ready";}
 ```
 
 Valid case:

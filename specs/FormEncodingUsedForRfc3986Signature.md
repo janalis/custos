@@ -48,7 +48,9 @@ Requires PHP 5.4 or later.
 
 ## Examples
 
-The positive example requires `signatureFunctions: ["signRfc3986"]` in this rule’s options. The default empty list establishes no application signature policy.
+The default empty `signatureFunctions` list establishes no application signature policy.
+
+<!-- custos-example: option signatureFunctions=["signRfc3986"] -->
 
 ```php
 <?php

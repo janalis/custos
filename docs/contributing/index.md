@@ -141,6 +141,16 @@ changing the example would hide its lesson.
 A preceding `<!-- custos-example: php=5.3 -->` selects an older target for one
 fence. These comments do not appear in the rendered page.
 
+A rule page's example is checked against the rule: `TestSpecExamples`
+(`internal/testing/conformance`) runs the rule on the spec's first example and
+requires exactly the findings it marks, and the quick-fix result when the page
+shows one. The rule runs at the `php=` version of the example, else at the
+spec's maximum version, else at the default. An example that assumes a
+non-default option declares it before its first block with
+`<!-- custos-example: option NAME=VALUE -->` (one per option; VALUE as in
+`custos.json`); the page then names the option. Every Complexity rule must
+have a marked example.
+
 ## Adding a format setting
 
 The formatter (`internal/format`) has its own workflow; formatting is not a

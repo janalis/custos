@@ -183,7 +183,10 @@ No gating. Fixtures run at the IDE test default (PHP below 7.1).
 
 ## Examples
 
-Options: all three `true`, regular comparison style.
+Regular comparison style.
+
+<!-- custos-example: option SUGGEST_TO_USE_ARRAY_KEY_EXISTS=true -->
+<!-- custos-example: option SUGGEST_TO_USE_NULL_COMPARISON=true -->
 
 ```php
 <?php

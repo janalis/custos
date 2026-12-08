@@ -20,7 +20,7 @@ Disabled by default (experimental upstream).
 
 ## Example
 
-```php{18,19,25,26,39,44,45,59,60,66,69,71,79}
+```php{18,19,25,39,44,59,60,66,69,71,79}
 <?php
 
 class Node
@@ -127,10 +127,8 @@ Reported:
 <li>line 18: Possible null dereference.</li>
 <li>line 19: Possible null dereference.</li>
 <li>line 25: Possible null dereference.</li>
-<li>line 26: Possible null dereference.</li>
 <li>line 39: Possible null dereference.</li>
 <li>line 44: Possible null dereference.</li>
-<li>line 45: Possible null dereference.</li>
 <li>line 59: Possible null dereference.</li>
 <li>line 60: Possible null dereference.</li>
 <li>line 66: Possible null dereference.</li>

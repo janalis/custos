@@ -86,6 +86,9 @@ where the code runs.
 
 ## Examples
 
+<!-- custos-example: php=5.6 -->
+<!-- custos-example: complete-project -->
+
 ```php
 <?php
 namespace App;

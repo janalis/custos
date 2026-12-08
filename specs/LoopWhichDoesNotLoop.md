@@ -110,7 +110,7 @@ No gating.
 <warning descr="Loop body exits on the first iteration; the loop never repeats.">do</warning> {
     break 1;
 } while ($again);
-<warning descr="Loop body exits on the first iteration; the loop never repeats.">while</warning> (wait()) {
+while (wait()) {
     // nothing yet
 }
 <warning descr="Loop body exits on the first iteration; the loop never repeats.">foreach</warning> ($grid as $line) {

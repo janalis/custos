@@ -429,7 +429,7 @@ None.
 
 ## Examples
 
-Default level (e.g. 7.0):
+<!-- custos-example: php=7.0 -->
 
 ```php
 <?php
@@ -459,7 +459,7 @@ function modifiersDemo($line, $m) {
     preg_match(<weak_warning descr="The /s flag is pointless: the pattern has no '.'.">'/k\.\d/s'</weak_warning>, $line, $m);
 
     preg_match('/k\d/i', $line, $m);
-    preg_match('/\\d/i', $line, $m);
+    preg_match(<weak_warning descr="The /i flag is pointless: the pattern has no letters.">'/\\d/i'</weak_warning>, $line, $m);
     preg_match('/ид/iu', $line, $m);
     preg_match(<weak_warning descr="The /i flag is pointless: the pattern has no letters.">'/\d{3}-\d{2}/i'</weak_warning>, $line, $m);
     preg_match(<weak_warning descr="The /i flag is pointless: the pattern has no letters.">'/

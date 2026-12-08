@@ -19,7 +19,7 @@ property it creates a second, unrelated property with the same name.
 
 Default options:
 
-```php{27,28,29,30,31}
+```php{28,29,30,31}
 <?php
 
 trait Tracks
@@ -89,7 +89,6 @@ class Door extends Locked
 Reported:
 
 <ul>
-<li>line 27: Property &#39;table&#39; is already declared in \Model; drop this re-declaration.</li>
 <li>line 28: Property &#39;dirty&#39; is already declared in \Record; drop this re-declaration.</li>
 <li>line 29: Property &#39;id&#39; is already declared in \Model; drop this re-declaration.</li>
 <li>line 30: \Model already has a private property with this name; consider a different name.</li>

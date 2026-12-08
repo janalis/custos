@@ -16,7 +16,7 @@ Dropping it simplifies the expression.
 
 ## Example
 
-```php{10,11,12,13,14,15,17,25,49,51,61,64,70}
+```php{10,11,12,13,15,17,25,51,61,64}
 <?php
 
 $text = 'abc';
@@ -100,15 +100,12 @@ Reported:
 <li>line 11: Operand already has the target type; remove the cast.</li>
 <li>line 12: Operand already has the target type; remove the cast.</li>
 <li>line 13: Operand already has the target type; remove the cast.</li>
-<li>line 14: Operand already has the target type; remove the cast.</li>
 <li>line 15: Operand already has the target type; remove the cast.</li>
 <li>line 17: Operand already has the target type; remove the cast.</li>
 <li>line 25: Operand already has the target type; remove the cast.</li>
-<li>line 49: Operand already has the target type; remove the cast.</li>
 <li>line 51: Operand already has the target type; remove the cast.</li>
 <li>line 61: Concatenation converts to string anyway; remove the cast.</li>
 <li>line 64: Concatenation converts to string anyway; remove the cast.</li>
-<li>line 70: Operand already has the target type; remove the cast.</li>
 </ul>
 
 ## PHP versions

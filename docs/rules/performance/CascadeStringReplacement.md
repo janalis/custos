@@ -17,7 +17,9 @@ search array whose items are all the same string literal can be that string.
 
 ## Example
 
-Short array syntax option on.
+<!-- custos-example: option USE_SHORT_ARRAYS_SYNTAX=true -->
+
+Reported with the option `USE_SHORT_ARRAYS_SYNTAX` set to `true`.
 
 ::: code-group
 

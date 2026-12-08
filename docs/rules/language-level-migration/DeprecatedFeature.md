@@ -17,6 +17,10 @@ PHP 8.0 on, and the language deprecations of PHP 8.6.
 
 ## Example
 
+<!-- custos-example: php=8.6 -->
+
+Reported on PHP 8.6.
+
 ```php{3,10}
 <?php
 

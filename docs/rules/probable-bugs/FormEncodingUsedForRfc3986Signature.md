@@ -14,7 +14,11 @@ Form-style query encoding differs from RFC3986 encoding for spaces. Select RFC39
 
 ## Example
 
-The positive example requires `signatureFunctions: ["signRfc3986"]` in this rule’s options. The default empty list establishes no application signature policy.
+The default empty `signatureFunctions` list establishes no application signature policy.
+
+<!-- custos-example: option signatureFunctions=["signRfc3986"] -->
+
+Reported with the option `signatureFunctions` set to `["signRfc3986"]`.
 
 ```php{5}
 <?php

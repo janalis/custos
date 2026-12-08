@@ -123,7 +123,8 @@ Visit every plain function call (not method/static calls).
 
 ## Examples
 
-Option `SUGGEST_USING_RANDOM_INT = false`, PHP 7.0:
+<!-- custos-example: php=7.0 -->
+<!-- custos-example: option SUGGEST_USING_RANDOM_INT=false -->
 
 ```php
 <?php

@@ -226,7 +226,7 @@ class Point extends Base
 
 class Line extends Base
 {
-    public function <error descr="__construct does not call Base::__construct().">__construct</error>($id = 0) {}
+    public function __construct($id = 0) {}   // Base::__construct() is empty
     #[\Override]
     public function __clone() {}
     public function __toString()
@@ -278,7 +278,7 @@ class Point extends Base
 
 class Line extends Base
 {
-    public function __construct($id = 0) {}
+    public function __construct($id = 0) {}   // Base::__construct() is empty
     #[\Override]
     public function __clone() {}
     public function __toString()

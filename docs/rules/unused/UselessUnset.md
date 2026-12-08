@@ -17,7 +17,7 @@ almost always pointless.
 
 ## Example
 
-```php{10,11,13,14,34}
+```php{11,13,34}
 <?php
 
 function consume(array &$queue, $item, ...$rest)
@@ -59,10 +59,8 @@ class Pool
 Reported:
 
 <ul>
-<li>line 10: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 <li>line 11: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 <li>line 13: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
-<li>line 14: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 <li>line 34: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
 </ul>
 

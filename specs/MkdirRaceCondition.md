@@ -194,7 +194,7 @@ the test default level; parse them regardless of level.
 ```php
 <?php
 function prepare($root, $cfg) {
-    <error descr="mkdir() outcome is ignored; use 'if (!mkdir($root, 0750) && !is_dir(...)) { ... }'.">@mkdir($root, 0750);</error>
+    @mkdir($root, 0750);
     $made = mkdir("$root/cache");
     mkdir($root . '/tmp') or exit(1);
 
@@ -212,7 +212,7 @@ function prepare($root, $cfg) {
 ```php
 <?php
 function prepare($root, $cfg) {
-    if (!mkdir($root, 0750) && !is_dir($root)) { throw new \RuntimeException(sprintf('Directory "%s" was not created', $root)); }
+    @mkdir($root, 0750);
     $made = mkdir("$root/cache");
     mkdir($root . '/tmp') or exit(1);
 

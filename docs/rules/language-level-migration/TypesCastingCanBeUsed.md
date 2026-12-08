@@ -17,7 +17,9 @@ expresses the same thing directly and avoids a function call.
 
 ## Example
 
-Options: REPORT_INLINES = true, REPORT_TO_STRING_METHOD_CALLS = true.
+<!-- custos-example: option REPORT_TO_STRING_METHOD_CALLS=true -->
+
+Reported with the option `REPORT_TO_STRING_METHOD_CALLS` set to `true`.
 
 ::: code-group
 

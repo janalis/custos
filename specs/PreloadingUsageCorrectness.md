@@ -102,7 +102,7 @@ None (preloading exists from PHP 7.4, but no gating is applied).
 
 ## Examples
 
-File `preload.php`:
+<!-- custos-example: file=preload.php -->
 
 ```php
 <?php

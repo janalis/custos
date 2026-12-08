@@ -91,11 +91,11 @@ function consume(array &$queue, $item, ...$rest)
 
     unset($queue['head']);
     unset($seen, $registry);
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($item);</weak_warning>
+    unset($item);
     unset($seen, <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">$rest</weak_warning>);
     unset(
         <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">$queue</weak_warning>,
-        <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">$item</weak_warning>
+        $item
     );
 
     foreach ($registry as $entry) {

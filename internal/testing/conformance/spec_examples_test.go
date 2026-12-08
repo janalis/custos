@@ -3,6 +3,7 @@ package conformance
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -51,19 +52,58 @@ func specExamples(md string) []specBlock {
 	return out
 }
 
+// withOpenTag adds an opening tag to a PHP fragment; a block with a tag of
+// its own, such as a template opening with HTML, stays as written.
 func withOpenTag(src string) []byte {
-	if strings.HasPrefix(strings.TrimSpace(src), "<?") {
+	if strings.Contains(src, "<?") {
 		return []byte(src)
 	}
 	return []byte("<?php\n" + src)
 }
 
-// TestSpecExamples runs each Complexity rule on the example its rule page
-// shows and requires exactly the findings the example marks, and, when the
-// page shows the quick-fix result, exactly that result, so the documentation
-// cannot drift from the rule. The page formats the example for the spec's
-// PHP range, which moves no finding; the rule runs at the default version,
-// as an example may use syntax newer than the rule's minimum.
+var (
+	exampleOption = regexp.MustCompile(`<!-- custos-example: option ([A-Za-z_][A-Za-z0-9_]*)=(.*?) -->`)
+	examplePHP    = regexp.MustCompile(`<!-- custos-example: php=([0-9.]+) -->`)
+	exampleStyle  = regexp.MustCompile(`<!-- custos-example: style=(regular|yoda) -->`)
+	exampleFile   = regexp.MustCompile(`<!-- custos-example: file=(\S+) -->`)
+	specPHPMax    = regexp.MustCompile(`(?m)^php:\s*\{\s*min:\s*"[^"]*",\s*max:\s*"([^"]*)"\s*\}`)
+)
+
+// exampleRequest is how the rule runs on md's example: at the version the
+// example's prose names (<!-- custos-example: php=7.0 -->), else at the
+// spec's maximum version when it has one, else at the default; with the
+// comparison style (style=yoda), file name (file=preload.php), complete
+// project (complete-project) and options (option NAME=VALUE) the prose
+// declares, all of which the rule page lists.
+func exampleRequest(id, md, prose string) Request {
+	req := Request{Path: id + ".php", Rules: []string{id}, AllowRisky: true}
+	if m := examplePHP.FindStringSubmatch(prose); m != nil {
+		req.PHP = m[1]
+	} else if m := specPHPMax.FindStringSubmatch(md); m != nil {
+		req.PHP = m[1]
+	}
+	if m := exampleStyle.FindStringSubmatch(prose); m != nil {
+		req.ComparisonStyle = m[1]
+	}
+	if m := exampleFile.FindStringSubmatch(prose); m != nil {
+		req.Path = m[1]
+	}
+	req.CompleteWorld = strings.Contains(prose, "<!-- custos-example: complete-project -->")
+	for _, m := range exampleOption.FindAllStringSubmatch(prose, -1) {
+		if req.Options == nil {
+			req.Options = map[string]string{}
+		}
+		req.Options[id+"."+m[1]] = m[2]
+	}
+	return req
+}
+
+// TestSpecExamples runs each rule on the example its rule page shows and
+// requires exactly the findings the example marks, and, when the page shows
+// the quick-fix result, exactly that result, so the documentation cannot
+// drift from the rule. The page formats the example for the spec's PHP
+// range, which moves no finding. Every Complexity rule must have such an
+// example; other rules are checked when they have one.
 func TestSpecExamples(t *testing.T) {
 	rules, err := meta.All()
 	if err != nil {
@@ -71,23 +111,27 @@ func TestSpecExamples(t *testing.T) {
 	}
 	checked := 0
 	for _, r := range rules {
-		if r.Group != "Complexity" || !wanted([]string{r.ID}) {
+		if !wanted([]string{r.ID}) {
+			continue
+		}
+		md, err := os.ReadFile(filepath.Join(specsRoot, r.ID+".md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		blocks := specExamples(string(md))
+		marked := len(blocks) > 0 && blocks[0].lang == "php" && strings.Contains(blocks[0].body, ` descr="`)
+		if !marked && r.Group != "Complexity" {
 			continue
 		}
 		t.Run(r.ID, func(t *testing.T) {
-			md, err := os.ReadFile(filepath.Join(specsRoot, r.ID+".md"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			blocks := specExamples(string(md))
-			if len(blocks) == 0 || blocks[0].lang != "php" || !strings.Contains(blocks[0].body, ` descr="`) {
+			if !marked {
 				t.Fatal("the Examples section does not open with a php block marking a finding, so the rule page shows no example")
 			}
 			var fixed []byte
 			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == "php" && !strings.Contains(blocks[1].body, ` descr="`) {
 				fixed = withOpenTag(blocks[1].body)
 			}
-			req := Request{Path: r.ID + ".php", Rules: []string{r.ID}, AllowRisky: true}
+			req := exampleRequest(r.ID, string(md), blocks[0].prose)
 			res, err := Check(engine, req, withOpenTag(blocks[0].body), fixed, CompareOptions{Messages: true})
 			if err != nil {
 				t.Fatal(err)
@@ -97,7 +141,7 @@ func TestSpecExamples(t *testing.T) {
 		checked++
 	}
 	if checked == 0 && *ruleFilter == "" {
-		t.Fatal("no Complexity rule found")
+		t.Fatal("no rule example found")
 	}
 }
 
@@ -110,7 +154,22 @@ func TestSpecExampleParsing(t *testing.T) {
 	if got := specExamples("# R\n"); got != nil {
 		t.Errorf("no section: got %+v", got)
 	}
-	if string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
+	md = "php: { min: \"\", max: \"7.0\" }\n"
+	if req := exampleRequest("R", md, ""); req.PHP != "7.0" || req.Options != nil {
+		t.Errorf("spec maximum: %+v", req)
+	}
+	req := exampleRequest("R", md, "<!-- custos-example: php=5.6 -->\n<!-- custos-example: option A=true -->\n<!-- custos-example: option B=[\"x\"] -->")
+	if req.PHP != "5.6" || len(req.Options) != 2 || req.Options["R.A"] != "true" || req.Options["R.B"] != `["x"]` {
+		t.Errorf("directives: %+v", req)
+	}
+	req = exampleRequest("R", "", "<!-- custos-example: style=yoda -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->")
+	if req.ComparisonStyle != "yoda" || req.Path != "preload.php" || !req.CompleteWorld {
+		t.Errorf("setup directives: %+v", req)
+	}
+	if req := exampleRequest("R", "# none\n", ""); req.PHP != "" || req.CompleteWorld || req.ComparisonStyle != "" || !req.AllowRisky || req.Rules[0] != "R" {
+		t.Errorf("default: %+v", req)
+	}
+	if string(withOpenTag("<ul>\n<?= $x ?>\n")) != "<ul>\n<?= $x ?>\n" || string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
 		t.Error("open tag")
 	}
 }

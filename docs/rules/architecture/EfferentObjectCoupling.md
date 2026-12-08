@@ -17,7 +17,9 @@ limit.
 
 ## Example
 
-With `optionCouplingLimit = 2`:
+<!-- custos-example: option optionCouplingLimit=2 -->
+
+Reported with the option `optionCouplingLimit` set to `2`.
 
 ```php{18}
 <?php

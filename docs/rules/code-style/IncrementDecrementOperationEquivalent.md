@@ -16,7 +16,10 @@ or decrement operator.
 
 ## Example
 
-Options `PREFER_PREFIX_STYLE = false`, `PREFER_SUFFIX_STYLE = true`:
+<!-- custos-example: option PREFER_PREFIX_STYLE=false -->
+<!-- custos-example: option PREFER_SUFFIX_STYLE=true -->
+
+Reported with the option `PREFER_PREFIX_STYLE` set to `false` and `PREFER_SUFFIX_STYLE` set to `true`.
 
 ::: code-group
 

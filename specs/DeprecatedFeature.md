@@ -114,6 +114,8 @@ Active from PHP 8.0. Each function, method or constant is reported from the vers
 
 ## Examples
 
+<!-- custos-example: php=8.6 -->
+
 ```php
 <?php
 $id = <warning descr="Replace spl_object_hash(), deprecated as of PHP 8.6: use spl_object_id().">spl_object_hash</warning>($order);

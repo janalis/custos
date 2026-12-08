@@ -184,6 +184,8 @@ No gating. Upstream fixtures run at the test default level.
 
 ## Examples
 
+<!-- custos-example: option SUGGEST_USING_VALUE_BY_REF=true -->
+
 ```php
 <?php
 function adjust(array $prices, array $tags) {
@@ -213,8 +215,6 @@ function tail(array $list) {
     foreach ($list as &$entry) { $entry++; }
 }
 ```
-
-(Highlighting above assumes `SUGGEST_USING_VALUE_BY_REF = true`.)
 
 ## Divergences
 

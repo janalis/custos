@@ -128,7 +128,8 @@ No gating.
 
 ## Examples
 
-Options `PREFER_PREFIX_STYLE = false`, `PREFER_SUFFIX_STYLE = true`:
+<!-- custos-example: option PREFER_PREFIX_STYLE=false -->
+<!-- custos-example: option PREFER_SUFFIX_STYLE=true -->
 
 ```php
 <?php

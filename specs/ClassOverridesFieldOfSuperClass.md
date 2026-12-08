@@ -144,7 +144,7 @@ class Record extends Model {
 
 /** @property string $virtual */
 class Invoice extends Record {
-    protected <weak_warning descr="Property 'table' is already declared in \Model; drop this re-declaration.">$table</weak_warning> = 'invoices';
+    protected $table = 'invoices';
     protected <weak_warning descr="Property 'dirty' is already declared in \Record; drop this re-declaration.">$dirty</weak_warning>;
     public <weak_warning descr="Property 'id' is already declared in \Model; drop this re-declaration.">$id</weak_warning>;
     public <weak_warning descr="\Model already has a private property with this name; consider a different name.">$secret</weak_warning>;

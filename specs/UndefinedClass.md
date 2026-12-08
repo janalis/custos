@@ -125,6 +125,8 @@ one counts as declared; other rules report version mismatches.
 
 ## Examples
 
+<!-- custos-example: complete-project -->
+
 ```php
 <?php
 namespace App;

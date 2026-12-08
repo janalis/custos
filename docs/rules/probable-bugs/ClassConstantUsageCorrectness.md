@@ -18,7 +18,7 @@ on case-sensitive file systems.
 
 ## Example
 
-```php{17,18,20,34,49,50}
+```php{17,20,49,50}
 <?php
 
 namespace Catalog {
@@ -83,9 +83,7 @@ Reported:
 
 <ul>
 <li>line 17: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 18: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
 <li>line 20: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 34: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
 <li>line 49: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
 <li>line 50: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
 </ul>

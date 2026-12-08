@@ -22,6 +22,7 @@ function bad($path)
     $h = fopen($path, 'wb');
     if ($h !== false) {
         flock($h, LOCK_EX);
+        fwrite($h, 'x');
         fclose($h);
     }
 }

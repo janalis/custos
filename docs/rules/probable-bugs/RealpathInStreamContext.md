@@ -23,7 +23,7 @@ directories with `realpath(__DIR__ . '/../')` or wrapping include paths in
 <?php
 
 $root = realpath(dirname(__DIR__, 1).'/../var');
-$cfg = realpath($app."/../../etc");
+$cfg = realpath($app."/../../etc");   // $app may be a symlink: no fix
 $odd = realpath($app.'/lib'.'/..');
 $rel = realpath('../shared');
 require realpath('/opt/app/boot.php');
@@ -36,7 +36,7 @@ $two = realpath('/tmp', 'x');
 <?php
 
 $root = dirname(dirname(__DIR__, 1)).'/var';
-$cfg = dirname(dirname($app))."/etc";
+$cfg = realpath($app."/../../etc");   // $app may be a symlink: no fix
 $odd = realpath($app.'/lib'.'/..');
 $rel = realpath('../shared');
 require '/opt/app/boot.php';

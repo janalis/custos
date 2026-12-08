@@ -79,3 +79,28 @@ func TestAfterFixKeepsTheFixConstructs(t *testing.T) {
 		}
 	}
 }
+
+// An example that assumes non-default options says so on the page.
+func TestExampleOptionsAreListed(t *testing.T) {
+	spec := "# Sample\n\n## Examples\n\n<!-- custos-example: option LIMIT=3 -->\n<!-- custos-example: option STRICT=true -->\n\n```php\n<?php\n<warning descr=\"Too many.\">f();</warning>\n```\n"
+	output := page(meta.Rule{ID: "Sample", Group: "Code style", Severity: diagnostic.SeverityWarning}, "code-style", meta.Description{}, spec)
+	if !strings.Contains(output, "Reported with the option `LIMIT` set to `3` and `STRICT` set to `true`.\n\n```php{3}") {
+		t.Fatal(output)
+	}
+	if plain := page(meta.Rule{ID: "Sample"}, "code-style", meta.Description{}, "# Sample\n\n## Examples\n\n```php\n<?php\n<warning descr=\"X.\">f();</warning>\n```\n"); strings.Contains(plain, "Reported with the option") {
+		t.Fatal("option note without directives", plain)
+	}
+}
+
+func TestExampleVersionIsListed(t *testing.T) {
+	if got := exampleSetup("<!-- custos-example: php=7.4 -->"); got != "Reported on PHP 7.4." {
+		t.Fatal(got)
+	}
+	if got := exampleSetup("<!-- custos-example: php=5.6 -->\n<!-- custos-example: option A=1 -->"); got != "Reported on PHP 5.6, with the option `A` set to `1`." {
+		t.Fatal(got)
+	}
+	all := "<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: style=yoda -->"
+	if got := exampleSetup(all); got != "Reported in a file named `preload.php`, in a project whose Composer dependencies are all installed, with `comparisonStyle` set to `yoda`." {
+		t.Fatal(got)
+	}
+}

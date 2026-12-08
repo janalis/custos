@@ -17,7 +17,9 @@ preload script usually wants.
 
 ## Example
 
-File `preload.php`:
+<!-- custos-example: file=preload.php -->
+
+Reported in a file named `preload.php`.
 
 ::: code-group
 

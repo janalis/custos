@@ -98,7 +98,7 @@ function due($spec) {
     $a = strtotime('now ');
     $b = strtotime($spec, $now);
     $c = strtotime($spec, microtime(true));
-    $d = strtotime('now', time());
+    $d = <warning descr="The base timestamp already defaults to the current time; drop the time() argument.">strtotime('now', time())</warning>;
     $e = strtotime();
     return [$now, $other, $next, $last, $a, $b, $c, $d, $e];
 }
