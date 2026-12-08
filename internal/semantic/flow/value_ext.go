@@ -19,11 +19,10 @@ type valueExt struct {
 	// are tracked on their own. Only a binding carries them: the value of an
 	// expression never does.
 	elements *elementSet
-	// pinned is the expression a binding held before an identity test
-	// pinned it to a literal (`$r === 1`): on the path that passed the test
-	// the binding still holds that expression's result, so a join with a
-	// path that kept it holds it as well.
-	pinned syntax.Expr
+	// pinned is the binding as it was before an identity test narrowed it
+	// to a literal (`$r === 1`). The literal is only a narrowing of it: a
+	// join with a path that kept the binding joins with it instead.
+	pinned *Value
 	// origins lists the expressions that may have produced a binding the
 	// paths disagree on (Expr is then nil), each with what its own paths
 	// established. It means nothing while Expr is set.
@@ -380,14 +379,14 @@ func (v *Value) setTruth(x uint8) {
 	}
 }
 
-func (v Value) pinned() syntax.Expr {
+func (v Value) pinned() *Value {
 	if v.ext == nil {
 		return nil
 	}
 	return v.ext.pinned
 }
 
-func (v *Value) setPinned(x syntax.Expr) {
+func (v *Value) setPinned(x *Value) {
 	if v.pinned() != x {
 		v.edit(func(e valueExt) valueExt { e.pinned = x; return e })
 	}

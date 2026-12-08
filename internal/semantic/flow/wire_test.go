@@ -155,7 +155,7 @@ func TestWireRefuses(t *testing.T) {
 	for name, v := range map[string]Value{
 		"expression":   {Expr: node},
 		"tested":       {ext: rare(valueExt{tested: node})},
-		"pinned":       {ext: rare(valueExt{pinned: node})},
+		"pinned":       {ext: rare(valueExt{pinned: &Value{Expr: node}})},
 		"unless":       {ext: rare(valueExt{unless: node})},
 		"target":       {ext: rare(valueExt{targets: &callableSet{items: []syntax.Expr{node}}})},
 		"origin":       {ext: rare(valueExt{origins: &originSet{items: []Origin{{Expr: node}}}})},

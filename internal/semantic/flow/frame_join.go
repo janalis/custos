@@ -45,6 +45,8 @@ func (f *frame) absorbAt(b frame, head bool) (bool, int) {
 		if len(v.Sources) > 0 && len(w.Sources) > 0 && &v.Sources[0] != &w.Sources[0] {
 			work += (len(v.Sources) + len(w.Sources)) / 2
 		}
+		held := v
+		v, w = unpinned(v, w)
 		m, x := merged(v, w)
 		if head {
 			x.interval = widenInterval(v, x.interval, m.Expr)
@@ -59,10 +61,10 @@ func (f *frame) absorbAt(b frame, head bool) (bool, int) {
 		// when they hold what v did, and the rest of the join too, v stays
 		// as it is, without an extension equal to its own being allocated.
 		// Otherwise the join differs from v in its extension or elsewhere.
-		if m.ext = v.ext; sameExt(v.ext, &x) && equal(m, v) {
+		if m.ext = held.ext; sameExt(held.ext, &x) && equal(m, held) {
 			continue
 		}
-		m.ext = derived(v.ext, x)
+		m.ext = derived(held.ext, x)
 		f.setVar(k, m)
 		changed = true
 	}

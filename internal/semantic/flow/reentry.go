@@ -64,7 +64,7 @@ func reenter(at syntax.Node, f *frame, r *scopeResult) {
 		held := known.state == staticHeld && v.NonFalse
 		origins := v.origins().unguarded(r).excluding(held, false, r)
 		v.edit(func(x valueExt) valueExt {
-			x.origins, x.tested = origins, nil
+			x.origins, x.tested, x.pinned = origins, nil, nil
 			x.unless, x.unlessFalse, x.unlessNull, x.skippedFalse, x.skippedNull = nil, false, false, false, false
 			return x
 		})

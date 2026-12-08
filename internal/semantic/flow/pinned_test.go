@@ -111,6 +111,35 @@ func TestSameLiteral(t *testing.T) {
 	}
 }
 
+// A test that pins a binding to a literal, in either order, leaves every
+// other fact of the binding in place once the paths rejoin: its exact
+// length, its producers when the paths disagree, and an invalidation by a
+// call that may run the scope again.
+func TestPinsKeepTheBindingFacts(t *testing.T) {
+	for _, test := range []string{`'abcd' === $x`, `$x === 'abcd'`} {
+		src := `$x=$_GET['x']; if(4 !== strlen($x)){return;} if(` + test + `){} probe($x);`
+		e, f := environment(t, src, nil)
+		if n, ok := e.ExactLength(argument(callsNamed(f, "probe")[0])); !ok || n != 4 {
+			t.Errorf("%s: length=%d/%v", src, n, ok)
+		}
+	}
+	for _, test := range []string{`1 === $x`, `$x === 1`} {
+		src := `if (c()) { $x = f(); } else { $x = g(); } if (` + test + `) {} probe($x);`
+		e, f := environment(t, src, nil)
+		origins, _ := e.Reaching(argument(callsNamed(f, "probe")[0]))
+		if len(origins) != 2 {
+			t.Errorf("%s: %d origins", src, len(origins))
+		}
+	}
+	for _, test := range []string{`1 === $s`, `$s === 1`} {
+		src := `function z(){ static $s; $s = g(); if (` + test + `) { z(); } probe($s); }`
+		e, f := environment(t, src, nil)
+		if _, known := e.Resolve(argument(callsNamed(f, "probe")[0])); known {
+			t.Errorf("%s: the static is trusted after the scope ran again", src)
+		}
+	}
+}
+
 func BenchmarkPinnedBranches(b *testing.B) {
 	e, f := environment(b, pinnedBranches(120), nil)
 	x := argument(callsNamed(f, "probe")[0])

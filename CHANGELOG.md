@@ -30,10 +30,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   now clears request data inside the branch as `$file === 'report.txt'`
   does. Security rules such as UntrustedFilesystemPath and
   UntrustedNetworkDestination reported the Yoda form of a correct allow-list.
-- A variable compared with a literal (`if ($r === 1) {}`) keeps its known
-  origin after the branch, unless the branch writes it, and stays known
-  not to be null or false when it was. Rules that follow a value, such as
-  NonblockingWaitZeroTreatedAsReaped, missed findings past such a test.
+- A variable compared with a literal (`if ($r === 1) {}`) keeps what was
+  known about it after the branch, unless the branch writes it: the call
+  that produced it, its exact length, and that it is not null or false.
+  Rules that follow a value, such as NonblockingWaitZeroTreatedAsReaped,
+  missed findings past such a test.
 - QuadraticLongestZeroSumSubarray, RepeatedRangePredecessorScan,
   RepeatedRangeSuccessorScan, RepeatedStringSliceDrain and
   ShrinkingCommonPrefixScan now also report code that writes the comparison in

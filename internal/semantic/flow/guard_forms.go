@@ -92,14 +92,12 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 				// A literal is a string or a number: never false or null.
 				pin := Value{Complete: true, Expr: n.Right, Safe: allContexts, NonFalse: true, NonNull: true, plain: true, deep: true}
 				if before, tracked := f.vars.lookup(variable.Name); tracked {
-					// The binding still holds what it held: remember it
-					// for the paths that rejoin.
-					// A pin inside a pin remembers the original, not the
-					// outer literal.
-					if before.pinned() != nil {
-						pin.setPinned(before.pinned())
+					// A pin inside a pin remembers the binding the first
+					// one narrowed.
+					if held := before.pinned(); held != nil {
+						pin.setPinned(held)
 					} else {
-						pin.setPinned(before.Expr)
+						pin.setPinned(&before)
 					}
 				}
 				f.setVar(variable.Name, pin)

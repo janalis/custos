@@ -46,8 +46,14 @@ func merged(a, b Value) (Value, valueExt) {
 	if sameRecord(a.record(), b.record()) {
 		x.record = a.record()
 	}
-	if a.pinned() == b.pinned() {
-		x.pinned = a.pinned()
+	switch pa, pb := a.pinned(), b.pinned(); {
+	case pa == pb:
+		x.pinned = pa
+	case pa != nil && pb != nil && sameProducer(*pa, *pb):
+		// Two tests narrowed the same binding, seen at two points (two
+		// branches, two turns of a loop): either path held one of them.
+		held := merge(*pa, *pb)
+		x.pinned = &held
 	}
 	x.elements = common(a.elements(), b.elements())
 	x.targets = joinCallableValues(a, b)
@@ -64,11 +70,7 @@ func merged(a, b Value) (Value, valueExt) {
 	switch {
 	case a.Expr == b.Expr:
 		v.Expr = a.Expr
-	case a.pinned() != nil && a.pinned() == b.Expr:
-		v.Expr = b.Expr
-	case b.pinned() != nil && b.pinned() == a.Expr:
-		v.Expr = a.Expr
-	case a.pinned() != nil && a.pinned() == b.pinned() && sameLiteral(a.Expr, b.Expr):
+	case x.pinned != nil && sameLiteral(a.Expr, b.Expr):
 		// Two tests of the same literal: the binding holds it on both.
 		v.Expr = a.Expr
 	}
@@ -193,4 +195,28 @@ func sameLiteral(a, b syntax.Expr) bool {
 	ta, knownA := literalText(la)
 	tb, knownB := literalText(lb)
 	return knownA && knownB && ta == tb
+}
+
+// unpinned replaces an operand pinned to a literal by the binding the test
+// narrowed when the other operand still holds what that binding held: the
+// join then keeps every fact of the binding, not only its producer. A pin
+// is a narrowing, so replacing it is always sound; it is kept otherwise
+// because the literal says more than the binding.
+func unpinned(a, b Value) (Value, Value) {
+	if held := a.pinned(); held != nil && held != b.pinned() && sameProducer(*held, b) {
+		a = *held
+	}
+	if held := b.pinned(); held != nil && held != a.pinned() && sameProducer(*held, a) {
+		b = *held
+	}
+	return a, b
+}
+
+// sameProducer reports whether v holds what held held: the same producing
+// expression, or, when the paths disagreed on it, the same producers.
+func sameProducer(held, v Value) bool {
+	if held.Expr != nil {
+		return held.Expr == v.Expr
+	}
+	return v.Expr == nil && held.origins() != nil && sameOrigins(held.origins(), v.origins())
 }
