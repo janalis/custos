@@ -11,8 +11,8 @@ title: LoopWhichDoesNotLoop
 Group: [Control flow](/rules/#control-flow) · PhpStorm name: `LoopWhichDoesNotLoopInspection`
 
 A loop whose body always leaves on the first pass (its last statement is
-`break`, `return` or `throw` and nothing continues it), or whose body is
-empty, never actually iterates. It is either a bug or a disguised `if` /
+`break`, `return` or `throw` and nothing continues it), or a `foreach` whose
+body is empty, never actually iterates. It is either a bug or a disguised `if` /
 "take first element" idiom.
 
 ## Example

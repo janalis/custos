@@ -48,7 +48,7 @@ base timestamp, which is already the default.
 - **E3** 2nd argument other than a call to the global `time()`: a variable,
   `microtime()`, `$clock->time()`, `Ns\time()` resolving to a namespaced
   function, `(time())`.
-- **E4** Name with different case (`StrToTime`), method calls.
+- **E4** Method calls.
 
 ## Report
 

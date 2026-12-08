@@ -11,8 +11,8 @@ php: { min: "", max: "" }
 ## Summary
 
 A loop whose body always leaves on the first pass (its last statement is
-`break`, `return` or `throw` and nothing continues it), or whose body is
-empty, never actually iterates. It is either a bug or a disguised `if` /
+`break`, `return` or `throw` and nothing continues it), or a `foreach` whose
+body is empty, never actually iterates. It is either a bug or a disguised `if` /
 "take first element" idiom.
 
 ## Detection
@@ -160,7 +160,8 @@ while ($ok) break;
   the switch, so the loop still exits on its first pass. custos counts
   `switch` (D3): it reports such loops, and `continue 2;` in the switch
   exempts them.
-- Empty braced bodies are reported (D2); this is upstream behavior, kept.
+- Empty braced `foreach` bodies are reported (D2), as upstream does; other
+  empty loops are not (see below).
 - Traversable classes (custos diverges from upstream). Upstream exempts only
   the four exact type names `\Generator`, `\Traversable`, `\Iterator` and
   `iterable`, so taking the first element of a user collection implementing

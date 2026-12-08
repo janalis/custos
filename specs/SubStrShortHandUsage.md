@@ -137,7 +137,7 @@ only (`$s` vs `$s`).
 
 Examples:
 
-- `substr($s, 0, strlen($s) - 3)` → `substr($s, 0, -3)`
+- `substr($s, 0, strlen($s) - 2)` → `substr($s, 0, -2)`
 - `substr($s, 2, strlen($s) - 2)` → `substr($s, 2)`
 - `mb_substr($s, $n, mb_strlen($s) - $n, 'UTF-8')` → `mb_substr($s, $n, null, 'UTF-8')`
 

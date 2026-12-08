@@ -418,11 +418,14 @@ abstract class Node {
   the body then throws a TypeError, since a function with a return type
   never returns null implicitly. The suggestion stays, without a fix.
 - **Doc-only suggestions have no fix (custos diverges from upstream).** When
-  a returned value's type is unknown (or `mixed`) and the suggestion
-  therefore rests on the `@return` tag alone, the finding is reported
-  without a quick-fix: a wrong doc would make the added native type throw a
-  TypeError at runtime. Suggestions backed by the returned code keep their
-  fix.
+  the suggestion rests on PHPDoc, the finding is reported without a
+  quick-fix: a wrong doc would make the added native type throw a TypeError
+  at runtime. That is the case when a returned value's type is unknown (or
+  `mixed`) and only the `@return` tag gives it, and when a returned value is
+  typed through PHPDoc elsewhere: a `@param` tag, a property's `@var` tag or
+  a called function's `@return` tag (`/** @param float $p */` then
+  `return $p;`). Suggestions backed by the native types of the returned code
+  keep their fix.
 - **Void with valued returns, types with bare returns (custos diverges):**
   upstream suggests `: void` for a method whose only result is null —
   including `return null;` or returning a `null`/`void`-documented value —

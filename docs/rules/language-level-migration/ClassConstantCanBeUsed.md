@@ -17,11 +17,10 @@ have constant-expression equivalents (`static::class`, `parent::class`).
 
 ## Example
 
-<!-- custos-example: option IMPORT_CLASSES_ON_QF=true -->
 <!-- custos-example: option USE_RELATIVE_QF=true -->
 <!-- custos-example: option LOOK_ROOT_NS_UP=true -->
 
-Reported with the option `IMPORT_CLASSES_ON_QF` set to `true` and `USE_RELATIVE_QF` set to `true` and `LOOK_ROOT_NS_UP` set to `true`.
+Reported with the option `USE_RELATIVE_QF` set to `true` and `LOOK_ROOT_NS_UP` set to `true`.
 
 ::: code-group
 

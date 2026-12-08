@@ -209,7 +209,6 @@ Everything is gated on PHP language level ≥ 5.5.
 
 ## Examples
 
-<!-- custos-example: option IMPORT_CLASSES_ON_QF=true -->
 <!-- custos-example: option USE_RELATIVE_QF=true -->
 <!-- custos-example: option LOOK_ROOT_NS_UP=true -->
 

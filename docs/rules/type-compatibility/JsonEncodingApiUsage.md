@@ -18,6 +18,8 @@ decoding target and for exception-based error handling.
 
 ## Example
 
+Configuration (a): T only, decode as array.
+
 <!-- custos-example: option DECODE_AS_ARRAY=true -->
 <!-- custos-example: option HARDEN_ERRORS_HANDLING=false -->
 

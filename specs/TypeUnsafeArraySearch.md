@@ -181,7 +181,7 @@ function pick($code, array $allowed) {
 
 - **Case of the name (custos diverges from upstream).** Upstream compares
   the written name case-sensitively, so `In_Array($a, $b)` is not reported.
-  custos matches any case; the fix keeps the name as written.
+  custos matches any case.
 - **D1 — custos diverges from upstream.** Upstream matches the last name
   segment only, so a user function `App\in_array($a, $b)` with its own
   semantics is reported and "fixed" with a third argument it may not accept.

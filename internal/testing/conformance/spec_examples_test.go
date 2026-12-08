@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,21 +53,27 @@ func specExamples(md string) []specBlock {
 	return out
 }
 
-// withOpenTag adds an opening tag to a PHP fragment; a block with a tag of
-// its own, such as a template opening with HTML, stays as written.
+// withOpenTag adds an opening tag to a PHP fragment; a block whose code
+// (markup aside) opens with a tag or with HTML, such as a template, stays as
+// written.
 func withOpenTag(src string) []byte {
-	if strings.Contains(src, "<?") {
+	clean, _, err := ParseMarkup([]byte(src))
+	if err != nil {
+		clean = []byte(src)
+	}
+	if strings.HasPrefix(strings.TrimSpace(string(clean)), "<") {
 		return []byte(src)
 	}
 	return []byte("<?php\n" + src)
 }
 
 var (
-	exampleOption = regexp.MustCompile(`<!-- custos-example: option ([A-Za-z_][A-Za-z0-9_]*)=(.*?) -->`)
-	examplePHP    = regexp.MustCompile(`<!-- custos-example: php=([0-9.]+) -->`)
-	exampleStyle  = regexp.MustCompile(`<!-- custos-example: style=(regular|yoda) -->`)
-	exampleFile   = regexp.MustCompile(`<!-- custos-example: file=(\S+) -->`)
-	specPHPMax    = regexp.MustCompile(`(?m)^php:\s*\{\s*min:\s*"[^"]*",\s*max:\s*"([^"]*)"\s*\}`)
+	exampleDirective = regexp.MustCompile(`<!-- custos-example: (.*?) -->`)
+	exampleOption    = regexp.MustCompile(`<!-- custos-example: option ([A-Za-z_][A-Za-z0-9_]*)=(.*?) -->`)
+	examplePHP       = regexp.MustCompile(`<!-- custos-example: php=([0-9.]+) -->`)
+	exampleStyle     = regexp.MustCompile(`<!-- custos-example: style=(regular|yoda) -->`)
+	exampleFile      = regexp.MustCompile(`<!-- custos-example: file=(\S+) -->`)
+	specPHPMax       = regexp.MustCompile(`(?m)^php:\s*\{\s*min:\s*"[^"]*",\s*max:\s*"([^"]*)"\s*\}`)
 )
 
 // exampleRequest is how the rule runs on md's example: at the version the
@@ -98,6 +105,55 @@ func exampleRequest(id, md, prose string) Request {
 	return req
 }
 
+// checkDirectives reports the example directives in prose that the rule
+// page would show but the check could not honor: an unknown key, a
+// comparison style other than regular or yoda, an option the rule does not
+// declare, an option value that is not JSON or is the option's default.
+func checkDirectives(r meta.Rule, prose string) []string {
+	var problems []string
+	for _, m := range exampleDirective.FindAllStringSubmatch(prose, -1) {
+		d := m[1]
+		key, value, _ := strings.Cut(d, "=")
+		switch {
+		case d == "preserve" || d == "complete-project":
+		case key == "php" && examplePHP.MatchString(m[0]):
+		case key == "file" && value != "":
+		case key == "style":
+			if value != "regular" && value != "yoda" {
+				problems = append(problems, "style must be regular or yoda: "+d)
+			}
+		case strings.HasPrefix(d, "option "):
+			name, raw, _ := strings.Cut(strings.TrimPrefix(d, "option "), "=")
+			problems = append(problems, checkOption(r, name, raw)...)
+		default:
+			problems = append(problems, "unknown directive: "+d)
+		}
+	}
+	return problems
+}
+
+func checkOption(r meta.Rule, name, raw string) []string {
+	for _, o := range r.Options {
+		if o.Name != name {
+			continue
+		}
+		var v any
+		if err := json.Unmarshal([]byte(raw), &v); err != nil {
+			return []string{"option " + name + ": the value is not written as in custos.json: " + raw}
+		}
+		if def, _ := json.Marshal(o.Default); o.Default != nil && string(def) == mustJSON(v) {
+			return []string{"option " + name + " is set to its default " + raw}
+		}
+		return nil
+	}
+	return []string{"the rule declares no option " + name}
+}
+
+func mustJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
 // TestSpecExamples runs each rule on the example its rule page shows and
 // requires exactly the findings the example marks, and, when the page shows
 // the quick-fix result, exactly that result, so the documentation cannot
@@ -126,6 +182,9 @@ func TestSpecExamples(t *testing.T) {
 		t.Run(r.ID, func(t *testing.T) {
 			if !marked {
 				t.Fatal("the Examples section does not open with a php block marking a finding, so the rule page shows no example")
+			}
+			for _, p := range checkDirectives(r, blocks[0].prose) {
+				t.Error(p)
 			}
 			var fixed []byte
 			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == "php" && !strings.Contains(blocks[1].body, ` descr="`) {
@@ -169,7 +228,19 @@ func TestSpecExampleParsing(t *testing.T) {
 	if req := exampleRequest("R", "# none\n", ""); req.PHP != "" || req.CompleteWorld || req.ComparisonStyle != "" || !req.AllowRisky || req.Rules[0] != "R" {
 		t.Errorf("default: %+v", req)
 	}
-	if string(withOpenTag("<ul>\n<?= $x ?>\n")) != "<ul>\n<?= $x ?>\n" || string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
+	if string(withOpenTag("<ul>\n<?= $x ?>\n")) != "<ul>\n<?= $x ?>\n" || string(withOpenTag("<warning descr=\"No '<?xml'.\">f();</warning>\n")) != "<?php\n<warning descr=\"No '<?xml'.\">f();</warning>\n" || string(withOpenTag("$x = '<?xml';\n")) != "<?php\n$x = '<?xml';\n" || string(withOpenTag("<warning>\n")) != "<warning>\n" || string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
 		t.Error("open tag")
+	}
+}
+
+func TestCheckDirectives(t *testing.T) {
+	r := meta.Rule{ID: "R", Options: []meta.Option{{Name: "ON", Type: "bool", Default: true}, {Name: "LIST", Type: "list"}}}
+	ok := "<!-- custos-example: preserve -->\n<!-- custos-example: php=7.0 -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: style=yoda -->\n<!-- custos-example: option ON=false -->\n<!-- custos-example: option LIST=[\"a\"] -->"
+	if got := checkDirectives(r, ok); got != nil {
+		t.Errorf("valid directives: %q", got)
+	}
+	bad := "<!-- custos-example: complete-projects -->\n<!-- custos-example: style=Yoda -->\n<!-- custos-example: option ON=true -->\n<!-- custos-example: option LIST=a, b -->\n<!-- custos-example: option OFF=1 -->\n<!-- custos-example: php=x -->"
+	if got := checkDirectives(r, bad); len(got) != 6 {
+		t.Errorf("invalid directives: %q", got)
 	}
 }

@@ -191,7 +191,7 @@ No gating.
 
 ## Examples
 
-<!-- custos-example: option configuration=audit_dump, \Acme\Tracer::dump, \Acme\Probe::dump -->
+<!-- custos-example: option configuration=["audit_dump", "\\Acme\\Tracer::dump", "\\Acme\\Probe::dump"] -->
 
 ```php
 <?php

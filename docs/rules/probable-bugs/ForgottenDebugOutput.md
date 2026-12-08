@@ -17,9 +17,9 @@ output is intentional.
 
 ## Example
 
-<!-- custos-example: option configuration=audit_dump, \Acme\Tracer::dump, \Acme\Probe::dump -->
+<!-- custos-example: option configuration=["audit_dump", "\\Acme\\Tracer::dump", "\\Acme\\Probe::dump"] -->
 
-Reported with the option `configuration` set to `audit_dump, \Acme\Tracer::dump, \Acme\Probe::dump`.
+Reported with the option `configuration` set to `["audit_dump", "\\Acme\\Tracer::dump", "\\Acme\\Probe::dump"]`.
 
 ```php{33,34,37,38,39,41,42,43,52}
 <?php
