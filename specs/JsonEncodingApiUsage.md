@@ -372,6 +372,9 @@ F4 and F5 edit the call in place instead of replacing it.
 
 Configuration (a): T only, decode as array.
 
+<!-- custos-example: option DECODE_AS_ARRAY=true -->
+<!-- custos-example: option HARDEN_ERRORS_HANDLING=false -->
+
 ```php
 <?php
 namespace Feed;

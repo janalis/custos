@@ -19,9 +19,11 @@ faster. Only a few findings carry a fix (the plain-function replacements).
 
 ## Example
 
-Default level (e.g. 7.0):
+<!-- custos-example: php=7.0 -->
 
-```php{8,9,10,13,14,15,16,19,20,21,25,26,27,32,33,34,35,37}
+Reported on PHP 7.0.
+
+```php{8,9,10,13,14,15,16,19,20,21,25,26,27,30,32,33,34,35,37}
 <?php
 
 function modifiersDemo($line, $m)
@@ -79,6 +81,7 @@ Reported:
 <li>line 25: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
 <li>line 26: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
 <li>line 27: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
+<li>line 30: The /i flag is pointless: the pattern has no letters.</li>
 <li>line 32: The /i flag is pointless: the pattern has no letters.</li>
 <li>line 33: The /i flag is pointless: the pattern has no letters.</li>
 <li>line 37: Pattern has no valid delimiters.</li>

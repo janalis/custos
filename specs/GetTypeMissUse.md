@@ -134,7 +134,7 @@ function kinds($item, $mode = 'array') {
     $b = <warning descr="Use '!is_bool($item)' instead.">'boolean' !== gettype($item)</warning>;
     $c = <warning descr="Use 'is_null($item)' instead.">gettype($item) == 'NULL'</warning>;
     $d = <warning descr="Use '!is_float($item)' instead.">gettype($item) != 'double'</warning>;
-    $e = <warning descr="Use 'is_array($item)' instead.">gettype($item) === $mode</warning>;
+    $e = gettype($item) === $mode;   // callers may pass another type name
     $f = gettype($item) === <error descr="gettype() never returns 'int'.">'int'</error>;
     $g = gettype($item) === <error descr="gettype() never returns 'null'.">'null'</error>;
 
@@ -153,7 +153,7 @@ function kinds($item, $mode = 'array') {
     $b = !is_bool($item);
     $c = is_null($item);
     $d = !is_float($item);
-    $e = is_array($item);
+    $e = gettype($item) === $mode;   // callers may pass another type name
     $f = gettype($item) === 'int';
     $g = gettype($item) === 'null';
 

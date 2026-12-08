@@ -20,7 +20,7 @@ caller's variable.
 
 ::: code-group
 
-```php{3,4,7,10,17} [Before]
+```php{3,4,7,10} [Before]
 <?php
 
 $cache = &new ArrayObject([]);
@@ -72,7 +72,7 @@ function detach(?DOMNode $node, ?string &$label, iterable &$it)
 interface Visitor
 {
     public function visit(
-        Tree $tree,
+        Tree &$tree,
         mixed &$extra
     );
 }
@@ -99,7 +99,6 @@ Reported:
 <li>line 4: Objects are handed over by handle already; assign the new instance without &#39;&amp;&#39;.</li>
 <li>line 7: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$node&#39;.</li>
 <li>line 10: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$node&#39;.</li>
-<li>line 17: Objects are handed over by handle already; drop the &#39;&amp;&#39; before &#39;$tree&#39;.</li>
 </ul>
 
 ## PHP versions

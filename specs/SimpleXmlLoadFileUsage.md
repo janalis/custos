@@ -80,6 +80,8 @@ No gating upstream; custos reports only below PHP 8.0 (see Divergences).
 
 ## Examples
 
+<!-- custos-example: php=7.4 -->
+
 ```php
 <?php
 function feeds(string $dir, string $cls, int $flags, string $nsUri) {

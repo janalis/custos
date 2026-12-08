@@ -1101,7 +1101,7 @@
     "fix": true
   },
   "LoopWhichDoesNotLoop": {
-    "summary": "A loop whose body always leaves on the first pass (its last statement is\n`break`, `return` or `throw` and nothing continues it), or whose body is\nempty, never actually iterates. It is either a bug or a disguised `if` /\n\"take first element\" idiom."
+    "summary": "A loop whose body always leaves on the first pass (its last statement is\n`break`, `return` or `throw` and nothing continues it) never actually\niterates; a `foreach` over an array with an empty body does nothing. It is either a bug or a disguised `if` /\n\"take first element\" idiom."
   },
   "MagicMethodsValidity": {
     "summary": "PHP's magic methods (`__get`, `__toString`, `__clone`, …) have fixed contracts:\nstatic-ness, visibility, number of parameters, return value. Violations are\nfatal errors, silently ignored methods or subtle bugs. This rule validates\neach magic method declared in a class-like, flags `__`-prefixed methods that\nare not magic, and catches magic names typed with a single underscore."

@@ -73,7 +73,7 @@ version may be higher — conformance runs must use the case's PHP level.
 
 ## Examples
 
-Target PHP 7.0:
+<!-- custos-example: php=7.0 -->
 
 ```php
 <?php

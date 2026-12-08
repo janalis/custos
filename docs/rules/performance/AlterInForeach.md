@@ -21,6 +21,10 @@ Three related `foreach` value-variable pitfalls:
 
 ## Example
 
+<!-- custos-example: option SUGGEST_USING_VALUE_BY_REF=true -->
+
+Reported with the option `SUGGEST_USING_VALUE_BY_REF` set to `true`.
+
 ```php{6,8,10,15}
 <?php
 

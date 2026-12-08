@@ -102,6 +102,13 @@ final class Turbine
     protected function __wakeup() {}
     public function idle() {}
 }
+
+class Gauge
+{
+    public int $level {
+        final get => 1;
+    }
+}
 ```
 
 ## Divergences

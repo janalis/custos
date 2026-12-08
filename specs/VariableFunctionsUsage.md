@@ -236,7 +236,7 @@ None.
 
 ## Examples
 
-Level 8.0+:
+<!-- custos-example: php=8.0 -->
 
 ```php
 <?php

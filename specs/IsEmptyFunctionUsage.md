@@ -133,7 +133,8 @@ No gating.
 
 ## Examples
 
-All four options on, regular style:
+<!-- custos-example: option REPORT_EMPTY_USAGE=true -->
+<!-- custos-example: option SUGGEST_TO_USE_COUNT_CHECK=true -->
 
 ```php
 <?php
@@ -153,8 +154,8 @@ function tally(array $rows, \SplObjectStorage $seen)
 function probe($ratio, $flag, $label, ?\DateTime $when, \stdClass $box, $map)
 {
     return [
-        <weak_warning descr="Replace with '$ratio === null'.">empty($ratio)</weak_warning>,
-        <weak_warning descr="Replace with '$flag !== null'.">!empty($flag)</weak_warning>,
+        <weak_warning descr="Prefer a type-specific check over empty().">empty($ratio)</weak_warning>,
+        !<weak_warning descr="Prefer a type-specific check over empty().">empty($flag)</weak_warning>,
         <weak_warning descr="Replace with '$when === null'.">empty($when)</weak_warning>,
         <weak_warning descr="Replace with '$box === null'.">empty($box)</weak_warning>,
         <weak_warning descr="Prefer a type-specific check over empty().">empty($label)</weak_warning>,
@@ -200,8 +201,8 @@ function tally(array $rows, \SplObjectStorage $seen)
 function probe($ratio, $flag, $label, ?\DateTime $when, \stdClass $box, $map)
 {
     return [
-        $ratio === null,
-        $flag !== null,
+        empty($ratio),
+        !empty($flag),
         $when === null,
         $box === null,
         empty($label),
@@ -229,7 +230,7 @@ function walk(Node $n)
 }
 ```
 
-Yoda style, default options: `empty($ratio)` → `null === $ratio`;
+Yoda style, default options: `empty($when)` → `null === $when`;
 `!empty($when)` → `null !== $when`.
 
 ## Divergences

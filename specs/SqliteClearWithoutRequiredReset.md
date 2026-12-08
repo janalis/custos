@@ -44,6 +44,8 @@ PHP resets statements before rebinding during execute starting with 7.2.14 and 7
 
 ## Examples
 
+<!-- custos-example: php=7.1 -->
+
 ```php
 <?php
 function f(SQLite3Stmt $s) { $r=$s->execute(); if($r->fetchArray()){ $s->clear(); $s->bindValue(1,'later'); <warning descr="Reset the SQLite statement before rebinding cleared parameters.">$s->execute()</warning>; } }

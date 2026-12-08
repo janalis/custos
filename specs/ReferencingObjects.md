@@ -164,7 +164,7 @@ function detach(<warning descr="Objects are handed over by handle already; drop 
 
 interface Visitor {
     public function visit(
-        <warning descr="Objects are handed over by handle already; drop the '&' before '$tree'.">Tree & $tree</warning>,
+        Tree & $tree,
         mixed &$extra
     );
 }
@@ -190,7 +190,7 @@ function detach(?DOMNode $node, ?string &$label, iterable &$it) {}
 
 interface Visitor {
     public function visit(
-        Tree $tree,
+        Tree & $tree,
         mixed &$extra
     );
 }

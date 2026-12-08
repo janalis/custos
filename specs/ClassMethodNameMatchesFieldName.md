@@ -101,7 +101,7 @@ class Hooks {
 }
 
 class Child extends Account {
-    public function <weak_warning descr="A property with this name exists and its type is unknown; rename the method or type the property.">owner</weak_warning>() {}
+    public function owner() {}   // the property is private to Account
 }
 
 class Counter {

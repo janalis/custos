@@ -169,7 +169,7 @@ class Car extends Engine
     public function drive($speed)
     {
         $this->honk();
-        $this->start();
+        Car::start();
         $this->honk();
         parent::start();
         $cb = function () { self::honk(); };

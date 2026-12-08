@@ -17,7 +17,10 @@ scalars/objects. Optionally, any other `empty()` use can be flagged.
 
 ## Example
 
-All four options on, regular style:
+<!-- custos-example: option REPORT_EMPTY_USAGE=true -->
+<!-- custos-example: option SUGGEST_TO_USE_COUNT_CHECK=true -->
+
+Reported with the options `REPORT_EMPTY_USAGE` set to `true` and `SUGGEST_TO_USE_COUNT_CHECK` set to `true`.
 
 ::: code-group
 
@@ -86,8 +89,8 @@ function tally(array $rows, \SplObjectStorage $seen)
 function probe($ratio, $flag, $label, ?\DateTime $when, \stdClass $box, $map)
 {
     return [
-        $ratio === null,
-        $flag !== null,
+        empty($ratio),
+        !empty($flag),
         $when === null,
         $box === null,
         empty($label),
@@ -123,8 +126,8 @@ Reported:
 <li>line 5: Replace with &#39;count($rows) === 0&#39;.</li>
 <li>line 6: Replace with &#39;count($seen) !== 0&#39;.</li>
 <li>line 7: Replace with &#39;count($rows) === 0&#39;.</li>
-<li>line 18: Replace with &#39;$ratio === null&#39;.</li>
-<li>line 19: Replace with &#39;$flag !== null&#39;.</li>
+<li>line 18: Prefer a type-specific check over empty().</li>
+<li>line 19: Prefer a type-specific check over empty().</li>
 <li>line 20: Replace with &#39;$when === null&#39;.</li>
 <li>line 21: Replace with &#39;$box === null&#39;.</li>
 <li>line 22: Prefer a type-specific check over empty().</li>

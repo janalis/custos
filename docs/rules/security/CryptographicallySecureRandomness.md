@@ -17,6 +17,10 @@ and weak sources, and suggest `random_bytes()` on PHP 7+.
 
 ## Example
 
+<!-- custos-example: php=5.6 -->
+
+Reported on PHP 5.6.
+
 ```php{7,17,24}
 <?php
 

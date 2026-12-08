@@ -16,6 +16,10 @@ yourself and passing its contents to `simplexml_load_string()` avoids it.
 
 ## Example
 
+<!-- custos-example: php=7.4 -->
+
+Reported on PHP 7.4.
+
 ::: code-group
 
 ```php{6,7,8,10} [Before]

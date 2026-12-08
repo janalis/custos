@@ -18,7 +18,7 @@ base timestamp, which is already the default.
 
 ::: code-group
 
-```php{7,8,9,10} [Before]
+```php{7,8,9,10,15} [Before]
 <?php
 
 namespace Billing;
@@ -71,6 +71,7 @@ Reported:
 <li>line 8: Call time() instead of parsing &#39;now&#39;.</li>
 <li>line 9: The base timestamp already defaults to the current time; drop the time() argument.</li>
 <li>line 10: The base timestamp already defaults to the current time; drop the time() argument.</li>
+<li>line 15: The base timestamp already defaults to the current time; drop the time() argument.</li>
 </ul>
 
 ## PHP versions

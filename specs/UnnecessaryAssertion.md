@@ -239,7 +239,7 @@ None.
 
 ## Examples
 
-At PHP 7.4:
+<!-- custos-example: php=7.4 -->
 
 ```php
 <?php
@@ -261,7 +261,7 @@ abstract class CartTest
         <weak_warning descr="The declared return type already guarantees this; the assertion can go.">self::assertEmpty($this->flush())</weak_warning>;
         <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, $this->cart())</weak_warning>;
         <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('object', $this->cart())</weak_warning>;
-        $this->assertInternalType('object', $this->cart());
+        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('object', $this->cart())</weak_warning>;
         $this->assertInternalType('array', $this->cart());
         $this->assertInstanceOf(\ArrayObject::class, $this->cart());
         $this->assertInstanceOf(Cart::class, $this->maybeCart());
@@ -306,6 +306,7 @@ abstract class CartTest
         $this->assertNull($this->flush());
         self::assertEmpty($this->flush());
         $this->assertInstanceOf(Cart::class, $this->cart());
+        $this->assertInternalType('object', $this->cart());
         $this->assertInternalType('object', $this->cart());
         $this->assertInternalType('array', $this->cart());
         $this->assertInstanceOf(\ArrayObject::class, $this->cart());

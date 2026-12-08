@@ -19,12 +19,12 @@ constant, or entirely unnecessary.
 
 ::: code-group
 
-```php{5,6,7,8,12} [Before]
+```php{6,7,8,12} [Before]
 <?php
 
 function cut($name, $head, $k)
 {
-    $a = substr($name, 0, strlen($name) - 4);
+    $a = substr($name, 0, strlen($name) - 4);   // below -2: not equivalent on short strings
     $b = mb_substr($name, 3, mb_strlen($name) - 5, 'UTF-8');
     $c = \substr($name, 7, strlen($name) - 2);
     $d = mb_substr($name, $k, mb_strlen($name) - $k);
@@ -51,7 +51,7 @@ function cut($name, $head, $k)
 
 function cut($name, $head, $k)
 {
-    $a = substr($name, 0, -4);
+    $a = substr($name, 0, strlen($name) - 4);   // below -2: not equivalent on short strings
     $b = mb_substr($name, 3, -2, 'UTF-8');
     $c = \substr($name, 7);
     $d = mb_substr($name, $k);
@@ -78,7 +78,6 @@ function cut($name, $head, $k)
 Reported:
 
 <ul>
-<li>line 5: Pass &#39;-4&#39; as the length instead.</li>
 <li>line 6: Pass &#39;-2&#39; as the length instead.</li>
 <li>line 7: The length &#39;strlen($name) - 2&#39; is unnecessary; remove it.</li>
 <li>line 8: The length &#39;mb_strlen($name) - $k&#39; is unnecessary; remove it.</li>

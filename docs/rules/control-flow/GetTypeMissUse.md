@@ -18,7 +18,7 @@ suggests the predicate, and flags strings that `gettype()` can never return.
 
 ::: code-group
 
-```php{5,6,7,8,9,10,11} [Before]
+```php{5,6,7,8,10,11} [Before]
 <?php
 
 function kinds($item, $mode = 'array')
@@ -27,7 +27,7 @@ function kinds($item, $mode = 'array')
     $b = 'boolean' !== gettype($item);
     $c = gettype($item) == 'NULL';
     $d = gettype($item) != 'double';
-    $e = gettype($item) === $mode;
+    $e = gettype($item) === $mode;   // callers may pass another type name
     $f = gettype($item) === 'int';
     $g = gettype($item) === 'null';
 
@@ -49,7 +49,7 @@ function kinds($item, $mode = 'array')
     $b = !is_bool($item);
     $c = is_null($item);
     $d = !is_float($item);
-    $e = is_array($item);
+    $e = gettype($item) === $mode;   // callers may pass another type name
     $f = gettype($item) === 'int';
     $g = gettype($item) === 'null';
 
@@ -71,7 +71,6 @@ Reported:
 <li>line 6: Use &#39;!is_bool($item)&#39; instead.</li>
 <li>line 7: Use &#39;is_null($item)&#39; instead.</li>
 <li>line 8: Use &#39;!is_float($item)&#39; instead.</li>
-<li>line 9: Use &#39;is_array($item)&#39; instead.</li>
 <li>line 10: gettype() never returns &#39;int&#39;.</li>
 <li>line 11: gettype() never returns &#39;null&#39;.</li>
 </ul>

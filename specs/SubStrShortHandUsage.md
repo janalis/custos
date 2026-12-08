@@ -137,7 +137,7 @@ only (`$s` vs `$s`).
 
 Examples:
 
-- `substr($s, 0, strlen($s) - 3)` → `substr($s, 0, -3)`
+- `substr($s, 0, strlen($s) - 2)` → `substr($s, 0, -2)`
 - `substr($s, 2, strlen($s) - 2)` → `substr($s, 2)`
 - `mb_substr($s, $n, mb_strlen($s) - $n, 'UTF-8')` → `mb_substr($s, $n, null, 'UTF-8')`
 
@@ -156,7 +156,7 @@ rule does not care). Upstream fixture runs at the test default level.
 ```php
 <?php
 function cut($name, $head, $k) {
-    $a = substr($name, 0, <warning descr="Pass '-4' as the length instead.">strlen($name) - 4</warning>);
+    $a = substr($name, 0, strlen($name) - 4);   // below -2: not equivalent on short strings
     $b = mb_substr($name, 3, <warning descr="Pass '-2' as the length instead.">mb_strlen($name) - 5</warning>, 'UTF-8');
     $c = \substr($name, 7, <warning descr="The length 'strlen($name) - 2' is unnecessary; remove it.">strlen($name) - 2</warning>);
     $d = mb_substr($name, $k, <warning descr="The length 'mb_strlen($name) - $k' is unnecessary; remove it.">mb_strlen($name) - $k</warning>);
@@ -180,7 +180,7 @@ function cut($name, $head, $k) {
 ```php
 <?php
 function cut($name, $head, $k) {
-    $a = substr($name, 0, -4);
+    $a = substr($name, 0, strlen($name) - 4);   // below -2: not equivalent on short strings
     $b = mb_substr($name, 3, -2, 'UTF-8');
     $c = \substr($name, 7);
     $d = mb_substr($name, $k);

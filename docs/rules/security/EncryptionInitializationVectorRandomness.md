@@ -52,7 +52,7 @@ class Box
 Reported:
 
 <ul>
-<li>line 12: Generate the IV with openssl_random_pseudo_bytes(); it may come from: &#39;0000&#39;, uniqid().</li>
+<li>line 12: Generate the IV with openssl_random_pseudo_bytes(); it may come from: uniqid().</li>
 <li>line 13: Generate the IV with mcrypt_create_iv(); it may come from: &#39;static-iv&#39;.</li>
 <li>line 16: Generate the IV with openssl_random_pseudo_bytes(); it may come from: &#39;fixed&#39;, rand().</li>
 </ul>

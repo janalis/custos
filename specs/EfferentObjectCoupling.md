@@ -71,7 +71,7 @@ No gating.
 
 ## Examples
 
-With `optionCouplingLimit = 2`:
+<!-- custos-example: option optionCouplingLimit=2 -->
 
 ```php
 <?php

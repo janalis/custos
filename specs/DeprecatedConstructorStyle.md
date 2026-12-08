@@ -78,6 +78,8 @@ rule (see Divergences).
 
 ## Examples
 
+<!-- custos-example: php=7.4 -->
+
 ```php
 <?php
 class Ledger

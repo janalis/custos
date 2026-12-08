@@ -17,7 +17,9 @@ preceded by any null check of that same expression in the enclosing function.
 
 ## Example
 
-Language level 7.4:
+<!-- custos-example: php=7.4 -->
+
+Reported on PHP 7.4.
 
 ```php{5,6,7,26,31}
 <?php

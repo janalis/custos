@@ -43,6 +43,15 @@ $label = 'ready';
 $price = '$9 "net"';
 $none = '';
 $dollar = 'cost: $';
+
+$kept1 = 'already single';
+$kept2 = "hello {$name}";
+$kept3 = "it's";
+$kept4 = "line\n";
+$kept5 = "C:\\temp";
+$kept6 = <<<TXT
+body
+TXT;
 ```
 
 :::

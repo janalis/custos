@@ -20,6 +20,11 @@ decoding target and for exception-based error handling.
 
 Configuration (a): T only, decode as array.
 
+<!-- custos-example: option DECODE_AS_ARRAY=true -->
+<!-- custos-example: option HARDEN_ERRORS_HANDLING=false -->
+
+Reported with the options `DECODE_AS_ARRAY` set to `true` and `HARDEN_ERRORS_HANDLING` set to `false`.
+
 ::: code-group
 
 ```php{7,8} [Before]

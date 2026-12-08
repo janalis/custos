@@ -88,7 +88,7 @@ nowdoc operands when the target is below PHP 7.3 (F3).
 
 ## Examples
 
-Style yoda:
+<!-- custos-example: style=yoda -->
 
 ```php
 <?php

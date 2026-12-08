@@ -17,11 +17,13 @@ or type of a value returned by a function with a declared return type. Also,
 
 ## Example
 
-At PHP 7.4:
+<!-- custos-example: php=7.4 -->
+
+Reported on PHP 7.4.
 
 ::: code-group
 
-```php{21,22,23,24,33,42,44} [Before]
+```php{21,22,23,24,25,33,42,44} [Before]
 <?php
 
 namespace Shop;
@@ -97,6 +99,7 @@ abstract class CartTest
         self::assertEmpty($this->flush());
         $this->assertInstanceOf(Cart::class, $this->cart());
         $this->assertInternalType('object', $this->cart());
+        $this->assertInternalType('object', $this->cart());
         $this->assertInternalType('array', $this->cart());
         $this->assertInstanceOf(\ArrayObject::class, $this->cart());
         $this->assertInstanceOf(Cart::class, $this->maybeCart());
@@ -130,6 +133,7 @@ Reported:
 <li>line 22: The declared return type already guarantees this; the assertion can go.</li>
 <li>line 23: The declared return type already guarantees this; the assertion can go.</li>
 <li>line 24: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 25: The declared return type already guarantees this; the assertion can go.</li>
 <li>line 33: The declared return type already guarantees this; the assertion can go.</li>
 <li>line 42: expects(any()) verifies nothing; drop the expects() call.</li>
 <li>line 44: expects(any()) verifies nothing; drop the expects() call.</li>

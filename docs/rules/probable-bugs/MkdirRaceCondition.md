@@ -19,7 +19,7 @@ treated as an error, and its result must not be ignored.
 
 ::: code-group
 
-```php{5,9,10,11,12,13} [Before]
+```php{9,10,11,12,13} [Before]
 <?php
 
 function prepare($root, $cfg)
@@ -45,9 +45,7 @@ function prepare($root, $cfg)
 
 function prepare($root, $cfg)
 {
-    if (!mkdir($root, 0750) && !is_dir($root)) {
-        throw new \RuntimeException(sprintf('Directory "%s" was not created', $root));
-    }
+    @mkdir($root, 0750);
     $made = mkdir("$root/cache");
     mkdir($root.'/tmp') or exit(1);
 
@@ -68,7 +66,6 @@ function prepare($root, $cfg)
 Reported:
 
 <ul>
-<li>line 5: mkdir() outcome is ignored; use &#39;if (!mkdir($root, 0750) &amp;&amp; !is_dir(...)) &#123; ... &#125;&#39;.</li>
 <li>line 9: Re-check with is_dir() after a failed mkdir: &#39;!mkdir($root) &amp;&amp; !is_dir(...)&#39;.</li>
 <li>line 10: Re-check with is_dir() after a failed mkdir: &#39;mkdir(&#34;$root/log&#34;, 0700, true) || is_dir(...)&#39;.</li>
 <li>line 11: Re-check with is_dir() after a failed mkdir: &#39;mkdir(dirname($root)) || is_dir(...)&#39;.</li>

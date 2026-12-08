@@ -99,6 +99,13 @@ final class Turbine
     {
     }
 }
+
+class Gauge
+{
+    public int $level {
+        final get => 1;
+    }
+}
 ```
 
 :::

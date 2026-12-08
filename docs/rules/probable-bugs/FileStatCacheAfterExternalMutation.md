@@ -14,7 +14,9 @@ On PHP 8.2 and earlier, cached file metadata can survive changes made by a comma
 
 ## Example
 
-With a PHP 8.2 or earlier target:
+<!-- custos-example: php=8.2 -->
+
+Reported on PHP 8.2.
 
 ```php{5}
 <?php

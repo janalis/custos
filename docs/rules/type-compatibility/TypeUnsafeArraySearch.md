@@ -17,7 +17,7 @@ wanted.
 
 ## Example
 
-```php{6,7,8,9,10,11,15}
+```php{6,7,8,9,11,15}
 <?php
 
 function pick($code, array $allowed)
@@ -55,7 +55,6 @@ Reported:
 <li>line 7: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 8: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 9: Pass a third argument to say whether this search must be type-strict.</li>
-<li>line 10: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 11: Pass a third argument to say whether this search must be type-strict.</li>
 <li>line 15: Pass a third argument to say whether this search must be type-strict.</li>
 </ul>

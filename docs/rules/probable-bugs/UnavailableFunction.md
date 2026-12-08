@@ -23,6 +23,11 @@ it lies in the analyzed paths.
 
 ## Example
 
+<!-- custos-example: php=5.6 -->
+<!-- custos-example: complete-project -->
+
+Reported on PHP 5.6, in a project whose Composer dependencies are all installed.
+
 ```php{5,6}
 <?php
 

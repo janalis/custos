@@ -266,7 +266,7 @@ None.
 
 ## Examples
 
-`IGNORE_INCLUDES = false`:
+<!-- custos-example: option IGNORE_INCLUDES=false -->
 
 ```php
 <?php

@@ -30,7 +30,11 @@ of every class-like and every matching method call is examined.
 
 ## Example
 
-Docblock checks (`SUGGEST_TO_USE_NAMED_DATASETS` on):
+Docblock checks:
+
+<!-- custos-example: option SUGGEST_TO_USE_NAMED_DATASETS=true -->
+
+Reported with the option `SUGGEST_TO_USE_NAMED_DATASETS` set to `true`.
 
 ```php{31,36,60,76,81,91,101}
 <?php

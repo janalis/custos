@@ -100,6 +100,8 @@ function introduced after the configured version.
 
 ## Examples
 
+<!-- custos-example: complete-project -->
+
 ```php
 <?php
 namespace App;

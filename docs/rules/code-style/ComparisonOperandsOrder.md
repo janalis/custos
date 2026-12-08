@@ -17,7 +17,9 @@ variable part must come first (`$n === 10`).
 
 ## Example
 
-Style yoda:
+<!-- custos-example: style=yoda -->
+
+Reported with `comparisonStyle` set to `yoda`.
 
 ::: code-group
 

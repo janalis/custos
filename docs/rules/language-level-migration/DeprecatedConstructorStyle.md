@@ -16,6 +16,10 @@ the method should be called `__construct`.
 
 ## Example
 
+<!-- custos-example: php=7.4 -->
+
+Reported on PHP 7.4.
+
 ::: code-group
 
 ```php{7,15,40} [Before]

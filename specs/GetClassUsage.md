@@ -113,7 +113,7 @@ None.
 
 ## Examples
 
-Language level 7.4:
+<!-- custos-example: php=7.4 -->
 
 ```php
 <?php

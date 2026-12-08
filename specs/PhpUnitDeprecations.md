@@ -116,8 +116,6 @@ No PHP-level gating; only the PHPUnit version option matters.
 
 ## Examples
 
-With `PHP_UNIT_VERSION = PHPUNIT80`:
-
 ```php
 <?php
 

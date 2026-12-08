@@ -174,6 +174,8 @@ No gating. Short list syntax `[$a, $b] = …` (7.1+) follows D5 the same way as
 
 ## Examples
 
+<!-- custos-example: option SUGGEST_USING_CLONE=true -->
+
 ```php
 <?php
 /* @var array $orders */
@@ -192,7 +194,7 @@ foreach ($orders as $key => $order) {
     <weak_warning descr="Statement does not depend on the loop; move it out.">switch</weak_warning> ($mode) {
         default:
     }
-    <weak_warning descr="Statement does not depend on the loop; move it out.">try</weak_warning> {
+    try {
         $warmup();
     } catch (\RuntimeException $problem) {
         report($problem);

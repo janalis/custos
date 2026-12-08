@@ -18,7 +18,9 @@ argument array can pass the arguments inline.
 
 ## Example
 
-Level 8.0+:
+<!-- custos-example: php=8.0 -->
+
+Reported on PHP 8.0.
 
 ::: code-group
 

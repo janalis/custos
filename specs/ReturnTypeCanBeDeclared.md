@@ -265,7 +265,7 @@ Only applies when `t` starts with `\` or equals `static`; otherwise returns
 
 ## Examples
 
-All examples assume L = 7.1 (or later, below 8.0) with default options.
+<!-- custos-example: php=7.1 -->
 
 ```php
 <?php
@@ -274,7 +274,7 @@ namespace Shop {
 
     interface Pricing {
         /** @return int|null */
-        function <weak_warning descr="Declare ': ?int' as the return type.">discount</weak_warning>();
+        function <weak_warning descr="Declare ': ?int' as the return type (update the whole hierarchy with a signature refactoring).">discount</weak_warning>();
         function undocumented();
     }
 
@@ -307,7 +307,7 @@ namespace Shop {
 
         public function both($f) { return $f ? 1 : 'one'; }
 
-        public function chars($s) { yield $s; return 1; }
+        public function <weak_warning descr="Declare ': \Generator' as the return type.">chars</weak_warning>($s) { yield $s; return 1; }
     }
 }
 
@@ -324,7 +324,7 @@ namespace Shop {
 
     interface Pricing {
         /** @return int|null */
-        function discount(): ?int;
+        function discount();
         function undocumented();
     }
 
@@ -335,7 +335,7 @@ namespace Shop {
         }
 
         /** @param float $p */
-        public function price($p): float { return $p; }
+        public function price($p) { return $p; }
 
         public function clear(): void { $this->n = 0; }
 
@@ -357,7 +357,7 @@ namespace Shop {
 
         public function both($f) { return $f ? 1 : 'one'; }
 
-        public function chars($s) { yield $s; return 1; }
+        public function chars($s): \Generator { yield $s; return 1; }
     }
 }
 
@@ -418,11 +418,14 @@ abstract class Node {
   the body then throws a TypeError, since a function with a return type
   never returns null implicitly. The suggestion stays, without a fix.
 - **Doc-only suggestions have no fix (custos diverges from upstream).** When
-  a returned value's type is unknown (or `mixed`) and the suggestion
-  therefore rests on the `@return` tag alone, the finding is reported
-  without a quick-fix: a wrong doc would make the added native type throw a
-  TypeError at runtime. Suggestions backed by the returned code keep their
-  fix.
+  the suggestion rests on PHPDoc, the finding is reported without a
+  quick-fix: a wrong doc would make the added native type throw a TypeError
+  at runtime. That is the case when a returned value's type is unknown (or
+  `mixed`) and only the `@return` tag gives it, and when a returned value is
+  typed through PHPDoc elsewhere: a `@param` tag, a property's `@var` tag or
+  a called function's `@return` tag (`/** @param float $p */` then
+  `return $p;`). Suggestions backed by the native types of the returned code
+  keep their fix.
 - **Void with valued returns, types with bare returns (custos diverges):**
   upstream suggests `: void` for a method whose only result is null —
   including `return null;` or returning a `null`/`void`-documented value —

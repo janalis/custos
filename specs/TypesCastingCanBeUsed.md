@@ -146,7 +146,7 @@ fixture declares no level (test default, below 7.1).
 
 ## Examples
 
-Options: REPORT_INLINES = true, REPORT_TO_STRING_METHOD_CALLS = true.
+<!-- custos-example: option REPORT_TO_STRING_METHOD_CALLS=true -->
 
 ```php
 <?php

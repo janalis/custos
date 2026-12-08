@@ -111,7 +111,7 @@ class Cache
         Store::$ttl = 60;
 
         array_map(function ($v) {
-            <weak_warning descr="Modify this static property only from the class that declares it.">Cache::$hits = $v</weak_warning>;
+            Cache::$hits = $v;   // a closure in a method has the method's class scope
         }, []);
     }
 }

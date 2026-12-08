@@ -18,7 +18,7 @@ declares the property; optionally every write.
 
 Default option (`ALLOW_WRITE_FROM_SOURCE_CLASS = true`):
 
-```php{19,31,32,40,43}
+```php{31,32,40,43}
 <?php
 
 namespace Shop;
@@ -37,7 +37,7 @@ class Cache
         Store::$ttl = 60;
 
         array_map(function ($v) {
-            Cache::$hits = $v;
+            Cache::$hits = $v;   // a closure in a method has the method's class scope
         }, []);
     }
 }
@@ -68,7 +68,6 @@ echo Cache::$hits;
 Reported:
 
 <ul>
-<li>line 19: Modify this static property only from the class that declares it.</li>
 <li>line 31: Modify this static property only from the class that declares it.</li>
 <li>line 32: Modify this static property only from the class that declares it.</li>
 <li>line 40: Modify this static property only from the class that declares it.</li>

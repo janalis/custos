@@ -300,7 +300,7 @@ Worked results (short syntax on):
 
 ## Examples
 
-Short array syntax option on.
+<!-- custos-example: option USE_SHORT_ARRAYS_SYNTAX=true -->
 
 ```php
 <?php

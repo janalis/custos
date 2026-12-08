@@ -65,3 +65,27 @@ func TestReadable(t *testing.T) {
 		t.Errorf("rename: %q", got)
 	}
 }
+
+func TestExampleOptions(t *testing.T) {
+	prose := "Intro.\n<!-- custos-example: option LIMIT=3 -->\n<!-- custos-example: php=7.0 -->\n<!-- custos-example: option NAMES=[\"a\", \"b\"] -->"
+	got := ExampleOptions(prose)
+	if len(got) != 2 || got[0] != [2]string{"LIMIT", "3"} || got[1] != [2]string{"NAMES", `["a", "b"]`} {
+		t.Fatalf("got %q", got)
+	}
+	if ExampleOptions("no directive") != nil {
+		t.Fatal("options without a directive")
+	}
+}
+
+func TestExampleSetting(t *testing.T) {
+	prose := "x\n<!-- custos-example: php=7.4 -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: option A=1 -->\n"
+	if v, ok := ExampleSetting(prose, "php"); !ok || v != "7.4" {
+		t.Fatalf("php: %q %v", v, ok)
+	}
+	if v, ok := ExampleSetting(prose, "complete-project"); !ok || v != "" {
+		t.Fatalf("flag: %q %v", v, ok)
+	}
+	if _, ok := ExampleSetting(prose, "style"); ok {
+		t.Fatal("absent directive found")
+	}
+}

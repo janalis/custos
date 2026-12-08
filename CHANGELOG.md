@@ -11,6 +11,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   only lays it out in the Symfony style. It used to restyle that code too, so
   17 pages showed changes such as `!=` for `<>`, `elseif` for `else if`, `[]`
   for `array()`, an added `public`, or a dropped import slash.
+- Rule page examples now match what the rule reports and what its quick-fix
+  writes. Several pages marked findings the rule does not report, missed some
+  it does, or showed a different fix result. A page whose example needs a PHP
+  version, an option, a comparison style, a file name or a complete project
+  now says so.
 - Every Complexity rule page now shows an example with the reported lines
   highlighted and the message. The examples follow the Symfony coding standard.
 - The rules menu of the documentation lists each group's rules directly,

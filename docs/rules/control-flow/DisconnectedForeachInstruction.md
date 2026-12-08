@@ -18,7 +18,11 @@ cloned.
 
 ## Example
 
-```php{5,6,8,9,12,15,18}
+<!-- custos-example: option SUGGEST_USING_CLONE=true -->
+
+Reported with the option `SUGGEST_USING_CLONE` set to `true`.
+
+```php{5,6,8,9,12,15}
 <?php
 /* @var array $orders */
 $type = \ArrayObject::class;
@@ -74,7 +78,6 @@ Reported:
 <li>line 9: Statement does not depend on the loop; move it out.</li>
 <li>line 12: Statement does not depend on the loop; move it out.</li>
 <li>line 15: Statement does not depend on the loop; move it out.</li>
-<li>line 18: Statement does not depend on the loop; move it out.</li>
 </ul>
 
 ## PHP versions

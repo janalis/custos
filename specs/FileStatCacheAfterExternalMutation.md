@@ -46,7 +46,7 @@ Reported for targets PHP 5.3–8.2. On those versions exec and system leave the 
 
 ## Examples
 
-With a PHP 8.2 or earlier target:
+<!-- custos-example: php=8.2 -->
 
 ```php
 <?php

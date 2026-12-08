@@ -134,6 +134,8 @@ None.
 
 ## Examples
 
+<!-- custos-example: php=5.6 -->
+
 ```php
 <?php
 class Tokens

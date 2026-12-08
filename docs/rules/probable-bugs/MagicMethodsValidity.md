@@ -18,7 +18,7 @@ are not magic, and catches magic names typed with a single underscore.
 
 ## Example
 
-```php{21,26,30,34,38,49,64,69,72,76,81,85,101,105}
+```php{21,26,30,34,38,64,69,72,76,81,85,101,105}
 <?php
 
 class Base
@@ -69,7 +69,7 @@ class Line extends Base
 {
     public function __construct($id = 0)
     {
-    }
+    }   // Base::__construct() is empty
 
     #[\Override]
     public function __clone()
@@ -143,7 +143,6 @@ Reported:
 <li>line 30: __call must be declared public.</li>
 <li>line 34: __callStatic must be declared static.</li>
 <li>line 38: The &#39;__&#39; prefix is reserved for magic methods.</li>
-<li>line 49: __construct does not call Base::__construct().</li>
 <li>line 64: __toString must return string; got &#39;int&#39;.</li>
 <li>line 69: __wakeup must not return a value.</li>
 <li>line 72: __sleep must return array; got &#39;&#39;.</li>

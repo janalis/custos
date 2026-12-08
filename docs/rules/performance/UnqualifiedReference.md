@@ -18,7 +18,11 @@ and for function names passed as string callbacks.
 
 ## Example
 
-With `REPORT_ALL_FUNCTIONS = true`, `REPORT_CONSTANTS = true`, level 7.1:
+<!-- custos-example: php=7.1 -->
+<!-- custos-example: option REPORT_ALL_FUNCTIONS=true -->
+<!-- custos-example: option REPORT_CONSTANTS=true -->
+
+Reported on PHP 7.1, with the options `REPORT_ALL_FUNCTIONS` set to `true` and `REPORT_CONSTANTS` set to `true`.
 
 ::: code-group
 
@@ -98,8 +102,8 @@ Reported:
 <li>line 20: Write &#39;\count(...)&#39; to allow compile-time binding.</li>
 <li>line 21: Write &#39;\ucfirst(...)&#39; to allow compile-time binding.</li>
 <li>line 22: Write &#39;\PHP_EOL&#39; to allow compile-time binding.</li>
-<li>line 23: Write &#39;\legacy_hook&#39; to allow compile-time binding.</li>
-<li>line 24: Write &#39;\legacy_hook&#39; to allow compile-time binding.</li>
+<li>line 23: Write &#39;\legacy_hook&#39; to show that the callback names a global function.</li>
+<li>line 24: Write &#39;\legacy_hook&#39; to show that the callback names a global function.</li>
 </ul>
 
 ## PHP versions

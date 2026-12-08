@@ -232,6 +232,9 @@ func example(b *strings.Builder, md string, fix bool) {
 	if blocks[0].Prose != "" {
 		b.WriteString(blocks[0].Prose + "\n\n")
 	}
+	if note := exampleSetup(blocks[0].Prose); note != "" {
+		b.WriteString(note + "\n\n")
+	}
 	after := ""
 	if fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == "php" && !strings.Contains(blocks[1].Body, "descr=\"") && blocks[1].Body != string(clean) {
 		after = string(phpexample.Layout([]byte(blocks[1].Body), target))
@@ -244,6 +247,39 @@ func example(b *strings.Builder, md string, fix bool) {
 	if len(msgs) > 0 {
 		b.WriteString("\nReported:\n\n<ul>\n" + strings.Join(msgs, "\n") + "\n</ul>\n")
 	}
+}
+
+// exampleSetup describes the PHP version and options an example's prose
+// declares, or returns "" when it declares none.
+func exampleSetup(prose string) string {
+	var parts []string
+	if php, ok := specmd.ExampleSetting(prose, "php"); ok {
+		parts = append(parts, "on PHP "+php)
+	}
+	if file, ok := specmd.ExampleSetting(prose, "file"); ok {
+		parts = append(parts, "in a file named `"+file+"`")
+	}
+	if _, ok := specmd.ExampleSetting(prose, "complete-project"); ok {
+		parts = append(parts, "in a project whose Composer dependencies are all installed")
+	}
+	if style, ok := specmd.ExampleSetting(prose, "style"); ok {
+		parts = append(parts, "with `comparisonStyle` set to `"+style+"`")
+	}
+	if opts := specmd.ExampleOptions(prose); len(opts) > 0 {
+		set := make([]string, len(opts))
+		for i, o := range opts {
+			set[i] = "`" + o[0] + "` set to `" + o[1] + "`"
+		}
+		if len(set) == 1 {
+			parts = append(parts, "with the option "+set[0])
+		} else {
+			parts = append(parts, "with the options "+strings.Join(set[:len(set)-1], ", ")+" and "+set[len(set)-1])
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "Reported " + strings.Join(parts, ", ") + "."
 }
 
 // configure shows the custos.json entry that flips the rule's default,

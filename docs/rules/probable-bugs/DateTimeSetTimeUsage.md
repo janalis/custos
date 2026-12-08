@@ -16,7 +16,9 @@ return `false`, so the extra argument is a bug when targeting PHP < 7.1.
 
 ## Example
 
-Target PHP 7.0:
+<!-- custos-example: php=7.0 -->
+
+Reported on PHP 7.0.
 
 ```php{9,10,13,14}
 <?php

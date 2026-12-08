@@ -11,13 +11,13 @@ title: LoopWhichDoesNotLoop
 Group: [Control flow](/rules/#control-flow) · PhpStorm name: `LoopWhichDoesNotLoopInspection`
 
 A loop whose body always leaves on the first pass (its last statement is
-`break`, `return` or `throw` and nothing continues it), or whose body is
-empty, never actually iterates. It is either a bug or a disguised `if` /
+`break`, `return` or `throw` and nothing continues it) never actually
+iterates; a `foreach` over an array with an empty body does nothing. It is either a bug or a disguised `if` /
 "take first element" idiom.
 
 ## Example
 
-```php{3,7,10,13,16,19}
+```php{3,7,10,13,19}
 <?php
 
 foreach ($queue as $job) {
@@ -91,7 +91,6 @@ Reported:
 <li>line 7: Loop body exits on the first iteration; the loop never repeats.</li>
 <li>line 10: Loop body exits on the first iteration; the loop never repeats.</li>
 <li>line 13: Loop body exits on the first iteration; the loop never repeats.</li>
-<li>line 16: Loop body exits on the first iteration; the loop never repeats.</li>
 <li>line 19: Loop body exits on the first iteration; the loop never repeats.</li>
 </ul>
 

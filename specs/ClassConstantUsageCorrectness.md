@@ -99,8 +99,10 @@ Consequences worth testing:
 - Import with wrong case (`use App\Models\usermodel;`) → every unqualified use
   of that class is reported, even if the access itself is spelled right.
 - Correct import used with wrong case (`usermodel::class` after
-  `use App\Models\UserModel;`) → reported.
-- Alias used with a different case than declared → reported.
+  `use App\Models\UserModel;`) → reported upstream; custos does not report
+  it (see Divergences, "Case of an imported name at the access").
+- Alias used with a different case than declared → reported upstream; custos
+  does not report it (same divergence).
 
 ## Exceptions (no report)
 
@@ -146,7 +148,7 @@ namespace Storefront {
 
     return [
         <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">Product</error>::class,
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">OPTION</error>::class,
+        OPTION::class,
         Option::class,
         <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">Widgets\banner</error>::class,
         Widgets\Banner::class,
@@ -160,7 +162,7 @@ namespace Storefront\Widgets {
 
     return [
         Product::class,
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">product</error>::class,
+        product::class,
         banner::class,
     ];
 }

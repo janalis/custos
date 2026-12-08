@@ -18,7 +18,9 @@ inline assignment whose target is never read afterwards, is unused.
 
 ## Example
 
-`IGNORE_INCLUDES = false`:
+<!-- custos-example: option IGNORE_INCLUDES=false -->
+
+Reported with the option `IGNORE_INCLUDES` set to `false`.
 
 ```php{7,8,10,16,17,18,25,29,39,41,66,71}
 <?php

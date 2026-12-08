@@ -19,6 +19,10 @@ installed.
 
 ## Example
 
+<!-- custos-example: complete-project -->
+
+Reported in a project whose Composer dependencies are all installed.
+
 ```php{5,6}
 <?php
 

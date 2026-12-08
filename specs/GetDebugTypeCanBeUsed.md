@@ -87,7 +87,7 @@ tests without an explicit level would run below 7.1 and see no report.
 
 ## Examples
 
-Language level 8.1:
+<!-- custos-example: php=8.1 -->
 
 ```php
 <?php

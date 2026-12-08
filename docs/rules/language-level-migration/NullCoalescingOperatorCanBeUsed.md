@@ -146,7 +146,7 @@ Reported:
 <li>line 13: Simplify to &#39;$opts[&#39;k&#39;] ?? 5&#39; using the null coalescing operator.</li>
 <li>line 14: Simplify to &#39;$opts[&#39;k&#39;] ?? null&#39; using the null coalescing operator.</li>
 <li>line 15: Simplify to &#39;$row-&gt;id ?? ($fallback . &#39;x&#39;)&#39; using the null coalescing operator.</li>
-<li>line 16: Simplify to &#39;$map[$k] ?? null&#39; using the null coalescing operator.</li>
+<li>line 16: Simplify to &#39;$map[$k] ?? NULL&#39; using the null coalescing operator.</li>
 <li>line 17: Simplify to &#39;$box-&gt;size ?? 0&#39; using the null coalescing operator.</li>
 <li>line 18: Simplify to &#39;$box-&gt;inner ?? null&#39; using the null coalescing operator.</li>
 <li>line 19: Simplify to &#39;$boxes[1]-&gt;size ?? null&#39; using the null coalescing operator.</li>

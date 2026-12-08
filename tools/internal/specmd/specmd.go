@@ -32,6 +32,37 @@ func PHP(md string) (min, max string) {
 	return "", ""
 }
 
+// exampleOption is an example's option directive, written in the prose
+// before its block: <!-- custos-example: option NAME=VALUE -->.
+var exampleOption = regexp.MustCompile(`<!-- custos-example: option ([A-Za-z_][A-Za-z0-9_]*)=(.*?) -->`)
+
+// ExampleOptions returns the rule options an example's prose declares, as
+// name and raw value pairs in order: the findings it marks assume them.
+func ExampleOptions(prose string) [][2]string {
+	var out [][2]string
+	for _, m := range exampleOption.FindAllStringSubmatch(prose, -1) {
+		out = append(out, [2]string{m[1], m[2]})
+	}
+	return out
+}
+
+// exampleSetting is an example's setup directive, written in the prose
+// before its block: <!-- custos-example: KEY=VALUE --> or, for a flag,
+// <!-- custos-example: KEY -->.
+var exampleSetting = regexp.MustCompile(`<!-- custos-example: ([a-z-]+)(?:=(\S+))? -->`)
+
+// ExampleSetting returns the value of an example's KEY=VALUE directive
+// ("php", "style", "file"), or "" for a flag such as "complete-project";
+// ok reports whether the prose has the directive.
+func ExampleSetting(prose, key string) (value string, ok bool) {
+	for _, m := range exampleSetting.FindAllStringSubmatch(prose, -1) {
+		if m[1] == key {
+			return m[2], true
+		}
+	}
+	return "", false
+}
+
 // Block is a fenced code block of a section.
 type Block struct {
 	Lang string

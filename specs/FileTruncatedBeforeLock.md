@@ -48,7 +48,7 @@ Apply only on PHP versions supporting the referenced APIs and syntax (within the
 
 ```php
 <?php
-function bad($path) { $h = <warning descr="Acquire the lock before truncating the file.">fopen($path, 'wb')</warning>; if ($h !== false) { flock($h, LOCK_EX); fclose($h); } }
+function bad($path) { $h = <warning descr="Acquire the lock before truncating the file.">fopen($path, 'wb')</warning>; if ($h !== false) { flock($h, LOCK_EX); fwrite($h, 'x'); fclose($h); } }
 function unlockOnly($path) { $h = fopen($path, 'w'); fwrite($h, 'x'); flock($h, LOCK_UN); fclose($h); }
 function sharedOnly($path) { $h = fopen($path, 'w'); flock($h, LOCK_SH); fclose($h); }
 ```
