@@ -33,7 +33,7 @@ Reported:
 
 ## Detection
 
-- Report fwrite whose result is ignored or checked only against false when the complete payload is then claimed sent via unconditional return true.
+- Report fwrite whose result is ignored or checked only against false when the complete payload is then claimed sent via unconditional return true. The check against false is matched with either operand first (`false === fwrite(...)`).
 - Resolve builtin calls and named arguments before checking the contract. Project-local callees are considered only when their bodies or immutable summaries establish the required facts. The default is enabled, with positive proof required.
 - For flow-dependent conditions, require a reachable source-to-use path with no intervening invalidation. Unknown calls, ambiguous aliases, recursion or code too complex to analyze cannot establish definite facts.
 

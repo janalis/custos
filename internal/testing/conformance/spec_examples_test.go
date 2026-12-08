@@ -351,10 +351,22 @@ func TestSpecExamplesIgnoreOperandOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := exampleRequest(r.ID, blocks[0].prose)
-		for _, swapped := range swappedComparisons(req.Path, clean) {
-			if got, want := ruleFindings(t, req, r.ID, swapped.src), ruleFindings(t, req, r.ID, clean); got != want {
-				t.Errorf("%s: %d findings instead of %d once `%s` is written `%s`", r.ID, got, want, swapped.from, swapped.to)
-			}
+		checkSwaps(t, req, r.ID, clean)
+	}
+}
+
+// checkSwaps requires rule id to report as many findings on each swapped
+// form of src as on src.
+func checkSwaps(t *testing.T, req Request, id string, src []byte) {
+	t.Helper()
+	swaps := swappedComparisons(req.Path, src)
+	if len(swaps) == 0 {
+		return
+	}
+	want := ruleFindings(t, req, id, src)
+	for _, swapped := range swaps {
+		if got := ruleFindings(t, req, id, swapped.src); got != want {
+			t.Errorf("%s: %d findings instead of %d once `%s` is written `%s`", id, got, want, swapped.from, swapped.to)
 		}
 	}
 }
@@ -383,10 +395,13 @@ type swappedComparison struct {
 // swappedComparisons returns src once per equality comparison, with that
 // comparison's operands swapped. Comparisons whose swap would regroup the
 // expression (an operand of lower precedence, or a comparison parent, which
-// does not chain) are left out.
+// does not chain) are left out, as are sources that do not parse.
 func swappedComparisons(path string, src []byte) []swappedComparison {
 	var out []swappedComparison
 	f := syntax.Parse(path, src, parseOpts())
+	if len(f.Errors) > 0 {
+		return nil
+	}
 	syntax.InspectFile(f, func(n syntax.Node) bool {
 		b, ok := n.(*syntax.Binary)
 		if !ok || !equality(src, b) || !tight(src, b.Left) || !tight(src, b.Right) {
@@ -397,7 +412,12 @@ func swappedComparisons(path string, src []byte) []swappedComparison {
 		}
 		l, r, op := b.Left.Span(), b.Right.Span(), b.Op.Span
 		to := string(src[r.Start:r.End]) + " " + string(src[op.Start:op.End]) + " " + string(src[l.Start:l.End])
-		mut := string(src[:l.Start]) + to + string(src[r.End:])
+		// `echo'a'==f()` keeps a separator once the call comes first.
+		sep := ""
+		if l.Start > 0 && wordByte(src[l.Start-1]) {
+			sep = " "
+		}
+		mut := string(src[:l.Start]) + sep + to + string(src[r.End:])
 		out = append(out, swappedComparison{[]byte(mut), string(src[b.Span().Start:b.Span().End]), to})
 		return true
 	})
@@ -430,8 +450,55 @@ func tight(src []byte, e syntax.Expr) bool {
 			return true
 		}
 		return false
-	case *syntax.Assign, *syntax.Ternary:
+	case *syntax.Unary:
+		// `@include $f`, `!yield $x`: the operand decides.
+		return tight(src, x.Expr)
+	case *syntax.Assign, *syntax.Ternary, *syntax.Yield, *syntax.YieldFrom, *syntax.Print, *syntax.Include,
+		*syntax.Throw, *syntax.ArrowFunction:
 		return false
 	}
 	return true
+}
+
+func wordByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
+}
+
+// orderSensitiveFixtures are own fixtures whose findings depend on the
+// written operand order, with the reason.
+var orderSensitiveFixtures = map[string]string{
+	// D6 reports `f($x == 1)`, a misplaced parenthesis of `f($x) == 1`;
+	// the Yoda `1 == f($x)` cannot be mistyped that way.
+	"SuspiciousBinaryOperation/branches.php": "misplaced call parenthesis",
+	// Flow pins `$r` to 1 after `$r === 1` but not after `1 === $r`, so
+	// the wait call is no longer the variable's known value past the
+	// plain-order test.
+	"NonblockingWaitZeroTreatedAsReaped/unhandled-zero.php": "flow pins only the plain order",
+}
+
+// TestOwnFixturesIgnoreOperandOrder applies the operand swap of
+// TestSpecExamplesIgnoreOperandOrder to every own fixture.
+func TestOwnFixturesIgnoreOperandOrder(t *testing.T) {
+	rules, err := meta.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rules {
+		if !wanted([]string{r.ID}) || orderSensitive[r.ID] {
+			continue
+		}
+		dir := filepath.Join(ownRoot, strings.ToLower(r.ID), "testdata")
+		files, _ := filepath.Glob(filepath.Join(dir, "*.php"))
+		for _, f := range files {
+			if strings.HasSuffix(f, ".fixed.php") || orderSensitiveFixtures[r.ID+"/"+filepath.Base(f)] != "" {
+				continue
+			}
+			req, marked, _ := ownCase(t, r.ID, dir, f, ".json")
+			clean, _, err := ParseMarkup(marked)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkSwaps(t, req, r.ID, clean)
+		}
+	}
 }

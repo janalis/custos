@@ -14,7 +14,7 @@ Identify proven PDO::exec result negated or loosely compared with false in a fai
 
 ## Detection
 
-- D1. Report proven PDO::exec result negated or loosely compared with false in a failure branch throwing or returning false. Strict false excludes.
+- D1. Report proven PDO::exec result negated or loosely compared with false in a failure branch throwing or returning false. Strict false excludes. The loose comparison is matched with either operand first (`false == $pdo->exec(...)`).
   The failure branch is the body of the `if` whose condition is the negated or loosely compared result. It counts when it holds a reachable `throw` or `return false`, outside nested functions and classes, that satisfies one of:
   - no `errorCode()` or `errorInfo()` call on the same receiver expression starts before it inside the branch (a call inside the thrown expression itself, such as an exception message built from `errorInfo()`, starts after the `throw` and does not count);
   - it is a statement of the branch itself, not nested in another construct or a `throw` sub-expression, and every statement before it in the branch is a plain expression or `echo` statement, so nothing in the branch decides whether it runs.

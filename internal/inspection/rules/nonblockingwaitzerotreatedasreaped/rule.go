@@ -39,6 +39,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	case syntax.TIsGreaterOrEqual:
 		want = 0
 		ok = match(b.Left, b.Right)
+	case syntax.TIsSmallerOrEqual:
+		// `0 <= $r`, the Yoda form of `$r >= 0`.
+		want = 0
+		ok = match(b.Right, b.Left)
 	}
 	if !ok {
 		return

@@ -12,7 +12,7 @@ func TestNativeEdges(t *testing.T) {
 		src  string
 		want int
 	}{
-		{"if(false===fwrite($h,$s)){return false;} return true;", 0},
+		{"if(false===fwrite($h,$s)){return false;} return true;", 1},
 		{"function send($h,$s){if(fwrite($h,$s)===false){return false;}return true;}", 1},
 		{"function send($h,$s){if(fwrite($h,$s)===true){return false;}return true;}", 0},
 		{"function send($h,$s){if(fwrite($h,$s)===0){return false;}return true;}", 0},
