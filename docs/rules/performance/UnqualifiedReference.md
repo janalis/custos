@@ -22,7 +22,7 @@ and for function names passed as string callbacks.
 <!-- custos-example: option REPORT_ALL_FUNCTIONS=true -->
 <!-- custos-example: option REPORT_CONSTANTS=true -->
 
-Reported on PHP 7.1, with the option `REPORT_ALL_FUNCTIONS` set to `true` and `REPORT_CONSTANTS` set to `true`.
+Reported on PHP 7.1, with the options `REPORT_ALL_FUNCTIONS` set to `true` and `REPORT_CONSTANTS` set to `true`.
 
 ::: code-group
 

@@ -14,6 +14,10 @@ Reset the SQLite statement before rebinding cleared parameters.
 
 ## Example
 
+<!-- custos-example: php=7.1 -->
+
+Reported on PHP 7.1.
+
 ```php{9}
 <?php
 

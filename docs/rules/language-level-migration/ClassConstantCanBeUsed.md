@@ -20,7 +20,7 @@ have constant-expression equivalents (`static::class`, `parent::class`).
 <!-- custos-example: option USE_RELATIVE_QF=true -->
 <!-- custos-example: option LOOK_ROOT_NS_UP=true -->
 
-Reported with the option `USE_RELATIVE_QF` set to `true` and `LOOK_ROOT_NS_UP` set to `true`.
+Reported with the options `USE_RELATIVE_QF` set to `true` and `LOOK_ROOT_NS_UP` set to `true`.
 
 ::: code-group
 

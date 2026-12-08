@@ -11,8 +11,8 @@ php: { min: "", max: "" }
 ## Summary
 
 A loop whose body always leaves on the first pass (its last statement is
-`break`, `return` or `throw` and nothing continues it), or a `foreach` whose
-body is empty, never actually iterates. It is either a bug or a disguised `if` /
+`break`, `return` or `throw` and nothing continues it) never actually
+iterates; a `foreach` over an array with an empty body does nothing. It is either a bug or a disguised `if` /
 "take first element" idiom.
 
 ## Detection

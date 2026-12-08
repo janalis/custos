@@ -83,11 +83,9 @@ var (
 // comparison style (style=yoda), file name (file=preload.php), complete
 // project (complete-project) and options (option NAME=VALUE) the prose
 // declares, all of which the rule page lists.
-func exampleRequest(id, md, prose string) Request {
+func exampleRequest(id, prose string) Request {
 	req := Request{Path: id + ".php", Rules: []string{id}, AllowRisky: true}
 	if m := examplePHP.FindStringSubmatch(prose); m != nil {
-		req.PHP = m[1]
-	} else if m := specPHPMax.FindStringSubmatch(md); m != nil {
 		req.PHP = m[1]
 	}
 	if m := exampleStyle.FindStringSubmatch(prose); m != nil {
@@ -121,11 +119,19 @@ func harnessValue(raw string) string {
 // page would show but the check could not honor: an unknown key, a
 // comparison style other than regular or yoda, an option the rule does not
 // declare, an option value that is not JSON or is the option's default.
-func checkDirectives(r meta.Rule, prose string) []string {
+func checkDirectives(r meta.Rule, md, prose string) []string {
 	var problems []string
+	if m := specPHPMax.FindStringSubmatch(md); m != nil && m[1] != "" && !examplePHP.MatchString(prose) {
+		problems = append(problems, "the rule stops at PHP "+m[1]+": declare the version the example runs at with php=")
+	}
+	seen := map[string]bool{}
 	for _, m := range exampleDirective.FindAllStringSubmatch(prose, -1) {
 		d := m[1]
 		key, value, _ := strings.Cut(d, "=")
+		if seen[key] {
+			problems = append(problems, "directive written twice: "+key)
+		}
+		seen[key] = true
 		switch {
 		case d == "preserve" || d == "complete-project":
 		case key == "php":
@@ -160,9 +166,13 @@ func checkOption(r meta.Rule, name, raw string) []string {
 			return []string{"option " + name + ": the value is not written as in custos.json: " + raw}
 		}
 		if !optionTyped(o.Type, v) {
-			return []string{"option " + name + " is a " + o.Type + ": " + raw}
+			return []string{"option " + name + " expects a value of type " + o.Type + ": " + raw}
 		}
-		if def, _ := json.Marshal(o.Default); o.Default != nil && string(def) == mustJSON(v) {
+		def := o.Default
+		if def == nil && o.Type == "list" {
+			def = []any{}
+		}
+		if def != nil && mustJSON(def) == mustJSON(v) {
 			return []string{"option " + name + " is set to its default " + raw}
 		}
 		return nil
@@ -229,14 +239,14 @@ func TestSpecExamples(t *testing.T) {
 			if !marked {
 				t.Fatal("the Examples section does not open with a php block marking a finding, so the rule page shows no example")
 			}
-			for _, p := range checkDirectives(r, blocks[0].prose) {
+			for _, p := range checkDirectives(r, string(md), blocks[0].prose) {
 				t.Error(p)
 			}
 			var fixed []byte
 			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == "php" && !strings.Contains(blocks[1].body, ` descr="`) {
 				fixed = withOpenTag(blocks[1].body)
 			}
-			req := exampleRequest(r.ID, string(md), blocks[0].prose)
+			req := exampleRequest(r.ID, blocks[0].prose)
 			res, err := Check(engine, req, withOpenTag(blocks[0].body), fixed, CompareOptions{Messages: true})
 			if err != nil {
 				t.Fatal(err)
@@ -259,19 +269,15 @@ func TestSpecExampleParsing(t *testing.T) {
 	if got := specExamples("# R\n"); got != nil {
 		t.Errorf("no section: got %+v", got)
 	}
-	md = "php: { min: \"\", max: \"7.0\" }\n"
-	if req := exampleRequest("R", md, ""); req.PHP != "7.0" || req.Options != nil {
-		t.Errorf("spec maximum: %+v", req)
-	}
-	req := exampleRequest("R", md, "<!-- custos-example: php=5.6 -->\n<!-- custos-example: option A=true -->\n<!-- custos-example: option B=[\"x\"] -->\n<!-- custos-example: option C=\"PHPUNIT90\" -->\n<!-- custos-example: option D=\"a\\\\b\" -->")
+	req := exampleRequest("R", "<!-- custos-example: php=5.6 -->\n<!-- custos-example: option A=true -->\n<!-- custos-example: option B=[\"x\"] -->\n<!-- custos-example: option C=\"PHPUNIT90\" -->\n<!-- custos-example: option D=\"a\\\\b\" -->")
 	if req.PHP != "5.6" || len(req.Options) != 4 || req.Options["R.A"] != "true" || req.Options["R.B"] != `["x"]` || req.Options["R.C"] != "PHPUNIT90" || req.Options["R.D"] != `a\b` {
 		t.Errorf("directives: %+v", req)
 	}
-	req = exampleRequest("R", "", "<!-- custos-example: style=yoda -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->")
+	req = exampleRequest("R", "<!-- custos-example: style=yoda -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->")
 	if req.ComparisonStyle != "yoda" || req.Path != "preload.php" || !req.CompleteWorld {
 		t.Errorf("setup directives: %+v", req)
 	}
-	if req := exampleRequest("R", "# none\n", ""); req.PHP != "" || req.CompleteWorld || req.ComparisonStyle != "" || !req.AllowRisky || req.Rules[0] != "R" {
+	if req := exampleRequest("R", ""); req.PHP != "" || req.CompleteWorld || req.ComparisonStyle != "" || !req.AllowRisky || req.Rules[0] != "R" {
 		t.Errorf("default: %+v", req)
 	}
 	if string(withOpenTag("<ul>\n<?= $x ?>\n")) != "<ul>\n<?= $x ?>\n" || string(withOpenTag("<warning descr=\"No '<?xml'.\">f();</warning>\n")) != "<?php\n<warning descr=\"No '<?xml'.\">f();</warning>\n" || string(withOpenTag("$x = '<?xml';\n")) != "<?php\n$x = '<?xml';\n" || string(withOpenTag("<warning>\n")) != "<warning>\n" || string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
@@ -282,11 +288,29 @@ func TestSpecExampleParsing(t *testing.T) {
 func TestCheckDirectives(t *testing.T) {
 	r := meta.Rule{ID: "R", Options: []meta.Option{{Name: "ON", Type: "bool", Default: true}, {Name: "LIST", Type: "list"}, {Name: "N", Type: "int"}, {Name: "E", Type: "enum"}, {Name: "S", Type: "string"}, {Name: "X", Type: "other"}}}
 	ok := "<!-- custos-example: preserve -->\n<!-- custos-example: php=7.0 -->\n<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: style=yoda -->\n<!-- custos-example: option ON=false -->\n<!-- custos-example: option LIST=[\"a\"] -->\n<!-- custos-example: option N=3 -->\n<!-- custos-example: option E=\"V2\" -->\n<!-- custos-example: option S=\"a.b\" -->\n<!-- custos-example: option X=1 -->"
-	if got := checkDirectives(r, ok); got != nil {
+	if got := checkDirectives(r, "", ok); got != nil {
 		t.Errorf("valid directives: %q", got)
 	}
 	bad := "<!-- custos-example: complete-projects -->\n<!-- custos-example: style=Yoda -->\n<!-- custos-example: option ON=true -->\n<!-- custos-example: option LIST=a, b -->\n<!-- custos-example: option OFF=1 -->\n<!-- custos-example: php=x -->\n<!-- custos-example: php=8 -->\n<!-- custos-example: file=a b.php -->\n<!-- custos-example: option ON=1 -->\n<!-- custos-example: option N=1.5 -->\n<!-- custos-example: option E=2 -->\n<!-- custos-example: option LIST=\"a\" -->"
-	if got := checkDirectives(r, bad); len(got) != 12 {
+	if got := checkDirectives(r, "", bad); len(got) != 15 {
 		t.Errorf("invalid directives: %q", got)
+	}
+}
+
+func TestCheckDirectivesSetup(t *testing.T) {
+	r := meta.Rule{ID: "R", Options: []meta.Option{{Name: "LIST", Type: "list"}}}
+	md := "---\nphp: { min: \"\", max: \"7.4\" }\n---\n"
+	if got := checkDirectives(r, md, ""); len(got) != 1 {
+		t.Errorf("max version without php=: %q", got)
+	}
+	if got := checkDirectives(r, md, "<!-- custos-example: php=7.4 -->"); got != nil {
+		t.Errorf("max version with php=: %q", got)
+	}
+	twice := "<!-- custos-example: php=7.0 -->\n<!-- custos-example: php=7.1 -->\n<!-- custos-example: option LIST=[\"a\"] -->\n<!-- custos-example: option LIST=[\"b\"] -->"
+	if got := checkDirectives(r, "", twice); len(got) != 2 {
+		t.Errorf("repeated directives: %q", got)
+	}
+	if got := checkDirectives(r, "", "<!-- custos-example: option LIST=[] -->"); len(got) != 1 {
+		t.Errorf("list option at its default: %q", got)
 	}
 }

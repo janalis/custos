@@ -270,7 +270,11 @@ func exampleSetup(prose string) string {
 		for i, o := range opts {
 			set[i] = "`" + o[0] + "` set to `" + o[1] + "`"
 		}
-		parts = append(parts, "with the option "+strings.Join(set, " and "))
+		if len(set) == 1 {
+			parts = append(parts, "with the option "+set[0])
+		} else {
+			parts = append(parts, "with the options "+strings.Join(set[:len(set)-1], ", ")+" and "+set[len(set)-1])
+		}
 	}
 	if len(parts) == 0 {
 		return ""

@@ -20,7 +20,7 @@ scalars/objects. Optionally, any other `empty()` use can be flagged.
 <!-- custos-example: option REPORT_EMPTY_USAGE=true -->
 <!-- custos-example: option SUGGEST_TO_USE_COUNT_CHECK=true -->
 
-Reported with the option `REPORT_EMPTY_USAGE` set to `true` and `SUGGEST_TO_USE_COUNT_CHECK` set to `true`.
+Reported with the options `REPORT_EMPTY_USAGE` set to `true` and `SUGGEST_TO_USE_COUNT_CHECK` set to `true`.
 
 ::: code-group
 

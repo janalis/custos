@@ -84,7 +84,7 @@ func TestAfterFixKeepsTheFixConstructs(t *testing.T) {
 func TestExampleOptionsAreListed(t *testing.T) {
 	spec := "# Sample\n\n## Examples\n\n<!-- custos-example: option LIMIT=3 -->\n<!-- custos-example: option STRICT=true -->\n\n```php\n<?php\n<warning descr=\"Too many.\">f();</warning>\n```\n"
 	output := page(meta.Rule{ID: "Sample", Group: "Code style", Severity: diagnostic.SeverityWarning}, "code-style", meta.Description{}, spec)
-	if !strings.Contains(output, "Reported with the option `LIMIT` set to `3` and `STRICT` set to `true`.\n\n```php{3}") {
+	if !strings.Contains(output, "Reported with the options `LIMIT` set to `3` and `STRICT` set to `true`.\n\n```php{3}") {
 		t.Fatal(output)
 	}
 	if plain := page(meta.Rule{ID: "Sample"}, "code-style", meta.Description{}, "# Sample\n\n## Examples\n\n```php\n<?php\n<warning descr=\"X.\">f();</warning>\n```\n"); strings.Contains(plain, "Reported with the option") {
@@ -100,6 +100,10 @@ func TestExampleVersionIsListed(t *testing.T) {
 		t.Fatal(got)
 	}
 	all := "<!-- custos-example: file=preload.php -->\n<!-- custos-example: complete-project -->\n<!-- custos-example: style=yoda -->"
+	two := "<!-- custos-example: option A=1 -->\n<!-- custos-example: option B=2 -->\n<!-- custos-example: option C=3 -->"
+	if got := exampleSetup(two); got != "Reported with the options `A` set to `1`, `B` set to `2` and `C` set to `3`." {
+		t.Errorf("options: %q", got)
+	}
 	if got := exampleSetup(all); got != "Reported in a file named `preload.php`, in a project whose Composer dependencies are all installed, with `comparisonStyle` set to `yoda`." {
 		t.Fatal(got)
 	}
