@@ -163,6 +163,18 @@ func assignedInPlace(cond syntax.Expr) *syntax.Assign {
 // within tested: an index of the scope answers it in logarithmic time,
 // where a chain of conditions asks it of each of its left sides.
 func (e *Env) reads(r *scopeResult, tested syntax.Expr, name string) bool {
+	span := tested.Span()
+	if r.readIndex == nil && span.Len() < 1024 {
+		// An ordinary condition is read faster than the scope is indexed.
+		found := false
+		syntax.Inspect(tested, func(n syntax.Node) bool {
+			if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil && v.Name == name {
+				found = true
+			}
+			return !found
+		})
+		return found
+	}
 	if r.readIndex == nil {
 		r.readIndex = map[string][]uint32{}
 		index := func(n syntax.Node) bool {
@@ -180,7 +192,6 @@ func (e *Env) reads(r *scopeResult, tested syntax.Expr, name string) bool {
 			slices.Sort(offsets)
 		}
 	}
-	span := tested.Span()
 	offsets := r.readIndex[name]
 	i, _ := slices.BinarySearch(offsets, span.Start)
 	return i < len(offsets) && offsets[i] < span.End

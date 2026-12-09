@@ -5,7 +5,13 @@ import "github.com/janalis/custos/internal/php/syntax"
 // evalTernary evaluates a ternary, the short form included, on both paths.
 func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int) Value {
 	var v Value
-	cond := e.eval(n.Cond, f, r, depth+1)
+	// A chain of short ternaries nests to the left, one level per operand:
+	// its length is bounded by the operations, not by the depth.
+	condDepth := depth + 1
+	if shortTernary(n) && shortTernary(n.Cond) {
+		condDepth = depth
+	}
+	cond := e.eval(n.Cond, f, r, condDepth)
 	if truth, known := constantTruth(n.Cond); known {
 		chosen := n.Else
 		if truth {
@@ -29,6 +35,12 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 	*f = rejoin(*f, other, r)
 	v = merge(a, b)
 	return v
+}
+
+// shortTernary reports a ternary without its middle operand, `$a ?: $b`.
+func shortTernary(x syntax.Expr) bool {
+	t, ok := x.(*syntax.Ternary)
+	return ok && t.Then == nil
 }
 
 // evalMatch evaluates a match: the subject, each arm's conditions in order and

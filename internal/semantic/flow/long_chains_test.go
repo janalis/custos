@@ -33,6 +33,8 @@ func TestLongChainsKeepTheScope(t *testing.T) {
 		chain(200, "f%d($x)", " && "),
 		chain(200, "$v%d + 1", " + "),
 		chain(200, "$v%d", " ?? "),
+		chain(200, "$v%d", " ** "),
+		chain(200, "$v%d", " ?: "),
 	} {
 		src := `function t() { $x = $_GET['x']; $q = ` + condition + `; probe($q); after($x); }`
 		e, f := environment(t, src, nil)
@@ -103,9 +105,14 @@ func TestLongConditionChainsCostTheirSquare(t *testing.T) {
 		{"", chain(500, "$v%d && f($z)", " && ")},
 		// A reference a call may write through.
 		{"$r = &$y;", chain(500, "$v%d && g()", " && ")},
+		// Code outside any function.
+		{"/* file */", chain(500, "$v%d && f($z)", " && ")},
 	} {
 		condition := tc.condition
 		src := `function t() { ` + tc.prefix + ` $x = $_GET['x']; if (` + condition + `) { probe($x); } after($x); }`
+		if tc.prefix == "/* file */" {
+			src = `$x = $_GET['x']; if (` + condition + `) { probe($x); } after($x);`
+		}
 		start := testbudget.CPU()
 		e, f := environment(t, src, nil)
 		after := e.Tainted(argument(callsNamed(f, "after")[0]), Shell)
