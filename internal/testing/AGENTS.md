@@ -7,5 +7,9 @@ compared ignoring whitespace. Never store or print upstream messages or
 expected fixed source (see `docs/contributing/clean-room.md`). Fixture format:
 `docs/contributing/fixtures.md`.
 
+`specmd` reads the sections, front matter and example blocks of
+`specs/<ID>.md` for the documentation generators and the spec example test,
+so both find the same examples.
+
 `testbudget.Of(d)` scales timing limits with machine load; hard performance
 budgets belong in `make bench`.

@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/janalis/custos/tools/internal/specmd"
+	"github.com/janalis/custos/internal/testing/specmd"
 )
 
 type desc struct {

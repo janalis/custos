@@ -12,48 +12,15 @@ import (
 	"github.com/janalis/custos/internal/inspection/meta"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/specmd"
 )
 
 const specsRoot = "../../../specs"
 
-// specBlock is a fenced block of a spec section, read the way the rule
-// reference (tools/internal/specmd) reads it.
-type specBlock struct {
-	lang, body, prose string
-}
-
-// specExamples returns the fenced blocks of md's Examples section as the
-// rule reference finds them: the heading matched by prefix, a block opened
-// by a line starting with ``` and closed by a line that is only ```.
-func specExamples(md string) []specBlock {
-	i := strings.Index(md, "\n## Examples")
-	if i < 0 {
-		return nil
-	}
-	section := md[i+len("\n## Examples"):]
-	if j := strings.Index(section, "\n## "); j >= 0 {
-		section = section[:j]
-	}
-	var out []specBlock
-	var cur *specBlock
-	var body, prose strings.Builder
-	for _, line := range strings.Split(strings.TrimSpace(section), "\n") {
-		switch {
-		case cur == nil && strings.HasPrefix(line, "```"):
-			cur = &specBlock{lang: strings.TrimSpace(strings.TrimPrefix(line, "```")), prose: strings.TrimSpace(prose.String())}
-			body.Reset()
-		case cur != nil && strings.TrimSpace(line) == "```":
-			cur.body = body.String()
-			out = append(out, *cur)
-			cur = nil
-			prose.Reset()
-		case cur != nil:
-			body.WriteString(line + "\n")
-		default:
-			prose.WriteString(line + "\n")
-		}
-	}
-	return out
+// specExamples returns the fenced blocks of md's Examples section, read as
+// the rule reference reads them.
+func specExamples(md string) []specmd.Block {
+	return specmd.Blocks(specmd.Section(md, "Examples"))
 }
 
 // withOpenTag adds an opening tag to a PHP fragment; a block whose code
@@ -229,31 +196,31 @@ func TestSpecExamples(t *testing.T) {
 		blocks := specExamples(string(md))
 		// Marked as the rule reference sees it: at least one expectation.
 		marked := false
-		if len(blocks) > 0 && (blocks[0].lang == "php" || blocks[0].lang == "json") {
-			_, exps, err := ParseMarkup([]byte(blocks[0].body))
+		if len(blocks) > 0 && (blocks[0].Lang == "php" || blocks[0].Lang == "json") {
+			_, exps, err := ParseMarkup([]byte(blocks[0].Body))
 			marked = err == nil && len(exps) > 0
 		}
 		t.Run(r.ID, func(t *testing.T) {
 			if !marked {
 				t.Fatal("the Examples section does not open with a php (or composer.json) block marking a finding, so the rule page shows no example")
 			}
-			for _, p := range checkDirectives(r, string(md), blocks[0].prose) {
+			for _, p := range checkDirectives(r, string(md), blocks[0].Prose) {
 				t.Error(p)
 			}
-			lang := blocks[0].lang
+			lang := blocks[0].Lang
 			source := withOpenTag
-			req := exampleRequest(r.ID, blocks[0].prose)
+			req := exampleRequest(r.ID, blocks[0].Prose)
 			if lang == "json" { // a Composer manifest
 				source = func(body string) []byte { return []byte(body) }
-				if !exampleFile.MatchString(blocks[0].prose) {
+				if !exampleFile.MatchString(blocks[0].Prose) {
 					req.Path = "composer.json"
 				}
 			}
 			var fixed []byte
-			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].prose == "" && blocks[1].lang == lang && !strings.Contains(blocks[1].body, ` descr="`) {
-				fixed = source(blocks[1].body)
+			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == lang && !strings.Contains(blocks[1].Body, ` descr="`) {
+				fixed = source(blocks[1].Body)
 			}
-			res, err := Check(engine, req, source(blocks[0].body), fixed, CompareOptions{Messages: true})
+			res, err := Check(engine, req, source(blocks[0].Body), fixed, CompareOptions{Messages: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -269,7 +236,7 @@ func TestSpecExamples(t *testing.T) {
 func TestSpecExampleParsing(t *testing.T) {
 	md := "---\nphp: { min: \"7.4\", max: \"\" }\n---\n# R\n\n## Detection\n\n```php\nskip();\n```\n\n## Examples (PHP 8)\n\nProse.\n\n```php\nfirst();\n```\n```text\n```\n```\n\n## Divergences\n"
 	got := specExamples(md)
-	if len(got) != 2 || got[0] != (specBlock{lang: "php", body: "first();\n", prose: "(PHP 8)\n\nProse."}) || got[1] != (specBlock{lang: "text"}) {
+	if len(got) != 2 || got[0] != (specmd.Block{Lang: "php", Body: "first();\n", Prose: "(PHP 8)\n\nProse."}) || got[1] != (specmd.Block{Lang: "text"}) {
 		t.Errorf("got %+v", got)
 	}
 	if got := specExamples("# R\n"); got != nil {
@@ -344,14 +311,14 @@ func TestSpecExamplesIgnoreOperandOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		blocks := specExamples(string(md))
-		if len(blocks) == 0 || blocks[0].lang != "php" {
+		if len(blocks) == 0 || blocks[0].Lang != "php" {
 			continue
 		}
-		clean, _, err := ParseMarkup(withOpenTag(blocks[0].body))
+		clean, _, err := ParseMarkup(withOpenTag(blocks[0].Body))
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := exampleRequest(r.ID, blocks[0].prose)
+		req := exampleRequest(r.ID, blocks[0].Prose)
 		checkSwaps(t, req, r.ID, clean)
 	}
 }
