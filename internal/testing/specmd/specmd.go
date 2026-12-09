@@ -1,6 +1,7 @@
 // Package specmd reads the parts of a clean-room spec (specs/<ID>.md) that
-// the documentation generators reuse: its "## " sections, the PHP version
-// range of its front matter and the fenced code blocks of a section.
+// the documentation generators and the spec example test reuse: its "## "
+// sections, the PHP version range of its front matter and the fenced code
+// blocks of a section.
 package specmd
 
 import (

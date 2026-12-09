@@ -63,7 +63,7 @@ internal/format/                    formatter: settings registry, presets, gap e
 internal/diagnostic/ internal/fixing/  findings and edits; fix application
 internal/project/                   discovery, indexing, analysis, prepared fixes; config, baseline
 internal/output/ internal/cli/ internal/editor/{lsp,mcp}/  adapters
-internal/platform/safeio/ internal/testing/  bounded IO; conformance harness, test budgets
+internal/platform/safeio/ internal/testing/  bounded IO; conformance harness, spec reader, test budgets
 pkg/custos/ pkg/custos/ast/         public Go API: rules written in Go, custom binaries (custos.Main)
 examples/custom-binary/             example program using the public API (own module)
 tools/                              generators, architecture, coverage, clean-room checks
