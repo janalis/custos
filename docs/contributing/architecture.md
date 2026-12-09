@@ -33,7 +33,7 @@ summarize the same responsibilities.
 | `internal/platform/safeio` | Bounded filesystem primitives. |
 | `internal/platform/selfupdate` | Release lookup, install-method detection, the saved update check and checksum-verified replacement of a release binary. |
 | `internal/platform/sysmem` | Memory available to the process: physical memory, capped on Linux by the cgroup memory limit. |
-| `internal/testing` | Conformance harness and load-scaled test budgets. |
+| `internal/testing` | Conformance harness, spec reader and load-scaled test budgets. |
 | `tools` | Generators, architecture enforcement, coverage and clean-room checks. |
 
 ```mermaid
@@ -723,7 +723,7 @@ to exercise complete execution paths.
 (`tools/rulesref`), the internal status table (`tools/rulesdoc`) and the
 format settings reference `docs/guide/format-settings.md` (`tools/formatdoc`,
 from the settings registry and presets). They
-read specs through `tools/internal/specmd`, which also makes spec text
+read specs through `internal/testing/specmd`, which also makes spec text
 readable for users (see [Adding a rule](./adding-a-rule#_1-the-spec)).
 `make stubs` rebuilds embedded semantic assets; rerun it whenever a change to
 symbol extraction or annotation resolution alters the stub data, and bump the

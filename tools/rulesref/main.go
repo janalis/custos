@@ -18,8 +18,8 @@ import (
 	"github.com/janalis/custos/internal/inspection/meta"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/conformance"
+	"github.com/janalis/custos/internal/testing/specmd"
 	"github.com/janalis/custos/tools/internal/phpexample"
-	"github.com/janalis/custos/tools/internal/specmd"
 )
 
 const (

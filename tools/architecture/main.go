@@ -19,7 +19,7 @@ import (
 	"strings"
 
 	phpversion "github.com/janalis/custos/internal/php/version"
-	"github.com/janalis/custos/tools/internal/specmd"
+	"github.com/janalis/custos/internal/testing/specmd"
 )
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
