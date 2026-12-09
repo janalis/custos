@@ -55,9 +55,11 @@ func (e *Env) evalMatch(n *syntax.Match, f *frame, r *scopeResult, depth int) Va
 	// match failed; `match (false)` reads them the other way round.
 	e.eval(n.Cond, f, r, depth+1)
 	subject := constantName(n.Cond)
-	// The subject is read once, before any condition: once a condition
-	// may have written the variable it read, a match says nothing of it.
-	variable, _ := n.Cond.(*syntax.Variable)
+	// The subject is read once, before any condition: past a condition
+	// other than a literal, which may have written the variable it read
+	// in ways no frame follows (a reference, eval, a magic method), the
+	// arms say nothing of it.
+	variable, _ := syntax.UnwrapParens(n.Cond).(*syntax.Variable)
 	stale := variable == nil || variable.NameExpr != nil
 	rest := clone(f)
 	var fallback *syntax.MatchArm
@@ -83,7 +85,6 @@ func (e *Env) evalMatch(n *syntax.Match, f *frame, r *scopeResult, depth int) Va
 		}
 		var branch frame
 		for i, c := range arm.Conds {
-			stale = stale || e.rebinds(c, n.Cond, &rest)
 			e.eval(c, &rest, r, depth+1)
 			r.copies += len(rest.vars) + len(rest.states)
 			matched := clone(&rest)
@@ -95,7 +96,9 @@ func (e *Env) evalMatch(n *syntax.Match, f *frame, r *scopeResult, depth int) Va
 			}
 			// The arm compares a variable subject with its condition as
 			// `===` does: a literal leaves the variable that literal.
-			if _, literal := literalText(c); literal && !stale {
+			if _, literal := literalText(c); !literal {
+				stale = true
+			} else if !stale {
 				matched.setVar(variable.Name, pinTo(c, narrowed(&matched, variable.Name)))
 			}
 			if i == 0 {

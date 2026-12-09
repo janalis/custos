@@ -16,9 +16,17 @@ func TestMatchArmsPinTheSubject(t *testing.T) {
 		{`$r = match($x){ 'a' => 'ok', default => $x };`, true},
 		{`$r = match($x){ 'a', $y => $x, default => 'z' };`, true},
 		{`$r = match($x){ PATH => $x, default => 'z' };`, true},
-		// An earlier condition wrote the variable after the subject was read.
+		{`$r = match(($x)){ 'a' => $x, default => 'z' };`, false},
+		{`$r = match($x){ PATH => 'p', default => $x };`, true},
+		// An earlier condition may have written the variable after the
+		// subject was read.
 		{`$r = match($x){ g($x) => 'n', 'a' => $x, default => 'z' };`, true},
 		{`$r = match($x){ 'b', g($x) => 'n', 'a' => $x, default => 'z' };`, true},
+		{`$r = match($x){ [$x] = [$_GET['q']] => 'n', 'a' => $x, default => 'z' };`, true},
+		{`$y = &$x; $r = match($x){ ($y = $_GET['q']) => 'n', 'a' => $x, default => 'z' };`, true},
+		{`$n = 'x'; $r = match($x){ ($$n = $_GET['q']) => 'n', 'a' => $x, default => 'z' };`, true},
+		{`$r = match($x){ extract($_GET) => 'n', 'a' => $x, default => 'z' };`, true},
+		{`$r = match($x){ "$o" => 'n', 'a' => $x, default => 'z' };`, true},
 		// Only a variable subject is the variable.
 		{`$r = match($x . ''){ 'a' => $x, default => 'z' };`, true},
 	} {
