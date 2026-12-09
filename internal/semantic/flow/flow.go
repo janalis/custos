@@ -90,6 +90,8 @@ type Env struct {
 	file        *syntax.File
 	types       *infer.Env
 	scopes      map[syntax.Node]*scopeResult
+	// enclosing caches the variable scope of nodes (see enclosingScope).
+	enclosing map[syntax.Node]syntax.Node
 	declarationCaches
 	summaryResolver
 	globalsState

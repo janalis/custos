@@ -7,8 +7,8 @@ func (e *Env) closureDefault(expr syntax.Expr, owner *scopeResult) (Value, bool)
 	if !primitiveDefault(expr, 8, &fuel) {
 		return Value{}, false
 	}
-	r := &scopeResult{sharing: e.sharingArena(), complete: true, values: newValueStore(256 - fuel), before: map[syntax.NodeIdentity]map[uint32]State{}, folded: owner.folded, scope: expr}
-	f := frame{owner: r, definite: true}
+	r := &scopeResult{sharing: e.sharingArena(), complete: true, values: newValueStore(256 - fuel), before: map[syntax.NodeIdentity]map[uint32]State{}, folded: owner.folded}
+	f := frame{definite: true}
 	f.resetVars()
 	value := e.eval(expr, &f, r, 0)
 	value.setElements(e.elements(expr, &f, r))
