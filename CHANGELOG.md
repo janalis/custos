@@ -35,11 +35,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   analyzed in under a second instead of about 9 seconds. Decoding the quoted
   string literals of such a chain no longer walks the whole chain for each
   one, and rules that look for the values a variable may hold analyze a
-  3,900-operand `??` chain in about 4 seconds instead of 45.
-- A function the analysis gives up because it ran out of its budget now
-  reports `flow-budget` among the reasons the analysis is incomplete. When
-  an unresolved call had already given another reason, only that one was
-  listed.
+  3,900-operand `??` chain in about 4 seconds instead of 40.
+- When the analysis gives up part of a function because it ran out of its
+  budget or met an expression nested too deeply, it now reports
+  `flow-budget` at the expression or call where it stopped, and a legacy
+  `assert()` of code reports `dynamic-code`. When an unresolved call had
+  already given another reason, only that one was listed.
 - An allow-list of several values, `if ($f === 'a.txt' || $f === 'b.txt')`
   or `if ($f !== 'a.txt' && $f !== 'b.txt') { return; }`, now clears request
   data, as one test or an `elseif` chain did. Security rules such as

@@ -34,6 +34,7 @@ func (e *Env) evalFuncCall(n *syntax.FuncCall, f *frame, r *scopeResult, depth i
 		f.states = nil
 		v = Value{}
 		r.complete = false
+		r.gap("dynamic-code", n.Span())
 	}
 	return v
 }

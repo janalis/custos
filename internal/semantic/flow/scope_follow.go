@@ -277,7 +277,9 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 		exclude(b.differs, &out, true, true)
 		for j := len(b.nodes) - 1; j >= 0; j-- {
 			e.transfer(b.nodes[j], &out, r)
-			if !r.complete || r.operations > MaxTransfers {
+			// Work counted past the budget gives the scope up at the next
+			// evaluation, which records why: none left, nothing is skipped.
+			if !r.complete {
 				break
 			}
 			if throwing {
@@ -335,7 +337,7 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 	// Retained facts spent, or blocks left unvisited, give the scope up
 	// too: say so, or its silence would read as code with nothing to
 	// report. Evaluation records its own give-ups where they happen.
-	if !r.complete && (r.spent || queued != 0) {
+	if r.spent || queued != 0 {
 		r.gap("flow-budget", span)
 	}
 	if !g.complete || queued != 0 || r.spent || len(g.labels) > 0 {

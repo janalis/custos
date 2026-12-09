@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 // A scope that runs out of a budget while evaluating says so, even when an
@@ -46,5 +48,18 @@ func TestDeepExpressionsAreGaps(t *testing.T) {
 	}
 	if !spent {
 		t.Errorf("no flow-budget gap in %v", e.Gaps())
+	}
+}
+
+// Code a legacy assert evaluates gives the scope up for dynamic code.
+func TestLegacyAssertIsAGap(t *testing.T) {
+	e, f := environmentAt(t, `function t() { $x = $_GET['x']; assert($x); g($x); exec($x); }`, phpversion.PHP74)
+	e.Tainted(argument(callsNamed(f, "exec")[0]), Shell)
+	reasons := map[string]bool{}
+	for _, gap := range e.Gaps() {
+		reasons[gap.Reason] = true
+	}
+	if !reasons["dynamic-code"] {
+		t.Errorf("gaps %v", e.Gaps())
 	}
 }
