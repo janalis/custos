@@ -683,6 +683,11 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	started := false // an index build, by configure
 	if inputs || formatChanged {
 		s.mu.Lock()
+		if s.engine == nil && touches(ownInputs(nil, root), changes) {
+			// custos.json saved again: its error, the same or not, is
+			// shown again (any other change retries it silently).
+			s.shownFailure = ""
+		}
 		starts := s.indexStarts
 		s.mu.Unlock()
 		var err error
@@ -1618,8 +1623,10 @@ func (s *Server) reindexDoc(uri string) (changed bool) {
 		text, _ = s.openBuffer(path)
 	}
 	epoch := s.flowEpoch
-	if s.flowBuildEpoch != epoch {
-		build = nil // read an index changed since: built in full below
+	// No build (a reconfigure dropped it), or one of an index changed
+	// since: built in full below.
+	if build == nil || s.flowBuildEpoch != epoch {
+		build = nil
 		if s.flowRefreshing == epoch && ok {
 			// The full build in progress is of this epoch: restarting it
 			// at each pause would publish none. The document is updated
