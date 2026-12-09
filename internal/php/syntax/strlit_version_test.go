@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -123,11 +124,15 @@ func TestLiteralsOfLongChainsSkipTheVersion(t *testing.T) {
 		}
 		return true
 	})
+	runtime.GC() // the parse's collection would count against the reads
 	start := testbudget.CPU()
 	for range 3 {
 		for _, l := range literals {
 			if _, ok := LiteralStringValue(l); !ok {
 				t.Fatalf("%s not read", l.Raw)
+			}
+			if _, ok := DecodeLiteralString(l); !ok {
+				t.Fatalf("%s not decoded", l.Raw)
 			}
 		}
 	}
@@ -136,5 +141,8 @@ func TestLiteralsOfLongChainsSkipTheVersion(t *testing.T) {
 	}
 	if value, _ := LiteralStringValue(literals[0]); value != `\u{30}` {
 		t.Errorf("escape read as %q, not under PHP 5.6", value)
+	}
+	if decoded, _ := DecodeLiteralString(literals[0]); decoded.Value != `\u{30}` || len(decoded.Sources) != 6 {
+		t.Errorf("escape mapped as %q in %d spans, not under PHP 5.6", decoded.Value, len(decoded.Sources))
 	}
 }

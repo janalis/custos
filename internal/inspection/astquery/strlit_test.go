@@ -1,9 +1,15 @@
 package astquery
 
 import (
+	"fmt"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestStringLiteralValue(t *testing.T) {
@@ -42,5 +48,38 @@ func TestQuotedStringValueKeepsQuotedContract(t *testing.T) {
 	literal := file.Stmts[0].(*syntax.ExprStmt).Expr
 	if _, known := QuotedStringValue(literal); known {
 		t.Fatal("heredoc was accepted as a quoted expression")
+	}
+}
+
+// Decoding each quoted literal of a long chain does not climb the chain
+// for the version, unless an escape depends on it.
+func TestQuotedLiteralsOfLongChainsSkipTheVersion(t *testing.T) {
+	var src strings.Builder
+	src.WriteString(`<?php $q = "\u{30}"`)
+	for i := range 1950 {
+		fmt.Fprintf(&src, ` . 'p%d' . "q%d"`, i, i)
+	}
+	file := syntax.Parse("chain.php", []byte(src.String()+";"), syntax.Options{Version: phpversion.PHP56})
+	var literals []syntax.Expr
+	syntax.InspectFile(file, func(n syntax.Node) bool {
+		if l, ok := n.(*syntax.Literal); ok {
+			literals = append(literals, l)
+		}
+		return true
+	})
+	runtime.GC()
+	start := testbudget.CPU()
+	for range 3 {
+		for _, l := range literals {
+			if _, ok := QuotedStringValue(l); !ok {
+				t.Fatal("literal not decoded")
+			}
+		}
+	}
+	if d := testbudget.CPU() - start; d > testbudget.Of(20*time.Millisecond) {
+		t.Errorf("decoded in %v", d)
+	}
+	if value, _ := QuotedStringValue(literals[0]); value != `\u{30}` {
+		t.Errorf("escape decoded as %q, not under PHP 5.6", value)
 	}
 }
