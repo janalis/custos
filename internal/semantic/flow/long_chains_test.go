@@ -139,3 +139,19 @@ func BenchmarkLongChains(b *testing.B) {
 		}
 	}
 }
+
+// BenchmarkLongComparisonChains measures the refinement of long chains of
+// comparisons, each refined again at every level of the chain.
+func BenchmarkLongComparisonChains(b *testing.B) {
+	src := `function t() { $x = $_GET['x']; $y = $_GET['y'];` +
+		` if (` + chain(300, "$y === 'a%d'", " || ") + `) { probe($y); }` +
+		` if (` + chain(300, "$y !== 'b%d'", " && ") + `) { probe($y); } after($x); }`
+	e, f := environment(b, src, nil)
+	x := argument(callsNamed(f, "after")[0])
+	b.ReportAllocs()
+	for b.Loop() {
+		if !New(f, e.types, nil, Options{}).Tainted(x, Shell) {
+			b.Fatal("the scope was given up")
+		}
+	}
+}
