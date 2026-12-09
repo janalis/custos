@@ -278,7 +278,8 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 		for j := len(b.nodes) - 1; j >= 0; j-- {
 			e.transfer(b.nodes[j], &out, r)
 			// Work counted past the budget gives the scope up at the next
-			// evaluation, which records why: none left, nothing is skipped.
+			// evaluation, which records why, or, with none in this block,
+			// when the walk stops (below): nothing is skipped silently.
 			if !r.complete {
 				break
 			}

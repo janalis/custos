@@ -53,7 +53,7 @@ func TestDeepExpressionsAreGaps(t *testing.T) {
 
 // Code a legacy assert evaluates gives the scope up for dynamic code.
 func TestLegacyAssertIsAGap(t *testing.T) {
-	e, f := environmentAt(t, `function t() { $x = $_GET['x']; assert($x); g($x); exec($x); }`, phpversion.PHP74)
+	e, f := environmentAt(t, `function t() { $x = $_GET['x']; g($x); assert($x); exec($x); }`, phpversion.PHP74)
 	e.Tainted(argument(callsNamed(f, "exec")[0]), Shell)
 	reasons := map[string]bool{}
 	for _, gap := range e.Gaps() {

@@ -38,7 +38,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   3,900-operand `??` chain in about 4 seconds instead of 40.
 - When the analysis gives up part of a function because it ran out of its
   budget or met an expression nested too deeply, it now reports
-  `flow-budget` at the expression or call where it stopped, and a legacy
+  `flow-budget` at the expression or call where it stopped (at the
+  function when it stopped between statements), and a legacy
   `assert()` of code reports `dynamic-code`. When an unresolved call had
   already given another reason, only that one was listed.
 - An allow-list of several values, `if ($f === 'a.txt' || $f === 'b.txt')`
