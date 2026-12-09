@@ -105,8 +105,8 @@ func NativeCallbackReachable(ctx *analysis.Context, n syntax.Node) bool {
 	known := ctx.Shared(reachableKey{}, func() any { return map[syntax.Node]bool{} }).(map[syntax.Node]bool)
 	reachable, ok := known[n]
 	if !ok {
-		truths := ctx.Shared(truthKey{}, func() any { return truths{} }).(truths)
-		reachable = nativeCallbackReachable(n, truths)
+		memo := ctx.Shared(truthKey{}, func() any { return truths{} }).(truths)
+		reachable = nativeCallbackReachable(n, memo)
 		known[n] = reachable
 	}
 	return reachable
