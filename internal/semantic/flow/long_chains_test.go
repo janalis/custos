@@ -32,6 +32,7 @@ func TestLongChainsKeepTheScope(t *testing.T) {
 		chain(200, "$x !== 'a%d'", " && "),
 		chain(200, "f%d($x)", " && "),
 		chain(200, "$v%d + 1", " + "),
+		chain(200, "$v%d", " ?? "),
 	} {
 		src := `function t() { $x = $_GET['x']; $q = ` + condition + `; probe($q); after($x); }`
 		e, f := environment(t, src, nil)
@@ -76,23 +77,58 @@ func TestPureConcatenationsSpendTheFoldingAllowance(t *testing.T) {
 	}
 }
 
+// A closure the scope runs folds from the same allowance as the scope.
+func TestClosuresFoldFromTheScopeAllowance(t *testing.T) {
+	text := "'" + strings.Repeat("a", 1000) + "'"
+	for _, src := range []string{
+		`function t() { $f = fn() => ` + text + ` . ` + text + `; probe($f()); }`,
+		`function t() { $f = function () { return ` + text + ` . ` + text + `; }; probe($f()); }`,
+		`function t() { probe(array_map(fn($v) => ` + text + ` . ` + text + `, [1])); }`,
+	} {
+		e, f := environment(t, src, nil)
+		if folded := e.scope(f.Stmts[0]).folded; folded != 2000 {
+			t.Errorf("%.50s: folded=%d", src, folded)
+		}
+	}
+}
+
 // Refining a chain of conditions reads each operand once per enclosing
 // operator, not the whole chain once more for each.
 func TestLongConditionChainsCostTheirSquare(t *testing.T) {
-	for _, condition := range []string{
-		chain(1000, "$v%d", " && "),
-		chain(1000, "$x !== 'a%d'", " && "),
-		chain(500, "$v%d && f($x)", " && "),
+	for _, tc := range []struct{ prefix, condition string }{
+		{"", chain(1000, "$v%d", " && ")},
+		{"", chain(1000, "$x !== 'a%d'", " && ")},
+		{"", chain(500, "$v%d && f($x)", " && ")},
+		{"", chain(500, "$v%d && g()", " && ")},
+		{"", chain(500, "$v%d && f($z)", " && ")},
+		// A reference a call may write through.
+		{"$r = &$y;", chain(500, "$v%d && g()", " && ")},
 	} {
-		src := `function t() { $x = $_GET['x']; if (` + condition + `) { probe($x); } after($x); }`
+		condition := tc.condition
+		src := `function t() { ` + tc.prefix + ` $x = $_GET['x']; if (` + condition + `) { probe($x); } after($x); }`
 		start := testbudget.CPU()
 		e, f := environment(t, src, nil)
 		after := e.Tainted(argument(callsNamed(f, "after")[0]), Shell)
 		if d := testbudget.CPU() - start; d > testbudget.Of(time.Second) {
-			t.Errorf("%.40s: refined in %v", condition, d)
+			t.Errorf("%s%.40s: refined in %v", tc.prefix, condition, d)
 		}
 		if !after {
-			t.Errorf("%.40s: the scope was given up", condition)
+			t.Errorf("%s%.40s: the scope was given up", tc.prefix, condition)
+		}
+	}
+}
+
+// BenchmarkLongChains evaluates and refines long chains of one operator.
+func BenchmarkLongChains(b *testing.B) {
+	src := `function t() { $x = $_GET['x']; $q = ` + chain(300, "'part%d'", " . ") + ` . $x; $c = ` + chain(300, "$c%d", " ?? ") + `;` +
+		` if (` + chain(300, "$v%d", " && ") + `) { probe($x); }` +
+		` if (` + chain(150, "$w%d && g()", " && ") + `) { probe($q); } after($x); }`
+	e, f := environment(b, src, nil)
+	x := argument(callsNamed(f, "after")[0])
+	b.ReportAllocs()
+	for b.Loop() {
+		if !New(f, e.types, nil, Options{}).Tainted(x, Shell) {
+			b.Fatal("the scope was given up")
 		}
 	}
 }

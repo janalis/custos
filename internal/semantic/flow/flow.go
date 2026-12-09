@@ -210,6 +210,10 @@ type scopeResult struct {
 	facts      int
 	retained   int
 	copies     int
+	// scope is the node followed, nil for the file, and readIndex the
+	// offsets of its plain variable reads by name (see reads).
+	scope     syntax.Node
+	readIndex map[string][]uint32
 	// folded counts the bytes constant concatenations built: folding
 	// stops, and the scope goes on, once they reach MaxTransfers.
 	folded int

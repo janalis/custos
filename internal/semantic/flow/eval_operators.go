@@ -4,11 +4,15 @@ import "github.com/janalis/custos/internal/php/syntax"
 
 // evalBinary evaluates a binary operator, logical, null-coalescing or other.
 func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) Value {
-	// A chain of operators nests to the left, one level per operand:
-	// its length is bounded by the operations, not by the depth.
-	leftDepth := depth + 1
+	// A chain of operators nests one level per operand, to the left, or
+	// to the right for `??`: its length is bounded by the operations, not
+	// by the depth.
+	leftDepth, rightDepth := depth+1, depth+1
 	if _, chained := n.Left.(*syntax.Binary); chained {
 		leftDepth = depth
+	}
+	if right, chained := n.Right.(*syntax.Binary); chained && n.Op.Kind == syntax.TCoalesce && right.Op.Kind == syntax.TCoalesce {
+		rightDepth = depth
 	}
 	left := e.eval(n.Left, f, r, leftDepth)
 	var right Value
@@ -17,7 +21,7 @@ func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) 
 		right = e.shortCircuit(n, f, r, depth)
 	case syntax.TCoalesce:
 		before := clone(f)
-		right = e.eval(n.Right, f, r, depth+1)
+		right = e.eval(n.Right, f, r, rightDepth)
 		*f = rejoin(before, *f, r)
 	default:
 		right = e.eval(n.Right, f, r, depth+1)

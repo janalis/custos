@@ -77,7 +77,7 @@ func (e *Env) summarizeReturned(value Value, owner *scopeResult, outer int) *ret
 	}
 	previous, had := e.scopes[expr]
 	e.invocationDepth++
-	body := e.followSeeded(expr, nil, true, nil, seeds, nil, nil)
+	body := e.followSeeded(expr, nil, true, nil, seeds, nil, nil, owner.folded)
 	e.invocationDepth--
 	if had {
 		e.scopes[expr] = previous
@@ -86,6 +86,7 @@ func (e *Env) summarizeReturned(value Value, owner *scopeResult, outer int) *ret
 	}
 	owner.operations += body.operations
 	owner.copies += body.copies
+	owner.folded = body.folded
 	if owner.reads != nil {
 		owner.reads.addAll(body.reads)
 	}

@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/janalis/custos/internal/php/syntax"
@@ -24,27 +25,20 @@ func (e *Env) rebinds(x, tested syntax.Expr, f *frame) bool {
 		}
 		return !calls
 	})
-	// Only then is tested worth reading: it is the whole left side of a
-	// chain of conditions, which a chain refines once per operand.
+	// Only then may a variable tested reads be written by other code:
+	// one bound to a reference, or a static variable the function assigns.
+	r := f.owner
 	if calls {
-		if r := e.scopes[syntax.EnclosingVariableScope(tested)]; r != nil {
-			syntax.Inspect(tested, func(read syntax.Node) bool {
-				if v, ok := read.(*syntax.Variable); ok && v.NameExpr == nil {
-					_, shared := f.aliased[v.Name]
-					found = found || shared || r.statics[v.Name].state != staticKept
-				}
-				return !found
-			})
+		for name := range f.aliased {
+			found = found || e.reads(r, tested, name)
+		}
+		for name, known := range r.statics {
+			found = found || known.state != staticKept && e.reads(r, tested, name)
 		}
 	}
 	mentions := func(written syntax.Expr) {
 		if name := rootVariable(written); name != "" {
-			syntax.Inspect(tested, func(read syntax.Node) bool {
-				if v, ok := read.(*syntax.Variable); ok && v.NameExpr == nil && v.Name == name {
-					found = true
-				}
-				return !found
-			})
+			found = found || e.reads(r, tested, name)
 		}
 	}
 	syntax.Inspect(x, func(n syntax.Node) bool {
@@ -162,4 +156,32 @@ func assignedInPlace(cond syntax.Expr) *syntax.Assign {
 		}
 	}
 	return nil
+}
+
+// reads reports that tested, an expression of the scope r follows, reads
+// the plain variable name. Spans nest, so that is a read of name starting
+// within tested: an index of the scope answers it in logarithmic time,
+// where a chain of conditions asks it of each of its left sides.
+func (e *Env) reads(r *scopeResult, tested syntax.Expr, name string) bool {
+	if r.readIndex == nil {
+		r.readIndex = map[string][]uint32{}
+		index := func(n syntax.Node) bool {
+			if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil {
+				r.readIndex[v.Name] = append(r.readIndex[v.Name], v.Span().Start)
+			}
+			return true
+		}
+		if r.scope != nil {
+			syntax.Inspect(r.scope, index)
+		} else {
+			syntax.InspectFile(e.file, index)
+		}
+		for _, offsets := range r.readIndex {
+			slices.Sort(offsets)
+		}
+	}
+	span := tested.Span()
+	offsets := r.readIndex[name]
+	i, _ := slices.BinarySearch(offsets, span.Start)
+	return i < len(offsets) && offsets[i] < span.End
 }
