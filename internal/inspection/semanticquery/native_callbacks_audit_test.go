@@ -1,11 +1,15 @@
 package semanticquery
 
 import (
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/types"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestNativeCallbackLiteralReachability(t *testing.T) {
@@ -39,7 +43,7 @@ func TestNativeCallbackLiteralReachability(t *testing.T) {
 			syntax.InspectFile(f, func(n syntax.Node) bool {
 				if c, ok := n.(*syntax.FuncCall); ok {
 					checked = true
-					if got := nativeCallbackReachable(c); got != tc.want {
+					if got := nativeCallbackReachable(c, truths{}); got != tc.want {
 						t.Fatalf("got %v, want %v", got, tc.want)
 					}
 				}
@@ -64,7 +68,7 @@ func BenchmarkNativeCallbackReachable(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		nativeCallbackReachable(call)
+		nativeCallbackReachable(call, truths{})
 	}
 }
 
@@ -88,5 +92,33 @@ func TestAuditFailureGuardsTrackReachingValue(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// Each call of a long condition climbs through all of its operators: the
+// truth of each is found once, for all of them, and stays right.
+func TestNativeCallbackReachabilityOfLongConditions(t *testing.T) {
+	for _, tc := range []struct {
+		first string
+		want  bool
+	}{{"$x", true}, {"0", false}} {
+		var src strings.Builder
+		src.WriteString("<?php function f($x){ if (" + tc.first)
+		for i := range 1500 {
+			fmt.Fprintf(&src, " && f%d()", i)
+		}
+		src.WriteString(") {} }")
+		f := syntax.Parse("reach.php", []byte(src.String()), syntax.Options{})
+		memo := truths{}
+		start := testbudget.CPU()
+		syntax.InspectFile(f, func(n syntax.Node) bool {
+			if c, ok := n.(*syntax.FuncCall); ok && nativeCallbackReachable(c, memo) != tc.want {
+				t.Fatalf("%s: got %v", tc.first, !tc.want)
+			}
+			return true
+		})
+		if d := testbudget.CPU() - start; d > testbudget.Of(time.Second) {
+			t.Errorf("%s: %v", tc.first, d)
+		}
 	}
 }

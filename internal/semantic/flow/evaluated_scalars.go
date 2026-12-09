@@ -20,11 +20,9 @@ func evaluatedScalar(expr syntax.Expr, value Value, r *scopeResult) Value {
 		right, rk := knownScalar(r.values.at(n.Right))
 		if lk && rk {
 			if n.Op.Kind == syntax.TDot && left.k == 's' && right.k == 's' {
-				cost := len(left.s) + len(right.s)
-				if cost > 4096 || cost > MaxTransfers-r.operations {
+				if !r.fold(len(left.s) + len(right.s)) {
 					return value
 				}
-				r.operations += cost
 			}
 			scalar, known = constantBinary(n.Op.Kind, left, right)
 		}
@@ -52,4 +50,15 @@ func evaluatedScalar(expr syntax.Expr, value Value, r *scopeResult) Value {
 		value.setLiteral(&literal)
 	}
 	return value
+}
+
+// fold reserves the bytes a constant concatenation builds. A long chain of
+// literals builds ever longer texts, quadratic in its length: past the
+// allowance its value is left unknown, which costs nothing else.
+func (r *scopeResult) fold(cost int) bool {
+	if cost > 4096 || cost > MaxTransfers-r.folded {
+		return false
+	}
+	r.folded += cost
+	return true
 }

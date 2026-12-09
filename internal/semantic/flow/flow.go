@@ -90,6 +90,8 @@ type Env struct {
 	file        *syntax.File
 	types       *infer.Env
 	scopes      map[syntax.Node]*scopeResult
+	// enclosing caches the variable scope of nodes (see enclosingScope).
+	enclosing map[syntax.Node]syntax.Node
 	declarationCaches
 	summaryResolver
 	globalsState
@@ -210,6 +212,13 @@ type scopeResult struct {
 	facts      int
 	retained   int
 	copies     int
+	// scope is the node followed, nil for the file, and readIndex the
+	// offsets of its plain variable reads by name (see reads).
+	scope     syntax.Node
+	readIndex map[string][]uint32
+	// folded counts the bytes constant concatenations built: folding
+	// stops, and the scope goes on, once they reach MaxTransfers.
+	folded int
 	// global marks a file-level scope whose variables a function of the file
 	// can replace through the globals table.
 	global bool

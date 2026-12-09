@@ -122,12 +122,13 @@ func (e *Env) invokeClosure(at syntax.Node, expr syntax.Expr, captured map[strin
 			delete(e.scopes, expr)
 		}
 	}()
-	r := e.followSeeded(expr, nil, true, nil, seeds, caller.states, closureResourceInputs(at, seeds, caller, owner))
+	r := e.followSeeded(expr, nil, true, nil, seeds, caller.states, closureResourceInputs(at, seeds, caller, owner), owner.folded)
 	for reason, span := range r.gaps {
 		owner.gap(reason, span)
 	}
 	owner.operations += r.operations
 	owner.copies += r.copies
+	owner.folded = r.folded
 	if !r.complete || r.generator || len(r.statics) > 0 || owner.operations > MaxTransfers || owner.copies > MaxCopied || trimmed && (r.argumentSensitive || r.runs) {
 		return Value{}, nil, false
 	}

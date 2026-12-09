@@ -105,7 +105,8 @@ func NativeCallbackReachable(ctx *analysis.Context, n syntax.Node) bool {
 	known := ctx.Shared(reachableKey{}, func() any { return map[syntax.Node]bool{} }).(map[syntax.Node]bool)
 	reachable, ok := known[n]
 	if !ok {
-		reachable = nativeCallbackReachable(n)
+		memo := ctx.Shared(truthKey{}, func() any { return truths{} }).(truths)
+		reachable = nativeCallbackReachable(n, memo)
 		known[n] = reachable
 	}
 	return reachable
@@ -113,7 +114,14 @@ func NativeCallbackReachable(ctx *analysis.Context, n syntax.Node) bool {
 
 type reachableKey struct{}
 
-func nativeCallbackReachable(n syntax.Node) bool {
+type truthKey struct{}
+
+// truths keeps the literal truth of each condition asked about: the nodes
+// of a long chain of operators each climb through all of its operators.
+// Bit 1 is known and bit 0 the truth.
+type truths map[syntax.Expr]uint8
+
+func nativeCallbackReachable(n syntax.Node, memo truths) bool {
 	// One climb finds the variable scope and the constant branches on the way.
 	var scope syntax.Node
 	child := n
@@ -124,7 +132,7 @@ func nativeCallbackReachable(n syntax.Node) bool {
 		}
 		switch x := parent.(type) {
 		case *syntax.If:
-			truth, known := literalTruth(x.Cond)
+			truth, known := memo.literalTruth(x.Cond)
 			if known && !truth && x.Body.Span().Contains(n.Span()) {
 				return false
 			}
@@ -133,7 +141,7 @@ func nativeCallbackReachable(n syntax.Node) bool {
 			}
 		case *syntax.Binary:
 			// `0 && probe()` never calls the right operand.
-			if truth, known := literalTruth(x.Left); known && child == x.Right && shortCircuits(x, truth) {
+			if truth, known := memo.literalTruth(x.Left); known && child == x.Right && shortCircuits(x, truth) {
 				return false
 			}
 		}
@@ -143,17 +151,29 @@ func nativeCallbackReachable(n syntax.Node) bool {
 
 // literalTruth returns the truth of a condition written with literals only:
 // `true`, `false`, `0`, `1`, and `&&` or `||` decided by its left operand.
-func literalTruth(e syntax.Expr) (truth, known bool) {
+func (memo truths) literalTruth(e syntax.Expr) (truth, known bool) {
+	if bits, seen := memo[e]; seen {
+		return bits&1 != 0, bits&2 != 0
+	}
 	switch x := syntax.UnwrapParens(e).(type) {
 	case *syntax.Literal:
-		return x.Raw != "0", x.LitKind == syntax.LitInt && (x.Raw == "0" || x.Raw == "1")
+		truth, known = x.Raw != "0", x.LitKind == syntax.LitInt && (x.Raw == "0" || x.Raw == "1")
 	case *syntax.Binary:
-		if truth, known := literalTruth(x.Left); known && shortCircuits(x, truth) {
-			return truth, true
+		if left, leftKnown := memo.literalTruth(x.Left); leftKnown && shortCircuits(x, left) {
+			truth, known = left, true
 		}
-		return false, false
+	default:
+		truth, known = astquery.BoolConst(syntax.UnwrapParens(e))
 	}
-	return astquery.BoolConst(syntax.UnwrapParens(e))
+	var bits uint8
+	if truth {
+		bits |= 1
+	}
+	if known {
+		bits |= 2
+	}
+	memo[e] = bits
+	return truth, known
 }
 
 // shortCircuits reports whether a logical operator skips its right operand

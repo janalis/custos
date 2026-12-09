@@ -26,6 +26,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A function holding a long chain of one operator, such as a string built
+  from about 60 or more concatenated parts, a condition of about 60 or more
+  `&&` operands, or a long `??`, `?:` or `**` chain, is now analyzed to its
+  end. Rules that follow values, such as the security rules, reported nothing
+  in such a function. A query written as dozens of concatenated literal lines
+  no longer has the same effect, and a condition of 1,000 operands is now
+  analyzed in under a second instead of about 9 seconds.
 - An allow-list of several values, `if ($f === 'a.txt' || $f === 'b.txt')`
   or `if ($f !== 'a.txt' && $f !== 'b.txt') { return; }`, now clears request
   data, as one test or an `elseif` chain did. Security rules such as

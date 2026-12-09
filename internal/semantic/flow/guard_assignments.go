@@ -1,6 +1,7 @@
 package flow
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/janalis/custos/internal/php/syntax"
@@ -16,34 +17,28 @@ import (
 // variable the function assigns, a global, a reference.
 func (e *Env) rebinds(x, tested syntax.Expr, f *frame) bool {
 	found := false
-	if r := e.scopes[syntax.EnclosingVariableScope(tested)]; r != nil {
-		reachable := false
-		syntax.Inspect(tested, func(read syntax.Node) bool {
-			if v, ok := read.(*syntax.Variable); ok && v.NameExpr == nil {
-				_, shared := f.aliased[v.Name]
-				reachable = reachable || shared || r.statics[v.Name].state != staticKept
-			}
-			return !reachable
-		})
-		syntax.Inspect(x, func(n syntax.Node) bool {
-			if found {
-				return false
-			}
-			switch n.(type) {
-			case *syntax.FuncCall, *syntax.MethodCall, *syntax.StaticCall, *syntax.New:
-				found = reachable
-			}
-			return !found
-		})
+	calls := false
+	syntax.Inspect(x, func(n syntax.Node) bool {
+		switch n.(type) {
+		case *syntax.FuncCall, *syntax.MethodCall, *syntax.StaticCall, *syntax.New:
+			calls = true
+		}
+		return !calls
+	})
+	// Only then may a variable tested reads be written by other code:
+	// one bound to a reference, or a static variable the function assigns.
+	r := e.scopes[e.enclosingScope(tested)]
+	if calls && r != nil {
+		for name := range f.aliased {
+			found = found || e.reads(r, tested, name)
+		}
+		for name, known := range r.statics {
+			found = found || known.state != staticKept && e.reads(r, tested, name)
+		}
 	}
 	mentions := func(written syntax.Expr) {
 		if name := rootVariable(written); name != "" {
-			syntax.Inspect(tested, func(read syntax.Node) bool {
-				if v, ok := read.(*syntax.Variable); ok && v.NameExpr == nil && v.Name == name {
-					found = true
-				}
-				return !found
-			})
+			found = found || e.reads(r, tested, name)
 		}
 	}
 	syntax.Inspect(x, func(n syntax.Node) bool {
@@ -161,4 +156,72 @@ func assignedInPlace(cond syntax.Expr) *syntax.Assign {
 		}
 	}
 	return nil
+}
+
+// reads reports that tested, an expression of the scope r follows (nil
+// when none is), reads the plain variable name. Spans nest, so that is a read of name starting
+// within tested: an index of the scope answers it in logarithmic time,
+// where a chain of conditions asks it of each of its left sides.
+func (e *Env) reads(r *scopeResult, tested syntax.Expr, name string) bool {
+	span := tested.Span()
+	if r == nil || r.readIndex == nil && span.Len() < 1024 {
+		// An ordinary condition is read faster than the scope is indexed.
+		found := false
+		syntax.Inspect(tested, func(n syntax.Node) bool {
+			if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil && v.Name == name {
+				found = true
+			}
+			return !found
+		})
+		return found
+	}
+	if r.readIndex == nil {
+		r.readIndex = map[string][]uint32{}
+		index := func(n syntax.Node) bool {
+			if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil {
+				r.readIndex[v.Name] = append(r.readIndex[v.Name], v.Span().Start)
+			}
+			return true
+		}
+		if r.scope != nil {
+			syntax.Inspect(r.scope, index)
+		} else {
+			syntax.InspectFile(e.file, index)
+		}
+		for _, offsets := range r.readIndex {
+			slices.Sort(offsets)
+		}
+	}
+	offsets := r.readIndex[name]
+	i, _ := slices.BinarySearch(offsets, span.Start)
+	return i < len(offsets) && offsets[i] < span.End
+}
+
+// enclosingScope returns the variable scope of n, as
+// syntax.EnclosingVariableScope does, remembering it for each node it
+// climbs through: the left sides of a chain of conditions, asked about one
+// after another, would each climb the whole chain again.
+func (e *Env) enclosingScope(n syntax.Node) syntax.Node {
+	if e.enclosing == nil {
+		e.enclosing = map[syntax.Node]syntax.Node{}
+	}
+	var climbed []syntax.Node
+	var scope syntax.Node
+	for at := n; ; {
+		if known, ok := e.enclosing[at]; ok {
+			scope = known
+			break
+		}
+		climbed = append(climbed, at)
+		parent := at.Parent()
+		if parent == nil || syntax.IsVariableScope(parent) {
+			scope = parent
+			break
+		}
+		at = parent
+	}
+	for _, at := range climbed {
+		e.enclosing[at] = scope
+	}
+	return scope
 }

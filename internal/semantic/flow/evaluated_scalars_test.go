@@ -17,7 +17,7 @@ func TestScalarStringEvaluationBounds(t *testing.T) {
 	} {
 		left, right := &syntax.Variable{Name: "left"}, &syntax.Variable{Name: "right"}
 		expr := &syntax.Binary{Left: left, Right: right, Op: syntax.TokenRef{Kind: syntax.TDot}}
-		r := &scopeResult{operations: tc.work}
+		r := &scopeResult{folded: tc.work}
 		a, b := constantScalar{k: 's', s: tc.left}, constantScalar{k: 's', s: tc.right}
 		r.values.set(left, Value{Complete: true, ext: rare(valueExt{literal: &a})})
 		r.values.set(right, Value{Complete: true, ext: rare(valueExt{literal: &b})})
@@ -25,7 +25,7 @@ func TestScalarStringEvaluationBounds(t *testing.T) {
 		if _, known := knownScalar(got); known {
 			t.Fatal("oversized or over-budget scalar expression became known")
 		}
-		if r.operations != tc.work {
+		if r.folded != tc.work || r.operations != 0 {
 			t.Fatal("rejected concatenation consumed work")
 		}
 	}

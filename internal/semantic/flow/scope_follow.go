@@ -92,12 +92,14 @@ func (e *Env) follow(scope syntax.Node, distrust map[string]bool, distrustAll bo
 }
 
 func (e *Env) followMode(scope syntax.Node, distrust map[string]bool, distrustAll bool, target syntax.Expr) *scopeResult {
-	return e.followSeeded(scope, distrust, distrustAll, target, nil, nil, nil)
+	return e.followSeeded(scope, distrust, distrustAll, target, nil, nil, nil, 0)
 }
 
-func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrustAll bool, target syntax.Expr, seeds map[string]Value, states map[uint32]State, resources map[uint32]bool) *scopeResult {
+// folded is what the scope that follows this body already folded: the
+// allowance is shared (see fold).
+func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrustAll bool, target syntax.Expr, seeds map[string]Value, states map[uint32]State, resources map[uint32]bool, folded int) *scopeResult {
 	values, before := e.expressionSizes(scope)
-	r := &scopeResult{sharing: e.sharingArena(), resourceInputs: resources, originTypes: e.types, values: newValueStore(values), before: make(map[syntax.NodeIdentity]map[uint32]State, before), callIndex: map[syntax.Node]int{}, complete: true, distrust: distrust, distrustAll: distrustAll, modern: e.types.PHP.AtLeast(phpversion.PHP80)}
+	r := &scopeResult{sharing: e.sharingArena(), resourceInputs: resources, originTypes: e.types, values: newValueStore(values), before: make(map[syntax.NodeIdentity]map[uint32]State, before), callIndex: map[syntax.Node]int{}, complete: true, distrust: distrust, distrustAll: distrustAll, modern: e.types.PHP.AtLeast(phpversion.PHP80), folded: folded, scope: scope}
 	e.scopes[scope] = r
 	r.reads = e.begin()
 	defer e.end(r.reads)
