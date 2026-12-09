@@ -15,6 +15,7 @@ func (e *Env) eval(x syntax.Expr, f *frame, r *scopeResult, depth int) Value {
 	r.operations++
 	if r.operations > MaxTransfers || r.copies > MaxCopied || depth >= MaxDepth*8 {
 		r.complete = false
+		r.gap("flow-budget", x.Span())
 		return Value{}
 	}
 	remember(r, x, *f)

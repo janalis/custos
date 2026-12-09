@@ -1,9 +1,14 @@
 package syntax
 
 import (
+	"fmt"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestQuotedEscapeVersions(t *testing.T) {
@@ -96,5 +101,48 @@ func BenchmarkParsedStringValue(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		LiteralStringValue(literal)
+	}
+}
+
+// Reading each literal of a long chain does not climb the chain to find
+// the version, unless the literal's escapes depend on it.
+func TestLiteralsOfLongChainsSkipTheVersion(t *testing.T) {
+	var src strings.Builder
+	src.WriteString(`<?php $q = "\u{30}"`)
+	for i := range 1950 {
+		fmt.Fprintf(&src, ` . 'p%d' . "q%d"`, i, i)
+	}
+	src.WriteString(";")
+	file := Parse("chain.php", []byte(src.String()), Options{Version: phpversion.PHP56})
+	if len(file.Errors) != 0 {
+		t.Fatal(file.Errors)
+	}
+	var literals []*Literal
+	InspectFile(file, func(n Node) bool {
+		if l, ok := n.(*Literal); ok {
+			literals = append(literals, l)
+		}
+		return true
+	})
+	runtime.GC() // the parse's collection would count against the reads
+	start := testbudget.CPU()
+	for range 3 {
+		for _, l := range literals {
+			if _, ok := LiteralStringValue(l); !ok {
+				t.Fatalf("%s not read", l.Raw)
+			}
+			if _, ok := DecodeLiteralString(l); !ok {
+				t.Fatalf("%s not decoded", l.Raw)
+			}
+		}
+	}
+	if d := testbudget.CPU() - start; d > testbudget.Of(20*time.Millisecond) {
+		t.Errorf("read in %v", d)
+	}
+	if value, _ := LiteralStringValue(literals[0]); value != `\u{30}` {
+		t.Errorf("escape read as %q, not under PHP 5.6", value)
+	}
+	if decoded, _ := DecodeLiteralString(literals[0]); decoded.Value != `\u{30}` || len(decoded.Sources) != 6 {
+		t.Errorf("escape mapped as %q in %d spans, not under PHP 5.6", decoded.Value, len(decoded.Sources))
 	}
 }

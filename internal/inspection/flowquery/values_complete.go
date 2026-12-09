@@ -92,7 +92,7 @@ func (pc *completeValues) variable(v *syntax.Variable) {
 		pc.Stop = true
 		return
 	}
-	scope := syntax.EnclosingFuncLike(v)
+	scope := enclosingFuncLike(pc.F, v)
 	if u, ok := v.Parent().(*syntax.ClosureUse); ok {
 		// A `use` clause reads the enclosing scope's variable.
 		scope = syntax.EnclosingFuncLike(u.Parent())

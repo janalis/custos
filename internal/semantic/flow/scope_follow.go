@@ -277,7 +277,10 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 		exclude(b.differs, &out, true, true)
 		for j := len(b.nodes) - 1; j >= 0; j-- {
 			e.transfer(b.nodes[j], &out, r)
-			if !r.complete || r.operations > MaxTransfers {
+			// Work counted past the budget gives the scope up at the next
+			// evaluation, which records why, or, with none in this block,
+			// when the walk stops (below): nothing is skipped silently.
+			if !r.complete {
 				break
 			}
 			if throwing {
@@ -320,18 +323,24 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 	leaving(&inputs[exit], r)
 	r.leaves = inputs[done].vars == nil
 	r.fallsThrough = fallthroughExit != done && inputs[fallthroughExit].vars != nil
+	span := e.file.Span()
+	if scope != nil {
+		span = scope.Span()
+	}
 	if !g.complete {
 		reason := "unsupported-control-flow"
 		if g.full {
 			reason = "flow-budget"
 		}
-		span := e.file.Span()
-		if scope != nil {
-			span = scope.Span()
-		}
 		r.gap(reason, span)
 	}
 	r.complete = r.complete && g.complete && queued == 0
+	// Retained facts spent, or blocks left unvisited, give the scope up
+	// too: say so, or its silence would read as code with nothing to
+	// report. Evaluation records its own give-ups where they happen.
+	if r.spent || queued != 0 {
+		r.gap("flow-budget", span)
+	}
 	if !g.complete || queued != 0 || r.spent || len(g.labels) > 0 {
 		r.cut = 0
 	}

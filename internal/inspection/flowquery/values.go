@@ -85,7 +85,7 @@ func (w *ValueWalk) LocalVar(v *syntax.Variable) {
 	if v.NameExpr != nil || v.Name == "" {
 		return
 	}
-	scope := syntax.EnclosingFuncLike(v)
+	scope := enclosingFuncLike(w.F, v)
 	if scope == nil {
 		return
 	}
@@ -233,7 +233,7 @@ func (w *ValueWalk) reachingVar(v *syntax.Variable) {
 	if v.NameExpr != nil || v.Name == "" {
 		return
 	}
-	scope := syntax.EnclosingFuncLike(v)
+	scope := enclosingFuncLike(w.F, v)
 	if scope == nil {
 		return
 	}

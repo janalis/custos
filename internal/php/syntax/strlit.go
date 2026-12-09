@@ -137,7 +137,7 @@ func LiteralStringValue(literal *Literal) (string, bool) {
 	if literal == nil || literal.LitKind != LitString {
 		return "", false
 	}
-	return LiteralStringValueForVersion(literal, SourceVersion(literal))
+	return LiteralStringValueForVersion(literal, DecodingVersion(literal, literal.Raw))
 }
 
 // LiteralStringValueForVersion is LiteralStringValue under the escape rules
@@ -150,6 +150,22 @@ func LiteralStringValueForVersion(literal *Literal, version phpversion.Version) 
 		return value, true
 	}
 	return staticHeredocValueForVersion(literal.Raw, version)
+}
+
+// DecodingVersion returns the version whose escape rules decode raw, the
+// quoted text of node: the latest when no escape of raw depends on one,
+// as in single quotes or double quotes without a backslash, else the
+// version node was parsed under. SourceVersion climbs to the file, which
+// each literal of a long chain would do through the whole chain; heredocs
+// and nowdocs, whose layout depends on the version too, still climb.
+func DecodingVersion(node Node, raw string) phpversion.Version {
+	if raw != "" && (raw[0] == 'b' || raw[0] == 'B') {
+		raw = raw[1:]
+	}
+	if raw != "" && (raw[0] == '\'' || raw[0] == '"' && strings.IndexByte(raw, '\\') < 0) {
+		return phpversion.Max
+	}
+	return SourceVersion(node)
 }
 
 // SourceVersion returns the parser version of a node's owning file. Detached

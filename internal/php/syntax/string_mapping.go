@@ -22,7 +22,7 @@ func DecodeLiteralString(literal *Literal) (DecodedString, bool) {
 	if !ok {
 		return DecodedString{}, false
 	}
-	version := SourceVersion(literal)
+	version := DecodingVersion(literal, literal.Raw)
 	raw, base := literal.Raw, literal.Span().Start
 	if raw[0] == 'b' || raw[0] == 'B' {
 		raw, base = raw[1:], base+1

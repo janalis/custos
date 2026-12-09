@@ -81,7 +81,8 @@ func htmlInputs(ctx *analysis.Context, operands []syntax.Expr) []emitted {
 			// Wrapping guarantees a supported quote form; escapes still
 			// follow the parsed source version. Text that does not decode
 			// says nothing of what follows.
-			text, decoded := syntax.StringLiteralValueForVersion(`"`+x.Raw+`"`, syntax.SourceVersion(x))
+			quoted := `"` + x.Raw + `"`
+			text, decoded := syntax.StringLiteralValueForVersion(quoted, syntax.DecodingVersion(x, quoted))
 			prefix.WriteString(text)
 			open = open && decoded
 			return true
