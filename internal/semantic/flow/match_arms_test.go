@@ -17,7 +17,10 @@ func TestMatchArmsPinTheSubject(t *testing.T) {
 		{`$r = match($x){ 'a', $y => $x, default => 'z' };`, true},
 		{`$r = match($x){ PATH => $x, default => 'z' };`, true},
 		{`$r = match(($x)){ 'a' => $x, default => 'z' };`, false},
-		{`$r = match($x){ PATH => 'p', default => $x };`, true},
+		{`$r = match($x){ 'b' => 'n', 'a' => $x, default => 'z' };`, false},
+		{`$r = match($x){ null => 'n', true, -1 => 'm', 'a' => $x, default => 'z' };`, false},
+		{`$r = match($x){ -$y => 'n', 'a' => $x, default => 'z' };`, true},
+		{`$r = match($x){ 'a', g($x) => $x, default => 'z' };`, true},
 		// An earlier condition may have written the variable after the
 		// subject was read.
 		{`$r = match($x){ g($x) => 'n', 'a' => $x, default => 'z' };`, true},

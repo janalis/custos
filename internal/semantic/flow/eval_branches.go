@@ -96,9 +96,9 @@ func (e *Env) evalMatch(n *syntax.Match, f *frame, r *scopeResult, depth int) Va
 			}
 			// The arm compares a variable subject with its condition as
 			// `===` does: a literal leaves the variable that literal.
-			if _, literal := literalText(c); !literal {
+			if _, literal := literalText(c); !literal && !inert(c) {
 				stale = true
-			} else if !stale {
+			} else if literal && !stale {
 				matched.setVar(variable.Name, pinTo(c, narrowed(&matched, variable.Name)))
 			}
 			if i == 0 {
@@ -115,4 +115,18 @@ func (e *Env) evalMatch(n *syntax.Match, f *frame, r *scopeResult, depth int) Va
 	v.Expr = n
 	v.Identity = 0
 	return v
+}
+
+// inert reports a match condition that is no literal string or number but
+// runs no code either: null, true, false or a negated number.
+func inert(c syntax.Expr) bool {
+	if constantName(c) != "" {
+		return true
+	}
+	u, ok := syntax.UnwrapParens(c).(*syntax.Unary)
+	if !ok || u.Op.Kind != syntax.TMinus {
+		return false
+	}
+	_, literal := literalText(u.Expr)
+	return literal
 }

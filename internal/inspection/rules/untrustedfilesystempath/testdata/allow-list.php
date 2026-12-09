@@ -52,6 +52,17 @@ function insideTheRejection()
     }
 }
 
+function matchAfterACall()
+{
+    $f = $_GET['f'];
+    $path = match ($f) {
+        normalize($f) => 'index.txt',
+        'report.txt' => $f,
+        default => 'index.txt',
+    };
+    <error descr="Validate filesystem containment before using this path.">readfile($path)</error>;
+}
+
 function matchDefault()
 {
     $f = $_GET['f'];
