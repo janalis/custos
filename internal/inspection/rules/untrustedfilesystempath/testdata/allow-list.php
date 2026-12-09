@@ -25,6 +25,16 @@ function statementGuard()
     readfile($f);
 }
 
+function matchArm()
+{
+    $f = $_GET['f'];
+    $path = match ($f) {
+        'report.txt', 'summary.txt' => $f,
+        default => 'index.txt',
+    };
+    readfile($path);
+}
+
 // One operand lets any value through.
 function looseAlternative($name)
 {
@@ -40,4 +50,14 @@ function insideTheRejection()
     if ($f !== 'report.txt' && $f !== 'summary.txt') {
         <error descr="Validate filesystem containment before using this path.">readfile($f)</error>;
     }
+}
+
+function matchDefault()
+{
+    $f = $_GET['f'];
+    $path = match ($f) {
+        'report.txt' => 'report.txt',
+        default => $f,
+    };
+    <error descr="Validate filesystem containment before using this path.">readfile($path)</error>;
 }
