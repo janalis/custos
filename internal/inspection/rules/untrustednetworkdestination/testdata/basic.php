@@ -82,3 +82,14 @@ function download($url) {
 }
 
 <error descr="Validate the outbound network destination and redirects.">download($_GET['u'])</error>;
+
+function allowListAfterACall() {
+    $url = $_GET['u'];
+    $target = match ($url) {
+        normalize($url) => 'https://a.example.com/',
+        'https://b.example.com/' => $url,
+        default => 'https://a.example.com/',
+    };
+    $ch = curl_init($target);
+    return <error descr="Validate the outbound network destination and redirects.">curl_exec($ch)</error>;
+}

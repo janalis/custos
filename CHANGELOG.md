@@ -26,6 +26,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A `match` arm whose conditions are literals now clears request data in
+  the variable the match reads, as an identity test does:
+  `match ($f) { 'report.txt', 'summary.txt' => $f, default => 'index.txt' }`.
+  Security rules such as UntrustedFilesystemPath reported it. Past a
+  condition that may have written the variable (anything but a literal,
+  `null`, a boolean or a negated number), the arms say nothing.
 - A function holding a long chain of one operator, such as a string built
   from about 60 or more concatenated parts, a condition of about 60 or more
   `&&` operands, or a long `??`, `?:` or `**` chain, is now analyzed to its

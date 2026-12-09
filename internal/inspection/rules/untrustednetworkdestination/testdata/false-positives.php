@@ -71,3 +71,14 @@ download('https://example.com/');
 download(lookup($_GET['key']));
 announce($_GET['trace']);
 $ch = curl_init('https://example.invalid/api'); curl_exec($ch);
+
+function allowListedUrl() {
+    $url = $_GET['u'];
+    $target = match ($url) {
+        null => 'https://a.example.com/',
+        'https://a.example.com/', 'https://b.example.com/' => $url,
+        default => 'https://a.example.com/',
+    };
+    $ch = curl_init($target);
+    return curl_exec($ch);
+}
