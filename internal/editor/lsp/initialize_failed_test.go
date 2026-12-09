@@ -92,6 +92,21 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	if again.Message == shown || !strings.Contains(again.Message, "5.2") {
 		t.Fatalf("shown %q after %q", again.Message, shown)
 	}
+	// Saved again, still failing the same way: shown again, as an answer
+	// to the save.
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
+	var same struct{ Message string }
+	_ = json.Unmarshal(cl.wait("window/showMessage").Params, &same)
+	if same.Message != again.Message {
+		t.Fatalf("shown %q after %q", same.Message, again.Message)
+	}
+	// The editor's settings changed: shown again too.
+	notify(cl, "workspace/didChangeConfiguration", map[string]any{"settings": nil})
+	same.Message = ""
+	_ = json.Unmarshal(cl.wait("window/showMessage").Params, &same)
+	if same.Message != again.Message {
+		t.Fatalf("shown %q after %q", same.Message, again.Message)
+	}
 	if err := os.WriteFile(cfgPath, []byte("{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -36,6 +36,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   each typing pause after a configuration change: steady typing kept the
   rebuild from finishing, and flow rules went without the summaries of the
   other files meanwhile.
+- The language server shows a configuration error again when `custos.json`
+  or the editor settings change and still fail the same way; it showed each
+  error text once.
 - A function holding a long chain of one operator, such as a string built
   from about 60 or more concatenated parts, a condition of about 60 or more
   `&&` operands, or a long `??`, `?:` or `**` chain, is now analyzed to its

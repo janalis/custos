@@ -683,6 +683,11 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 	started := false // an index build, by configure
 	if inputs || formatChanged {
 		s.mu.Lock()
+		if s.engine == nil && touches(ownInputs(nil, root), changes) {
+			// custos.json saved again: its error, the same or not, is
+			// shown again (any other change retries it silently).
+			s.shownFailure = ""
+		}
 		starts := s.indexStarts
 		s.mu.Unlock()
 		var err error
