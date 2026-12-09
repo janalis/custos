@@ -149,11 +149,9 @@ func (e *Env) evalPure(expr *pureExpr, slots []Value, r *scopeResult, depth int)
 			return Value{}, false
 		}
 		if expr.op == syntax.TDot && a.k == 's' && b.k == 's' {
-			cost := len(a.s) + len(b.s)
-			if cost > 4096 || cost > MaxTransfers-r.operations {
+			if !r.fold(len(a.s) + len(b.s)) {
 				return Value{}, false
 			}
-			r.operations += cost
 		}
 		result, known = constantBinary(expr.op, a, b)
 		if !known {

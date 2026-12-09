@@ -210,6 +210,9 @@ type scopeResult struct {
 	facts      int
 	retained   int
 	copies     int
+	// folded counts the bytes constant concatenations built: folding
+	// stops, and the scope goes on, once they reach MaxTransfers.
+	folded int
 	// global marks a file-level scope whose variables a function of the file
 	// can replace through the globals table.
 	global bool

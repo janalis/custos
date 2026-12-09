@@ -16,25 +16,26 @@ import (
 // variable the function assigns, a global, a reference.
 func (e *Env) rebinds(x, tested syntax.Expr, f *frame) bool {
 	found := false
-	if r := e.scopes[syntax.EnclosingVariableScope(tested)]; r != nil {
-		reachable := false
-		syntax.Inspect(tested, func(read syntax.Node) bool {
-			if v, ok := read.(*syntax.Variable); ok && v.NameExpr == nil {
-				_, shared := f.aliased[v.Name]
-				reachable = reachable || shared || r.statics[v.Name].state != staticKept
-			}
-			return !reachable
-		})
-		syntax.Inspect(x, func(n syntax.Node) bool {
-			if found {
-				return false
-			}
-			switch n.(type) {
-			case *syntax.FuncCall, *syntax.MethodCall, *syntax.StaticCall, *syntax.New:
-				found = reachable
-			}
-			return !found
-		})
+	calls := false
+	syntax.Inspect(x, func(n syntax.Node) bool {
+		switch n.(type) {
+		case *syntax.FuncCall, *syntax.MethodCall, *syntax.StaticCall, *syntax.New:
+			calls = true
+		}
+		return !calls
+	})
+	// Only then is tested worth reading: it is the whole left side of a
+	// chain of conditions, which a chain refines once per operand.
+	if calls {
+		if r := e.scopes[syntax.EnclosingVariableScope(tested)]; r != nil {
+			syntax.Inspect(tested, func(read syntax.Node) bool {
+				if v, ok := read.(*syntax.Variable); ok && v.NameExpr == nil {
+					_, shared := f.aliased[v.Name]
+					found = found || shared || r.statics[v.Name].state != staticKept
+				}
+				return !found
+			})
+		}
 	}
 	mentions := func(written syntax.Expr) {
 		if name := rootVariable(written); name != "" {
