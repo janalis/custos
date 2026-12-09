@@ -137,6 +137,16 @@ func LiteralStringValue(literal *Literal) (string, bool) {
 	if literal == nil || literal.LitKind != LitString {
 		return "", false
 	}
+	// Only escapes in double quotes and heredocs read the version, which
+	// climbing to the file finds: each literal of a long chain would climb
+	// the whole chain.
+	raw := literal.Raw
+	if raw != "" && (raw[0] == 'b' || raw[0] == 'B') {
+		raw = raw[1:]
+	}
+	if raw != "" && (raw[0] == '\'' || raw[0] == '"' && strings.IndexByte(raw, '\\') < 0) {
+		return LiteralStringValueForVersion(literal, phpversion.Max)
+	}
 	return LiteralStringValueForVersion(literal, SourceVersion(literal))
 }
 

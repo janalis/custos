@@ -32,7 +32,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   end. Rules that follow values, such as the security rules, reported nothing
   in such a function. A query written as dozens of concatenated literal lines
   no longer has the same effect, and a condition of 1,000 operands is now
-  analyzed in under a second instead of about 9 seconds.
+  analyzed in under a second instead of about 9 seconds. Reading the string
+  literals of such a chain no longer climbs the whole chain for each one.
 - An allow-list of several values, `if ($f === 'a.txt' || $f === 'b.txt')`
   or `if ($f !== 'a.txt' && $f !== 'b.txt') { return; }`, now clears request
   data, as one test or an `elseif` chain did. Security rules such as
