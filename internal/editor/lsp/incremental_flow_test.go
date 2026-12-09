@@ -814,6 +814,54 @@ func TestPauseDuringRefresh(t *testing.T) {
 	}
 }
 
+// A reconfigure drops the build in use and starts the one it owes: a pause
+// meanwhile waits for that build instead of starting another, which would
+// cancel it at each pause and publish none while typing goes on.
+func TestPauseAfterReconfigureWaitsForTheBuild(t *testing.T) {
+	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
+	FlowDelay = time.Hour
+	root := t.TempDir()
+	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
+	path := filepath.Join(root, "wrapper.php")
+	src := "<?php function invoke($arg) { system($arg); }"
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("index not requested")
+	}
+	s.buildIndex()
+	uri := "file://" + path
+	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
+	s.reindexDoc(uri)
+	if s.flowBuild == nil || s.flowBuildEpoch != s.flowEpoch {
+		t.Fatalf("no build published: %v %d %d", s.flowBuild == nil, s.flowBuildEpoch, s.flowEpoch)
+	}
+	builds := 0
+	defer s.setFlowBuilder(nil)
+	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
+		builds++
+		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
+	})
+	s.mu.Lock()
+	// As a reconfigure leaves it, with the build it owes running.
+	s.flowBuild, s.flowSymbols = nil, nil
+	ctx, cancel := context.WithCancel(s.lifetime())
+	s.flowCtx, s.flowCancel, s.flowRefreshing = ctx, cancel, s.flowEpoch
+	s.mu.Unlock()
+	s.mu.Lock()
+	s.docs[uri].text = []byte("<?php function invoke($arg) { exec($arg); }")
+	s.mu.Unlock()
+	s.reindexDoc(uri)
+	if builds != 0 || !s.flowAfter[uri] {
+		t.Fatalf("builds %d, after %v", builds, s.flowAfter)
+	}
+	s.refreshEnded(ctx)
+	if s.flowAfter != nil || !s.flowPending[uri] {
+		t.Fatalf("after %v, pending %v", s.flowAfter, s.flowPending)
+	}
+}
+
 // A declaration typed, then typed back, before the pause reaches the
 // summaries a flow update or build made meanwhile against it: the update
 // is told the change. Without one, a body edit stays one.

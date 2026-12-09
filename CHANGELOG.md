@@ -32,6 +32,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   Security rules such as UntrustedFilesystemPath reported it. Past a
   condition that may have written the variable (anything but a literal,
   `null`, a boolean or a negated number), the arms say nothing.
+- The language server no longer restarts the project's flow summaries at
+  each typing pause after a configuration change: steady typing kept the
+  rebuild from finishing, and flow rules went without the summaries of the
+  other files meanwhile.
 - A function holding a long chain of one operator, such as a string built
   from about 60 or more concatenated parts, a condition of about 60 or more
   `&&` operands, or a long `??`, `?:` or `**` chain, is now analyzed to its
