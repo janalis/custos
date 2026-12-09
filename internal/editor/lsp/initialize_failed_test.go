@@ -101,7 +101,7 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 		t.Fatalf("shown %q after %q", same.Message, again.Message)
 	}
 	// The editor's settings changed: shown again too.
-	notify(cl, "workspace/didChangeConfiguration", map[string]any{"settings": nil})
+	notify(cl, "workspace/didChangeConfiguration", map[string]any{"settings": map[string]any{"exclude": []string{"tmp"}}})
 	same.Message = ""
 	_ = json.Unmarshal(cl.wait("window/showMessage").Params, &same)
 	if same.Message != again.Message {

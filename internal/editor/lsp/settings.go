@@ -57,8 +57,8 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 
 // configurationFailed reports a configuration that could not be loaded:
 // logged, and shown while none is (nothing is analyzed until one is), once
-// per error (any file change tries again, see applyInputs) until custos.json
-// or the editor settings change.
+// per error (any file change tries again, see applyInputs) until the
+// workspace's custos.json or the editor settings change.
 func (s *Server) configurationFailed(err error) {
 	s.logf("configuration: %v", err)
 	s.mu.Lock()

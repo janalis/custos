@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"bytes"
 	"encoding/json"
 )
 
@@ -80,9 +81,11 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 		_ = json.Unmarshal(m.Params, &p)
 		s.mu.Lock()
 		if len(p.Settings) > 0 && string(p.Settings) != "null" {
+			if !bytes.Equal(p.Settings, s.initOpts) {
+				s.shownFailure = "" // settings changed: their error is shown again
+			}
 			s.initOpts = p.Settings
 		}
-		s.shownFailure = "" // settings changed: their error is shown again
 		s.mu.Unlock()
 		reflow, err := s.reconfigure()
 		if err != nil {
