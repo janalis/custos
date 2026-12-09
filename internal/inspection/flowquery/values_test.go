@@ -1,6 +1,7 @@
 package flowquery
 
 import (
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -85,6 +86,35 @@ func BenchmarkPossibleValuesKnown(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
+		if _, known := PossibleValuesKnown(f, arg); !known {
+			b.Fatal("unexpected unknown result")
+		}
+	}
+}
+
+// BenchmarkPossibleValuesFirstQuery measures the first discovery on an
+// ordinary file, which pays for anything built once per file.
+func BenchmarkPossibleValuesFirstQuery(b *testing.B) {
+	var sb strings.Builder
+	sb.WriteString("<?php\n")
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&sb, "function f%d($p, $q = 1) {\n\t$a = $p . 'x';\n\tif ($a !== '') {\n\t\t$b = [$a => $q];\n\t\t$c = $b[$a] ?? null;\n\t}\n\treturn g($a, $c ?? $q);\n}\n", i)
+	}
+	sb.WriteString("function last($p) { $p = 3; probe($p); }\n")
+	src := []byte(sb.String())
+	b.ReportAllocs()
+	for b.Loop() {
+		b.StopTimer()
+		f := syntax.Parse("b.php", src, syntax.Options{Version: phpversion.Max})
+		var arg syntax.Expr
+		syntax.InspectFile(f, func(n syntax.Node) bool {
+			if c, ok := n.(*syntax.FuncCall); ok && astquery.CallLastName(c) == "probe" {
+				args, _ := astquery.CallArgValues(c)
+				arg = args[0]
+			}
+			return true
+		})
+		b.StartTimer()
 		if _, known := PossibleValuesKnown(f, arg); !known {
 			b.Fatal("unexpected unknown result")
 		}

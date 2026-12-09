@@ -331,12 +331,13 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 		}
 		r.gap(reason, span)
 	}
-	// A budget spent while evaluating gives the scope up as well: say so,
-	// or its silence would read as code with nothing to report.
-	if r.spent || r.operations > MaxTransfers || r.copies > MaxCopied || queued != 0 {
+	r.complete = r.complete && g.complete && queued == 0
+	// Retained facts spent, or blocks left unvisited, give the scope up
+	// too: say so, or its silence would read as code with nothing to
+	// report. Evaluation records its own give-ups where they happen.
+	if !r.complete && (r.spent || queued != 0) {
 		r.gap("flow-budget", span)
 	}
-	r.complete = r.complete && g.complete && queued == 0
 	if !g.complete || queued != 0 || r.spent || len(g.labels) > 0 {
 		r.cut = 0
 	}

@@ -30,6 +30,7 @@ func (e *Env) invalidateEscaped(at syntax.Node, values []Value, f *frame, r *sco
 				r.operations++
 				if r.operations > MaxTransfers {
 					r.complete = false
+					r.gap("flow-budget", child.Span())
 					return false
 				}
 				if syntax.IsVariableScope(child) {

@@ -31,3 +31,20 @@ func TestSpentBudgetsAreGaps(t *testing.T) {
 		}
 	}
 }
+
+// An expression nested past the evaluation depth is a spent budget as well.
+func TestDeepExpressionsAreGaps(t *testing.T) {
+	deep := "$x"
+	for range MaxDepth * 9 {
+		deep = "h(" + deep + ")"
+	}
+	e, f := environment(t, `function t() { $x = $_GET['x']; g($x); $y = `+deep+`; exec($x); }`, nil)
+	e.Tainted(argument(callsNamed(f, "exec")[0]), Shell)
+	spent := false
+	for _, gap := range e.Gaps() {
+		spent = spent || gap.Reason == "flow-budget"
+	}
+	if !spent {
+		t.Errorf("no flow-budget gap in %v", e.Gaps())
+	}
+}

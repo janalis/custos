@@ -4,18 +4,28 @@ import "github.com/janalis/custos/internal/php/syntax"
 
 type funcLikeKey struct{}
 
-// enclosingFuncLike is syntax.EnclosingFuncLike for a variable of f, read from an index of the file built once: the variables of a long
-// chain, each looked up by the queries about each part of the chain, would
-// otherwise each climb the whole chain again.
+// shortClimb is how many parents a lookup climbs before it reads the index.
+const shortClimb = 64
+
+// enclosingFuncLike is syntax.EnclosingFuncLike for a variable of f. A
+// variable nested deeper than shortClimb (in a long chain, whose parts the
+// queries each look up) reads an index of the file built once instead:
+// climbing the whole chain for each would be quadratic. Ordinary files
+// never build it.
 func enclosingFuncLike(f *syntax.File, n syntax.Node) syntax.Node {
-	if f == nil {
-		return syntax.EnclosingFuncLike(n)
+	hops := 0
+	for p := n.Parent(); p != nil; p = p.Parent() {
+		if syntax.IsFuncLike(p) {
+			return p
+		}
+		if hops++; hops == shortClimb && f != nil {
+			index := f.Memo(funcLikeKey{}, func() any { return funcLikes(f) }).(map[syntax.Node]syntax.Node)
+			if scope, ok := index[n]; ok {
+				return scope
+			}
+		}
 	}
-	index := f.Memo(funcLikeKey{}, func() any { return funcLikes(f) }).(map[syntax.Node]syntax.Node)
-	if scope, ok := index[n]; ok {
-		return scope
-	}
-	return syntax.EnclosingFuncLike(n)
+	return nil
 }
 
 // funcLikes maps each variable of f to its enclosing
