@@ -320,16 +320,21 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 	leaving(&inputs[exit], r)
 	r.leaves = inputs[done].vars == nil
 	r.fallsThrough = fallthroughExit != done && inputs[fallthroughExit].vars != nil
+	span := e.file.Span()
+	if scope != nil {
+		span = scope.Span()
+	}
 	if !g.complete {
 		reason := "unsupported-control-flow"
 		if g.full {
 			reason = "flow-budget"
 		}
-		span := e.file.Span()
-		if scope != nil {
-			span = scope.Span()
-		}
 		r.gap(reason, span)
+	}
+	// A budget spent while evaluating gives the scope up as well: say so,
+	// or its silence would read as code with nothing to report.
+	if r.spent || r.operations > MaxTransfers || r.copies > MaxCopied || queued != 0 {
+		r.gap("flow-budget", span)
 	}
 	r.complete = r.complete && g.complete && queued == 0
 	if !g.complete || queued != 0 || r.spent || len(g.labels) > 0 {
