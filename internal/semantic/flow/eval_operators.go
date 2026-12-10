@@ -97,9 +97,73 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 		}
 	}
 	if c.anyLeft {
+		e.keepRun(top, f, r)
 		*f = rejoin(c.left, *f, r)
 	}
 	return v
+}
+
+// keepRun keeps, for the condition branching on the chain that ends with
+// the operation n, the path that ran every operand: f, refined with the
+// outcome of the last one that goes on (see evalCondition).
+func (e *Env) keepRun(n *syntax.Binary, f *frame, r *scopeResult) {
+	if n != r.chained {
+		return
+	}
+	run := clone(f)
+	e.refine(n.Right, &run, n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd)
+	r.chainRan, r.chainRun = n, run
+}
+
+// chainOf names the logical chain a condition tests, through parentheses
+// and negations, and the truth of the condition where every operand of the
+// chain ran: true for `&&`, false for `||`, the other way under a negation.
+func chainOf(cond syntax.Expr) (*syntax.Binary, bool) {
+	truth := true
+	for {
+		switch n := cond.(type) {
+		case *syntax.Paren:
+			cond = n.Expr
+			continue
+		case *syntax.Unary:
+			if n.Op.Kind == syntax.TExclaim {
+				cond, truth = n.Expr, !truth
+				continue
+			}
+		case *syntax.Binary:
+			switch n.Op.Kind {
+			case syntax.TBooleanAnd, syntax.TAnd:
+				return n, truth
+			case syntax.TBooleanOr, syntax.TOr:
+				return n, !truth
+			}
+		}
+		return nil, false
+	}
+}
+
+// evalCondition evaluates a condition a branch is taken on. It returns the
+// frame of the path that ran every operand of the logical chain the
+// condition tests, and the condition's truth there, when the chain records
+// one: refining the frame that joined the paths leaving the chain early
+// cannot tell that path apart from them.
+func (e *Env) evalCondition(cond syntax.Expr, f *frame, r *scopeResult, eval func()) (frame, bool, bool) {
+	chain, truth := chainOf(cond)
+	if chain == nil {
+		eval()
+		return frame{}, false, false
+	}
+	outer := r.chained
+	r.chained, r.chainRan = chain, nil
+	eval()
+	r.chained = outer
+	if r.chainRan != chain {
+		return frame{}, false, false
+	}
+	r.chainRan = nil
+	run := r.chainRun
+	r.chainRun = frame{}
+	return run, truth, true
 }
 
 // chainState is what evaluating a chain of one logical operator carries
@@ -195,6 +259,7 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 		c.left, c.anyLeft = skipped, true
 		return right
 	}
+	e.keepRun(n, f, r)
 	*f, c.left, c.anyLeft = rejoin(skipped, *f, r), frame{}, false
 	if joined := f.vars.value(name); notFalse || notNull {
 		joined.setUnlessFacts(n, false, false, notFalse, notNull)

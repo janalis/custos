@@ -260,7 +260,17 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 		if throwing {
 			exceptional = clone(&in)
 		}
-		if b.node != nil {
+		// The branch on which every operand of a condition's logical chain
+		// ran starts from that path (see evalCondition).
+		var run frame
+		var runTruth, ran bool
+		if cond, ok := b.node.(syntax.Expr); ok && len(b.nodes) == 0 && b.pin == "" && b.differs == nil && len(g.successors(i)) == 2 {
+			run, runTruth, ran = e.evalCondition(cond, &out, r, func() { e.transfer(b.node, &out, r) })
+			if throwing {
+				_, work := exceptional.absorb(out)
+				r.copies += work
+			}
+		} else if b.node != nil {
 			e.transfer(b.node, &out, r)
 			if throwing {
 				// What the condition wrote before it threw.
@@ -299,7 +309,12 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 			// The last successor takes the working frame itself.
 			last := b.choice != 0 || j == len(next)-1
 			branch := out
-			if (conditional || iterating) && !last {
+			switch {
+			case conditional && ran && runTruth == (j == 0):
+				// The branch where every operand of the chain ran.
+				r.copies += len(run.vars) + len(run.states)
+				branch = run
+			case (conditional || iterating) && !last:
 				r.copies += len(out.vars) + len(out.states)
 				branch = clone(&out)
 			}

@@ -11,7 +11,8 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 	if shortTernary(n) && shortTernary(n.Cond) {
 		condDepth = depth
 	}
-	cond := e.eval(n.Cond, f, r, condDepth)
+	var cond Value
+	run, runTruth, ran := e.evalCondition(n.Cond, f, r, func() { cond = e.eval(n.Cond, f, r, condDepth) })
 	if truth, known := constantTruth(n.Cond); known {
 		chosen := n.Else
 		if truth {
@@ -25,8 +26,14 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 		return v
 	}
 	other := clone(f)
+	if ran && !runTruth {
+		other = run
+	}
 	a := cond // The short form yields its condition.
 	if n.Then != nil {
+		if ran && runTruth {
+			*f = run
+		}
 		e.refine(n.Cond, f, true)
 		a = e.eval(n.Then, f, r, depth+1)
 	}
