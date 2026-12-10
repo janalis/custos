@@ -20,42 +20,12 @@ func (rule) Semantic()                {}
 func (rule) Flow()                    {}
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFuncCall, syntax.KBinary} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	for _, input := range inputs(ctx, n) {
-		if guarded(ctx, input) {
-			return
-		}
-	}
 	check(ctx, n, message)
 }
 
-// inputs lists the operands the shared check treats as a consumed digest.
-func inputs(ctx *analysis.Context, n syntax.Node) []syntax.Expr {
-	var out []syntax.Expr
-	switch c := n.(type) {
-	case *syntax.FuncCall:
-		if semanticquery.NativeBuiltin(ctx, c, "file_put_contents") {
-			out = append(out, semanticquery.CallArgument(c.Args, 1, "data"))
-		}
-	case *syntax.Binary:
-		if c.Op.Kind != syntax.TIsIdentical && c.Op.Kind != syntax.TIsNotIdentical {
-			return nil
-		}
-		if _, ok := semanticquery.NativeString(ctx, c.Right); ok {
-			out = append(out, c.Left)
-		}
-		if _, ok := semanticquery.NativeString(ctx, c.Left); ok {
-			out = append(out, c.Right)
-		}
-	}
-	return out
-}
-
-// guarded proves that false cannot reach input: the flow facts exclude it, or
-// the conditions guarding the read narrow it to a digest.
-func guarded(ctx *analysis.Context, input syntax.Expr) bool {
-	return semanticquery.NativeFailureExcluded(ctx, input, types.Of("string", "false"), "false")
-}
-
+// check reports n when it consumes a digest hash_file() may have failed to
+// make: an operand from hash_file() whose false the flow facts, or the
+// conditions guarding the read, do not exclude.
 func check(ctx *analysis.Context, n syntax.Node, message string) {
 	if ctx.File.Recovered() || !semanticquery.NativeCallbackReachable(ctx, n) {
 		return

@@ -26,6 +26,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A long chain of comparisons, such as `$x === 'a0' || $x === 'a1' || …`
+  over 4,000 operands, is analyzed about a third faster with all rules
+  (4.5–5.3 s instead of 6.5–8.4 s).
 - A `match` arm whose conditions are literals now clears request data in
   the variable the match reads, as an identity test does:
   `match ($f) { 'report.txt', 'summary.txt' => $f, default => 'index.txt' }`.
