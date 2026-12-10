@@ -26,6 +26,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- GeneratorRewindAfterAdvance no longer crashes on `rewind()` called on the
+  result of a function declared outside the file, as in
+  `tap($response->getBody())->rewind()`; it skipped the whole file before.
 - Rules that skip code control never reaches, or code a constant condition
   keeps from running, no longer climb a long expression once per node of
   it: a condition of 4,000 comparisons takes about a quarter less CPU
