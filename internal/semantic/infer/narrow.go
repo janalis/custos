@@ -345,6 +345,18 @@ func unsilenced(x syntax.Expr) syntax.Expr {
 	}
 }
 
+// unsilencedOperands returns the comparison c with the parentheses and `@`
+// stripped from its operands: `@$x === null` compares the value of $x.
+func unsilencedOperands(c *syntax.Binary) *syntax.Binary {
+	l, r := unsilenced(c.Left), unsilenced(c.Right)
+	if l == syntax.UnwrapParens(c.Left) && r == syntax.UnwrapParens(c.Right) {
+		return c
+	}
+	copy := *c
+	copy.Left, copy.Right = l, r
+	return &copy
+}
+
 // onlyAssign returns the plain assignment that is the only definition of
 // variable name reaching at (nil else).
 func (e *Env) onlyAssign(name string, at, scope syntax.Node) *syntax.Assign {
@@ -830,9 +842,9 @@ var anyValue = types.Of("null", "bool", "int", "float", "string", "array", "obje
 
 // soleTest returns the local that condition c tests on its own: compares
 // with null (strictly or loosely), tests for truthiness, or negates such
-// a test (nil otherwise). Its outcome depends on that local's value only.
+// a test, any part of it silenced with `@` (nil otherwise). Its outcome depends on that local's value only.
 func soleTest(c syntax.Expr) *syntax.Variable {
-	switch x := syntax.UnwrapParens(c).(type) {
+	switch x := unsilenced(c).(type) {
 	case *syntax.Variable:
 		return plainLocal(x)
 	case *syntax.Unary:

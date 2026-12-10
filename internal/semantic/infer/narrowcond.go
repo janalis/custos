@@ -195,8 +195,7 @@ func (e *Env) eqCond(t types.Type, c *syntax.Binary, name string, truthy bool, s
 	if n, ok := countComparison(c, name); ok {
 		return nonEmptyIf(t, countNonEmpty(c.Op.Kind, n, truthy))
 	}
-	// `@$x === null` compares the value of $x.
-	l, r := unsilenced(c.Left), unsilenced(c.Right)
+	l, r := syntax.UnwrapParens(c.Left), syntax.UnwrapParens(c.Right)
 	if strict && holds {
 		// `($x['k'] ?? null) === 'v'`: the chain was set, so its base is.
 		for _, p := range [2][2]syntax.Expr{{l, r}, {r, l}} {
