@@ -61,8 +61,12 @@ func (e *Env) refine(expr syntax.Expr, f *frame, truth bool) {
 			exclude(n.Expr, f, true, true)
 		}
 	case *syntax.Unary:
-		if n.Op.Kind == syntax.TExclaim {
+		switch n.Op.Kind {
+		case syntax.TExclaim:
 			e.refine(n.Expr, f, !truth)
+		case syntax.TAt:
+			// Silencing errors leaves the value tested as it is.
+			e.refine(n.Expr, f, truth)
 		}
 	case *syntax.Binary:
 		e.refineBinary(n, f, truth)
@@ -85,6 +89,9 @@ func (e *Env) boolean(x syntax.Expr) bool {
 	case *syntax.Isset, *syntax.Empty, *syntax.Instanceof:
 		return true
 	case *syntax.Unary:
+		if n.Op.Kind == syntax.TAt {
+			return e.boolean(n.Expr)
+		}
 		return n.Op.Kind == syntax.TExclaim || n.Op.Kind == syntax.TBoolCast
 	case *syntax.Binary:
 		switch n.Op.Kind {
@@ -174,6 +181,19 @@ func indexed(x syntax.Expr) syntax.Expr {
 			return fetch.Var
 		}
 		fetch = inner
+	}
+}
+
+// unsilenced strips the parentheses and the silencing `@` around x, which
+// leave its value as it is.
+func unsilenced(x syntax.Expr) syntax.Expr {
+	for {
+		x = syntax.UnwrapParens(x)
+		at, ok := x.(*syntax.Unary)
+		if !ok || at.Op.Kind != syntax.TAt {
+			return x
+		}
+		x = at.Expr
 	}
 }
 

@@ -46,6 +46,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   longer reports it. This holds too when the condition mixes the two
   spellings or nests a chain in parentheses, wherever it sits, as in
   `$c && ($x = 'ls') and $d` or `$d and $c && ($x = 'ls')`.
+- A condition silenced with `@`, or a comparison of a silenced operand, now
+  tests what it silences: in `if (@($x === 'ls')) { system($x); }`,
+  `if (@$x === 'ls') { system($x); }` or
+  `if ($d && @($c && ($x = 'ls'))) { system($x); }`, UntrustedShellCommand
+  no longer reports `$x`.
 - An operand of such a chain reads what the operands before it assigned:
   in `$c || ($x = h()) && $d || probe($x)`, `probe()` no longer receives the
   request data `$x` held before the chain.

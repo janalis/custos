@@ -47,6 +47,15 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		exclude(text, f, true, false)
 	}
 	written := n
+	switch n.Op.Kind {
+	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical:
+		// `@$x === 'ls'` compares the value of $x.
+		if left, right := unsilenced(n.Left), unsilenced(n.Right); left != syntax.UnwrapParens(n.Left) || right != syntax.UnwrapParens(n.Right) {
+			copy := *n
+			copy.Left, copy.Right = left, right
+			n = &copy
+		}
+	}
 	mirrored := constantOperand(n.Left) && !constantOperand(n.Right)
 	if mirrored {
 		copy := *n

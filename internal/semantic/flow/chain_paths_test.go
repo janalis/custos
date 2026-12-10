@@ -28,6 +28,7 @@ func TestChainAssignmentsInPlaceKeepWhatTheyTested(t *testing.T) {
 		`function t() { if (($m = f()) !== false || ($m = g()) || ($m = g())) { probe($m); } }`,
 		`function t($s) { if ($s !== '' || false !== ($m = strpos($s, 'a')) && ($n = g()) || ($m = g())) { probe($m); } }`,
 		`function t($y) { if (!(is_array($y) || !$y && false !== ($m = strpos($y, 'a')) || false !== ($m = strpos($y, 'b')))) { return; } probe($m); }`,
+		`function t($y) { if (!(is_array($y) || !$y && @(false !== ($m = strpos($y, 'a'))) || @(false !== ($m = strpos($y, 'b'))))) { return; } probe($m); }`,
 	} {
 		e, f := environment(t, src, nil)
 		if !e.Excludes(argument(callsNamed(f, "probe")[0]), "false") {
@@ -142,6 +143,36 @@ func TestMixedChainsWhereEveryOperandRan(t *testing.T) {
 		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') or $d) { probe($x); } }`, true},
 		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') and $d) { } else { probe($x); } }`, true},
 		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') and $d) { } probe($x); }`, true},
+	} {
+		e, f := environment(t, tc.src, nil)
+		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
+			t.Errorf("%s: tainted %v, want %v", tc.src, got, tc.tainted)
+		}
+	}
+}
+
+func TestSilencedConditionsTestWhatTheySilence(t *testing.T) {
+	for _, tc := range []struct {
+		src     string
+		tainted bool
+	}{
+		{`function t() { $x = $_GET['x']; if (@($x === 'ls')) { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (!@($x !== 'ls')) { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@($x === 'ls')) {} else { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if (@($c && ($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d && @($c && ($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if (!@($c || !($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; $d && @($c && ($x = 'ls')) ? probe($x) : 0; }`, false},
+		{`function t($c) { $x = $_GET['x']; if (@($c && ($x = 'ls'))) {} else { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if (@($c || ($x = 'ls'))) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d && @($c && ($x = 'ls'))) {} probe($x); }`, true},
+		{`function t() { $x = $_GET['x']; if (@$x === 'ls') { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if ('ls' === @$x) { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@$x !== 'ls') {} else { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@$x !== 'ls') { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if (@($x === 'ls') & @($c === 1)) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; if (@($x === 'ls') | @($c === 1)) { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; $c || @$x !== 'ls' || probe($x); }`, false},
 	} {
 		e, f := environment(t, tc.src, nil)
 		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {

@@ -120,7 +120,7 @@ func (e *Env) refineAssigned(operation *syntax.Binary, f *frame, truth bool) {
 }
 
 // assignedInPlace finds the plain assignment a condition tests directly:
-// the condition itself, under negations, an operand of a comparison, or the
+// the condition itself, under negations and `@`, an operand of a comparison, or the
 // first argument of a type predicate.
 func assignedInPlace(cond syntax.Expr) *syntax.Assign {
 	switch n := syntax.UnwrapParens(cond).(type) {
@@ -129,7 +129,7 @@ func assignedInPlace(cond syntax.Expr) *syntax.Assign {
 			return n
 		}
 	case *syntax.Unary:
-		if n.Op.Kind == syntax.TExclaim {
+		if n.Op.Kind == syntax.TExclaim || n.Op.Kind == syntax.TAt {
 			return assignedInPlace(n.Expr)
 		}
 	case *syntax.Binary:
