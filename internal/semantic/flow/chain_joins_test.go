@@ -10,8 +10,9 @@ import (
 // binding offered again what it absorbed last is left as it is: joining
 // it again would change nothing, which checkSeenJoins verifies here.
 func TestChainJoinsAgainChangeNothing(t *testing.T) {
-	checkSeenJoins = true
+	checkSeenJoins, seenChecked = true, 0
 	defer func() { checkSeenJoins = false }()
+	many := chain(100, "$v%d = f(); ", "")
 	for _, tc := range []struct {
 		src     string
 		tainted bool
@@ -19,7 +20,9 @@ func TestChainJoinsAgainChangeNothing(t *testing.T) {
 		{`function t() { $x = $_GET['x']; if (` + chain(100, "($v%d = f()) !== false", " && ") + `) { probe($x); } }`, true},
 		{`function t() { $x = $_GET['x']; if (` + chain(100, "($v%d = f()) !== false", " && ") + ` && ($x = 'ls')) { probe($x); } }`, false},
 		{`function t() { $x = $_GET['x']; ` + chain(100, "($v%d = $x . 'a')", " || ") + ` || probe($v99); }`, true},
-		{`function t($c) { $x = $_GET['x']; if (` + chain(100, "($x = 'a%d')", " || ") + `) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; ` + many + `if (` + chain(100, "($x = 'a%d')", " || ") + `) { probe($x); } }`, false},
+		{`function t() { $x = 'ls'; ` + many + `if (f() || f() || f() || ($x = $_GET['y']) || f() || f()) { probe($x); } }`, true},
+		{`function t() { $x = 'ls'; ` + many + `if (f() || f() || f() || ($x = $_GET['y']) && f() || f()) {} else { probe($x); } }`, true},
 		{`function t($c) { $x = $_GET['x']; ` + chain(100, "($c%d = $c) && ($x = $x . 'a')", " and ") + ` and probe($x); }`, true},
 		{`function t($c) { $x = 'ls'; if (` + chain(100, "($v%d = f()) !== false", " && ") + ` || ($x = $_GET['x'])) { probe($x); } }`, true},
 	} {
@@ -27,6 +30,9 @@ func TestChainJoinsAgainChangeNothing(t *testing.T) {
 		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
 			t.Errorf("%.80s: tainted %v, want %v", tc.src, got, tc.tainted)
 		}
+	}
+	if seenChecked == 0 {
+		t.Error("no join was left as it was")
 	}
 }
 

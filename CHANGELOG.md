@@ -71,10 +71,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   workspace's `custos.json` or the editor settings change and still fail the
   same way; it showed each error text once.
 - A long `&&`/`||` chain whose operands each assign and test a variable
-  of their own is analyzed about a third faster: the paths that leave the
-  chain early no longer join again the variables an earlier operand
-  assigned and no later one changed. A 2,000-operand chain takes 0.9 s of
-  CPU instead of 1.3 s.
+  of their own takes about a third less CPU: the paths that leave the chain
+  early no longer join again the variables an earlier operand assigned and
+  no later one changed. A function holding a 2,000-operand chain is
+  analyzed in about 0.95 s of CPU instead of 1.3 s.
 - A function holding a long chain of one operator, such as a string built
   from about 60 or more concatenated parts, a condition of about 60 or more
   `&&` operands, or a long `??`, `?:` or `**` chain, is now analyzed to its
