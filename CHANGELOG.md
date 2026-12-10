@@ -35,6 +35,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   a condition of 4,000 comparisons, such as `$x === 'a0' || $x === 'a1' || …`,
   is analyzed in 1.6–2 s instead of 6.5–8.4 s, and one of 2,000 variables in
   0.1 s instead of 0.7 s.
+- The branch of an `if`, `while` or ternary where every operand of its
+  `&&`/`||` condition ran reads what those operands assigned: in
+  `if ($c && ($x = 'ls')) { system($x); }`, `system()` no longer receives the
+  request data `$x` held before the condition, and UntrustedShellCommand no
+  longer reports it.
 - An operand of such a chain reads what the operands before it assigned:
   in `$c || ($x = h()) && $d || probe($x)`, `probe()` no longer receives the
   request data `$x` held before the chain.

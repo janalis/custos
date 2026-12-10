@@ -163,6 +163,13 @@ type globalsState struct {
 type scopeResult struct {
 	sharing *sharingFlags
 
+	// chained is the logical chain whose run of every operand a condition
+	// is about to branch on, and chainRun, once chainRan is that chain,
+	// the path that ran them all (see evalLogical and runPath).
+	chained  *syntax.Binary
+	chainRan *syntax.Binary
+	chainRun frame
+
 	resourceInputs     map[uint32]bool
 	fallsThrough       bool
 	argumentSensitive  bool
