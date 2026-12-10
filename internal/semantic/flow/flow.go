@@ -163,7 +163,7 @@ type scopeResult struct {
 
 	// chained is the logical chain whose run of every operand a condition
 	// is about to branch on, and chainRun, once chainRan is that chain,
-	// the path that ran them all (see evalLogical and runPath).
+	// the path that ran them all (see keepRun and evalCondition).
 	chained  *syntax.Binary
 	chainRan *syntax.Binary
 	chainRun frame
