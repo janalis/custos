@@ -27,7 +27,7 @@ func (e *Env) rebinds(x, tested syntax.Expr, f *frame) bool {
 	})
 	// Only then may a variable tested reads be written by other code:
 	// one bound to a reference, or a static variable the function assigns.
-	r := e.scopes[e.enclosingScope(tested)]
+	r := e.scopes[syntax.EnclosingVariableScopeIn(e.file, tested)]
 	if calls && r != nil {
 		for name := range f.aliased {
 			found = found || e.reads(r, tested, name)
@@ -195,33 +195,4 @@ func (e *Env) reads(r *scopeResult, tested syntax.Expr, name string) bool {
 	offsets := r.readIndex[name]
 	i, _ := slices.BinarySearch(offsets, span.Start)
 	return i < len(offsets) && offsets[i] < span.End
-}
-
-// enclosingScope returns the variable scope of n, as
-// syntax.EnclosingVariableScope does, remembering it for each node it
-// climbs through: the left sides of a chain of conditions, asked about one
-// after another, would each climb the whole chain again.
-func (e *Env) enclosingScope(n syntax.Node) syntax.Node {
-	if e.enclosing == nil {
-		e.enclosing = map[syntax.Node]syntax.Node{}
-	}
-	var climbed []syntax.Node
-	var scope syntax.Node
-	for at := n; ; {
-		if known, ok := e.enclosing[at]; ok {
-			scope = known
-			break
-		}
-		climbed = append(climbed, at)
-		parent := at.Parent()
-		if parent == nil || syntax.IsVariableScope(parent) {
-			scope = parent
-			break
-		}
-		at = parent
-	}
-	for _, at := range climbed {
-		e.enclosing[at] = scope
-	}
-	return scope
 }

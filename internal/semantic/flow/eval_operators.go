@@ -65,7 +65,9 @@ func (e *Env) combine(n *syntax.Binary, left, right Value, f *frame, r *scopeRes
 // the paths that left the chain were joined back, would cost the square
 // of the chain. Those paths are joined once the chain ends.
 func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth int) Value {
-	levels := []*syntax.Binary{top}
+	// Most chains are short: their levels need no allocation.
+	var short [8]*syntax.Binary
+	levels := append(short[:0], top)
 	for {
 		inner, ok := levels[len(levels)-1].Left.(*syntax.Binary)
 		if !ok || inner.Op.Kind != top.Op.Kind {
