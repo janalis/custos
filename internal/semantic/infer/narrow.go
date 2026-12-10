@@ -842,7 +842,7 @@ func soleTest(c syntax.Expr) *syntax.Variable {
 	case *syntax.Binary:
 		switch x.Op.Kind {
 		case syntax.TIsIdentical, syntax.TIsNotIdentical, syntax.TIsEqual, syntax.TIsNotEqual:
-			l, r := syntax.UnwrapParens(x.Left), syntax.UnwrapParens(x.Right)
+			l, r := unsilenced(x.Left), unsilenced(x.Right)
 			if syntax.IsNullConst(l) {
 				l = r
 			} else if !syntax.IsNullConst(r) {

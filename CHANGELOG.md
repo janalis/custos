@@ -51,6 +51,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `if (@$x === 'ls') { system($x); }` or
   `if ($d && @($c && ($x = 'ls'))) { system($x); }`, UntrustedShellCommand
   no longer reports `$x`.
+- Type inference reads a comparison of a silenced operand as the comparison
+  of the operand: after `if (@$a !== null)`, `$a` is known not to be null,
+  as after `if ($a !== null)`.
 - An operand of such a chain reads what the operands before it assigned:
   in `$c || ($x = h()) && $d || probe($x)`, `probe()` no longer receives the
   request data `$x` held before the chain.
