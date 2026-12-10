@@ -25,9 +25,11 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 		}
 		return v
 	}
-	other := clone(f)
+	var other frame
 	if ran && !runTruth {
 		other = run
+	} else {
+		other = clone(f)
 	}
 	a := cond // The short form yields its condition.
 	if n.Then != nil {

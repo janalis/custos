@@ -9,8 +9,7 @@ const shortClimb = 64
 // node nested deeper than shortClimb (in a long chain, whose parts queries
 // each look up) reads an index of the file built once instead: climbing
 // the whole chain for each would be quadratic. Ordinary files never build
-// it. A node the index lacks (one of another file, or a scope itself)
-// climbs on.
+// it. A node the index lacks, one of another file, climbs on.
 func EnclosingVariableScopeIn(f *File, n Node) Node {
 	hops := 0
 	for p := n.Parent(); p != nil; p = p.Parent() {

@@ -314,6 +314,9 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 				// The branch where every operand of the chain ran.
 				r.copies += len(run.vars) + len(run.states)
 				branch = run
+			case conditional && ran && !runTruth && j == 0:
+				// The other branch starts from the run path: this one takes
+				// the working frame.
 			case (conditional || iterating) && !last:
 				r.copies += len(out.vars) + len(out.states)
 				branch = clone(&out)
