@@ -132,7 +132,7 @@ func (e *Env) yieldType(n *syntax.Yield) types.Type {
 	if e.native {
 		return types.Unknown
 	}
-	scope := syntax.EnclosingVariableScope(n)
+	scope := syntax.EnclosingVariableScopeIn(e.File, n)
 	if scope == nil {
 		return types.Unknown
 	}

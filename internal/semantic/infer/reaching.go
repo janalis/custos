@@ -152,7 +152,7 @@ func (w *elemWrite) known() bool { return w.a != nil || w.inc != nil }
 // (same kill rules as variables), plus the writes later in an enclosing loop
 // (back edge). back flags the latter.
 func (e *Env) reachingWrites(v *syntax.Variable) (ws []*elemWrite, back []bool) {
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(e.File, v)
 	return e.reachingWritesAt(v.Name, v, scope)
 }
 

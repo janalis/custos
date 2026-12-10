@@ -38,7 +38,7 @@ func NativeCurlDefault(ctx *analysis.Context, at syntax.Node, handle syntax.Expr
 	if !initialized || !NativeBuiltin(ctx, init, "curl_init") {
 		return false
 	}
-	for _, call := range ctx.Flow().Calls(syntax.EnclosingVariableScope(at)) {
+	for _, call := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, at)) {
 		if call.Node.Span().Start >= at.Span().Start {
 			continue
 		}
@@ -122,7 +122,7 @@ func NativeStaticLocal(ctx *analysis.Context, e syntax.Expr) bool {
 	if !ok {
 		return false
 	}
-	scope := syntax.EnclosingVariableScope(e)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, e)
 	writes := nativeContractScope(ctx, scope).localWrites(ctx, scope)
 	return variable.NameExpr != nil && len(writes.statics) > 0 || writes.static(variable.Name)
 }

@@ -38,7 +38,7 @@ func (e *Env) ReferenceResult(call syntax.Node, target *syntax.Arg) (Value, bool
 	if !known || !described || !summary.Fixed || !summary.Spares {
 		return Value{}, false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(call))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, call))
 	if !r.complete {
 		return Value{}, false
 	}

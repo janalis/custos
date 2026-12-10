@@ -52,7 +52,7 @@ func (e *Env) inlineStatics(scope syntax.Node) bool {
 			if token.Kind == syntax.TStatic {
 				syntax.InspectFile(e.file, func(n syntax.Node) bool {
 					if _, ok := n.(*syntax.StaticStmt); ok {
-						result[syntax.EnclosingVariableScope(n)] = true
+						result[syntax.EnclosingVariableScopeIn(e.file, n)] = true
 					}
 					return true
 				})

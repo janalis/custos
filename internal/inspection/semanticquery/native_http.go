@@ -18,7 +18,7 @@ func GlobalStateCall(ctx *analysis.Context, at syntax.Node, domain string) *synt
 	if !known {
 		return nil
 	}
-	for _, c := range ctx.Flow().Calls(syntax.EnclosingVariableScope(at)) {
+	for _, c := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, at)) {
 		if call, ok := c.Node.(*syntax.FuncCall); ok && call.Span() == state.Span {
 			return call
 		}

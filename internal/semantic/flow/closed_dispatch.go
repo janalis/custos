@@ -116,7 +116,7 @@ func (e *Env) closedSinks(at syntax.Node) []Sink {
 	if !known {
 		return nil
 	}
-	r := e.scope(syntax.EnclosingVariableScope(at))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, at))
 	if e.reached(at) == followLoose && (!r.complete || !r.closedReceivers[at]) {
 		return nil
 	}

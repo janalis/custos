@@ -29,7 +29,7 @@ func repeatedAccess(ctx *analysis.Context, n syntax.Node, recv syntax.Expr) bool
 	if value == "" {
 		return false
 	}
-	u := valueAccesses(ctx, syntax.EnclosingVariableScope(n), value)
+	u := valueAccesses(ctx, syntax.EnclosingVariableScopeIn(ctx.File, n), value)
 	if u.jumps {
 		return false // statements may not run in source order
 	}

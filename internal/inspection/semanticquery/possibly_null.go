@@ -234,7 +234,7 @@ func neverNullIn(ctx *analysis.Context, cls, name string) bool {
 // call (`while ($e->getPrevious()) { $e = $e->getPrevious(); }`). A value
 // from the function's start must be a parameter whose type excludes null.
 func checkedLocal(ctx *analysis.Context, v *syntax.Variable, t types.Type) bool {
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	defs, entry := flowquery.ReachingAssignmentsIn(ctx.File, scope, v, v.Name)
 	if entry && !nonNullParam(ctx, scope, v.Name) {
 		return false

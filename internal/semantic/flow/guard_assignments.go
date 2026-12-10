@@ -106,7 +106,7 @@ func (e *Env) refineAssigned(operation *syntax.Binary, f *frame, truth bool) {
 	}
 	v.setUnlessFacts(operation, fact.NonFalse, fact.NonNull, false, false)
 	f.setVar(name, v)
-	if e.scopes[syntax.EnclosingVariableScope(stored)].stale[stored] || v.Expr != nil || v.origins() == nil {
+	if e.scopes[syntax.EnclosingVariableScopeIn(e.file, stored)].stale[stored] || v.Expr != nil || v.origins() == nil {
 		return
 	}
 	n := &originSet{items: append([]Origin(nil), v.origins().items...), full: v.origins().full, compressed: v.origins().compressed, other: v.origins().other}

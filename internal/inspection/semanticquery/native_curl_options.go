@@ -23,7 +23,7 @@ func NativeCurlOption(ctx *analysis.Context, at syntax.Node, handle syntax.Expr,
 	if !known || !ok || !NativeBuiltin(ctx, init, "curl_init") {
 		return nil, false
 	}
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	key := "curl.calls:global"
 	if scope != nil {
 		key = "curl.calls:" + strconv.FormatUint(uint64(scope.Span().Start), 10)

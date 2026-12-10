@@ -11,7 +11,7 @@ func (e *Env) statementKill(n syntax.Node) syntax.Span {
 		return syntax.Span{}
 	}
 	if expr, ok := n.(syntax.Expr); ok {
-		if _, arrow := syntax.EnclosingVariableScope(n).(*syntax.ArrowFunction); arrow {
+		if _, arrow := syntax.EnclosingVariableScopeIn(e.File, n).(*syntax.ArrowFunction); arrow {
 			return e.arrowDefinitionSpan(expr)
 		}
 	}
@@ -49,7 +49,7 @@ func (e *Env) statementKill(n syntax.Node) syntax.Span {
 // arrow's expression is evaluated. Walking parents keeps this linear in
 // nesting depth rather than rescanning the expression per definition.
 func (e *Env) arrowDefinitionSpan(expr syntax.Expr) syntax.Span {
-	arrow, ok := syntax.EnclosingVariableScope(expr).(*syntax.ArrowFunction)
+	arrow, ok := syntax.EnclosingVariableScopeIn(e.File, expr).(*syntax.ArrowFunction)
 	if !ok {
 		return syntax.Span{}
 	}

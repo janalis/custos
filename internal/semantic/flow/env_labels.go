@@ -27,7 +27,7 @@ func (e *Env) Labeled(at syntax.Node) bool {
 // LabeledBefore is Labeled for a value checked in one place and used in
 // another: the labels count up to use, the variables are the ones of checked.
 func (e *Env) LabeledBefore(checked, use syntax.Node) bool {
-	scope := syntax.EnclosingVariableScope(use)
+	scope := syntax.EnclosingVariableScopeIn(e.file, use)
 	r := e.scope(scope)
 	if r.labeled == 0 || r.labeled > use.Span().Start {
 		return false

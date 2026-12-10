@@ -132,7 +132,7 @@ func DOMElementHasChildren(ctx *analysis.Context, e syntax.Expr, at syntax.Node)
 		}
 	}
 	found := false
-	for _, record := range ctx.Flow().Calls(syntax.EnclosingVariableScope(at)) {
+	for _, record := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, at)) {
 		c, ok := record.Node.(*syntax.MethodCall)
 		if !ok || !NativeDominates(c, at) || !SameLocalObject(ctx, c.Var, e) {
 			continue

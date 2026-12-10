@@ -165,7 +165,7 @@ func (r *TRules) infer(x syntax.Expr) types.Type {
 						// A guard on the path (`is_string($this->p)`) only
 						// removes members of the declared type.
 						if key := narrowKey(n); key != "" {
-							if t := e.narrowExprAfter(declared, n, key, syntax.EnclosingVariableScope(n), 0); narrows(t, declared) {
+							if t := e.narrowExprAfter(declared, n, key, syntax.EnclosingVariableScopeIn(e.File, n), 0); narrows(t, declared) {
 								return t
 							}
 						}
@@ -500,7 +500,7 @@ func (r *TRules) variable(v *syntax.Variable) types.Type {
 	if v.Name == "this" {
 		return r.Env.TypeOf(v)
 	}
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(r.Env.File, v)
 	if h, ok := scope.(*syntax.PropertyHook); ok && len(h.Params) == 0 && strings.EqualFold(h.Name.Value, "set") && v.Name == "value" {
 		return r.Env.TypeOf(v)
 	}

@@ -410,7 +410,7 @@ func (e *Env) dynamicRead(v *syntax.Variable) (clob, undef bool) {
 	if f, ok := e.dynReads[v]; ok {
 		return f&1 != 0, f&2 != 0
 	}
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(e.File, v)
 	sv := e.scopeVars(scope)
 	defs := sv.defs[v.Name]
 	if len(defs) == 0 || len(defs) > maxVarDefs {

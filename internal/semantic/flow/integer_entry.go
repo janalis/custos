@@ -12,7 +12,7 @@ func (e *Env) IntEntry(x syntax.Expr) (int64, bool) {
 	if plainVariable(x) == "" {
 		return 0, false
 	}
-	scope := syntax.EnclosingVariableScope(x)
+	scope := syntax.EnclosingVariableScopeIn(e.file, x)
 	for _, p := range syntax.VariableScopeParams(scope) {
 		if p.ByRef {
 			return 0, false
@@ -30,7 +30,7 @@ func (e *Env) IntEntry(x syntax.Expr) (int64, bool) {
 	// The replay visits an acyclic prefix of the already complete scope.
 	// Its cloned memo retains normal callee results, and it cannot require
 	// more transfer work than that completed analysis.
-	r := twin.followMode(syntax.EnclosingVariableScope(x), nil, true, x)
+	r := twin.followMode(syntax.EnclosingVariableScopeIn(e.file, x), nil, true, x)
 	value := r.values.at(x)
 	lo, hi, known := integerBounds(value)
 	return lo, value.Complete && known && lo == hi

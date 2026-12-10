@@ -17,7 +17,7 @@ func (e *Env) IntRange(x syntax.Expr) (lo, hi int64, known bool) {
 	if x == nil {
 		return 0, 0, false
 	}
-	for _, p := range syntax.VariableScopeParams(syntax.EnclosingVariableScope(x)) {
+	for _, p := range syntax.VariableScopeParams(syntax.EnclosingVariableScopeIn(e.file, x)) {
 		if p.ByRef {
 			return 0, 0, false
 		}

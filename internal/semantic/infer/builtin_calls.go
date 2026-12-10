@@ -196,7 +196,7 @@ func (e *Env) overrideType(n *syntax.FuncCall, name *syntax.Name) (types.Type, b
 					case "reset", "end", "array_pop", "array_shift":
 						return el, true
 					case "current":
-						if v, ok := syntax.UnwrapParens(a).(*syntax.Variable); ok && v.Name != "" && !e.pointerMoved(syntax.EnclosingVariableScope(v), v.Name) {
+						if v, ok := syntax.UnwrapParens(a).(*syntax.Variable); ok && v.Name != "" && !e.pointerMoved(syntax.EnclosingVariableScopeIn(e.File, v), v.Name) {
 							return el, true
 						}
 					}

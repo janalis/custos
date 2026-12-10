@@ -135,7 +135,7 @@ func (c *pureCompiler) instanceCall(node *syntax.MethodCall) *pureExpr {
 	if !fixed || node.NullSafe || plainVariable(node.Var) != "this" {
 		return nil
 	}
-	scope := syntax.EnclosingVariableScope(node)
+	scope := syntax.EnclosingVariableScopeIn(c.env.file, node)
 	method, ok := scope.(*syntax.Method)
 	if !ok || method.Modifiers.Has(syntax.TStatic) {
 		return nil

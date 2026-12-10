@@ -126,7 +126,7 @@ func (e *Env) CompressedOrigins(x syntax.Expr) bool {
 	if x == nil {
 		return false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	v := r.values.at(x)
 	return r.complete && v.Expr == nil && v.origins() != nil && v.origins().compressed
 }
@@ -134,7 +134,7 @@ func (e *Env) CompressedOrigins(x syntax.Expr) bool {
 // ProducerBudgetExceeded distinguishes an exhausted host scope from contract
 // compression. Neither lexical history nor representative sampling repairs it.
 func (e *Env) ProducerBudgetExceeded(x syntax.Expr) bool {
-	return x != nil && e.scope(syntax.EnclosingVariableScope(x)).spent
+	return x != nil && e.scope(syntax.EnclosingVariableScopeIn(e.file, x)).spent
 }
 
 // Origin allocations may use the reserved tail for compact representatives;

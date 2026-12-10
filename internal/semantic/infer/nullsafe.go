@@ -80,7 +80,7 @@ func (e *Env) inferNullsafe(x syntax.Expr) types.Type {
 	}
 	t = types.Union(t, types.Null)
 	if key := narrowKey(x); key != "" && !t.IsUnknown() {
-		t = e.narrowExpr(t, x, key, syntax.EnclosingVariableScope(x))
+		t = e.narrowExpr(t, x, key, syntax.EnclosingVariableScopeIn(e.File, x))
 	}
 	return t
 }

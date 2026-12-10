@@ -287,7 +287,7 @@ func NativeCallSucceeded(ctx *analysis.Context, c, at syntax.Expr) bool {
 // NativeStreamCalls includes guarded stream operations preceding the use.
 func NativeStreamCalls(ctx *analysis.Context, at, h syntax.Expr, names ...string) []*syntax.FuncCall {
 	var out []*syntax.FuncCall
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	for _, event := range ContractEvents(ctx, scope) {
 		if event.Span().Start >= at.Span().Start {
 			break
@@ -421,7 +421,7 @@ func nativeLocalValueOf(ctx *analysis.Context, e syntax.Expr, failure string, pr
 	if reaching, single := ctx.Flow().Reaching(e); produced != nil && !single && len(reaching) > 0 {
 		return nil
 	}
-	scope := syntax.EnclosingVariableScope(e)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, e)
 	facts := nativeContractScope(ctx, scope)
 	var value syntax.Expr
 	writes := 0
@@ -600,7 +600,7 @@ func nativeContractScope(ctx *analysis.Context, scope syntax.Node) *nativeContra
 // proven allocation, including factory allocations without graph identities.
 func nativeMethodStateCalls(ctx *analysis.Context, at syntax.Node, e syntax.Expr, names ...string) []*syntax.MethodCall {
 	var out []*syntax.MethodCall
-	for _, n := range ContractEvents(ctx, syntax.EnclosingVariableScope(at)) {
+	for _, n := range ContractEvents(ctx, syntax.EnclosingVariableScopeIn(ctx.File, at)) {
 		if n.Span().Start >= at.Span().Start {
 			break
 		}

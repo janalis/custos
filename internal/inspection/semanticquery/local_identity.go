@@ -13,7 +13,7 @@ func OutputParameterCall(ctx *analysis.Context, at syntax.Node, value syntax.Exp
 	if !ok {
 		return nil
 	}
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	calls := ctx.Flow().Calls(scope)
 	if len(calls) > 256 {
 		return nil
@@ -49,7 +49,7 @@ func OutputParameterCall(ctx *analysis.Context, at syntax.Node, value syntax.Exp
 		if n.Span().Start >= at.Span().Start {
 			return false
 		}
-		if n != scope && syntax.EnclosingVariableScope(n) != scope {
+		if n != scope && syntax.EnclosingVariableScopeIn(ctx.File, n) != scope {
 			return false
 		}
 		return true
@@ -125,7 +125,7 @@ func SameStableLocal(ctx *analysis.Context, a, b syntax.Expr) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	facts := nativeContractScope(ctx, syntax.EnclosingVariableScope(a))
+	facts := nativeContractScope(ctx, syntax.EnclosingVariableScopeIn(ctx.File, a))
 	events := facts.nodes
 	if events == nil {
 		return false
@@ -152,7 +152,7 @@ func SameStableLocal(ctx *analysis.Context, a, b syntax.Expr) bool {
 	}
 	av, aok := syntax.UnwrapParens(a).(*syntax.Variable)
 	bv, bok := syntax.UnwrapParens(b).(*syntax.Variable)
-	if !aok || !bok || av.Name != bv.Name || syntax.EnclosingVariableScope(a) != syntax.EnclosingVariableScope(b) {
+	if !aok || !bok || av.Name != bv.Name || syntax.EnclosingVariableScopeIn(ctx.File, a) != syntax.EnclosingVariableScopeIn(ctx.File, b) {
 		return false
 	}
 	start, end := a.Span().End, b.Span().Start
@@ -161,7 +161,7 @@ func SameStableLocal(ctx *analysis.Context, a, b syntax.Expr) bool {
 	}
 	// Only a write of the variable itself separates the two reads; using it
 	// as an index or a property name of another target does not.
-	if facts.localWrites(ctx, syntax.EnclosingVariableScope(a)).rebound(av.Name, start, end) {
+	if facts.localWrites(ctx, syntax.EnclosingVariableScopeIn(ctx.File, a)).rebound(av.Name, start, end) {
 		return false
 	}
 	for _, event := range events {
@@ -186,7 +186,7 @@ func SameStableLocal(ctx *analysis.Context, a, b syntax.Expr) bool {
 // calls of the scope of at, nested scopes excluded, cached per scope; none
 // when there are more than 512.
 func ScopeCallEvents(ctx *analysis.Context, at syntax.Node) []syntax.Node {
-	return ContractEvents(ctx, syntax.EnclosingVariableScope(at))
+	return ContractEvents(ctx, syntax.EnclosingVariableScopeIn(ctx.File, at))
 }
 
 // OriginCall returns the call to one of the builtins names that the local e
@@ -230,7 +230,7 @@ func EarlierMethodCalls(ctx *analysis.Context, at, receiver syntax.Expr, class s
 // ObjectMethodHistory retains ordered same-object calls; ambiguous path effects
 // discard the complete state history rather than inventing a state transition.
 func ObjectMethodHistory(ctx *analysis.Context, at, obj syntax.Expr) []*syntax.MethodCall {
-	calls := ctx.Flow().Calls(syntax.EnclosingVariableScope(at))
+	calls := ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, at))
 	if len(calls) > 256 {
 		return nil
 	}
@@ -255,7 +255,7 @@ func MembersUnwrittenBefore(ctx *analysis.Context, obj syntax.Expr, at syntax.No
 	}
 	good := true
 	visited := 0
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	visit := func(n syntax.Node) bool {
 		if n != scope && syntax.IsVariableScope(n) {
 			return false
@@ -402,7 +402,7 @@ func escapeCandidatesOf(ctx *analysis.Context, scope syntax.Node, opaque bool) e
 
 // UnaliasedLocal rejects escaping aliases using bounded cached syntax.
 func UnaliasedLocal(ctx *analysis.Context, obj syntax.Expr, at syntax.Node) bool {
-	candidates := escapeCandidatesOf(ctx, syntax.EnclosingVariableScope(at), false)
+	candidates := escapeCandidatesOf(ctx, syntax.EnclosingVariableScopeIn(ctx.File, at), false)
 	if !candidates.known {
 		return false
 	}
@@ -438,7 +438,7 @@ func handleUnescaped(ctx *analysis.Context, handle syntax.Expr, at syntax.Node) 
 }
 
 func nativeHandleUnescaped(ctx *analysis.Context, handle syntax.Expr, at syntax.Node, allowLocalCopies bool) bool {
-	candidates := escapeCandidatesOf(ctx, syntax.EnclosingVariableScope(at), true)
+	candidates := escapeCandidatesOf(ctx, syntax.EnclosingVariableScopeIn(ctx.File, at), true)
 	if !candidates.known {
 		return false
 	}
@@ -493,7 +493,7 @@ func nativeHandleUnescaped(ctx *analysis.Context, handle syntax.Expr, at syntax.
 
 // LocalEvents returns bounded lexical effects, excluding nested scopes.
 func LocalEvents(ctx *analysis.Context, at syntax.Node) []syntax.Node {
-	return ContractEvents(ctx, syntax.EnclosingVariableScope(at))
+	return ContractEvents(ctx, syntax.EnclosingVariableScopeIn(ctx.File, at))
 }
 
 // SameLocalObject compares retained local binding provenance when the flow

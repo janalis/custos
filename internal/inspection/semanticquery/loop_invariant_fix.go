@@ -109,10 +109,10 @@ func LoopInvariantComputation(ctx *analysis.Context, call *syntax.FuncCall, fami
 		return true, nil
 	}
 	cache := fmt.Sprintf("$__custosInvariant%d", call.Span().Start)
-	names := ctx.Shared(loopCacheNamesKey{syntax.EnclosingVariableScope(loop)}, func() any {
+	names := ctx.Shared(loopCacheNamesKey{syntax.EnclosingVariableScopeIn(ctx.File, loop)}, func() any {
 		names := map[string]bool{}
 		// The completed file barrier already bounded all nested nodes.
-		syntax.Inspect(syntax.EnclosingVariableScope(loop), func(n syntax.Node) bool {
+		syntax.Inspect(syntax.EnclosingVariableScopeIn(ctx.File, loop), func(n syntax.Node) bool {
 			if v, ok := n.(*syntax.Variable); ok {
 				names["$"+v.Name] = true
 			}

@@ -21,7 +21,7 @@ func (e *Env) transfer(n syntax.Node, f *frame, r *scopeResult) {
 		if n.Expr == nil {
 			v = nullResult()
 		}
-		if n.Expr != nil && !v.plain && returnsText(syntax.EnclosingVariableScope(n)) {
+		if n.Expr != nil && !v.plain && returnsText(syntax.EnclosingVariableScopeIn(e.file, n)) {
 			// The declared type converts an object to text.
 			r.runs = true
 		}
@@ -81,7 +81,7 @@ func (e *Env) transfer(n syntax.Node, f *frame, r *scopeResult) {
 			rebind(x, f, r)
 		}
 	case *syntax.StaticStmt:
-		scope := syntax.EnclosingVariableScope(n)
+		scope := syntax.EnclosingVariableScopeIn(e.file, n)
 		for _, x := range n.Vars {
 			name := x.Var.Name
 			known, seen := r.statics[name]
