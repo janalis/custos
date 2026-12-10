@@ -61,8 +61,12 @@ func (e *Env) refine(expr syntax.Expr, f *frame, truth bool) {
 			exclude(n.Expr, f, true, true)
 		}
 	case *syntax.Unary:
-		if n.Op.Kind == syntax.TExclaim {
+		switch n.Op.Kind {
+		case syntax.TExclaim:
 			e.refine(n.Expr, f, !truth)
+		case syntax.TAt:
+			// Silencing errors leaves the value tested as it is.
+			e.refine(n.Expr, f, truth)
 		}
 	case *syntax.Binary:
 		e.refineBinary(n, f, truth)

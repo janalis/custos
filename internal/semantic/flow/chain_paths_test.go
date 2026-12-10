@@ -149,3 +149,26 @@ func TestMixedChainsWhereEveryOperandRan(t *testing.T) {
 		}
 	}
 }
+
+func TestSilencedConditionsTestWhatTheySilence(t *testing.T) {
+	for _, tc := range []struct {
+		src     string
+		tainted bool
+	}{
+		{`function t() { $x = $_GET['x']; if (@($x === 'ls')) { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (!@($x !== 'ls')) { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@($x === 'ls')) {} else { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if (@($c && ($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d && @($c && ($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if (!@($c || !($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; $d && @($c && ($x = 'ls')) ? probe($x) : 0; }`, false},
+		{`function t($c) { $x = $_GET['x']; if (@($c && ($x = 'ls'))) {} else { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if (@($c || ($x = 'ls'))) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d && @($c && ($x = 'ls'))) {} probe($x); }`, true},
+	} {
+		e, f := environment(t, tc.src, nil)
+		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
+			t.Errorf("%s: tainted %v, want %v", tc.src, got, tc.tainted)
+		}
+	}
+}
