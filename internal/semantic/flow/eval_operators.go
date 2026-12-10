@@ -89,7 +89,19 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 		firstDepth = depth
 	}
 	var c chainState
-	v := e.eval(first, f, r, firstDepth)
+	var v Value
+	// A first operand that is itself a chain, `$a && $b` in
+	// `$a && $b and $c`, goes on with this one where every operand of it ran:
+	// this chain runs on from that path, not from the paths joined back.
+	evalFirst := func() { v = e.eval(first, f, r, firstDepth) }
+	goesOn := top.Op.Kind == syntax.TBooleanAnd || top.Op.Kind == syntax.TAnd
+	if inner, truth := chainOf(first); inner != nil && truth == goesOn {
+		if run, _, ran := e.evalCondition(first, f, r, evalFirst); ran {
+			c.start, c.started = run, true
+		}
+	} else {
+		evalFirst()
+	}
 	for i, n := range levels {
 		c.last = i == inner
 		right := e.shortCircuit(n, f, &c, r, depth)
@@ -177,6 +189,10 @@ type chainState struct {
 	anyLeft bool
 	// last marks the operation that ends the chain.
 	last bool
+	// start, once started, is where the first operand goes on with the
+	// chain, when it is not the frame the paths of that operand joined in.
+	start   frame
+	started bool
 }
 
 // shortCircuit evaluates the right operand of a logical operator, which
@@ -204,6 +220,9 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 	}
 	if c.anyLeft {
 		skipped = rejoin(c.left, skipped, r)
+	}
+	if c.started {
+		*f, c.start, c.started = c.start, frame{}, false
 	}
 	e.refine(tested, f, deciding)
 	stored := assignedInPlace(n.Right)
