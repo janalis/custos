@@ -142,8 +142,9 @@ func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, r *scopeResult)
 }
 
 // chainOf names the logical chain a condition tests, through parentheses,
-// negations and silencing `@`, and the truth of the condition where every operand of the
-// chain ran: true for `&&`, false for `||`, the other way under a negation.
+// negations and silencing `@`, and the truth of the condition where every
+// operand of the chain ran: true for `&&`, false for `||`, the other way
+// under a negation.
 func chainOf(cond syntax.Expr) (*syntax.Binary, bool) {
 	truth := true
 	for {
