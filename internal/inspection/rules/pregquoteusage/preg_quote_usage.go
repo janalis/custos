@@ -122,7 +122,7 @@ func pregQuoteStoredEscaped(ctx *analysis.Context, call *syntax.FuncCall) bool {
 	if _, ok := as.Parent().(*syntax.ExprStmt); !ok {
 		return false
 	}
-	scope := syntax.EnclosingFuncLike(as)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, as)
 	if scope == nil {
 		return false // file scope: included files share the variable
 	}

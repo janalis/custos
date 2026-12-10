@@ -87,7 +87,7 @@ func (unsupportedStringOffsetOperations) Check(ctx *analysis.Context, n syntax.N
 	} else {
 		return
 	}
-	fn := syntax.EnclosingFuncLike(target)
+	fn := syntax.EnclosingVariableScopeIn(ctx.File, target)
 	if fn == nil { // D5
 		return
 	}

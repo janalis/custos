@@ -67,7 +67,7 @@ func inclusionOnceFlagVariable(ctx *analysis.Context, inc *syntax.Include) bool 
 	if _, stmt := as.Parent().(*syntax.ExprStmt); !stmt && !testedForSuccess(as) {
 		return false
 	}
-	scope := syntax.EnclosingFuncLike(inc)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, inc)
 	if boundByReference(scope, target.Name) {
 		return false
 	}

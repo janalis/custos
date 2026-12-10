@@ -58,7 +58,7 @@ func (r unnecessaryCasting) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	if v, ok := a.(*syntax.Variable); ok && v.NameExpr == nil { // D3a
-		for _, p := range syntax.FuncLikeParams(syntax.EnclosingFuncLike(a)) {
+		for _, p := range syntax.FuncLikeParams(syntax.EnclosingVariableScopeIn(ctx.File, a)) {
 			if p.Var != nil && p.Var.Name == v.Name && p.Type == nil {
 				return
 			}

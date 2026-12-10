@@ -26,14 +26,26 @@ func deepChain(t *testing.T, n int) *File {
 	return f
 }
 
-// The indexed lookup finds the scope a climb finds, for every node.
+// The indexed lookups find what a climb finds, for every node.
 func TestEnclosingVariableScopeInAgreesWithTheClimb(t *testing.T) {
 	f := deepChain(t, 200)
 	nodes := 0
+	exprTop := func(n Node) Node {
+		for {
+			p := n.Parent()
+			if _, expr := p.(Expr); !expr || IsFuncLike(p) {
+				return n
+			}
+			n = p
+		}
+	}
 	InspectFile(f, func(n Node) bool {
 		nodes++
 		if got, want := EnclosingVariableScopeIn(f, n), EnclosingVariableScope(n); got != want {
-			t.Fatalf("%T at %d: %v, want %v", n, n.Span().Start, got, want)
+			t.Fatalf("scope of %T at %d: %v, want %v", n, n.Span().Start, got, want)
+		}
+		if got, want := ExprTopIn(f, n), exprTop(n); got != want {
+			t.Fatalf("top of %T at %d: %T, want %T", n, n.Span().Start, got, want)
 		}
 		return true
 	})
@@ -65,6 +77,9 @@ func TestEnclosingVariableScopeInFallbacks(t *testing.T) {
 	for _, file := range []*File{nil, f, other} {
 		if scope, ok := EnclosingVariableScopeIn(file, v).(*Function); !ok || scope.Name.Value != "g" {
 			t.Errorf("%v: scope %v", file == nil, scope)
+		}
+		if _, ok := ExprTopIn(file, v).Parent().(*ExprStmt); !ok {
+			t.Errorf("%v: top %T", file == nil, ExprTopIn(file, v))
 		}
 	}
 	if top, v := parse("<?php " + deep + ";"); EnclosingVariableScopeIn(top, v) != nil {

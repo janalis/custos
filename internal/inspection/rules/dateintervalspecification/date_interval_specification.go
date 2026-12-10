@@ -135,7 +135,7 @@ func specSettled(ctx *analysis.Context, e syntax.Expr, seen map[syntax.Node]bool
 // variableSettled reports whether the local v only ever holds the values
 // of its plain `=` assignments, themselves settled.
 func variableSettled(ctx *analysis.Context, v *syntax.Variable, seen map[syntax.Node]bool) bool {
-	scope := syntax.EnclosingFuncLike(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	if entersScope(scope, v.Name) || callsExtract(scope) {
 		return false
 	}

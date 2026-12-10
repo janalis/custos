@@ -27,7 +27,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !astquery.Mentions(ctx.File, "pcntl_fork") {
 		return
 	}
-	if !flowquery.Reachable(n, syntax.EnclosingFuncLike(n)) {
+	if !flowquery.Reachable(ctx.File, n, syntax.EnclosingVariableScopeIn(ctx.File, n)) {
 		return
 	}
 	branch := n.(*syntax.If)

@@ -56,7 +56,7 @@ func referenceEscapes(ctx *analysis.Context, at syntax.Node, arg syntax.Expr) bo
 		return false
 	}
 	name := ctx.Text(v)
-	scope := syntax.EnclosingFuncLike(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	found := false
 	visit := func(n syntax.Node) bool {
 		switch x := n.(type) {

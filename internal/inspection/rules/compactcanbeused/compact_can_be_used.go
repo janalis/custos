@@ -42,7 +42,7 @@ func (compactCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 	// An arrow function captures only the variables its body names:
 	// compact('a') there sees its own parameters, nothing else (custos
 	// diverges).
-	if fn, ok := syntax.EnclosingFuncLike(arr).(*syntax.ArrowFunction); ok && !arrowParamsCover(fn, names) {
+	if fn, ok := syntax.EnclosingVariableScopeIn(ctx.File, arr).(*syntax.ArrowFunction); ok && !arrowParamsCover(fn, names) {
 		return
 	}
 	// A namespaced compact() would capture a bare call.

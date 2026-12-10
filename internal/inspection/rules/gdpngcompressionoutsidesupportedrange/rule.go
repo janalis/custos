@@ -41,7 +41,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 // then not a proven level. Arguments of unresolved or by-reference calls are
 // already refused by the value resolver.
 func rewrittenOutOfBand(ctx *analysis.Context, call *syntax.FuncCall, level syntax.Expr) bool {
-	scope := syntax.EnclosingFuncLike(call)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, call)
 	seen := map[string]bool{}
 	var names []string
 	collect := func(e syntax.Node) {

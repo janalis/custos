@@ -46,7 +46,7 @@ func StaticMemberClasses(ctx *analysis.Context, class syntax.Expr) (classes []st
 	}
 	switch strings.ToLower(name.Value) {
 	case "self", "static", "parent":
-		switch syntax.EnclosingFuncLike(name).(type) {
+		switch syntax.EnclosingVariableScopeIn(ctx.File, name).(type) {
 		case *syntax.Closure, *syntax.ArrowFunction:
 			return nil, false
 		}

@@ -360,7 +360,7 @@ func (r returnTypeCanBeDeclared) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		if !abstract {
 			fr := rtdFirstReturn(m.Body)
-			if fr != nil && syntax.EnclosingFuncLike(fr) != syntax.Node(m) {
+			if fr != nil && syntax.EnclosingVariableScopeIn(ctx.File, fr) != syntax.Node(m) {
 				fr = nil
 			}
 			if fr != nil {

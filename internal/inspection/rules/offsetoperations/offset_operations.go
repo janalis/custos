@@ -300,7 +300,7 @@ func offsetRebound(ctx *analysis.Context, e syntax.Expr) bool {
 		return false
 	}
 	// Variable-variables have no accesses: never rebound here.
-	for _, acc := range flowquery.VarAccesses(ctx.File, syntax.EnclosingFuncLike(v), v.Name) {
+	for _, acc := range flowquery.VarAccesses(ctx.File, syntax.EnclosingVariableScopeIn(ctx.File, v), v.Name) {
 		if acc.By != nil {
 			continue
 		}

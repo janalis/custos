@@ -366,7 +366,7 @@ func putEmpty(ctx *analysis.Context, c phpunit.PuCall, args []syntax.Expr) (putS
 // putDefined reports whether the local variable v is certainly defined
 // where it is read: it is a parameter, or an assignment always precedes it.
 func putDefined(ctx *analysis.Context, v *syntax.Variable) bool {
-	scope := syntax.EnclosingFuncLike(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	params, _ := astquery.ScopeParts(scope)
 	for _, p := range params {
 		if p.Var != nil && p.Var.Name == v.Name {

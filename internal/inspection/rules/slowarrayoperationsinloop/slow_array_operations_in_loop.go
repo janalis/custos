@@ -486,7 +486,7 @@ func forSubjectChange(ctx *analysis.Context, f *syntax.For, call *syntax.FuncCal
 	// A reference made anywhere in the scope lets a write under another name
 	// change the measured value. A reference to an element of the measured
 	// value itself cannot change its length.
-	scope := syntax.EnclosingFuncLike(f)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, f)
 	aliased := func(e syntax.Expr) bool {
 		p, exact := reach(e)
 		return p != nil && (exact || p != full)
@@ -687,7 +687,7 @@ type forNames struct {
 }
 
 func newForNames(ctx *analysis.Context, f *syntax.For) *forNames {
-	scope := syntax.EnclosingFuncLike(f)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, f)
 	used := map[string]bool{}
 	collect := func(n syntax.Node) {
 		syntax.Inspect(n, func(c syntax.Node) bool {

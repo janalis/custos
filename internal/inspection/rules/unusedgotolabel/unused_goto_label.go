@@ -14,7 +14,7 @@ func (unusedGotoLabel) ID() string               { return "UnusedGotoLabel" }
 func (unusedGotoLabel) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KLabel} }
 func (unusedGotoLabel) Check(ctx *analysis.Context, n syntax.Node) {
 	l := n.(*syntax.Label)
-	fn := syntax.EnclosingFuncLike(l) // D1
+	fn := syntax.EnclosingVariableScopeIn(ctx.File, l) // D1
 	if _, hook := fn.(*syntax.PropertyHook); hook && ctx.File.Recovered() {
 		return
 	}

@@ -132,7 +132,7 @@ func puCompatibilityLayer(ctx *analysis.Context, call syntax.Node, repl string) 
 			}
 		}
 	}
-	m, ok := syntax.EnclosingFuncLike(call).(*syntax.Method)
+	m, ok := syntax.EnclosingVariableScopeIn(ctx.File, call).(*syntax.Method)
 	return ok && strings.EqualFold(m.Name.Value, repl)
 }
 

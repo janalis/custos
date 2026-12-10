@@ -152,7 +152,7 @@ func outerLoopLeaving(loop syntax.Node, name string) syntax.Node {
 
 // checkUnset implements part B (D4-D6).
 func (alterInForeach) checkUnset(ctx *analysis.Context, f *syntax.Foreach, name string) {
-	if syntax.EnclosingFuncLike(f) == nil { // E5: at file scope the unset keeps the global scope clean
+	if syntax.EnclosingVariableScopeIn(ctx.File, f) == nil { // E5: at file scope the unset keeps the global scope clean
 		return
 	}
 	cur := f
@@ -175,7 +175,7 @@ func (alterInForeach) checkUnset(ctx *analysis.Context, f *syntax.Foreach, name 
 	u := next.(*syntax.Unset) // D6
 	for _, v := range u.Vars {
 		if vn, ok := astquery.PlainVariableName(v); ok && vn == name {
-			if boundByReference(syntax.EnclosingFuncLike(f), name, u) {
+			if boundByReference(syntax.EnclosingVariableScopeIn(ctx.File, f), name, u) {
 				return // E6: the unset releases a reference made elsewhere
 			}
 			ctx.ReportSeverity(v.Span(), diagnostic.SeverityInfo, "'$"+name+"' is not a reference here; unsetting it is unnecessary.")

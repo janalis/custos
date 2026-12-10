@@ -47,7 +47,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if property == nil || !property.Readonly {
 		return
 	}
-	method, ok := syntax.EnclosingFuncLike(assign).(*syntax.Method)
+	method, ok := syntax.EnclosingVariableScopeIn(ctx.File, assign).(*syntax.Method)
 	if ok && strings.EqualFold(method.Name.Value, "__clone") && ctx.PHP.AtLeast(phpversion.PHP83) {
 		return
 	}

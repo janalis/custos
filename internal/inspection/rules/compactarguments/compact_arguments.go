@@ -20,12 +20,12 @@ func (compactArguments) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ctx.IsGlobalFunctionCall(call, "compact") || call.Args == nil || len(call.Args.Args) == 0 { // D1, D2
 		return
 	}
-	scope := syntax.EnclosingFuncLike(call) // D3
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, call) // D3
 	for scope != nil {
 		if _, arrow := scope.(*syntax.ArrowFunction); !arrow {
 			break
 		}
-		scope = syntax.EnclosingFuncLike(scope) // arrow functions share the parent scope
+		scope = syntax.EnclosingVariableScopeIn(ctx.File, scope) // arrow functions share the parent scope
 	}
 	if scope == nil {
 		return

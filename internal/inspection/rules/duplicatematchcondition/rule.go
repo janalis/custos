@@ -110,7 +110,7 @@ func conditionKey(ctx *analysis.Context, condition syntax.Expr) string {
 // write, no catch/foreach/global/static/unset binding, no by-reference
 // closure capture, and no construct writing variables by name in the scope.
 func stableLocal(ctx *analysis.Context, v *syntax.Variable) bool {
-	scope := syntax.EnclosingFuncLike(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	if scope == nil {
 		return false
 	}

@@ -68,7 +68,7 @@ type npeUnit struct {
 // statement list) or a possibly-null rule enabled in the run reports it
 // (E12).
 func (u *npeUnit) emit(x syntax.Expr, span syntax.Span) {
-	if flowquery.Reachable(x, u.fn) && !u.reportedElsewhere(x) {
+	if flowquery.Reachable(u.ctx.File, x, u.fn) && !u.reportedElsewhere(x) {
 		u.report(span)
 	}
 }

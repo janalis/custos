@@ -113,7 +113,7 @@ func localLiteral(ctx *analysis.Context, v *syntax.Variable) *syntax.Literal {
 		return nil
 	}
 	// A complete value set implies a function scope with a body.
-	if _, body := astquery.ScopeParts(syntax.EnclosingFuncLike(v)); !stableLocal(ctx, body, v.Name) {
+	if _, body := astquery.ScopeParts(syntax.EnclosingVariableScopeIn(ctx.File, v)); !stableLocal(ctx, body, v.Name) {
 		return nil
 	}
 	return lit

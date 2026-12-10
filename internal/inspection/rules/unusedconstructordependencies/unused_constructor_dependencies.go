@@ -70,7 +70,7 @@ func (unusedConstructorDependencies) Check(ctx *analysis.Context, n syntax.Node)
 	ctorRefs := map[string][]syntax.Expr{} // D4
 	used := map[string]bool{}              // D5
 	collectPropRefs(ctx, ctor.Body, fqn, candidates, func(name string, ref syntax.Expr) {
-		if syntax.EnclosingFuncLike(ref) != syntax.Node(ctor) {
+		if syntax.EnclosingVariableScopeIn(ctx.File, ref) != syntax.Node(ctor) {
 			// D4a: inside a closure/arrow function defined in the
 			// constructor (it may run later): a read is a use, a plain
 			// write is ignored.

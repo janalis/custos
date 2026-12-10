@@ -48,7 +48,7 @@ func (issetArgumentExistence) candidate(ctx *analysis.Context, e syntax.Expr) {
 	if syntax.Superglobal(name) || issetSpecialNames[name] { // D4
 		return
 	}
-	fn := syntax.EnclosingFuncLike(v)
+	fn := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	if hook, ok := fn.(*syntax.PropertyHook); ok {
 		if ctx.File.Recovered() || hook.Name != nil && strings.EqualFold(hook.Name.Value, "set") && len(hook.Params) == 0 && name == "value" {
 			return

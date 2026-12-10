@@ -165,7 +165,7 @@ func (r hostnameSubstitution) checkAssign(ctx *analysis.Context, a *syntax.Assig
 		if t.NameExpr != nil || t.Name == "" {
 			return
 		}
-		fn := syntax.EnclosingFuncLike(s)
+		fn := syntax.EnclosingVariableScopeIn(ctx.File, s)
 		if fn == nil { // D6
 			if hostLikeName(t.Name) {
 				ctx.ReportNode(s, hostnameStoredMsg)
@@ -247,7 +247,7 @@ func hostLikeName(name string) bool {
 
 // whitelisted implements D7 for the source access itself.
 func whitelisted(ctx *analysis.Context, s *syntax.ArrayDimFetch) bool {
-	fn := syntax.EnclosingFuncLike(s)
+	fn := syntax.EnclosingVariableScopeIn(ctx.File, s)
 	if fn == nil {
 		return false
 	}
@@ -265,7 +265,7 @@ func validated(ctx *analysis.Context, fn syntax.Node, src *syntax.Assign, name s
 	return hasInArray(ctx, fn, func(call *syntax.FuncCall, first syntax.Expr) bool {
 		v, ok := first.(*syntax.Variable)
 		return ok && v.NameExpr == nil && v.Name == name &&
-			call.Span().Start >= src.Span().End && syntax.EnclosingFuncLike(call) == fn
+			call.Span().Start >= src.Span().End && syntax.EnclosingVariableScopeIn(ctx.File, call) == fn
 	})
 }
 

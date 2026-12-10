@@ -257,7 +257,7 @@ func redundantTypeCheck(ctx *analysis.Context, n syntax.Node) (typeCheck, bool) 
 		return typeCheck{}, false
 	}
 	if verdict == types.No && parameterChecks[fn] && namedFunctionParameter(subject) &&
-		ctx.RuleChecks("CallableParameterUseCaseInTypeContext", syntax.EnclosingFuncLike(subject)) {
+		ctx.RuleChecks("CallableParameterUseCaseInTypeContext", syntax.EnclosingVariableScopeIn(ctx.File, subject)) {
 		return typeCheck{}, false
 	}
 	return out, true
@@ -482,7 +482,7 @@ func exactOperand(ctx *analysis.Context, x syntax.Expr) bool {
 	if !ok || v.NameExpr != nil {
 		return false
 	}
-	scope := syntax.EnclosingFuncLike(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	if scope == nil {
 		return false
 	}
@@ -946,7 +946,7 @@ func ownedComparison(ctx *analysis.Context, cmp, x syntax.Expr, lit string) bool
 		if key == "xml_parse" && (ctx.File.Recovered() || !NativeCallbackReachable(ctx, cmp)) {
 			continue
 		}
-		if key == "collator::compare" && !flowquery.Reachable(cmp, syntax.EnclosingFuncLike(cmp)) {
+		if key == "collator::compare" && !flowquery.Reachable(ctx.File, cmp, syntax.EnclosingVariableScopeIn(ctx.File, cmp)) {
 			continue
 		}
 		v := x
@@ -1008,7 +1008,7 @@ func ownerCall(ctx *analysis.Context, x syntax.Expr, key string) bool {
 func origins(ctx *analysis.Context, x syntax.Expr) []syntax.Expr {
 	vals := []syntax.Expr{x}
 	if v, ok := x.(*syntax.Variable); ok {
-		for _, a := range flowquery.VarAccesses(ctx.File, syntax.EnclosingFuncLike(v), v.Name) {
+		for _, a := range flowquery.VarAccesses(ctx.File, syntax.EnclosingVariableScopeIn(ctx.File, v), v.Name) {
 			if as, ok := a.By.(*syntax.Assign); ok && a.Write && as.Var == syntax.Expr(a.Var) {
 				vals = append(vals, syntax.UnwrapParens(as.Value))
 			}

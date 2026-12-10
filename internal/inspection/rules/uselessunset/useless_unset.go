@@ -92,7 +92,7 @@ func (uselessUnset) Check(ctx *analysis.Context, n syntax.Node) {
 		case *syntax.Function, *syntax.Method, *syntax.Closure, *syntax.ArrowFunction, *syntax.ClassLike:
 			return false // D2: nested scopes are separate
 		case *syntax.Unset:
-			if u.Span().Len() == 0 || !flowquery.Reachable(u, n) {
+			if u.Span().Len() == 0 || !flowquery.Reachable(ctx.File, u, n) {
 				return false
 			}
 			for _, v := range u.Vars { // D3

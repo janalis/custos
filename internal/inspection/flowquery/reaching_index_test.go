@@ -123,7 +123,7 @@ func reachingAssignmentsRef(scope, at syntax.Node, name string) (defs []*syntax.
 	entry = !hasKill(nil)
 	kill := lastKill(nil)
 	for _, a := range all {
-		if !Reachable(a, scope) {
+		if !Reachable(nil, a, scope) {
 			continue
 		}
 		if a.Span().End <= atStart { // written before at
