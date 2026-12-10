@@ -167,6 +167,9 @@ type scopeResult struct {
 	chained  *syntax.Binary
 	chainRan *syntax.Binary
 	chainRun frame
+	// chainLeft joins the paths that left chainRan before every operand
+	// ran.
+	chainLeft frame
 
 	resourceInputs     map[uint32]bool
 	fallsThrough       bool

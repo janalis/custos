@@ -99,7 +99,7 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 		}
 	}
 	if c.anyLeft {
-		e.keepRun(top, f, &c, r)
+		e.keepRun(top, f, &c, &c.left, r)
 		*f = rejoin(c.left, *f, r)
 	}
 	return v
@@ -109,13 +109,20 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 // itself a chain, `$a && $b` in `$a && $b and $c` or in `$c and $a && $b`,
 // where every operand of it running goes on with this chain, leaves that
 // path in c.start: this chain runs on from it, not from the paths of the
-// operand joined back.
+// operand joined back. Where every operand of it running stops this chain,
+// `$a && $b` in `$a && $b || $c`, it leaves that path in c.exit: this chain
+// leaves from it.
 func (e *Env) evalOperand(x syntax.Expr, f *frame, c *chainState, r *scopeResult, depth int) Value {
 	var v Value
 	eval := func() { v = e.eval(x, f, r, depth) }
-	if inner, truth := chainOf(x); inner != nil && truth == c.goesOn {
-		if run, _, ran := e.evalCondition(x, f, r, eval); ran {
-			c.start, c.started = run, true
+	if inner, truth := chainOf(x); inner != nil {
+		if paths, ran := e.evalCondition(x, f, r, eval); ran {
+			if truth == c.goesOn {
+				c.start, c.started = paths.run, true
+			} else {
+				// Every operand of x running is where x stops this chain.
+				c.exit, c.exited = paths.run, true
+			}
 		}
 		return v
 	}
@@ -126,8 +133,10 @@ func (e *Env) evalOperand(x syntax.Expr, f *frame, c *chainState, r *scopeResult
 // keepRun keeps, for the condition branching on the chain that ends with
 // the operation n, the path that ran every operand: f, or the path its
 // last operand ran on with (see evalOperand), refined with the outcome of
-// that operand that goes on (see evalCondition).
-func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, r *scopeResult) {
+// that operand that goes on (see evalCondition); and the paths that left
+// the chain, those before its last operand (left) joined with the one
+// its last operand stopped.
+func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, left *frame, r *scopeResult) {
 	if n != r.chained {
 		return
 	}
@@ -138,7 +147,17 @@ func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, r *scopeResult)
 		run = clone(f)
 	}
 	e.refine(n.Right, &run, c.goesOn)
-	r.chainRan, r.chainRun = n, run
+	// The paths that left the chain: those that left before its last
+	// operand, and the one its last operand stopped.
+	var exit frame
+	if c.exited {
+		exit = c.exit
+	} else {
+		exit = clone(f)
+	}
+	e.refine(n.Right, &exit, !c.goesOn)
+	// left is joined into the working frame next: clone marks it shared.
+	r.chainRan, r.chainRun, r.chainLeft = n, run, rejoin(clone(left), exit, r)
 }
 
 // chainOf names the logical chain a condition tests, through parentheses,
@@ -178,23 +197,38 @@ func chainOf(cond syntax.Expr) (*syntax.Binary, bool) {
 // condition tests, and the condition's truth there, when the chain records
 // one: refining the frame that joined the paths leaving the chain early
 // cannot tell that path apart from them.
-func (e *Env) evalCondition(cond syntax.Expr, f *frame, r *scopeResult, eval func()) (frame, bool, bool) {
+func (e *Env) evalCondition(cond syntax.Expr, f *frame, r *scopeResult, eval func()) (chainPaths, bool) {
 	chain, truth := chainOf(cond)
 	if chain == nil {
 		eval()
-		return frame{}, false, false
+		return chainPaths{}, false
 	}
 	outer := r.chained
 	r.chained, r.chainRan = chain, nil
 	eval()
 	r.chained = outer
 	if r.chainRan != chain {
-		return frame{}, false, false
+		return chainPaths{}, false
 	}
-	r.chainRan = nil
-	run := r.chainRun
-	r.chainRun = frame{}
-	return run, truth, true
+	paths := chainPaths{run: r.chainRun, left: r.chainLeft, truth: truth}
+	r.chainRan, r.chainRun, r.chainLeft = nil, frame{}, frame{}
+	return paths, true
+}
+
+// chainPaths are the paths a condition testing a logical chain branches
+// from: run, where every operand ran and the condition is truth, and left,
+// where an operand stopped the chain and the condition is the other way.
+type chainPaths struct {
+	run, left frame
+	truth     bool
+}
+
+// from is the path the branch of the condition being truth starts from.
+func (p *chainPaths) from(truth bool) *frame {
+	if truth == p.truth {
+		return &p.run
+	}
+	return &p.left
 }
 
 // chainState is what evaluating a chain of one logical operator carries
@@ -215,6 +249,11 @@ type chainState struct {
 	// in (see evalOperand).
 	start   frame
 	started bool
+	// exit, once exited, is where the operand last evaluated stops the
+	// chain, when it is not the frame the paths of that operand joined in
+	// (see evalOperand).
+	exit   frame
+	exited bool
 }
 
 // shortCircuit evaluates the right operand of a logical operator, which
@@ -228,7 +267,17 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 	if inner, ok := n.Left.(*syntax.Binary); ok && inner.Op.Kind == n.Op.Kind {
 		tested = inner.Right
 	}
-	skipped := clone(f)
+	// The path the operand that decided last stopped: f, or the one that
+	// operand left by (see evalOperand).
+	// clone marks the frame it copies as shared: f must be the one cloned.
+	var base, skipped frame
+	if c.exited {
+		base, c.exit, c.exited = c.exit, frame{}, false
+		skipped = clone(&base)
+	} else {
+		skipped = clone(f)
+		base = *f
+	}
 	skipped.skipping = true
 	e.refine(tested, &skipped, !deciding)
 	skipped.skipping = false
@@ -236,7 +285,7 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 		refined := refinedCell.Value
 		// Only what the outcome excludes is kept: a value pinned
 		// or cleared by the test is another value to later reads.
-		if held := f.vars.value(name); refined.Expr != held.Expr || len(refined.Sources) != len(held.Sources) {
+		if held := base.vars.value(name); refined.Expr != held.Expr || len(refined.Sources) != len(held.Sources) {
 			skipped.setVar(name, held)
 		}
 	}
@@ -304,11 +353,18 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 		c.left, c.anyLeft = skipped, true
 		return right
 	}
-	e.keepRun(n, f, c, r)
+	e.keepRun(n, f, c, &skipped, r)
 	*f, c.left, c.anyLeft = rejoin(skipped, *f, r), frame{}, false
-	if joined := f.vars.value(name); notFalse || notNull {
+	if notFalse || notNull {
+		joined := f.vars.value(name)
 		joined.setUnlessFacts(n, false, false, notFalse, notNull)
 		f.setVar(name, joined)
+		if r.chainRan == n {
+			// What holds of every path holds of those that left.
+			left := r.chainLeft.vars.value(name)
+			left.setUnlessFacts(n, false, false, notFalse, notNull)
+			r.chainLeft.setVar(name, left)
+		}
 	}
 	return right
 }

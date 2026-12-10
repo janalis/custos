@@ -260,12 +260,13 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 		if throwing {
 			exceptional = clone(&in)
 		}
-		// The branch on which every operand of a condition's logical chain
-		// ran starts from that path (see evalCondition).
-		var run frame
-		var runTruth, ran bool
+		// The branches of a condition testing a logical chain start from
+		// the path where every operand ran and from those that left the
+		// chain early (see evalCondition).
+		var paths chainPaths
+		var ran bool
 		if cond, ok := b.node.(syntax.Expr); ok && len(b.nodes) == 0 && b.pin == "" && b.differs == nil && len(g.successors(i)) == 2 {
-			run, runTruth, ran = e.evalCondition(cond, &out, r, func() { e.transfer(b.node, &out, r) })
+			paths, ran = e.evalCondition(cond, &out, r, func() { e.transfer(b.node, &out, r) })
 			if throwing {
 				_, work := exceptional.absorb(out)
 				r.copies += work
@@ -310,13 +311,10 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 			last := b.choice != 0 || j == len(next)-1
 			branch := out
 			switch {
-			case conditional && ran && runTruth == (j == 0):
-				// The branch where every operand of the chain ran.
-				r.copies += len(run.vars) + len(run.states)
-				branch = run
-			case conditional && ran && !runTruth && j == 0:
-				// The other branch starts from the run path: this one takes
-				// the working frame.
+			case conditional && ran:
+				from := paths.from(j == 0)
+				r.copies += len(from.vars) + len(from.states)
+				branch = *from
 			case (conditional || iterating) && !last:
 				r.copies += len(out.vars) + len(out.states)
 				branch = clone(&out)
