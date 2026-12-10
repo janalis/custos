@@ -35,11 +35,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	_, body := semanticquery.NativeCallback(ctx, origin.Name)
+	block, _ := body.(*syntax.Block)
 	if body == nil {
-		body = semanticquery.NativeFunctionBody(ctx, origin)
+		// A function without a body in this file gives no block.
+		block = semanticquery.NativeFunctionBody(ctx, origin)
 	}
-	block, ok := body.(*syntax.Block)
-	if !ok {
+	if block == nil {
 		return
 	}
 	yields := 0
