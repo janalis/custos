@@ -204,6 +204,8 @@ type chainState struct {
 	// any did (anyLeft).
 	left    frame
 	anyLeft bool
+	// seen is what each binding of left absorbed last (see rejoinSeen).
+	seen joinSeen
 	// last marks the operation that ends the chain.
 	last bool
 	// goesOn is the outcome of an operand that goes on with the chain.
@@ -239,7 +241,9 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 		}
 	}
 	if c.anyLeft {
-		skipped = rejoin(c.left, skipped, r)
+		skipped = rejoinSeen(c.left, skipped, r, &c.seen)
+	} else {
+		c.seen = nil
 	}
 	if c.started {
 		*f, c.start, c.started = c.start, frame{}, false
