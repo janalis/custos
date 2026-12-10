@@ -191,5 +191,4 @@ func remember(r *scopeResult, n syntax.Node, f frame) {
 
 // eval evaluates an expression on the frame: it charges the budget, hands the
 // expression to the handler of its family, then normalizes what it yields by
-// kind and records it. The epilogue stays inline: passing the value to a
-// helper copies it on every evaluation and measurably slows the hot path.
+// kind and records it (see settle).

@@ -1,0 +1,77 @@
+package flow
+
+import (
+	"testing"
+
+	"github.com/janalis/custos/internal/php/syntax"
+)
+
+// An operand of a chain runs only once each operand before it decided to
+// go on: it reads what those operands assigned, not what they replaced.
+func TestChainOperandsReadWhatEarlierOperandsAssigned(t *testing.T) {
+	for _, src := range []string{
+		`function t($c, $d) { $x = $_GET['x']; if ($c || ($x = h()) && $d || probe($x)) {} }`,
+		`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = h()) !== null && $d && probe($x)) {} }`,
+		`function t($c, $d) { $x = $_GET['x']; $r = $c or ($x = h()) or $d or probe($x); }`,
+	} {
+		e, f := environment(t, src, nil)
+		if e.Tainted(argument(callsNamed(f, "probe")[0]), Shell) {
+			t.Errorf("%s: the request data assigned before the chain was read", src)
+		}
+	}
+}
+
+// What an operand that assigns in place tests of its value still holds
+// once any operand of the chain decided it.
+func TestChainAssignmentsInPlaceKeepWhatTheyTested(t *testing.T) {
+	for _, src := range []string{
+		`function t() { if (($m = f()) !== false || ($m = g()) || ($m = g())) { probe($m); } }`,
+		`function t($s) { if ($s !== '' || false !== ($m = strpos($s, 'a')) && ($n = g()) || ($m = g())) { probe($m); } }`,
+		`function t($y) { if (!(is_array($y) || !$y && false !== ($m = strpos($y, 'a')) || false !== ($m = strpos($y, 'b')))) { return; } probe($m); }`,
+	} {
+		e, f := environment(t, src, nil)
+		if !e.Excludes(argument(callsNamed(f, "probe")[0]), "false") {
+			t.Errorf("%s: false was not excluded", src)
+		}
+	}
+}
+
+// Each operation inside a chain is recorded and folded as the outermost
+// one is: the chain of constants folds to its outcome.
+func TestChainOperationsFoldAndAreRecorded(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		want bool
+	}{
+		{`function t() { probe(true && true && false); }`, false},
+		{`function t() { $a = 1; $b = 0; probe($a && $a && $b); }`, false},
+		{`function t() { probe(false || false || 1); }`, true},
+		{`function t() { probe(false or false or 0 or 1); }`, true},
+	} {
+		e, f := environment(t, tc.src, nil)
+		chain := argument(callsNamed(f, "probe")[0])
+		v := e.Value(chain)
+		if l := v.literal(); l == nil || l.truth() != tc.want {
+			t.Errorf("%s: the chain folds to %v", tc.src, l)
+		}
+		inner := syntax.UnwrapParens(chain).(*syntax.Binary).Left
+		if !e.Value(inner).Complete {
+			t.Errorf("%s: the operation inside the chain was not recorded", tc.src)
+		}
+	}
+}
+
+// The paths that left a chain at any operand are joined back once it ends:
+// one that left before an operand replaced the request data still holds it.
+func TestChainPathsThatLeftAreJoinedBack(t *testing.T) {
+	for _, src := range []string{
+		`function t($c, $d) { $x = $_GET['x']; if ($c || ($x = 'safe') || $d) {} probe($x); }`,
+		`function t($c, $d) { $x = $_GET['x']; if ($c && $d && ($x = 'safe') && $d) {} probe($x); }`,
+		`function t($c, $d) { $x = $_GET['x']; $r = $c and $d and ($x = 'safe') !== '' and $d; probe($x); }`,
+	} {
+		e, f := environment(t, src, nil)
+		if !e.Tainted(argument(callsNamed(f, "probe")[0]), Shell) {
+			t.Errorf("%s: the request data of a path that left the chain was lost", src)
+		}
+	}
+}

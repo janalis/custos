@@ -94,34 +94,59 @@ func TestClosuresFoldFromTheScopeAllowance(t *testing.T) {
 	}
 }
 
-// Refining a chain of conditions reads each operand once per enclosing
-// operator, not the whole chain once more for each.
-func TestLongConditionChainsCostTheirSquare(t *testing.T) {
-	for _, tc := range []struct{ prefix, condition string }{
-		{"", chain(1000, "$v%d", " && ")},
-		{"", chain(1000, "$x !== 'a%d'", " && ")},
-		{"", chain(500, "$v%d && f($x)", " && ")},
-		{"", chain(500, "$v%d && g()", " && ")},
-		{"", chain(500, "$v%d && f($z)", " && ")},
+// A chain of one logical operator is evaluated operand after operand: four
+// times the operands cost about four times as much, not sixteen.
+func TestLongConditionChainsCostTheirLength(t *testing.T) {
+	for _, tc := range []struct{ prefix, format, op string }{
+		{"", "$v%d", " && "},
+		{"", "$v%d", " || "},
+		{"", "$x !== 'a%d'", " && "},
+		{"", "$x === 'a%d'", " or "},
+		{"", "$v%d && f($x)", " && "},
+		{"", "$v%d && g()", " && "},
+		{"", "$v%d && f($z)", " && "},
 		// A reference a call may write through.
-		{"$r = &$y;", chain(500, "$v%d && g()", " && ")},
+		{"$r = &$y;", "$v%d && g()", " && "},
 		// Code outside any function.
-		{"/* file */", chain(500, "$v%d && f($z)", " && ")},
+		{"/* file */", "$v%d && f($z)", " && "},
 	} {
-		condition := tc.condition
-		src := `function t() { ` + tc.prefix + ` $x = $_GET['x']; if (` + condition + `) { probe($x); } after($x); }`
-		if tc.prefix == "/* file */" {
-			src = `$x = $_GET['x']; if (` + condition + `) { probe($x); } after($x);`
+		var spent [2]time.Duration
+		for i, n := range []int{400, 1600} {
+			if strings.Contains(tc.format, " && ") {
+				n /= 2
+			}
+			condition := chain(n, tc.format, tc.op)
+			src := `function t() { ` + tc.prefix + ` $x = $_GET['x']; if (` + condition + `) { probe($x); } after($x); }`
+			if tc.prefix == "/* file */" {
+				src = `$x = $_GET['x']; if (` + condition + `) { probe($x); } after($x);`
+			}
+			e, f := environment(t, src, nil)
+			x := argument(callsNamed(f, "after")[0])
+			start := testbudget.CPU()
+			for range 5 {
+				if !New(f, e.types, nil, Options{}).Tainted(x, Shell) {
+					t.Fatalf("%s%.40s: the scope was given up", tc.prefix, condition)
+				}
+			}
+			spent[i] = testbudget.CPU() - start
 		}
-		start := testbudget.CPU()
-		e, f := environment(t, src, nil)
-		after := e.Tainted(argument(callsNamed(f, "after")[0]), Shell)
-		if d := testbudget.CPU() - start; d > testbudget.Of(time.Second) {
-			t.Errorf("%s%.40s: refined in %v", tc.prefix, condition, d)
+		if spent[1] > testbudget.Of(time.Second) || spent[1] > 8*spent[0]+testbudget.Of(20*time.Millisecond) {
+			t.Errorf("%s%s%s: %v for the chain, %v for a quarter of it", tc.prefix, tc.format, tc.op, spent[1], spent[0])
 		}
-		if !after {
-			t.Errorf("%s%.40s: the scope was given up", tc.prefix, condition)
-		}
+	}
+}
+
+// A chain whose operands each assign a variable in place joins, at each
+// operand, the variables written before it.
+func TestLongAssignmentChainsStayWithinBudget(t *testing.T) {
+	src := `function t() { $x = $_GET['x']; if (` + chain(500, "($m%d = f()) !== false", " && ") + `) { probe($x); } after($x); }`
+	start := testbudget.CPU()
+	e, f := environment(t, src, nil)
+	if !e.Tainted(argument(callsNamed(f, "after")[0]), Shell) {
+		t.Error("the scope was given up")
+	}
+	if d := testbudget.CPU() - start; d > testbudget.Of(time.Second) {
+		t.Errorf("refined in %v", d)
 	}
 }
 
@@ -140,8 +165,8 @@ func BenchmarkLongChains(b *testing.B) {
 	}
 }
 
-// BenchmarkLongComparisonChains measures the refinement of long chains of
-// comparisons, each refined again at every level of the chain.
+// BenchmarkLongComparisonChains measures the evaluation of long chains of
+// comparisons of one variable, each operand refining it on both paths.
 func BenchmarkLongComparisonChains(b *testing.B) {
 	src := `function t() { $x = $_GET['x']; $y = $_GET['y'];` +
 		` if (` + chain(300, "$y === 'a%d'", " || ") + `) { probe($y); }` +
@@ -153,5 +178,24 @@ func BenchmarkLongComparisonChains(b *testing.B) {
 		if !New(f, e.types, nil, Options{}).Tainted(x, Shell) {
 			b.Fatal("the scope was given up")
 		}
+	}
+}
+
+// Finding the global bindings of a file reads each variable once: it does
+// not climb from each to its function through a deep expression.
+func TestGlobalBindingsCostTheirLength(t *testing.T) {
+	var spent [2]time.Duration
+	for i, n := range []int{900, 3600} {
+		e, f := environment(t, `function t() { $q = `+chain(n, "$v%d", " . ")+`; global $g; }`, nil)
+		start := testbudget.CPU()
+		for range 5 {
+			if !New(f, e.types, nil, Options{}).globals()["g"] {
+				t.Fatal("the global binding was missed")
+			}
+		}
+		spent[i] = testbudget.CPU() - start
+	}
+	if spent[1] > 8*spent[0]+testbudget.Of(10*time.Millisecond) {
+		t.Errorf("%v for the expression, %v for a quarter of it", spent[1], spent[0])
 	}
 }

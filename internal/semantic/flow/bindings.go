@@ -77,7 +77,12 @@ func (e *Env) globals() map[string]bool {
 				}
 			}
 		case *syntax.Variable:
-			if scope := syntax.EnclosingVariableScope(n); n.Name == "GLOBALS" && n.NameExpr == nil && scope != nil {
+			if n.Name != "GLOBALS" || n.NameExpr != nil {
+				return true
+			}
+			// The scope is looked for only then: climbing from every
+			// variable of a deep expression would cost its square.
+			if scope := syntax.EnclosingVariableScope(n); scope != nil {
 				// A literal entry is that one variable; any other use of the
 				// table can reach all of them.
 				name := ""

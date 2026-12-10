@@ -9,19 +9,8 @@ func (e *Env) eval(x syntax.Expr, f *frame, r *scopeResult, depth int) Value {
 	if x == nil {
 		return Value{Complete: true}
 	}
-	if !r.complete {
+	if !e.enter(x, f, r, depth) {
 		return Value{}
-	}
-	r.operations++
-	if r.operations > MaxTransfers || r.copies > MaxCopied || depth >= MaxDepth*8 {
-		r.complete = false
-		r.gap("flow-budget", x.Span())
-		return Value{}
-	}
-	remember(r, x, *f)
-	if len(r.statics) > 0 && !calm(x) {
-		// It may also throw, which ends the function here.
-		leaving(f, r)
 	}
 	var v Value
 	switch n := x.(type) {
@@ -72,6 +61,34 @@ func (e *Env) eval(x syntax.Expr, f *frame, r *scopeResult, depth int) Value {
 	default:
 		v = e.evalOther(x, f, r, depth)
 	}
+	e.settle(x, &v, r)
+	return v
+}
+
+// enter charges the evaluation of x to the scope's budget and records the
+// states before it. It reports false once the budget is spent.
+func (e *Env) enter(x syntax.Expr, f *frame, r *scopeResult, depth int) bool {
+	if !r.complete {
+		return false
+	}
+	r.operations++
+	if r.operations > MaxTransfers || r.copies > MaxCopied || depth >= MaxDepth*8 {
+		r.complete = false
+		r.gap("flow-budget", x.Span())
+		return false
+	}
+	remember(r, x, *f)
+	if len(r.statics) > 0 && !calm(x) {
+		// It may also throw, which ends the function here.
+		leaving(f, r)
+	}
+	return true
+}
+
+// settle gives the value x yields the form its kind of expression has, and
+// records it. It works in place: copying the value on every evaluation
+// measurably slows the hot path.
+func (e *Env) settle(x syntax.Expr, v *Value, r *scopeResult) {
 	// What the expression yields is no object when it computes a number, a
 	// boolean, text, an array or a function; one that hands a value on
 	// yields what it read.
@@ -123,7 +140,7 @@ func (e *Env) eval(x syntax.Expr, f *frame, r *scopeResult, depth int) Value {
 	}
 	switch x.(type) {
 	case *syntax.Binary, *syntax.Unary:
-		v = evaluatedScalar(x, v, r)
+		*v = evaluatedScalar(x, *v, r)
 	}
 	if v.elements() != nil {
 		switch node := x.(type) {
@@ -170,16 +187,15 @@ func (e *Env) eval(x syntax.Expr, f *frame, r *scopeResult, depth int) Value {
 		v.setInterval(nil)
 	}
 	if old, ok := r.values.get(x); ok {
-		seen := merge(old, v)
+		seen := merge(old, *v)
 		if _, read := x.(*syntax.Variable); read {
 			// Every visit of the read adds the producers that reach it.
-			seen.setOrigins(origins(old, v, r))
+			seen.setOrigins(origins(old, *v, r))
 		}
 		r.values.set(x, seen)
 	} else {
-		r.values.set(x, v)
+		r.values.set(x, *v)
 	}
-	return v
 }
 
 // chainDepth charges nothing for a fluent link: each `->m()` of a chain wraps

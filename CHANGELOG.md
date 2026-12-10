@@ -26,9 +26,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- A long chain of comparisons, such as `$x === 'a0' || $x === 'a1' || …`
-  over 4,000 operands, is analyzed about a third faster with all rules
-  (4.5–5.3 s instead of 6.5–8.4 s).
+- A chain of `&&`, `||`, `and` or `or` now costs time in proportion to its
+  length instead of its square, unless each operand assigns another variable:
+  a condition of 4,000 comparisons, such as `$x === 'a0' || $x === 'a1' || …`,
+  is analyzed in 1.6–2 s instead of 6.5–8.4 s, and one of 2,000 variables in
+  0.1 s instead of 0.7 s.
+- An operand of such a chain reads what the operands before it assigned:
+  in `$c || ($x = h()) && $d || probe($x)`, `probe()` no longer receives the
+  request data `$x` held before the chain.
 - A `match` arm whose conditions are literals now clears request data in
   the variable the match reads, as an identity test does:
   `match ($f) { 'report.txt', 'summary.txt' => $f, default => 'index.txt' }`.

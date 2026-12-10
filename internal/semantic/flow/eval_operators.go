@@ -1,6 +1,10 @@
 package flow
 
-import "github.com/janalis/custos/internal/php/syntax"
+import (
+	"slices"
+
+	"github.com/janalis/custos/internal/php/syntax"
+)
 
 // evalBinary evaluates a binary operator, logical, null-coalescing or other.
 func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) Value {
@@ -14,11 +18,13 @@ func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) 
 	if right, chained := n.Right.(*syntax.Binary); chained && (n.Op.Kind == syntax.TCoalesce || n.Op.Kind == syntax.TPow) && right.Op.Kind == n.Op.Kind {
 		rightDepth = depth
 	}
+	switch n.Op.Kind {
+	case syntax.TBooleanAnd, syntax.TAnd, syntax.TBooleanOr, syntax.TOr:
+		return e.evalLogical(n, f, r, depth)
+	}
 	left := e.eval(n.Left, f, r, leftDepth)
 	var right Value
 	switch n.Op.Kind {
-	case syntax.TBooleanAnd, syntax.TAnd, syntax.TBooleanOr, syntax.TOr:
-		right = e.shortCircuit(n, f, r, depth)
 	case syntax.TCoalesce:
 		before := clone(f)
 		right = e.eval(n.Right, f, r, rightDepth)
@@ -26,6 +32,11 @@ func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) 
 	default:
 		right = e.eval(n.Right, f, r, rightDepth)
 	}
+	return e.combine(n, left, right, f, r)
+}
+
+// combine yields the value of the operation n gave left and right.
+func (e *Env) combine(n *syntax.Binary, left, right Value, f *frame, r *scopeResult) Value {
 	if converted(n, left, right) {
 		e.implicit(n, f, r)
 	}
@@ -48,14 +59,74 @@ func (e *Env) evalBinary(n *syntax.Binary, f *frame, r *scopeResult, depth int) 
 	return v
 }
 
+// evalLogical evaluates a chain of one logical operator, `a && b && c`,
+// operand after operand. The path that runs every operand carries what
+// each one decided: refining the whole prefix again at each operand, once
+// the paths that left the chain were joined back, would cost the square
+// of the chain. Those paths are joined once the chain ends.
+func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth int) Value {
+	levels := []*syntax.Binary{top}
+	for {
+		inner, ok := levels[len(levels)-1].Left.(*syntax.Binary)
+		if !ok || inner.Op.Kind != top.Op.Kind {
+			break
+		}
+		levels = append(levels, inner)
+	}
+	slices.Reverse(levels)
+	// The operations inside the outermost one are entered and settled as
+	// evaluating each would: the outermost one is, by eval. One that spends
+	// the budget leaves the scope incomplete, which ends what follows.
+	inner := len(levels) - 1
+	for i := inner - 1; i >= 0; i-- {
+		e.enter(levels[i], f, r, depth)
+	}
+	first := levels[0].Left
+	firstDepth := depth + 1
+	if _, chained := first.(*syntax.Binary); chained {
+		firstDepth = depth
+	}
+	var c chainState
+	v := e.eval(first, f, r, firstDepth)
+	for i, n := range levels {
+		c.last = i == inner
+		right := e.shortCircuit(n, f, &c, r, depth)
+		v = e.combine(n, v, right, f, r)
+		if i < inner {
+			e.settle(n, &v, r)
+		}
+	}
+	if c.anyLeft {
+		*f = rejoin(c.left, *f, r)
+	}
+	return v
+}
+
+// chainState is what evaluating a chain of one logical operator carries
+// from an operand to the next.
+type chainState struct {
+	// left joins the paths that left the chain before the operand, once
+	// any did (anyLeft).
+	left    frame
+	anyLeft bool
+	// last marks the operation that ends the chain.
+	last bool
+}
+
 // shortCircuit evaluates the right operand of a logical operator, which
 // runs only on the left operand's deciding outcome. The path that skips it
 // saw the left operand decide the other way.
-func (e *Env) shortCircuit(n *syntax.Binary, f *frame, r *scopeResult, depth int) Value {
+func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeResult, depth int) Value {
 	deciding := n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd
+	// The operand that decided last: the frame already holds what those
+	// before it decided.
+	tested := n.Left
+	if inner, ok := n.Left.(*syntax.Binary); ok && inner.Op.Kind == n.Op.Kind {
+		tested = inner.Right
+	}
 	skipped := clone(f)
 	skipped.skipping = true
-	e.refine(n.Left, &skipped, !deciding)
+	e.refine(tested, &skipped, !deciding)
 	skipped.skipping = false
 	for name, refinedCell := range skipped.vars {
 		refined := refinedCell.Value
@@ -65,59 +136,70 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, r *scopeResult, depth int
 			skipped.setVar(name, held)
 		}
 	}
-	e.refine(n.Left, f, deciding)
-	if assignedInPlace(n.Right) != nil {
-		// A later test of what the left operand read tells which
-		// path was taken, while the values it read are in place.
-		e.witness(n, &skipped)
-		e.witness(n, f)
+	if c.anyLeft {
+		skipped = rejoin(c.left, skipped, r)
 	}
+	e.refine(tested, f, deciding)
+	stored := assignedInPlace(n.Right)
+	if stored == nil {
+		c.left, c.anyLeft = skipped, true
+		return e.eval(n.Right, f, r, depth+1)
+	}
+	// A later test of what the left operand read tells which path was
+	// taken, while the values it read are in place.
+	e.witness(n, &skipped)
+	e.witness(n, f)
 	right := e.eval(n.Right, f, r, depth+1)
-	if stored := assignedInPlace(n.Right); stored != nil {
-		// A value the same assignment produced earlier may arrive on
-		// the path that skips it: its test then says nothing of it.
-		reached := skipped.vars.value(stored.Var.(*syntax.Variable).Name)
-		produced := Value{Expr: syntax.UnwrapParens(stored.Value)}
-		if reached.Expr == produced.Expr || reached.Expr == nil && reached.origins() != nil && (reached.origins().full || reached.origins().holds(&Value{Expr: produced.Expr, NonFalse: true, NonNull: true})) {
-			if r.stale == nil {
-				r.stale = map[*syntax.Assign]bool{}
-			}
-			r.stale[stored] = true
+	// A value the same assignment produced earlier may arrive on
+	// the path that skips it: its test then says nothing of it.
+	reached := skipped.vars.value(stored.Var.(*syntax.Variable).Name)
+	produced := Value{Expr: syntax.UnwrapParens(stored.Value)}
+	if reached.Expr == produced.Expr || reached.Expr == nil && reached.origins() != nil && (reached.origins().full || reached.origins().holds(&Value{Expr: produced.Expr, NonFalse: true, NonNull: true})) {
+		if r.stale == nil {
+			r.stale = map[*syntax.Assign]bool{}
 		}
-		// Where this operand is skipped the variable keeps what it
-		// held: a value that is not false or null there, joined with
-		// one this operand's test vouches for, is neither (see
-		// refineAssigned). A variable nothing assigned is null.
-		// Nor is one that passed this test on an earlier turn, where
-		// the left operand skips it since (see relation).
-		name := stored.Var.(*syntax.Variable).Name
-		kept, tracked := skipped.vars.lookup(name)
-		held := skipped.relates(n)
-		notFalse, notNull := kept.NonFalse || !tracked && skipped.definite || held&relatedFalse != 0, kept.NonNull || held&relatedNull != 0
-		ran, left := uint8(0), uint8(0)
-		if c, decides := compares(n.Left); decides && (c.right != nil || len(e.types.TypeOf(c.left).Classes()) == 0) {
-			// Where the operand ran, the left operand does not skip
-			// it while what it read stays in place.
-			if !e.rebinds(n.Right, n.Left, f) {
-				ran = relatedFalse | relatedNull
-			}
-			if notFalse {
-				left |= relatedFalse
-			}
-			if notNull {
-				left |= relatedNull
-			}
+		r.stale[stored] = true
+	}
+	// Where this operand is skipped the variable keeps what it
+	// held: a value that is not false or null there, joined with
+	// one this operand's test vouches for, is neither (see
+	// refineAssigned). A variable nothing assigned is null.
+	// Nor is one that passed this test on an earlier turn, where
+	// the left operand skips it since (see relation).
+	name := stored.Var.(*syntax.Variable).Name
+	kept, tracked := skipped.vars.lookup(name)
+	held := skipped.relates(n)
+	notFalse, notNull := kept.NonFalse || !tracked && skipped.definite || held&relatedFalse != 0, kept.NonNull || held&relatedNull != 0
+	ran, left := uint8(0), uint8(0)
+	if cmp, decides := compares(n.Left); decides && (cmp.right != nil || len(e.types.TypeOf(cmp.left).Classes()) == 0) {
+		// Where the operand ran, the left operand does not skip
+		// it while what it read stays in place.
+		if !e.rebinds(n.Right, n.Left, f) {
+			ran = relatedFalse | relatedNull
 		}
-		skipped.relate(n, left)
-		f.relate(n, ran)
-		*f = rejoin(skipped, *f, r)
-		if joined := f.vars.value(name); notFalse || notNull {
-			joined.setUnlessFacts(n, false, false, notFalse, notNull)
-			f.setVar(name, joined)
+		if notFalse {
+			left |= relatedFalse
 		}
+		if notNull {
+			left |= relatedNull
+		}
+	}
+	skipped.relate(n, left)
+	f.relate(n, ran)
+	if !c.last {
+		// The chain goes on: the paths that left it before this operand
+		// stay apart. What holds of the variable unless this operand was
+		// skipped is not recorded: only the outermost operation is refined
+		// as a whole (see refineAssigned), and a later test finds the
+		// operation that tested last only at the first operand (see ran).
+		c.left, c.anyLeft = skipped, true
 		return right
 	}
-	*f = rejoin(skipped, *f, r)
+	*f, c.left, c.anyLeft = rejoin(skipped, *f, r), frame{}, false
+	if joined := f.vars.value(name); notFalse || notNull {
+		joined.setUnlessFacts(n, false, false, notFalse, notNull)
+		f.setVar(name, joined)
+	}
 	return right
 }
 
