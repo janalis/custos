@@ -181,6 +181,20 @@ func BenchmarkLongComparisonChains(b *testing.B) {
 	}
 }
 
+// BenchmarkDistinctVariableChains measures a chain each operand of which
+// assigns and tests a variable of its own.
+func BenchmarkDistinctVariableChains(b *testing.B) {
+	src := `function t() { $x = $_GET['x']; if (` + chain(600, "($v%d = f()) !== false", " && ") + `) { probe($x); } after($x); }`
+	e, f := environment(b, src, nil)
+	x := argument(callsNamed(f, "after")[0])
+	b.ReportAllocs()
+	for b.Loop() {
+		if !New(f, e.types, nil, Options{}).Tainted(x, Shell) {
+			b.Fatal("the scope was given up")
+		}
+	}
+}
+
 // Finding the global bindings of a file reads each variable once: it does
 // not climb from each to its function through a deep expression.
 func TestGlobalBindingsCostTheirLength(t *testing.T) {

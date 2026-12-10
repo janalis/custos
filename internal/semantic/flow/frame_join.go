@@ -18,6 +18,43 @@ func rejoin(first, second frame, r *scopeResult) frame {
 	return first
 }
 
+// rejoinSeen is rejoin for a frame that absorbs path after path, as the
+// paths that leave a chain early are: seen remembers, for a binding a join
+// left as it was, what it was offered then. A binding that still holds
+// that, offered the same again, is left as it is: such a join depends on
+// the two values only, and gives the same again.
+func rejoinSeen(first, second frame, r *scopeResult, seen *joinSeen) frame {
+	if len(first.vars) < seenJoinsFrom {
+		// Few bindings cost less to join again than to remember. What
+		// is remembered stays true meanwhile (see above).
+		return rejoin(first, second, r)
+	}
+	if *seen == nil {
+		*seen = joinSeen{}
+	}
+	_, work := first.absorbSeen(second, false, *seen)
+	r.copies += work + len(second.vars) + len(second.states)
+	return first
+}
+
+// seenJoinsFrom is the number of bindings from which rejoinSeen remembers
+// what each absorbed.
+const seenJoinsFrom = 64
+
+// checkSeenJoins makes rejoinSeen join again what it would leave as it is,
+// counting those joins in seenChecked, and panic when one changes the
+// binding. Only tests set it, and none of them runs in parallel.
+var (
+	checkSeenJoins bool
+	seenChecked    int
+)
+
+// joinSeen maps a binding to what a join that left it as it was offered,
+// and what it held.
+type joinSeen map[string]seenJoin
+
+type seenJoin struct{ absorbed, result Value }
+
 // absorb joins another path into the frame in place. It reports whether the
 // frame changed and the work done, in bindings visited and sources compared.
 func (f *frame) absorb(b frame) (bool, int) {
@@ -25,6 +62,10 @@ func (f *frame) absorb(b frame) (bool, int) {
 }
 
 func (f *frame) absorbAt(b frame, head bool) (bool, int) {
+	return f.absorbSeen(b, head, nil)
+}
+
+func (f *frame) absorbSeen(b frame, head bool, seen joinSeen) (bool, int) {
 	changed, work, shared := false, len(f.vars)+len(f.states), 0
 	// What relates two variables is joined from what each path holds of
 	// them, before their values are.
@@ -45,7 +86,15 @@ func (f *frame) absorbAt(b frame, head bool) (bool, int) {
 		if len(v.Sources) > 0 && len(w.Sources) > 0 && &v.Sources[0] != &w.Sources[0] {
 			work += (len(v.Sources) + len(w.Sources)) / 2
 		}
-		held := v
+		s, known := seen[k]
+		again := known && ok && equal(v, s.result) && equal(w, s.absorbed)
+		if again && !checkSeenJoins {
+			continue
+		}
+		if again {
+			seenChecked++
+		}
+		held, offered := v, w
 		v, w = unpinned(v, w)
 		m, x := merged(v, w)
 		if head {
@@ -62,7 +111,16 @@ func (f *frame) absorbAt(b frame, head bool) (bool, int) {
 		// as it is, without an extension equal to its own being allocated.
 		// Otherwise the join differs from v in its extension or elsewhere.
 		if m.ext = held.ext; sameExt(held.ext, &x) && equal(m, held) {
+			if seen != nil && ok && x.origins == held.origins() {
+				// The producers v held were kept as they were: the
+				// join read nothing of the scope's origin budget,
+				// which may compact a set it builds anew.
+				seen[k] = seenJoin{offered, held}
+			}
 			continue
+		}
+		if again {
+			panic("flow: joining " + k + " again with what it absorbed changed it")
 		}
 		m.ext = derived(held.ext, x)
 		f.setVar(k, m)
