@@ -136,10 +136,26 @@ func nativeCallbackReachable(f *syntax.File, n syntax.Node, memo truths, cut cut
 	return flowquery.Reachable(f, n, syntax.EnclosingVariableScopeIn(f, n))
 }
 
+// shortCut is how many parents a question climbs before it reads and fills
+// cuts: ordinary code never needs them.
+const shortCut = 64
+
 // below reports whether a constant condition between n and its variable
-// scope keeps n from running, remembering the answer for every node it
-// climbs through: each shares it, nothing on the way having cut.
+// scope keeps n from running. Past shortCut parents, the answer is kept for
+// every node climbed through: each shares it, nothing on the way having
+// cut.
 func (cut cuts) below(n syntax.Node, memo truths) bool {
+	at := n
+	for range shortCut {
+		parent := at.Parent()
+		if parent == nil || syntax.IsVariableScope(parent) {
+			return false
+		}
+		if cutsChild(parent, at, memo) {
+			return true
+		}
+		at = parent
+	}
 	var path []syntax.Node
 	dead := false
 	for at := n; ; {

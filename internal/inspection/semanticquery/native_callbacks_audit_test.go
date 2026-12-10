@@ -147,3 +147,41 @@ func TestNativeCallbackReachabilityOfLongConditions(t *testing.T) {
 		}
 	}
 }
+
+// A call far below a constant condition is found cut off from it, by every
+// call asked about first or last, and one below a live condition is not.
+func TestNativeCallbackReachabilityFarBelowConstantConditions(t *testing.T) {
+	for _, tc := range []struct {
+		cond string
+		want bool
+	}{{"0", false}, {"1", true}} {
+		var src strings.Builder
+		src.WriteString("<?php function f($x){ if (" + tc.cond + ") { return g0()")
+		for i := 1; i < 200; i++ {
+			fmt.Fprintf(&src, " ?? g%d()", i)
+		}
+		src.WriteString("; } }")
+		f := syntax.Parse("reach.php", []byte(src.String()), syntax.Options{})
+		var calls []*syntax.FuncCall
+		syntax.InspectFile(f, func(n syntax.Node) bool {
+			if c, ok := n.(*syntax.FuncCall); ok {
+				calls = append(calls, c)
+			}
+			return true
+		})
+		for _, order := range [][]*syntax.FuncCall{calls, slices.Collect(func(yield func(*syntax.FuncCall) bool) {
+			for _, c := range slices.Backward(calls) {
+				if !yield(c) {
+					return
+				}
+			}
+		})} {
+			memo, cut := truths{}, cuts{}
+			for _, c := range order {
+				if got := nativeCallbackReachable(f, c, memo, cut); got != tc.want {
+					t.Fatalf("if (%s): call at %d: got %v", tc.cond, c.Span().Start, got)
+				}
+			}
+		}
+	}
+}
