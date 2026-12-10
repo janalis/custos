@@ -319,10 +319,11 @@ func probesOf(f *syntax.File) (calls []*syntax.FuncCall) {
 	return calls
 }
 
-// reachableCount asks Reachable of every call and counts the reachable ones.
-func reachableCount(calls []*syntax.FuncCall) (count int) {
+// reachableCount asks Reachable of every call of f and counts the reachable
+// ones.
+func reachableCount(f *syntax.File, calls []*syntax.FuncCall) (count int) {
 	for _, c := range calls {
-		if Reachable(nil, c, syntax.EnclosingVariableScope(c)) {
+		if Reachable(f, c, syntax.EnclosingVariableScopeIn(f, c)) {
 			count++
 		}
 	}
@@ -338,7 +339,7 @@ func TestReachableLongDeadTailLinear(t *testing.T) {
 		f := Parse(t, deadTail(20000, labeled))
 		calls := probesOf(f)
 		start := testbudget.CPU()
-		got := reachableCount(calls)
+		got := reachableCount(f, calls)
 		elapsed := testbudget.CPU() - start
 		if got != want {
 			t.Errorf("labeled=%v: %d reachable calls, want %d", labeled, got, want)
@@ -442,9 +443,10 @@ func TestReachableManyLabelsAndJumpsLinear(t *testing.T) {
 		{"ring nothing enters", deadRing(4000, false), 0},
 		{"ring nothing enters, in a block", deadRing(4000, true), 0},
 	} {
-		calls := probesOf(Parse(t, tc.src))
+		f := Parse(t, tc.src)
+		calls := probesOf(f)
 		start := testbudget.CPU()
-		got := reachableCount(calls)
+		got := reachableCount(f, calls)
 		elapsed := testbudget.CPU() - start
 		if got != tc.want {
 			t.Errorf("%s: %d reachable calls, want %d", tc.name, got, tc.want)
@@ -479,9 +481,10 @@ func benchmarkReachable(b *testing.B, sources map[string]string) {
 			for b.Loop() {
 				// Parsed anew each time: the tails are cached on the tree.
 				b.StopTimer()
-				calls := probesOf(syntax.Parse("b.php", src, syntax.Options{Version: phpversion.Max}))
+				f := syntax.Parse("b.php", src, syntax.Options{Version: phpversion.Max})
+				calls := probesOf(f)
 				b.StartTimer()
-				reachableCount(calls)
+				reachableCount(f, calls)
 			}
 		})
 	}

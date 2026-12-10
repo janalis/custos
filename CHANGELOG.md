@@ -44,7 +44,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   `if ($c && ($x = 'ls')) { system($x); }`, `system()` no longer receives the
   request data `$x` held before the condition, and UntrustedShellCommand no
   longer reports it. This holds too when the condition mixes the two
-  spellings, as in `$c && ($x = 'ls') and $d`.
+  spellings or nests a chain in parentheses, wherever it sits, as in
+  `$c && ($x = 'ls') and $d` or `$d and $c && ($x = 'ls')`.
 - An operand of such a chain reads what the operands before it assigned:
   in `$c || ($x = h()) && $d || probe($x)`, `probe()` no longer receives the
   request data `$x` held before the chain.
