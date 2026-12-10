@@ -88,20 +88,8 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 	if _, chained := first.(*syntax.Binary); chained {
 		firstDepth = depth
 	}
-	var c chainState
-	var v Value
-	// A first operand that is itself a chain, `$a && $b` in
-	// `$a && $b and $c`, goes on with this one where every operand of it ran:
-	// this chain runs on from that path, not from the paths joined back.
-	evalFirst := func() { v = e.eval(first, f, r, firstDepth) }
-	goesOn := top.Op.Kind == syntax.TBooleanAnd || top.Op.Kind == syntax.TAnd
-	if inner, truth := chainOf(first); inner != nil && truth == goesOn {
-		if run, _, ran := e.evalCondition(first, f, r, evalFirst); ran {
-			c.start, c.started = run, true
-		}
-	} else {
-		evalFirst()
-	}
+	c := chainState{goesOn: top.Op.Kind == syntax.TBooleanAnd || top.Op.Kind == syntax.TAnd}
+	v := e.evalOperand(first, f, &c, r, firstDepth)
 	for i, n := range levels {
 		c.last = i == inner
 		right := e.shortCircuit(n, f, &c, r, depth)
@@ -111,21 +99,45 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 		}
 	}
 	if c.anyLeft {
-		e.keepRun(top, f, r)
+		e.keepRun(top, f, &c, r)
 		*f = rejoin(c.left, *f, r)
 	}
 	return v
 }
 
+// evalOperand evaluates an operand of the chain c is about. One that is
+// itself a chain, `$a && $b` in `$a && $b and $c` or in `$c and $a && $b`,
+// where every operand of it running goes on with this chain, leaves that
+// path in c.start: this chain runs on from it, not from the paths of the
+// operand joined back.
+func (e *Env) evalOperand(x syntax.Expr, f *frame, c *chainState, r *scopeResult, depth int) Value {
+	var v Value
+	eval := func() { v = e.eval(x, f, r, depth) }
+	if inner, truth := chainOf(x); inner != nil && truth == c.goesOn {
+		if run, _, ran := e.evalCondition(x, f, r, eval); ran {
+			c.start, c.started = run, true
+		}
+		return v
+	}
+	eval()
+	return v
+}
+
 // keepRun keeps, for the condition branching on the chain that ends with
-// the operation n, the path that ran every operand: f, refined with the
-// outcome of the last one that goes on (see evalCondition).
-func (e *Env) keepRun(n *syntax.Binary, f *frame, r *scopeResult) {
+// the operation n, the path that ran every operand: f, or the path its
+// last operand ran on with (see evalOperand), refined with the outcome of
+// that operand that goes on (see evalCondition).
+func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, r *scopeResult) {
 	if n != r.chained {
 		return
 	}
-	run := clone(f)
-	e.refine(n.Right, &run, n.Op.Kind == syntax.TBooleanAnd || n.Op.Kind == syntax.TAnd)
+	var run frame
+	if c.started {
+		run = c.start
+	} else {
+		run = clone(f)
+	}
+	e.refine(n.Right, &run, c.goesOn)
 	r.chainRan, r.chainRun = n, run
 }
 
@@ -189,8 +201,11 @@ type chainState struct {
 	anyLeft bool
 	// last marks the operation that ends the chain.
 	last bool
-	// start, once started, is where the first operand goes on with the
-	// chain, when it is not the frame the paths of that operand joined in.
+	// goesOn is the outcome of an operand that goes on with the chain.
+	goesOn bool
+	// start, once started, is where the operand last evaluated goes on with
+	// the chain, when it is not the frame the paths of that operand joined
+	// in (see evalOperand).
 	start   frame
 	started bool
 }
@@ -228,7 +243,7 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 	stored := assignedInPlace(n.Right)
 	if stored == nil {
 		c.left, c.anyLeft = skipped, true
-		return e.eval(n.Right, f, r, depth+1)
+		return e.evalOperand(n.Right, f, c, r, depth+1)
 	}
 	// A later test of what the left operand read tells which path was
 	// taken, while the values it read are in place.
@@ -280,7 +295,7 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 		c.left, c.anyLeft = skipped, true
 		return right
 	}
-	e.keepRun(n, f, r)
+	e.keepRun(n, f, c, r)
 	*f, c.left, c.anyLeft = rejoin(skipped, *f, r), frame{}, false
 	if joined := f.vars.value(name); notFalse || notNull {
 		joined.setUnlessFacts(n, false, false, notFalse, notNull)

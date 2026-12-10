@@ -118,8 +118,8 @@ func TestTernariesWhereEveryOperandRan(t *testing.T) {
 	}
 }
 
-// A chain whose first operand is a chain of the other spelling goes on
-// from the path where every operand of that one ran.
+// A chain with an operand that is a chain, of the other spelling or in
+// parentheses, goes on from the path where every operand of that one ran.
 func TestMixedChainsWhereEveryOperandRan(t *testing.T) {
 	for _, tc := range []struct {
 		src     string
@@ -131,6 +131,13 @@ func TestMixedChainsWhereEveryOperandRan(t *testing.T) {
 		{`function t($c, $d) { $x = $_GET['x']; $c && ($x = 'ls') and $d and probe($x); }`, false},
 		{`function t($c, $d) { $x = $_GET['x']; if (!($c || ($x = 'ls')) and $d) { probe($x); } }`, false},
 		{`function t($c, $d) { $x = $_GET['x']; if (!($c && ($x = 'ls')) and $d) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d and $c && ($x = 'ls')) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d && ($c and ($x = 'ls'))) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d && ($c && ($x = 'ls')) && $c) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d or !$c || !($x = 'ls')) { return; } probe($x); }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d and ($c || ($x = 'ls'))) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d and $c && ($x = 'ls')) { } else { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($d and $c && ($x = 'ls')) { } probe($x); }`, true},
 		{`function t($c, $d) { $x = $_GET['x']; if ($c || ($x = 'ls') and $d) { probe($x); } }`, true},
 		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') or $d) { probe($x); } }`, true},
 		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') and $d) { } else { probe($x); } }`, true},

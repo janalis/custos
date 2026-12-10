@@ -105,8 +105,9 @@ func TestEnclosingVariableScopeInCostsTheLength(t *testing.T) {
 	}
 }
 
-// BenchmarkEnclosingVariableScopeIn looks up the scope of every node of an
-// ordinary function, which builds no index, and of a deep chain, which does.
+// BenchmarkEnclosingVariableScopeIn looks up the scope and the expression top
+// of every node of an ordinary function, which builds no index, and of a
+// deep chain, which builds both.
 func BenchmarkEnclosingVariableScopeIn(b *testing.B) {
 	t := &testing.T{}
 	for _, tc := range []struct {
@@ -125,6 +126,7 @@ func BenchmarkEnclosingVariableScopeIn(b *testing.B) {
 				f.memoMu.Unlock()
 				InspectFile(f, func(n Node) bool {
 					EnclosingVariableScopeIn(f, n)
+					ExprTopIn(f, n)
 					return true
 				})
 			}
