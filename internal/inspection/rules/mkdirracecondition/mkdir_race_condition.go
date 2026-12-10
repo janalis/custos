@@ -260,7 +260,7 @@ func mkdirUsedAsLock(ctx *analysis.Context, call *syntax.FuncCall, keys []string
 		}
 		break
 	}
-	if scope := syntax.EnclosingFuncLike(call); scope != nil {
+	if scope := syntax.EnclosingVariableScopeIn(ctx.File, call); scope != nil {
 		return hasCheckCall(ctx, scope, keys, rmdirOnly)
 	}
 	for _, st := range ctx.File.Stmts {

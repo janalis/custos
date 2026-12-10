@@ -202,7 +202,7 @@ forward:
 			return nil, true
 		}
 		var uses []*syntax.Variable
-		if body := syntax.FuncLikeBody(syntax.EnclosingFuncLike(p)); body != nil {
+		if body := syntax.FuncLikeBody(syntax.EnclosingVariableScopeIn(ctx.File, p)); body != nil {
 			// occurrences of the name in the body, in source order (indexed once per body)
 			uses = flowquery.VarOccurrences(ctx.File, body)[target.Name]
 		} else {

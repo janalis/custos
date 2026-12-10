@@ -78,7 +78,7 @@ func ReachingAssignmentsIn(f *syntax.File, scope, at syntax.Node, name string) (
 	entry = !hasKill(nil)
 	kill := lastKill()
 	for _, a := range all {
-		if !Reachable(a, scope) {
+		if !Reachable(f, a, scope) {
 			continue
 		}
 		if a.Span().End <= atStart { // written before at

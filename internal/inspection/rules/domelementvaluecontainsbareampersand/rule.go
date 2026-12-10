@@ -27,7 +27,7 @@ func (rule) Semantic()                {}
 func (rule) Flow()                    {}
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KMethodCall} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if !flowquery.Reachable(n, syntax.EnclosingFuncLike(n)) {
+	if !flowquery.Reachable(ctx.File, n, syntax.EnclosingVariableScopeIn(ctx.File, n)) {
 		return
 	}
 	c := n.(*syntax.MethodCall)

@@ -14,8 +14,14 @@ import (
 // `goto` label written between the two lets a jump land before n. Branches
 // guarded by constant conditions are considered reachable. scope may be nil
 // (file level); a property hook on the way ends the path as the scope does.
-func Reachable(n, scope syntax.Node) bool {
-	owner, _ := (&jumps{scope: scope}).blocked(n, n, n.Parent())
+// n is a node of f, whose index spares a deep expression's nodes climbing
+// it whole: an expression holds no statement list.
+func Reachable(f *syntax.File, n, scope syntax.Node) bool {
+	child := n
+	if n != scope && (scope == nil || syntax.IsVariableScope(scope)) {
+		child = syntax.ExprTopIn(f, n)
+	}
+	owner, _ := (&jumps{scope: scope}).blocked(n, child, child.Parent())
 	return owner == nil
 }
 

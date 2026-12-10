@@ -57,7 +57,7 @@ func ivSecureRandomizer(ctx *analysis.Context, c *syntax.MethodCall) bool {
 		return false
 	}
 	sources := []syntax.Expr{syntax.UnwrapParens(c.Var)}
-	if v, ok := sources[0].(*syntax.Variable); ok && syntax.EnclosingFuncLike(v) != nil {
+	if v, ok := sources[0].(*syntax.Variable); ok && syntax.EnclosingVariableScopeIn(ctx.File, v) != nil {
 		sources, _ = semanticquery.LocalValuesReaching(ctx.Types(), v)
 	}
 	for _, s := range sources {
@@ -118,7 +118,7 @@ func (encryptionInitializationVectorRandomness) Check(ctx *analysis.Context, n s
 	}
 	var values []syntax.Expr
 	var dead map[syntax.Expr]bool
-	if v, ok := syntax.UnwrapParens(iv).(*syntax.Variable); ok && syntax.EnclosingFuncLike(v) != nil {
+	if v, ok := syntax.UnwrapParens(iv).(*syntax.Variable); ok && syntax.EnclosingVariableScopeIn(ctx.File, v) != nil {
 		// Only the assignments reaching the call matter: a later
 		// `$iv = base64_encode($iv)` does not feed the encryption.
 		values, _ = semanticquery.LocalValuesReaching(ctx.Types(), v)
@@ -153,7 +153,7 @@ func (encryptionInitializationVectorRandomness) Check(ctx *analysis.Context, n s
 // try whose catches all assign or leave, a do-while body, or an `if` testing
 // the variable for the very placeholder (null, or ” for a falsiness test).
 func ivReplacedValues(ctx *analysis.Context, v *syntax.Variable) map[syntax.Expr]bool {
-	scope := syntax.EnclosingFuncLike(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	type candidate struct {
 		value syntax.Expr
 		end   uint32

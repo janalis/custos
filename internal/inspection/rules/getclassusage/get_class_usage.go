@@ -38,7 +38,7 @@ func (getClassUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	if t := ctx.TypeOf(arg); !t.Has("null") && (!t.IsUnknown() || !isNullDefaultedParam(arg)) {
 		return
 	}
-	if scope := syntax.EnclosingFuncLike(call); scope != nil && nullCheckedBefore(ctx.File, scope, arg) { // D5
+	if scope := syntax.EnclosingVariableScopeIn(ctx.File, call); scope != nil && nullCheckedBefore(ctx.File, scope, arg) { // D5
 		return
 	}
 	ctx.ReportNode(call, "get_class() rejects null on PHP 7.2+; guard the argument.")

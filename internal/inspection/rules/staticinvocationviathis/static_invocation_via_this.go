@@ -44,7 +44,7 @@ func (staticInvocationViaThis) Check(ctx *analysis.Context, n syntax.Node) {
 	if sivtExcluded(ctx, m) || sivtTestAssertion(ctx, call, m) { // D5
 		return
 	}
-	scope := syntax.EnclosingFuncLike(call)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, call)
 	if v, ok := call.Var.(*syntax.Variable); ok && v.NameExpr == nil && v.Name == "this" { // D6
 		meth, ok := scope.(*syntax.Method)
 		if !ok || meth.Modifiers.Has(syntax.TStatic) {

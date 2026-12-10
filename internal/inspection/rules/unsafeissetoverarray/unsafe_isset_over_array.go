@@ -151,7 +151,7 @@ func issetNeedsParens(subject syntax.Node) bool {
 // function) - and never unset() in its function.
 func issetDefinedVariable(ctx *analysis.Context, v *syntax.Variable, at syntax.Node) bool {
 	name, ok := astquery.PlainVariableName(v)
-	scope := syntax.EnclosingFuncLike(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	if !ok || scope == nil {
 		return false
 	}

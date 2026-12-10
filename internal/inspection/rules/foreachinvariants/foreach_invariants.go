@@ -355,7 +355,7 @@ func foreachInvLimitValues(ctx *analysis.Context, l *syntax.For, limit syntax.Ex
 		}
 		return semanticquery.LocalValues(ctx.Types(), limit), nil
 	}
-	scope := syntax.EnclosingFuncLike(l)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, l)
 	body := syntax.FuncLikeBody(scope)
 	if scope == nil || body == nil || flowquery.UnstableVariableIn(ctx.File, body, v.Name) {
 		return nil, nil
@@ -402,7 +402,7 @@ func foreachInvPropertyLimitValues(ctx *analysis.Context, l *syntax.For, limit *
 	}
 	// A header write to the property never gets here: only the counter
 	// and a limit variable may be assigned in the init clause.
-	body := syntax.FuncLikeBody(syntax.EnclosingFuncLike(l))
+	body := syntax.FuncLikeBody(syntax.EnclosingVariableScopeIn(ctx.File, l))
 	if body == nil {
 		return nil, nil
 	}
@@ -436,7 +436,7 @@ func foreachInvPropertyLimitValues(ctx *analysis.Context, l *syntax.For, limit *
 func limitAssignment(ctx *analysis.Context, l *syntax.For, limit syntax.Expr) (syntax.Stmt, bool) {
 	// Only variable limits get here, and those have values only inside a
 	// function body (D8): fbody is never nil.
-	fbody := syntax.FuncLikeBody(syntax.EnclosingFuncLike(l))
+	fbody := syntax.FuncLikeBody(syntax.EnclosingVariableScopeIn(ctx.File, l))
 	header := syntax.Span{Start: l.Span().Start, End: l.Body.Span().Start}
 	var found []syntax.Node
 	syntax.Inspect(fbody, func(x syntax.Node) bool {

@@ -58,7 +58,7 @@ func stale(ctx *analysis.Context, e syntax.Expr, depth int) bool {
 	if depth == 0 {
 		return true
 	}
-	scope := syntax.EnclosingFuncLike(use)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, use)
 	if extractedBefore(ctx, scope, use) {
 		return true
 	}

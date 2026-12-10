@@ -63,7 +63,7 @@ func countStmts(stmts []syntax.Stmt) int {
 // same name (D4b). Inside a loop the next iteration runs after the catch
 // too, so an occurrence anywhere in the outermost enclosing loop counts.
 func usedAfterCatch(ctx *analysis.Context, c *syntax.Catch) bool {
-	scope := syntax.EnclosingFuncLike(c)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, c)
 	last := lastFreeAccesses(ctx, scope)[c.Var.Name]
 	if last == 0 {
 		return false

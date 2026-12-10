@@ -61,7 +61,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			broken = true
 		}
 	}
-	scope := syntax.EnclosingFuncLike(call)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, call)
 	if broken && !reboundOutOfBand(ctx.File, scope, source, map[string]bool{}) && !astquery.CallsExtract(ctx.File, scope) {
 		ctx.ReportNode(call, message, diagnostic.Fix{Title: "Reindex the filtered list", Edits: func() []diagnostic.TextEdit {
 			return []diagnostic.TextEdit{{Span: inner.Span(), NewText: "\\array_values(" + ctx.Text(inner) + ")"}}

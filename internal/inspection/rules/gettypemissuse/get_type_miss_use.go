@@ -130,7 +130,7 @@ func gettypeOnlyValue(ctx *analysis.Context, e syntax.Expr) bool {
 // (extract(), `$$n`, include, eval). Reference argument and alias checks
 // already belong to the shared value discovery contract.
 func gettypeWrittenIndirectly(ctx *analysis.Context, e syntax.Expr) bool {
-	scope := syntax.EnclosingFuncLike(e)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, e)
 	if scope == nil {
 		return false // only constants and properties resolve at top level
 	}

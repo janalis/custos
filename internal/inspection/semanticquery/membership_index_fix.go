@@ -108,7 +108,7 @@ func membershipLoopSiteFix(ctx *analysis.Context, loop syntax.Node, call *syntax
 		}
 		return !invalid
 	})
-	scope := syntax.EnclosingFuncLike(loop)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, loop)
 	if invalid || scope == nil {
 		return diagnostic.Fix{}, false
 	}
@@ -256,7 +256,7 @@ func MembershipSourceLineSensitive(file *syntax.File) bool {
 // neither an implicit arrow capture nor a loop's haystack was initialized, and
 // an adapter that reads an undefined haystack twice warns twice.
 func MembershipHaystackDefined(ctx *analysis.Context, at syntax.Node, hay *syntax.Variable) bool {
-	scope := syntax.EnclosingFuncLike(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	if scope == nil {
 		return false
 	}

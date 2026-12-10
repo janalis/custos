@@ -229,7 +229,7 @@ func debugReadsBuffer(s syntax.Stmt) bool {
 // named function listed as a function entry, or a method whose
 // `\Class::method` identity is listed as a method entry.
 func debugInWrapper(ctx *analysis.Context, n syntax.Node, entries []string) bool {
-	switch fn := syntax.EnclosingFuncLike(n).(type) {
+	switch fn := syntax.EnclosingVariableScopeIn(ctx.File, n).(type) {
 	case *syntax.Function:
 		return fn.Name != nil && debugHasEntry(entries, fn.Name.Value)
 	case *syntax.Method:
@@ -248,7 +248,7 @@ func debugLoggerOutput(ctx *analysis.Context, call syntax.Node, name string) boo
 	if !strings.EqualFold(name, "error_log") {
 		return false
 	}
-	m, ok := syntax.EnclosingFuncLike(call).(*syntax.Method)
+	m, ok := syntax.EnclosingVariableScopeIn(ctx.File, call).(*syntax.Method)
 	if !ok {
 		return false
 	}

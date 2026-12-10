@@ -31,7 +31,7 @@ func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KArrayDi
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	f := n.(*syntax.ArrayDimFetch)
 	i, ok := semanticquery.NativeInt(ctx, f.Dim)
-	if !ok || probed(f) || !flowquery.Reachable(n, syntax.EnclosingFuncLike(n)) {
+	if !ok || probed(f) || !flowquery.Reachable(ctx.File, n, syntax.EnclosingVariableScopeIn(ctx.File, n)) {
 		return
 	}
 	size, known := semanticquery.NativeFixedArraySize(ctx, f.Var, f)

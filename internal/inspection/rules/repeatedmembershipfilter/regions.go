@@ -50,7 +50,7 @@ func filterLoopCandidate(ctx *analysis.Context, call *syntax.FuncCall) *syntax.F
 	}
 
 	// The original canonical function dispatch owns its existing finding/fix.
-	if fn, ok := syntax.EnclosingFuncLike(loop).(*syntax.Function); ok {
+	if fn, ok := syntax.EnclosingVariableScopeIn(ctx.File, loop).(*syntax.Function); ok {
 		if old, _, yes := recognize(ctx, fn); yes && old == loop {
 			return nil
 		}

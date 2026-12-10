@@ -139,7 +139,7 @@ func uaValues(ctx *analysis.Context, e syntax.Expr) []syntax.Expr {
 // targets, destructuring, array element writes, references taken to it and
 // by-reference (or unresolvable) argument positions.
 func uaRebound(ctx *analysis.Context, v *syntax.Variable) bool {
-	for _, a := range flowquery.VarAccesses(ctx.File, syntax.EnclosingFuncLike(v), v.Name) {
+	for _, a := range flowquery.VarAccesses(ctx.File, syntax.EnclosingVariableScopeIn(ctx.File, v), v.Name) {
 		if a.Write {
 			// Compound assignments and ++/-- are left to the shared scan.
 			switch by := a.By.(type) {
@@ -265,8 +265,8 @@ func uaRedundant(ctx *analysis.Context, c phpunit.PuCall) bool {
 // would check nothing, and PHPUnit reports such a test as risky. Redundant
 // assertions do not count: removing them all would leave no check either.
 func uaSoleCheck(ctx *analysis.Context, call syntax.Node) bool {
-	scope := syntax.EnclosingFuncLike(call)
-	for p := scope; p != nil; p = syntax.EnclosingFuncLike(p) {
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, call)
+	for p := scope; p != nil; p = syntax.EnclosingVariableScopeIn(ctx.File, p) {
 		scope = p
 	}
 	if scope == nil {

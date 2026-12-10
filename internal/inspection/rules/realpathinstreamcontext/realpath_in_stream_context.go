@@ -226,7 +226,7 @@ func realpathResultTested(ctx *analysis.Context, e syntax.Node, seen map[*syntax
 			}
 			return !found
 		}
-		fn := syntax.EnclosingFuncLike(x)
+		fn := syntax.EnclosingVariableScopeIn(ctx.File, x)
 		if _, local := x.Var.(*syntax.Variable); local && fn != nil {
 			syntax.Inspect(fn, visit)
 		} else {

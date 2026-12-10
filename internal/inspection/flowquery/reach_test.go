@@ -29,7 +29,7 @@ func TestReachable(t *testing.T) {
 	syntax.InspectFile(f, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.FuncCall); ok {
 			if name := astquery.CallLastName(c); len(name) == 2 && name[0] == 'a' {
-				got[name] = Reachable(c, syntax.EnclosingFuncLike(c))
+				got[name] = Reachable(f, c, syntax.EnclosingFuncLike(c))
 			}
 		}
 		return true
@@ -52,7 +52,7 @@ func TestReachableCaseCondition(t *testing.T) {
 	})
 	// The case condition is not in the case's statement list: every
 	// statement of the enclosing lists before the switch counts.
-	if Reachable(call, syntax.EnclosingFuncLike(call)) {
+	if Reachable(f, call, syntax.EnclosingFuncLike(call)) {
 		t.Fatal("case condition after return is unreachable")
 	}
 }
@@ -75,7 +75,7 @@ func TestReachableAfterALabel(t *testing.T) {
 	syntax.InspectFile(f, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.FuncCall); ok {
 			if name := astquery.CallLastName(c); len(name) == 2 && name[0] == 'b' {
-				got[name] = Reachable(c, syntax.EnclosingVariableScope(c))
+				got[name] = Reachable(f, c, syntax.EnclosingVariableScope(c))
 			}
 		}
 		return true
@@ -117,7 +117,7 @@ func TestReachableOnlyThroughLabelsThatLead(t *testing.T) {
 	syntax.InspectFile(f, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.FuncCall); ok {
 			if name := astquery.CallLastName(c); len(name) == 2 && (name[0] == 'c' || name[0] == 'd') {
-				got[name] = Reachable(c, syntax.EnclosingVariableScope(c))
+				got[name] = Reachable(f, c, syntax.EnclosingVariableScope(c))
 			}
 		}
 		return true
@@ -138,7 +138,7 @@ func TestReachableAsksAboutEveryJump(t *testing.T) {
 	} {
 		f := Parse(t, `<?php function f($c) { if ($c) { goto live; } return 1; again: probe(); `+jumps+`}`)
 		call := probesOf(f)[0]
-		if got := Reachable(call, syntax.EnclosingVariableScope(call)); got != want {
+		if got := Reachable(f, call, syntax.EnclosingVariableScope(call)); got != want {
 			t.Errorf("%d bytes of jumps: Reachable = %v, want %v", len(jumps), got, want)
 		}
 	}
@@ -149,7 +149,7 @@ func TestReachableAsksAboutEveryJump(t *testing.T) {
 func reachableByName(f *syntax.File, scopeOf func(syntax.Node) syntax.Node) map[string]bool {
 	got := map[string]bool{}
 	for _, c := range probesOf(f) {
-		got[astquery.CallLastName(c)] = Reachable(c, scopeOf(c))
+		got[astquery.CallLastName(c)] = Reachable(f, c, scopeOf(c))
 	}
 	return got
 }
@@ -322,7 +322,7 @@ func probesOf(f *syntax.File) (calls []*syntax.FuncCall) {
 // reachableCount asks Reachable of every call and counts the reachable ones.
 func reachableCount(calls []*syntax.FuncCall) (count int) {
 	for _, c := range calls {
-		if Reachable(c, syntax.EnclosingVariableScope(c)) {
+		if Reachable(nil, c, syntax.EnclosingVariableScope(c)) {
 			count++
 		}
 	}
@@ -490,7 +490,7 @@ func benchmarkReachable(b *testing.B, sources map[string]string) {
 func TestCaseConditionsPrecedeTheirBodies(t *testing.T) {
 	f := Parse(t, `<?php function f($x){switch($x){case checked_return(): return 1; case checked_break(): break; default: return 2;}}`)
 	syntax.InspectFile(f, func(n syntax.Node) bool {
-		if c, ok := n.(*syntax.FuncCall); ok && !Reachable(c, syntax.EnclosingFuncLike(c)) {
+		if c, ok := n.(*syntax.FuncCall); ok && !Reachable(f, c, syntax.EnclosingFuncLike(c)) {
 			t.Errorf("condition %s is unreachable", astquery.CallLastName(c))
 		}
 		return true
@@ -503,7 +503,7 @@ func TestFileRootReachability(t *testing.T) {
 		syntax.InspectFile(f, func(n syntax.Node) bool {
 			if c, ok := n.(*syntax.FuncCall); ok {
 				want := astquery.CallLastName(c) != "dead"
-				if got := Reachable(c, nil); got != want {
+				if got := Reachable(f, c, nil); got != want {
 					t.Errorf("%s %s reachable=%v", src, astquery.CallLastName(c), got)
 				}
 			}
@@ -534,7 +534,7 @@ func BenchmarkParkedJumps(b *testing.B) {
 				f := syntax.Parse("bench.php", data, syntax.Options{})
 				syntax.InspectFile(f, func(n syntax.Node) bool {
 					if c, ok := n.(*syntax.FuncCall); ok {
-						Reachable(c, syntax.EnclosingFuncLike(c))
+						Reachable(f, c, syntax.EnclosingFuncLike(c))
 					}
 					return true
 				})
@@ -548,7 +548,7 @@ func TestParkedNestedStatementsStayApart(t *testing.T) {
 	syntax.InspectFile(f, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.FuncCall); ok {
 			want := astquery.CallLastName(c) == "reached"
-			if got := Reachable(c, syntax.EnclosingFuncLike(c)); got != want {
+			if got := Reachable(f, c, syntax.EnclosingFuncLike(c)); got != want {
 				t.Errorf("%s reachable=%v", astquery.CallLastName(c), got)
 			}
 		}
@@ -559,7 +559,44 @@ func TestParkedNestedStatementsStayApart(t *testing.T) {
 func TestNamespaceNamePrecedesBody(t *testing.T) {
 	f := Parse(t, `<?php namespace App { return; }`)
 	namespace := f.Stmts[0].(*syntax.Namespace)
-	if !Reachable(namespace.Name, nil) {
+	if !Reachable(f, namespace.Name, nil) {
 		t.Fatal("namespace name followed its terminating body")
+	}
+}
+
+// Asking about every node of a long condition costs its length: the nodes
+// of an expression skip it whole, which holds no statement list. An
+// operand after a return stays unreachable.
+func TestReachableInLongExpressionsCostsTheLength(t *testing.T) {
+	var spent [2]time.Duration
+	var dead [2]int
+	for i, n := range []int{900, 3600} {
+		var src strings.Builder
+		src.WriteString("<?php function f($x) { if ($x === 'a'")
+		for j := range n {
+			fmt.Fprintf(&src, " || $x === g%d()", j)
+		}
+		src.WriteString(") { return; } return; dead(); }")
+		f := Parse(t, src.String())
+		reachable, nodes := 0, 0
+		start := testbudget.CPU()
+		syntax.InspectFile(f, func(n syntax.Node) bool {
+			if scope := syntax.EnclosingVariableScopeIn(f, n); scope != nil && n != scope {
+				nodes++
+				if Reachable(f, n, scope) {
+					reachable++
+				}
+			}
+			return true
+		})
+		spent[i] = testbudget.CPU() - start
+		dead[i] = nodes - reachable
+	}
+	// The statement after the return and what it holds.
+	if dead[0] == 0 || dead[1] != dead[0] {
+		t.Fatalf("unreachable nodes: %v", dead)
+	}
+	if spent[1] > 8*spent[0]+testbudget.Of(20*time.Millisecond) {
+		t.Errorf("%v for the condition, %v for a quarter of it", spent[1], spent[0])
 	}
 }

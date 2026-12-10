@@ -91,7 +91,7 @@ func (oneTimeUseVariables) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	val := syntax.UnwrapParens(as.Value)
 
-	if s := syntax.EnclosingFuncLike(consumer); s != nil { // D6
+	if s := syntax.EnclosingVariableScopeIn(ctx.File, consumer); s != nil { // D6
 		for _, p := range syntax.FuncLikeParams(s) {
 			if p.ByRef && p.Var != nil && p.Var.Name == name {
 				return
@@ -112,7 +112,7 @@ func (oneTimeUseVariables) Check(ctx *analysis.Context, n syntax.Node) {
 
 	// D8: nil scope = file-level code, counted like a function body.
 	reads, writes := 0, 0
-	scope := syntax.EnclosingFuncLike(as)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, as)
 	for _, a := range flowquery.VarAccesses(ctx.File, scope, name) {
 		if !otuReachable(ctx.File, a.Var, scope) {
 			continue
@@ -259,8 +259,8 @@ func otuReadsByName(call *syntax.FuncCall, name string) bool {
 
 // otuReachable reports whether n can be reached from the entry of scope
 // (nil = file level, where the top-level statement list is checked too).
-func otuReachable(_ *syntax.File, n, scope syntax.Node) bool {
-	return flowquery.Reachable(n, scope)
+func otuReachable(f *syntax.File, n, scope syntax.Node) bool {
+	return flowquery.Reachable(f, n, scope)
 }
 
 // otuReturnsByRef reports whether the nearest enclosing function, method or

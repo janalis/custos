@@ -53,7 +53,7 @@ func (suspiciousLoop) Check(ctx *analysis.Context, n syntax.Node) {
 	if len(names) == 0 {
 		return
 	}
-	if fn := syntax.EnclosingFuncLike(n); fn != nil { // D3
+	if fn := syntax.EnclosingVariableScopeIn(ctx.File, n); fn != nil { // D3
 		kind := "function"
 		if _, ok := fn.(*syntax.Method); ok {
 			kind = "method"

@@ -2,6 +2,7 @@ package semanticquery
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -36,19 +37,38 @@ func TestNativeCallbackLiteralReachability(t *testing.T) {
 		{"function f(){return false || probe();}", true},
 		{"function f(){return probe() && 0;}", true},
 		{"function f(){return 1 + probe();}", true},
+		{"function f(){if(0){probe(probe(0 && probe()));}}", false},
+		{"function f(){if(1){}else{probe(probe());}}", false},
+		{"function f(){if(1){probe(probe());}else{}}", true},
+		{"function f(){return probe(probe(1 && probe()));}", true},
+		{"function f(){if(0){$g = function () { probe(); };}}", true},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
 			f := syntax.Parse("reach.php", []byte("<?php "+tc.src), syntax.Options{})
 			checked := false
+			// Asked alone, then with what the other calls of the file
+			// found, outermost first and innermost first.
+			memo, cut := truths{}, cuts{}
+			var calls []*syntax.FuncCall
 			syntax.InspectFile(f, func(n syntax.Node) bool {
 				if c, ok := n.(*syntax.FuncCall); ok {
 					checked = true
-					if got := nativeCallbackReachable(c, truths{}); got != tc.want {
+					calls = append(calls, c)
+					if got := nativeCallbackReachable(f, c, truths{}, cuts{}); got != tc.want {
 						t.Fatalf("got %v, want %v", got, tc.want)
+					}
+					if got := nativeCallbackReachable(f, c, memo, cut); got != tc.want {
+						t.Fatalf("shared: got %v, want %v", got, tc.want)
 					}
 				}
 				return true
 			})
+			memo, cut = truths{}, cuts{}
+			for _, c := range slices.Backward(calls) {
+				if got := nativeCallbackReachable(f, c, memo, cut); got != tc.want {
+					t.Fatalf("innermost first: got %v, want %v", got, tc.want)
+				}
+			}
 			if !checked {
 				t.Fatal("missing probe")
 			}
@@ -68,7 +88,7 @@ func BenchmarkNativeCallbackReachable(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		nativeCallbackReachable(call, truths{})
+		nativeCallbackReachable(f, call, truths{}, cuts{})
 	}
 }
 
@@ -95,30 +115,35 @@ func TestAuditFailureGuardsTrackReachingValue(t *testing.T) {
 	}
 }
 
-// Each call of a long condition climbs through all of its operators: the
-// truth of each is found once, for all of them, and stays right.
+// Asking about each call of a long condition costs its length: the truth
+// of each operator, and whether it keeps what follows from running, is
+// found once for all the calls below it, and stays right.
 func TestNativeCallbackReachabilityOfLongConditions(t *testing.T) {
 	for _, tc := range []struct {
 		first string
 		want  bool
 	}{{"$x", true}, {"0", false}} {
-		var src strings.Builder
-		src.WriteString("<?php function f($x){ if (" + tc.first)
-		for i := range 1500 {
-			fmt.Fprintf(&src, " && f%d()", i)
-		}
-		src.WriteString(") {} }")
-		f := syntax.Parse("reach.php", []byte(src.String()), syntax.Options{})
-		memo := truths{}
-		start := testbudget.CPU()
-		syntax.InspectFile(f, func(n syntax.Node) bool {
-			if c, ok := n.(*syntax.FuncCall); ok && nativeCallbackReachable(c, memo) != tc.want {
-				t.Fatalf("%s: got %v", tc.first, !tc.want)
+		var spent [2]time.Duration
+		for i, n := range []int{900, 3600} {
+			var src strings.Builder
+			src.WriteString("<?php function f($x){ if (" + tc.first)
+			for j := range n {
+				fmt.Fprintf(&src, " && f%d()", j)
 			}
-			return true
-		})
-		if d := testbudget.CPU() - start; d > testbudget.Of(time.Second) {
-			t.Errorf("%s: %v", tc.first, d)
+			src.WriteString(") {} }")
+			f := syntax.Parse("reach.php", []byte(src.String()), syntax.Options{})
+			memo, cut := truths{}, cuts{}
+			start := testbudget.CPU()
+			syntax.InspectFile(f, func(n syntax.Node) bool {
+				if c, ok := n.(*syntax.FuncCall); ok && nativeCallbackReachable(f, c, memo, cut) != tc.want {
+					t.Fatalf("%s: got %v", tc.first, !tc.want)
+				}
+				return true
+			})
+			spent[i] = testbudget.CPU() - start
+		}
+		if spent[1] > 8*spent[0]+testbudget.Of(20*time.Millisecond) {
+			t.Errorf("%s: %v for the condition, %v for a quarter of it", tc.first, spent[1], spent[0])
 		}
 	}
 }

@@ -54,7 +54,7 @@ func (r properNullCoalescingOperatorUsage) Check(ctx *analysis.Context, n syntax
 		}
 		return
 	}
-	if !ctx.Bool("ANALYZE_TYPES") || syntax.EnclosingFuncLike(b) == nil { // D2
+	if !ctx.Bool("ANALYZE_TYPES") || syntax.EnclosingVariableScopeIn(ctx.File, b) == nil { // D2
 		return
 	}
 	lt, ok := r.typeSet(ctx, b.Left)

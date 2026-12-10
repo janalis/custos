@@ -28,7 +28,7 @@ func (usingInclusionReturnValue) Check(ctx *analysis.Context, n syntax.Node) {
 			cur = parent
 			continue
 		}
-		if r, ok := parent.(*syntax.Return); ok && !guarded && syntax.EnclosingFuncLike(r) == nil { // E3
+		if r, ok := parent.(*syntax.Return); ok && !guarded && syntax.EnclosingVariableScopeIn(ctx.File, r) == nil { // E3
 			return
 		}
 		if b, ok := parent.(*syntax.Binary); ok && b.Right == cur && guardOp(b.Op.Kind) {

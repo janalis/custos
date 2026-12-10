@@ -69,7 +69,7 @@ func returnTypeMismatch(ctx *analysis.Context, n syntax.Node) (ReturnMismatch, b
 	var value syntax.Expr
 	switch r := n.(type) {
 	case *syntax.Return:
-		fn, value = syntax.EnclosingFuncLike(r), r.Expr
+		fn, value = syntax.EnclosingVariableScopeIn(ctx.File, r), r.Expr
 	case *syntax.ArrowFunction:
 		fn, value = r, r.Expr
 	}

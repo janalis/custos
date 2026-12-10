@@ -601,7 +601,7 @@ func saSharedTarget(ctx *analysis.Context, t syntax.Expr) bool {
 	if syntax.Superglobal(v.Name) {
 		return true
 	}
-	fn := syntax.EnclosingFuncLike(t)
+	fn := syntax.EnclosingVariableScopeIn(ctx.File, t)
 	if fn == nil {
 		return true // file scope: every variable is global
 	}

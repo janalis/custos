@@ -50,7 +50,7 @@ func (uselessReturn) checkAssign(ctx *analysis.Context, ret *syntax.Return) {
 	if !ok || v.NameExpr != nil || v.Name == "" {
 		return
 	}
-	scope := syntax.EnclosingFuncLike(ret) // D4
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, ret) // D4
 	if hook, ok := scope.(*syntax.PropertyHook); ok && hook.ByRef {
 		return
 	}

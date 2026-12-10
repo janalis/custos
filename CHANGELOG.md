@@ -26,6 +26,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Rules that skip code control never reaches, or code a constant condition
+  keeps from running, no longer climb a long expression once per node of
+  it: a condition of 4,000 comparisons takes about a quarter less CPU
+  again, and one of 2,000 assignments a third less.
 - The analysis finds the function around a variable from an index of the
   file once the expression around it is deep, instead of climbing it for
   each variable: on top of the change below, a condition of 4,000
