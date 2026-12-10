@@ -117,3 +117,28 @@ func TestTernariesWhereEveryOperandRan(t *testing.T) {
 		}
 	}
 }
+
+// A chain whose first operand is a chain of the other spelling goes on
+// from the path where every operand of that one ran.
+func TestMixedChainsWhereEveryOperandRan(t *testing.T) {
+	for _, tc := range []struct {
+		src     string
+		tainted bool
+	}{
+		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') and $d) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if (($c && ($x = 'ls')) && $d) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if ($c || !($x = 'ls') or $d) { return; } probe($x); }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; $c && ($x = 'ls') and $d and probe($x); }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if (!($c || ($x = 'ls')) and $d) { probe($x); } }`, false},
+		{`function t($c, $d) { $x = $_GET['x']; if (!($c && ($x = 'ls')) and $d) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($c || ($x = 'ls') and $d) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') or $d) { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') and $d) { } else { probe($x); } }`, true},
+		{`function t($c, $d) { $x = $_GET['x']; if ($c && ($x = 'ls') and $d) { } probe($x); }`, true},
+	} {
+		e, f := environment(t, tc.src, nil)
+		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
+			t.Errorf("%s: tainted %v, want %v", tc.src, got, tc.tainted)
+		}
+	}
+}
