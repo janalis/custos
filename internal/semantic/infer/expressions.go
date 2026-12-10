@@ -144,7 +144,7 @@ func (e *Env) infer(x syntax.Expr) types.Type {
 			t = tt // a trait's own property, whatever class it requires
 		}
 		if key := narrowKey(n); key != "" {
-			t = e.narrowExpr(t, n, key, syntax.EnclosingVariableScope(n))
+			t = e.narrowExpr(t, n, key, syntax.EnclosingVariableScopeIn(e.File, n))
 		}
 		return t
 	case *syntax.StaticPropertyFetch:
@@ -162,7 +162,7 @@ func (e *Env) infer(x syntax.Expr) types.Type {
 		if p := e.Index.FindProperty(cls, v.Name, e.PHP); p != nil {
 			t := e.propType(p, cls)
 			if key := narrowKey(n); key != "" {
-				t = e.narrowExpr(t, n, key, syntax.EnclosingVariableScope(n))
+				t = e.narrowExpr(t, n, key, syntax.EnclosingVariableScopeIn(e.File, n))
 			}
 			return t
 		}
@@ -172,7 +172,7 @@ func (e *Env) infer(x syntax.Expr) types.Type {
 	case *syntax.ArrayDimFetch:
 		t := e.dimType(n)
 		if key := narrowKey(n); key != "" {
-			t = e.narrowExpr(t, n, key, syntax.EnclosingVariableScope(n))
+			t = e.narrowExpr(t, n, key, syntax.EnclosingVariableScopeIn(e.File, n))
 		}
 		return t
 	}

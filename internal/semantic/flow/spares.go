@@ -208,7 +208,7 @@ func (e *Env) sparesTables(scope, body syntax.Node) bool {
 			spared = false
 		case *syntax.FuncCall, *syntax.MethodCall, *syntax.StaticCall, *syntax.New:
 			followed := followLoose
-			if syntax.EnclosingVariableScope(n) == scope {
+			if syntax.EnclosingVariableScopeIn(e.file, n) == scope {
 				followed = e.reached(n)
 			}
 			spared = e.spares(n, followed, true)

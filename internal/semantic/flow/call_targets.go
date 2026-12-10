@@ -121,7 +121,7 @@ func (e *Env) Targets(call syntax.Node) []*index.Method {
 // reached tells what the scope of a method call knows of its receiver (see
 // follows): a variable is followed only in a scope analyzed to its end.
 func (e *Env) reached(call syntax.Node) uint8 {
-	r := e.scope(syntax.EnclosingVariableScope(call))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, call))
 	followed := followTyped
 	if method, ok := call.(*syntax.MethodCall); ok && plainVariable(method.Var) != "" && plainVariable(method.Var) != "this" {
 		if followed = r.receivers[call]; followed == 0 || !r.complete {

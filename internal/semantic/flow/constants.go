@@ -212,7 +212,7 @@ func (e *Env) generator(scope syntax.Node) bool {
 			syntax.InspectFile(e.file, func(n syntax.Node) bool {
 				switch n.(type) {
 				case *syntax.Yield, *syntax.YieldFrom:
-					scopes[syntax.EnclosingVariableScope(n)] = true
+					scopes[syntax.EnclosingVariableScopeIn(e.file, n)] = true
 				}
 				return true
 			})

@@ -115,7 +115,7 @@ func (e *Env) rooted(fqn string) bool {
 func (e *Env) backed(n *syntax.PropertyFetch) bool {
 	this, direct := n.Var.(*syntax.Variable)
 	name, written := n.Name.(*syntax.Identifier)
-	_, method := syntax.EnclosingVariableScope(n).(*syntax.Method)
+	_, method := syntax.EnclosingVariableScopeIn(e.file, n).(*syntax.Method)
 	within := syntax.EnclosingClass(n)
 	if !direct || this.Name != "this" || this.NameExpr != nil || !written || !method || within == nil || within.ClassKind != syntax.KindClass {
 		return false

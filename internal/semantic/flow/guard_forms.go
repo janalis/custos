@@ -178,7 +178,7 @@ func (e *Env) stored(flag *syntax.Variable, f *frame) syntax.Expr {
 	default:
 		return nil
 	}
-	r := e.scopes[syntax.EnclosingVariableScope(flag)]
+	r := e.scopes[syntax.EnclosingVariableScopeIn(e.file, flag)]
 	current := true
 	syntax.Inspect(test, func(n syntax.Node) bool {
 		switch x := n.(type) {

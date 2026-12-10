@@ -240,7 +240,7 @@ func (e *Env) calleeParams(call syntax.Expr) (params []index.Param, builtin map[
 		if recv.Name == "this" {
 			cls = e.selfClass(syntax.EnclosingClass(c))
 		} else {
-			scope := syntax.EnclosingVariableScope(c)
+			scope := syntax.EnclosingVariableScopeIn(e.File, c)
 			body := syntax.VariableScopeBody(scope)
 			if body == nil {
 				return nil, nil
@@ -656,7 +656,7 @@ func (e *Env) definedType(v *syntax.Variable) types.Type {
 	}
 	e.definedBusy[v] = true
 	defer delete(e.definedBusy, v)
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(e.File, v)
 	sv := e.scopeVars(scope)
 	fwd, back, _ := e.reaching(sv.defs[v.Name], v, scope)
 	if len(fwd)+len(back) == 0 || e.clobbered(sv, fwd, back, v, scope) {

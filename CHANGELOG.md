@@ -26,6 +26,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The analysis finds the function around a variable from an index of the
+  file once the expression around it is deep, instead of climbing it for
+  each variable: a condition of 4,000 comparisons takes about a quarter less
+  CPU (1.4–1.7 s instead of 1.85–2.3 s).
 - A chain of `&&`, `||`, `and` or `or` now costs time in proportion to its
   length instead of its square, unless each operand assigns another variable:
   a condition of 4,000 comparisons, such as `$x === 'a0' || $x === 'a1' || …`,

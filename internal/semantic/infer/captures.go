@@ -42,7 +42,7 @@ func (e *Env) captureType(closure syntax.Expr, name string) types.Type {
 const maxCaptureDepth = 64
 
 func (e *Env) captureSnapshot(closure syntax.Expr, name string) types.Type {
-	scope := syntax.EnclosingVariableScope(closure)
+	scope := syntax.EnclosingVariableScopeIn(e.File, closure)
 	sv := e.scopeVars(scope)
 	defs := sv.defs[name]
 	if len(defs) > maxVarDefs {

@@ -8,7 +8,7 @@ import "github.com/janalis/custos/internal/php/syntax"
 // at use is no longer the proven one. A later change still counts when a
 // loop repeats the use.
 func SteppedBefore(f *syntax.File, use *syntax.Variable) bool {
-	for _, access := range VarAccesses(f, syntax.EnclosingFuncLike(use), use.Name) {
+	for _, access := range VarAccesses(f, syntax.EnclosingVariableScopeIn(f, use), use.Name) {
 		switch by := access.By.(type) {
 		case *syntax.IncDec:
 		case *syntax.ClosureUse:

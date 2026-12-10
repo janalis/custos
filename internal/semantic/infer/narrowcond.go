@@ -378,7 +378,7 @@ func (e *Env) onlyValue(v *syntax.Variable) syntax.Expr {
 	if v.Name == "" || v.NameExpr != nil {
 		return nil
 	}
-	a := e.onlyAssign(v.Name, v, syntax.EnclosingVariableScope(v))
+	a := e.onlyAssign(v.Name, v, syntax.EnclosingVariableScopeIn(e.File, v))
 	if a == nil {
 		return nil
 	}

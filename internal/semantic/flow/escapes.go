@@ -97,7 +97,7 @@ func (e *Env) suspend(x syntax.Expr, f *frame, r *scopeResult, depth int) {
 			yielded = append(yielded, e.eval(expr, f, r, depth+1))
 		}
 	})
-	if y, ok := x.(*syntax.Yield); ok && y.Value != nil && byReference(syntax.EnclosingVariableScope(x)) {
+	if y, ok := x.(*syntax.Yield); ok && y.Value != nil && byReference(syntax.EnclosingVariableScopeIn(e.file, x)) {
 		f.alias(rootVariable(y.Value), aliasHeld)
 	}
 	f.unmatchAll(r)

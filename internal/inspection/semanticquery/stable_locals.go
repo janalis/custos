@@ -64,7 +64,7 @@ func StableLocalValue(ctx *analysis.Context, e syntax.Expr, opts LocalStability)
 	if len(start) == 0 {
 		return true
 	}
-	for scope := syntax.EnclosingVariableScope(e); ; scope = syntax.EnclosingVariableScope(scope) {
+	for scope := syntax.EnclosingVariableScopeIn(ctx.File, e); ; scope = syntax.EnclosingVariableScopeIn(ctx.File, scope) {
 		if !memoScopeFacts(ctx, scope, opts).stable(ctx, e, start, opts) {
 			return false
 		}

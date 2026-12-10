@@ -45,7 +45,7 @@ func (e *Env) summarizeReturned(value Value, owner *scopeResult, outer int) *ret
 		return nil
 	}
 	contract := &returnedCallable{}
-	contract.outerParams, _ = e.pureParameters(syntax.EnclosingVariableScope(expr))
+	contract.outerParams, _ = e.pureParameters(syntax.EnclosingVariableScopeIn(e.file, expr))
 	seeds := map[string]Value{}
 	for name, capture := range captures {
 		if !capture.Complete || !capture.plain || !capture.deep || capture.replaced() || capture.Invalidated != 0 {

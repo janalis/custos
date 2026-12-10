@@ -16,7 +16,7 @@ func (e *Env) localArgumentPack(expr syntax.Expr, depth int) (*syntax.Array, boo
 		if n.Name == "" || n.NameExpr != nil || n.Name == "this" {
 			return nil, false
 		}
-		scope := syntax.EnclosingVariableScope(n)
+		scope := syntax.EnclosingVariableScopeIn(e.File, n)
 		vars := e.scopeVars(scope)
 		if vars.shared[n.Name] || vars.refs[n.Name] || len(vars.defs[n.Name]) > maxVarDefs {
 			return nil, false

@@ -107,7 +107,7 @@ func typeArgsDeclared(ctx *analysis.Context, x syntax.Expr, depth int) bool {
 
 // localTypeArgsDeclared is typeArgsDeclared for a local variable.
 func localTypeArgsDeclared(ctx *analysis.Context, v *syntax.Variable, depth int) bool {
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
 	params, _ := astquery.ScopeParts(scope)
 	for _, p := range params {
 		if p.Var != nil && p.Var.Name == v.Name {
@@ -144,7 +144,7 @@ func propertyChanged(ctx *analysis.Context, read syntax.Node, name string) bool 
 		return isVar && this.Name == "this" && named && id.Value == name
 	}
 	changed := false
-	syntax.Inspect(syntax.EnclosingVariableScope(read), func(n syntax.Node) bool {
+	syntax.Inspect(syntax.EnclosingVariableScopeIn(ctx.File, read), func(n syntax.Node) bool {
 		if changed || n.Span().Start >= read.Span().Start {
 			return false
 		}

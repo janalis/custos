@@ -67,7 +67,7 @@ func nativeCallHistory(ctx *analysis.Context, at syntax.Node, receiver syntax.Ex
 		return CallHistory{}
 	}
 	history.Complete = target.Invalidated == 0
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	work := 0
 	for _, call := range ctx.Flow().Calls(scope) {
 		work++

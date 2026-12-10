@@ -11,7 +11,7 @@ func (e *Env) Value(x syntax.Expr) Value {
 	if x == nil {
 		return Value{Complete: true}
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	v, ok := r.values.get(x)
 	if !ok {
 		return Value{}
@@ -25,7 +25,7 @@ func (e *Env) Resolve(x syntax.Expr) (syntax.Expr, bool) {
 	if x == nil {
 		return nil, false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	v := r.values.at(x)
 	return v.Expr, r.complete && v.Expr != nil
 }
@@ -37,7 +37,7 @@ func (e *Env) Excludes(x syntax.Expr, literal string) bool {
 	if x == nil {
 		return false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	v := r.values.at(x)
 	if !r.complete && !beforeCut(r, x) {
 		return false
@@ -80,7 +80,7 @@ func (e *Env) Reaching(x syntax.Expr) ([]Origin, bool) {
 	if x == nil {
 		return nil, false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	v, ok := r.values.get(x)
 	switch {
 	case !ok || !r.complete:
@@ -114,7 +114,7 @@ func (e *Env) Tainted(x syntax.Expr, context Context) bool {
 	if x == nil {
 		return false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	v := r.values.at(x)
 	return r.complete && !v.Safe.Covers(context) && tainted(v)
 }
@@ -125,7 +125,7 @@ func (e *Env) Matched(x syntax.Expr) bool {
 	if x == nil {
 		return false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(x))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, x))
 	return r.complete && r.values.at(x).matched()
 }
 
@@ -138,7 +138,7 @@ func (e *Env) Calls(scope syntax.Node) []Call { return e.scope(scope).calls }
 // lower-case method names. Conditional disagreement and escaping invalidate it.
 // When operations is nonempty, the common operation must be listed there.
 func (e *Env) StateBefore(at syntax.Node, receiver syntax.Expr, operations ...string) (State, bool) {
-	r := e.scope(syntax.EnclosingVariableScope(at))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, at))
 	v := e.Value(receiver)
 	if !r.complete || !v.Complete || v.Identity == 0 {
 		return State{}, false
@@ -187,7 +187,7 @@ func (e *Env) GlobalStateBefore(at syntax.Node, domain string) (State, bool) {
 	default:
 		return State{}, false
 	}
-	r := e.scope(syntax.EnclosingVariableScope(at))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, at))
 	if !r.complete {
 		return State{}, false
 	}

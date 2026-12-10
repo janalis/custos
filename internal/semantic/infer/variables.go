@@ -152,7 +152,7 @@ func (e *Env) widenWrites(el types.Type, ws []*elemWrite, back []bool) types.Typ
 // Any other write (element, reference, increment, unset, out-argument,
 // inline annotation, dynamic) makes it unknown.
 func (e *Env) staticType(s *syntax.StaticVar) types.Type {
-	name, scope := s.Var.Name, syntax.EnclosingVariableScope(s)
+	name, scope := s.Var.Name, syntax.EnclosingVariableScopeIn(e.File, s)
 	sv := e.scopeVars(scope)
 	if sv.dynamic || sv.refs[name] || sv.shared[name] || len(sv.elemWrites[name]) > 0 {
 		return types.Unknown
@@ -261,7 +261,7 @@ func (e *Env) baseType(x syntax.Expr) types.Type {
 // (strings, ArrayAccess objects) are unchanged.
 // changed is false when t is returned as is.
 func (e *Env) withElemWrites(t types.Type, v *syntax.Variable) (types.Type, bool) {
-	return e.withElemWritesAt(t, v.Name, v, syntax.EnclosingVariableScope(v))
+	return e.withElemWritesAt(t, v.Name, v, syntax.EnclosingVariableScopeIn(e.File, v))
 }
 
 func (e *Env) withElemWritesAt(t types.Type, name string, use, scope syntax.Node) (types.Type, bool) {
@@ -357,7 +357,7 @@ func (e *Env) variableBase(v *syntax.Variable) types.Type {
 		if k := e.Index.Class(fqn, e.PHP); k != nil && k.Kind == syntax.KindEnum {
 			// `if ($this === self::Off) { return; }`: an enum method narrows
 			// its case ($this is never reassigned).
-			return e.narrowExprAfter(t, v, "this", syntax.EnclosingVariableScope(v), 0)
+			return e.narrowExprAfter(t, v, "this", syntax.EnclosingVariableScopeIn(e.File, v), 0)
 		}
 		if c.this == nil {
 			c.this = map[*syntax.ClassLike]types.Type{}
@@ -396,8 +396,8 @@ func (e *Env) TypeOfVarAt(name string, at syntax.Expr) types.Type {
 // scope: no assignment between them may have given the variable another
 // value (see TypeOfVarAt).
 func (e *Env) ReachesUnchanged(v *syntax.Variable, at syntax.Expr) bool {
-	scope := syntax.EnclosingVariableScope(v)
-	if v.Name == "" || v.NameExpr != nil || syntax.EnclosingVariableScope(at) != scope || at.Span().Start < v.Span().End {
+	scope := syntax.EnclosingVariableScopeIn(e.File, v)
+	if v.Name == "" || v.NameExpr != nil || syntax.EnclosingVariableScopeIn(e.File, at) != scope || at.Span().Start < v.Span().End {
 		return false
 	}
 	defs := e.scopeVars(scope).defs[v.Name]
@@ -419,7 +419,7 @@ func (e *Env) ReachesUnchanged(v *syntax.Variable, at syntax.Expr) bool {
 // variableBaseAt is variableBase for variable name read at use; read is the
 // variable read itself, whose dynamic-read facts it records (nil for none).
 func (e *Env) variableBaseAt(name string, use syntax.Expr, read *syntax.Variable) types.Type {
-	scope := syntax.EnclosingVariableScope(use)
+	scope := syntax.EnclosingVariableScopeIn(e.File, use)
 	sv := e.scopeVars(scope)
 	defs := sv.defs[name]
 	if len(defs) > maxVarDefs {

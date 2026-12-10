@@ -105,7 +105,7 @@ func (e *Env) traitReceiver(n *syntax.MethodCall) string {
 		return ""
 	}
 	// A method's `$this` has a class unless the method belongs to a trait.
-	method, ok := syntax.EnclosingVariableScope(n).(*syntax.Method)
+	method, ok := syntax.EnclosingVariableScopeIn(e.file, n).(*syntax.Method)
 	if !ok || method.Modifiers.Has(syntax.TStatic) || syntax.EnclosingClass(method).ClassKind != syntax.KindTrait {
 		return ""
 	}

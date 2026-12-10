@@ -160,7 +160,7 @@ func loopArgument(node syntax.Node) bool {
 }
 
 func buildLoopEffects(ctx *analysis.Context, loop syntax.Node) *LoopEffects {
-	scope := syntax.EnclosingVariableScope(loop)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, loop)
 	if !isInvariantLoop(loop) || scope == nil {
 		return &LoopEffects{}
 	}

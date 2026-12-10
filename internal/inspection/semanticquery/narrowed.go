@@ -77,7 +77,7 @@ func NativeEarlierCallProvesIn(ctx *analysis.Context, root syntax.Node, at synta
 		}
 		return true
 	}
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, at)
 	switch {
 	case root != nil:
 		syntax.Inspect(root, visit)

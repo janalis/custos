@@ -13,7 +13,7 @@ import (
 // BoundArguments returns values in declaration parameter order. Unknown
 // targets, uncertain packs and duplicate bindings are incomplete.
 func (e *Env) BoundArguments(at syntax.Node) ([]Value, bool) {
-	r := e.scope(syntax.EnclosingVariableScope(at))
+	r := e.scope(syntax.EnclosingVariableScopeIn(e.file, at))
 	if i, recorded := r.callIndex[at]; recorded {
 		return e.bind(at, r.calls[i].Arguments)
 	}

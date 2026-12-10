@@ -59,33 +59,3 @@ func TestValuesOfLongChains(t *testing.T) {
 		t.Errorf("top-level variable: %v %v", vals, known)
 	}
 }
-
-// Without a file, or for a node of another file, a deep variable's scope
-// is still found.
-func TestEnclosingFuncLikeFallbacks(t *testing.T) {
-	deep := "$b"
-	for range shortClimb {
-		deep = "h(" + deep + ")"
-	}
-	parse := func(src string) (*syntax.File, *syntax.Variable) {
-		f := syntax.Parse("f.php", []byte(src), syntax.Options{})
-		var v *syntax.Variable
-		syntax.InspectFile(f, func(n syntax.Node) bool {
-			if x, ok := n.(*syntax.Variable); ok && v == nil {
-				v = x
-			}
-			return true
-		})
-		return f, v
-	}
-	f, _ := parse("<?php function f() { $a; }")
-	other, v := parse("<?php function g() { " + deep + "; }")
-	for _, file := range []*syntax.File{nil, f, other} {
-		if scope, ok := enclosingFuncLike(file, v).(*syntax.Function); !ok || scope.Name.Value != "g" {
-			t.Errorf("%v: scope %v", file == nil, scope)
-		}
-	}
-	if top, v := parse("<?php " + deep + ";"); enclosingFuncLike(top, v) != nil {
-		t.Error("top-level code has a scope")
-	}
-}

@@ -20,7 +20,7 @@ func NativeRequestUnwritten(ctx *analysis.Context, source *syntax.ArrayDimFetch)
 	if !ok {
 		return false
 	}
-	scope := syntax.EnclosingVariableScope(source)
+	scope := syntax.EnclosingVariableScopeIn(ctx.File, source)
 	facts := ctx.File.Memo(nativeRequestWritesKey{scope}, func() any {
 		facts := nativeRequestWrites{first: map[string]uint32{}, complete: true}
 		count := 0

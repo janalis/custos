@@ -23,7 +23,7 @@ func observeParameter(name string, value Value, scope syntax.Node, r *scopeResul
 }
 
 func (e *Env) observeParameters(at syntax.Node, f *frame, r *scopeResult) {
-	scope := syntax.EnclosingVariableScope(at)
+	scope := syntax.EnclosingVariableScopeIn(e.file, at)
 	for _, param := range syntax.VariableScopeParams(scope) {
 		r.operations++
 		if r.operations > MaxTransfers {
@@ -67,10 +67,10 @@ func (e *Env) observeIntrospection(at syntax.Node, name string, args *syntax.Arg
 			bound, known := e.types.Native().BuiltinArguments(call)
 			if known && len(bound) > 0 {
 				if position, known := literalInteger(r.values.at(bound[0]).Expr); known {
-					params := syntax.VariableScopeParams(syntax.EnclosingVariableScope(at))
+					params := syntax.VariableScopeParams(syntax.EnclosingVariableScopeIn(e.file, at))
 					if position >= 0 && position < int64(len(params)) && params[position].Var != nil {
 						param := params[position]
-						observeParameter(param.Var.Name, f.vars.value(param.Var.Name), syntax.EnclosingVariableScope(at), r)
+						observeParameter(param.Var.Name, f.vars.value(param.Var.Name), syntax.EnclosingVariableScopeIn(e.file, at), r)
 					}
 					return
 				}
@@ -89,7 +89,7 @@ func (e *Env) observeIntrospection(at syntax.Node, name string, args *syntax.Arg
 				e.observeParameters(at, f, r)
 				return
 			}
-			observeParameter(text, f.vars.value(text), syntax.EnclosingVariableScope(at), r)
+			observeParameter(text, f.vars.value(text), syntax.EnclosingVariableScopeIn(e.file, at), r)
 		}
 		return
 	}
@@ -115,7 +115,7 @@ func (e *Env) observeArrow(arrow *syntax.ArrowFunction, f *frame, r *scopeResult
 		return
 	}
 	for _, name := range captures.names {
-		observeParameter(name, f.vars.value(name), syntax.EnclosingVariableScope(arrow), r)
+		observeParameter(name, f.vars.value(name), syntax.EnclosingVariableScopeIn(e.file, arrow), r)
 	}
 }
 

@@ -26,7 +26,7 @@ func (e *Env) NarrowedMember(x syntax.Expr, seed types.Type) types.Type {
 	}
 	e.seedUse = x
 	defer func() { e.seedUse = nil }()
-	return e.narrowExpr(seed, x, key, syntax.EnclosingVariableScope(x))
+	return e.narrowExpr(seed, x, key, syntax.EnclosingVariableScopeIn(e.File, x))
 }
 
 // NarrowedMemberAt narrows seed, a type assumed for member or element x
@@ -35,8 +35,8 @@ func (e *Env) NarrowedMember(x syntax.Expr, seed types.Type) types.Type {
 // Unknown for anything else.
 func (e *Env) NarrowedMemberAt(x, at syntax.Expr, seed types.Type) types.Type {
 	key := narrowKey(syntax.UnwrapParens(x))
-	scope := syntax.EnclosingVariableScope(at)
-	if !isPropKey(key) && !isDimKey(key) || syntax.EnclosingVariableScope(x) != scope {
+	scope := syntax.EnclosingVariableScopeIn(e.File, at)
+	if !isPropKey(key) && !isDimKey(key) || syntax.EnclosingVariableScopeIn(e.File, x) != scope {
 		return types.Unknown
 	}
 	e.seedUse = at
@@ -59,7 +59,7 @@ func (e *Env) NarrowedFrom(x syntax.Expr, seed types.Type) types.Type {
 	if v.Name == "" || v.NameExpr != nil || v.Name == "this" {
 		return seed
 	}
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(e.File, v)
 	t := e.narrowedVar(v.Name, v, scope, seed)
 	if t.IsUnknown() {
 		return t
@@ -92,7 +92,7 @@ func (e *Env) NarrowedVarAt(name string, at syntax.Expr, seed types.Type) types.
 	if name == "" || name == "this" {
 		return types.Unknown
 	}
-	return e.narrowedVar(name, at, syntax.EnclosingVariableScope(at), seed)
+	return e.narrowedVar(name, at, syntax.EnclosingVariableScopeIn(e.File, at), seed)
 }
 
 // narrowedVar narrows seed for local name at use by the conditions after
@@ -270,8 +270,8 @@ func (e *Env) CallResultAt(c, at syntax.Expr) types.Type {
 // for the result (one modeling values the declared type cannot tell
 // apart), instead of the call's type.
 func (e *Env) CallResultAsAt(c, at syntax.Expr, seed types.Type) types.Type {
-	scope := syntax.EnclosingVariableScope(c)
-	if syntax.EnclosingVariableScope(at) != scope || at.Span().Start < c.Span().End {
+	scope := syntax.EnclosingVariableScopeIn(e.File, c)
+	if syntax.EnclosingVariableScopeIn(e.File, at) != scope || at.Span().Start < c.Span().End {
 		return types.Unknown
 	}
 	t := e.narrowExprAfter(seed, at, callKey(c), scope, c.Span().End)
@@ -455,7 +455,7 @@ func (e *Env) narrowExpr(t types.Type, x syntax.Expr, key string, scope syntax.N
 // narrowExprAfter is narrowExpr ignoring the enclosing conditions that end
 // before after (the end of the last definition reaching x): a value
 // assigned inside `if (null === $x) { $x = f(); }` is not narrowed by that
-// condition. scope is syntax.EnclosingVariableScope(x) (every caller passes it),
+// condition. scope is syntax.EnclosingVariableScopeIn(e.File, x) (every caller passes it),
 // so the walk up to it never crosses another function boundary.
 func (e *Env) narrowExprAfter(t types.Type, x syntax.Expr, key string, scope syntax.Node, after uint32) types.Type {
 	if t.IsUnknown() {
@@ -1085,7 +1085,7 @@ func (e *Env) aliasCond(v *syntax.Variable, name string) syntax.Expr {
 	if v.NameExpr != nil || v.Name == "" || v.Name == "this" {
 		return nil
 	}
-	scope := syntax.EnclosingVariableScope(v)
+	scope := syntax.EnclosingVariableScopeIn(e.File, v)
 	defs := e.scopeVars(scope).defs[v.Name]
 	if len(defs) == 0 || len(defs) > maxVarDefs {
 		return nil

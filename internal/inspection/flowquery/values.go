@@ -85,7 +85,7 @@ func (w *ValueWalk) LocalVar(v *syntax.Variable) {
 	if v.NameExpr != nil || v.Name == "" {
 		return
 	}
-	scope := enclosingFuncLike(w.F, v)
+	scope := syntax.EnclosingVariableScopeIn(w.F, v)
 	if scope == nil {
 		return
 	}
@@ -123,7 +123,7 @@ func (w *ValueWalk) indirectWrite(ix *assignIndex, v *syntax.Variable) bool {
 				return true
 			}
 			call := list.Parent()
-			if call == nil || syntax.EnclosingVariableScope(call) != syntax.EnclosingVariableScope(v) {
+			if call == nil || syntax.EnclosingVariableScopeIn(w.F, call) != syntax.EnclosingVariableScopeIn(w.F, v) {
 				continue
 			}
 			before := call.Span().End <= v.Span().Start
@@ -233,7 +233,7 @@ func (w *ValueWalk) reachingVar(v *syntax.Variable) {
 	if v.NameExpr != nil || v.Name == "" {
 		return
 	}
-	scope := enclosingFuncLike(w.F, v)
+	scope := syntax.EnclosingVariableScopeIn(w.F, v)
 	if scope == nil {
 		return
 	}
@@ -292,7 +292,7 @@ func (pv *possibleValues) property(p *syntax.PropertyFetch) {
 			vals = append(vals, astquery.AssignedValue(a))
 		}
 	}
-	scope := syntax.EnclosingFuncLike(p)
+	scope := syntax.EnclosingVariableScopeIn(pv.F, p)
 	if scope != nil {
 		_, body := astquery.ScopeParts(scope)
 		add(body)

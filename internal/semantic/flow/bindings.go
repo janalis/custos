@@ -69,7 +69,7 @@ func (e *Env) globals() map[string]bool {
 	syntax.InspectFile(e.file, func(n syntax.Node) bool {
 		switch n := n.(type) {
 		case *syntax.Global:
-			if scope := syntax.EnclosingVariableScope(n); scope != nil {
+			if scope := syntax.EnclosingVariableScopeIn(e.file, n); scope != nil {
 				for _, v := range n.Vars {
 					name := rootVariable(v)
 					e.bindGlobal(name, false)
@@ -82,7 +82,7 @@ func (e *Env) globals() map[string]bool {
 			}
 			// The scope is looked for only then: climbing from every
 			// variable of a deep expression would cost its square.
-			if scope := syntax.EnclosingVariableScope(n); scope != nil {
+			if scope := syntax.EnclosingVariableScopeIn(e.file, n); scope != nil {
 				// A literal entry is that one variable; any other use of the
 				// table can reach all of them.
 				name := ""
@@ -134,7 +134,7 @@ func (e *Env) globals() map[string]bool {
 func (e *Env) forget(writers []globalWriter, changed map[string]bool) {
 	for _, w := range writers {
 		if changed[w.name] {
-			for scope := w.scope; scope != nil; scope = syntax.EnclosingVariableScope(scope) {
+			for scope := w.scope; scope != nil; scope = syntax.EnclosingVariableScopeIn(e.file, scope) {
 				delete(e.scopes, scope)
 			}
 		}

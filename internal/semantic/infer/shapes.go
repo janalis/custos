@@ -374,7 +374,7 @@ func (e *Env) foreachKey(x syntax.Expr) types.Type {
 	}
 	key := t.ArrayKey()
 	if v, ok := syntax.UnwrapParens(x).(*syntax.Variable); ok && v.Name != "" && v.Name != "this" {
-		key = e.arrayKeyAt(t, v.Name, v, syntax.EnclosingVariableScope(v))
+		key = e.arrayKeyAt(t, v.Name, v, syntax.EnclosingVariableScopeIn(e.File, v))
 	}
 	if key.IsUnknown() {
 		return anyKey
