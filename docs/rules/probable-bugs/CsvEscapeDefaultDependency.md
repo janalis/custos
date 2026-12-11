@@ -16,11 +16,21 @@ Pass the CSV escape character explicitly.
 
 Finding:
 
-```php{3}
+::: code-group
+
+```php{3} [Before]
 <?php
 
 fputcsv($fp, ["north", "south"]);
 ```
+
+```php [After fix]
+<?php
+
+fputcsv($fp, ["north", "south"], escape: "\\");
+```
+
+:::
 
 Reported:
 

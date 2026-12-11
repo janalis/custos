@@ -14,7 +14,9 @@ Replace repeated buy-and-later-sell comparisons with the smallest price seen so 
 
 ## Example
 
-```php{7,8,9,10,11,12,13,14}
+::: code-group
+
+```php{7,8,9,10,11,12,13,14} [Before]
 <?php
 
 function stockProfit(array $prices)
@@ -33,6 +35,75 @@ function stockProfit(array $prices)
     return $best;
 }
 ```
+
+```php [After fix]
+<?php
+
+function stockProfit(array $prices)
+{
+    $__custosStock43_0Ordinal = 0;
+    $__custosStock43_0Ok = true;
+    foreach ($prices as $__custosStock43_0Key => $__custosStock43_0Value) {
+        if (
+            $__custosStock43_0Key !== $__custosStock43_0Ordinal
+            || !\is_int($__custosStock43_0Value)
+            || $__custosStock43_0Value < 0
+            || \ReflectionReference::fromArrayElement($prices, $__custosStock43_0Key) !== null
+        ) {
+            $__custosStock43_0Ok = false;
+            break;
+        }
+        $__custosStock43_0Ordinal++;
+    }
+    unset($__custosStock43_0Key, $__custosStock43_0Value);
+    if ($__custosStock43_0Ok) {
+        $__custosStock43_0Minimum = \PHP_INT_MAX;
+        $best = 0;
+        foreach ($prices as $__custosStock43_0Value) {
+            if ($__custosStock43_0Value < $__custosStock43_0Minimum) {
+                $__custosStock43_0Minimum = $__custosStock43_0Value;
+            }
+            $__custosStock43_0Profit = $__custosStock43_0Value - $__custosStock43_0Minimum;
+            if ($__custosStock43_0Profit > $best) {
+                $best = $__custosStock43_0Profit;
+            }
+        }
+        unset(
+            $__custosStock43_0Ordinal,
+            $__custosStock43_0Key,
+            $__custosStock43_0Value,
+            $__custosStock43_0Ok,
+            $__custosStock43_0Minimum,
+            $__custosStock43_0Profit
+        );
+
+        return $best;
+    }
+    unset(
+        $__custosStock43_0Ordinal,
+        $__custosStock43_0Key,
+        $__custosStock43_0Value,
+        $__custosStock43_0Ok,
+        $__custosStock43_0Minimum,
+        $__custosStock43_0Profit
+    );
+
+    $size = count($prices);
+    $best = 0;
+    for ($buy = 0; $buy < $size; ++$buy) {
+        for ($sell = $buy + 1; $sell < $size; ++$sell) {
+            $profit = $prices[$sell] - $prices[$buy];
+            if ($profit > $best) {
+                $best = $profit;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
+:::
 
 Reported:
 

@@ -63,6 +63,100 @@ function longestTargetSum(array $values, int $target)
 }
 ```
 
+```php
+<?php
+
+function longestTargetSum(array $values, int $target)
+{
+    $__custosTargetLength61_0Count = \count($values);
+    $__custosTargetLength61_0Half = \intdiv(\PHP_INT_MAX, 2);
+    $__custosTargetLength61_0Bound = $__custosTargetLength61_0Count === 0 ? $__custosTargetLength61_0Half : \intdiv(
+        $__custosTargetLength61_0Half,
+        $__custosTargetLength61_0Count
+    );
+    $__custosTargetLength61_0Ok = $__custosTargetLength61_0Count <= $__custosTargetLength61_0Half && $target >= -$__custosTargetLength61_0Half && $target <= $__custosTargetLength61_0Half;
+    $__custosTargetLength61_0Ordinal = 0;
+    if ($__custosTargetLength61_0Ok) {
+        foreach ($values as $__custosTargetLength61_0Key => $__custosTargetLength61_0Value) {
+            if (
+                $__custosTargetLength61_0Key !== $__custosTargetLength61_0Ordinal
+                || !\is_int($__custosTargetLength61_0Value)
+                || $__custosTargetLength61_0Value < -$__custosTargetLength61_0Bound
+                || $__custosTargetLength61_0Value > $__custosTargetLength61_0Bound
+                || \ReflectionReference::fromArrayElement($values, $__custosTargetLength61_0Key) !== null
+            ) {
+                $__custosTargetLength61_0Ok = false;
+                break;
+            }
+            $__custosTargetLength61_0Ordinal++;
+        }
+        unset($__custosTargetLength61_0Key, $__custosTargetLength61_0Value);
+    }
+    if ($__custosTargetLength61_0Ok) {
+        $__custosTargetLength61_0Seen = array(0 => -1);
+        $__custosTargetLength61_0Prefix = 0;
+        $best = 0;
+        for ($__custosTargetLength61_0Position = 0; $__custosTargetLength61_0Position < $__custosTargetLength61_0Count; $__custosTargetLength61_0Position++) {
+            $__custosTargetLength61_0Prefix += $values[$__custosTargetLength61_0Position];
+            $__custosTargetLength61_0Needed = $__custosTargetLength61_0Prefix - $target;
+            if (isset($__custosTargetLength61_0Seen[$__custosTargetLength61_0Needed])) {
+                $__custosTargetLength61_0Length = $__custosTargetLength61_0Position - $__custosTargetLength61_0Seen[$__custosTargetLength61_0Needed];
+                if ($__custosTargetLength61_0Length > $best) {
+                    $best = $__custosTargetLength61_0Length;
+                }
+            }
+            if (!isset($__custosTargetLength61_0Seen[$__custosTargetLength61_0Prefix])) {
+                $__custosTargetLength61_0Seen[$__custosTargetLength61_0Prefix] = $__custosTargetLength61_0Position;
+            }
+        }
+        unset(
+            $__custosTargetLength61_0Count,
+            $__custosTargetLength61_0Bound,
+            $__custosTargetLength61_0Ordinal,
+            $__custosTargetLength61_0Key,
+            $__custosTargetLength61_0Value,
+            $__custosTargetLength61_0Ok,
+            $__custosTargetLength61_0Seen,
+            $__custosTargetLength61_0Prefix,
+            $__custosTargetLength61_0Position,
+            $__custosTargetLength61_0Length,
+            $__custosTargetLength61_0Half,
+            $__custosTargetLength61_0Needed
+        );
+
+        return $best;
+    }
+    unset(
+        $__custosTargetLength61_0Count,
+        $__custosTargetLength61_0Bound,
+        $__custosTargetLength61_0Ordinal,
+        $__custosTargetLength61_0Key,
+        $__custosTargetLength61_0Value,
+        $__custosTargetLength61_0Ok,
+        $__custosTargetLength61_0Seen,
+        $__custosTargetLength61_0Prefix,
+        $__custosTargetLength61_0Position,
+        $__custosTargetLength61_0Length,
+        $__custosTargetLength61_0Half,
+        $__custosTargetLength61_0Needed
+    );
+
+    $size = count($values);
+    $best = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $sum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            $sum += $values[$end];
+            if ($sum === $target && $end - $start + 1 > $best) {
+                $best = $end - $start + 1;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
 ## Divergences
 
 Native rule; no upstream counterpart.

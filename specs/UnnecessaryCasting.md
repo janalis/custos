@@ -347,20 +347,81 @@ function stamps() {
 }
 ```
 
-After fix (changed lines):
-
 ```php
 <?php
+
+$text = 'abc';
+$list = [1];
+$flag = false;
+$ratio = 1.5;
+$count = 4;
+
+return [
     $text,
     $list,
     $flag,
     $ratio,
+    (integer) ($count * 3),
     ($count - 0.5),
+    (int) ($count / 2),
     -2.25,
+    (int) ($count * 0.5),
+    (int) ($count + $missing),
+    (string) $missing,
+];
+
+function strictArg(int $n, $loose)
+{
     return [$n, (int) $loose];
+}
+
+class Meter
+{
+    /** @var int */
+    private $hidden;
+    /** @var int */
+    public $shown;
+
+    public function size(): int
+    {
+        return 1;
+    }
+
+    /** @return int */
+    public function legacy()
+    {
+        return 1;
+    }
+
+    public function read(?Meter $other)
+    {
+        return [
+            (int) $this->hidden,
+            (int) $this->shown,
             $this->size(),
+            (int) $this->legacy(),
+            (int) $other?->size(),
+            (int) ($this->shown ?? 0),
+        ];
+    }
+}
+
+function joins(string $a, int $b, ?string $c, $d, \Stringable $e, string|false $f)
+{
     $a .= $b;
-    return 'n=' . $b . 2.5;
+    $a .= (string) $c.(string) $d.(string) $e.(string) $f.(string) true;
+
+    return 'n='.$b. 2.5;
+}
+
+function stamps()
+{
+    return [
+        (int) (microtime() * 10),
+        (int) (microtime(true) * 10),
+        (bool) end($GLOBALS),
+    ];
+}
 ```
 
 ## Divergences

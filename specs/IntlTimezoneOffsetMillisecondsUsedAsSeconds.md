@@ -53,8 +53,6 @@ Requires PHP 5.5 or later and the referenced extension API. Respect method-speci
 $z=IntlTimeZone::createTimeZone("Europe/Paris"); $z->getOffset($instant,false,$raw,$dst); $d=new DateTime(); <warning descr="Convert timezone offsets to seconds.">$d->modify(($raw+$dst)." seconds")</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 $z=IntlTimeZone::createTimeZone("Europe/Paris"); $z->getOffset($instant,false,$raw,$dst); $d=new DateTime(); $d->modify((($raw+$dst) / 1000)." seconds");

@@ -53,8 +53,6 @@ Requires PHP 5.5 or later and the referenced extension API. Respect method-speci
 $c = IntlCalendar::createInstance(); <warning descr="Convert seconds to calendar milliseconds.">$c->setTime(time())</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 $c = IntlCalendar::createInstance(); $c->setTime((time() * 1000));

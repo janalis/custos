@@ -14,7 +14,9 @@ Replace repeated string prefix copying when a function only joins array fragment
 
 ## Example
 
-```php{6,7,8}
+::: code-group
+
+```php{6,7,8} [Before]
 <?php
 
 function joined(array $fragments)
@@ -27,6 +29,33 @@ function joined(array $fragments)
     return $result;
 }
 ```
+
+```php [After fix]
+<?php
+
+function joined(array $fragments)
+{
+    foreach ($fragments as $__custosStringPrependKey => $__custosStringPrependValue) {
+        if (
+            !\is_string($__custosStringPrependValue)
+            || \ReflectionReference::fromArrayElement($fragments, $__custosStringPrependKey) !== null
+        ) {
+            unset($__custosStringPrependKey, $__custosStringPrependValue);
+            $result = '';
+            foreach ($fragments as $fragment) {
+                $result = $fragment.$result;
+            }
+
+            return $result;
+        }
+    }
+    unset($__custosStringPrependKey, $__custosStringPrependValue);
+
+    return \implode('', \array_reverse($fragments));
+}
+```
+
+:::
 
 Reported:
 

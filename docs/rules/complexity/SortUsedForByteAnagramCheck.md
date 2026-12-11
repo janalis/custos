@@ -14,7 +14,9 @@ Compare byte histograms instead of splitting and sorting both strings. O(n log n
 
 ## Example
 
-```php{7}
+::: code-group
+
+```php{7} [Before]
 <?php
 
 function byteAnagrams(string $left, string $right)
@@ -27,6 +29,17 @@ function byteAnagrams(string $left, string $right)
     return $a === $b;
 }
 ```
+
+```php [After fix]
+<?php
+
+function byteAnagrams(string $left, string $right)
+{
+    return \count_chars($left, 1) === \count_chars($right, 1);
+}
+```
+
+:::
 
 Reported:
 

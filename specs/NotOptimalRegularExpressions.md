@@ -429,7 +429,113 @@ None.
 
 ## Examples
 
-<!-- custos-example: php=7.0 -->
+Plain-API replacements (default level):
+
+```php
+<?php
+function plainDemo($path, $name, $tpl, $raw, $list) {
+    $r = [];
+    $r[] = <warning descr="Replace with 'false !== strpos($path, &quot;tmp&quot;)'.">preg_match('/tmp/', $path)</warning> && $name;
+    $r[] = <warning descr="Replace with 'false !== stripos($path, &quot;cache-dir&quot;)'.">preg_match('#cache-dir#i', $path)</warning> && $name;
+    $r[] = <warning descr="Replace with '0 === strpos($path, &quot;.&quot;)'.">preg_match('/^\./', $path)</warning> && $name;
+    $r[] = <warning descr="Replace with '0 === stripos($name, &quot;img_&quot;)'.">preg_match('/^img_/i', $name)</warning> && $name;
+    $r[] = <warning descr="Replace with '&quot;index&quot; === (string) $name'.">preg_match('/^index$/D', $name)</warning> && $name;
+    $r[] = <warning descr="Replace with '&quot;index&quot; !== (string) $name'.">!preg_match('/^index$/D', $name)</warning>;
+    $r[] = preg_match('/^index$/', $name); // also matches "index\n"
+    $r[] = <warning descr="Replace with '0 !== strpos($path, &quot;tmp&quot;)'.">preg_match('/^tmp/', $path) == 0</warning>;
+    $r[] = <warning descr="Replace with 'false === strpos($path, &quot;tmp&quot;)'.">0 === preg_match('/tmp/', $path)</warning>;
+    $r[] = <warning descr="Replace with 'false !== strpos($path, &quot;tmp&quot;)'.">preg_match('/tmp/', $path) > 0</warning>;
+    if (<warning descr="Replace with 'false !== strpos($path, &quot;tmp&quot;)'.">preg_match('/tmp/', $path)</warning> && $name) {}
+    $r[] = preg_match('/^index$/i', $name);
+    $r[] = preg_match('/tmp$/', $path);
+    $r[] = preg_match('/tmp/', $path, $hit);
+    $r[] = preg_match('/tmp\d/', $path);
+    $r[] = preg_match('/tmp/', $path); // 1/0: a boolean test would change the value
+    echo preg_match('/tmp/', $path);
+
+    $r[] = <warning descr="Replace with 'str_replace(&quot;__NAME__&quot;, 'Name', $tpl)'.">preg_replace('/__NAME__/', 'Name', $tpl)</warning>;
+    $r[] = <warning descr="Replace with 'str_ireplace(&quot;draft&quot;, '', $tpl)'.">preg_replace('/draft/i', '', $tpl)</warning>;
+    $r[] = <warning descr="Replace with 'str_replace(&quot;*&quot;, 7, $tpl)'.">preg_replace('/\*/', 7, $tpl)</warning>;
+    $r[] = preg_replace('/draft/', '', $tpl, 2);
+    $r[] = preg_replace(['/draft/'], '', $tpl);
+    $r[] = preg_replace('/^draft/', 'x', $tpl);
+
+    $r[] = <warning descr="Replace with 'ltrim($raw, '0')'.">preg_replace('/^0+/', '', $raw)</warning>;
+    $r[] = <warning descr="Replace with 'rtrim($raw, '/')'.">preg_replace('#/+$#D', '', $raw)</warning>;
+    $r[] = preg_replace('#/+$#', '', $raw); // keeps a final newline rtrim would not
+    $r[] = <warning descr="Replace with 'trim($raw, '-')'.">preg_replace('/^-*|-+$/D', '', $raw)</warning>;
+    $r[] = <warning descr="Replace with 'trim($raw, &quot; \t\n\r\v\f&quot;)'.">preg_replace('/^\s+|\s+$/', "", $raw)</warning>;
+    $r[] = <warning descr="Replace with 'rtrim($raw, &quot; \t\n\r\v\f&quot;)'.">preg_replace('/\s*$/', '', $raw)</warning>;
+    $r[] = preg_replace('/^0+/u', '', $raw);
+    $r[] = preg_replace('/^a+/i', '', $raw); // also strips A
+    $r[] = preg_replace('/^0+/U', '', $raw); // lazy: strips one zero
+    $r[] = <warning descr="Replace with 'ltrim($raw, '0')'.">preg_replace('/^0+/S', '', $raw)</warning>;
+    $r[] = preg_replace('/^0+/', ' ', $raw);
+    $r[] = preg_replace('/^.+/', '', $raw);
+    $r[] = preg_replace('/^0+|1+$/', '', $raw);
+
+    $r[] = <warning descr="Replace with 'explode(&quot;;&quot;, $list)'.">preg_split('/;/', $list)</warning>;
+    $r[] = <warning descr="Replace with 'explode(&quot;=>&quot;, $list, 3)'.">preg_split('/=>/', $list, 3)</warning>;
+    $r[] = preg_split('/\s*,\s*/', $list);
+    $r[] = preg_split('/;/u', $list);
+    $r[] = preg_split('/;/', $list, -1, PREG_SPLIT_NO_EMPTY);
+    return $r;
+}
+```
+
+```php
+<?php
+function plainDemo($path, $name, $tpl, $raw, $list) {
+    $r = [];
+    $r[] = false !== strpos($path, "tmp") && $name;
+    $r[] = false !== stripos($path, "cache-dir") && $name;
+    $r[] = 0 === strpos($path, ".") && $name;
+    $r[] = 0 === stripos($name, "img_") && $name;
+    $r[] = "index" === (string) $name && $name;
+    $r[] = "index" !== (string) $name;
+    $r[] = preg_match('/^index$/', $name); // also matches "index\n"
+    $r[] = 0 !== strpos($path, "tmp");
+    $r[] = false === strpos($path, "tmp");
+    $r[] = false !== strpos($path, "tmp");
+    if (false !== strpos($path, "tmp") && $name) {}
+    $r[] = preg_match('/^index$/i', $name);
+    $r[] = preg_match('/tmp$/', $path);
+    $r[] = preg_match('/tmp/', $path, $hit);
+    $r[] = preg_match('/tmp\d/', $path);
+    $r[] = preg_match('/tmp/', $path); // 1/0: a boolean test would change the value
+    echo preg_match('/tmp/', $path);
+
+    $r[] = str_replace("__NAME__", 'Name', $tpl);
+    $r[] = str_ireplace("draft", '', $tpl);
+    $r[] = str_replace("*", 7, $tpl);
+    $r[] = preg_replace('/draft/', '', $tpl, 2);
+    $r[] = preg_replace(['/draft/'], '', $tpl);
+    $r[] = preg_replace('/^draft/', 'x', $tpl);
+
+    $r[] = ltrim($raw, '0');
+    $r[] = rtrim($raw, '/');
+    $r[] = preg_replace('#/+$#', '', $raw); // keeps a final newline rtrim would not
+    $r[] = trim($raw, '-');
+    $r[] = trim($raw, " \t\n\r\v\f");
+    $r[] = rtrim($raw, " \t\n\r\v\f");
+    $r[] = preg_replace('/^0+/u', '', $raw);
+    $r[] = preg_replace('/^a+/i', '', $raw); // also strips A
+    $r[] = preg_replace('/^0+/U', '', $raw); // lazy: strips one zero
+    $r[] = ltrim($raw, '0');
+    $r[] = preg_replace('/^0+/', ' ', $raw);
+    $r[] = preg_replace('/^.+/', '', $raw);
+    $r[] = preg_replace('/^0+|1+$/', '', $raw);
+
+    $r[] = explode(";", $list);
+    $r[] = explode("=>", $list, 3);
+    $r[] = preg_split('/\s*,\s*/', $list);
+    $r[] = preg_split('/;/u', $list);
+    $r[] = preg_split('/;/', $list, -1, PREG_SPLIT_NO_EMPTY);
+    return $r;
+}
+```
+
+Modifier checks, at PHP 7.0:
 
 ```php
 <?php
@@ -563,100 +669,6 @@ function callDemo($file, $needle, $name) {
     preg_match('/^[a-z]+$/i', <warning descr="The case conversion is redundant: the pattern is already case-insensitive.">mb_strtoupper($name)</warning>);
     preg_match('/^[a-z]+$/', strtolower($name), $m);
     preg_match('/^[a-z]+$/', trim($name));
-}
-```
-
-Plain-API replacements (default level), before:
-
-```php
-<?php
-function plainDemo($path, $name, $tpl, $raw, $list) {
-    $r = [];
-    $r[] = <warning descr="Replace with 'false !== strpos($path, &quot;tmp&quot;)'.">preg_match('/tmp/', $path)</warning>;
-    $r[] = <warning descr="Replace with 'false !== stripos($path, &quot;cache-dir&quot;)'.">preg_match('#cache-dir#i', $path)</warning>;
-    $r[] = <warning descr="Replace with '0 === strpos($path, &quot;.&quot;)'.">preg_match('/^\./', $path)</warning>;
-    $r[] = <warning descr="Replace with '0 === stripos($name, &quot;img_&quot;)'.">preg_match('/^img_/i', $name)</warning>;
-    $r[] = <warning descr="Replace with '&quot;index&quot; === $name'.">preg_match('/^index$/', $name)</warning>;
-    $r[] = <warning descr="Replace with '&quot;index&quot; !== $name'.">!preg_match('/^index$/', $name)</warning>;
-    $r[] = <warning descr="Replace with '0 !== strpos($path, &quot;tmp&quot;)'.">preg_match('/^tmp/', $path) == 0</warning>;
-    $r[] = <warning descr="Replace with 'false === strpos($path, &quot;tmp&quot;)'.">0 === preg_match('/tmp/', $path)</warning>;
-    $r[] = <warning descr="Replace with 'false !== strpos($path, &quot;tmp&quot;)'.">preg_match('/tmp/', $path) > 0</warning>;
-    if (<warning descr="Replace with 'false !== strpos($path, &quot;tmp&quot;)'.">preg_match('/tmp/', $path)</warning> && $name) {}
-    $r[] = preg_match('/^index$/i', $name);
-    $r[] = preg_match('/tmp$/', $path);
-    $r[] = preg_match('/tmp/', $path, $hit);
-    $r[] = preg_match('/tmp\d/', $path);
-
-    $r[] = <warning descr="Replace with 'str_replace(&quot;__NAME__&quot;, $name, $tpl)'.">preg_replace('/__NAME__/', $name, $tpl)</warning>;
-    $r[] = <warning descr="Replace with 'str_ireplace(&quot;draft&quot;, '', $tpl)'.">preg_replace('/draft/i', '', $tpl)</warning>;
-    $r[] = <warning descr="Replace with 'str_replace(&quot;*&quot;, $name, $tpl)'.">preg_replace('/\*/', $name, $tpl)</warning>;
-    $r[] = preg_replace('/draft/', '', $tpl, 2);
-    $r[] = preg_replace(['/draft/'], '', $tpl);
-    $r[] = preg_replace('/^draft/', 'x', $tpl);
-
-    $r[] = <warning descr="Replace with 'ltrim($raw, '0')'.">preg_replace('/^0+/', '', $raw)</warning>;
-    $r[] = <warning descr="Replace with 'rtrim($raw, '/')'.">preg_replace('#/+$#', '', $raw)</warning>;
-    $r[] = <warning descr="Replace with 'trim($raw, '-')'.">preg_replace('/^-*|-+$/', '', $raw)</warning>;
-    $r[] = <warning descr="Replace with 'trim($raw)'.">preg_replace('/^\s+|\s+$/', "", $raw)</warning>;
-    $r[] = <warning descr="Replace with 'rtrim($raw)'.">preg_replace('/\s*$/', '', $raw)</warning>;
-    $r[] = preg_replace('/^0+/u', '', $raw);
-    $r[] = preg_replace('/^0+/', ' ', $raw);
-    $r[] = preg_replace('/^.+/', '', $raw);
-    $r[] = preg_replace('/^0+|1+$/', '', $raw);
-
-    $r[] = <warning descr="Replace with 'explode(&quot;;&quot;, $list)'.">preg_split('/;/', $list)</warning>;
-    $r[] = <warning descr="Replace with 'explode(&quot;=>&quot;, $list, 3)'.">preg_split('/=>/', $list, 3)</warning>;
-    $r[] = preg_split('/\s*,\s*/', $list);
-    $r[] = preg_split('/;/u', $list);
-    $r[] = preg_split('/;/', $list, -1, PREG_SPLIT_NO_EMPTY);
-    return $r;
-}
-```
-
-After fix:
-
-```php
-<?php
-function plainDemo($path, $name, $tpl, $raw, $list) {
-    $r = [];
-    $r[] = false !== strpos($path, "tmp");
-    $r[] = false !== stripos($path, "cache-dir");
-    $r[] = 0 === strpos($path, ".");
-    $r[] = 0 === stripos($name, "img_");
-    $r[] = "index" === $name;
-    $r[] = "index" !== $name;
-    $r[] = 0 !== strpos($path, "tmp");
-    $r[] = false === strpos($path, "tmp");
-    $r[] = false !== strpos($path, "tmp");
-    if (false !== strpos($path, "tmp") && $name) {}
-    $r[] = preg_match('/^index$/i', $name);
-    $r[] = preg_match('/tmp$/', $path);
-    $r[] = preg_match('/tmp/', $path, $hit);
-    $r[] = preg_match('/tmp\d/', $path);
-
-    $r[] = str_replace("__NAME__", $name, $tpl);
-    $r[] = str_ireplace("draft", '', $tpl);
-    $r[] = str_replace("*", $name, $tpl);
-    $r[] = preg_replace('/draft/', '', $tpl, 2);
-    $r[] = preg_replace(['/draft/'], '', $tpl);
-    $r[] = preg_replace('/^draft/', 'x', $tpl);
-
-    $r[] = ltrim($raw, '0');
-    $r[] = rtrim($raw, '/');
-    $r[] = trim($raw, '-');
-    $r[] = trim($raw);
-    $r[] = rtrim($raw);
-    $r[] = preg_replace('/^0+/u', '', $raw);
-    $r[] = preg_replace('/^0+/', ' ', $raw);
-    $r[] = preg_replace('/^.+/', '', $raw);
-    $r[] = preg_replace('/^0+|1+$/', '', $raw);
-
-    $r[] = explode(";", $list);
-    $r[] = explode("=>", $list, 3);
-    $r[] = preg_split('/\s*,\s*/', $list);
-    $r[] = preg_split('/;/u', $list);
-    $r[] = preg_split('/;/', $list, -1, PREG_SPLIT_NO_EMPTY);
-    return $r;
 }
 ```
 

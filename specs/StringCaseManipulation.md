@@ -121,8 +121,6 @@ function lookup(string $text, string $term, array $row) {
 }
 ```
 
-After the fix (`$c` and `$d` are reported only, see F2):
-
 ```php
 <?php
 function lookup(string $text, string $term, array $row) {
@@ -139,6 +137,8 @@ function lookup(string $text, string $term, array $row) {
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i];
 }
 ```
+
+`$c` and `$d` are reported only, see F2.
 
 ## Divergences
 

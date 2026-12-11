@@ -174,6 +174,36 @@ func mustJSON(v any) string {
 	return string(b)
 }
 
+// fixBlock returns the block that shows the quick-fix result of the example
+// in blocks[0], written in lang: the next block, when the rule has a fix and
+// that block has no prose before it, the same language and no marked
+// finding. It returns nil otherwise.
+func fixBlock(fix bool, blocks []specmd.Block, lang string) *specmd.Block {
+	if !fix || len(blocks) < 2 {
+		return nil
+	}
+	b := &blocks[1]
+	if b.Prose != "" || b.Lang != lang || strings.Contains(b.Body, ` descr="`) {
+		return nil
+	}
+	return b
+}
+
+// noFixBlock lists the rules whose page cannot show the quick-fix result.
+var noFixBlock = map[string]bool{
+	// The fix writes the advisories package entry exactly as upstream's
+	// fixtures spell it, which make cleanroom rejects anywhere in the
+	// repository; the spec shows it with a placeholder instead.
+	"SecurityAdvisories": true,
+}
+
+// missingFixBlock reports whether rule id, which has a quick-fix when fix is
+// set, fails to show its result: every rule page with a quick-fix shows it,
+// except those in noFixBlock.
+func missingFixBlock(id string, fix bool, blocks []specmd.Block, lang string) bool {
+	return fix && !noFixBlock[id] && fixBlock(fix, blocks, lang) == nil
+}
+
 // TestSpecExamples runs each rule on the example its rule page shows and
 // requires exactly the findings the example marks, and, when the page shows
 // the quick-fix result, exactly that result, so the documentation cannot
@@ -216,11 +246,15 @@ func TestSpecExamples(t *testing.T) {
 					req.Path = "composer.json"
 				}
 			}
-			var fixed []byte
-			if d, _ := meta.Describe(r.ID); d.Fix && len(blocks) > 1 && blocks[1].Prose == "" && blocks[1].Lang == lang && !strings.Contains(blocks[1].Body, ` descr="`) {
-				fixed = source(blocks[1].Body)
+			d, _ := meta.Describe(r.ID)
+			if missingFixBlock(r.ID, d.Fix, blocks, lang) {
+				t.Error("the Examples section shows no quick-fix result: add the fixed code as a " + lang + " block right after the marked example")
 			}
-			res, err := Check(engine, req, source(blocks[0].Body), fixed, CompareOptions{Messages: true})
+			var fixed []byte
+			if b := fixBlock(d.Fix, blocks, lang); b != nil {
+				fixed = source(b.Body)
+			}
+			res, err := Check(engine, req, source(blocks[0].Body), fixed, CompareOptions{Messages: true, IgnoreLayout: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -255,6 +289,35 @@ func TestSpecExampleParsing(t *testing.T) {
 	}
 	if string(withOpenTag("<ul>\n<?= $x ?>\n")) != "<ul>\n<?= $x ?>\n" || string(withOpenTag("<warning descr=\"No '<?xml'.\">f();</warning>\n")) != "<?php\n<warning descr=\"No '<?xml'.\">f();</warning>\n" || string(withOpenTag("$x = '<?xml';\n")) != "<?php\n$x = '<?xml';\n" || string(withOpenTag("<warning>\n")) != "<warning>\n" || string(withOpenTag("<?php\nx();\n")) != "<?php\nx();\n" || string(withOpenTag("x();\n")) != "<?php\nx();\n" {
 		t.Error("open tag")
+	}
+}
+
+func TestFixBlock(t *testing.T) {
+	ex := specmd.Block{Lang: "php", Body: "<warning descr=\"x\">f();</warning>\n"}
+	res := specmd.Block{Lang: "php", Body: "g();\n"}
+	cases := []struct {
+		name    string
+		id      string
+		fix     bool
+		blocks  []specmd.Block
+		found   bool
+		missing bool
+	}{
+		{"no fix", "R", false, []specmd.Block{ex, res}, false, false},
+		{"one block", "R", true, []specmd.Block{ex}, false, true},
+		{"prose", "R", true, []specmd.Block{ex, {Lang: "php", Body: "g();\n", Prose: "Or:"}}, false, true},
+		{"other lang", "R", true, []specmd.Block{ex, {Lang: "json", Body: "{}\n"}}, false, true},
+		{"marked", "R", true, []specmd.Block{ex, ex}, false, true},
+		{"result", "R", true, []specmd.Block{ex, res}, true, false},
+		{"exempt", "SecurityAdvisories", true, []specmd.Block{ex}, false, false},
+	}
+	for _, c := range cases {
+		if got := fixBlock(c.fix, c.blocks, "php"); (got != nil) != c.found || (got != nil && got.Body != res.Body) {
+			t.Errorf("%s: fixBlock = %+v", c.name, got)
+		}
+		if got := missingFixBlock(c.id, c.fix, c.blocks, "php"); got != c.missing {
+			t.Errorf("%s: missingFixBlock = %v", c.name, got)
+		}
 	}
 }
 

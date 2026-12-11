@@ -14,7 +14,9 @@ Replace repeated left and right maximum scans with two moving boundaries.
 
 ## Example
 
-```php{7,8,9,10,11,12,13,14,15,16,17,18,19,20,21}
+::: code-group
+
+```php{7,8,9,10,11,12,13,14,15,16,17,18,19,20,21} [Before]
 <?php
 
 function trappedWater(array $heights)
@@ -40,6 +42,105 @@ function trappedWater(array $heights)
     return $water;
 }
 ```
+
+```php [After fix]
+<?php
+
+function trappedWater(array $heights)
+{
+    $__custosRainWater45_0Count = \count($heights);
+    $__custosRainWater45_0Bound = $__custosRainWater45_0Count === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosRainWater45_0Count
+    );
+    $__custosRainWater45_0Ordinal = 0;
+    $__custosRainWater45_0Ok = true;
+    foreach ($heights as $__custosRainWater45_0Key => $__custosRainWater45_0Value) {
+        if (
+            $__custosRainWater45_0Key !== $__custosRainWater45_0Ordinal
+            || !\is_int($__custosRainWater45_0Value)
+            || $__custosRainWater45_0Value < 0
+            || $__custosRainWater45_0Value > $__custosRainWater45_0Bound
+            || \ReflectionReference::fromArrayElement($heights, $__custosRainWater45_0Key) !== null
+        ) {
+            $__custosRainWater45_0Ok = false;
+            break;
+        }
+        $__custosRainWater45_0Ordinal++;
+    }
+    unset($__custosRainWater45_0Key, $__custosRainWater45_0Value);
+    if ($__custosRainWater45_0Ok) {
+        $__custosRainWater45_0Left = 0;
+        $__custosRainWater45_0Right = $__custosRainWater45_0Count - 1;
+        $__custosRainWater45_0LeftMax = 0;
+        $__custosRainWater45_0RightMax = 0;
+        $water = 0;
+        while ($__custosRainWater45_0Left <= $__custosRainWater45_0Right) {
+            if ($heights[$__custosRainWater45_0Left] <= $heights[$__custosRainWater45_0Right]) {
+                if ($heights[$__custosRainWater45_0Left] > $__custosRainWater45_0LeftMax) {
+                    $__custosRainWater45_0LeftMax = $heights[$__custosRainWater45_0Left];
+                }
+                $water += $__custosRainWater45_0LeftMax - $heights[$__custosRainWater45_0Left];
+                $__custosRainWater45_0Left++;
+            } else {
+                if ($heights[$__custosRainWater45_0Right] > $__custosRainWater45_0RightMax) {
+                    $__custosRainWater45_0RightMax = $heights[$__custosRainWater45_0Right];
+                }
+                $water += $__custosRainWater45_0RightMax - $heights[$__custosRainWater45_0Right];
+                $__custosRainWater45_0Right--;
+            }
+        }
+        unset(
+            $__custosRainWater45_0Count,
+            $__custosRainWater45_0Bound,
+            $__custosRainWater45_0Ordinal,
+            $__custosRainWater45_0Key,
+            $__custosRainWater45_0Value,
+            $__custosRainWater45_0Ok,
+            $__custosRainWater45_0Left,
+            $__custosRainWater45_0Right,
+            $__custosRainWater45_0LeftMax,
+            $__custosRainWater45_0RightMax
+        );
+
+        return $water;
+    }
+    unset(
+        $__custosRainWater45_0Count,
+        $__custosRainWater45_0Bound,
+        $__custosRainWater45_0Ordinal,
+        $__custosRainWater45_0Key,
+        $__custosRainWater45_0Value,
+        $__custosRainWater45_0Ok,
+        $__custosRainWater45_0Left,
+        $__custosRainWater45_0Right,
+        $__custosRainWater45_0LeftMax,
+        $__custosRainWater45_0RightMax
+    );
+
+    $size = count($heights);
+    $water = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $left = 0;
+        for ($j = 0; $j <= $i; ++$j) {
+            if ($heights[$j] > $left) {
+                $left = $heights[$j];
+            }
+        }
+        $right = 0;
+        for ($j = $i; $j < $size; ++$j) {
+            if ($heights[$j] > $right) {
+                $right = $heights[$j];
+            }
+        }
+        $water += min($left, $right) - $heights[$i];
+    }
+
+    return $water;
+}
+```
+
+:::
 
 Reported:
 

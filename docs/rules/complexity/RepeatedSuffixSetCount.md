@@ -14,7 +14,9 @@ Count matching suffix occurrences through a byte trie instead of comparing every
 
 ## Example
 
-```php{6,7,8,9,10,11,12,13,14}
+::: code-group
+
+```php{6,7,8,9,10,11,12,13,14} [Before]
 <?php
 
 function suffixCounts(array $texts, array $suffixes)
@@ -33,6 +35,116 @@ function suffixCounts(array $texts, array $suffixes)
     return $out;
 }
 ```
+
+```php [After fix]
+<?php
+
+function suffixCounts(array $texts, array $suffixes)
+{
+    $__custosStringTrie60_0Ok = \count($texts) >= 2 && \count($suffixes) >= 2;
+    if ($__custosStringTrie60_0Ok) {
+        foreach ($texts as $__custosStringTrie60_0Key => $__custosStringTrie60_0Value) {
+            if (
+                !\is_string($__custosStringTrie60_0Value)
+                || \ReflectionReference::fromArrayElement($texts, $__custosStringTrie60_0Key) !== null
+            ) {
+                $__custosStringTrie60_0Ok = false;
+                break;
+            }
+        }
+        unset($__custosStringTrie60_0Key, $__custosStringTrie60_0Value);
+    }
+    if ($__custosStringTrie60_0Ok) {
+        foreach ($suffixes as $__custosStringTrie60_0Key => $__custosStringTrie60_0Value) {
+            if (
+                !\is_string($__custosStringTrie60_0Value)
+                || \ReflectionReference::fromArrayElement($suffixes, $__custosStringTrie60_0Key) !== null
+            ) {
+                $__custosStringTrie60_0Ok = false;
+                break;
+            }
+        }
+        unset($__custosStringTrie60_0Key, $__custosStringTrie60_0Value);
+    }
+    if ($__custosStringTrie60_0Ok) {
+        $__custosStringTrie60_0Edges = array(array());
+        $__custosStringTrie60_0Terminal = array(0);
+        foreach ($suffixes as $__custosStringTrie60_0Value) {
+            $__custosStringTrie60_0Node = 0;
+            $__custosStringTrie60_0Length = \strlen($__custosStringTrie60_0Value);
+            for ($__custosStringTrie60_0Position = $__custosStringTrie60_0Length - 1; $__custosStringTrie60_0Position >= 0; $__custosStringTrie60_0Position--) {
+                $__custosStringTrie60_0Byte = \ord($__custosStringTrie60_0Value[$__custosStringTrie60_0Position]);
+                if (!isset($__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte])) {
+                    $__custosStringTrie60_0Next = \count($__custosStringTrie60_0Edges);
+                    $__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte] = $__custosStringTrie60_0Next;
+                    $__custosStringTrie60_0Edges[] = array();
+                    $__custosStringTrie60_0Terminal[] = 0;
+                }
+                $__custosStringTrie60_0Node = $__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte];
+            }
+            $__custosStringTrie60_0Terminal[$__custosStringTrie60_0Node]++;
+        }
+        $out = array();
+        foreach ($texts as $__custosStringTrie60_0Value) {
+            $__custosStringTrie60_0Node = 0;
+            $__custosStringTrie60_0Match = $__custosStringTrie60_0Terminal[0];
+            $__custosStringTrie60_0Length = \strlen($__custosStringTrie60_0Value);
+            for ($__custosStringTrie60_0Position = $__custosStringTrie60_0Length - 1; $__custosStringTrie60_0Position >= 0; $__custosStringTrie60_0Position--) {
+                $__custosStringTrie60_0Byte = \ord($__custosStringTrie60_0Value[$__custosStringTrie60_0Position]);
+                if (!isset($__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte])) {
+                    break;
+                }
+                $__custosStringTrie60_0Node = $__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte];
+                $__custosStringTrie60_0Match += $__custosStringTrie60_0Terminal[$__custosStringTrie60_0Node];
+            }
+            $out[] = $__custosStringTrie60_0Match;
+        }
+        unset(
+            $__custosStringTrie60_0Ok,
+            $__custosStringTrie60_0Key,
+            $__custosStringTrie60_0Value,
+            $__custosStringTrie60_0Edges,
+            $__custosStringTrie60_0Terminal,
+            $__custosStringTrie60_0Node,
+            $__custosStringTrie60_0Length,
+            $__custosStringTrie60_0Position,
+            $__custosStringTrie60_0Byte,
+            $__custosStringTrie60_0Next,
+            $__custosStringTrie60_0Match
+        );
+
+        return $out;
+    }
+    unset(
+        $__custosStringTrie60_0Ok,
+        $__custosStringTrie60_0Key,
+        $__custosStringTrie60_0Value,
+        $__custosStringTrie60_0Edges,
+        $__custosStringTrie60_0Terminal,
+        $__custosStringTrie60_0Node,
+        $__custosStringTrie60_0Length,
+        $__custosStringTrie60_0Position,
+        $__custosStringTrie60_0Byte,
+        $__custosStringTrie60_0Next,
+        $__custosStringTrie60_0Match
+    );
+
+    $out = [];
+    foreach ($texts as $text) {
+        $count = 0;
+        foreach ($suffixes as $suffix) {
+            if (str_ends_with($text, $suffix)) {
+                ++$count;
+            }
+        }
+        $out[] = $count;
+    }
+
+    return $out;
+}
+```
+
+:::
 
 Reported:
 

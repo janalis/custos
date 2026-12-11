@@ -56,8 +56,6 @@ Apply on every supported PHP version only where the extension API and syntax exi
 function f(SQLite3Result $r) { $row=<warning descr="Fetch named SQLite columns before JSON serialization.">$r->fetchArray(SQLITE3_BOTH)</warning>; echo json_encode($row); }
 ```
 
-Fixed result:
-
 ```php
 <?php
 function f(SQLite3Result $r) { $row=$r->fetchArray(SQLITE3_ASSOC); echo json_encode($row); }

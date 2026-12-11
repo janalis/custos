@@ -66,6 +66,39 @@ function distinctLength(string $text)
 }
 ```
 
+```php
+<?php
+
+function distinctLength(string $text)
+{
+    $__custosDistinct45_0Count = \strlen($text);
+    $__custosDistinct45_0Last = \array_fill(0, 256, -1);
+    $__custosDistinct45_0Left = 0;
+    $best = 0;
+    for ($__custosDistinct45_0Position = 0; $__custosDistinct45_0Position < $__custosDistinct45_0Count; $__custosDistinct45_0Position++) {
+        $__custosDistinct45_0Byte = \ord($text[$__custosDistinct45_0Position]);
+        if ($__custosDistinct45_0Last[$__custosDistinct45_0Byte] >= $__custosDistinct45_0Left) {
+            $__custosDistinct45_0Left = $__custosDistinct45_0Last[$__custosDistinct45_0Byte] + 1;
+        }
+        $__custosDistinct45_0Last[$__custosDistinct45_0Byte] = $__custosDistinct45_0Position;
+        $__custosDistinct45_0Length = $__custosDistinct45_0Position - $__custosDistinct45_0Left + 1;
+        if ($__custosDistinct45_0Length > $best) {
+            $best = $__custosDistinct45_0Length;
+        }
+    }
+    unset(
+        $__custosDistinct45_0Count,
+        $__custosDistinct45_0Last,
+        $__custosDistinct45_0Left,
+        $__custosDistinct45_0Position,
+        $__custosDistinct45_0Byte,
+        $__custosDistinct45_0Length
+    );
+
+    return $best;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

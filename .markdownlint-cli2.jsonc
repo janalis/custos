@@ -27,6 +27,7 @@
     ".claude/worktrees/**",
     "bin/**",
     "dist/**",
+    "graphify-out/**",
     "docs/.vitepress/cache/**",
     "docs/.vitepress/dist/**",
     "testdata/**",

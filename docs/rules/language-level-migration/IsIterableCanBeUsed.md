@@ -16,7 +16,9 @@ is shorter and makes the intent obvious.
 
 ## Example
 
-```php{5,6,7}
+::: code-group
+
+```php{5,6,7} [Before]
 <?php
 
 function walkAll($bag, $other)
@@ -33,6 +35,26 @@ function walkAll($bag, $other)
     $i = is_array($bag) && $x || $bag instanceof Traversable;       // direct parent is &&
 }
 ```
+
+```php [After fix]
+<?php
+
+function walkAll($bag, $other)
+{
+    $a = is_iterable($bag);
+    $b = ($bag instanceof Traversable) || is_array($bag->items) || $bag->items instanceof Traversable;
+    $c = $other === null || (is_iterable($other));
+
+    $d = is_array($bag) || $other instanceof Traversable;           // different subject
+    $e = (is_array($bag)) || $bag instanceof Traversable;           // call is parenthesised
+    $f = is_array($bag) || $bag instanceof Iterator;              // other interface
+    $g = is_array($bag) || ($bag instanceof Traversable && $other); // inside &&
+    $h = is_array($bag) or $bag instanceof Traversable;             // keyword or
+    $i = is_array($bag) && $x || $bag instanceof Traversable;       // direct parent is &&
+}
+```
+
+:::
 
 Reported:
 

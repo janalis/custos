@@ -14,7 +14,9 @@ Fetch named SQLite columns before JSON serialization. This inspection is disable
 
 ## Example
 
-```php{5}
+::: code-group
+
+```php{5} [Before]
 <?php
 
 function f(SQLite3Result $r)
@@ -23,6 +25,18 @@ function f(SQLite3Result $r)
     echo json_encode($row);
 }
 ```
+
+```php [After fix]
+<?php
+
+function f(SQLite3Result $r)
+{
+    $row = $r->fetchArray(SQLITE3_ASSOC);
+    echo json_encode($row);
+}
+```
+
+:::
 
 Reported:
 

@@ -14,7 +14,9 @@ Distinguish PostgreSQL fetch failure from a zero value.
 
 ## Example
 
-```php{5}
+::: code-group
+
+```php{5} [Before]
 <?php
 
 function f($r)
@@ -24,6 +26,19 @@ function f($r)
     }
 }
 ```
+
+```php [After fix]
+<?php
+
+function f($r)
+{
+    if (is_string($v = pg_fetch_result($r, 0, 0))) {
+        echo $v;
+    }
+}
+```
+
+:::
 
 Reported:
 

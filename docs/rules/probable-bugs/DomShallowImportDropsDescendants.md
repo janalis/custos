@@ -14,7 +14,9 @@ Import descendants when copying an element subtree. This inspection is disabled 
 
 ## Example
 
-```php{6}
+::: code-group
+
+```php{6} [Before]
 <?php
 
 $s = new DOMDocument();
@@ -22,6 +24,17 @@ $s->loadXML('<list><entry/></list>');
 $d = new DOMDocument();
 $n = $d->importNode($s->documentElement);
 ```
+
+```php [After fix]
+<?php
+
+$s = new DOMDocument();
+$s->loadXML('<list><entry/></list>');
+$d = new DOMDocument();
+$n = $d->importNode($s->documentElement, true);
+```
+
+:::
 
 Reported:
 

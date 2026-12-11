@@ -16,11 +16,21 @@ Quote the Content-Disposition filename.
 
 Finding:
 
-```php{3}
+::: code-group
+
+```php{3} [Before]
 <?php
 
 header("Content-Disposition: attachment; filename=monthly notes.pdf");
 ```
+
+```php [After fix]
+<?php
+
+header("Content-Disposition: attachment; filename=\"monthly notes.pdf\"");
+```
+
+:::
 
 Reported:
 

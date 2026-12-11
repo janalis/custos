@@ -53,7 +53,7 @@ It has these sections:
 | Fix | What the quick-fix produces (F1…), if there is one. |
 | Options | Each option, its type, default and effect. Shown to users. |
 | PHP versions | Version gating. |
-| Examples | New PHP examples (a `json` block for a rule on `composer.json`) using the [fixture markup](./fixtures#markup). The first block, which must mark a finding, is shown on the rule's page, and the block right after it as the result of the fix; `TestSpecExamples` checks both against the rule (see [the example checks](./#documented-php-examples)). |
+| Examples | New PHP examples (a `json` block for a rule on `composer.json`) using the [fixture markup](./fixtures#markup). The first block, which must mark a finding, is shown on the rule's page, and the block right after it as the result of the fix, which a rule with a quick-fix must show; `TestSpecExamples` checks both against the rule (see [the example checks](./#documented-php-examples)). |
 | Divergences | Intentional differences from upstream, and why. |
 
 Rule pages and `custos explain` show the D/E labels only when the page

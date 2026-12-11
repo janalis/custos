@@ -54,6 +54,64 @@ function rotateList(array $values, int $steps)
 }
 ```
 
+```php
+<?php
+
+function rotateList(array $values, int $steps)
+{
+    $__custosRotation54_0Count = \count($values);
+    $__custosRotation54_0Ok = $__custosRotation54_0Count >= 2 && $steps >= 2;
+    $__custosRotation54_0Ordinal = 0;
+    if ($__custosRotation54_0Ok) {
+        foreach ($values as $__custosRotation54_0Key => $__custosRotation54_0Value) {
+            if (
+                $__custosRotation54_0Key !== $__custosRotation54_0Ordinal
+                || (!\is_scalar($__custosRotation54_0Value) && $__custosRotation54_0Value !== null)
+                || \ReflectionReference::fromArrayElement($values, $__custosRotation54_0Key) !== null
+            ) {
+                $__custosRotation54_0Ok = false;
+                break;
+            }
+            $__custosRotation54_0Ordinal++;
+        }
+        unset($__custosRotation54_0Key, $__custosRotation54_0Value);
+    }
+    if ($__custosRotation54_0Ok) {
+        $__custosRotation54_0Offset = $steps % $__custosRotation54_0Count;
+        $values = \array_merge(
+            \array_slice($values, $__custosRotation54_0Offset),
+            \array_slice($values, 0, $__custosRotation54_0Offset)
+        );
+        \reset($values);
+        unset(
+            $__custosRotation54_0Count,
+            $__custosRotation54_0Ordinal,
+            $__custosRotation54_0Key,
+            $__custosRotation54_0Value,
+            $__custosRotation54_0Ok,
+            $__custosRotation54_0Offset
+        );
+
+        return $values;
+    }
+    unset(
+        $__custosRotation54_0Count,
+        $__custosRotation54_0Ordinal,
+        $__custosRotation54_0Key,
+        $__custosRotation54_0Value,
+        $__custosRotation54_0Ok,
+        $__custosRotation54_0Offset
+    );
+
+    for ($i = 0; $i < $steps; ++$i) {
+        $first = array_shift($values);
+        $values[] = $first;
+    }
+
+    return $values;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

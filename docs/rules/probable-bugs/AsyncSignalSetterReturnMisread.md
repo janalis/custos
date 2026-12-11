@@ -14,13 +14,26 @@ Query the signal state after changing it.
 
 ## Example
 
-```php{3}
+::: code-group
+
+```php{3} [Before]
 <?php
 
 if (!pcntl_async_signals(true)) {
     throw new RuntimeException();
 }
 ```
+
+```php [After fix]
+<?php
+
+pcntl_async_signals(true);
+if (!pcntl_async_signals()) {
+    throw new RuntimeException();
+}
+```
+
+:::
 
 Reported:
 

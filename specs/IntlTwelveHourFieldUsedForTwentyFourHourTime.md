@@ -53,8 +53,6 @@ Requires PHP 5.5 or later and the referenced extension API. Respect method-speci
 $c = IntlCalendar::createInstance(); <warning descr="Use the 24-hour calendar field.">$c->set(IntlCalendar::FIELD_HOUR, 19)</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 $c = IntlCalendar::createInstance(); $c->set(IntlCalendar::FIELD_HOUR_OF_DAY, 19);

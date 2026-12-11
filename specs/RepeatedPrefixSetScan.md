@@ -61,6 +61,118 @@ function prefixFlags(array $texts, array $prefixes)
 }
 ```
 
+```php
+<?php
+
+function prefixFlags(array $texts, array $prefixes)
+{
+    $__custosStringTrie59_0Ok = \count($texts) >= 2 && \count($prefixes) >= 2;
+    if ($__custosStringTrie59_0Ok) {
+        foreach ($texts as $__custosStringTrie59_0Key => $__custosStringTrie59_0Value) {
+            if (
+                !\is_string($__custosStringTrie59_0Value)
+                || \ReflectionReference::fromArrayElement($texts, $__custosStringTrie59_0Key) !== null
+            ) {
+                $__custosStringTrie59_0Ok = false;
+                break;
+            }
+        }
+        unset($__custosStringTrie59_0Key, $__custosStringTrie59_0Value);
+    }
+    if ($__custosStringTrie59_0Ok) {
+        foreach ($prefixes as $__custosStringTrie59_0Key => $__custosStringTrie59_0Value) {
+            if (
+                !\is_string($__custosStringTrie59_0Value)
+                || \ReflectionReference::fromArrayElement($prefixes, $__custosStringTrie59_0Key) !== null
+            ) {
+                $__custosStringTrie59_0Ok = false;
+                break;
+            }
+        }
+        unset($__custosStringTrie59_0Key, $__custosStringTrie59_0Value);
+    }
+    if ($__custosStringTrie59_0Ok) {
+        $__custosStringTrie59_0Edges = array(array());
+        $__custosStringTrie59_0Terminal = array(false);
+        foreach ($prefixes as $__custosStringTrie59_0Value) {
+            $__custosStringTrie59_0Node = 0;
+            $__custosStringTrie59_0Length = \strlen($__custosStringTrie59_0Value);
+            for ($__custosStringTrie59_0Position = 0; $__custosStringTrie59_0Position < $__custosStringTrie59_0Length; $__custosStringTrie59_0Position++) {
+                $__custosStringTrie59_0Byte = \ord($__custosStringTrie59_0Value[$__custosStringTrie59_0Position]);
+                if (!isset($__custosStringTrie59_0Edges[$__custosStringTrie59_0Node][$__custosStringTrie59_0Byte])) {
+                    $__custosStringTrie59_0Next = \count($__custosStringTrie59_0Edges);
+                    $__custosStringTrie59_0Edges[$__custosStringTrie59_0Node][$__custosStringTrie59_0Byte] = $__custosStringTrie59_0Next;
+                    $__custosStringTrie59_0Edges[] = array();
+                    $__custosStringTrie59_0Terminal[] = false;
+                }
+                $__custosStringTrie59_0Node = $__custosStringTrie59_0Edges[$__custosStringTrie59_0Node][$__custosStringTrie59_0Byte];
+            }
+            $__custosStringTrie59_0Terminal[$__custosStringTrie59_0Node] = true;
+        }
+        $out = array();
+        foreach ($texts as $__custosStringTrie59_0Value) {
+            $__custosStringTrie59_0Node = 0;
+            $__custosStringTrie59_0Match = $__custosStringTrie59_0Terminal[0];
+            $__custosStringTrie59_0Length = \strlen($__custosStringTrie59_0Value);
+            for (
+                $__custosStringTrie59_0Position = 0; !$__custosStringTrie59_0Match
+                && $__custosStringTrie59_0Position < $__custosStringTrie59_0Length; $__custosStringTrie59_0Position++
+            ) {
+                $__custosStringTrie59_0Byte = \ord($__custosStringTrie59_0Value[$__custosStringTrie59_0Position]);
+                if (!isset($__custosStringTrie59_0Edges[$__custosStringTrie59_0Node][$__custosStringTrie59_0Byte])) {
+                    break;
+                }
+                $__custosStringTrie59_0Node = $__custosStringTrie59_0Edges[$__custosStringTrie59_0Node][$__custosStringTrie59_0Byte];
+                $__custosStringTrie59_0Match = $__custosStringTrie59_0Terminal[$__custosStringTrie59_0Node];
+            }
+            $out[] = $__custosStringTrie59_0Match;
+        }
+        unset(
+            $__custosStringTrie59_0Ok,
+            $__custosStringTrie59_0Key,
+            $__custosStringTrie59_0Value,
+            $__custosStringTrie59_0Edges,
+            $__custosStringTrie59_0Terminal,
+            $__custosStringTrie59_0Node,
+            $__custosStringTrie59_0Length,
+            $__custosStringTrie59_0Position,
+            $__custosStringTrie59_0Byte,
+            $__custosStringTrie59_0Next,
+            $__custosStringTrie59_0Match
+        );
+
+        return $out;
+    }
+    unset(
+        $__custosStringTrie59_0Ok,
+        $__custosStringTrie59_0Key,
+        $__custosStringTrie59_0Value,
+        $__custosStringTrie59_0Edges,
+        $__custosStringTrie59_0Terminal,
+        $__custosStringTrie59_0Node,
+        $__custosStringTrie59_0Length,
+        $__custosStringTrie59_0Position,
+        $__custosStringTrie59_0Byte,
+        $__custosStringTrie59_0Next,
+        $__custosStringTrie59_0Match
+    );
+
+    $out = [];
+    foreach ($texts as $text) {
+        $found = false;
+        foreach ($prefixes as $prefix) {
+            if (str_starts_with($text, $prefix)) {
+                $found = true;
+                break;
+            }
+        }
+        $out[] = $found;
+    }
+
+    return $out;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

@@ -53,8 +53,6 @@ Requires PHP 5.3 or later and the referenced extension API. Respect method-speci
 $c=new Collator("en_US"); $a=["part-q"=>"Quartz","part-a"=>"Amber"]; <warning descr="Preserve keys during collation sorting.">$c->sort($a)</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 $c=new Collator("en_US"); $a=["part-q"=>"Quartz","part-a"=>"Amber"]; $c->asort($a);

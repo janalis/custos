@@ -19,72 +19,146 @@ faster. Only a few findings carry a fix (the plain-function replacements).
 
 ## Example
 
-<!-- custos-example: php=7.0 -->
+Plain-API replacements (default level):
 
-Reported on PHP 7.0.
+::: code-group
 
-```php{8,9,10,13,14,15,16,19,20,21,25,26,27,30,32,33,34,35,37}
+```php{6,7,8,9,10,11,13,14,15,16,24,25,26,31,32,34,35,36,40,45,46} [Before]
 <?php
 
-function modifiersDemo($line, $m)
+function plainDemo($path, $name, $tpl, $raw, $list)
 {
-    preg_match('%k\d+%', $line, $m);
-    preg_match('[k\d+]x', $line, $m);
-    preg_match('', $line, $m);
-    preg_match('k\d+', $line, $m);
-    preg_match(')k\d(', $line, $m);
-    preg_match('/k\d/9', $line, $m);
-    preg_quote('k.d', '/');
-    preg_quote('/k/Q', '/');
-    preg_replace('#k(\d)#e', '$1', $line);
-    preg_replace(['#k(\d)#e'], '$1', $line);
-    preg_match('/k\d/Q', $line, $m);
-    preg_match('/(k)\d/n', $line, $m);
+    $r = [];
+    $r[] = preg_match('/tmp/', $path) && $name;
+    $r[] = preg_match('#cache-dir#i', $path) && $name;
+    $r[] = preg_match('/^\./', $path) && $name;
+    $r[] = preg_match('/^img_/i', $name) && $name;
+    $r[] = preg_match('/^index$/D', $name) && $name;
+    $r[] = !preg_match('/^index$/D', $name);
+    $r[] = preg_match('/^index$/', $name); // also matches "index\n"
+    $r[] = preg_match('/^tmp/', $path) == 0;
+    $r[] = 0 === preg_match('/tmp/', $path);
+    $r[] = preg_match('/tmp/', $path) > 0;
+    if (preg_match('/tmp/', $path) && $name) {}
+    $r[] = preg_match('/^index$/i', $name);
+    $r[] = preg_match('/tmp$/', $path);
+    $r[] = preg_match('/tmp/', $path, $hit);
+    $r[] = preg_match('/tmp\d/', $path);
+    $r[] = preg_match('/tmp/', $path); // 1/0: a boolean test would change the value
+    echo preg_match('/tmp/', $path);
 
-    preg_match('/^k\d$/D', $line, $m);
-    preg_match('/^k\d/D', $line, $m);
-    preg_match('/k\$/D', $line, $m);
-    preg_match('/k\d$/mD', $line, $m);
+    $r[] = preg_replace('/__NAME__/', 'Name', $tpl);
+    $r[] = preg_replace('/draft/i', '', $tpl);
+    $r[] = preg_replace('/\*/', 7, $tpl);
+    $r[] = preg_replace('/draft/', '', $tpl, 2);
+    $r[] = preg_replace(['/draft/'], '', $tpl);
+    $r[] = preg_replace('/^draft/', 'x', $tpl);
 
-    preg_match('/k.\d/s', $line, $m);
-    preg_match('/k\[.\]/s', $line, $m);
-    preg_match('/k\d+/s', $line, $m);
-    preg_match('/k[.,]\d/s', $line, $m);
-    preg_match('/k\.\d/s', $line, $m);
+    $r[] = preg_replace('/^0+/', '', $raw);
+    $r[] = preg_replace('#/+$#D', '', $raw);
+    $r[] = preg_replace('#/+$#', '', $raw); // keeps a final newline rtrim would not
+    $r[] = preg_replace('/^-*|-+$/D', '', $raw);
+    $r[] = preg_replace('/^\s+|\s+$/', "", $raw);
+    $r[] = preg_replace('/\s*$/', '', $raw);
+    $r[] = preg_replace('/^0+/u', '', $raw);
+    $r[] = preg_replace('/^a+/i', '', $raw); // also strips A
+    $r[] = preg_replace('/^0+/U', '', $raw); // lazy: strips one zero
+    $r[] = preg_replace('/^0+/S', '', $raw);
+    $r[] = preg_replace('/^0+/', ' ', $raw);
+    $r[] = preg_replace('/^.+/', '', $raw);
+    $r[] = preg_replace('/^0+|1+$/', '', $raw);
 
-    preg_match('/k\d/i', $line, $m);
-    preg_match('/\\d/i', $line, $m);
-    preg_match('/ид/iu', $line, $m);
-    preg_match('/\d{3}-\d{2}/i', $line, $m);
-    preg_match('/
-        \s+ \W
-    /ix', $line, $m);
+    $r[] = preg_split('/;/', $list);
+    $r[] = preg_split('/=>/', $list, 3);
+    $r[] = preg_split('/\s*,\s*/', $list);
+    $r[] = preg_split('/;/u', $list);
+    $r[] = preg_split('/;/', $list, -1, PREG_SPLIT_NO_EMPTY);
 
-    $rx = 'k\w+';
-    preg_match($rx, $line, $m);
+    return $r;
 }
 ```
+
+```php [After fix]
+<?php
+
+function plainDemo($path, $name, $tpl, $raw, $list)
+{
+    $r = [];
+    $r[] = false !== strpos($path, "tmp") && $name;
+    $r[] = false !== stripos($path, "cache-dir") && $name;
+    $r[] = 0 === strpos($path, ".") && $name;
+    $r[] = 0 === stripos($name, "img_") && $name;
+    $r[] = "index" === (string) $name && $name;
+    $r[] = "index" !== (string) $name;
+    $r[] = preg_match('/^index$/', $name); // also matches "index\n"
+    $r[] = 0 !== strpos($path, "tmp");
+    $r[] = false === strpos($path, "tmp");
+    $r[] = false !== strpos($path, "tmp");
+    if (false !== strpos($path, "tmp") && $name) {}
+    $r[] = preg_match('/^index$/i', $name);
+    $r[] = preg_match('/tmp$/', $path);
+    $r[] = preg_match('/tmp/', $path, $hit);
+    $r[] = preg_match('/tmp\d/', $path);
+    $r[] = preg_match('/tmp/', $path); // 1/0: a boolean test would change the value
+    echo preg_match('/tmp/', $path);
+
+    $r[] = str_replace("__NAME__", 'Name', $tpl);
+    $r[] = str_ireplace("draft", '', $tpl);
+    $r[] = str_replace("*", 7, $tpl);
+    $r[] = preg_replace('/draft/', '', $tpl, 2);
+    $r[] = preg_replace(['/draft/'], '', $tpl);
+    $r[] = preg_replace('/^draft/', 'x', $tpl);
+
+    $r[] = ltrim($raw, '0');
+    $r[] = rtrim($raw, '/');
+    $r[] = preg_replace('#/+$#', '', $raw); // keeps a final newline rtrim would not
+    $r[] = trim($raw, '-');
+    $r[] = trim($raw, " \t\n\r\v\f");
+    $r[] = rtrim($raw, " \t\n\r\v\f");
+    $r[] = preg_replace('/^0+/u', '', $raw);
+    $r[] = preg_replace('/^a+/i', '', $raw); // also strips A
+    $r[] = preg_replace('/^0+/U', '', $raw); // lazy: strips one zero
+    $r[] = ltrim($raw, '0');
+    $r[] = preg_replace('/^0+/', ' ', $raw);
+    $r[] = preg_replace('/^.+/', '', $raw);
+    $r[] = preg_replace('/^0+|1+$/', '', $raw);
+
+    $r[] = explode(";", $list);
+    $r[] = explode("=>", $list, 3);
+    $r[] = preg_split('/\s*,\s*/', $list);
+    $r[] = preg_split('/;/u', $list);
+    $r[] = preg_split('/;/', $list, -1, PREG_SPLIT_NO_EMPTY);
+
+    return $r;
+}
+```
+
+:::
 
 Reported:
 
 <ul>
-<li>line 8: Pattern has no valid delimiters.</li>
-<li>line 9: Pattern has no valid delimiters.</li>
-<li>line 10: Pattern has no valid delimiters.</li>
-<li>line 13: The /e flag was removed from PCRE; use a callback replacement.</li>
-<li>line 14: The /e flag was removed from PCRE; use a callback replacement.</li>
-<li>line 15: &#39;Q&#39; is not a valid PCRE modifier.</li>
-<li>line 16: &#39;n&#39; is not a valid PCRE modifier.</li>
-<li>line 19: The /D flag is pointless: the pattern has no &#39;$&#39;.</li>
-<li>line 20: The /D flag is pointless: the pattern has no &#39;$&#39;.</li>
-<li>line 21: The /D flag has no effect together with /m.</li>
-<li>line 25: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
-<li>line 26: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
-<li>line 27: The /s flag is pointless: the pattern has no &#39;.&#39;.</li>
-<li>line 30: The /i flag is pointless: the pattern has no letters.</li>
-<li>line 32: The /i flag is pointless: the pattern has no letters.</li>
-<li>line 33: The /i flag is pointless: the pattern has no letters.</li>
-<li>line 37: Pattern has no valid delimiters.</li>
+<li>line 6: Replace with &#39;false !== strpos($path, &#34;tmp&#34;)&#39;.</li>
+<li>line 7: Replace with &#39;false !== stripos($path, &#34;cache-dir&#34;)&#39;.</li>
+<li>line 8: Replace with &#39;0 === strpos($path, &#34;.&#34;)&#39;.</li>
+<li>line 9: Replace with &#39;0 === stripos($name, &#34;img_&#34;)&#39;.</li>
+<li>line 10: Replace with &#39;&#34;index&#34; === (string) $name&#39;.</li>
+<li>line 11: Replace with &#39;&#34;index&#34; !== (string) $name&#39;.</li>
+<li>line 13: Replace with &#39;0 !== strpos($path, &#34;tmp&#34;)&#39;.</li>
+<li>line 14: Replace with &#39;false === strpos($path, &#34;tmp&#34;)&#39;.</li>
+<li>line 15: Replace with &#39;false !== strpos($path, &#34;tmp&#34;)&#39;.</li>
+<li>line 16: Replace with &#39;false !== strpos($path, &#34;tmp&#34;)&#39;.</li>
+<li>line 24: Replace with &#39;str_replace(&#34;__NAME__&#34;, &#39;Name&#39;, $tpl)&#39;.</li>
+<li>line 25: Replace with &#39;str_ireplace(&#34;draft&#34;, &#39;&#39;, $tpl)&#39;.</li>
+<li>line 26: Replace with &#39;str_replace(&#34;*&#34;, 7, $tpl)&#39;.</li>
+<li>line 31: Replace with &#39;ltrim($raw, &#39;0&#39;)&#39;.</li>
+<li>line 32: Replace with &#39;rtrim($raw, &#39;/&#39;)&#39;.</li>
+<li>line 34: Replace with &#39;trim($raw, &#39;-&#39;)&#39;.</li>
+<li>line 35: Replace with &#39;trim($raw, &#34; \t\n\r\v\f&#34;)&#39;.</li>
+<li>line 36: Replace with &#39;rtrim($raw, &#34; \t\n\r\v\f&#34;)&#39;.</li>
+<li>line 40: Replace with &#39;ltrim($raw, &#39;0&#39;)&#39;.</li>
+<li>line 45: Replace with &#39;explode(&#34;;&#34;, $list)&#39;.</li>
+<li>line 46: Replace with &#39;explode(&#34;=&gt;&#34;, $list, 3)&#39;.</li>
 </ul>
 
 ## PHP versions

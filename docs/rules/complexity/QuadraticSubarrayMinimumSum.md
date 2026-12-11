@@ -14,7 +14,9 @@ Sum subarray minima using each position's ownership span instead of visiting eve
 
 ## Example
 
-```php{7,8,9,10,11,12,13,14,15}
+::: code-group
+
+```php{7,8,9,10,11,12,13,14,15} [Before]
 <?php
 
 function minimumSum(array $values)
@@ -34,6 +36,136 @@ function minimumSum(array $values)
     return $total;
 }
 ```
+
+```php [After fix]
+<?php
+
+function minimumSum(array $values)
+{
+    $__custosMinimumSum42_0Count = \count($values);
+    $__custosMinimumSum42_0Ok = $__custosMinimumSum42_0Count < \PHP_INT_MAX;
+    $__custosMinimumSum42_0Triangles = 0;
+    if ($__custosMinimumSum42_0Ok) {
+        $__custosMinimumSum42_0A = $__custosMinimumSum42_0Count;
+        $__custosMinimumSum42_0B = $__custosMinimumSum42_0Count + 1;
+        if ($__custosMinimumSum42_0A % 2 === 0) {
+            $__custosMinimumSum42_0A = \intdiv($__custosMinimumSum42_0A, 2);
+        } else {
+            $__custosMinimumSum42_0B = \intdiv($__custosMinimumSum42_0B, 2);
+        }
+        if ($__custosMinimumSum42_0A > \intdiv(\PHP_INT_MAX, $__custosMinimumSum42_0B)) {
+            $__custosMinimumSum42_0Ok = false;
+        } else {
+            $__custosMinimumSum42_0Triangles = $__custosMinimumSum42_0A * $__custosMinimumSum42_0B;
+        }
+    }
+    $__custosMinimumSum42_0Bound = $__custosMinimumSum42_0Triangles === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosMinimumSum42_0Triangles
+    );
+    $__custosMinimumSum42_0Ordinal = 0;
+    if ($__custosMinimumSum42_0Ok) {
+        foreach ($values as $__custosMinimumSum42_0Key => $__custosMinimumSum42_0Value) {
+            if (
+                $__custosMinimumSum42_0Key !== $__custosMinimumSum42_0Ordinal
+                || !\is_int($__custosMinimumSum42_0Value)
+                || $__custosMinimumSum42_0Value < 0
+                || $__custosMinimumSum42_0Value > $__custosMinimumSum42_0Bound
+                || \ReflectionReference::fromArrayElement($values, $__custosMinimumSum42_0Key) !== null
+            ) {
+                $__custosMinimumSum42_0Ok = false;
+                break;
+            }
+            $__custosMinimumSum42_0Ordinal++;
+        }
+        unset($__custosMinimumSum42_0Key, $__custosMinimumSum42_0Value);
+    }
+    if ($__custosMinimumSum42_0Ok) {
+        $__custosMinimumSum42_0Stack = array();
+        $__custosMinimumSum42_0Top = 0;
+        $total = 0;
+        for ($__custosMinimumSum42_0Position = 0; $__custosMinimumSum42_0Position < $__custosMinimumSum42_0Count; $__custosMinimumSum42_0Position++) {
+            while (
+                $__custosMinimumSum42_0Top > 0
+                && $values[$__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top - 1]] >= $values[$__custosMinimumSum42_0Position]
+            ) {
+                $__custosMinimumSum42_0Top--;
+                $__custosMinimumSum42_0At = $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top];
+                $__custosMinimumSum42_0Previous = $__custosMinimumSum42_0Top === 0 ? -1 : $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top - 1];
+                $__custosMinimumSum42_0Left = $__custosMinimumSum42_0At - $__custosMinimumSum42_0Previous;
+                $__custosMinimumSum42_0Right = $__custosMinimumSum42_0Position - $__custosMinimumSum42_0At;
+                $total += $values[$__custosMinimumSum42_0At] * $__custosMinimumSum42_0Left * $__custosMinimumSum42_0Right;
+                unset($__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top]);
+            }
+            $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top] = $__custosMinimumSum42_0Position;
+            $__custosMinimumSum42_0Top++;
+        }
+        while ($__custosMinimumSum42_0Top > 0) {
+            $__custosMinimumSum42_0Top--;
+            $__custosMinimumSum42_0At = $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top];
+            $__custosMinimumSum42_0Previous = $__custosMinimumSum42_0Top === 0 ? -1 : $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top - 1];
+            $__custosMinimumSum42_0Left = $__custosMinimumSum42_0At - $__custosMinimumSum42_0Previous;
+            $__custosMinimumSum42_0Right = $__custosMinimumSum42_0Count - $__custosMinimumSum42_0At;
+            $total += $values[$__custosMinimumSum42_0At] * $__custosMinimumSum42_0Left * $__custosMinimumSum42_0Right;
+            unset($__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top]);
+        }
+        unset(
+            $__custosMinimumSum42_0Count,
+            $__custosMinimumSum42_0A,
+            $__custosMinimumSum42_0B,
+            $__custosMinimumSum42_0Triangles,
+            $__custosMinimumSum42_0Bound,
+            $__custosMinimumSum42_0Ordinal,
+            $__custosMinimumSum42_0Key,
+            $__custosMinimumSum42_0Value,
+            $__custosMinimumSum42_0Ok,
+            $__custosMinimumSum42_0Stack,
+            $__custosMinimumSum42_0Top,
+            $__custosMinimumSum42_0Position,
+            $__custosMinimumSum42_0At,
+            $__custosMinimumSum42_0Previous,
+            $__custosMinimumSum42_0Left,
+            $__custosMinimumSum42_0Right
+        );
+
+        return $total;
+    }
+    unset(
+        $__custosMinimumSum42_0Count,
+        $__custosMinimumSum42_0A,
+        $__custosMinimumSum42_0B,
+        $__custosMinimumSum42_0Triangles,
+        $__custosMinimumSum42_0Bound,
+        $__custosMinimumSum42_0Ordinal,
+        $__custosMinimumSum42_0Key,
+        $__custosMinimumSum42_0Value,
+        $__custosMinimumSum42_0Ok,
+        $__custosMinimumSum42_0Stack,
+        $__custosMinimumSum42_0Top,
+        $__custosMinimumSum42_0Position,
+        $__custosMinimumSum42_0At,
+        $__custosMinimumSum42_0Previous,
+        $__custosMinimumSum42_0Left,
+        $__custosMinimumSum42_0Right
+    );
+
+    $size = count($values);
+    $total = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $minimum = PHP_INT_MAX;
+        for ($end = $start; $end < $size; ++$end) {
+            if ($values[$end] < $minimum) {
+                $minimum = $values[$end];
+            }
+            $total += $minimum;
+        }
+    }
+
+    return $total;
+}
+```
+
+:::
 
 Reported:
 

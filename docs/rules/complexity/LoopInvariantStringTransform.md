@@ -14,7 +14,9 @@ Cache repeated strrev, str_rot13 or bin2hex evaluations when their native string
 
 ## Example
 
-```php{6}
+::: code-group
+
+```php{6} [Before]
 <?php
 
 function compute(array $items, string $text)
@@ -26,6 +28,23 @@ function compute(array $items, string $text)
     return $out;
 }
 ```
+
+```php [After fix]
+<?php
+
+function compute(array $items, string $text)
+{
+    $__custosInvariant103 = null;
+    foreach ($items as $item) {
+        $out[] = ($__custosInvariant103 ??= strrev($text));
+    }
+    unset($__custosInvariant103);
+
+    return $out;
+}
+```
+
+:::
 
 Reported:
 

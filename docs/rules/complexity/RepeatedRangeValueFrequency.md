@@ -14,7 +14,9 @@ Index value positions once instead of slicing and counting each queried range. R
 
 ## Example
 
-```php{6,7,8,9,10,11,12,13,14}
+::: code-group
+
+```php{6,7,8,9,10,11,12,13,14} [Before]
 <?php
 
 function rangeCounts(array $values, array $queries)
@@ -33,6 +35,200 @@ function rangeCounts(array $values, array $queries)
     return $out;
 }
 ```
+
+```php [After fix]
+<?php
+
+function rangeCounts(array $values, array $queries)
+{
+    $__custosRangeFrequencyCount = \count($values);
+    if (
+        $__custosRangeFrequencyCount < 2
+        || $__custosRangeFrequencyCount === \PHP_INT_MAX
+        || \count($queries) < $__custosRangeFrequencyCount
+    ) {
+        unset(
+            $__custosRangeFrequencyCount,
+            $__custosRangeFrequencyKey,
+            $__custosRangeFrequencyValue,
+            $__custosRangeFrequencyBuckets,
+            $__custosRangeFrequencyPosition,
+            $__custosRangeFrequencyHash,
+            $__custosRangeFrequencyQuery,
+            $__custosRangeFrequencyOffset,
+            $__custosRangeFrequencyLength,
+            $__custosRangeFrequencyEnd,
+            $__custosRangeFrequencyLower,
+            $__custosRangeFrequencyItems,
+            $__custosRangeFrequencyNeedle,
+            $__custosRangeFrequencyLeft,
+            $__custosRangeFrequencyRight,
+            $__custosRangeFrequencyMiddle,
+            $__custosRangeFrequencyResult
+        );
+        $out = [];
+        foreach ($queries as $query) {
+            $count = 0;
+            foreach (array_slice($values, $query[0], $query[1]) as $value) {
+                if ($value === $query[2]) {
+                    ++$count;
+                }
+            }
+            $out[] = $count;
+        }
+
+        return $out;
+    }
+    foreach ($values as $__custosRangeFrequencyKey => $__custosRangeFrequencyValue) {
+        if (
+            (!\is_int($__custosRangeFrequencyValue) && !\is_string($__custosRangeFrequencyValue))
+            || \ReflectionReference::fromArrayElement($values, $__custosRangeFrequencyKey) !== null
+        ) {
+            unset(
+                $__custosRangeFrequencyCount,
+                $__custosRangeFrequencyKey,
+                $__custosRangeFrequencyValue,
+                $__custosRangeFrequencyBuckets,
+                $__custosRangeFrequencyPosition,
+                $__custosRangeFrequencyHash,
+                $__custosRangeFrequencyQuery,
+                $__custosRangeFrequencyOffset,
+                $__custosRangeFrequencyLength,
+                $__custosRangeFrequencyEnd,
+                $__custosRangeFrequencyLower,
+                $__custosRangeFrequencyItems,
+                $__custosRangeFrequencyNeedle,
+                $__custosRangeFrequencyLeft,
+                $__custosRangeFrequencyRight,
+                $__custosRangeFrequencyMiddle,
+                $__custosRangeFrequencyResult
+            );
+            $out = [];
+            foreach ($queries as $query) {
+                $count = 0;
+                foreach (array_slice($values, $query[0], $query[1]) as $value) {
+                    if ($value === $query[2]) {
+                        ++$count;
+                    }
+                }
+                $out[] = $count;
+            }
+
+            return $out;
+        }
+    }
+    foreach ($queries as $__custosRangeFrequencyKey => $__custosRangeFrequencyQuery) {
+        if (
+            !\is_array($__custosRangeFrequencyQuery)
+            || \count($__custosRangeFrequencyQuery) !== 3
+            || !\array_key_exists(0, $__custosRangeFrequencyQuery)
+            || !\array_key_exists(1, $__custosRangeFrequencyQuery)
+            || !\array_key_exists(2, $__custosRangeFrequencyQuery)
+            || !\is_int($__custosRangeFrequencyQuery[0])
+            || !\is_int($__custosRangeFrequencyQuery[1])
+            || $__custosRangeFrequencyQuery[0] < 0
+            || $__custosRangeFrequencyQuery[1] < 0
+            || (!\is_int($__custosRangeFrequencyQuery[2]) && !\is_string($__custosRangeFrequencyQuery[2]))
+            || \ReflectionReference::fromArrayElement($queries, $__custosRangeFrequencyKey) !== null
+            || \ReflectionReference::fromArrayElement($__custosRangeFrequencyQuery, 0) !== null
+            || \ReflectionReference::fromArrayElement($__custosRangeFrequencyQuery, 1) !== null
+            || \ReflectionReference::fromArrayElement($__custosRangeFrequencyQuery, 2) !== null
+        ) {
+            unset(
+                $__custosRangeFrequencyCount,
+                $__custosRangeFrequencyKey,
+                $__custosRangeFrequencyValue,
+                $__custosRangeFrequencyBuckets,
+                $__custosRangeFrequencyPosition,
+                $__custosRangeFrequencyHash,
+                $__custosRangeFrequencyQuery,
+                $__custosRangeFrequencyOffset,
+                $__custosRangeFrequencyLength,
+                $__custosRangeFrequencyEnd,
+                $__custosRangeFrequencyLower,
+                $__custosRangeFrequencyItems,
+                $__custosRangeFrequencyNeedle,
+                $__custosRangeFrequencyLeft,
+                $__custosRangeFrequencyRight,
+                $__custosRangeFrequencyMiddle,
+                $__custosRangeFrequencyResult
+            );
+            $out = [];
+            foreach ($queries as $query) {
+                $count = 0;
+                foreach (array_slice($values, $query[0], $query[1]) as $value) {
+                    if ($value === $query[2]) {
+                        ++$count;
+                    }
+                }
+                $out[] = $count;
+            }
+
+            return $out;
+        }
+    }
+    $__custosRangeFrequencyBuckets = array();
+    $__custosRangeFrequencyPosition = 0;
+    foreach ($values as $__custosRangeFrequencyValue) {
+        $__custosRangeFrequencyHash = (\is_int(
+            $__custosRangeFrequencyValue
+        ) ? 'i:' : 's:').$__custosRangeFrequencyValue;
+        $__custosRangeFrequencyBuckets[$__custosRangeFrequencyHash][] = $__custosRangeFrequencyPosition;
+        $__custosRangeFrequencyPosition++;
+    }
+    $__custosRangeFrequencyLower = static function (
+        array $__custosRangeFrequencyItems,
+        int $__custosRangeFrequencyNeedle
+    ) {
+        $__custosRangeFrequencyLeft = 0;
+        $__custosRangeFrequencyRight = \count($__custosRangeFrequencyItems);
+        while ($__custosRangeFrequencyLeft < $__custosRangeFrequencyRight) {
+            $__custosRangeFrequencyMiddle = $__custosRangeFrequencyLeft + \intdiv(
+                $__custosRangeFrequencyRight - $__custosRangeFrequencyLeft,
+                2
+            );
+            if ($__custosRangeFrequencyItems[$__custosRangeFrequencyMiddle] < $__custosRangeFrequencyNeedle) {
+                $__custosRangeFrequencyLeft = $__custosRangeFrequencyMiddle + 1;
+            } else {
+                $__custosRangeFrequencyRight = $__custosRangeFrequencyMiddle;
+            }
+        }
+
+        return $__custosRangeFrequencyLeft;
+    };
+    $__custosRangeFrequencyResult = array();
+    foreach ($queries as $__custosRangeFrequencyQuery) {
+        $__custosRangeFrequencyOffset = $__custosRangeFrequencyQuery[0];
+        $__custosRangeFrequencyLength = $__custosRangeFrequencyQuery[1];
+        if ($__custosRangeFrequencyOffset >= $__custosRangeFrequencyCount || $__custosRangeFrequencyLength === 0) {
+            $__custosRangeFrequencyResult[] = 0;
+            continue;
+        }
+        if ($__custosRangeFrequencyLength > $__custosRangeFrequencyCount - $__custosRangeFrequencyOffset) {
+            $__custosRangeFrequencyLength = $__custosRangeFrequencyCount - $__custosRangeFrequencyOffset;
+        }
+        $__custosRangeFrequencyEnd = $__custosRangeFrequencyOffset + $__custosRangeFrequencyLength;
+        $__custosRangeFrequencyHash = (\is_int(
+            $__custosRangeFrequencyQuery[2]
+        ) ? 'i:' : 's:').$__custosRangeFrequencyQuery[2];
+        if (!isset($__custosRangeFrequencyBuckets[$__custosRangeFrequencyHash])) {
+            $__custosRangeFrequencyResult[] = 0;
+            continue;
+        }
+        $__custosRangeFrequencyResult[] = $__custosRangeFrequencyLower(
+            $__custosRangeFrequencyBuckets[$__custosRangeFrequencyHash],
+            $__custosRangeFrequencyEnd
+        ) - $__custosRangeFrequencyLower(
+            $__custosRangeFrequencyBuckets[$__custosRangeFrequencyHash],
+            $__custosRangeFrequencyOffset
+        );
+    }
+
+    return $__custosRangeFrequencyResult;
+}
+```
+
+:::
 
 Reported:
 

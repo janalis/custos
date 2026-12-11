@@ -18,7 +18,13 @@ in 9.1 in favor of their `...DoesNotExist()` counterparts).
 
 ## Example
 
-```php{7,12,13,14,15}
+<!-- custos-example: option PHP_UNIT_VERSION="PHPUNIT91" -->
+
+Reported with the option `PHP_UNIT_VERSION` set to `"PHPUNIT91"`.
+
+::: code-group
+
+```php{7,12,13,14,15,18} [Before]
 <?php
 
 final class InvoiceTest
@@ -41,6 +47,31 @@ final class InvoiceTest
 }
 ```
 
+```php [After fix]
+<?php
+
+final class InvoiceTest
+{
+    public function testTotals()
+    {
+        $this->assertEquals(10.5, $sum, 'sum differs', 0.01);
+        self::assertNotEquals(
+            [1, 2],
+            $ids,
+            '',
+            0,
+            $depth,
+            true,
+            $fold = true
+        );
+        $this->assertEquals('a', $label, 'label differs');
+        $this->assertFileDoesNotExist('/tmp/out.csv');
+    }
+}
+```
+
+:::
+
 Reported:
 
 <ul>
@@ -49,6 +80,7 @@ Reported:
 <li>line 13: PHPUnit 8.0 deprecated the maxDepth argument; drop it.</li>
 <li>line 14: PHPUnit 8.0 deprecated the canonicalize argument; call assertNotEqualsCanonicalizing() instead.</li>
 <li>line 15: PHPUnit 8.0 deprecated the ignoreCase argument; call assertNotEqualsIgnoringCase() instead.</li>
+<li>line 18: assertFileNotExists() was deprecated by PHPUnit 9.1; call assertFileDoesNotExist() instead.</li>
 </ul>
 
 ## PHP versions

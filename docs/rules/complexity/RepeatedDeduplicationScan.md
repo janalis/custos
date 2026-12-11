@@ -14,7 +14,9 @@ Track seen values instead of scanning the growing result: O(n²) strict deduplic
 
 ## Example
 
-```php{6,7,8,9,10}
+::: code-group
+
+```php{6,7,8,9,10} [Before]
 <?php
 
 function uniqueCodes(array $codes)
@@ -29,6 +31,47 @@ function uniqueCodes(array $codes)
     return $result;
 }
 ```
+
+```php [After fix]
+<?php
+
+function uniqueCodes(array $codes)
+{
+    $__custosDeduplicationSeen = array();
+    $__custosDeduplicationResult = array();
+    foreach ($codes as $__custosDeduplicationKey => $__custosDeduplicationValue) {
+        if (
+            (!\is_int($__custosDeduplicationValue) && !\is_string($__custosDeduplicationValue))
+            || \ReflectionReference::fromArrayElement($codes, $__custosDeduplicationKey) !== null
+        ) {
+            unset(
+                $__custosDeduplicationSeen,
+                $__custosDeduplicationResult,
+                $__custosDeduplicationKey,
+                $__custosDeduplicationValue,
+                $__custosDeduplicationIndex
+            );
+            $result = [];
+            foreach ($codes as $code) {
+                if (!in_array($code, $result, true)) {
+                    $result[] = $code;
+                }
+            }
+
+            return $result;
+        }
+        $__custosDeduplicationIndex = (\is_int($__custosDeduplicationValue) ? 'i:' : 's:').$__custosDeduplicationValue;
+        if (!isset($__custosDeduplicationSeen[$__custosDeduplicationIndex])) {
+            $__custosDeduplicationSeen[$__custosDeduplicationIndex] = true;
+            $__custosDeduplicationResult[] = $__custosDeduplicationValue;
+        }
+    }
+
+    return $__custosDeduplicationResult;
+}
+```
+
+:::
 
 Reported:
 

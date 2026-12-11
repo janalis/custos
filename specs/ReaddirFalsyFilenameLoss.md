@@ -56,8 +56,6 @@ Finding:
 while (<warning descr="Compare the directory entry with false.">$entry = readdir($dir)</warning>) { echo $entry; }
 ```
 
-Fixed output:
-
 ```php
 <?php
 while (($entry = readdir($dir)) !== false) { echo $entry; }

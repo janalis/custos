@@ -53,8 +53,6 @@ Apply on every supported PHP version only where the extension API and syntax exi
 $s=new DOMDocument(); $s->loadXML('<list><entry/></list>'); $d=new DOMDocument(); $n=<warning descr="Import descendants when copying an element subtree.">$d->importNode($s->documentElement)</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 $s=new DOMDocument(); $s->loadXML('<list><entry/></list>'); $d=new DOMDocument(); $n=$d->importNode($s->documentElement, true);

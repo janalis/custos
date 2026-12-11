@@ -56,6 +56,15 @@ function byteAnagrams(string $left, string $right)
 }
 ```
 
+```php
+<?php
+
+function byteAnagrams(string $left, string $right)
+{
+    return \count_chars($left, 1) === \count_chars($right, 1);
+}
+```
+
 ## Divergences
 
 Native rule; no upstream counterpart.

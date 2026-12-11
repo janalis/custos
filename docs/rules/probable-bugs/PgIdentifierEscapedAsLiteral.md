@@ -14,7 +14,9 @@ Escape PostgreSQL identifiers with the identifier API.
 
 ## Example
 
-```php{5}
+::: code-group
+
+```php{5} [Before]
 <?php
 
 function f($c)
@@ -23,6 +25,18 @@ function f($c)
     pg_query($c, "SELECT * FROM $t");
 }
 ```
+
+```php [After fix]
+<?php
+
+function f($c)
+{
+    $t = pg_escape_identifier($c, 'inventory');
+    pg_query($c, "SELECT * FROM $t");
+}
+```
+
+:::
 
 Reported:
 

@@ -14,7 +14,9 @@ Group rows once instead of scanning them for every requested key: O(n*m) scannin
 
 ## Example
 
-```php{6,7,8,9,10,11,12}
+::: code-group
+
+```php{6,7,8,9,10,11,12} [Before]
 <?php
 
 function selectedGroups(array $keys, array $rows)
@@ -31,6 +33,122 @@ function selectedGroups(array $keys, array $rows)
     return $groups;
 }
 ```
+
+```php [After fix]
+<?php
+
+function selectedGroups(array $keys, array $rows)
+{
+    if (!\is_array($keys) || !\is_array($rows)) {
+        unset(
+            $__custosGroupingBuckets,
+            $__custosGroupingKey,
+            $__custosGroupingRow,
+            $__custosGroupingField,
+            $__custosGroupingIndex,
+            $__custosGroupingResult
+        );
+        $groups = [];
+        foreach ($keys as $key) {
+            foreach ($rows as $row) {
+                if ($row['category'] === $key) {
+                    $groups[$key][] = $row;
+                }
+            }
+        }
+
+        return $groups;
+    }
+    foreach ($keys as $__custosGroupingKey) {
+        if (!\is_int($__custosGroupingKey) && !\is_string($__custosGroupingKey)) {
+            unset(
+                $__custosGroupingBuckets,
+                $__custosGroupingKey,
+                $__custosGroupingRow,
+                $__custosGroupingField,
+                $__custosGroupingIndex,
+                $__custosGroupingResult
+            );
+            $groups = [];
+            foreach ($keys as $key) {
+                foreach ($rows as $row) {
+                    if ($row['category'] === $key) {
+                        $groups[$key][] = $row;
+                    }
+                }
+            }
+
+            return $groups;
+        }
+    }
+    $__custosGroupingBuckets = array();
+    foreach ($rows as $__custosGroupingRow) {
+        if (
+            !\is_array($__custosGroupingRow)
+            || !\array_key_exists('category', $__custosGroupingRow)
+            || (!\is_int($__custosGroupingRow['category']) && !\is_string($__custosGroupingRow['category']))
+        ) {
+            unset(
+                $__custosGroupingBuckets,
+                $__custosGroupingKey,
+                $__custosGroupingRow,
+                $__custosGroupingField,
+                $__custosGroupingIndex,
+                $__custosGroupingResult
+            );
+            $groups = [];
+            foreach ($keys as $key) {
+                foreach ($rows as $row) {
+                    if ($row['category'] === $key) {
+                        $groups[$key][] = $row;
+                    }
+                }
+            }
+
+            return $groups;
+        }
+        foreach ($__custosGroupingRow as $__custosGroupingField) {
+            if (!\is_scalar($__custosGroupingField) && $__custosGroupingField !== null) {
+                unset(
+                    $__custosGroupingBuckets,
+                    $__custosGroupingKey,
+                    $__custosGroupingRow,
+                    $__custosGroupingField,
+                    $__custosGroupingIndex,
+                    $__custosGroupingResult
+                );
+                $groups = [];
+                foreach ($keys as $key) {
+                    foreach ($rows as $row) {
+                        if ($row['category'] === $key) {
+                            $groups[$key][] = $row;
+                        }
+                    }
+                }
+
+                return $groups;
+            }
+        }
+        $__custosGroupingIndex = (\is_int(
+            $__custosGroupingRow['category']
+        ) ? 'i:' : 's:').$__custosGroupingRow['category'];
+        $__custosGroupingBuckets[$__custosGroupingIndex][] = $__custosGroupingRow;
+    }
+    $__custosGroupingResult = array();
+    foreach ($keys as $__custosGroupingKey) {
+        $__custosGroupingIndex = (\is_int($__custosGroupingKey) ? 'i:' : 's:').$__custosGroupingKey;
+        if (isset($__custosGroupingBuckets[$__custosGroupingIndex])) {
+            foreach ($__custosGroupingBuckets[$__custosGroupingIndex] as $__custosGroupingRow) {
+                $__custosGroupingResult[$__custosGroupingKey][] = $__custosGroupingRow;
+            }
+        }
+    }
+
+    return $__custosGroupingResult;
+}
+```
+
+:::
 
 Reported:
 

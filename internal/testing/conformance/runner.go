@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/diagnostic/markup"
+	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 // Expectation is one expected finding of a fixture (see package markup).
@@ -125,6 +128,10 @@ type CompareOptions struct {
 	// be left as it is by the fixes (own fixtures: a quick-fix is always
 	// shown by a .fixed file).
 	NoFixWithoutFixed bool
+	// IgnoreLayout accepts expected fix output that differs from custos'
+	// only in layout: the same PHP tokens, whitespace aside (spec examples,
+	// which show the fix laid out as its rule page does).
+	IgnoreLayout bool
 }
 
 // Check runs engine on a marked-up fixture and compares the outcome.
@@ -171,7 +178,7 @@ func Check(engine Engine, req Request, marked, fixed []byte, opt CompareOptions)
 		if err != nil {
 			return res, err
 		}
-		if g, w := markup.NormalizeWS(out), markup.NormalizeWS(fixed); !bytes.Equal(g, w) {
+		if g, w := markup.NormalizeWS(out), markup.NormalizeWS(fixed); !bytes.Equal(g, w) && (!opt.IgnoreLayout || !sameTokens(out, fixed, req.PHP)) {
 			if opt.HideExpected {
 				// Clean room: never reveal upstream fixture text to implementers;
 				// only say where custos' (whitespace-collapsed) output diverges.
@@ -186,6 +193,32 @@ func Check(engine Engine, req Request, marked, fixed []byte, opt CompareOptions)
 		}
 	}
 	return res, nil
+}
+
+// sameTokens reports whether a and b lex, at PHP version php ("" = the
+// default), to the same tokens once whitespace tokens are dropped. Only
+// comments and open and close tags may differ in their own whitespace:
+// string pieces and inline HTML are compared exactly, since their
+// whitespace is part of the value.
+func sameTokens(a, b []byte, php string) bool {
+	ver, _ := phpversion.Parse(php)
+	return slices.Equal(layoutFree(a, ver), layoutFree(b, ver))
+}
+
+func layoutFree(src []byte, ver phpversion.Version) []string {
+	toks, _ := syntax.Lex(src, syntax.LexOptions{Version: ver})
+	out := make([]string, 0, len(toks))
+	for _, t := range toks {
+		text := src[t.Start:t.End]
+		switch t.Kind {
+		case syntax.TWhitespace:
+			continue
+		case syntax.TComment, syntax.TDocComment, syntax.TOpenTag, syntax.TCloseTag:
+			text = markup.NormalizeWS(text)
+		}
+		out = append(out, t.Kind.String()+" "+string(text))
+	}
+	return out
 }
 
 // ReadEA reads a file of the EA checkout (never copied into the repo).

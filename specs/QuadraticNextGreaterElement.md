@@ -62,6 +62,84 @@ function nextGreater(array $values)
 }
 ```
 
+```php
+<?php
+
+function nextGreater(array $values)
+{
+    $__custosNextGreater43_0Count = \count($values);
+    $__custosNextGreater43_0Ok = true;
+    $__custosNextGreater43_0Ordinal = 0;
+    foreach ($values as $__custosNextGreater43_0Key => $__custosNextGreater43_0Value) {
+        if (
+            $__custosNextGreater43_0Key !== $__custosNextGreater43_0Ordinal
+            || !\is_int($__custosNextGreater43_0Value)
+            || \ReflectionReference::fromArrayElement($values, $__custosNextGreater43_0Key) !== null
+        ) {
+            $__custosNextGreater43_0Ok = false;
+            break;
+        }
+        $__custosNextGreater43_0Ordinal++;
+    }
+    unset($__custosNextGreater43_0Key, $__custosNextGreater43_0Value);
+    if ($__custosNextGreater43_0Ok) {
+        $out = \array_fill(0, $__custosNextGreater43_0Count, null);
+        $__custosNextGreater43_0Stack = array();
+        $__custosNextGreater43_0Top = 0;
+        foreach ($values as $__custosNextGreater43_0Key => $__custosNextGreater43_0Value) {
+            while (
+                $__custosNextGreater43_0Top > 0
+                && $values[$__custosNextGreater43_0Stack[$__custosNextGreater43_0Top - 1]] < $__custosNextGreater43_0Value
+            ) {
+                $__custosNextGreater43_0Top--;
+                $__custosNextGreater43_0Position = $__custosNextGreater43_0Stack[$__custosNextGreater43_0Top];
+                $out[$__custosNextGreater43_0Position] = $__custosNextGreater43_0Value;
+                unset($__custosNextGreater43_0Stack[$__custosNextGreater43_0Top]);
+            }
+            $__custosNextGreater43_0Stack[$__custosNextGreater43_0Top] = $__custosNextGreater43_0Key;
+            $__custosNextGreater43_0Top++;
+        }
+        unset(
+            $__custosNextGreater43_0Count,
+            $__custosNextGreater43_0Ordinal,
+            $__custosNextGreater43_0Key,
+            $__custosNextGreater43_0Value,
+            $__custosNextGreater43_0Ok,
+            $__custosNextGreater43_0Stack,
+            $__custosNextGreater43_0Top,
+            $__custosNextGreater43_0Position
+        );
+
+        return $out;
+    }
+    unset(
+        $__custosNextGreater43_0Count,
+        $__custosNextGreater43_0Ordinal,
+        $__custosNextGreater43_0Key,
+        $__custosNextGreater43_0Value,
+        $__custosNextGreater43_0Ok,
+        $__custosNextGreater43_0Stack,
+        $__custosNextGreater43_0Top,
+        $__custosNextGreater43_0Position
+    );
+
+    $size = count($values);
+    $out = [];
+    for ($i = 0; $i < $size; ++$i) {
+        $next = null;
+        for ($j = $i + 1; $j < $size; ++$j) {
+            if ($values[$j] > $values[$i]) {
+                $next = $values[$j];
+                break;
+            }
+        }
+        $out[] = $next;
+    }
+
+    return $out;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

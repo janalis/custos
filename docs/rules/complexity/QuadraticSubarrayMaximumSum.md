@@ -14,7 +14,9 @@ Sum subarray maxima using ownership spans instead of visiting every interval.
 
 ## Example
 
-```php{7,8,9,10,11,12,13,14,15}
+::: code-group
+
+```php{7,8,9,10,11,12,13,14,15} [Before]
 <?php
 
 function maximumSum(array $values)
@@ -34,6 +36,136 @@ function maximumSum(array $values)
     return $total;
 }
 ```
+
+```php [After fix]
+<?php
+
+function maximumSum(array $values)
+{
+    $__custosMaximumSum42_0Count = \count($values);
+    $__custosMaximumSum42_0Ok = $__custosMaximumSum42_0Count < \PHP_INT_MAX;
+    $__custosMaximumSum42_0Triangles = 0;
+    if ($__custosMaximumSum42_0Ok) {
+        $__custosMaximumSum42_0A = $__custosMaximumSum42_0Count;
+        $__custosMaximumSum42_0B = $__custosMaximumSum42_0Count + 1;
+        if ($__custosMaximumSum42_0A % 2 === 0) {
+            $__custosMaximumSum42_0A = \intdiv($__custosMaximumSum42_0A, 2);
+        } else {
+            $__custosMaximumSum42_0B = \intdiv($__custosMaximumSum42_0B, 2);
+        }
+        if ($__custosMaximumSum42_0A > \intdiv(\PHP_INT_MAX, $__custosMaximumSum42_0B)) {
+            $__custosMaximumSum42_0Ok = false;
+        } else {
+            $__custosMaximumSum42_0Triangles = $__custosMaximumSum42_0A * $__custosMaximumSum42_0B;
+        }
+    }
+    $__custosMaximumSum42_0Bound = $__custosMaximumSum42_0Triangles === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosMaximumSum42_0Triangles
+    );
+    $__custosMaximumSum42_0Ordinal = 0;
+    if ($__custosMaximumSum42_0Ok) {
+        foreach ($values as $__custosMaximumSum42_0Key => $__custosMaximumSum42_0Value) {
+            if (
+                $__custosMaximumSum42_0Key !== $__custosMaximumSum42_0Ordinal
+                || !\is_int($__custosMaximumSum42_0Value)
+                || $__custosMaximumSum42_0Value < 0
+                || $__custosMaximumSum42_0Value > $__custosMaximumSum42_0Bound
+                || \ReflectionReference::fromArrayElement($values, $__custosMaximumSum42_0Key) !== null
+            ) {
+                $__custosMaximumSum42_0Ok = false;
+                break;
+            }
+            $__custosMaximumSum42_0Ordinal++;
+        }
+        unset($__custosMaximumSum42_0Key, $__custosMaximumSum42_0Value);
+    }
+    if ($__custosMaximumSum42_0Ok) {
+        $__custosMaximumSum42_0Stack = array();
+        $__custosMaximumSum42_0Top = 0;
+        $total = 0;
+        for ($__custosMaximumSum42_0Position = 0; $__custosMaximumSum42_0Position < $__custosMaximumSum42_0Count; $__custosMaximumSum42_0Position++) {
+            while (
+                $__custosMaximumSum42_0Top > 0
+                && $values[$__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top - 1]] <= $values[$__custosMaximumSum42_0Position]
+            ) {
+                $__custosMaximumSum42_0Top--;
+                $__custosMaximumSum42_0At = $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top];
+                $__custosMaximumSum42_0Previous = $__custosMaximumSum42_0Top === 0 ? -1 : $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top - 1];
+                $__custosMaximumSum42_0Left = $__custosMaximumSum42_0At - $__custosMaximumSum42_0Previous;
+                $__custosMaximumSum42_0Right = $__custosMaximumSum42_0Position - $__custosMaximumSum42_0At;
+                $total += $values[$__custosMaximumSum42_0At] * $__custosMaximumSum42_0Left * $__custosMaximumSum42_0Right;
+                unset($__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top]);
+            }
+            $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top] = $__custosMaximumSum42_0Position;
+            $__custosMaximumSum42_0Top++;
+        }
+        while ($__custosMaximumSum42_0Top > 0) {
+            $__custosMaximumSum42_0Top--;
+            $__custosMaximumSum42_0At = $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top];
+            $__custosMaximumSum42_0Previous = $__custosMaximumSum42_0Top === 0 ? -1 : $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top - 1];
+            $__custosMaximumSum42_0Left = $__custosMaximumSum42_0At - $__custosMaximumSum42_0Previous;
+            $__custosMaximumSum42_0Right = $__custosMaximumSum42_0Count - $__custosMaximumSum42_0At;
+            $total += $values[$__custosMaximumSum42_0At] * $__custosMaximumSum42_0Left * $__custosMaximumSum42_0Right;
+            unset($__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top]);
+        }
+        unset(
+            $__custosMaximumSum42_0Count,
+            $__custosMaximumSum42_0A,
+            $__custosMaximumSum42_0B,
+            $__custosMaximumSum42_0Triangles,
+            $__custosMaximumSum42_0Bound,
+            $__custosMaximumSum42_0Ordinal,
+            $__custosMaximumSum42_0Key,
+            $__custosMaximumSum42_0Value,
+            $__custosMaximumSum42_0Ok,
+            $__custosMaximumSum42_0Stack,
+            $__custosMaximumSum42_0Top,
+            $__custosMaximumSum42_0Position,
+            $__custosMaximumSum42_0At,
+            $__custosMaximumSum42_0Previous,
+            $__custosMaximumSum42_0Left,
+            $__custosMaximumSum42_0Right
+        );
+
+        return $total;
+    }
+    unset(
+        $__custosMaximumSum42_0Count,
+        $__custosMaximumSum42_0A,
+        $__custosMaximumSum42_0B,
+        $__custosMaximumSum42_0Triangles,
+        $__custosMaximumSum42_0Bound,
+        $__custosMaximumSum42_0Ordinal,
+        $__custosMaximumSum42_0Key,
+        $__custosMaximumSum42_0Value,
+        $__custosMaximumSum42_0Ok,
+        $__custosMaximumSum42_0Stack,
+        $__custosMaximumSum42_0Top,
+        $__custosMaximumSum42_0Position,
+        $__custosMaximumSum42_0At,
+        $__custosMaximumSum42_0Previous,
+        $__custosMaximumSum42_0Left,
+        $__custosMaximumSum42_0Right
+    );
+
+    $size = count($values);
+    $total = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $maximum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            if ($values[$end] > $maximum) {
+                $maximum = $values[$end];
+            }
+            $total += $maximum;
+        }
+    }
+
+    return $total;
+}
+```
+
+:::
 
 Reported:
 

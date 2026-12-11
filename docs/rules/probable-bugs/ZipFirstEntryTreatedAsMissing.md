@@ -14,7 +14,9 @@ Distinguish a missing ZIP entry from index zero.
 
 ## Example
 
-```php{4}
+::: code-group
+
+```php{4} [Before]
 <?php
 
 $z = new ZipArchive();
@@ -22,6 +24,17 @@ if (!$z->locateName("settings.json")) {
     echo "missing";
 }
 ```
+
+```php [After fix]
+<?php
+
+$z = new ZipArchive();
+if ($z->locateName("settings.json") === false) {
+    echo "missing";
+}
+```
+
+:::
 
 Reported:
 

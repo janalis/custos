@@ -17,7 +17,9 @@ case-insensitive variants of the position functions (`stripos`, `strripos`,
 
 ## Example
 
-```php{5,6,7,8}
+::: code-group
+
+```php{5,6,7,8} [Before]
 <?php
 
 function lookup(string $text, string $term, array $row)
@@ -36,6 +38,28 @@ function lookup(string $text, string $term, array $row)
     return [$a, $b, $c, $d, $e, $f, $g, $h, $i];
 }
 ```
+
+```php [After fix]
+<?php
+
+function lookup(string $text, string $term, array $row)
+{
+    $a = stripos($text, $term);
+    $b = strripos($row['k'], 'abc');
+    $c = strpos(strtoupper($text), $term);
+    $d = \mb_strpos(mb_strtolower($text), mb_strtolower($term));
+
+    $e = strpos(strtolower($text), $term, 3);
+    $f = mb_strpos(mb_strtolower($text, 'UTF-8'), $term);
+    $g = strpos(ucfirst($text), $term);
+    $h = $row->strpos(strtolower($text), $term);
+    $i = strpos($text, $row->strtolower($term));
+
+    return [$a, $b, $c, $d, $e, $f, $g, $h, $i];
+}
+```
+
+:::
 
 Reported:
 

@@ -16,7 +16,9 @@ call reads as what it is.
 
 ## Example
 
-```php{27,38,39}
+::: code-group
+
+```php{27,38,39} [Before]
 <?php
 
 class Palette
@@ -62,6 +64,55 @@ function paint(Palette $given)
     return function () use ($local) { return $local->shade(9); };
 }
 ```
+
+```php [After fix]
+<?php
+
+class Palette
+{
+    public static function shade($level)
+    {
+        return $level;
+    }
+
+    public static function staticTone()
+    {
+        return 0;
+    }
+
+    public function tint()
+    {
+        return 1;
+    }
+
+    public static function fromStatic()
+    {
+        return self::shade(1);
+    }
+
+    public function render()
+    {
+        $a = static::shade(2);
+        $b = $this->tint();
+        $c = $this->staticTone();
+        $d = self::shade(3);
+        $e = function () { return $this->shade(4); };
+    }
+}
+
+function paint(Palette $given)
+{
+    $local = new Palette();
+    $x = $local->shade(5);
+    $y = (new Palette())->shade(6);
+    $z = $given->shade(7);
+    $w = makePalette()->shade(8);
+
+    return function () use ($local) { return $local->shade(9); };
+}
+```
+
+:::
 
 Reported:
 

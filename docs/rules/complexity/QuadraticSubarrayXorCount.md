@@ -14,7 +14,9 @@ Count target-XOR subarrays using prefix frequencies instead of visiting every in
 
 ## Example
 
-```php{7,8,9,10,11,12,13,14,15}
+::: code-group
+
+```php{7,8,9,10,11,12,13,14,15} [Before]
 <?php
 
 function xorCount(array $values, int $target)
@@ -34,6 +36,102 @@ function xorCount(array $values, int $target)
     return $answer;
 }
 ```
+
+```php [After fix]
+<?php
+
+function xorCount(array $values, int $target)
+{
+    $__custosXorCount53_0Count = \count($values);
+    $__custosXorCount53_0Ok = $__custosXorCount53_0Count < \PHP_INT_MAX;
+    if ($__custosXorCount53_0Ok) {
+        $__custosXorCount53_0A = $__custosXorCount53_0Count;
+        $__custosXorCount53_0B = $__custosXorCount53_0Count + 1;
+        if ($__custosXorCount53_0A % 2 === 0) {
+            $__custosXorCount53_0A = \intdiv($__custosXorCount53_0A, 2);
+        } else {
+            $__custosXorCount53_0B = \intdiv($__custosXorCount53_0B, 2);
+        }
+        if ($__custosXorCount53_0A > \intdiv(\PHP_INT_MAX, $__custosXorCount53_0B)) {
+            $__custosXorCount53_0Ok = false;
+        }
+    }
+    $__custosXorCount53_0Ordinal = 0;
+    if ($__custosXorCount53_0Ok) {
+        foreach ($values as $__custosXorCount53_0Key => $__custosXorCount53_0Value) {
+            if (
+                $__custosXorCount53_0Key !== $__custosXorCount53_0Ordinal
+                || !\is_int($__custosXorCount53_0Value)
+                || \ReflectionReference::fromArrayElement($values, $__custosXorCount53_0Key) !== null
+            ) {
+                $__custosXorCount53_0Ok = false;
+                break;
+            }
+            $__custosXorCount53_0Ordinal++;
+        }
+        unset($__custosXorCount53_0Key, $__custosXorCount53_0Value);
+    }
+    if ($__custosXorCount53_0Ok) {
+        $__custosXorCount53_0Frequencies = array(0 => 1);
+        $__custosXorCount53_0Prefix = 0;
+        $answer = 0;
+        foreach ($values as $__custosXorCount53_0Value) {
+            $__custosXorCount53_0Prefix ^= $__custosXorCount53_0Value;
+            $__custosXorCount53_0Needed = $__custosXorCount53_0Prefix ^ $target;
+            if (isset($__custosXorCount53_0Frequencies[$__custosXorCount53_0Needed])) {
+                $answer += $__custosXorCount53_0Frequencies[$__custosXorCount53_0Needed];
+            }
+            if (isset($__custosXorCount53_0Frequencies[$__custosXorCount53_0Prefix])) {
+                $__custosXorCount53_0Frequencies[$__custosXorCount53_0Prefix]++;
+            } else {
+                $__custosXorCount53_0Frequencies[$__custosXorCount53_0Prefix] = 1;
+            }
+        }
+        unset(
+            $__custosXorCount53_0Count,
+            $__custosXorCount53_0A,
+            $__custosXorCount53_0B,
+            $__custosXorCount53_0Ordinal,
+            $__custosXorCount53_0Key,
+            $__custosXorCount53_0Value,
+            $__custosXorCount53_0Ok,
+            $__custosXorCount53_0Frequencies,
+            $__custosXorCount53_0Prefix,
+            $__custosXorCount53_0Needed
+        );
+
+        return $answer;
+    }
+    unset(
+        $__custosXorCount53_0Count,
+        $__custosXorCount53_0A,
+        $__custosXorCount53_0B,
+        $__custosXorCount53_0Ordinal,
+        $__custosXorCount53_0Key,
+        $__custosXorCount53_0Value,
+        $__custosXorCount53_0Ok,
+        $__custosXorCount53_0Frequencies,
+        $__custosXorCount53_0Prefix,
+        $__custosXorCount53_0Needed
+    );
+
+    $size = count($values);
+    $answer = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $mask = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            $mask ^= $values[$end];
+            if ($mask === $target) {
+                ++$answer;
+            }
+        }
+    }
+
+    return $answer;
+}
+```
+
+:::
 
 Reported:
 

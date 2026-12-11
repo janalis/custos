@@ -62,6 +62,73 @@ function stockProfit(array $prices)
 }
 ```
 
+```php
+<?php
+
+function stockProfit(array $prices)
+{
+    $__custosStock43_0Ordinal = 0;
+    $__custosStock43_0Ok = true;
+    foreach ($prices as $__custosStock43_0Key => $__custosStock43_0Value) {
+        if (
+            $__custosStock43_0Key !== $__custosStock43_0Ordinal
+            || !\is_int($__custosStock43_0Value)
+            || $__custosStock43_0Value < 0
+            || \ReflectionReference::fromArrayElement($prices, $__custosStock43_0Key) !== null
+        ) {
+            $__custosStock43_0Ok = false;
+            break;
+        }
+        $__custosStock43_0Ordinal++;
+    }
+    unset($__custosStock43_0Key, $__custosStock43_0Value);
+    if ($__custosStock43_0Ok) {
+        $__custosStock43_0Minimum = \PHP_INT_MAX;
+        $best = 0;
+        foreach ($prices as $__custosStock43_0Value) {
+            if ($__custosStock43_0Value < $__custosStock43_0Minimum) {
+                $__custosStock43_0Minimum = $__custosStock43_0Value;
+            }
+            $__custosStock43_0Profit = $__custosStock43_0Value - $__custosStock43_0Minimum;
+            if ($__custosStock43_0Profit > $best) {
+                $best = $__custosStock43_0Profit;
+            }
+        }
+        unset(
+            $__custosStock43_0Ordinal,
+            $__custosStock43_0Key,
+            $__custosStock43_0Value,
+            $__custosStock43_0Ok,
+            $__custosStock43_0Minimum,
+            $__custosStock43_0Profit
+        );
+
+        return $best;
+    }
+    unset(
+        $__custosStock43_0Ordinal,
+        $__custosStock43_0Key,
+        $__custosStock43_0Value,
+        $__custosStock43_0Ok,
+        $__custosStock43_0Minimum,
+        $__custosStock43_0Profit
+    );
+
+    $size = count($prices);
+    $best = 0;
+    for ($buy = 0; $buy < $size; ++$buy) {
+        for ($sell = $buy + 1; $sell < $size; ++$sell) {
+            $profit = $prices[$sell] - $prices[$buy];
+            if ($profit > $best) {
+                $best = $profit;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

@@ -14,7 +14,9 @@ Find an extremum directly instead of sorting an array only to read its first val
 
 ## Example
 
-```php{5}
+::: code-group
+
+```php{5} [Before]
 <?php
 
 function smallest(array $values)
@@ -24,6 +26,35 @@ function smallest(array $values)
     return $values[0];
 }
 ```
+
+```php [After fix]
+<?php
+
+function smallest(array $values)
+{
+    if ($values === array()) {
+        unset($__custosExtremumKey, $__custosExtremumValue);
+        sort($values);
+
+        return $values[0];
+    }
+    foreach ($values as $__custosExtremumKey => $__custosExtremumValue) {
+        if (
+            !\is_int($__custosExtremumValue)
+            || \ReflectionReference::fromArrayElement($values, $__custosExtremumKey) !== null
+        ) {
+            unset($__custosExtremumKey, $__custosExtremumValue);
+            sort($values);
+
+            return $values[0];
+        }
+    }
+
+    return \min($values);
+}
+```
+
+:::
 
 Reported:
 

@@ -144,7 +144,13 @@ fence. These comments do not appear in the rendered page.
 A rule page's example is checked against the rule: `TestSpecExamples`
 (`internal/testing/conformance`) runs the rule on the spec's first example and
 requires exactly the findings it marks, and the quick-fix result when the page
-shows one. Every rule must have a marked example. A `json` example is a
+shows one. Every rule must have a marked example, and a rule with a quick-fix
+must show its result, unless that result is upstream text the clean-room
+check forbids (the test lists those rules). A PHP result is compared token
+by token at the example's PHP version, so it may be laid out as the page
+shows it (the page lays the After fix tab out in the Symfony style) rather
+than as the fix writes it; whitespace inside strings and inline HTML still
+counts. A `json` example is a
 Composer manifest: it is checked as `composer.json` (unless `file=` names
 another file) and shown as written. A fix block with prose before it is an
 illustration: it is neither shown as the After fix tab nor checked.

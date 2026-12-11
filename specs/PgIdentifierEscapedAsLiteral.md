@@ -59,8 +59,6 @@ Apply on every supported PHP version only where the extension API and syntax exi
 function f($c) { $t=<warning descr="Escape PostgreSQL identifiers with the identifier API.">pg_escape_literal($c,'inventory')</warning>; pg_query($c,"SELECT * FROM $t"); }
 ```
 
-Fixed result:
-
 ```php
 <?php
 function f($c) { $t=pg_escape_identifier($c,'inventory'); pg_query($c,"SELECT * FROM $t"); }

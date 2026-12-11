@@ -62,6 +62,22 @@ function compute(array $items)
 }
 ```
 
+```php
+<?php
+
+function compute(array $items)
+{
+    $data = [1, 2, 3];
+    $__custosInvariant112 = null;
+    foreach ($items as $item) {
+        $out[] = ($__custosInvariant112 ??= array_keys($data));
+    }
+    unset($__custosInvariant112);
+
+    return $out;
+}
+```
+
 After the risky quick-fix:
 
 ```php

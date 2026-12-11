@@ -67,6 +67,171 @@ function rangeSum(array $values)
 }
 ```
 
+```php
+<?php
+
+function rangeSum(array $values)
+{
+    $__custosRangeSum40_0Count = \count($values);
+    $__custosRangeSum40_0Ok = $__custosRangeSum40_0Count < \PHP_INT_MAX;
+    $__custosRangeSum40_0Triangles = 0;
+    if ($__custosRangeSum40_0Ok) {
+        $__custosRangeSum40_0A = $__custosRangeSum40_0Count;
+        $__custosRangeSum40_0B = $__custosRangeSum40_0Count + 1;
+        if ($__custosRangeSum40_0A % 2 === 0) {
+            $__custosRangeSum40_0A = \intdiv($__custosRangeSum40_0A, 2);
+        } else {
+            $__custosRangeSum40_0B = \intdiv($__custosRangeSum40_0B, 2);
+        }
+        if ($__custosRangeSum40_0A > \intdiv(\PHP_INT_MAX, $__custosRangeSum40_0B)) {
+            $__custosRangeSum40_0Ok = false;
+        } else {
+            $__custosRangeSum40_0Triangles = $__custosRangeSum40_0A * $__custosRangeSum40_0B;
+        }
+    }
+    $__custosRangeSum40_0Bound = $__custosRangeSum40_0Triangles === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosRangeSum40_0Triangles
+    );
+    $__custosRangeSum40_0Ordinal = 0;
+    if ($__custosRangeSum40_0Ok) {
+        foreach ($values as $__custosRangeSum40_0Key => $__custosRangeSum40_0Value) {
+            if (
+                $__custosRangeSum40_0Key !== $__custosRangeSum40_0Ordinal
+                || !\is_int($__custosRangeSum40_0Value)
+                || $__custosRangeSum40_0Value < 0
+                || $__custosRangeSum40_0Value > $__custosRangeSum40_0Bound
+                || \ReflectionReference::fromArrayElement($values, $__custosRangeSum40_0Key) !== null
+            ) {
+                $__custosRangeSum40_0Ok = false;
+                break;
+            }
+            $__custosRangeSum40_0Ordinal++;
+        }
+        unset($__custosRangeSum40_0Key, $__custosRangeSum40_0Value);
+    }
+    if ($__custosRangeSum40_0Ok) {
+        $__custosRangeSum40_0Stack = array();
+        $__custosRangeSum40_0Top = 0;
+        $__custosRangeSum40_0MaxTotal = 0;
+        for ($__custosRangeSum40_0Position = 0; $__custosRangeSum40_0Position < $__custosRangeSum40_0Count; $__custosRangeSum40_0Position++) {
+            while (
+                $__custosRangeSum40_0Top > 0
+                && $values[$__custosRangeSum40_0Stack[$__custosRangeSum40_0Top - 1]] <= $values[$__custosRangeSum40_0Position]
+            ) {
+                $__custosRangeSum40_0Top--;
+                $__custosRangeSum40_0At = $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top];
+                $__custosRangeSum40_0Previous = $__custosRangeSum40_0Top === 0 ? -1 : $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top - 1];
+                $__custosRangeSum40_0Left = $__custosRangeSum40_0At - $__custosRangeSum40_0Previous;
+                $__custosRangeSum40_0Right = $__custosRangeSum40_0Position - $__custosRangeSum40_0At;
+                $__custosRangeSum40_0MaxTotal += $values[$__custosRangeSum40_0At] * $__custosRangeSum40_0Left * $__custosRangeSum40_0Right;
+                unset($__custosRangeSum40_0Stack[$__custosRangeSum40_0Top]);
+            }
+            $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top] = $__custosRangeSum40_0Position;
+            $__custosRangeSum40_0Top++;
+        }
+        while ($__custosRangeSum40_0Top > 0) {
+            $__custosRangeSum40_0Top--;
+            $__custosRangeSum40_0At = $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top];
+            $__custosRangeSum40_0Previous = $__custosRangeSum40_0Top === 0 ? -1 : $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top - 1];
+            $__custosRangeSum40_0Left = $__custosRangeSum40_0At - $__custosRangeSum40_0Previous;
+            $__custosRangeSum40_0Right = $__custosRangeSum40_0Count - $__custosRangeSum40_0At;
+            $__custosRangeSum40_0MaxTotal += $values[$__custosRangeSum40_0At] * $__custosRangeSum40_0Left * $__custosRangeSum40_0Right;
+            unset($__custosRangeSum40_0Stack[$__custosRangeSum40_0Top]);
+        }
+        $__custosRangeSum40_0Stack = array();
+        $__custosRangeSum40_0Top = 0;
+        $__custosRangeSum40_0MinTotal = 0;
+        for ($__custosRangeSum40_0Position = 0; $__custosRangeSum40_0Position < $__custosRangeSum40_0Count; $__custosRangeSum40_0Position++) {
+            while (
+                $__custosRangeSum40_0Top > 0
+                && $values[$__custosRangeSum40_0Stack[$__custosRangeSum40_0Top - 1]] >= $values[$__custosRangeSum40_0Position]
+            ) {
+                $__custosRangeSum40_0Top--;
+                $__custosRangeSum40_0At = $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top];
+                $__custosRangeSum40_0Previous = $__custosRangeSum40_0Top === 0 ? -1 : $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top - 1];
+                $__custosRangeSum40_0Left = $__custosRangeSum40_0At - $__custosRangeSum40_0Previous;
+                $__custosRangeSum40_0Right = $__custosRangeSum40_0Position - $__custosRangeSum40_0At;
+                $__custosRangeSum40_0MinTotal += $values[$__custosRangeSum40_0At] * $__custosRangeSum40_0Left * $__custosRangeSum40_0Right;
+                unset($__custosRangeSum40_0Stack[$__custosRangeSum40_0Top]);
+            }
+            $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top] = $__custosRangeSum40_0Position;
+            $__custosRangeSum40_0Top++;
+        }
+        while ($__custosRangeSum40_0Top > 0) {
+            $__custosRangeSum40_0Top--;
+            $__custosRangeSum40_0At = $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top];
+            $__custosRangeSum40_0Previous = $__custosRangeSum40_0Top === 0 ? -1 : $__custosRangeSum40_0Stack[$__custosRangeSum40_0Top - 1];
+            $__custosRangeSum40_0Left = $__custosRangeSum40_0At - $__custosRangeSum40_0Previous;
+            $__custosRangeSum40_0Right = $__custosRangeSum40_0Count - $__custosRangeSum40_0At;
+            $__custosRangeSum40_0MinTotal += $values[$__custosRangeSum40_0At] * $__custosRangeSum40_0Left * $__custosRangeSum40_0Right;
+            unset($__custosRangeSum40_0Stack[$__custosRangeSum40_0Top]);
+        }
+        $total = $__custosRangeSum40_0MaxTotal - $__custosRangeSum40_0MinTotal;
+        unset(
+            $__custosRangeSum40_0Count,
+            $__custosRangeSum40_0A,
+            $__custosRangeSum40_0B,
+            $__custosRangeSum40_0Triangles,
+            $__custosRangeSum40_0Bound,
+            $__custosRangeSum40_0Ordinal,
+            $__custosRangeSum40_0Key,
+            $__custosRangeSum40_0Value,
+            $__custosRangeSum40_0Ok,
+            $__custosRangeSum40_0Stack,
+            $__custosRangeSum40_0Top,
+            $__custosRangeSum40_0Position,
+            $__custosRangeSum40_0At,
+            $__custosRangeSum40_0Previous,
+            $__custosRangeSum40_0Left,
+            $__custosRangeSum40_0Right,
+            $__custosRangeSum40_0MaxTotal,
+            $__custosRangeSum40_0MinTotal
+        );
+
+        return $total;
+    }
+    unset(
+        $__custosRangeSum40_0Count,
+        $__custosRangeSum40_0A,
+        $__custosRangeSum40_0B,
+        $__custosRangeSum40_0Triangles,
+        $__custosRangeSum40_0Bound,
+        $__custosRangeSum40_0Ordinal,
+        $__custosRangeSum40_0Key,
+        $__custosRangeSum40_0Value,
+        $__custosRangeSum40_0Ok,
+        $__custosRangeSum40_0Stack,
+        $__custosRangeSum40_0Top,
+        $__custosRangeSum40_0Position,
+        $__custosRangeSum40_0At,
+        $__custosRangeSum40_0Previous,
+        $__custosRangeSum40_0Left,
+        $__custosRangeSum40_0Right,
+        $__custosRangeSum40_0MaxTotal,
+        $__custosRangeSum40_0MinTotal
+    );
+
+    $size = count($values);
+    $total = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $minimum = PHP_INT_MAX;
+        $maximum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            if ($values[$end] < $minimum) {
+                $minimum = $values[$end];
+            }
+            if ($values[$end] > $maximum) {
+                $maximum = $values[$end];
+            }
+            $total += $maximum - $minimum;
+        }
+    }
+
+    return $total;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

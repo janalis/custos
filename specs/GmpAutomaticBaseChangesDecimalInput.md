@@ -54,8 +54,6 @@ Apply on every supported PHP version only where the extension API and syntax exi
 $n = <warning descr="Specify decimal base for zero-prefixed GMP input.">gmp_init('024')</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 $n = gmp_init('024', 10);

@@ -74,6 +74,308 @@ function rectangle_sums(array $matrix, array $queries)
 }
 ```
 
+```php
+<?php
+
+function rectangle_sums(array $matrix, array $queries)
+{
+    $__custosRectangleRows = \count($matrix);
+    if ($__custosRectangleRows === 0 || $__custosRectangleRows === \PHP_INT_MAX || \count($queries) < 2) {
+        unset(
+            $__custosRectangleRows,
+            $__custosRectangleCols,
+            $__custosRectangleRowIndex,
+            $__custosRectangleTotal,
+            $__custosRectangleRowKey,
+            $__custosRectangleMatrixRow,
+            $__custosRectangleColIndex,
+            $__custosRectangleColKey,
+            $__custosRectangleValue,
+            $__custosRectangleKey,
+            $__custosRectangleQuery,
+            $__custosRectanglePrefix,
+            $__custosRectangleRow,
+            $__custosRectangleRunning,
+            $__custosRectangleCol,
+            $__custosRectangleResult,
+            $__custosRectangleEndRow,
+            $__custosRectangleEndCol,
+            $__custosRectangleUpper,
+            $__custosRectangleLower
+        );
+        $out = [];
+        foreach ($queries as $query) {
+            $sum = 0;
+            for ($row = $query[0]; $row <= $query[2]; ++$row) {
+                for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                    $sum += $matrix[$row][$col];
+                }
+            }
+            $out[] = $sum;
+        }
+
+        return $out;
+    }
+    $__custosRectangleCols = 0;
+    $__custosRectangleRowIndex = 0;
+    $__custosRectangleTotal = 0;
+    foreach ($matrix as $__custosRectangleRowKey => $__custosRectangleMatrixRow) {
+        if (
+            $__custosRectangleRowKey !== $__custosRectangleRowIndex
+            || !\is_array($__custosRectangleMatrixRow)
+            || \ReflectionReference::fromArrayElement($matrix, $__custosRectangleRowKey) !== null
+        ) {
+            unset(
+                $__custosRectangleRows,
+                $__custosRectangleCols,
+                $__custosRectangleRowIndex,
+                $__custosRectangleTotal,
+                $__custosRectangleRowKey,
+                $__custosRectangleMatrixRow,
+                $__custosRectangleColIndex,
+                $__custosRectangleColKey,
+                $__custosRectangleValue,
+                $__custosRectangleKey,
+                $__custosRectangleQuery,
+                $__custosRectanglePrefix,
+                $__custosRectangleRow,
+                $__custosRectangleRunning,
+                $__custosRectangleCol,
+                $__custosRectangleResult,
+                $__custosRectangleEndRow,
+                $__custosRectangleEndCol,
+                $__custosRectangleUpper,
+                $__custosRectangleLower
+            );
+            $out = [];
+            foreach ($queries as $query) {
+                $sum = 0;
+                for ($row = $query[0]; $row <= $query[2]; ++$row) {
+                    for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                        $sum += $matrix[$row][$col];
+                    }
+                }
+                $out[] = $sum;
+            }
+
+            return $out;
+        }
+        if ($__custosRectangleRowIndex === 0) {
+            $__custosRectangleCols = \count($__custosRectangleMatrixRow);
+            if (
+                $__custosRectangleCols === 0
+                || $__custosRectangleCols === \PHP_INT_MAX
+                || ($__custosRectangleRows === 1 && $__custosRectangleCols === 1)
+                || $__custosRectangleRows + 1 > \intdiv(\PHP_INT_MAX, $__custosRectangleCols + 1)
+            ) {
+                unset(
+                    $__custosRectangleRows,
+                    $__custosRectangleCols,
+                    $__custosRectangleRowIndex,
+                    $__custosRectangleTotal,
+                    $__custosRectangleRowKey,
+                    $__custosRectangleMatrixRow,
+                    $__custosRectangleColIndex,
+                    $__custosRectangleColKey,
+                    $__custosRectangleValue,
+                    $__custosRectangleKey,
+                    $__custosRectangleQuery,
+                    $__custosRectanglePrefix,
+                    $__custosRectangleRow,
+                    $__custosRectangleRunning,
+                    $__custosRectangleCol,
+                    $__custosRectangleResult,
+                    $__custosRectangleEndRow,
+                    $__custosRectangleEndCol,
+                    $__custosRectangleUpper,
+                    $__custosRectangleLower
+                );
+                $out = [];
+                foreach ($queries as $query) {
+                    $sum = 0;
+                    for ($row = $query[0]; $row <= $query[2]; ++$row) {
+                        for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                            $sum += $matrix[$row][$col];
+                        }
+                    }
+                    $out[] = $sum;
+                }
+
+                return $out;
+            }
+        } elseif (\count($__custosRectangleMatrixRow) !== $__custosRectangleCols) {
+            unset(
+                $__custosRectangleRows,
+                $__custosRectangleCols,
+                $__custosRectangleRowIndex,
+                $__custosRectangleTotal,
+                $__custosRectangleRowKey,
+                $__custosRectangleMatrixRow,
+                $__custosRectangleColIndex,
+                $__custosRectangleColKey,
+                $__custosRectangleValue,
+                $__custosRectangleKey,
+                $__custosRectangleQuery,
+                $__custosRectanglePrefix,
+                $__custosRectangleRow,
+                $__custosRectangleRunning,
+                $__custosRectangleCol,
+                $__custosRectangleResult,
+                $__custosRectangleEndRow,
+                $__custosRectangleEndCol,
+                $__custosRectangleUpper,
+                $__custosRectangleLower
+            );
+            $out = [];
+            foreach ($queries as $query) {
+                $sum = 0;
+                for ($row = $query[0]; $row <= $query[2]; ++$row) {
+                    for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                        $sum += $matrix[$row][$col];
+                    }
+                }
+                $out[] = $sum;
+            }
+
+            return $out;
+        }
+        $__custosRectangleColIndex = 0;
+        foreach ($__custosRectangleMatrixRow as $__custosRectangleColKey => $__custosRectangleValue) {
+            if (
+                $__custosRectangleColKey !== $__custosRectangleColIndex
+                || !\is_int($__custosRectangleValue)
+                || $__custosRectangleValue < 0
+                || \ReflectionReference::fromArrayElement(
+                    $__custosRectangleMatrixRow,
+                    $__custosRectangleColKey
+                ) !== null
+                || $__custosRectangleValue > \PHP_INT_MAX - $__custosRectangleTotal
+            ) {
+                unset(
+                    $__custosRectangleRows,
+                    $__custosRectangleCols,
+                    $__custosRectangleRowIndex,
+                    $__custosRectangleTotal,
+                    $__custosRectangleRowKey,
+                    $__custosRectangleMatrixRow,
+                    $__custosRectangleColIndex,
+                    $__custosRectangleColKey,
+                    $__custosRectangleValue,
+                    $__custosRectangleKey,
+                    $__custosRectangleQuery,
+                    $__custosRectanglePrefix,
+                    $__custosRectangleRow,
+                    $__custosRectangleRunning,
+                    $__custosRectangleCol,
+                    $__custosRectangleResult,
+                    $__custosRectangleEndRow,
+                    $__custosRectangleEndCol,
+                    $__custosRectangleUpper,
+                    $__custosRectangleLower
+                );
+                $out = [];
+                foreach ($queries as $query) {
+                    $sum = 0;
+                    for ($row = $query[0]; $row <= $query[2]; ++$row) {
+                        for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                            $sum += $matrix[$row][$col];
+                        }
+                    }
+                    $out[] = $sum;
+                }
+
+                return $out;
+            }
+            $__custosRectangleTotal += $__custosRectangleValue;
+            $__custosRectangleColIndex++;
+        }
+        $__custosRectangleRowIndex++;
+    }
+    foreach ($queries as $__custosRectangleKey => $__custosRectangleQuery) {
+        if (
+            !\is_array($__custosRectangleQuery)
+            || \count($__custosRectangleQuery) !== 4
+            || !\array_key_exists(0, $__custosRectangleQuery)
+            || !\array_key_exists(1, $__custosRectangleQuery)
+            || !\array_key_exists(2, $__custosRectangleQuery)
+            || !\array_key_exists(3, $__custosRectangleQuery)
+            || !\is_int($__custosRectangleQuery[0])
+            || !\is_int($__custosRectangleQuery[1])
+            || !\is_int($__custosRectangleQuery[2])
+            || !\is_int($__custosRectangleQuery[3])
+            || $__custosRectangleQuery[0] < 0
+            || $__custosRectangleQuery[1] < 0
+            || $__custosRectangleQuery[0] > $__custosRectangleQuery[2]
+            || $__custosRectangleQuery[1] > $__custosRectangleQuery[3]
+            || $__custosRectangleQuery[2] >= $__custosRectangleRows
+            || $__custosRectangleQuery[3] >= $__custosRectangleCols
+            || \ReflectionReference::fromArrayElement($queries, $__custosRectangleKey) !== null
+            || \ReflectionReference::fromArrayElement($__custosRectangleQuery, 0) !== null
+            || \ReflectionReference::fromArrayElement($__custosRectangleQuery, 1) !== null
+            || \ReflectionReference::fromArrayElement($__custosRectangleQuery, 2) !== null
+            || \ReflectionReference::fromArrayElement($__custosRectangleQuery, 3) !== null
+        ) {
+            unset(
+                $__custosRectangleRows,
+                $__custosRectangleCols,
+                $__custosRectangleRowIndex,
+                $__custosRectangleTotal,
+                $__custosRectangleRowKey,
+                $__custosRectangleMatrixRow,
+                $__custosRectangleColIndex,
+                $__custosRectangleColKey,
+                $__custosRectangleValue,
+                $__custosRectangleKey,
+                $__custosRectangleQuery,
+                $__custosRectanglePrefix,
+                $__custosRectangleRow,
+                $__custosRectangleRunning,
+                $__custosRectangleCol,
+                $__custosRectangleResult,
+                $__custosRectangleEndRow,
+                $__custosRectangleEndCol,
+                $__custosRectangleUpper,
+                $__custosRectangleLower
+            );
+            $out = [];
+            foreach ($queries as $query) {
+                $sum = 0;
+                for ($row = $query[0]; $row <= $query[2]; ++$row) {
+                    for ($col = $query[1]; $col <= $query[3]; ++$col) {
+                        $sum += $matrix[$row][$col];
+                    }
+                }
+                $out[] = $sum;
+            }
+
+            return $out;
+        }
+    }
+    $__custosRectanglePrefix = \array_fill(
+        0,
+        $__custosRectangleRows + 1,
+        \array_fill(0, $__custosRectangleCols + 1, 0)
+    );
+    for ($__custosRectangleRow = 0; $__custosRectangleRow < $__custosRectangleRows; $__custosRectangleRow++) {
+        $__custosRectangleRunning = 0;
+        for ($__custosRectangleCol = 0; $__custosRectangleCol < $__custosRectangleCols; $__custosRectangleCol++) {
+            $__custosRectangleRunning += $matrix[$__custosRectangleRow][$__custosRectangleCol];
+            $__custosRectanglePrefix[$__custosRectangleRow + 1][$__custosRectangleCol + 1] = $__custosRectangleRunning + $__custosRectanglePrefix[$__custosRectangleRow][$__custosRectangleCol + 1];
+        }
+    }
+    $__custosRectangleResult = array();
+    foreach ($queries as $__custosRectangleQuery) {
+        $__custosRectangleEndRow = $__custosRectangleQuery[2] + 1;
+        $__custosRectangleEndCol = $__custosRectangleQuery[3] + 1;
+        $__custosRectangleUpper = $__custosRectanglePrefix[$__custosRectangleEndRow][$__custosRectangleEndCol] - $__custosRectanglePrefix[$__custosRectangleQuery[0]][$__custosRectangleEndCol];
+        $__custosRectangleLower = $__custosRectanglePrefix[$__custosRectangleEndRow][$__custosRectangleQuery[1]] - $__custosRectanglePrefix[$__custosRectangleQuery[0]][$__custosRectangleQuery[1]];
+        $__custosRectangleResult[] = $__custosRectangleUpper - $__custosRectangleLower;
+    }
+
+    return $__custosRectangleResult;
+}
+```
+
 ## Divergences
 
 Native custos rule; no upstream counterpart or conformance requirement.

@@ -55,8 +55,6 @@ Requires PHP 7.1 or later and the referenced extension API. Respect method-speci
 if (<warning descr="Query the signal state after changing it.">!pcntl_async_signals(true)</warning>) { throw new RuntimeException(); }
 ```
 
-Fixed result:
-
 ```php
 <?php
 pcntl_async_signals(true);

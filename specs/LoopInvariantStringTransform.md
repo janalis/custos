@@ -59,6 +59,21 @@ function compute(array $items, string $text)
 }
 ```
 
+```php
+<?php
+
+function compute(array $items, string $text)
+{
+    $__custosInvariant103 = null;
+    foreach ($items as $item) {
+        $out[] = ($__custosInvariant103 ??= strrev($text));
+    }
+    unset($__custosInvariant103);
+
+    return $out;
+}
+```
+
 After the risky quick-fix:
 
 ```php

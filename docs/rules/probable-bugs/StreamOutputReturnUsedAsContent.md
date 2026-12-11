@@ -16,11 +16,21 @@ Output the stream without printing its byte count.
 
 Finding:
 
-```php{3}
+::: code-group
+
+```php{3} [Before]
 <?php
 
 echo readfile("ledger.txt");
 ```
+
+```php [After fix]
+<?php
+
+readfile("ledger.txt");
+```
+
+:::
 
 Reported:
 

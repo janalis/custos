@@ -116,6 +116,8 @@ No PHP-level gating; only the PHPUnit version option matters.
 
 ## Examples
 
+<!-- custos-example: option PHP_UNIT_VERSION="PHPUNIT91" -->
+
 ```php
 <?php
 
@@ -132,7 +134,30 @@ final class InvoiceTest
             <weak_warning descr="PHPUnit 8.0 deprecated the ignoreCase argument; call assertNotEqualsIgnoringCase() instead.">$fold = true</weak_warning>
         );
         $this->assertEquals('a', $label, 'label differs');
-        $this->assertFileNotExists('/tmp/out.csv');
+        $this-><weak_warning descr="assertFileNotExists() was deprecated by PHPUnit 9.1; call assertFileDoesNotExist() instead.">assertFileNotExists</weak_warning>('/tmp/out.csv');
+    }
+}
+```
+
+```php
+<?php
+
+final class InvoiceTest
+{
+    public function testTotals()
+    {
+        $this->assertEquals(10.5, $sum, 'sum differs', 0.01);
+        self::assertNotEquals(
+            [1, 2],
+            $ids,
+            '',
+            0,
+            $depth,
+            true,
+            $fold = true
+        );
+        $this->assertEquals('a', $label, 'label differs');
+        $this->assertFileDoesNotExist('/tmp/out.csv');
     }
 }
 ```

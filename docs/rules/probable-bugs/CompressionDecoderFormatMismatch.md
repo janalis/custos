@@ -14,11 +14,21 @@ Match the decoder to the compression format.
 
 ## Example
 
-```php{3}
+::: code-group
+
+```php{3} [Before]
 <?php
 
 gzuncompress(gzencode("sample payload"));
 ```
+
+```php [After fix]
+<?php
+
+gzdecode(gzencode("sample payload"));
+```
+
+:::
 
 Reported:
 

@@ -61,6 +61,82 @@ function maximumSum(array $values)
 }
 ```
 
+```php
+<?php
+
+function maximumSum(array $values)
+{
+    $__custosMaximumSum42_0Count = \count($values);
+    $__custosMaximumSum42_0Bound = $__custosMaximumSum42_0Count === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosMaximumSum42_0Count
+    );
+    $__custosMaximumSum42_0Ok = true;
+    $__custosMaximumSum42_0Ordinal = 0;
+    foreach ($values as $__custosMaximumSum42_0Key => $__custosMaximumSum42_0Value) {
+        if (
+            $__custosMaximumSum42_0Key !== $__custosMaximumSum42_0Ordinal
+            || !\is_int($__custosMaximumSum42_0Value)
+            || $__custosMaximumSum42_0Value < -$__custosMaximumSum42_0Bound
+            || $__custosMaximumSum42_0Value > $__custosMaximumSum42_0Bound
+            || \ReflectionReference::fromArrayElement($values, $__custosMaximumSum42_0Key) !== null
+        ) {
+            $__custosMaximumSum42_0Ok = false;
+            break;
+        }
+        $__custosMaximumSum42_0Ordinal++;
+    }
+    unset($__custosMaximumSum42_0Key, $__custosMaximumSum42_0Value);
+    if ($__custosMaximumSum42_0Ok) {
+        $__custosMaximumSum42_0Current = 0;
+        $best = 0;
+        foreach ($values as $__custosMaximumSum42_0Value) {
+            $__custosMaximumSum42_0Current += $__custosMaximumSum42_0Value;
+            if ($__custosMaximumSum42_0Current < 0) {
+                $__custosMaximumSum42_0Current = 0;
+            }
+            if ($__custosMaximumSum42_0Current > $best) {
+                $best = $__custosMaximumSum42_0Current;
+            }
+        }
+        unset(
+            $__custosMaximumSum42_0Count,
+            $__custosMaximumSum42_0Bound,
+            $__custosMaximumSum42_0Ordinal,
+            $__custosMaximumSum42_0Key,
+            $__custosMaximumSum42_0Value,
+            $__custosMaximumSum42_0Ok,
+            $__custosMaximumSum42_0Current
+        );
+
+        return $best;
+    }
+    unset(
+        $__custosMaximumSum42_0Count,
+        $__custosMaximumSum42_0Bound,
+        $__custosMaximumSum42_0Ordinal,
+        $__custosMaximumSum42_0Key,
+        $__custosMaximumSum42_0Value,
+        $__custosMaximumSum42_0Ok,
+        $__custosMaximumSum42_0Current
+    );
+
+    $size = count($values);
+    $best = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $sum = 0;
+        for ($j = $i; $j < $size; ++$j) {
+            $sum += $values[$j];
+            if ($sum > $best) {
+                $best = $sum;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

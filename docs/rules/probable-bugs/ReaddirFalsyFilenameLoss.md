@@ -16,13 +16,25 @@ Compare the directory entry with false.
 
 Finding:
 
-```php{3}
+::: code-group
+
+```php{3} [Before]
 <?php
 
 while ($entry = readdir($dir)) {
     echo $entry;
 }
 ```
+
+```php [After fix]
+<?php
+
+while (($entry = readdir($dir)) !== false) {
+    echo $entry;
+}
+```
+
+:::
 
 Reported:
 

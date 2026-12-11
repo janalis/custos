@@ -14,7 +14,9 @@ Index a repeated set of byte substrings instead of searching every pattern in ev
 
 ## Example
 
-```php{6,7,8,9,10,11,12,13,14,15}
+::: code-group
+
+```php{6,7,8,9,10,11,12,13,14,15} [Before]
 <?php
 
 function substringFlags(array $texts, array $patterns)
@@ -34,6 +36,153 @@ function substringFlags(array $texts, array $patterns)
     return $out;
 }
 ```
+
+```php [After fix]
+<?php
+
+function substringFlags(array $texts, array $patterns)
+{
+    $__custosSubstring62_0Ok = \count($texts) >= 2 && \count($patterns) >= 2;
+    if ($__custosSubstring62_0Ok) {
+        foreach ($texts as $__custosSubstring62_0Key => $__custosSubstring62_0Value) {
+            if (
+                !\is_string($__custosSubstring62_0Value)
+                || \ReflectionReference::fromArrayElement($texts, $__custosSubstring62_0Key) !== null
+            ) {
+                $__custosSubstring62_0Ok = false;
+                break;
+            }
+        }
+        unset($__custosSubstring62_0Key, $__custosSubstring62_0Value);
+    }
+    if ($__custosSubstring62_0Ok) {
+        foreach ($patterns as $__custosSubstring62_0Key => $__custosSubstring62_0Value) {
+            if (
+                !\is_string($__custosSubstring62_0Value)
+                || \ReflectionReference::fromArrayElement($patterns, $__custosSubstring62_0Key) !== null
+            ) {
+                $__custosSubstring62_0Ok = false;
+                break;
+            }
+        }
+        unset($__custosSubstring62_0Key, $__custosSubstring62_0Value);
+    }
+    if ($__custosSubstring62_0Ok) {
+        $__custosSubstring62_0Edges = array(array());
+        $__custosSubstring62_0Terminal = array(false);
+        foreach ($patterns as $__custosSubstring62_0Value) {
+            $__custosSubstring62_0Node = 0;
+            $__custosSubstring62_0Length = \strlen($__custosSubstring62_0Value);
+            for ($__custosSubstring62_0Position = 0; $__custosSubstring62_0Position < $__custosSubstring62_0Length; $__custosSubstring62_0Position++) {
+                $__custosSubstring62_0Byte = \ord($__custosSubstring62_0Value[$__custosSubstring62_0Position]);
+                if (!isset($__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte])) {
+                    $__custosSubstring62_0Next = \count($__custosSubstring62_0Edges);
+                    $__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte] = $__custosSubstring62_0Next;
+                    $__custosSubstring62_0Edges[] = array();
+                    $__custosSubstring62_0Terminal[] = false;
+                }
+                $__custosSubstring62_0Node = $__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte];
+            }
+            $__custosSubstring62_0Terminal[$__custosSubstring62_0Node] = true;
+        }
+        $__custosSubstring62_0Failure = array(0);
+        $__custosSubstring62_0Queue = array();
+        for ($__custosSubstring62_0Byte = 0; $__custosSubstring62_0Byte < 256; $__custosSubstring62_0Byte++) {
+            if (isset($__custosSubstring62_0Edges[0][$__custosSubstring62_0Byte])) {
+                $__custosSubstring62_0Next = $__custosSubstring62_0Edges[0][$__custosSubstring62_0Byte];
+                $__custosSubstring62_0Failure[$__custosSubstring62_0Next] = 0;
+                $__custosSubstring62_0Terminal[$__custosSubstring62_0Next] = $__custosSubstring62_0Terminal[$__custosSubstring62_0Next] || $__custosSubstring62_0Terminal[0];
+                $__custosSubstring62_0Queue[] = $__custosSubstring62_0Next;
+            } else {
+                $__custosSubstring62_0Edges[0][$__custosSubstring62_0Byte] = 0;
+            }
+        }
+        for ($__custosSubstring62_0Head = 0; $__custosSubstring62_0Head < \count(
+            $__custosSubstring62_0Queue
+        ); $__custosSubstring62_0Head++) {
+            $__custosSubstring62_0Node = $__custosSubstring62_0Queue[$__custosSubstring62_0Head];
+            $__custosSubstring62_0State = $__custosSubstring62_0Failure[$__custosSubstring62_0Node];
+            for ($__custosSubstring62_0Byte = 0; $__custosSubstring62_0Byte < 256; $__custosSubstring62_0Byte++) {
+                if (isset($__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte])) {
+                    $__custosSubstring62_0Next = $__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte];
+                    $__custosSubstring62_0Failure[$__custosSubstring62_0Next] = $__custosSubstring62_0Edges[$__custosSubstring62_0State][$__custosSubstring62_0Byte];
+                    $__custosSubstring62_0Terminal[$__custosSubstring62_0Next] = $__custosSubstring62_0Terminal[$__custosSubstring62_0Next] || $__custosSubstring62_0Terminal[$__custosSubstring62_0Failure[$__custosSubstring62_0Next]];
+                    $__custosSubstring62_0Queue[] = $__custosSubstring62_0Next;
+                } else {
+                    $__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte] = $__custosSubstring62_0Edges[$__custosSubstring62_0State][$__custosSubstring62_0Byte];
+                }
+            }
+        }
+        $out = array();
+        foreach ($texts as $__custosSubstring62_0Value) {
+            $__custosSubstring62_0Node = 0;
+            $__custosSubstring62_0Match = $__custosSubstring62_0Terminal[0];
+            $__custosSubstring62_0Length = \strlen($__custosSubstring62_0Value);
+            for (
+                $__custosSubstring62_0Position = 0; !$__custosSubstring62_0Match
+                && $__custosSubstring62_0Position < $__custosSubstring62_0Length; $__custosSubstring62_0Position++
+            ) {
+                $__custosSubstring62_0Byte = \ord($__custosSubstring62_0Value[$__custosSubstring62_0Position]);
+                $__custosSubstring62_0Node = $__custosSubstring62_0Edges[$__custosSubstring62_0Node][$__custosSubstring62_0Byte];
+                $__custosSubstring62_0Match = $__custosSubstring62_0Terminal[$__custosSubstring62_0Node];
+            }
+            $out[] = $__custosSubstring62_0Match;
+        }
+        unset(
+            $__custosSubstring62_0Ok,
+            $__custosSubstring62_0Key,
+            $__custosSubstring62_0Value,
+            $__custosSubstring62_0Edges,
+            $__custosSubstring62_0Terminal,
+            $__custosSubstring62_0Node,
+            $__custosSubstring62_0Length,
+            $__custosSubstring62_0Position,
+            $__custosSubstring62_0Byte,
+            $__custosSubstring62_0Next,
+            $__custosSubstring62_0Match,
+            $__custosSubstring62_0Failure,
+            $__custosSubstring62_0Queue,
+            $__custosSubstring62_0Head,
+            $__custosSubstring62_0State
+        );
+
+        return $out;
+    }
+    unset(
+        $__custosSubstring62_0Ok,
+        $__custosSubstring62_0Key,
+        $__custosSubstring62_0Value,
+        $__custosSubstring62_0Edges,
+        $__custosSubstring62_0Terminal,
+        $__custosSubstring62_0Node,
+        $__custosSubstring62_0Length,
+        $__custosSubstring62_0Position,
+        $__custosSubstring62_0Byte,
+        $__custosSubstring62_0Next,
+        $__custosSubstring62_0Match,
+        $__custosSubstring62_0Failure,
+        $__custosSubstring62_0Queue,
+        $__custosSubstring62_0Head,
+        $__custosSubstring62_0State
+    );
+
+    $out = [];
+    foreach ($texts as $text) {
+        $found = false;
+        foreach ($patterns as $pattern) {
+            if (str_contains($text, $pattern)) {
+                $found = true;
+                break;
+            }
+        }
+        $out[] = $found;
+    }
+
+    return $out;
+}
+```
+
+:::
 
 Reported:
 

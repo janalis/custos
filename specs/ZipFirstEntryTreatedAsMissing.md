@@ -61,8 +61,6 @@ Requires PHP 5.3 or later and the referenced extension API. Respect method-speci
 $z=new ZipArchive(); if (<warning descr="Distinguish a missing ZIP entry from index zero.">!$z->locateName("settings.json")</warning>) { echo "missing"; }
 ```
 
-Fixed result:
-
 ```php
 <?php
 $z=new ZipArchive(); if ($z->locateName("settings.json") === false) { echo "missing"; }

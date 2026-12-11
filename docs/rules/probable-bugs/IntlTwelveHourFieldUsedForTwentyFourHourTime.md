@@ -14,12 +14,23 @@ Use the 24-hour calendar field.
 
 ## Example
 
-```php{4}
+::: code-group
+
+```php{4} [Before]
 <?php
 
 $c = IntlCalendar::createInstance();
 $c->set(IntlCalendar::FIELD_HOUR, 19);
 ```
+
+```php [After fix]
+<?php
+
+$c = IntlCalendar::createInstance();
+$c->set(IntlCalendar::FIELD_HOUR_OF_DAY, 19);
+```
+
+:::
 
 Reported:
 

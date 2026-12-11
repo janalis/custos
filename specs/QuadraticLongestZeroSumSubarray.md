@@ -63,6 +63,93 @@ function longestZeroSum(array $values)
 }
 ```
 
+```php
+<?php
+
+function longestZeroSum(array $values)
+{
+    $__custosZeroLength46_0Count = \count($values);
+    $__custosZeroLength46_0Bound = $__custosZeroLength46_0Count === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosZeroLength46_0Count
+    );
+    $__custosZeroLength46_0Ok = $__custosZeroLength46_0Count < \PHP_INT_MAX;
+    $__custosZeroLength46_0Ordinal = 0;
+    if ($__custosZeroLength46_0Ok) {
+        foreach ($values as $__custosZeroLength46_0Key => $__custosZeroLength46_0Value) {
+            if (
+                $__custosZeroLength46_0Key !== $__custosZeroLength46_0Ordinal
+                || !\is_int($__custosZeroLength46_0Value)
+                || $__custosZeroLength46_0Value < -$__custosZeroLength46_0Bound
+                || $__custosZeroLength46_0Value > $__custosZeroLength46_0Bound
+                || \ReflectionReference::fromArrayElement($values, $__custosZeroLength46_0Key) !== null
+            ) {
+                $__custosZeroLength46_0Ok = false;
+                break;
+            }
+            $__custosZeroLength46_0Ordinal++;
+        }
+        unset($__custosZeroLength46_0Key, $__custosZeroLength46_0Value);
+    }
+    if ($__custosZeroLength46_0Ok) {
+        $__custosZeroLength46_0Seen = array(0 => -1);
+        $__custosZeroLength46_0Prefix = 0;
+        $best = 0;
+        for ($__custosZeroLength46_0Position = 0; $__custosZeroLength46_0Position < $__custosZeroLength46_0Count; $__custosZeroLength46_0Position++) {
+            $__custosZeroLength46_0Prefix += $values[$__custosZeroLength46_0Position];
+            if (isset($__custosZeroLength46_0Seen[$__custosZeroLength46_0Prefix])) {
+                $__custosZeroLength46_0Length = $__custosZeroLength46_0Position - $__custosZeroLength46_0Seen[$__custosZeroLength46_0Prefix];
+                if ($__custosZeroLength46_0Length > $best) {
+                    $best = $__custosZeroLength46_0Length;
+                }
+            } else {
+                $__custosZeroLength46_0Seen[$__custosZeroLength46_0Prefix] = $__custosZeroLength46_0Position;
+            }
+        }
+        unset(
+            $__custosZeroLength46_0Count,
+            $__custosZeroLength46_0Bound,
+            $__custosZeroLength46_0Ordinal,
+            $__custosZeroLength46_0Key,
+            $__custosZeroLength46_0Value,
+            $__custosZeroLength46_0Ok,
+            $__custosZeroLength46_0Seen,
+            $__custosZeroLength46_0Prefix,
+            $__custosZeroLength46_0Position,
+            $__custosZeroLength46_0Length
+        );
+
+        return $best;
+    }
+    unset(
+        $__custosZeroLength46_0Count,
+        $__custosZeroLength46_0Bound,
+        $__custosZeroLength46_0Ordinal,
+        $__custosZeroLength46_0Key,
+        $__custosZeroLength46_0Value,
+        $__custosZeroLength46_0Ok,
+        $__custosZeroLength46_0Seen,
+        $__custosZeroLength46_0Prefix,
+        $__custosZeroLength46_0Position,
+        $__custosZeroLength46_0Length
+    );
+
+    $size = count($values);
+    $best = 0;
+    for ($start = 0; $start < $size; ++$start) {
+        $sum = 0;
+        for ($end = $start; $end < $size; ++$end) {
+            $sum += $values[$end];
+            if (0 === $sum && $end - $start + 1 > $best) {
+                $best = $end - $start + 1;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

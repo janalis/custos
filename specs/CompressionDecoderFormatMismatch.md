@@ -53,8 +53,6 @@ Requires PHP 5.3 or later and the referenced extension API. Respect method-speci
 <warning descr="Match the decoder to the compression format.">gzuncompress(gzencode("sample payload"))</warning>;
 ```
 
-Fixed result:
-
 ```php
 <?php
 gzdecode(gzencode("sample payload"));

@@ -66,6 +66,118 @@ function histogramArea(array $heights)
 }
 ```
 
+```php
+<?php
+
+function histogramArea(array $heights)
+{
+    $__custosHistogram46_0Count = \count($heights);
+    $__custosHistogram46_0Bound = $__custosHistogram46_0Count === 0 ? \PHP_INT_MAX : \intdiv(
+        \PHP_INT_MAX,
+        $__custosHistogram46_0Count
+    );
+    $__custosHistogram46_0Ordinal = 0;
+    $__custosHistogram46_0Ok = true;
+    foreach ($heights as $__custosHistogram46_0Key => $__custosHistogram46_0Value) {
+        if (
+            $__custosHistogram46_0Key !== $__custosHistogram46_0Ordinal
+            || !\is_int($__custosHistogram46_0Value)
+            || $__custosHistogram46_0Value < 0
+            || $__custosHistogram46_0Value > $__custosHistogram46_0Bound
+            || \ReflectionReference::fromArrayElement($heights, $__custosHistogram46_0Key) !== null
+        ) {
+            $__custosHistogram46_0Ok = false;
+            break;
+        }
+        $__custosHistogram46_0Ordinal++;
+    }
+    unset($__custosHistogram46_0Key, $__custosHistogram46_0Value);
+    if ($__custosHistogram46_0Ok) {
+        $__custosHistogram46_0Stack = array();
+        $__custosHistogram46_0Top = 0;
+        $best = 0;
+        for ($__custosHistogram46_0Position = 0; $__custosHistogram46_0Position < $__custosHistogram46_0Count; $__custosHistogram46_0Position++) {
+            while (
+                $__custosHistogram46_0Top > 0
+                && $heights[$__custosHistogram46_0Stack[$__custosHistogram46_0Top - 1]] > $heights[$__custosHistogram46_0Position]
+            ) {
+                $__custosHistogram46_0Top--;
+                $__custosHistogram46_0At = $__custosHistogram46_0Stack[$__custosHistogram46_0Top];
+                $__custosHistogram46_0Left = $__custosHistogram46_0Top === 0 ? 0 : $__custosHistogram46_0Stack[$__custosHistogram46_0Top - 1] + 1;
+                $__custosHistogram46_0Width = $__custosHistogram46_0Position - $__custosHistogram46_0Left;
+                $__custosHistogram46_0Area = $heights[$__custosHistogram46_0At] * $__custosHistogram46_0Width;
+                if ($__custosHistogram46_0Area > $best) {
+                    $best = $__custosHistogram46_0Area;
+                }
+                unset($__custosHistogram46_0Stack[$__custosHistogram46_0Top]);
+            }
+            $__custosHistogram46_0Stack[$__custosHistogram46_0Top] = $__custosHistogram46_0Position;
+            $__custosHistogram46_0Top++;
+        }
+        while ($__custosHistogram46_0Top > 0) {
+            $__custosHistogram46_0Top--;
+            $__custosHistogram46_0At = $__custosHistogram46_0Stack[$__custosHistogram46_0Top];
+            $__custosHistogram46_0Left = $__custosHistogram46_0Top === 0 ? 0 : $__custosHistogram46_0Stack[$__custosHistogram46_0Top - 1] + 1;
+            $__custosHistogram46_0Width = $__custosHistogram46_0Count - $__custosHistogram46_0Left;
+            $__custosHistogram46_0Area = $heights[$__custosHistogram46_0At] * $__custosHistogram46_0Width;
+            if ($__custosHistogram46_0Area > $best) {
+                $best = $__custosHistogram46_0Area;
+            }
+            unset($__custosHistogram46_0Stack[$__custosHistogram46_0Top]);
+        }
+        unset(
+            $__custosHistogram46_0Count,
+            $__custosHistogram46_0Bound,
+            $__custosHistogram46_0Ordinal,
+            $__custosHistogram46_0Key,
+            $__custosHistogram46_0Value,
+            $__custosHistogram46_0Ok,
+            $__custosHistogram46_0Stack,
+            $__custosHistogram46_0Top,
+            $__custosHistogram46_0Position,
+            $__custosHistogram46_0At,
+            $__custosHistogram46_0Left,
+            $__custosHistogram46_0Width,
+            $__custosHistogram46_0Area
+        );
+
+        return $best;
+    }
+    unset(
+        $__custosHistogram46_0Count,
+        $__custosHistogram46_0Bound,
+        $__custosHistogram46_0Ordinal,
+        $__custosHistogram46_0Key,
+        $__custosHistogram46_0Value,
+        $__custosHistogram46_0Ok,
+        $__custosHistogram46_0Stack,
+        $__custosHistogram46_0Top,
+        $__custosHistogram46_0Position,
+        $__custosHistogram46_0At,
+        $__custosHistogram46_0Left,
+        $__custosHistogram46_0Width,
+        $__custosHistogram46_0Area
+    );
+
+    $size = count($heights);
+    $best = 0;
+    for ($i = 0; $i < $size; ++$i) {
+        $minimum = PHP_INT_MAX;
+        for ($j = $i; $j < $size; ++$j) {
+            if ($heights[$j] < $minimum) {
+                $minimum = $heights[$j];
+            }
+            $area = $minimum * ($j - $i + 1);
+            if ($area > $best) {
+                $best = $area;
+            }
+        }
+    }
+
+    return $best;
+}
+```
+
 ## Divergences
 
 Native custos inspection; no EA counterpart or conformance requirement.

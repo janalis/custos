@@ -14,7 +14,9 @@ Cache repeated array_sum, min or max evaluations when their integer array conten
 
 ## Example
 
-```php{7}
+::: code-group
+
+```php{7} [Before]
 <?php
 
 function compute(array $items)
@@ -27,6 +29,24 @@ function compute(array $items)
     return $out;
 }
 ```
+
+```php [After fix]
+<?php
+
+function compute(array $items)
+{
+    $data = [1, 2, 3];
+    $__custosInvariant112 = null;
+    foreach ($items as $item) {
+        $out[] = ($__custosInvariant112 ??= array_sum($data));
+    }
+    unset($__custosInvariant112);
+
+    return $out;
+}
+```
+
+:::
 
 Reported:
 

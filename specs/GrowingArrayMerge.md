@@ -60,6 +60,20 @@ function collect(array $xs)
 }
 ```
 
+```php
+<?php
+
+function collect(array $xs)
+{
+    $out = [];
+    foreach ($xs as $x) {
+        $out[] = $x;
+    }
+
+    return $out;
+}
+```
+
 ## Divergences
 
 Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

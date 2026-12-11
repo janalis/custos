@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Every rule page with a quick-fix now shows its result in an "After fix"
+  tab next to the example; most complexity rules, and some in other groups,
+  lacked it.
+  The NotOptimalRegularExpressions page now opens with its plain-string
+  replacements, the only part of the rule with a quick-fix, and the
+  PhpUnitDeprecations example targets PHPUnit 9.1 to show the renamed
+  assertions.
+
 ## [0.3.1] - 2026-12-11
 
 ### Changed
