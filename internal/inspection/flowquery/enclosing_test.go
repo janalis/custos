@@ -37,15 +37,22 @@ func TestValuesOfLongChains(t *testing.T) {
 		}
 		return true
 	})
-	runtime.GC()
-	start := testbudget.CPU()
-	for i := 0; i < len(parts); i += 10 {
-		if _, known := PossibleValuesKnown(f, parts[i]); !known {
-			t.Fatal("unknown values")
+	// The best of three, each after a collection: a collection the
+	// allocations before left to the timed work, or a moment of load, slows
+	// one run, the climb they guard against all of them.
+	best := time.Duration(1<<63 - 1)
+	for range 3 {
+		runtime.GC()
+		start := testbudget.CPU()
+		for i := 0; i < len(parts); i += 10 {
+			if _, known := PossibleValuesKnown(f, parts[i]); !known {
+				t.Fatal("unknown values")
+			}
 		}
+		best = min(best, testbudget.CPU()-start)
 	}
-	if d := testbudget.CPU() - start; d > testbudget.Of(300*time.Millisecond) {
-		t.Errorf("found in %v", d)
+	if limit := testbudget.Of(300 * time.Millisecond); best > limit {
+		t.Errorf("found in %v, over %v", best, limit)
 	}
 	vals, known := PossibleValuesKnown(f, parts[0])
 	if !known || len(vals) != 1 {
