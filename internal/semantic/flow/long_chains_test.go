@@ -195,6 +195,22 @@ func BenchmarkDistinctVariableChains(b *testing.B) {
 	}
 }
 
+// BenchmarkAlternatingChains measures chains of `&&` operands joined by
+// `||`, each operand assigning: every operand is a chain of the other
+// operator, whose paths the outer chain keeps apart.
+func BenchmarkAlternatingChains(b *testing.B) {
+	src := `function t($c) { $x = $_GET['x']; if (` + chain(150, "$c && ($v%d = f())", " || ") + `) { probe($x); }` +
+		` $y = ` + chain(150, "($c || !($w%d = f()))", " && ") + `; after($x); }`
+	e, f := environment(b, src, nil)
+	x := argument(callsNamed(f, "after")[0])
+	b.ReportAllocs()
+	for b.Loop() {
+		if !New(f, e.types, nil, Options{}).Tainted(x, Shell) {
+			b.Fatal("the scope was given up")
+		}
+	}
+}
+
 // Finding the global bindings of a file reads each variable once: it does
 // not climb from each to its function through a deep expression.
 func TestGlobalBindingsCostTheirLength(t *testing.T) {

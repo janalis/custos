@@ -12,7 +12,7 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 		condDepth = depth
 	}
 	var cond Value
-	run, runTruth, ran := e.evalCondition(n.Cond, f, r, func() { cond = e.eval(n.Cond, f, r, condDepth) })
+	paths, ran := e.evalCondition(n.Cond, f, r, func() { cond = e.eval(n.Cond, f, r, condDepth) })
 	if truth, known := constantTruth(n.Cond); known {
 		chosen := n.Else
 		if truth {
@@ -25,16 +25,17 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 		}
 		return v
 	}
+	// The paths each branch starts from (see evalCondition).
 	var other frame
-	if ran && !runTruth {
-		other = run
+	if from := paths.from(false); ran && from != nil {
+		other = *from
 	} else {
 		other = clone(f)
 	}
 	a := cond // The short form yields its condition.
 	if n.Then != nil {
-		if ran && runTruth {
-			*f = run
+		if from := paths.from(true); ran && from != nil {
+			*f = *from
 		}
 		e.refine(n.Cond, f, true)
 		a = e.eval(n.Then, f, r, depth+1)

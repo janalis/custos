@@ -180,3 +180,37 @@ func TestSilencedConditionsTestWhatTheySilence(t *testing.T) {
 		}
 	}
 }
+
+// The branch a chain takes when one of its operands decided reads what
+// that operand assigned: an operand that is itself a chain of the other
+// operator decides only once every operand of it ran.
+func TestBranchesWhereAnOperandDecided(t *testing.T) {
+	for _, tc := range []struct {
+		src     string
+		tainted bool
+	}{
+		{`function t($c) { $x = $_GET['x']; if ($c && ($x = 'a') || $c && ($x = 'b')) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; if ($c && ($x = 'a') || $c && ($x = 'b') || $c && ($x = 'c')) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; if (($x = 'a') && $c || ($x = 'b') && $c) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; if (!($c || !($x = 'a')) || $c && ($x = 'b')) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; if (($c || !($x = 'a')) && ($c || !($x = 'b'))) {} else { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; if ($c && ($x = 'a') || $c && ($x = 'b')) {} else { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if ($c && ($x = 'a') || $c && ($x = 'b')) {} probe($x); }`, true},
+		{`function t($c) { $x = $_GET['x']; if ($c && ($x = 'a') || $c) { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; if ($c || ($x = 'a') && $c) { probe($x); } }`, true},
+		{`function t($c) { $x = $_GET['x']; while ($c && ($x = 'a') || $c && ($x = 'b')) { probe($x); } }`, false},
+		{`function t($c) { $x = $_GET['x']; $c && ($x = 'a') || $c && ($x = 'b') ? probe($x) : 0; }`, false},
+		{`function t($c) { $x = $_GET['x']; $c && ($x = 'a') || $c && ($x = 'b') ? 0 : probe($x); }`, true},
+		{`function t($c) { $x = $_GET['x']; ($c || !($x = 'a')) && ($c || !($x = 'b')) ? 0 : probe($x); }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if ((($c && ($x = 'a')) || ($d && ($x = 'b'))) || ($e && ($x = 'c'))) { probe($x); } }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if (($c && ($x = 'a') || $d && ($x = 'b')) && $e) { probe($x); } }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if ($e && ($c && ($x = 'a') || $d && ($x = 'b'))) { probe($x); } }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if (($c && ($x = 'a') || $d) && $e) { probe($x); } }`, true},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if (($c && ($x = 'a') || $d && ($x = 'b')) && $e) {} else { probe($x); } }`, true},
+	} {
+		e, f := environment(t, tc.src, nil)
+		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
+			t.Errorf("%s: tainted %v, want %v", tc.src, got, tc.tainted)
+		}
+	}
+}
