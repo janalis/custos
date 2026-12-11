@@ -216,28 +216,30 @@ func BenchmarkAlternatingChains(b *testing.B) {
 // not climb from each to its function through a deep expression.
 func TestGlobalBindingsCostTheirLength(t *testing.T) {
 	sizes := [2]int{900, 3600}
-	var setups [2]func() *Env
-	for i, n := range sizes {
-		e, f := environment(t, `function t() { $q = `+chain(n, "$v%d", " . ")+`; global $g; }`, nil)
-		setups[i] = func() *Env { return New(f, e.types, nil, Options{}) }
-	}
-	// The best of three for each size, alternated, each after a collection:
-	// a collection the allocations before left to the timed work slows one
-	// run of either size, a climb per variable every run of the larger.
+	// Up to three runs of each size, alternated, each on a file parsed again
+	// (the indexes the file keeps are built in every run) and after a
+	// collection, until the best fit: a collection the allocations before
+	// left to the timed work slows one run of either size, a climb per
+	// variable every run of the larger.
 	spent := [2]time.Duration{1<<63 - 1, 1<<63 - 1}
+	fits := func() bool { return spent[1] <= 8*spent[0]+testbudget.Of(10*time.Millisecond) }
 	for range 3 {
-		for i := range sizes {
+		for i, n := range sizes {
+			e, f := environment(t, `function t() { $q = `+chain(n, "$v%d", " . ")+`; global $g; }`, nil)
 			runtime.GC()
 			start := testbudget.CPU()
 			for range 5 {
-				if !setups[i]().globals()["g"] {
+				if !New(f, e.types, nil, Options{}).globals()["g"] {
 					t.Fatal("the global binding was missed")
 				}
 			}
 			spent[i] = min(spent[i], testbudget.CPU()-start)
 		}
+		if fits() {
+			break
+		}
 	}
-	if spent[1] > 8*spent[0]+testbudget.Of(10*time.Millisecond) {
+	if !fits() {
 		t.Errorf("%v for the expression, %v for a quarter of it", spent[1], spent[0])
 	}
 }
