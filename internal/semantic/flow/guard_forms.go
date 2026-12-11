@@ -124,13 +124,13 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		exclude(n.Left, f, true, true)
 	}
 	if (truth && n.Op.Kind == syntax.TIsIdentical) || (!truth && n.Op.Kind == syntax.TIsNotIdentical) {
-		if call, ok := n.Left.(*syntax.FuncCall); ok {
+		if call, ok := syntax.UnwrapParens(n.Left).(*syntax.FuncCall); ok {
 			name, builtin := e.callName(call)
 			zero, known := literalText(n.Right)
 			if args, valid := e.guardArguments(call); valid && builtin && name == "preg_match" && known && zero == "0" && len(args) >= 2 {
 				pattern, subject := args[0], args[1]
 				text, known := literalText(pattern.Value)
-				variable, vok := subject.Value.(*syntax.Variable)
+				variable, vok := unsilenced(subject.Value).(*syntax.Variable)
 				if known && vok && (text == `/[\r\n]/` || text == `/[\n\r]/`) {
 					v := f.vars.value(variable.Name)
 					v.Safe |= Header

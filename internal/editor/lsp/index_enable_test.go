@@ -829,8 +829,10 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 			})
 			close(release)
 			waitFor(t, s, "no summaries published", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
-			if tc.kept && (first.Err() != nil || len(started) != 0) {
-				t.Fatalf("the build running replaced (%v), %d more begun", first.Err(), len(started))
+			ran := first.Err() == nil
+			quiet(t, s) // the work queued meanwhile done
+			if tc.kept && (!ran || len(started) != 0) {
+				t.Fatalf("the build running replaced %v, %d more begun", !ran, len(started))
 			}
 		})
 	}

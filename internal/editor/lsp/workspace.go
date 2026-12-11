@@ -317,6 +317,10 @@ func (s *Server) buildIndex() {
 	// What the open buffers changed of the files built: those resting on it
 	// are settled again once the lock is released (see indexBuffers).
 	var changes [][2]*index.FileSymbols
+	// The flow epoch of the index published: the wait for its summary
+	// build is this build's to end (see indexFlowEnded), not that of a
+	// build a change replayed below begins.
+	var epoch uint64
 	published := func() bool {
 		s.diskMu.Lock()
 		defer s.diskMu.Unlock()
@@ -332,7 +336,7 @@ func (s *Server) buildIndex() {
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey, s.worldStamp = ix, worldKey, worldStamp
 			s.flowEpoch++ // the build in use read the index replaced
-			s.indexFlowPending = s.flowEpoch
+			s.indexFlowPending, epoch = s.flowEpoch, s.flowEpoch
 			s.flowTypedStates = nil
 			s.indexing = false
 			queued := s.pending
@@ -351,9 +355,6 @@ func (s *Server) buildIndex() {
 		return
 	}
 	defer s.afterIndex()
-	s.mu.Lock()
-	epoch := s.indexFlowPending // as published, or a build begun since
-	s.mu.Unlock()
 	defer s.indexFlowEnded(epoch) // should what follows panic
 	// Before the build below reads them.
 	s.installing(func() { s.resettle(ix, cfg, changes...) })
