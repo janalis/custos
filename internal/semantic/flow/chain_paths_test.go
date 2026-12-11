@@ -255,3 +255,22 @@ func TestSilencedComparisonsKeepTheirFacts(t *testing.T) {
 		}
 	}
 }
+
+// A preg_match() test for line breaks clears a header value written with
+// parentheses or a silenced subject as it does without.
+func TestLineBreakTestsThroughParenthesesAndSilencing(t *testing.T) {
+	for _, tc := range []struct {
+		test    string
+		tainted bool
+	}{
+		{`(preg_match('/[\r\n]/', $h)) === 0`, false},
+		{`preg_match('/[\r\n]/', @$h) === 0`, false},
+		{`0 === (preg_match('/[\n\r]/', @$h))`, false},
+		{`preg_match('/[\r\n]/', @$o) === 0`, true},
+	} {
+		e, f := environment(t, `function t($o) { $h = $_GET['h']; if (`+tc.test+`) { probe($h); } }`, nil)
+		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Header); got != tc.tainted {
+			t.Errorf("%s: tainted %v, want %v", tc.test, got, tc.tainted)
+		}
+	}
+}

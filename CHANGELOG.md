@@ -76,6 +76,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   no longer reports `$x`. The same holds for an allow-list of silenced
   comparisons, `if (@$x === 'a' || @$x === 'b')`. An ordered comparison of a
   silenced operand bounds the integer, as `@$n < 0` does for `$n`.
+- A `preg_match('/[\r\n]/', $h) === 0` test now clears `$h` for headers
+  when the call is in parentheses or its subject is silenced, as in
+  `if ((preg_match('/[\r\n]/', $h)) === 0) { header($h); }`.
 - Type inference reads a comparison of a silenced operand as the comparison
   of the operand: after `if (@$a !== null)` or `if (@count($x) > 0)`, `$a`
   is known not to be null and `$x` not to be null or empty, as without the

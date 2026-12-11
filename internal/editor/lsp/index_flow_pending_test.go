@@ -85,18 +85,22 @@ func TestIndexBuildEndingUnsummarizedBuildsWhatIsOwed(t *testing.T) {
 	waitFor(t, s, "no summaries published", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
 	builds.Store(0)
 	s.mu.Lock()
+	epoch := s.flowEpoch
 	s.flow, s.flowBuild, s.flowOwed = nil, nil, true // as a panic leaves them
-	s.indexFlowPending = s.flowEpoch + 1             // a later index build's wait: left to it
+	s.indexFlowPending = epoch + 1                   // a later index build's wait: left to it
 	s.mu.Unlock()
-	s.indexFlowEnded(s.flowEpoch)
+	s.indexFlowEnded(epoch)
 	s.mu.Lock()
 	later := s.indexFlowPending
-	s.indexFlowPending = s.flowEpoch
+	s.indexFlowPending = epoch
 	s.mu.Unlock()
-	if later != s.flowEpoch+1 || builds.Load() != 0 {
-		t.Fatalf("a later index build's wait ended (%d), %d builds", later, builds.Load())
+	s.diskQueueMu.Lock()
+	queued := s.diskRefresh || s.diskWorking
+	s.diskQueueMu.Unlock()
+	if later != epoch+1 || queued {
+		t.Fatalf("a later index build's wait ended (%d), a build queued %v", later, queued)
 	}
-	s.indexFlowEnded(s.flowEpoch)
+	s.indexFlowEnded(epoch)
 	waitFor(t, s, "the summaries owed not published", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
 	quiet(t, s)
 	s.mu.Lock()
@@ -158,13 +162,18 @@ func TestConfigurationEnablingFlowAfterTheIndexBuildSummarizedNothing(t *testing
 		slot(s)
 	}
 	s, builds, done := pendingIndexFlow(t, map[string]string{"src/a.php": "<?php function f($x) { return $x; }"}, map[string]string{"src/a.php": "<?php function f($x) { return $x; }"})
-	go done()
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		done()
+	}()
 	<-held
 	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true}}}}`)})
 	waitFor(t, s, "the summaries waited for the index build's analysis", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
 	close(release)
+	<-ended
+	quiet(t, s) // what the index build queued as it ended done too
 	if builds.Load() != 1 {
 		t.Fatalf("%d summary builds, want 1", builds.Load())
 	}
-	quiet(t, s)
 }
