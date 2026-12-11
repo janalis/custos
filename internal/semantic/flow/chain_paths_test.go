@@ -177,6 +177,7 @@ func TestSilencedConditionsTestWhatTheySilence(t *testing.T) {
 		{`function t() { $x = $_GET['x']; if (@($x === 'a') || 'b' === @$x) { probe($x); } }`, false},
 		{`function t() { $x = $_GET['x']; if (@$x !== 'a' && @$x !== 'b') {} else { probe($x); } }`, false},
 		{`function t() { $x = $_GET['x']; if (@$x === 'a' || @$y === 'b') { probe($x); } }`, true},
+		{`function t() { $x = $_GET['x']; if (@'a' === $x || $x === @'b') { probe($x); } }`, false},
 	} {
 		e, f := environment(t, tc.src, nil)
 		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
@@ -235,8 +236,22 @@ func TestSilencedComparisonsKeepTheirFacts(t *testing.T) {
 			t.Errorf("%s: [%d, %d] known %v, want [%d, %d]", tc.src, lo, hi, known, tc.lo, tc.hi)
 		}
 	}
-	e, f := environment(t, `function f($b) { $s = gzdecode($b); if (@strlen($s) > 0) { probe($s); } }`, nil)
-	if !e.Excludes(argument(callsNamed(f, "probe")[0]), "false") {
-		t.Error("a silenced length above zero left the text possibly false")
+	for _, src := range []string{
+		`function f($b) { $s = gzdecode($b); if (@strlen($s) > 0) { probe($s); } }`,
+		`function f($b) { $s = gzdecode($b); if (strlen(@$s) > 0) { probe($s); } }`,
+	} {
+		e, f := environment(t, src, nil)
+		if !e.Excludes(argument(callsNamed(f, "probe")[0]), "false") {
+			t.Errorf("%s: a length above zero left the text possibly false", src)
+		}
+	}
+	for _, src := range []string{
+		`function f($s) { if ((strlen($s)) === 3) { probe($s); } }`,
+		`function f($s) { if (strlen(@$s) === 3) { probe($s); } }`,
+	} {
+		e, f := environment(t, src, nil)
+		if n, ok := e.ExactLength(argument(callsNamed(f, "probe")[0])); !ok || n != 3 {
+			t.Errorf("%s: length %d known %v", src, n, ok)
+		}
 	}
 }

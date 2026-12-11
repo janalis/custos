@@ -140,11 +140,11 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 
 			}
 		}
-		if call, ok := n.Left.(*syntax.FuncCall); ok && e.types.ResolveFunction(call) != nil {
+		if call, ok := syntax.UnwrapParens(n.Left).(*syntax.FuncCall); ok && e.types.ResolveFunction(call) != nil {
 			name, builtin := e.callName(call)
 			if args, valid := e.guardArguments(call); valid && builtin && name == "strlen" && len(args) == 1 {
 				arg := args[0]
-				variable, ok := arg.Value.(*syntax.Variable)
+				variable, ok := unsilenced(arg.Value).(*syntax.Variable)
 				length, known := literalText(n.Right)
 				if ok && known {
 					if number, err := strconv.ParseInt(length, 10, 64); err == nil {
@@ -259,7 +259,7 @@ func (e *Env) nonEmptyText(n *syntax.Binary, truth bool) syntax.Expr {
 	if !builtin || !valid || len(args) == 0 || name != "strlen" && name != "mb_strlen" {
 		return nil
 	}
-	return args[0].Value
+	return unsilenced(args[0].Value)
 }
 
 // pinTo is a binding pinned to literal by an identity test. It remembers
@@ -310,11 +310,11 @@ func refineAllowList(n *syntax.Binary, f *frame, truth bool) {
 		default:
 			return false
 		}
-		variable, literal := b.Left, b.Right
+		variable, literal := unsilenced(b.Left), unsilenced(b.Right)
 		if constantOperand(variable) {
 			variable, literal = literal, variable
 		}
-		v, ok := unsilenced(variable).(*syntax.Variable)
+		v, ok := variable.(*syntax.Variable)
 		if _, known := literalText(literal); !ok || v.NameExpr != nil || !known || name != "" && v.Name != name {
 			return false
 		}

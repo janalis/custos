@@ -74,6 +74,7 @@ func (f *frame) absorbSeen(b frame, head bool, seen joinSeen) (bool, int) {
 	if len(f.related)+len(b.related) > 0 && f.correlated(b) {
 		changed = true
 	}
+	check := checkSeenJoins.Load()
 	for k, vCell := range f.vars {
 		v := vCell.Value
 		w, ok := b.vars.lookup(k)
@@ -90,7 +91,7 @@ func (f *frame) absorbSeen(b frame, head bool, seen joinSeen) (bool, int) {
 		}
 		s, known := seen[k]
 		again := known && ok && equal(v, s.result) && equal(w, s.absorbed)
-		if again && !checkSeenJoins.Load() {
+		if again && !check {
 			continue
 		}
 		if again {
