@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync/atomic"
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/rules/untrustedshellcommand"
@@ -89,10 +90,10 @@ func TestSeverityChangeKeepsTheSummaryBuild(t *testing.T) {
 	s.mu.Unlock()
 	s.reindexDoc(uri)
 	waitFor(t, s, "no summaries built", func() bool { return s.flowBuild != nil })
-	builds := 0
+	var builds atomic.Int32
 	defer s.setFlowBuilder(nil)
 	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
-		builds++
+		builds.Add(1)
 		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 	})
 	for _, settings := range []string{
@@ -116,10 +117,10 @@ func TestSeverityChangeKeepsTheSummaryBuild(t *testing.T) {
 	// The flow order changed: the next edit builds them all.
 	s.reindexDoc(uri)
 	waitFor(t, s, "the summaries not built again", func() bool { return s.flowBuild != nil })
-	if builds != 1 {
-		t.Fatalf("%d full builds after the flow order changed, want 1", builds)
+	if builds.Load() != 1 {
+		t.Fatalf("%d full builds after the flow order changed, want 1", builds.Load())
 	}
-	builds = 0
+	builds.Store(0)
 	s.mu.Lock()
 	s.initOpts = []byte(`{"rules": {"UntrustedShellCommand": {"severity": "warning"}}, "flow": {"order": true}}`)
 	s.mu.Unlock()
@@ -134,8 +135,8 @@ func TestSeverityChangeKeepsTheSummaryBuild(t *testing.T) {
 	s.mu.Lock()
 	updated := s.flowBuild != nil && s.flowBuild != before
 	s.mu.Unlock()
-	if builds != 0 || !updated {
-		t.Fatalf("%d full builds after a severity change, updated %v: want an update", builds, updated)
+	if builds.Load() != 0 || !updated {
+		t.Fatalf("%d full builds after a severity change, updated %v: want an update", builds.Load(), updated)
 	}
 	// No rule reads the summaries any more: the build is let go.
 	s.mu.Lock()

@@ -29,6 +29,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   them instead of building them all again. Changing the flow options, the
   PHP version, short open tags, the analyzed paths or exclusions still
   rebuilds them.
+- In the editor, a configuration enabling a flow rule that arrives just as the
+  project index is built no longer builds the flow summaries twice: the
+  build the index was about to begin reads the new configuration.
 
 ### Fixed
 

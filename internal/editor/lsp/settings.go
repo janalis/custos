@@ -239,7 +239,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	// configuration replaced, it publishes nothing): built over the index
 	// (by the index build, if one begins). None running (its files could
 	// not be discovered, or none since the last), none owed.
-	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0 && !flowKept)
+	owes := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0 && !flowKept)
+	// The index build that published the index begins them next, reading
+	// this configuration: owed, but not built twice.
+	owed := owes && !s.indexFlowPending
 	var parked []string
 	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
 		// No rule reads the summaries a build makes now, or that build
@@ -255,10 +258,11 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	// Owed until a build begins: by the caller, or the index build begun
 	// below, or, if that fails, its recovery (see abandonIndex).
-	s.flowOwed = (s.flowOwed || owed) && e.NeedsFlow()
+	s.flowOwed = (s.flowOwed || owes) && e.NeedsFlow()
 	if flowKept {
-		// The build running publishes over this configuration.
-		if s.flowRefreshing != 0 {
+		// The build running, of the configuration replaced, publishes over
+		// this one (one of an earlier configuration publishes nothing).
+		if s.flowRefreshing != 0 && s.flowRefreshRead.cfg == s.cfg {
 			s.flowRefreshRead.cfg = cfg
 		}
 	} else {

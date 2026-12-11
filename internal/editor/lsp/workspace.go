@@ -332,6 +332,7 @@ func (s *Server) buildIndex() {
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey, s.worldStamp = ix, worldKey, worldStamp
 			s.flowEpoch++ // the build in use read the index replaced
+			s.indexFlowPending = true
 			s.flowTypedStates = nil
 			s.indexing = false
 			queued := s.pending
@@ -350,6 +351,7 @@ func (s *Server) buildIndex() {
 		return
 	}
 	defer s.afterIndex()
+	defer s.indexFlowEnded()
 	// Before the build below reads them.
 	s.installing(func() { s.resettle(ix, cfg, changes...) })
 	// One flow build, over the final index and the open buffers.
@@ -357,6 +359,19 @@ func (s *Server) buildIndex() {
 	n, _, _, _ := ix.Stats()
 	s.logf("indexed %d files in %v", n, time.Since(start).Round(time.Millisecond))
 	s.reanalyzeAll()
+}
+
+// indexFlowEnded ends the wait for the summary build an index build begins
+// once it published its index: one it never began (it panicked first)
+// leaves the summaries a configuration owes meanwhile to be built.
+func (s *Server) indexFlowEnded() {
+	s.mu.Lock()
+	owed := s.indexFlowPending && s.flowOwed
+	s.indexFlowPending = false
+	s.mu.Unlock()
+	if owed {
+		s.queueConfiguredRefresh()
+	}
 }
 
 // indexBuffers adds the declarations of the open documents docs to ix:
@@ -1831,7 +1846,7 @@ func (s *Server) refreshFlow() {
 	}
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
-	s.flowRefreshing, s.flowOwed = epoch, false
+	s.flowRefreshing, s.flowOwed, s.indexFlowPending = epoch, false, false
 	s.flowRefreshRead = flowInputs{cfg, ix, previous, typed}
 	s.flowRuns++
 	defer s.refreshEnded(ctx)
