@@ -242,7 +242,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	owes := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0 && !flowKept)
 	// The index build that published the index begins them next, reading
 	// this configuration: owed, but not built twice.
-	owed := owes && !s.indexFlowPending
+	owed := owes && s.indexFlowPending == 0
 	var parked []string
 	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
 		// No rule reads the summaries a build makes now, or that build

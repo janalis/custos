@@ -70,7 +70,7 @@ func TestConfigurationBeforeTheIndexBuildSummarizesBuildsOnce(t *testing.T) {
 	quiet(t, s) // the work queued meanwhile done
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if builds.Load() != 1 || s.flow == nil || s.flowOwed || s.indexFlowPending {
+	if builds.Load() != 1 || s.flow == nil || s.flowOwed || s.indexFlowPending != 0 {
 		t.Fatalf("%d summary builds, published %v, owed %v, pending %v: want one", builds.Load(), s.flow != nil, s.flowOwed, s.indexFlowPending)
 	}
 }
@@ -85,14 +85,23 @@ func TestIndexBuildEndingUnsummarizedBuildsWhatIsOwed(t *testing.T) {
 	waitFor(t, s, "no summaries published", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
 	builds.Store(0)
 	s.mu.Lock()
-	s.flow, s.flowBuild, s.indexFlowPending, s.flowOwed = nil, nil, true, true // as a panic leaves them
+	s.flow, s.flowBuild, s.flowOwed = nil, nil, true // as a panic leaves them
+	s.indexFlowPending = s.flowEpoch + 1             // a later index build's wait: left to it
 	s.mu.Unlock()
-	s.indexFlowEnded()
+	s.indexFlowEnded(s.flowEpoch)
+	s.mu.Lock()
+	later := s.indexFlowPending
+	s.indexFlowPending = s.flowEpoch
+	s.mu.Unlock()
+	if later != s.flowEpoch+1 || builds.Load() != 0 {
+		t.Fatalf("a later index build's wait ended (%d), %d builds", later, builds.Load())
+	}
+	s.indexFlowEnded(s.flowEpoch)
 	waitFor(t, s, "the summaries owed not published", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
 	quiet(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if builds.Load() != 1 || s.flow == nil || s.indexFlowPending {
+	if builds.Load() != 1 || s.flow == nil || s.indexFlowPending != 0 {
 		t.Fatalf("%d summary builds, published %v, pending %v: want the one owed", builds.Load(), s.flow != nil, s.indexFlowPending)
 	}
 }
@@ -131,4 +140,31 @@ func TestConfigurationDuringTheIndexBuildSummaries(t *testing.T) {
 	if len(started) != 1 || s.flow == nil || !s.cfg.FlowOrder {
 		t.Fatalf("%d builds after the one replaced, published %v", len(started), s.flow != nil)
 	}
+}
+
+// No rule reading the summaries as the index build ends its own work, a
+// configuration enabling one meanwhile (the open documents still being
+// analyzed again) builds them at once.
+func TestConfigurationEnablingFlowAfterTheIndexBuildSummarizedNothing(t *testing.T) {
+	held, release := make(chan struct{}), make(chan struct{})
+	var first atomic.Bool
+	slot := acquireSlot
+	t.Cleanup(func() { acquireSlot = slot })
+	acquireSlot = func(s *Server) {
+		if first.CompareAndSwap(false, true) { // the index build's analysis: held
+			close(held)
+			<-release
+		}
+		slot(s)
+	}
+	s, builds, done := pendingIndexFlow(t, map[string]string{"src/a.php": "<?php function f($x) { return $x; }"}, map[string]string{"src/a.php": "<?php function f($x) { return $x; }"})
+	go done()
+	<-held
+	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"rules": {"UnescapedHtmlOutput": {"enabled": true}}}}`)})
+	waitFor(t, s, "the summaries waited for the index build's analysis", func() bool { return s.flow != nil && s.flowRefreshing == 0 })
+	close(release)
+	if builds.Load() != 1 {
+		t.Fatalf("%d summary builds, want 1", builds.Load())
+	}
+	quiet(t, s)
 }

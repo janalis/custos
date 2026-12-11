@@ -332,7 +332,7 @@ func (s *Server) buildIndex() {
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey, s.worldStamp = ix, worldKey, worldStamp
 			s.flowEpoch++ // the build in use read the index replaced
-			s.indexFlowPending = true
+			s.indexFlowPending = s.flowEpoch
 			s.flowTypedStates = nil
 			s.indexing = false
 			queued := s.pending
@@ -351,23 +351,34 @@ func (s *Server) buildIndex() {
 		return
 	}
 	defer s.afterIndex()
-	defer s.indexFlowEnded()
+	s.mu.Lock()
+	epoch := s.indexFlowPending // as published, or a build begun since
+	s.mu.Unlock()
+	defer s.indexFlowEnded(epoch) // should what follows panic
 	// Before the build below reads them.
 	s.installing(func() { s.resettle(ix, cfg, changes...) })
-	// One flow build, over the final index and the open buffers.
+	// One flow build, over the final index and the open buffers: none
+	// when no rule reads them.
 	s.refreshFlow()
+	s.indexFlowEnded(epoch)
 	n, _, _, _ := ix.Stats()
 	s.logf("indexed %d files in %v", n, time.Since(start).Round(time.Millisecond))
 	s.reanalyzeAll()
 }
 
-// indexFlowEnded ends the wait for the summary build an index build begins
-// once it published its index: one it never began (it panicked first)
-// leaves the summaries a configuration owes meanwhile to be built.
-func (s *Server) indexFlowEnded() {
+// indexFlowEnded ends the wait for the summary build the index build that
+// published the index of epoch begins: one it never began (no rule read
+// the summaries then, or it panicked first) leaves the summaries a
+// configuration owes meanwhile to be built. A later index build's wait is
+// left to it.
+func (s *Server) indexFlowEnded(epoch uint64) {
 	s.mu.Lock()
-	owed := s.indexFlowPending && s.flowOwed
-	s.indexFlowPending = false
+	if epoch == 0 || s.indexFlowPending != epoch {
+		s.mu.Unlock()
+		return
+	}
+	owed := s.flowOwed
+	s.indexFlowPending = 0
 	s.mu.Unlock()
 	if owed {
 		s.queueConfiguredRefresh()
@@ -1846,7 +1857,7 @@ func (s *Server) refreshFlow() {
 	}
 	ctx, cancel := context.WithCancel(s.lifetime())
 	s.flowCtx, s.flowCancel = ctx, cancel
-	s.flowRefreshing, s.flowOwed, s.indexFlowPending = epoch, false, false
+	s.flowRefreshing, s.flowOwed, s.indexFlowPending = epoch, false, 0
 	s.flowRefreshRead = flowInputs{cfg, ix, previous, typed}
 	s.flowRuns++
 	defer s.refreshEnded(ctx)

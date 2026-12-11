@@ -155,9 +155,10 @@ type Server struct {
 	// or a full build of them replaced), none begun since and a rule still
 	// reading them (see reconfigure).
 	flowOwed bool
-	// indexFlowPending: an index build published its index and is to
-	// begin the summary build over it, none begun since (see buildIndex).
-	indexFlowPending bool
+	// indexFlowPending is the flow epoch of the index an index build
+	// published and is to begin the summary build over, none begun since
+	// (see buildIndex); 0 for none.
+	indexFlowPending uint64
 	flowAfter        map[string]bool
 	c                *conn
 	mu               sync.Mutex
