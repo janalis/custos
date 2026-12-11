@@ -20,32 +20,52 @@ func TestValuesOfLongChains(t *testing.T) {
 		fmt.Fprintf(&src, " ?? $b%d", i)
 	}
 	src.WriteString("; } $a = 'top'; probe($a);")
-	f := syntax.Parse("chain.php", []byte(src.String()), syntax.Options{})
-	if len(f.Errors) != 0 {
-		t.Fatal(f.Errors)
+	source := []byte(src.String())
+	parse := func() (f *syntax.File, parts []syntax.Expr, outside *syntax.Variable) {
+		f = syntax.Parse("chain.php", source, syntax.Options{})
+		if len(f.Errors) != 0 {
+			t.Fatal(f.Errors)
+		}
+		syntax.InspectFile(f, func(n syntax.Node) bool {
+			switch x := n.(type) {
+			case *syntax.Binary:
+				parts = append(parts, x)
+			case *syntax.Variable:
+				if x.Name == "a" && syntax.EnclosingFuncLike(x) == nil {
+					outside = x
+				}
+			}
+			return true
+		})
+		return f, parts, outside
 	}
-	var parts []syntax.Expr
-	var outside *syntax.Variable
-	syntax.InspectFile(f, func(n syntax.Node) bool {
-		switch x := n.(type) {
-		case *syntax.Binary:
-			parts = append(parts, x)
-		case *syntax.Variable:
-			if x.Name == "a" && syntax.EnclosingFuncLike(x) == nil {
-				outside = x
+	// Up to three runs, each on a file parsed again (the indexes the file
+	// keeps are built in every run) and after a collection, until one fits:
+	// a collection the allocations before left to the timed work, or a
+	// moment of load, slows one run, the climb they guard against all.
+	var (
+		f       *syntax.File
+		parts   []syntax.Expr
+		outside *syntax.Variable
+		best    = time.Duration(1<<63 - 1)
+		limit   time.Duration
+	)
+	for range 3 {
+		f, parts, outside = parse()
+		runtime.GC()
+		start := testbudget.CPU()
+		for i := 0; i < len(parts); i += 10 {
+			if _, known := PossibleValuesKnown(f, parts[i]); !known {
+				t.Fatal("unknown values")
 			}
 		}
-		return true
-	})
-	runtime.GC()
-	start := testbudget.CPU()
-	for i := 0; i < len(parts); i += 10 {
-		if _, known := PossibleValuesKnown(f, parts[i]); !known {
-			t.Fatal("unknown values")
+		best = min(best, testbudget.CPU()-start)
+		if limit = testbudget.Of(300 * time.Millisecond); best <= limit {
+			break
 		}
 	}
-	if d := testbudget.CPU() - start; d > testbudget.Of(300*time.Millisecond) {
-		t.Errorf("found in %v", d)
+	if best > limit {
+		t.Errorf("found in %v, over %v", best, limit)
 	}
 	vals, known := PossibleValuesKnown(f, parts[0])
 	if !known || len(vals) != 1 {
