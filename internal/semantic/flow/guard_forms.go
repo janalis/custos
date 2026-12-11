@@ -40,21 +40,22 @@ func (e *Env) refineBinary(n *syntax.Binary, f *frame, truth bool) {
 		exclude(n.Left, f, true, true)
 		exclude(indexed(n.Left), f, true, true)
 	}
-	// A constant-first comparison states the same fact.
-	e.refineInts(n, f, truth)
-	if text := e.nonEmptyText(n, truth); text != nil {
-		// null, whose strlen() PHP deprecates, stays a possible value.
-		exclude(text, f, true, false)
-	}
 	written := n
 	switch n.Op.Kind {
-	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical:
+	case syntax.TIsEqual, syntax.TIsNotEqual, syntax.TIsIdentical, syntax.TIsNotIdentical,
+		syntax.TLess, syntax.TGreater, syntax.TIsSmallerOrEqual, syntax.TIsGreaterOrEqual:
 		// `@$x === 'ls'` compares the value of $x.
 		if left, right := unsilenced(n.Left), unsilenced(n.Right); left != syntax.UnwrapParens(n.Left) || right != syntax.UnwrapParens(n.Right) {
 			copy := *n
 			copy.Left, copy.Right = left, right
 			n = &copy
 		}
+	}
+	// A constant-first comparison states the same fact.
+	e.refineInts(n, f, truth)
+	if text := e.nonEmptyText(n, truth); text != nil {
+		// null, whose strlen() PHP deprecates, stays a possible value.
+		exclude(text, f, true, false)
 	}
 	mirrored := constantOperand(n.Left) && !constantOperand(n.Right)
 	if mirrored {
@@ -293,7 +294,7 @@ func refineAllowList(n *syntax.Binary, f *frame, truth bool) {
 	var literals []syntax.Expr
 	var collect func(x syntax.Expr) bool
 	collect = func(x syntax.Expr) bool {
-		b, ok := syntax.UnwrapParens(x).(*syntax.Binary)
+		b, ok := unsilenced(x).(*syntax.Binary)
 		if !ok {
 			return false
 		}
@@ -313,7 +314,7 @@ func refineAllowList(n *syntax.Binary, f *frame, truth bool) {
 		if constantOperand(variable) {
 			variable, literal = literal, variable
 		}
-		v, ok := syntax.UnwrapParens(variable).(*syntax.Variable)
+		v, ok := unsilenced(variable).(*syntax.Variable)
 		if _, known := literalText(literal); !ok || v.NameExpr != nil || !known || name != "" && v.Name != name {
 			return false
 		}

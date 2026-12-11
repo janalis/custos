@@ -173,6 +173,10 @@ func TestSilencedConditionsTestWhatTheySilence(t *testing.T) {
 		{`function t($c) { $x = $_GET['x']; if (@($x === 'ls') & @($c === 1)) { probe($x); } }`, false},
 		{`function t($c) { $x = $_GET['x']; if (@($x === 'ls') | @($c === 1)) { probe($x); } }`, true},
 		{`function t($c) { $x = $_GET['x']; $c || @$x !== 'ls' || probe($x); }`, false},
+		{`function t() { $x = $_GET['x']; if (@$x === 'a' || @$x === 'b') { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@($x === 'a') || 'b' === @$x) { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@$x !== 'a' && @$x !== 'b') {} else { probe($x); } }`, false},
+		{`function t() { $x = $_GET['x']; if (@$x === 'a' || @$y === 'b') { probe($x); } }`, true},
 	} {
 		e, f := environment(t, tc.src, nil)
 		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
@@ -212,5 +216,27 @@ func TestBranchesWhereAnOperandDecided(t *testing.T) {
 		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {
 			t.Errorf("%s: tainted %v, want %v", tc.src, got, tc.tainted)
 		}
+	}
+}
+
+// A comparison of a silenced operand bounds the integer, and settles the
+// length of the text, the comparison of the operand does.
+func TestSilencedComparisonsKeepTheirFacts(t *testing.T) {
+	for _, tc := range []struct {
+		src    string
+		lo, hi int64
+	}{
+		{`function f($c) { if ($c) { $n = -7; } else { $n = 3; } if (@$n < 0) { probe($n); } }`, -7, -1},
+		{`function f($c) { if ($c) { $n = -7; } else { $n = 3; } if (0 > @$n) { probe($n); } }`, -7, -1},
+		{`function f($c) { if ($c) { $n = -7; } else { $n = 3; } if (@$n >= 0) { probe($n); } }`, 0, 3},
+	} {
+		e, f := environment(t, tc.src, nil)
+		if lo, hi, known := e.IntRange(argument(callsNamed(f, "probe")[0])); !known || lo != tc.lo || hi != tc.hi {
+			t.Errorf("%s: [%d, %d] known %v, want [%d, %d]", tc.src, lo, hi, known, tc.lo, tc.hi)
+		}
+	}
+	e, f := environment(t, `function f($b) { $s = gzdecode($b); if (@strlen($s) > 0) { probe($s); } }`, nil)
+	if !e.Excludes(argument(callsNamed(f, "probe")[0]), "false") {
+		t.Error("a silenced length above zero left the text possibly false")
 	}
 }
