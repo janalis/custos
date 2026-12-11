@@ -25,17 +25,17 @@ func (e *Env) evalTernary(n *syntax.Ternary, f *frame, r *scopeResult, depth int
 		}
 		return v
 	}
+	// The paths each branch starts from (see evalCondition).
 	var other frame
-	if ran {
-		// The paths each branch starts from (see evalCondition).
-		other = *paths.from(false)
+	if from := paths.from(false); ran && from != nil {
+		other = *from
 	} else {
 		other = clone(f)
 	}
 	a := cond // The short form yields its condition.
 	if n.Then != nil {
-		if ran {
-			*f = *paths.from(true)
+		if from := paths.from(true); ran && from != nil {
+			*f = *from
 		}
 		e.refine(n.Cond, f, true)
 		a = e.eval(n.Then, f, r, depth+1)

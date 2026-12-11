@@ -311,10 +311,13 @@ func (e *Env) followSeeded(scope syntax.Node, distrust map[string]bool, distrust
 			last := b.choice != 0 || j == len(next)-1
 			branch := out
 			switch {
-			case conditional && ran:
+			case conditional && ran && paths.from(j == 0) != nil:
 				from := paths.from(j == 0)
 				r.copies += len(from.vars) + len(from.states)
 				branch = *from
+			case conditional && ran && !paths.truth && j == 0:
+				// The other branch starts from the run path: this one takes
+				// the working frame.
 			case (conditional || iterating) && !last:
 				r.copies += len(out.vars) + len(out.states)
 				branch = clone(&out)

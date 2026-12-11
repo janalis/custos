@@ -52,6 +52,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - An operand of such a chain reads what the operands before it assigned:
   in `$c || ($x = h()) && $d || probe($x)`, `probe()` no longer receives the
   request data `$x` held before the chain.
+- The branch an `||` condition takes when one of its operands held reads
+  what that operand assigned, when the operand is an `&&` chain that ran
+  to its end, and the same for the branch an `&&` condition takes when
+  one of its operands failed: in
+  `if ($c && ($x = 'a') || $d && ($x = 'b')) { system($x); }`,
+  UntrustedShellCommand no longer reports `$x`.
 - A condition silenced with `@`, or a comparison of a silenced operand, now
   tests what it silences: in `if (@($x === 'ls')) { system($x); }`,
   `if (@$x === 'ls') { system($x); }` or

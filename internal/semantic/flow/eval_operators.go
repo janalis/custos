@@ -121,7 +121,7 @@ func (e *Env) evalOperand(x syntax.Expr, f *frame, c *chainState, r *scopeResult
 				c.start, c.started = paths.run, true
 			} else {
 				// Every operand of x running is where x stops this chain.
-				c.exit, c.exited = paths.run, true
+				c.exit, c.exited, c.exits = paths.run, true, true
 			}
 		}
 		return v
@@ -147,6 +147,10 @@ func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, left *frame, r 
 		run = clone(f)
 	}
 	e.refine(n.Right, &run, c.goesOn)
+	r.chainRan, r.chainRun, r.chainLeft, r.chainLeaves = n, run, frame{}, c.exits
+	if !c.exits {
+		return
+	}
 	// The paths that left the chain: those that left before its last
 	// operand, and the one its last operand stopped.
 	var exit frame
@@ -157,7 +161,7 @@ func (e *Env) keepRun(n *syntax.Binary, f *frame, c *chainState, left *frame, r 
 	}
 	e.refine(n.Right, &exit, !c.goesOn)
 	// left is joined into the working frame next: clone marks it shared.
-	r.chainRan, r.chainRun, r.chainLeft = n, run, rejoin(clone(left), exit, r)
+	r.chainLeft = rejoin(clone(left), exit, r)
 }
 
 // chainOf names the logical chain a condition tests, through parentheses,
@@ -210,25 +214,30 @@ func (e *Env) evalCondition(cond syntax.Expr, f *frame, r *scopeResult, eval fun
 	if r.chainRan != chain {
 		return chainPaths{}, false
 	}
-	paths := chainPaths{run: r.chainRun, left: r.chainLeft, truth: truth}
-	r.chainRan, r.chainRun, r.chainLeft = nil, frame{}, frame{}
+	paths := chainPaths{run: r.chainRun, left: r.chainLeft, truth: truth, leaves: r.chainLeaves}
+	r.chainRan, r.chainRun, r.chainLeft, r.chainLeaves = nil, frame{}, frame{}, false
 	return paths, true
 }
 
 // chainPaths are the paths a condition testing a logical chain branches
-// from: run, where every operand ran and the condition is truth, and left,
-// where an operand stopped the chain and the condition is the other way.
+// from: run, where every operand ran and the condition is truth, and,
+// once leaves is set, left, where an operand stopped the chain and the
+// condition is the other way.
 type chainPaths struct {
-	run, left frame
-	truth     bool
+	run, left     frame
+	truth, leaves bool
 }
 
-// from is the path the branch of the condition being truth starts from.
+// from is the path the branch of the condition being truth starts from,
+// or nil for the paths joined back.
 func (p *chainPaths) from(truth bool) *frame {
-	if truth == p.truth {
+	switch {
+	case truth == p.truth:
 		return &p.run
+	case p.leaves:
+		return &p.left
 	}
-	return &p.left
+	return nil
 }
 
 // chainState is what evaluating a chain of one logical operator carries
@@ -254,6 +263,9 @@ type chainState struct {
 	// (see evalOperand).
 	exit   frame
 	exited bool
+	// exits tells that an operand left an exit: only then do the paths
+	// that left the chain differ from those a branch refines.
+	exits bool
 }
 
 // shortCircuit evaluates the right operand of a logical operator, which
@@ -359,7 +371,7 @@ func (e *Env) shortCircuit(n *syntax.Binary, f *frame, c *chainState, r *scopeRe
 		joined := f.vars.value(name)
 		joined.setUnlessFacts(n, false, false, notFalse, notNull)
 		f.setVar(name, joined)
-		if r.chainRan == n {
+		if r.chainRan == n && r.chainLeaves {
 			// What holds of every path holds of those that left.
 			left := r.chainLeft.vars.value(name)
 			left.setUnlessFacts(n, false, false, notFalse, notNull)
