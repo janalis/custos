@@ -10,8 +10,9 @@ import (
 // binding offered again what it absorbed last is left as it is: joining
 // it again would change nothing, which checkSeenJoins verifies here.
 func TestChainJoinsAgainChangeNothing(t *testing.T) {
-	checkSeenJoins, seenChecked = true, 0
-	defer func() { checkSeenJoins = false }()
+	checkSeenJoins.Store(true)
+	defer checkSeenJoins.Store(false)
+	before := seenChecked.Load()
 	many := chain(100, "$v%d = f(); ", "")
 	for _, tc := range []struct {
 		src     string
@@ -31,7 +32,7 @@ func TestChainJoinsAgainChangeNothing(t *testing.T) {
 			t.Errorf("%.80s: tainted %v, want %v", tc.src, got, tc.tainted)
 		}
 	}
-	if seenChecked == 0 {
+	if seenChecked.Load() == before {
 		t.Error("no join was left as it was")
 	}
 }
@@ -39,8 +40,8 @@ func TestChainJoinsAgainChangeNothing(t *testing.T) {
 // The check fails a join that would have changed the binding it left as
 // it is.
 func TestSeenJoinsThatWouldChangeAreCaught(t *testing.T) {
-	checkSeenJoins = true
-	defer func() { checkSeenJoins = false }()
+	checkSeenJoins.Store(true)
+	defer checkSeenJoins.Store(false)
 	held := Value{Expr: &syntax.Literal{Raw: "1"}}
 	other := Value{Expr: &syntax.Literal{Raw: "2"}}
 	f, b := frame{vars: bindings{}}, frame{vars: bindings{}}

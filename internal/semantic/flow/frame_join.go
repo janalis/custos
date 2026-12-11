@@ -1,5 +1,7 @@
 package flow
 
+import "sync/atomic"
+
 // agree keeps an operation every path performed; its success must hold on each.
 func agree(a, b State) (State, bool) {
 	if a.Operation != b.Operation || a.Span != b.Span {
@@ -43,10 +45,10 @@ const seenJoinsFrom = 64
 
 // checkSeenJoins makes rejoinSeen join again what it would leave as it is,
 // counting those joins in seenChecked, and panic when one changes the
-// binding. Only tests set it, and none of them runs in parallel.
+// binding. Only tests set it.
 var (
-	checkSeenJoins bool
-	seenChecked    int
+	checkSeenJoins atomic.Bool
+	seenChecked    atomic.Int64
 )
 
 // joinSeen maps a binding to what a join that left it as it was offered,
@@ -72,6 +74,7 @@ func (f *frame) absorbSeen(b frame, head bool, seen joinSeen) (bool, int) {
 	if len(f.related)+len(b.related) > 0 && f.correlated(b) {
 		changed = true
 	}
+	check := checkSeenJoins.Load()
 	for k, vCell := range f.vars {
 		v := vCell.Value
 		w, ok := b.vars.lookup(k)
@@ -88,11 +91,11 @@ func (f *frame) absorbSeen(b frame, head bool, seen joinSeen) (bool, int) {
 		}
 		s, known := seen[k]
 		again := known && ok && equal(v, s.result) && equal(w, s.absorbed)
-		if again && !checkSeenJoins {
+		if again && !check {
 			continue
 		}
 		if again {
-			seenChecked++
+			seenChecked.Add(1)
 		}
 		held, offered := v, w
 		v, w = unpinned(v, w)

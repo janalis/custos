@@ -64,10 +64,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   tests what it silences: in `if (@($x === 'ls')) { system($x); }`,
   `if (@$x === 'ls') { system($x); }` or
   `if ($d && @($c && ($x = 'ls'))) { system($x); }`, UntrustedShellCommand
-  no longer reports `$x`.
+  no longer reports `$x`. The same holds for an allow-list of silenced
+  comparisons, `if (@$x === 'a' || @$x === 'b')`. An ordered comparison of a
+  silenced operand bounds the integer, as `@$n < 0` does for `$n`.
 - Type inference reads a comparison of a silenced operand as the comparison
   of the operand: after `if (@$a !== null)` or `if (@count($x) > 0)`, `$a`
-  is known not to be null and `$x` to be an array, as without the `@`.
+  is known not to be null and `$x` not to be null or empty, as without the
+  `@`.
 - A `match` arm whose conditions are literals now clears request data in
   the variable the match reads, as an identity test does:
   `match ($f) { 'report.txt', 'summary.txt' => $f, default => 'index.txt' }`.
