@@ -130,6 +130,15 @@ func halfWritten(name string) bool {
 	return err == nil && !json.Valid(b)
 }
 
+// sameSummaryInputs reports whether the flow summaries built under a are
+// those b builds: the same flow options and order, files and parsing (see
+// refreshFlow). A test classifies every configuration field: one added is
+// listed as read here or not.
+func sameSummaryInputs(a, b *config.Config) bool {
+	return a.Root == b.Root && a.Flow == b.Flow && a.FlowOrder == b.FlowOrder && a.Parse() == b.Parse() &&
+		slices.Equal(a.Paths, b.Paths) && slices.Equal(a.Exclude, b.Exclude)
+}
+
 // configure (re)builds the engine from custos.json + initializationOptions,
 // as initialize does; summaries owed (a build of them running, replaced)
 // are built off this goroutine.
@@ -198,6 +207,9 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	// index build, if one begins).
 	flowEnabled := s.engine != nil && !s.engine.NeedsFlow() && e.NeedsFlow()
 	restart := modeChanged || scopeChanged || enabled || s.indexing
+	// What the summaries read unchanged (a severity or format setting
+	// changed, say): those built, and the build running, still hold.
+	flowKept := s.cfg != nil && !restart && !flowEnabled && e.NeedsFlow() && sameSummaryInputs(s.cfg, cfg)
 	if restart {
 		s.indexGeneration++
 		// With an index needed, the build begun below holds the file
@@ -227,7 +239,10 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	// configuration replaced, it publishes nothing): built over the index
 	// (by the index build, if one begins). None running (its files could
 	// not be discovered, or none since the last), none owed.
-	owed := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0)
+	owes := e.NeedsFlow() && s.index != nil && (flowEnabled || s.flowRefreshing != 0 && !flowKept)
+	// The index build that published the index begins them next, reading
+	// this configuration: owed, but not built twice.
+	owed := owes && s.indexFlowPending == 0
 	var parked []string
 	if (!e.NeedsFlow() || owed) && s.flowCancel != nil {
 		// No rule reads the summaries a build makes now, or that build
@@ -243,9 +258,18 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	}
 	// Owed until a build begins: by the caller, or the index build begun
 	// below, or, if that fails, its recovery (see abandonIndex).
-	s.flowOwed = (s.flowOwed || owed) && e.NeedsFlow()
-	// Flow options may have changed: the next edit rebuilds the summaries.
-	s.flowBuild, s.flowSymbols = nil, nil
+	s.flowOwed = (s.flowOwed || owes) && e.NeedsFlow()
+	if flowKept {
+		// The build running, of the configuration replaced, publishes over
+		// this one (one of an earlier configuration publishes nothing).
+		if s.flowRefreshing != 0 && s.flowRefreshRead.cfg == s.cfg {
+			s.flowRefreshRead.cfg = cfg
+		}
+	} else {
+		// Flow options may have changed: the next edit rebuilds the
+		// summaries.
+		s.flowBuild, s.flowSymbols = nil, nil
+	}
 	if s.index != nil {
 		e = e.WithIndex(s.index)
 		if s.flow != nil {

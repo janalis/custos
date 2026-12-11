@@ -154,11 +154,15 @@ type Server struct {
 	// flowOwed: a configuration owes the summaries (a flow rule enabled,
 	// or a full build of them replaced), none begun since and a rule still
 	// reading them (see reconfigure).
-	flowOwed  bool
-	flowAfter map[string]bool
-	c         *conn
-	mu        sync.Mutex
-	docs      map[string]*document
+	flowOwed bool
+	// indexFlowPending is the flow epoch of the index an index build
+	// published and is to begin the summary build over, none begun since
+	// (see buildIndex); 0 for none.
+	indexFlowPending uint64
+	flowAfter        map[string]bool
+	c                *conn
+	mu               sync.Mutex
+	docs             map[string]*document
 	// touches counts the edits and first opens of documents (see touch),
 	// opens the opens.
 	touches, opens uint64
