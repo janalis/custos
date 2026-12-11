@@ -31,33 +31,14 @@ func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
 
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
-	for _, change := range [][2]string{{"not present", ""}, {"$text", "$__custosByteCountKey"}, {"[];", "array();"}} {
+	for _, change := range [][2]string{{"not present", ""}, {"[];", "array();"}} {
 		src := strings.ReplaceAll(sample, change[0], change[1])
-		e := engine(t, phpversion.PHP80)
-		got := e.Analyze(syntax.ParseBest("search.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 {
-			t.Fatalf("%s: %+v", src, got)
+		for _, version := range []phpversion.Version{phpversion.PHP74, phpversion.PHP80} {
+			got := engine(t, version).Analyze(syntax.ParseBest("search.php", []byte(src), syntax.Options{}))
+			if len(got) != 1 || len(got[0].Fixes) != 0 {
+				t.Fatalf("%s: %+v", src, got)
+			}
 		}
-		fx := got[0].Fixes[0]
-		if !fx.Risky {
-			t.Fatal("missing risky classification")
-		}
-		ed := fx.Edits()[0]
-		out := src[:ed.Span.Start] + ed.NewText + src[ed.Span.End:]
-		if strings.Contains(out, "%!") {
-			t.Fatal(out)
-		}
-		f := syntax.ParseBest("fixed.php", []byte(out), syntax.Options{})
-		if len(f.Errors) != 0 {
-			t.Fatal(f.Errors)
-		}
-		if len(e.Analyze(f)) != 0 {
-			t.Fatal("remaining opportunity")
-		}
-	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 0 {
-		t.Fatal(got)
 	}
 }
 
@@ -163,8 +144,8 @@ func TestHostileNamesAndDirectiveCache(t *testing.T) {
 	if len(f.Errors) != 0 {
 		t.Fatal("invalid hostile sample")
 	}
-	if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal("missing bounded fix")
+	if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 1 {
+		t.Fatal("missing finding")
 	}
 	if cached := f.Memo(ticksKey{}, func() any { t.Fatal("directive scan not cached"); return true }); cached != false {
 		t.Fatal(cached)

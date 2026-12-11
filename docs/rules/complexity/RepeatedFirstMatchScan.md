@@ -6,7 +6,7 @@ title: RepeatedFirstMatchScan
 
 # RepeatedFirstMatchScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Index the first matching row once instead of scanning all rows for every request
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12,13} [Before]
+```php{6,7,8,9,10,11,12,13}
 <?php
 
 function firstRows(array $keys, array $rows)
@@ -35,124 +33,6 @@ function firstRows(array $keys, array $rows)
 }
 ```
 
-```php [After fix]
-<?php
-
-function firstRows(array $keys, array $rows)
-{
-    if ($keys === array()) {
-        return array();
-    }
-    foreach ($keys as $__custosFirstMatchKey => $__custosFirstMatchValue) {
-        if (
-            (!\is_int($__custosFirstMatchValue) && !\is_string($__custosFirstMatchValue))
-            || \ReflectionReference::fromArrayElement($keys, $__custosFirstMatchKey) !== null
-        ) {
-            unset(
-                $__custosFirstMatchKey,
-                $__custosFirstMatchValue,
-                $__custosFirstMatchRow,
-                $__custosFirstMatchFieldKey,
-                $__custosFirstMatchFieldValue,
-                $__custosFirstMatchTypedKey,
-                $__custosFirstMatchFirst,
-                $__custosFirstMatchResult
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                foreach ($rows as $row) {
-                    if ($row['group'] === $key) {
-                        $result[$key] = $row;
-                        break;
-                    }
-                }
-            }
-
-            return $result;
-        }
-    }
-    unset($__custosFirstMatchKey, $__custosFirstMatchValue);
-    $__custosFirstMatchFirst = array();
-    foreach ($rows as $__custosFirstMatchKey => $__custosFirstMatchRow) {
-        if (
-            \ReflectionReference::fromArrayElement($rows, $__custosFirstMatchKey) !== null
-            || !\is_array($__custosFirstMatchRow)
-            || !\array_key_exists('group', $__custosFirstMatchRow)
-            || (!\is_int($__custosFirstMatchRow['group']) && !\is_string($__custosFirstMatchRow['group']))
-        ) {
-            unset(
-                $__custosFirstMatchKey,
-                $__custosFirstMatchValue,
-                $__custosFirstMatchRow,
-                $__custosFirstMatchFieldKey,
-                $__custosFirstMatchFieldValue,
-                $__custosFirstMatchTypedKey,
-                $__custosFirstMatchFirst,
-                $__custosFirstMatchResult
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                foreach ($rows as $row) {
-                    if ($row['group'] === $key) {
-                        $result[$key] = $row;
-                        break;
-                    }
-                }
-            }
-
-            return $result;
-        }
-        foreach ($__custosFirstMatchRow as $__custosFirstMatchFieldKey => $__custosFirstMatchFieldValue) {
-            if (
-                (!\is_scalar($__custosFirstMatchFieldValue) && $__custosFirstMatchFieldValue !== null)
-                || \ReflectionReference::fromArrayElement($__custosFirstMatchRow, $__custosFirstMatchFieldKey) !== null
-            ) {
-                unset(
-                    $__custosFirstMatchKey,
-                    $__custosFirstMatchValue,
-                    $__custosFirstMatchRow,
-                    $__custosFirstMatchFieldKey,
-                    $__custosFirstMatchFieldValue,
-                    $__custosFirstMatchTypedKey,
-                    $__custosFirstMatchFirst,
-                    $__custosFirstMatchResult
-                );
-                $result = [];
-                foreach ($keys as $key) {
-                    foreach ($rows as $row) {
-                        if ($row['group'] === $key) {
-                            $result[$key] = $row;
-                            break;
-                        }
-                    }
-                }
-
-                return $result;
-            }
-        }
-        unset($__custosFirstMatchFieldKey, $__custosFirstMatchFieldValue);
-        $__custosFirstMatchTypedKey = (\is_int(
-            $__custosFirstMatchRow['group']
-        ) ? 'i:' : 's:').$__custosFirstMatchRow['group'];
-        if (!isset($__custosFirstMatchFirst[$__custosFirstMatchTypedKey])) {
-            $__custosFirstMatchFirst[$__custosFirstMatchTypedKey] = $__custosFirstMatchRow;
-        }
-    }
-    unset($__custosFirstMatchKey, $__custosFirstMatchRow);
-    $__custosFirstMatchResult = array();
-    foreach ($keys as $__custosFirstMatchValue) {
-        $__custosFirstMatchTypedKey = (\is_int($__custosFirstMatchValue) ? 'i:' : 's:').$__custosFirstMatchValue;
-        if (isset($__custosFirstMatchFirst[$__custosFirstMatchTypedKey])) {
-            $__custosFirstMatchResult[$__custosFirstMatchValue] = $__custosFirstMatchFirst[$__custosFirstMatchTypedKey];
-        }
-    }
-
-    return $__custosFirstMatchResult;
-}
-```
-
-:::
-
 Reported:
 
 <ul>
@@ -169,13 +49,11 @@ Reference or keyed iteration, loose comparisons, dynamic field names, different 
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Empty requested keys return an empty result without inspecting rows. Otherwise require every requested key and every row group value to be an integer or string, with no referenced cells. Rows must be unreferenced arrays containing the group field, and every field must be scalar or null with no references.
-
-Index only the first row for each group value using distinct integer and string key prefixes. Iterate requests in original order, omitting missing matches. Assign matches using the original native output key rather than a typed index key: this preserves numeric-string key coercion, later requested-key overwrites, original insertion order and repeated requests. Unsupported keys, rows, field types, references and missing group fields run the original body after all generated temporary references are released. Fully qualified builtin validation prevents namespace shadowing. Extra index storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+No quick-fix. One pass over the rows can record, for each group value not yet seen, the first row that carries it; a second pass over the requested keys then reads each match from that index, for expected O(n+m) time and memory proportional to the distinct group values. It holds when keys and group values are integers or strings, kept apart by type in the index so that strict comparison is preserved. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 
-The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
+The diagnostic has no version gating.
 
 ## Configure
 

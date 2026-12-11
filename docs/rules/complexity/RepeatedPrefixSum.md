@@ -35,15 +35,10 @@ function totals(array $values)
 
 function totals(array $values)
 {
-    $__custosPrefixTotal = 0;
-    $__custosPrefixResult = array();
-    foreach ($values as $__custosPrefixValue) {
-        if (
-            !\is_int($__custosPrefixValue)
-            || $__custosPrefixValue < 0
-            || $__custosPrefixValue > \PHP_INT_MAX - $__custosPrefixTotal
-        ) {
-            unset($__custosPrefixValue, $__custosPrefixResult, $__custosPrefixTotal);
+    $__custosTotal = 0;
+    $__custosResult = [];
+    foreach ($values as $__custosValue) {
+        if (!\is_int($__custosValue) || $__custosValue < 0 || $__custosValue > \PHP_INT_MAX - $__custosTotal) {
             $result = [];
             for ($i = 1; $i <= count($values); ++$i) {
                 $result[] = array_sum(array_slice($values, 0, $i));
@@ -51,11 +46,11 @@ function totals(array $values)
 
             return $result;
         }
-        $__custosPrefixTotal += $__custosPrefixValue;
-        $__custosPrefixResult[] = $__custosPrefixTotal;
+        $__custosTotal += $__custosValue;
+        $__custosResult[] = $__custosTotal;
     }
 
-    return $__custosPrefixResult;
+    return $__custosResult;
 }
 ```
 
@@ -77,9 +72,9 @@ Different loop boundaries, slice offsets, array-slice flags, named arguments, re
 
 ## Fix
 
-Offer an explicitly risky whole-function rewrite only when the complete function has one ordinary, nonreference array parameter and exactly the empty-result initialization, recognized loop and return of that result. Require distinct parameter, counter and result variables, with no comments, superglobals or ticks.
+Offer an explicitly risky rewrite of the function body only when the complete function has one ordinary, nonreference array parameter and exactly the empty-result initialization, recognized loop and return of that result. Require distinct parameter, counter and result variables, with no comments, superglobals or ticks.
 
-The rewrite traverses the input in insertion order, adding each nonnegative integer to a running integer total and appending that total to a fresh result array. It checks the remaining integer range before every addition. Negative integers, nonintegers and a possible overflow take the original algorithm unchanged; release all generated temporary values before entering that fallback. Preserve the empty-input result and include the final full-array sum. Input keys do not appear in the appended result, matching the original slice-and-sum algorithm.
+The rewrite traverses the input in insertion order, adding each nonnegative integer to a running integer total and appending that total to a fresh result array (written `[]` from PHP 5.4, `array()` before). Before each addition it checks the value; at the first negative integer, noninteger or possible overflow it runs the original statements unchanged and returns their result. The fallback leaves the generated temporaries in place: they hold only integers and the current element, which the input array keeps alive anyway until the function returns. Preserve the empty-input result and include the final full-array sum. Input keys do not appear in the appended result, matching the original slice-and-sum algorithm.
 
 The quick-fix requires risky-fix opt-in because it changes evaluation timing and allocation behavior. It does not reassociate floating-point arithmetic or change overflow behavior.
 

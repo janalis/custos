@@ -24,19 +24,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if loop == nil {
 		return
 	}
-	fixes := indexedFix(ctx, loop, args[1].Value)
-	if len(fixes) == 0 && semanticquery.MembershipFixedLocalList(ctx, loop, args[1].Value) {
+	// A haystack assigned a fixed list right before the loop stays small.
+	if semanticquery.MembershipFixedLocalList(ctx, loop, args[1].Value) {
 		return
 	}
-	if len(fixes) == 0 {
-		if fix, ok := semanticquery.MembershipLoopIndexFix(ctx, loop, call, message, func(site *syntax.FuncCall) bool {
-			other, args := candidate(ctx, site)
-			return other == loop && !semanticquery.MembershipFixedLocalList(ctx, loop, args[1].Value)
-		}); ok {
-			fixes = append(fixes, fix)
-		}
-	}
-	ctx.ReportNode(call, message, fixes...)
+	ctx.ReportNode(call, message)
 }
 
 func candidate(ctx *analysis.Context, n syntax.Node) (*syntax.Foreach, []*syntax.Arg) {
@@ -109,8 +101,8 @@ func only(body syntax.Stmt) syntax.Stmt {
 	return body
 }
 
-// Conditional fallback paths retain the original algorithm for unsupported
-// values; they do not establish an indexable optimization opportunity.
+// conditional reports whether n sits on a conditional path of its callable;
+// such loops are not reported.
 func conditional(n syntax.Node) bool {
 	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
 		switch p.(type) {

@@ -2,15 +2,12 @@
 package sortusedformultisetcomparison
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Compare integer frequencies: sorting both arrays can become expected O(n+m) time with O(n) auxiliary space; preserve duplicate multiplicities."
@@ -28,27 +25,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(call, message)
-		return
-	}
-	p := freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + p + "Counts," + p + "Key," + p + "Value);" + body[1:len(body)-1]
-	template := `{
-foreach (@LEFT@ as @P@Key => @P@Value) {if (!\is_int(@P@Value) || \ReflectionReference::fromArrayElement(@LEFT@, @P@Key) !== null) {@FALLBACK@}}
-foreach (@RIGHT@ as @P@Key => @P@Value) {if (!\is_int(@P@Value) || \ReflectionReference::fromArrayElement(@RIGHT@, @P@Key) !== null) {@FALLBACK@}}
-if (\count(@LEFT@) !== \count(@RIGHT@)) {return false;}
-@P@Counts = array();
-foreach (@LEFT@ as @P@Value) {@P@Counts[@P@Value] = isset(@P@Counts[@P@Value]) ? @P@Counts[@P@Value] + 1 : 1;}
-foreach (@RIGHT@ as @P@Value) {
-if (!isset(@P@Counts[@P@Value]) || @P@Counts[@P@Value] === 0) {return false;}
---@P@Counts[@P@Value];
-}
-return true;
-}`
-	text := strings.NewReplacer("@LEFT@", "$"+fn.Params[0].Var.Name, "@RIGHT@", "$"+fn.Params[1].Var.Name, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(call, message, diagnostic.Fix{Title: "Compare integer frequencies (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(call, message)
 }
 
 func variable(n syntax.Node) string {
@@ -112,32 +89,6 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.FuncCall, bo
 		return nil, false
 	}
 	return first, true
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosMultiset"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Counts", "Key", "Value"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
 }
 
 type ticksKey struct{}

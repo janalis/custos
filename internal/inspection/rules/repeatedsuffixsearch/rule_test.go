@@ -31,7 +31,7 @@ func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
 
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
-	for _, change := range [][2]string{{"not present", ""}, {"$text", "$__custosSuffixKey"}, {"[];", "array();"}} {
+	for _, change := range [][2]string{{"not present", ""}, {"$text", "$__custosKey"}, {"[];", "array();"}} {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("search.php", []byte(src), syntax.Options{}))
@@ -166,7 +166,7 @@ func BenchmarkAlgorithm(b *testing.B) {
 }
 
 func TestHostileNamesAndDirectiveCache(t *testing.T) {
-	name := "$__custosSuffix" + strings.Repeat("_", 1<<16)
+	name := "$__custos" + strings.Repeat("_", 1<<16)
 	src := strings.ReplaceAll(sample, "$text", name)
 	f := syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
 	if len(f.Errors) != 0 {

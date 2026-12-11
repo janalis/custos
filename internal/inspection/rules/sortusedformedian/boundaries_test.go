@@ -3,11 +3,9 @@ package sortusedformedian
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
-	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestRejectedShapes(t *testing.T) {
@@ -66,46 +64,20 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBoundaries(t *testing.T) {
-	for _, src := range []string{strings.Replace(original, "sort(", "/* keep */sort(", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1)} {
+func TestReportsEverywhere(t *testing.T) {
+	for _, src := range []string{
+		strings.Replace(original, "sort(", "/* keep */sort(", 1),
+		strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1),
+		strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1),
+	} {
 		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
-			t.Fatal(got)
+			t.Fatal(src, got)
 		}
 	}
 	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
-	}
-	src := strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)
-	f := syntax.Parse("strict.php", []byte(src), syntax.Options{})
-	got = engine(t, phpversion.PHP80).Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 || fileHasTicks(f) {
-		t.Fatal(got)
-	}
-	f.Memo(ticksMemo{}, func() any { return true })
-	if fileHasTicks(f) {
-		t.Fatal("memo replaced")
-	}
-}
-
-func TestBoundedNames(t *testing.T) {
-	src := strings.ReplaceAll(original, "$values", "$__custosMedianSelect")
-	got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("collisions.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosMedian1Select = static function") {
-		t.Fatal(got)
-	}
-	name := "$__custosMedian" + strings.Repeat("_", 1<<17) + "Select"
-	src = strings.ReplaceAll(original, "$values", name)
-	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
-	e := engine(t, phpversion.PHP80)
-	start := testbudget.CPU()
-	got = e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal(got)
-	}
-	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {
-		t.Fatalf("long variable used %v CPU", elapsed)
 	}
 }
 

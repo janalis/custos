@@ -137,6 +137,8 @@ func TestPHPBehavior(t *testing.T) {
 		`$values=array('1',2);$queries=array(1,2);`, `$values=array(1,true);$queries=array(1,2);`, `$values=array(1.5,2);$queries=array(1,2);`,
 		`$values=array(1,2);$queries=array('1',2);`, `$values=array(1,2);$queries=array(1,new Observed);`,
 		`$x=1;$values=array(&$x,2);$queries=array(1,2);`, `$x=1;$values=array(1,2);$queries=array(&$x,2);`,
+		`$values=array('1','01','1','01','x');$queries=array();`, `$values=array('-0','0','9223372036854775808','','',"\0",'-0');$queries=array();`,
+		`$x='1';$values=array('a',&$x,&$x,'a');$queries=array();`, `$x=3;$values=array(2,&$x,&$x,2);$queries=array();`, `$values=array('2'=>'b',1=>'2',2=>'2');$queries=array();`,
 		`$values=array('a'=>2,7=>1);$queries=array('z'=>2,8=>1,9=>3);next($values);next($queries);`,
 	} {
 		invoke := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); ` + setup + `$out=mode($values);echo serialize(array($out,$values,$queries));`

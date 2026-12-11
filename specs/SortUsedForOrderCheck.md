@@ -30,7 +30,9 @@ Here n is the input element count. The original operation includes a copy and so
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that keys are consecutive integers starting at zero, every value is an integer and no element is a reference. Check for nondecreasing neighbors for sort or nonincreasing neighbors for rsort. Empty and singleton integer lists return true. Complete input validation even after an out-of-order pair, so unsupported later values still execute the original algorithm. Nonlists, noninteger values and referenced cells run that original body after generated temporary references are released, preserving strict key and value comparisons. Fully qualified builtin validation prevents namespace shadowing. Eager input inspection requires risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+No quick-fix.
+
+When the input is a zero-based list of plain integers with no referenced elements, a single pass that compares each value with the previous one answers the same question in linear time without copying or sorting. Lists with other keys, non-integer values or references still need the original comparison, so a hand-written version must check those inputs first and fall back. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## Options
 
@@ -38,7 +40,7 @@ None.
 
 ## PHP versions
 
-The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -51,45 +53,6 @@ function ordered(array $items)
     <warning descr="Check adjacent integers: sorting a copy can become an O(n) order check with O(1) auxiliary space.">sort($copy)</warning>;
 
     return $copy === $items;
-}
-```
-
-```php
-<?php
-
-function ordered(array $items)
-{
-    $__custosOrderExpected = 0;
-    $__custosOrderHavePrevious = false;
-    $__custosOrderOrdered = true;
-    foreach ($items as $__custosOrderKey => $__custosOrderValue) {
-        if (
-            $__custosOrderKey !== $__custosOrderExpected
-            || !\is_int($__custosOrderValue)
-            || \ReflectionReference::fromArrayElement($items, $__custosOrderKey) !== null
-        ) {
-            unset(
-                $__custosOrderKey,
-                $__custosOrderValue,
-                $__custosOrderExpected,
-                $__custosOrderPrevious,
-                $__custosOrderHavePrevious,
-                $__custosOrderOrdered
-            );
-            $copy = $items;
-            sort($copy);
-
-            return $copy === $items;
-        }
-        if ($__custosOrderHavePrevious && $__custosOrderValue < $__custosOrderPrevious) {
-            $__custosOrderOrdered = false;
-        }
-        $__custosOrderPrevious = $__custosOrderValue;
-        $__custosOrderHavePrevious = true;
-        ++$__custosOrderExpected;
-    }
-
-    return $__custosOrderOrdered;
 }
 ```
 

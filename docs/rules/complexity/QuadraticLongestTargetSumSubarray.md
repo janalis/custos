@@ -6,7 +6,7 @@ title: QuadraticLongestTargetSumSubarray
 
 # QuadraticLongestTargetSumSubarray
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Find the longest target-sum interval using earliest prefix positions.
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13,14,15} [Before]
+```php{7,8,9,10,11,12,13,14,15}
 <?php
 
 function longestTargetSum(array $values, int $target)
@@ -36,102 +34,6 @@ function longestTargetSum(array $values, int $target)
     return $best;
 }
 ```
-
-```php [After fix]
-<?php
-
-function longestTargetSum(array $values, int $target)
-{
-    $__custosTargetLength61_0Count = \count($values);
-    $__custosTargetLength61_0Half = \intdiv(\PHP_INT_MAX, 2);
-    $__custosTargetLength61_0Bound = $__custosTargetLength61_0Count === 0 ? $__custosTargetLength61_0Half : \intdiv(
-        $__custosTargetLength61_0Half,
-        $__custosTargetLength61_0Count
-    );
-    $__custosTargetLength61_0Ok = $__custosTargetLength61_0Count <= $__custosTargetLength61_0Half && $target >= -$__custosTargetLength61_0Half && $target <= $__custosTargetLength61_0Half;
-    $__custosTargetLength61_0Ordinal = 0;
-    if ($__custosTargetLength61_0Ok) {
-        foreach ($values as $__custosTargetLength61_0Key => $__custosTargetLength61_0Value) {
-            if (
-                $__custosTargetLength61_0Key !== $__custosTargetLength61_0Ordinal
-                || !\is_int($__custosTargetLength61_0Value)
-                || $__custosTargetLength61_0Value < -$__custosTargetLength61_0Bound
-                || $__custosTargetLength61_0Value > $__custosTargetLength61_0Bound
-                || \ReflectionReference::fromArrayElement($values, $__custosTargetLength61_0Key) !== null
-            ) {
-                $__custosTargetLength61_0Ok = false;
-                break;
-            }
-            $__custosTargetLength61_0Ordinal++;
-        }
-        unset($__custosTargetLength61_0Key, $__custosTargetLength61_0Value);
-    }
-    if ($__custosTargetLength61_0Ok) {
-        $__custosTargetLength61_0Seen = array(0 => -1);
-        $__custosTargetLength61_0Prefix = 0;
-        $best = 0;
-        for ($__custosTargetLength61_0Position = 0; $__custosTargetLength61_0Position < $__custosTargetLength61_0Count; $__custosTargetLength61_0Position++) {
-            $__custosTargetLength61_0Prefix += $values[$__custosTargetLength61_0Position];
-            $__custosTargetLength61_0Needed = $__custosTargetLength61_0Prefix - $target;
-            if (isset($__custosTargetLength61_0Seen[$__custosTargetLength61_0Needed])) {
-                $__custosTargetLength61_0Length = $__custosTargetLength61_0Position - $__custosTargetLength61_0Seen[$__custosTargetLength61_0Needed];
-                if ($__custosTargetLength61_0Length > $best) {
-                    $best = $__custosTargetLength61_0Length;
-                }
-            }
-            if (!isset($__custosTargetLength61_0Seen[$__custosTargetLength61_0Prefix])) {
-                $__custosTargetLength61_0Seen[$__custosTargetLength61_0Prefix] = $__custosTargetLength61_0Position;
-            }
-        }
-        unset(
-            $__custosTargetLength61_0Count,
-            $__custosTargetLength61_0Bound,
-            $__custosTargetLength61_0Ordinal,
-            $__custosTargetLength61_0Key,
-            $__custosTargetLength61_0Value,
-            $__custosTargetLength61_0Ok,
-            $__custosTargetLength61_0Seen,
-            $__custosTargetLength61_0Prefix,
-            $__custosTargetLength61_0Position,
-            $__custosTargetLength61_0Length,
-            $__custosTargetLength61_0Half,
-            $__custosTargetLength61_0Needed
-        );
-
-        return $best;
-    }
-    unset(
-        $__custosTargetLength61_0Count,
-        $__custosTargetLength61_0Bound,
-        $__custosTargetLength61_0Ordinal,
-        $__custosTargetLength61_0Key,
-        $__custosTargetLength61_0Value,
-        $__custosTargetLength61_0Ok,
-        $__custosTargetLength61_0Seen,
-        $__custosTargetLength61_0Prefix,
-        $__custosTargetLength61_0Position,
-        $__custosTargetLength61_0Length,
-        $__custosTargetLength61_0Half,
-        $__custosTargetLength61_0Needed
-    );
-
-    $size = count($values);
-    $best = 0;
-    for ($start = 0; $start < $size; ++$start) {
-        $sum = 0;
-        for ($end = $start; $end < $size; ++$end) {
-            $sum += $values[$end];
-            if ($sum === $target && $end - $start + 1 > $best) {
-                $best = $end - $start + 1;
-            }
-        }
-    }
-
-    return $best;
-}
-```
-
-:::
 
 Reported:
 
@@ -147,11 +49,7 @@ Count resolves to the global builtin with one ordinary positional argument. All 
 
 ## Fix
 
-Offer a risky prefix-position optimization on PHP 8.0 or later. Validate the full input as a nonreference native integer list. Let H be floor(PHP_INT_MAX / 2). Require length n at most H, target between minus H and H, and, for nonempty inputs, every value between minus floor(H / n) and plus floor(H / n). These bounds keep original interval sums, prefixes, prefix-minus-target differences and lengths within integer range. Empty inputs return zero without dividing by zero.
-
-Record prefix zero at position minus one. At each position advance the prefix, look up the earliest position of prefix minus target, and update the best interval length. Only after that lookup, record the current prefix if it has never appeared. Keep first occurrences, preserving overlaps, repeated prefixes and zero targets.
-
-Unsupported inputs execute the original body after every generated temporary has been cleared. Preserve comparisons, warnings, errors, object lifetimes, input keys and pointers. Earlier inspection and extra storage require risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+No quick-fix. A hand-written version walks the list once with a running prefix sum and a hash map from each prefix sum to the earliest position where it appeared, starting with sum zero at position minus one. At each position it looks up the current prefix minus the target, keeps the longest distance found, and records the current prefix only if it is new. That takes expected O(n) time with O(n) extra memory, for integer values whose sums cannot overflow. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loops for other values, would add more code than it removes.
 
 ## PHP versions
 

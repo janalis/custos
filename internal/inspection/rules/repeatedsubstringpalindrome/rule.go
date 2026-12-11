@@ -2,15 +2,12 @@
 package repeatedsubstringpalindrome
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index substring palindrome radii: repeated slicing and reversal can become O(n+q) time with O(n) auxiliary space."
@@ -161,55 +158,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(loop, message, fix(ctx, n, body, input, width)...)
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosPalindrome"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Query", "Odd", "Even", "Left", "Right", "Center", "Radius", "Mirror", "Limit", "Offset", "Length", "Half", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(loop, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -227,44 +176,4 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 func queryIndex(e syntax.Expr, name, raw string) bool {
 	d, ok := e.(*syntax.ArrayDimFetch)
 	return ok && !d.Curly && variable(d.Var) == name && integer(d.Dim, raw)
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, input, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	names := []string{"Count", "Key", "Query", "Odd", "Even", "Left", "Right", "Center", "Radius", "Mirror", "Limit", "Offset", "Length", "Half", "Result"}
-	cleanup := make([]string, 0, len(names))
-	for _, name := range names {
-		cleanup = append(cleanup, p+name)
-	}
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count=\strlen(@INPUT@);
-if (@P@Count<2 || @P@Count>\intdiv(\PHP_INT_MAX,2) || \count(@QUERIES@)<@P@Count){@FALLBACK@}
-foreach(@QUERIES@ as @P@Key=>@P@Query){if(!\is_array(@P@Query)||\count(@P@Query)!==2||!\array_key_exists(0,@P@Query)||!\array_key_exists(1,@P@Query)||!\is_int(@P@Query[0])||!\is_int(@P@Query[1])||@P@Query[0]<0||@P@Query[1]<0||\ReflectionReference::fromArrayElement(@QUERIES@,@P@Key)!==null||\ReflectionReference::fromArrayElement(@P@Query,0)!==null||\ReflectionReference::fromArrayElement(@P@Query,1)!==null){@FALLBACK@}}
-@P@Odd=array();@P@Left=0;@P@Right=-1;
-for(@P@Center=0;@P@Center<@P@Count;@P@Center++){
-@P@Radius=1;
-if(@P@Center<=@P@Right){@P@Mirror=@P@Left+(@P@Right-@P@Center);@P@Limit=@P@Right-@P@Center+1;@P@Radius=@P@Odd[@P@Mirror]<@P@Limit?@P@Odd[@P@Mirror]:@P@Limit;}
-while(@P@Radius<=@P@Center&&@P@Radius<@P@Count-@P@Center&&@INPUT@[@P@Center-@P@Radius]===@INPUT@[@P@Center+@P@Radius]){@P@Radius++;}
-@P@Odd[]=@P@Radius;
-if(@P@Center+@P@Radius-1>@P@Right){@P@Left=@P@Center-@P@Radius+1;@P@Right=@P@Center+@P@Radius-1;}
-}
-@P@Even=array();@P@Left=0;@P@Right=-1;
-for(@P@Center=0;@P@Center<@P@Count;@P@Center++){
-@P@Radius=0;
-if(@P@Center<=@P@Right){@P@Mirror=@P@Left+(@P@Right-@P@Center)+1;@P@Limit=@P@Right-@P@Center+1;@P@Radius=@P@Even[@P@Mirror]<@P@Limit?@P@Even[@P@Mirror]:@P@Limit;}
-while(@P@Radius<@P@Center&&@P@Radius<@P@Count-@P@Center&&@INPUT@[@P@Center-@P@Radius-1]===@INPUT@[@P@Center+@P@Radius]){@P@Radius++;}
-@P@Even[]=@P@Radius;
-if(@P@Center+@P@Radius-1>@P@Right){@P@Left=@P@Center-@P@Radius;@P@Right=@P@Center+@P@Radius-1;}
-}
-@P@Result=array();
-foreach(@QUERIES@ as @P@Query){@P@Offset=@P@Query[0];@P@Length=@P@Query[1];if(@P@Offset>=@P@Count||@P@Length===0){@P@Result[]=true;continue;}if(@P@Length>@P@Count-@P@Offset){@P@Length=@P@Count-@P@Offset;}@P@Half=\intdiv(@P@Length,2);@P@Center=@P@Offset+@P@Half;@P@Result[]=@P@Length%2===1?@P@Odd[@P@Center]>=@P@Half+1:@P@Even[@P@Center]>=@P@Half;}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@INPUT@", "$"+input, "@QUERIES@", "$"+queries, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	return []diagnostic.Fix{{Title: "Index byte-palindrome radii (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 }

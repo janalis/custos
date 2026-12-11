@@ -1,8 +1,6 @@
 package sortusedformultisetcomparison
 
 import (
-	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,14 +20,12 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func reports(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
-		t.Fatal(got)
+	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
+		t.Fatal(src, got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
@@ -37,20 +33,9 @@ func TestAlgorithm(t *testing.T) {
 		t.Fatal("contract")
 	}
 	New().(interface{ Semantic() }).Semantic()
-	for _, descending := range []bool{false, true} {
-		src := example
-		if descending {
-			src = strings.ReplaceAll(src, "sort(", "rsort(")
-		}
-		fixed := rewritten(t, src)
-		parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-		if len(parsed.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) > 0 {
-			t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-		}
-		got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) > 0 {
-			t.Fatal(got)
-		}
+	for _, src := range []string{example, strings.ReplaceAll(example, "sort(", "rsort(")} {
+		reports(t, phpversion.PHP80, src)
+		reports(t, phpversion.PHP74, src)
 	}
 }
 
@@ -99,71 +84,13 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestCollisionOperandOrderAndStrictTypes(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$left", "$__custosMultisetCounts"))
-	if !strings.Contains(fixed, "$__custosMultiset1Counts") {
-		t.Fatal("collision")
-	}
-	rewritten(t, strings.Replace(example, "$left===$right", "$right===$left", 1))
-	rewritten(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
+func TestOperandOrderAndStrictTypes(t *testing.T) {
+	reports(t, phpversion.PHP80, strings.Replace(example, "$left===$right", "$right===$left", 1))
+	reports(t, phpversion.PHP80, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
 }
 
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	for _, descending := range []bool{false, true} {
-		src := example
-		if descending {
-			src = strings.ReplaceAll(src, "sort(", "rsort(")
-		}
-		fixed := rewritten(t, src)
-		for _, setup := range []string{
-			`$left=array();$right=array();`, `$left=array(1,2,2);$right=array(2,1,2);`, `$left=array(1,1,2);$right=array(1,2,2);`,
-			`$left=array(1);$right=array(1,2);`, `$left=array(PHP_INT_MIN,PHP_INT_MAX,0);$right=array(0,PHP_INT_MAX,PHP_INT_MIN);`,
-			`$left=array('a'=>1,8=>2);$right=array(2,1);`, `$left=array(1,2);$right=array(1,3);`,
-			`$left=array(1,'2');$right=array('2',1);`, `$left=array(1,true);$right=array(1,true);`,
-			`$left=array(1,2);$right=array(1,new Observed);`, `$left=array();$right=array(1,new Observed);`,
-			`$left=array(1,new Observed);$right=array();`, `$x=1;$left=array(&$x,2);$right=array(2,1);`,
-			`$x=1;$left=array(1,2);$right=array(2,&$x);`, `$left=array(1,2);$right=array(2,1);next($left);next($right);`,
-		} {
-			invoke := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); ` + setup + `$out=sameValues($left,$right);echo serialize(array($out,$left,$right,key($left),key($right)));`
-			before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+invoke).CombinedOutput()
-			if err != nil {
-				t.Fatalf("original %s: %s %v", setup, before, err)
-			}
-			after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke).CombinedOutput()
-			if err != nil {
-				t.Fatalf("fixed %s: %s %v", setup, after, err)
-			}
-			if string(before) != string(after) {
-				t.Errorf("descending%v %s: %s != %s", descending, setup, before, after)
-			}
-		}
-		program := strings.TrimPrefix(strings.Replace(src, "function sameValues(", "function beforeMulti(", 1), "<?php ") + strings.TrimPrefix(strings.Replace(fixed, "function sameValues(", "function afterMulti(", 1), "<?php ") + `mt_srand(182);for($n=0;$n<40;$n++){for($m=0;$m<40;$m++){$a=array();$b=array();for($i=0;$i<$n;$i++){$a[]=mt_rand(-3,3);}for($i=0;$i<$m;$i++){$b[]=mt_rand(-3,3);}if(beforeMulti($a,$b)!==afterMulti($a,$b)){exit(1);}}}echo 'ok';`
-		out, err := exec.Command(php, "-r", program).CombinedOutput()
-		if err != nil || string(out) != "ok" {
-			t.Fatalf("random multisets %v %s", err, out)
-		}
-	}
-}
-
-func TestMemoAndManyNames(t *testing.T) {
-	var src strings.Builder
-	src.WriteString("<?php function f(){")
-	for i := 0; i < 5000; i++ {
-		src.WriteString("$__custosMultiset")
-		if i > 0 {
-			src.WriteString(strconv.Itoa(i))
-		}
-		src.WriteString("Counts=1;")
-	}
-	src.WriteString("}")
-	file := syntax.ParseBest("a.php", []byte(src.String()), syntax.Options{})
-	if got := freshPrefix(file.Stmts[0].(*syntax.Function)); got != "$__custosMultiset5000" {
-		t.Fatal(got)
-	}
+func TestTicksMemo(t *testing.T) {
+	file := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	first, second := hasTicks(file), hasTicks(file)
 	if first || second {
 		t.Fatal("ticks")

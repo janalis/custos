@@ -6,7 +6,7 @@ title: RepeatedRangeBitwiseOr
 
 # RepeatedRangeBitwiseOr
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Answer repeated slice bitwise-OR queries through an indexed sparse table. Repeat
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12} [Before]
+```php{6,7,8,9,10,11,12}
 <?php
 
 function rangeMasks(array $values, array $queries)
@@ -33,209 +31,6 @@ function rangeMasks(array $values, array $queries)
     return $out;
 }
 ```
-
-```php [After fix]
-<?php
-
-function rangeMasks(array $values, array $queries)
-{
-    $__custosRangeOrCount = \count($values);
-    if (
-        $__custosRangeOrCount < 2
-        || $__custosRangeOrCount > \intdiv(\PHP_INT_MAX, 2)
-        || \count($queries) < $__custosRangeOrCount
-    ) {
-        unset(
-            $__custosRangeOrCount,
-            $__custosRangeOrKey,
-            $__custosRangeOrValue,
-            $__custosRangeOrQuery,
-            $__custosRangeOrValues,
-            $__custosRangeOrLogs,
-            $__custosRangeOrPowers,
-            $__custosRangeOrTable,
-            $__custosRangeOrPosition,
-            $__custosRangeOrHalf,
-            $__custosRangeOrWidth,
-            $__custosRangeOrLevel,
-            $__custosRangeOrLimit,
-            $__custosRangeOrCells,
-            $__custosRangeOrRow,
-            $__custosRangeOrOffset,
-            $__custosRangeOrLength,
-            $__custosRangeOrResult
-        );
-        $out = [];
-        foreach ($queries as $query) {
-            $mask = 0;
-            foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                $mask |= $value;
-            }
-            $out[] = $mask;
-        }
-
-        return $out;
-    }
-    foreach ($values as $__custosRangeOrKey => $__custosRangeOrValue) {
-        if (
-            !\is_int($__custosRangeOrValue)
-            || $__custosRangeOrValue < 0
-            || \ReflectionReference::fromArrayElement($values, $__custosRangeOrKey) !== null
-        ) {
-            unset(
-                $__custosRangeOrCount,
-                $__custosRangeOrKey,
-                $__custosRangeOrValue,
-                $__custosRangeOrQuery,
-                $__custosRangeOrValues,
-                $__custosRangeOrLogs,
-                $__custosRangeOrPowers,
-                $__custosRangeOrTable,
-                $__custosRangeOrPosition,
-                $__custosRangeOrHalf,
-                $__custosRangeOrWidth,
-                $__custosRangeOrLevel,
-                $__custosRangeOrLimit,
-                $__custosRangeOrCells,
-                $__custosRangeOrRow,
-                $__custosRangeOrOffset,
-                $__custosRangeOrLength,
-                $__custosRangeOrResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $mask = 0;
-                foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                    $mask |= $value;
-                }
-                $out[] = $mask;
-            }
-
-            return $out;
-        }
-    }
-    foreach ($queries as $__custosRangeOrKey => $__custosRangeOrQuery) {
-        if (
-            !\is_array($__custosRangeOrQuery)
-            || \count($__custosRangeOrQuery) !== 2
-            || !\array_key_exists(0, $__custosRangeOrQuery)
-            || !\array_key_exists(1, $__custosRangeOrQuery)
-            || !\is_int($__custosRangeOrQuery[0])
-            || !\is_int($__custosRangeOrQuery[1])
-            || $__custosRangeOrQuery[0] < 0
-            || $__custosRangeOrQuery[1] < 0
-            || \ReflectionReference::fromArrayElement($queries, $__custosRangeOrKey) !== null
-            || \ReflectionReference::fromArrayElement($__custosRangeOrQuery, 0) !== null
-            || \ReflectionReference::fromArrayElement($__custosRangeOrQuery, 1) !== null
-        ) {
-            unset(
-                $__custosRangeOrCount,
-                $__custosRangeOrKey,
-                $__custosRangeOrValue,
-                $__custosRangeOrQuery,
-                $__custosRangeOrValues,
-                $__custosRangeOrLogs,
-                $__custosRangeOrPowers,
-                $__custosRangeOrTable,
-                $__custosRangeOrPosition,
-                $__custosRangeOrHalf,
-                $__custosRangeOrWidth,
-                $__custosRangeOrLevel,
-                $__custosRangeOrLimit,
-                $__custosRangeOrCells,
-                $__custosRangeOrRow,
-                $__custosRangeOrOffset,
-                $__custosRangeOrLength,
-                $__custosRangeOrResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $mask = 0;
-                foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                    $mask |= $value;
-                }
-                $out[] = $mask;
-            }
-
-            return $out;
-        }
-    }
-    $__custosRangeOrValues = \array_values($values);
-    $__custosRangeOrTable = array($__custosRangeOrValues);
-    $__custosRangeOrPowers = array(1);
-    $__custosRangeOrLogs = array(0, 0);
-    for ($__custosRangeOrPosition = 2; $__custosRangeOrPosition <= $__custosRangeOrCount; $__custosRangeOrPosition++) {
-        $__custosRangeOrLogs[$__custosRangeOrPosition] = $__custosRangeOrLogs[\intdiv($__custosRangeOrPosition, 2)] + 1;
-    }
-    $__custosRangeOrHalf = 1;
-    $__custosRangeOrLevel = 1;
-    $__custosRangeOrCells = $__custosRangeOrCount;
-    while ($__custosRangeOrHalf <= \intdiv($__custosRangeOrCount, 2)) {
-        $__custosRangeOrWidth = $__custosRangeOrHalf * 2;
-        $__custosRangeOrLimit = $__custosRangeOrCount - $__custosRangeOrWidth + 1;
-        if ($__custosRangeOrCells > \PHP_INT_MAX - $__custosRangeOrLimit) {
-            unset(
-                $__custosRangeOrCount,
-                $__custosRangeOrKey,
-                $__custosRangeOrValue,
-                $__custosRangeOrQuery,
-                $__custosRangeOrValues,
-                $__custosRangeOrLogs,
-                $__custosRangeOrPowers,
-                $__custosRangeOrTable,
-                $__custosRangeOrPosition,
-                $__custosRangeOrHalf,
-                $__custosRangeOrWidth,
-                $__custosRangeOrLevel,
-                $__custosRangeOrLimit,
-                $__custosRangeOrCells,
-                $__custosRangeOrRow,
-                $__custosRangeOrOffset,
-                $__custosRangeOrLength,
-                $__custosRangeOrResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $mask = 0;
-                foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                    $mask |= $value;
-                }
-                $out[] = $mask;
-            }
-
-            return $out;
-        }
-        $__custosRangeOrCells += $__custosRangeOrLimit;
-        $__custosRangeOrRow = array();
-        for ($__custosRangeOrPosition = 0; $__custosRangeOrPosition < $__custosRangeOrLimit; $__custosRangeOrPosition++) {
-            $__custosRangeOrRow[$__custosRangeOrPosition] = $__custosRangeOrTable[$__custosRangeOrLevel - 1][$__custosRangeOrPosition] | $__custosRangeOrTable[$__custosRangeOrLevel - 1][$__custosRangeOrPosition + $__custosRangeOrHalf];
-        }
-        $__custosRangeOrTable[$__custosRangeOrLevel] = $__custosRangeOrRow;
-        $__custosRangeOrPowers[$__custosRangeOrLevel] = $__custosRangeOrWidth;
-        $__custosRangeOrLevel++;
-        $__custosRangeOrHalf = $__custosRangeOrWidth;
-    }
-    $__custosRangeOrResult = array();
-    foreach ($queries as $__custosRangeOrQuery) {
-        $__custosRangeOrOffset = $__custosRangeOrQuery[0];
-        $__custosRangeOrLength = $__custosRangeOrQuery[1];
-        if ($__custosRangeOrOffset >= $__custosRangeOrCount || $__custosRangeOrLength === 0) {
-            $__custosRangeOrResult[] = 0;
-            continue;
-        }
-        if ($__custosRangeOrLength > $__custosRangeOrCount - $__custosRangeOrOffset) {
-            $__custosRangeOrLength = $__custosRangeOrCount - $__custosRangeOrOffset;
-        }
-        $__custosRangeOrLevel = $__custosRangeOrLogs[$__custosRangeOrLength];
-        $__custosRangeOrWidth = $__custosRangeOrPowers[$__custosRangeOrLevel];
-        $__custosRangeOrResult[] = $__custosRangeOrTable[$__custosRangeOrLevel][$__custosRangeOrOffset] | $__custosRangeOrTable[$__custosRangeOrLevel][$__custosRangeOrOffset + $__custosRangeOrLength - $__custosRangeOrWidth];
-    }
-
-    return $__custosRangeOrResult;
-}
-```
-
-:::
 
 Reported:
 
@@ -255,15 +50,11 @@ Exclude altered operators, operands, bounds, initializers, keyed output, additio
 
 ## Fix
 
-From PHP 8.0 offer a risky guarded whole-callable rewrite. Require at least two values and at least as many queries as values. Fully validate all value cells as nonreferenced, nonnegative native integers and all query cells as nonreferenced exact two-element arrays with keys 0 and 1 containing nonreferenced nonnegative native integers. Otherwise run the original body after temporary cleanup.
-
-Normalize values in iteration order and construct powers-of-two interval OR values and integer floor logarithms. Answer each nonempty query with two possibly overlapping indexed blocks. Clamp length against the remaining input before adding offsets. Zero length and out-of-range offsets yield zero. Check table-size, doubling and index arithmetic before indexed processing; unsupported sizes retain the original implementation. Preserve query order, sequential output keys and input pointer state. Negative offsets or lengths and unsupported values preserve native coercions, warnings, errors and side effects through fallback.
-
-Reject fixes around comments, ticks and line-number magic constants. Generated locals are fresh. Extra memory and eager validation require risky-fix opt-in.
+No quick-fix. For nonnegative integer values and two-element nonnegative integer queries held without references, build a sparse table whose level k holds the OR of each block of 2^k consecutive values, then answer each nonempty query by OR-ing the two possibly overlapping blocks that cover the clamped range; empty or out-of-range queries yield zero. This takes O(n log n + q) time and O(n log n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, guard the table size and keep the original loops as a fallback, adding more code than it removes.
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Configure
 

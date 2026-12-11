@@ -2,15 +2,12 @@
 package repeatedwindowdistinctcount
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Maintain rolling distinct counts: repeated slice deduplication can become expected O(n) time for integer windows."
@@ -113,11 +110,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
 		return
 	}
-	var fixes []diagnostic.Fix
-	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		fixes = []diagnostic.Fix{optimize(ctx, fn, input, width)}
-	}
-	ctx.ReportNode(loop, message, fixes...)
+	ctx.ReportNode(loop, message)
 }
 
 func text(ctx *analysis.Context, n syntax.Node) string {
@@ -186,67 +179,4 @@ func nativeArgs(ctx *analysis.Context, e syntax.Expr, name string, count int) []
 		args[index] = arg.Value
 	}
 	return args
-}
-
-func optimize(ctx *analysis.Context, fn *syntax.Function, input, width string) diagnostic.Fix {
-	const base = "__custosWindowDistinct"
-	suffixes := []string{"Key", "Value", "Length", "Values", "Frequencies", "Distinct", "Index", "Old", "Result"}
-	used := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			used[v.Name] = true
-		}
-		return true
-	})
-	prefix := base
-	for candidate := 1; ; candidate++ {
-		free := true
-		for _, suffix := range suffixes {
-			if used[prefix+suffix] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-		prefix = fmt.Sprintf("%s%d", base, candidate)
-	}
-	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-if (@WIDTH@ < 1) {@FALLBACK@}
-@PREFIX@Length = \count(@INPUT@);
-if (@WIDTH@ > @PREFIX@Length) {return array();}
-foreach (@INPUT@ as @PREFIX@Key => @PREFIX@Value) {
-if (!\is_int(@PREFIX@Value) || \ReflectionReference::fromArrayElement(@INPUT@, @PREFIX@Key) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-@PREFIX@Values = \array_values(@INPUT@);
-@PREFIX@Frequencies = array();
-@PREFIX@Distinct = 0;
-for (@PREFIX@Index = 0; @PREFIX@Index < @WIDTH@; ++@PREFIX@Index) {
-@PREFIX@Value = @PREFIX@Values[@PREFIX@Index];
-if (isset(@PREFIX@Frequencies[@PREFIX@Value])) {++@PREFIX@Frequencies[@PREFIX@Value];} else {@PREFIX@Frequencies[@PREFIX@Value] = 1; ++@PREFIX@Distinct;}
-}
-@PREFIX@Result = array(@PREFIX@Distinct);
-for (@PREFIX@Index = @WIDTH@; @PREFIX@Index < @PREFIX@Length; ++@PREFIX@Index) {
-@PREFIX@Old = @PREFIX@Values[@PREFIX@Index - @WIDTH@];
---@PREFIX@Frequencies[@PREFIX@Old];
-if (@PREFIX@Frequencies[@PREFIX@Old] === 0) {unset(@PREFIX@Frequencies[@PREFIX@Old]); --@PREFIX@Distinct;}
-@PREFIX@Value = @PREFIX@Values[@PREFIX@Index];
-if (isset(@PREFIX@Frequencies[@PREFIX@Value])) {++@PREFIX@Frequencies[@PREFIX@Value];} else {@PREFIX@Frequencies[@PREFIX@Value] = 1; ++@PREFIX@Distinct;}
-@PREFIX@Result[] = @PREFIX@Distinct;
-}
-return @PREFIX@Result;
-}`
-	replacement := strings.NewReplacer("@INPUT@", "$"+input, "@WIDTH@", "$"+width, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Maintain rolling integer frequencies (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
 }

@@ -6,7 +6,7 @@ title: QuadraticTwoSumSearch
 
 # QuadraticTwoSumSearch
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Look up integer complements instead of testing every pair of positions. A hash s
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12} [Before]
+```php{6,7,8,9,10,11,12}
 <?php
 
 function has_pair(array $values, int $target)
@@ -33,75 +31,6 @@ function has_pair(array $values, int $target)
     return false;
 }
 ```
-
-```php [After fix]
-<?php
-
-function has_pair(array $values, int $target)
-{
-    $__custosTwoSumPosition = 0;
-    foreach ($values as $__custosTwoSumKey => $__custosTwoSumValue) {
-        if (
-            $__custosTwoSumKey !== $__custosTwoSumPosition
-            || !\is_int($__custosTwoSumValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosTwoSumKey) !== null
-        ) {
-            unset(
-                $__custosTwoSumPosition,
-                $__custosTwoSumKey,
-                $__custosTwoSumValue,
-                $__custosTwoSumSeen,
-                $__custosTwoSumComplement
-            );
-            $n = count($values);
-            for ($i = 0; $i < $n; ++$i) {
-                for ($j = $i + 1; $j < $n; ++$j) {
-                    if ($values[$i] + $values[$j] === $target) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-        if (
-            ($__custosTwoSumValue > 0 && $target < \PHP_INT_MIN + $__custosTwoSumValue)
-            || ($__custosTwoSumValue < 0 && $target > \PHP_INT_MAX + $__custosTwoSumValue)
-        ) {
-            unset(
-                $__custosTwoSumPosition,
-                $__custosTwoSumKey,
-                $__custosTwoSumValue,
-                $__custosTwoSumSeen,
-                $__custosTwoSumComplement
-            );
-            $n = count($values);
-            for ($i = 0; $i < $n; ++$i) {
-                for ($j = $i + 1; $j < $n; ++$j) {
-                    if ($values[$i] + $values[$j] === $target) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-        $__custosTwoSumPosition++;
-    }
-    $__custosTwoSumSeen = array();
-    foreach ($values as $__custosTwoSumValue) {
-        $__custosTwoSumComplement = $target - $__custosTwoSumValue;
-        if (isset($__custosTwoSumSeen[$__custosTwoSumComplement])) {
-            return true;
-        }
-        $__custosTwoSumSeen[$__custosTwoSumValue] = true;
-    }
-
-    return false;
-}
-```
-
-:::
 
 Reported:
 
@@ -123,15 +52,11 @@ Other bodies, changed loop boundaries, shared index roles, different arithmetic,
 
 ## Fix
 
-From PHP 8.0, offer an explicitly risky whole-function rewrite when there are no comments or ticks. Validate the complete input before searching: keys must form the insertion-ordered integer list zero through n-1, every value must be an integer and no element may be referenced. Check references with the builtin reflection facility.
-
-For each value, establish that target minus value fits the integer range without first performing that subtraction. For positive values, compare the target with the integer minimum plus that value; for negative values, compare with the integer maximum plus that value. An unsupported input or potentially overflowing complement runs the original body after releasing generated temporaries. This retains original coercions, addition overflow behavior, errors, warnings and early matches, including when an unsupported value appears after a matching pair.
-
-Only after all validation succeeds, traverse the input again. Compute each complement, test whether an earlier value has that complement, then insert the current value. Looking up before inserting preserves the requirement for distinct positions and correctly handles duplicate values. Return the original boolean result. Generated locals do not collide with the original function. Additional memory and changed evaluation timing require risky-fix opt-in.
+No quick-fix. A faster version can be written by hand: walk the values once, look up whether the target minus the current value is already in a hash set of earlier values, and only then add the current value. This runs in expected O(n) time with O(n) extra memory, but it is only equivalent when every value is an integer, the input is a plain list without references and the complement cannot overflow. Guarding all of that automatically would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
+Diagnostics have no gating.
 
 ## Configure
 

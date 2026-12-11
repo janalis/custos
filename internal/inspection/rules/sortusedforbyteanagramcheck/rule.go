@@ -142,7 +142,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	var fixes []diagnostic.Fix
 	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		text := "{return \\count_chars($" + left + ",1) === \\count_chars($" + right + ",1);}"
+		in := astquery.LineIndent(ctx.File.Src, body.Span().Start)
+		text := "{\n" + in + astquery.StepIndent(ctx.File, body, in) + "return \\count_chars($" + left + ", 1) === \\count_chars($" + right + ", 1);\n" + in + "}"
 		fixes = []diagnostic.Fix{{Title: "Compare byte histograms", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 	}
 	ctx.ReportNode(body.Stmts[2], "Compare byte histograms: splitting and sorting anagrams can become O(n+m) time with fixed-alphabet auxiliary space.", fixes...)

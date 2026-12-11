@@ -29,7 +29,7 @@ func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
 }
 
 func TestAlgorithm(t *testing.T) {
-	for _, change := range [][2]string{{"not present", ""}, {"$result", "$__custosStringPrepend"}, {"$fragments", "$__custosStringPrependKey"}, {"'';", "\"\";"}} {
+	for _, change := range [][2]string{{"not present", ""}, {"$result", "$__custos"}, {"$fragments", "$__custosKey"}, {"{\n    $result", "{ $result"}, {"'';", "\"\";"}} {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("prepend.php", []byte(src), syntax.Options{}))

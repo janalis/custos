@@ -106,9 +106,9 @@ func TestRejectedShapes(t *testing.T) {
 }
 
 func TestCollisionAndSingleStatements(t *testing.T) {
-	src := strings.ReplaceAll(example, "$result", "$__custosDeduplication")
+	src := strings.ReplaceAll(example, "$result", "$__custosInts")
 	fixed := rewritten(t, src)
-	if !strings.Contains(fixed, "$__custosDeduplication_Seen") {
+	if !strings.Contains(fixed, "$__custos_Ints") {
 		t.Fatal("collision")
 	}
 	src = strings.Replace(example, "{ if(!in_array($value,$result,true)) { $result[]=$value; } }", "if(!in_array($value,$result,true)) $result[]=$value;", 1)
@@ -125,7 +125,9 @@ func TestPHPBehavior(t *testing.T) {
 		`$values=array();`, `$values=array(1,1,'1',2,'2','01',1,'1');`, `$values=array(3=>1,9=>2,'a'=>1);`,
 		`$values=array(1,true,1,false,null,null);`, `$values=array(1.5,1.5);`, `$values=array(array(1),array(1));`,
 		`$o=new Observed;$values=array($o,$o);`, `$values=array(1,new Observed);`, `$x=1;$values=array(&$x,1);`,
-		`$values=array(2,1,2);next($values);`,
+		`$values=array(2,1,2);next($values);`, `$values=array('1','01','1','-0','','',"\0",'9223372036854775808','-9223372036854775808','a');`,
+		`$x='1';$values=array(&$x,'2',&$x);$out=uniqueValues($values);$x='changed';echo serialize($out);`, `$x=1;$values=array(2,&$x,&$x);$out=uniqueValues($values);$x=7;echo serialize($out);`,
+		`$values=array(PHP_INT_MIN,PHP_INT_MAX,0,-1,PHP_INT_MIN);`,
 	} {
 		invoke := `class Observed {function __destruct(){echo 'destroy';}} ` + setup + `$out=uniqueValues($values);echo serialize(array($out,key($out),current($out)));`
 		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke).CombinedOutput()

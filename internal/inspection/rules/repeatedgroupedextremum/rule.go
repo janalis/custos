@@ -2,15 +2,12 @@
 package repeatedgroupedextremum
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 type rule struct{}
@@ -22,56 +19,11 @@ func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunctio
 func (rule) Semantic()                {}
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
-	shape, ok := recognize(ctx, fn)
+	outer, ok := recognize(ctx, fn)
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(shape.outer, "Find extrema by group once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; preserve strict groups and empty-match exceptions.")
-		return
-	}
-	p := freshPrefix(fn)
-	raw := func(n syntax.Node) string { return string(ctx.File.Src[n.Span().Start:n.Span().End]) }
-	keys, rows := "$"+fn.Params[0].Var.Name, "$"+fn.Params[1].Var.Name
-	field := raw(shape.field)
-	amountField := raw(shape.amount)
-	old := raw(fn.Body)
-	cleanup := "unset(" + p + "Buckets," + p + "Key," + p + "Row," + p + "Field," + p + "Index," + p + "Result," + p + "Position," + p + "FieldKey," + p + "Amount);"
-	fallback := cleanup + old[1:len(old)-1]
-	// Tokens are substituted after formatting to keep the generated PHP readable.
-	template := `{
-if (!\is_array(@KEYS@) || !\is_array(@ROWS@)) {@FALLBACK@}
-foreach (@KEYS@ as @P@Position => @P@Key) {if ((!\is_int(@P@Key) && !\is_string(@P@Key)) || \ReflectionReference::fromArrayElement(@KEYS@, @P@Position) !== null) {@FALLBACK@}}
-@P@Buckets = array();
-foreach (@ROWS@ as @P@Position => @P@Row) {
-if (\ReflectionReference::fromArrayElement(@ROWS@, @P@Position) !== null || !\is_array(@P@Row) || !\array_key_exists(@FIELD@, @P@Row) || !\array_key_exists(@AMOUNT@, @P@Row) || (!\is_int(@P@Row[@FIELD@]) && !\is_string(@P@Row[@FIELD@]))) {@FALLBACK@}
-foreach (@P@Row as @P@FieldKey => @P@Field) {if ((!\is_scalar(@P@Field) && @P@Field !== null) || \ReflectionReference::fromArrayElement(@P@Row, @P@FieldKey) !== null) {@FALLBACK@}}
-@P@Index = (\is_int(@P@Row[@FIELD@]) ? 'i:' : 's:') . @P@Row[@FIELD@];
-@P@Amount = @P@Row[@AMOUNT@];
-if (!\is_int(@P@Amount)) {@FALLBACK@}
-if (!isset(@P@Buckets[@P@Index]) || @P@Amount @COMPARE@ @P@Buckets[@P@Index]) {@P@Buckets[@P@Index] = @P@Amount;}
-}
-@P@Result = array();
-foreach (@KEYS@ as @P@Key) {
-@P@Index = (\is_int(@P@Key) ? 'i:' : 's:') . @P@Key;
-if (!isset(@P@Buckets[@P@Index])) {@FALLBACK@}
-@P@Result[@P@Key] = @P@Buckets[@P@Index];
-}
-return @P@Result;
-}`
-	comparison := "<"
-	if shape.operation == "max" {
-		comparison = ">"
-	}
-	text := strings.NewReplacer("@COMPARE@", comparison, "@KEYS@", keys, "@ROWS@", rows, "@FIELD@", field, "@AMOUNT@", amountField, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(shape.outer, "Find extrema by group once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; preserve strict groups and empty-match exceptions.", diagnostic.Fix{Title: "Index grouped extrema (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
-}
-
-type groupedExtremum struct {
-	outer     *syntax.Foreach
-	field     *syntax.Literal
-	amount    *syntax.Literal
-	operation string
+	ctx.ReportNode(outer, "Find extrema by group once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; preserve strict groups and empty-match exceptions.")
 }
 
 func variable(n syntax.Node) string {
@@ -91,9 +43,9 @@ func sole(n syntax.Stmt) syntax.Stmt {
 	return n
 }
 
-func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedExtremum, bool) {
+func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, bool) {
 	file := ctx.File
-	no := groupedExtremum{}
+	var no *syntax.Foreach
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(file, fn.Body.Span()) {
 		return no, false
 	}
@@ -184,8 +136,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedExtremum, boo
 	if !ok || variable(fetch.Var) != variable(inner.Value) {
 		return no, false
 	}
-	field, ok := fetch.Dim.(*syntax.Literal)
-	if !ok || field.LitKind != syntax.LitString {
+	if field, ok := fetch.Dim.(*syntax.Literal); !ok || field.LitKind != syntax.LitString {
 		return no, false
 	}
 	stmt, ok := sole(test.Body).(*syntax.ExprStmt)
@@ -205,8 +156,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedExtremum, boo
 	if !ok || variable(amountFetch.Var) != variable(inner.Value) {
 		return no, false
 	}
-	amount, ok := amountFetch.Dim.(*syntax.Literal)
-	if !ok || amount.LitKind != syntax.LitString {
+	if amount, ok := amountFetch.Dim.(*syntax.Literal); !ok || amount.LitKind != syntax.LitString {
 		return no, false
 	}
 
@@ -218,7 +168,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedExtremum, boo
 	if !ok || outputAssign.ByRef || outputAssign.Op.Kind != syntax.TEqual {
 		return no, false
 	}
-	call, operation := semanticquery.GlobalCall(ctx, outputAssign.Value, "min", "max")
+	call, _ := semanticquery.GlobalCall(ctx, outputAssign.Value, "min", "max")
 	if call == nil || call.Args == nil || len(call.Args.Args) != 1 {
 		return no, false
 	}
@@ -234,33 +184,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedExtremum, boo
 	if !ok || variable(ret.Expr) != out {
 		return no, false
 	}
-	return groupedExtremum{outer, field, amount, operation}, true
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosGroupedExtremum"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Buckets", "Key", "Row", "Field", "Index", "Result", "Position", "FieldKey", "Amount"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
+	return outer, true
 }
 
 type ticksKey struct{}

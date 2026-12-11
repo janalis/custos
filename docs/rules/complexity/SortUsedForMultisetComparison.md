@@ -6,7 +6,7 @@ title: SortUsedForMultisetComparison
 
 # SortUsedForMultisetComparison
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Compare integer frequencies instead of sorting both arrays: O(n*log(n)+m*log(m))
 
 ## Example
 
-::: code-group
-
-```php{5} [Before]
+```php{5}
 <?php
 
 function sameValues(array $left, array $right)
@@ -27,60 +25,6 @@ function sameValues(array $left, array $right)
     return $left === $right;
 }
 ```
-
-```php [After fix]
-<?php
-
-function sameValues(array $left, array $right)
-{
-    foreach ($left as $__custosMultisetKey => $__custosMultisetValue) {
-        if (
-            !\is_int($__custosMultisetValue)
-            || \ReflectionReference::fromArrayElement($left, $__custosMultisetKey) !== null
-        ) {
-            unset($__custosMultisetCounts, $__custosMultisetKey, $__custosMultisetValue);
-            sort($left);
-            sort($right);
-
-            return $left === $right;
-        }
-    }
-    foreach ($right as $__custosMultisetKey => $__custosMultisetValue) {
-        if (
-            !\is_int($__custosMultisetValue)
-            || \ReflectionReference::fromArrayElement($right, $__custosMultisetKey) !== null
-        ) {
-            unset($__custosMultisetCounts, $__custosMultisetKey, $__custosMultisetValue);
-            sort($left);
-            sort($right);
-
-            return $left === $right;
-        }
-    }
-    if (\count($left) !== \count($right)) {
-        return false;
-    }
-    $__custosMultisetCounts = array();
-    foreach ($left as $__custosMultisetValue) {
-        $__custosMultisetCounts[$__custosMultisetValue] = isset(
-            $__custosMultisetCounts[$__custosMultisetValue]
-        ) ? $__custosMultisetCounts[$__custosMultisetValue] + 1 : 1;
-    }
-    foreach ($right as $__custosMultisetValue) {
-        if (
-            !isset($__custosMultisetCounts[$__custosMultisetValue])
-            || $__custosMultisetCounts[$__custosMultisetValue] === 0
-        ) {
-            return false;
-        }
-        --$__custosMultisetCounts[$__custosMultisetValue];
-    }
-
-    return true;
-}
-```
-
-:::
 
 Reported:
 
@@ -98,11 +42,11 @@ Exclude mixed sort directions, different comparison operators, custom sorting fu
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite accepting only nonreferenced integer elements in both arrays. Fully validate both arrays before returning false for unequal lengths or missing frequencies. Count each integer from the first array, then consume one occurrence for every entry of the second. Return true only when the multisets have equal multiplicities. Original array keys do not affect the result because both original sort calls reindex their arrays. Preserve caller inputs and their internal pointers. For unsupported input, release all generated temporary references before executing the original body. Eager validation and extra memory require risky-fix opt-in.
+No quick-fix. Comparing lengths first, then counting each value of the first array in a hash map and consuming one count per value of the second, answers the same question in expected linear time with linear extra memory. It holds when both arrays contain only integers, since sorting compares other types with loose rules that a frequency map does not reproduce. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+Reporting has no version restriction.
 
 ## Configure
 

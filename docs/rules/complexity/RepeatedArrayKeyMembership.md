@@ -37,13 +37,9 @@ function keyMembership(array $needles, array $map)
 {
     $result = [];
     foreach ($needles as $needle) {
-        $result[] = (\is_int($needle) ? \array_key_exists($needle, $map) : (\is_string($needle) ? ((\array_key_first(
-            array($needle => true)
-        ) === $needle) ? \array_key_exists($needle, $map) : in_array(
-            $needle,
-            array_keys($map),
-            true
-        )) : false));
+        $result[] = \is_int($needle) || \is_string($needle) && \array_key_first([$needle => true]) === $needle
+            ? \array_key_exists($needle, $map)
+            : in_array($needle, array_keys($map), true);
     }
 
     return $result;
@@ -68,9 +64,9 @@ Reference or keyed iteration, different append or return values, loose membershi
 
 ## Fix
 
-On PHP 8.0 or later, offer a safe expression-only quick-fix with no risky opt-in. Integer needles use the fully qualified array_key_exists call directly. A string needle qualifies for direct lookup only when the first key of the one-entry array built from that needle is strictly identical to the original string. If normalization would coerce the string to an integer, execute the original strict array_keys membership expression instead: internal arrays such as get_defined_vars results can contain raw numeric-string keys that direct array_key_exists cannot distinguish from integer keys. Preserve noncanonical numeric strings, integer-boundary strings, binary keys and the platform’s actual key rules. Other needle types return false without coercion.
+On PHP 8.0 or later, offer a safe expression-only quick-fix with no risky opt-in. Integer needles use the fully qualified array_key_exists call directly. A string needle qualifies for direct lookup only when the first key of the one-entry array built from that needle is strictly identical to the original string. If normalization would coerce the string to an integer, the original strict array_keys membership expression runs instead: internal arrays such as get_defined_vars results can contain raw numeric-string keys that direct array_key_exists cannot distinguish from integer keys. Preserve noncanonical numeric strings, integer-boundary strings, binary keys and the platform’s actual key rules. Every other needle, including a string that would be coerced and any non-key type such as a float, boolean, null, array or object, keeps the original strict membership expression, which never coerces and returns false for non-key types.
 
-Retain the original function, loop, variables and output assignment. Do not inspect or copy map values, so entries with null values still count as present and objects or references in the map retain their behavior. Preserve input pointers, reference cells, strict key types and local variable lifetimes. Fully qualified builtin names prevent namespace shadowing. No quick-fix is offered on earlier PHP versions.
+Write the condition on the assignment line and each branch on its own continuation line, one level deeper. Retain the original function, loop, variables and output assignment. Do not inspect or copy map values, so entries with null values still count as present and objects or references in the map retain their behavior. Preserve input pointers, reference cells, strict key types and local variable lifetimes. Fully qualified builtin names prevent namespace shadowing. No quick-fix is offered on earlier PHP versions.
 
 ## PHP versions
 

@@ -45,29 +45,21 @@ function distinctLength(string $text)
 
 function distinctLength(string $text)
 {
-    $__custosDistinct45_0Count = \strlen($text);
-    $__custosDistinct45_0Last = \array_fill(0, 256, -1);
-    $__custosDistinct45_0Left = 0;
+    $__custosCount = \strlen($text);
+    $__custosLast = \array_fill(0, 256, -1);
+    $__custosLeft = 0;
     $best = 0;
-    for ($__custosDistinct45_0Position = 0; $__custosDistinct45_0Position < $__custosDistinct45_0Count; $__custosDistinct45_0Position++) {
-        $__custosDistinct45_0Byte = \ord($text[$__custosDistinct45_0Position]);
-        if ($__custosDistinct45_0Last[$__custosDistinct45_0Byte] >= $__custosDistinct45_0Left) {
-            $__custosDistinct45_0Left = $__custosDistinct45_0Last[$__custosDistinct45_0Byte] + 1;
+    for ($__custosPosition = 0; $__custosPosition < $__custosCount; ++$__custosPosition) {
+        $__custosByte = \ord($text[$__custosPosition]);
+        if ($__custosLast[$__custosByte] >= $__custosLeft) {
+            $__custosLeft = $__custosLast[$__custosByte] + 1;
         }
-        $__custosDistinct45_0Last[$__custosDistinct45_0Byte] = $__custosDistinct45_0Position;
-        $__custosDistinct45_0Length = $__custosDistinct45_0Position - $__custosDistinct45_0Left + 1;
-        if ($__custosDistinct45_0Length > $best) {
-            $best = $__custosDistinct45_0Length;
+        $__custosLast[$__custosByte] = $__custosPosition;
+        $__custosLength = $__custosPosition - $__custosLeft + 1;
+        if ($__custosLength > $best) {
+            $best = $__custosLength;
         }
     }
-    unset(
-        $__custosDistinct45_0Count,
-        $__custosDistinct45_0Last,
-        $__custosDistinct45_0Left,
-        $__custosDistinct45_0Position,
-        $__custosDistinct45_0Byte,
-        $__custosDistinct45_0Length
-    );
 
     return $best;
 }
@@ -91,7 +83,7 @@ All roles use distinct ordinary locals. Strlen resolves to the global builtin wi
 
 Offer a risky sliding-window optimization on PHP 8.0 or later. Use a 256-entry table of last byte positions, initialized to minus one. For each ordinal byte, move the window start past its previous occurrence only when that occurrence lies in the current window. Update the byte's last position and the greatest window length. Treat input as bytes, preserving NUL, all byte values, invalid UTF-8 and empty input. The answer is a byte length, not a Unicode character or grapheme count.
 
-Preserve the original string parameter and callable signature. Fresh local names avoid source locals and nested captures, and temporaries are cleared before returning. The additional byte table and changed evaluation schedule require risky opt-in.
+Preserve the original string parameter and callable signature. Fresh local names avoid source locals and nested captures; the temporaries hold only integers and the byte table, so they are left to end with the function's scope. The additional byte table and changed evaluation schedule require risky opt-in.
 
 ## PHP versions
 

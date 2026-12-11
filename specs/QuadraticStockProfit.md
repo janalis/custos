@@ -28,9 +28,7 @@ The best-profit update may instead assign resolved global `max(current best, cur
 
 ## Fix
 
-Offer a risky minimum-price optimization on PHP 8.0 or later. Validate the full input as a nonreference list of nonnegative native integers. This makes every price difference representable as an integer. Track the smallest price and the greatest difference from it while visiting each price once. Preserve zero profit for empty, singleton, equal-price and decreasing-price inputs, including the original allowance of making no trade.
-
-Unsupported inputs execute the original body after all generated temporaries have been cleared, preserving arithmetic, errors, object lifetimes, keys and input pointers. Earlier inspection requires risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+No quick-fix. When the prices form a list of plain nonnegative integers without references, a single pass can keep the lowest price seen so far and the best difference between the current price and that minimum, which takes linear time and constant extra memory. That rewrite is left to the developer: a safe automatic version would have to validate the input and keep the original loops as a fallback for every other input, adding more code than it removes.
 
 ## Options
 
@@ -57,73 +55,6 @@ function stockProfit(array $prices)
             }
         }
     }</warning>
-
-    return $best;
-}
-```
-
-```php
-<?php
-
-function stockProfit(array $prices)
-{
-    $__custosStock43_0Ordinal = 0;
-    $__custosStock43_0Ok = true;
-    foreach ($prices as $__custosStock43_0Key => $__custosStock43_0Value) {
-        if (
-            $__custosStock43_0Key !== $__custosStock43_0Ordinal
-            || !\is_int($__custosStock43_0Value)
-            || $__custosStock43_0Value < 0
-            || \ReflectionReference::fromArrayElement($prices, $__custosStock43_0Key) !== null
-        ) {
-            $__custosStock43_0Ok = false;
-            break;
-        }
-        $__custosStock43_0Ordinal++;
-    }
-    unset($__custosStock43_0Key, $__custosStock43_0Value);
-    if ($__custosStock43_0Ok) {
-        $__custosStock43_0Minimum = \PHP_INT_MAX;
-        $best = 0;
-        foreach ($prices as $__custosStock43_0Value) {
-            if ($__custosStock43_0Value < $__custosStock43_0Minimum) {
-                $__custosStock43_0Minimum = $__custosStock43_0Value;
-            }
-            $__custosStock43_0Profit = $__custosStock43_0Value - $__custosStock43_0Minimum;
-            if ($__custosStock43_0Profit > $best) {
-                $best = $__custosStock43_0Profit;
-            }
-        }
-        unset(
-            $__custosStock43_0Ordinal,
-            $__custosStock43_0Key,
-            $__custosStock43_0Value,
-            $__custosStock43_0Ok,
-            $__custosStock43_0Minimum,
-            $__custosStock43_0Profit
-        );
-
-        return $best;
-    }
-    unset(
-        $__custosStock43_0Ordinal,
-        $__custosStock43_0Key,
-        $__custosStock43_0Value,
-        $__custosStock43_0Ok,
-        $__custosStock43_0Minimum,
-        $__custosStock43_0Profit
-    );
-
-    $size = count($prices);
-    $best = 0;
-    for ($buy = 0; $buy < $size; ++$buy) {
-        for ($sell = $buy + 1; $sell < $size; ++$sell) {
-            $profit = $prices[$sell] - $prices[$buy];
-            if ($profit > $best) {
-                $best = $profit;
-            }
-        }
-    }
 
     return $best;
 }

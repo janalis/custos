@@ -2,15 +2,11 @@
 package repeatedrangeextremum
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index repeated range extrema: O(n*q) slicing and scanning can become O(n+q log n) time with O(n) auxiliary space."
@@ -144,107 +140,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != out {
 		return
 	}
-	ctx.ReportNode(loop, message, fix(ctx, fn, values, queries, operation)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, values, queries, operation string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	prefix := "$" + freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + prefix + "Count," + prefix + "Value," + prefix + "Key," + prefix + "Tree," + prefix + "Leaf," + prefix + "Node," + prefix + "Child," + prefix + "Depth," + prefix + "QueryKey," + prefix + "Query," + prefix + "Offset," + prefix + "Length," + prefix + "Left," + prefix + "Right," + prefix + "Best," + prefix + "Index," + prefix + "Result);" + body[1:len(body)-1]
-	better := "<"
-	if operation == "max" {
-		better = ">"
-	}
-	replacement := fmt.Sprintf(`{
-%[3]sCount = \count($%[1]s);
-if (%[3]sCount < 2 || \count($%[2]s) < %[3]sCount || %[3]sCount > \intdiv(\PHP_INT_MAX, 2)) {%[4]s}
-foreach ($%[1]s as %[3]sKey => %[3]sValue) {
-if (!\is_int(%[3]sValue) || \ReflectionReference::fromArrayElement($%[1]s, %[3]sKey) !== null) {%[4]s}
-}
-%[3]sTree = \array_fill(0, %[3]sCount * 2, 0);
-%[3]sLeaf = %[3]sCount;
-foreach ($%[1]s as %[3]sValue) {%[3]sTree[%[3]sLeaf] = %[3]sValue; %[3]sLeaf++;}
-for (%[3]sNode = %[3]sCount - 1; %[3]sNode > 0; %[3]sNode--) {
-%[3]sChild = %[3]sNode * 2;
-%[3]sTree[%[3]sNode] = %[3]sTree[%[3]sChild] %[5]s %[3]sTree[%[3]sChild + 1] ? %[3]sTree[%[3]sChild] : %[3]sTree[%[3]sChild + 1];
-}
-%[3]sDepth = 0;
-for (%[3]sNode = %[3]sCount * 2 - 1; %[3]sNode > 0; %[3]sNode = \intdiv(%[3]sNode, 2)) {%[3]sDepth++;}
-%[3]sResult = array();
-foreach ($%[2]s as %[3]sQueryKey => %[3]sQuery) {
-if (!\is_array(%[3]sQuery) || \count(%[3]sQuery) !== 2 || !\array_key_exists(0, %[3]sQuery) || !\array_key_exists(1, %[3]sQuery) || !\is_int(%[3]sQuery[0]) || !\is_int(%[3]sQuery[1]) || %[3]sQuery[0] < 0 || %[3]sQuery[1] <= 0 || \ReflectionReference::fromArrayElement($%[2]s, %[3]sQueryKey) !== null || \ReflectionReference::fromArrayElement(%[3]sQuery, 0) !== null || \ReflectionReference::fromArrayElement(%[3]sQuery, 1) !== null) {%[4]s}
-%[3]sOffset = %[3]sQuery[0];
-if (%[3]sOffset >= %[3]sCount) {%[4]s}
-%[3]sLength = %[3]sQuery[1];
-if (%[3]sLength > %[3]sCount - %[3]sOffset) {%[3]sLength = %[3]sCount - %[3]sOffset;}
-%[3]sLeft = %[3]sCount + %[3]sOffset;
-%[3]sRight = %[3]sLeft + %[3]sLength;
-%[3]sBest = %[3]sTree[%[3]sLeft];
-if (%[3]sLength <= %[3]sDepth) {
-for (%[3]sIndex = %[3]sLeft + 1; %[3]sIndex < %[3]sRight; %[3]sIndex++) {
-if (%[3]sTree[%[3]sIndex] %[5]s %[3]sBest) {%[3]sBest = %[3]sTree[%[3]sIndex];}
-}
-} else {
-while (%[3]sLeft < %[3]sRight) {
-if (%[3]sLeft %% 2 !== 0) {if (%[3]sTree[%[3]sLeft] %[5]s %[3]sBest) {%[3]sBest = %[3]sTree[%[3]sLeft];} %[3]sLeft++;}
-if (%[3]sRight %% 2 !== 0) {%[3]sRight--;if (%[3]sTree[%[3]sRight] %[5]s %[3]sBest) {%[3]sBest = %[3]sTree[%[3]sRight];}}
-%[3]sLeft = \intdiv(%[3]sLeft, 2);
-%[3]sRight = \intdiv(%[3]sRight, 2);
-}
-}
-%[3]sResult[] = %[3]sBest;
-}
-return %[3]sResult;
-}`, values, queries, prefix, fallback, better)
-	return []diagnostic.Fix{{Title: "Index repeated integer range extrema", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRangeExtremum"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Value", "Key", "Tree", "Leaf", "Node", "Child", "Depth", "QueryKey", "Query", "Offset", "Length", "Left", "Right", "Best", "Index", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(loop, message)
 }

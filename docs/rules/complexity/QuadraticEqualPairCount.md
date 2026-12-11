@@ -6,7 +6,7 @@ title: QuadraticEqualPairCount
 
 # QuadraticEqualPairCount
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Count prior occurrences instead of comparing every pair: O(n²) strict equal-pai
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13} [Before]
+```php{7,8,9,10,11,12,13}
 <?php
 
 function equalPairs(array $values)
@@ -35,78 +33,6 @@ function equalPairs(array $values)
 }
 ```
 
-```php [After fix]
-<?php
-
-function equalPairs(array $values)
-{
-    $__custosEqualPairsCounts = array();
-    $__custosEqualPairsTotal = 0;
-    $__custosEqualPairsExpected = 0;
-    foreach ($values as $__custosEqualPairsKey => $__custosEqualPairsValue) {
-        if (
-            $__custosEqualPairsKey !== $__custosEqualPairsExpected
-            || (!\is_int($__custosEqualPairsValue) && !\is_string($__custosEqualPairsValue))
-            || \ReflectionReference::fromArrayElement($values, $__custosEqualPairsKey) !== null
-        ) {
-            unset(
-                $__custosEqualPairsCounts,
-                $__custosEqualPairsKey,
-                $__custosEqualPairsValue,
-                $__custosEqualPairsExpected,
-                $__custosEqualPairsHash,
-                $__custosEqualPairsPrior,
-                $__custosEqualPairsTotal
-            );
-            $total = 0;
-            $n = count($values);
-            for ($i = 0; $i < $n; ++$i) {
-                for ($j = $i + 1; $j < $n; ++$j) {
-                    if ($values[$i] === $values[$j]) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-        $__custosEqualPairsExpected++;
-        $__custosEqualPairsHash = (\is_int($__custosEqualPairsValue) ? 'i:' : 's:').$__custosEqualPairsValue;
-        $__custosEqualPairsPrior = isset(
-            $__custosEqualPairsCounts[$__custosEqualPairsHash]
-        ) ? $__custosEqualPairsCounts[$__custosEqualPairsHash] : 0;
-        if ($__custosEqualPairsPrior > \PHP_INT_MAX - $__custosEqualPairsTotal) {
-            unset(
-                $__custosEqualPairsCounts,
-                $__custosEqualPairsKey,
-                $__custosEqualPairsValue,
-                $__custosEqualPairsExpected,
-                $__custosEqualPairsHash,
-                $__custosEqualPairsPrior,
-                $__custosEqualPairsTotal
-            );
-            $total = 0;
-            $n = count($values);
-            for ($i = 0; $i < $n; ++$i) {
-                for ($j = $i + 1; $j < $n; ++$j) {
-                    if ($values[$i] === $values[$j]) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-        $__custosEqualPairsTotal += $__custosEqualPairsPrior;
-        $__custosEqualPairsCounts[$__custosEqualPairsHash] = $__custosEqualPairsPrior + 1;
-    }
-
-    return $__custosEqualPairsTotal;
-}
-```
-
-:::
-
 Reported:
 
 <ul>
@@ -123,11 +49,11 @@ Exclude loose equality, different pair boundaries, self-comparisons, reference o
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite accepting only nonreferenced integer or string elements of a list with sequential numeric keys. Type-prefixed hash keys preserve strict integer versus numeric-string identity. For each value, add its previous frequency to the total, then increment the frequency. Check the total against the platform integer maximum before addition; if it would overflow, execute the original body, preserving its integer-to-float behavior. Release every generated temporary before fallback for unsupported types, references, keys or overflow. Extra memory and eager validation require risky-fix opt-in.
+No quick-fix. A single pass can keep a hash map from each value to how often it has appeared so far, adding that prior count to the total before incrementing it; this runs in expected linear time with linear extra memory. It holds for lists of integers or strings, which need a type tag in the key to keep integer and numeric-string values apart, and an overflow check if the total may exceed the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+Reporting has no version restriction.
 
 ## Configure
 

@@ -2,7 +2,6 @@
 package repeateddeduplicationscan
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -32,25 +31,24 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.ReportNode(loop, message)
 		return
 	}
-	p := "$__custosDeduplication"
+	p := "$__custos"
 	source := string(ctx.File.Src[fn.Span().Start:fn.Span().End])
 	for strings.Contains(source, p) {
 		p += "_"
 	}
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + p + "Seen," + p + "Result," + p + "Key," + p + "Value," + p + "Index);" + body[1:len(body)-1]
-	input := "$" + fn.Params[0].Var.Name
-	text := fmt.Sprintf(`{
-%sSeen = array();
-%sResult = array();
-foreach (%s as %sKey => %sValue) {
-if ((!\is_int(%sValue) && !\is_string(%sValue)) || \ReflectionReference::fromArrayElement(%s, %sKey) !== null) {%s}
-%sIndex = (\is_int(%sValue) ? 'i:' : 's:') . %sValue;
-if (!isset(%sSeen[%sIndex])) {%sSeen[%sIndex] = true; %sResult[] = %sValue;}
-}
-return %sResult;
-}`, p, p, input, p, p, p, p, input, p, fallback, p, p, p, p, p, p, p, p, p, p)
-	ctx.ReportNode(loop, message, diagnostic.Fix{Title: "Index seen values (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	in := astquery.LineIndent(ctx.File.Src, fn.Body.Span().Start)
+	step := astquery.StepIndent(ctx.File, fn.Body, in)
+	template := `
+	@P@Ints = \array_filter(@INPUT@, '\is_int') === @INPUT@;
+	if (@P@Ints || \array_filter(@INPUT@, '\is_string') === @INPUT@) {
+		@P@Result = \array_keys(\array_flip(@INPUT@));
+
+		return @P@Ints ? @P@Result : \array_map('\strval', @P@Result);
+	}
+	`
+	text := strings.NewReplacer("\n\n", "\n\n"+in, "\n", "\n"+in, "\t", step, "@INPUT@", "$"+fn.Params[0].Var.Name, "@P@", p).Replace(template)
+	span := syntax.Span{Start: fn.Body.Span().Start + 1, End: fn.Body.Stmts[0].Span().Start}
+	ctx.ReportNode(loop, message, diagnostic.Fix{Title: "Index seen values (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }})
 }
 
 func variable(n syntax.Node) string {

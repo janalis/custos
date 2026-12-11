@@ -34,23 +34,12 @@ function ordered(array $xs, array $ys)
 
 function ordered(array $xs, array $ys)
 {
-    $__custosSortCache = null;
+    $__custosCache = null;
     foreach ($xs as $x) {
-        ($__custosSortCache ?? (static function () use (&$ys, &$__custosSortCache) {
-            if (!\is_array($ys)) {
-                return sort($ys);
-            }
-            foreach ($ys as $__custosSortKey => $__custosSortValue) {
-                if (
-                    !\is_int($__custosSortValue)
-                    || \ReflectionReference::fromArrayElement($ys, $__custosSortKey) !== null
-                ) {
-                    return sort($ys);
-                }
-            }
-
-            return $__custosSortCache = sort($ys);
-        })());
+        $__custosCache ?? (($__custosResult = sort($ys)) && !\array_filter(
+            \array_keys($ys),
+            static fn ($k) => !\is_int($ys[$k]) || \ReflectionReference::fromArrayElement($ys, $k)
+        ) ? $__custosCache = $__custosResult : $__custosResult);
     }
 
     return $ys;
@@ -79,7 +68,7 @@ Files containing line-number magic constants are excluded because rewrites can c
 
 ## Fix
 
-On PHP 8.0 or later, offer a risky local-region rewrite for value sorts. Key sorts remain diagnostic-only. Initialize a fresh private cache immediately before the loop. At the original call site, sort on first execution and retain the original boolean return value. For nonreferenced integer array cells, reuse that result at later executions; for other values, execute the original call at every original call site. Empty loops and untaken branches never evaluate the sort. Preserve the exact original resolved call, prologue, suffix, iterable, other loop work and local live-out values. Do not replay the enclosing body. Reject scopes where generated locals or temporary references can be observed.
+On PHP 8.0 or later, offer a risky local-region rewrite for value sorts. Key sorts remain diagnostic-only. Initialize a fresh private cache immediately before the loop. At the original call site, run the original call and keep its boolean return value; when the sorted array then holds only nonreferenced integer cells, store that result in the cache and reuse it at later executions without sorting again. For other values, execute the original call at every original call site. The cell check runs after the call, so a call that throws or fails leaves the cache empty, and sorting moves cells without changing their types or reference state. Parenthesize the rewritten expression unless the call is a statement of its own. Empty loops and untaken branches never evaluate the sort. Preserve the exact original resolved call, prologue, suffix, iterable, other loop work and local live-out values. Do not replay the enclosing body. Reject scopes where generated locals or temporary references can be observed.
 
 ## PHP versions
 

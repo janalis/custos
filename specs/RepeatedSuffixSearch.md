@@ -30,7 +30,7 @@ Direct suffix comparisons examine the needle length instead of repeatedly search
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite. Validate all needle elements as nonreferenced strings, then append the global str_ends_with result for every needle. Preserve empty strings, binary bytes, needle order, duplicates, sequential output keys and the output pointer at the first entry. For unsupported types or references, release all generated temporaries before executing the original body, preserving its coercions, warnings and errors. Eager validation and extra memory require risky-fix opt-in.
+On PHP 8.0 and later, offer a risky guarded rewrite of the function body. It walks the needles once, checking each element is a nonreferenced string before appending the global str_ends_with result for it to a fresh result array. Preserve empty strings, binary bytes, needle order, duplicates, sequential output keys and the output pointer at the first entry. At the first unsupported type or reference, release the generated copy of that element and execute the original body, preserving its coercions, warnings and errors; the needles checked before it are plain strings, so nothing observable has happened yet. The partial result and extra memory require risky-fix opt-in.
 
 ## Options
 
@@ -61,12 +61,10 @@ function suffixResults(string $text, array $needles)
 
 function suffixResults(string $text, array $needles)
 {
-    foreach ($needles as $__custosSuffixKey => $__custosSuffixValue) {
-        if (
-            !\is_string($__custosSuffixValue)
-            || \ReflectionReference::fromArrayElement($needles, $__custosSuffixKey) !== null
-        ) {
-            unset($__custosSuffixKey, $__custosSuffixValue, $__custosSuffixResult);
+    $__custosResult = [];
+    foreach ($needles as $__custosKey => $__custosValue) {
+        if (!\is_string($__custosValue) || \ReflectionReference::fromArrayElement($needles, $__custosKey) !== null) {
+            unset($__custosValue);
             $result = [];
             foreach ($needles as $needle) {
                 $result[] = strrpos($text, $needle) === strlen($text) - strlen($needle);
@@ -74,14 +72,10 @@ function suffixResults(string $text, array $needles)
 
             return $result;
         }
-    }
-    unset($__custosSuffixKey, $__custosSuffixValue);
-    $__custosSuffixResult = array();
-    foreach ($needles as $__custosSuffixValue) {
-        $__custosSuffixResult[] = \str_ends_with($text, $__custosSuffixValue);
+        $__custosResult[] = \str_ends_with($text, $__custosValue);
     }
 
-    return $__custosSuffixResult;
+    return $__custosResult;
 }
 ```
 

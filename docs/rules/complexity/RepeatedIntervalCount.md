@@ -6,7 +6,7 @@ title: RepeatedIntervalCount
 
 # RepeatedIntervalCount
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Sort integer values once instead of scanning the entire input for every inclusiv
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12,13,14} [Before]
+```php{6,7,8,9,10,11,12,13,14}
 <?php
 
 function interval_counts(array $values, array $queries)
@@ -35,156 +33,6 @@ function interval_counts(array $values, array $queries)
     return $result;
 }
 ```
-
-```php [After fix]
-<?php
-
-function interval_counts(array $values, array $queries)
-{
-    $__custosIntervalCount = \count($values);
-    if ($__custosIntervalCount < 2 || \count($queries) < $__custosIntervalCount) {
-        unset(
-            $__custosIntervalCount,
-            $__custosIntervalKey,
-            $__custosIntervalValue,
-            $__custosIntervalSorted,
-            $__custosIntervalLower,
-            $__custosIntervalUpper,
-            $__custosIntervalQueryKey,
-            $__custosIntervalQuery,
-            $__custosIntervalResult
-        );
-        $result = [];
-        foreach ($queries as $query) {
-            $count = 0;
-            foreach ($values as $value) {
-                if ($value >= $query[0] && $value <= $query[1]) {
-                    ++$count;
-                }
-            }
-            $result[] = $count;
-        }
-
-        return $result;
-    }
-    foreach ($values as $__custosIntervalKey => $__custosIntervalValue) {
-        if (
-            !\is_int($__custosIntervalValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosIntervalKey) !== null
-        ) {
-            unset(
-                $__custosIntervalCount,
-                $__custosIntervalKey,
-                $__custosIntervalValue,
-                $__custosIntervalSorted,
-                $__custosIntervalLower,
-                $__custosIntervalUpper,
-                $__custosIntervalQueryKey,
-                $__custosIntervalQuery,
-                $__custosIntervalResult
-            );
-            $result = [];
-            foreach ($queries as $query) {
-                $count = 0;
-                foreach ($values as $value) {
-                    if ($value >= $query[0] && $value <= $query[1]) {
-                        ++$count;
-                    }
-                }
-                $result[] = $count;
-            }
-
-            return $result;
-        }
-    }
-    $__custosIntervalSorted = \array_values($values);
-    \sort($__custosIntervalSorted);
-    $__custosIntervalLower = static function (array $__custosIntervalItems, int $__custosIntervalNeedle) {
-        $__custosIntervalLeft = 0;
-        $__custosIntervalRight = \count($__custosIntervalItems);
-        while ($__custosIntervalLeft < $__custosIntervalRight) {
-            $__custosIntervalMiddle = $__custosIntervalLeft + \intdiv(
-                $__custosIntervalRight - $__custosIntervalLeft,
-                2
-            );
-            if ($__custosIntervalItems[$__custosIntervalMiddle] < $__custosIntervalNeedle) {
-                $__custosIntervalLeft = $__custosIntervalMiddle + 1;
-            } else {
-                $__custosIntervalRight = $__custosIntervalMiddle;
-            }
-        }
-
-        return $__custosIntervalLeft;
-    };
-    $__custosIntervalUpper = static function (array $__custosIntervalItems, int $__custosIntervalNeedle) {
-        $__custosIntervalLeft = 0;
-        $__custosIntervalRight = \count($__custosIntervalItems);
-        while ($__custosIntervalLeft < $__custosIntervalRight) {
-            $__custosIntervalMiddle = $__custosIntervalLeft + \intdiv(
-                $__custosIntervalRight - $__custosIntervalLeft,
-                2
-            );
-            if ($__custosIntervalItems[$__custosIntervalMiddle] <= $__custosIntervalNeedle) {
-                $__custosIntervalLeft = $__custosIntervalMiddle + 1;
-            } else {
-                $__custosIntervalRight = $__custosIntervalMiddle;
-            }
-        }
-
-        return $__custosIntervalLeft;
-    };
-    $__custosIntervalResult = array();
-    foreach ($queries as $__custosIntervalQueryKey => $__custosIntervalQuery) {
-        if (
-            !\is_array($__custosIntervalQuery)
-            || \count($__custosIntervalQuery) !== 2
-            || !\array_key_exists(0, $__custosIntervalQuery)
-            || !\array_key_exists(1, $__custosIntervalQuery)
-            || !\is_int($__custosIntervalQuery[0])
-            || !\is_int($__custosIntervalQuery[1])
-            || \ReflectionReference::fromArrayElement($queries, $__custosIntervalQueryKey) !== null
-            || \ReflectionReference::fromArrayElement($__custosIntervalQuery, 0) !== null
-            || \ReflectionReference::fromArrayElement($__custosIntervalQuery, 1) !== null
-        ) {
-            unset(
-                $__custosIntervalCount,
-                $__custosIntervalKey,
-                $__custosIntervalValue,
-                $__custosIntervalSorted,
-                $__custosIntervalLower,
-                $__custosIntervalUpper,
-                $__custosIntervalQueryKey,
-                $__custosIntervalQuery,
-                $__custosIntervalResult
-            );
-            $result = [];
-            foreach ($queries as $query) {
-                $count = 0;
-                foreach ($values as $value) {
-                    if ($value >= $query[0] && $value <= $query[1]) {
-                        ++$count;
-                    }
-                }
-                $result[] = $count;
-            }
-
-            return $result;
-        }
-        if ($__custosIntervalQuery[0] > $__custosIntervalQuery[1]) {
-            $__custosIntervalResult[] = 0;
-            continue;
-        }
-        $__custosIntervalResult[] = $__custosIntervalUpper(
-            $__custosIntervalSorted,
-            $__custosIntervalQuery[1]
-        ) - $__custosIntervalLower($__custosIntervalSorted, $__custosIntervalQuery[0]);
-    }
-
-    return $__custosIntervalResult;
-}
-```
-
-:::
 
 Reported:
 
@@ -206,17 +54,13 @@ Other bodies, changed inputs, reference iteration, shared variable roles, differ
 
 ## Fix
 
-From PHP 8.0, offer an explicitly risky whole-function rewrite when there are no comments or ticks. Use the original algorithm for fewer than two values or fewer queries than values. Otherwise require integer values without referenced cells, checking references with the builtin reflection facility. Normalize values without retaining their keys, and sort that private list once.
+No quick-fix.
 
-Each query must be an ordinary array containing exactly indexes zero and one, both integer endpoints. Neither endpoint nor the outer query element may be referenced. A reversed interval returns integer zero. Otherwise subtract the first position greater than or equal to the lower endpoint from the first position strictly greater than the upper endpoint. Retain duplicate multiplicities and inclusive boundaries, including both platform integer extremes.
-
-Use private static local lower-bound and upper-bound searches. Compute each midpoint from the left bound plus half the remaining distance, never by adding the two bounds first. Do not increment or decrement query endpoints to convert inclusivity. No global helper function is introduced. Sorted storage depends only on actual input size.
-
-Malformed queries, unsupported values and referenced cells execute the original body after releasing generated temporaries. Preserve original short-circuit comparisons, warnings, errors, coercions and object destruction order. Generated locals do not collide with the original function. Additional storage and changed evaluation timing require risky-fix opt-in.
+When every value is a plain integer, the values can be copied into a list and sorted once; each inclusive interval is then answered by two binary searches, the first position not below the lower endpoint and the first position above the upper endpoint, whose difference is the count. Duplicates and reversed intervals (count zero) must keep their original results, and inputs with non-integer values, malformed queries or referenced cells still need the original scan. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## PHP versions
 
-Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
+No gating.
 
 ## Configure
 

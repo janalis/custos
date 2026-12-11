@@ -6,7 +6,7 @@ title: QuadraticInversionCount
 
 # QuadraticInversionCount
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Count earlier larger values with compressed ranks instead of comparing every pai
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13} [Before]
+```php{7,8,9,10,11,12,13}
 <?php
 
 function inversions(array $values)
@@ -34,177 +32,6 @@ function inversions(array $values)
     return $total;
 }
 ```
-
-```php [After fix]
-<?php
-
-function inversions(array $values)
-{
-    $__custosInversionsCount = \count($values);
-    if ($__custosInversionsCount < 2 || $__custosInversionsCount === \PHP_INT_MAX) {
-        unset(
-            $__custosInversionsCount,
-            $__custosInversionsPosition,
-            $__custosInversionsKey,
-            $__custosInversionsValue,
-            $__custosInversionsSorted,
-            $__custosInversionsDistinct,
-            $__custosInversionsSize,
-            $__custosInversionsTree,
-            $__custosInversionsProcessed,
-            $__custosInversionsTotal,
-            $__custosInversionsLeft,
-            $__custosInversionsRight,
-            $__custosInversionsMiddle,
-            $__custosInversionsRank,
-            $__custosInversionsPrefix,
-            $__custosInversionsIndex,
-            $__custosInversionsStep,
-            $__custosInversionsLarger
-        );
-        $total = 0;
-        $n = count($values);
-        for ($i = 0; $i < $n; ++$i) {
-            for ($j = $i + 1; $j < $n; ++$j) {
-                if ($values[$i] > $values[$j]) {
-                    ++$total;
-                }
-            }
-        }
-
-        return $total;
-    }
-    $__custosInversionsPosition = 0;
-    foreach ($values as $__custosInversionsKey => $__custosInversionsValue) {
-        if (
-            $__custosInversionsKey !== $__custosInversionsPosition
-            || !\is_int($__custosInversionsValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosInversionsKey) !== null
-        ) {
-            unset(
-                $__custosInversionsCount,
-                $__custosInversionsPosition,
-                $__custosInversionsKey,
-                $__custosInversionsValue,
-                $__custosInversionsSorted,
-                $__custosInversionsDistinct,
-                $__custosInversionsSize,
-                $__custosInversionsTree,
-                $__custosInversionsProcessed,
-                $__custosInversionsTotal,
-                $__custosInversionsLeft,
-                $__custosInversionsRight,
-                $__custosInversionsMiddle,
-                $__custosInversionsRank,
-                $__custosInversionsPrefix,
-                $__custosInversionsIndex,
-                $__custosInversionsStep,
-                $__custosInversionsLarger
-            );
-            $total = 0;
-            $n = count($values);
-            for ($i = 0; $i < $n; ++$i) {
-                for ($j = $i + 1; $j < $n; ++$j) {
-                    if ($values[$i] > $values[$j]) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-        $__custosInversionsPosition++;
-    }
-    $__custosInversionsSorted = $values;
-    \sort($__custosInversionsSorted);
-    $__custosInversionsDistinct = array();
-    foreach ($__custosInversionsSorted as $__custosInversionsValue) {
-        if (
-            $__custosInversionsDistinct === array()
-            || $__custosInversionsValue !== $__custosInversionsDistinct[\count($__custosInversionsDistinct) - 1]
-        ) {
-            $__custosInversionsDistinct[] = $__custosInversionsValue;
-        }
-    }
-    unset($__custosInversionsSorted);
-    $__custosInversionsSize = \count($__custosInversionsDistinct);
-    $__custosInversionsTree = \array_fill(0, $__custosInversionsSize + 1, 0);
-    $__custosInversionsProcessed = 0;
-    $__custosInversionsTotal = 0;
-    foreach ($values as $__custosInversionsValue) {
-        $__custosInversionsLeft = 0;
-        $__custosInversionsRight = $__custosInversionsSize;
-        while ($__custosInversionsLeft < $__custosInversionsRight) {
-            $__custosInversionsMiddle = $__custosInversionsLeft + \intdiv(
-                $__custosInversionsRight - $__custosInversionsLeft,
-                2
-            );
-            if ($__custosInversionsDistinct[$__custosInversionsMiddle] < $__custosInversionsValue) {
-                $__custosInversionsLeft = $__custosInversionsMiddle + 1;
-            } else {
-                $__custosInversionsRight = $__custosInversionsMiddle;
-            }
-        }
-        $__custosInversionsRank = $__custosInversionsLeft + 1;
-        $__custosInversionsPrefix = 0;
-        $__custosInversionsIndex = $__custosInversionsRank;
-        while ($__custosInversionsIndex > 0) {
-            $__custosInversionsPrefix += $__custosInversionsTree[$__custosInversionsIndex];
-            $__custosInversionsStep = $__custosInversionsIndex & (-$__custosInversionsIndex);
-            $__custosInversionsIndex -= $__custosInversionsStep;
-        }
-        $__custosInversionsLarger = $__custosInversionsProcessed - $__custosInversionsPrefix;
-        if ($__custosInversionsLarger > \PHP_INT_MAX - $__custosInversionsTotal) {
-            unset(
-                $__custosInversionsCount,
-                $__custosInversionsPosition,
-                $__custosInversionsKey,
-                $__custosInversionsValue,
-                $__custosInversionsSorted,
-                $__custosInversionsDistinct,
-                $__custosInversionsSize,
-                $__custosInversionsTree,
-                $__custosInversionsProcessed,
-                $__custosInversionsTotal,
-                $__custosInversionsLeft,
-                $__custosInversionsRight,
-                $__custosInversionsMiddle,
-                $__custosInversionsRank,
-                $__custosInversionsPrefix,
-                $__custosInversionsIndex,
-                $__custosInversionsStep,
-                $__custosInversionsLarger
-            );
-            $total = 0;
-            $n = count($values);
-            for ($i = 0; $i < $n; ++$i) {
-                for ($j = $i + 1; $j < $n; ++$j) {
-                    if ($values[$i] > $values[$j]) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-        $__custosInversionsTotal += $__custosInversionsLarger;
-        $__custosInversionsIndex = $__custosInversionsRank;
-        while ($__custosInversionsIndex <= $__custosInversionsSize) {
-            $__custosInversionsTree[$__custosInversionsIndex]++;
-            $__custosInversionsStep = $__custosInversionsIndex & (-$__custosInversionsIndex);
-            if ($__custosInversionsStep > $__custosInversionsSize - $__custosInversionsIndex) {
-                break;
-            }
-            $__custosInversionsIndex += $__custosInversionsStep;
-        }
-        $__custosInversionsProcessed++;
-    }
-
-    return $__custosInversionsTotal;
-}
-```
-
-:::
 
 Reported:
 
@@ -226,17 +53,11 @@ Other bodies, changed loop boundaries, shared variable roles, different comparis
 
 ## Fix
 
-From PHP 8.0, offer an explicitly risky whole-function rewrite when there are no comments or ticks. Use the original algorithm for fewer than two elements or the platform's maximum integer cardinality. Otherwise validate the complete input: keys must form the insertion-ordered integer list zero through n-1, every value must be an integer and no element may be referenced. Check references with the builtin reflection facility.
-
-Sort a private copy, compress distinct values into ascending ranks and discard the sorting copy. Traverse the original list in order, finding each value's rank with binary search. A Fenwick frequency prefix including the current rank counts earlier values that are smaller or equal. Subtract it from the number of processed values to count earlier strictly larger values, excluding duplicates. Update the frequency tree only after counting those earlier values.
-
-Check the remaining integer range before adding each contribution to the total. A potentially overflowing total runs the original body, retaining the original repeated-increment float behavior rather than approximating it with grouped additions. Guard the extra frequency slot and low-bit index updates before performing potentially out-of-range arithmetic. Prefix counts and processed counts remain bounded by actual input size.
-
-Unsupported values, non-list keys, referenced cells and potential overflow run the original body after releasing generated temporary values. Preserve original errors, warnings, comparison coercions and object destruction order. Generated locals do not collide with the original function. Additional storage and changed evaluation timing require risky-fix opt-in.
+No quick-fix. Sort a copy of the values to assign each distinct value a rank, then walk the list once with a Fenwick tree of rank frequencies: each element adds the number of earlier elements ranked strictly above it, for O(n log n) time and O(n) extra memory. This matches the original only for integer lists with keys zero through n-1, no reference elements and a total that cannot overflow. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
+No gating.
 
 ## Configure
 

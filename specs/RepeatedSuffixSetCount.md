@@ -18,7 +18,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Exceptions (no report)
 
-Exclude boolean existence scans, loose/altered predicates, reversed operands, changed increments, keyed output and custom builtins.
+Exclude boolean existence scans, loose/altered predicates, reversed operands, changed increments, keyed output and custom builtins. Comments in the body, ticks and files using line-number magic constants are also excluded.
 
 ## Report
 
@@ -30,9 +30,7 @@ B counts suffixes plus their total bytes; T counts texts plus bytes examined. Ha
 
 ## Fix
 
-From PHP 8.0 offer a risky guarded whole-callable rewrite. Fully validate both arrays as nonreferenced string cells and require at least two texts and two suffixes. Otherwise execute the original body after temporary cleanup. Build a flat trie with ordinal byte edges read from the final byte to the first and terminal multiplicities. Each empty suffix increments the root count; duplicates increment the same terminal. For each text add root multiplicity and each terminal visited along its reversed byte path, stopping at the first missing edge. Preserve arbitrary bytes, input order, duplicate texts, sequential output keys and pointer behavior.
-
-Reject comments, ticks and line-number magic constants. Generated locals are fresh. Extra memory and eager validation require risky-fix opt-in; unsupported values/references retain native coercions, errors and side effects through fallback.
+No quick-fix. Insert every suffix into a trie keyed by bytes read from the last byte backwards, storing how many suffixes end at each node (an empty suffix counts at the root). Each text then walks its own bytes from the end, adding the counts of the nodes it visits until an edge is missing, for O(B+T) expected time. This only matches the original when both arrays hold plain strings without reference elements. Validating that at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 
@@ -59,114 +57,6 @@ function suffixCounts(array $texts, array $suffixes)
         }
         $out[] = $count;
     }</warning>
-
-    return $out;
-}
-```
-
-```php
-<?php
-
-function suffixCounts(array $texts, array $suffixes)
-{
-    $__custosStringTrie60_0Ok = \count($texts) >= 2 && \count($suffixes) >= 2;
-    if ($__custosStringTrie60_0Ok) {
-        foreach ($texts as $__custosStringTrie60_0Key => $__custosStringTrie60_0Value) {
-            if (
-                !\is_string($__custosStringTrie60_0Value)
-                || \ReflectionReference::fromArrayElement($texts, $__custosStringTrie60_0Key) !== null
-            ) {
-                $__custosStringTrie60_0Ok = false;
-                break;
-            }
-        }
-        unset($__custosStringTrie60_0Key, $__custosStringTrie60_0Value);
-    }
-    if ($__custosStringTrie60_0Ok) {
-        foreach ($suffixes as $__custosStringTrie60_0Key => $__custosStringTrie60_0Value) {
-            if (
-                !\is_string($__custosStringTrie60_0Value)
-                || \ReflectionReference::fromArrayElement($suffixes, $__custosStringTrie60_0Key) !== null
-            ) {
-                $__custosStringTrie60_0Ok = false;
-                break;
-            }
-        }
-        unset($__custosStringTrie60_0Key, $__custosStringTrie60_0Value);
-    }
-    if ($__custosStringTrie60_0Ok) {
-        $__custosStringTrie60_0Edges = array(array());
-        $__custosStringTrie60_0Terminal = array(0);
-        foreach ($suffixes as $__custosStringTrie60_0Value) {
-            $__custosStringTrie60_0Node = 0;
-            $__custosStringTrie60_0Length = \strlen($__custosStringTrie60_0Value);
-            for ($__custosStringTrie60_0Position = $__custosStringTrie60_0Length - 1; $__custosStringTrie60_0Position >= 0; $__custosStringTrie60_0Position--) {
-                $__custosStringTrie60_0Byte = \ord($__custosStringTrie60_0Value[$__custosStringTrie60_0Position]);
-                if (!isset($__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte])) {
-                    $__custosStringTrie60_0Next = \count($__custosStringTrie60_0Edges);
-                    $__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte] = $__custosStringTrie60_0Next;
-                    $__custosStringTrie60_0Edges[] = array();
-                    $__custosStringTrie60_0Terminal[] = 0;
-                }
-                $__custosStringTrie60_0Node = $__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte];
-            }
-            $__custosStringTrie60_0Terminal[$__custosStringTrie60_0Node]++;
-        }
-        $out = array();
-        foreach ($texts as $__custosStringTrie60_0Value) {
-            $__custosStringTrie60_0Node = 0;
-            $__custosStringTrie60_0Match = $__custosStringTrie60_0Terminal[0];
-            $__custosStringTrie60_0Length = \strlen($__custosStringTrie60_0Value);
-            for ($__custosStringTrie60_0Position = $__custosStringTrie60_0Length - 1; $__custosStringTrie60_0Position >= 0; $__custosStringTrie60_0Position--) {
-                $__custosStringTrie60_0Byte = \ord($__custosStringTrie60_0Value[$__custosStringTrie60_0Position]);
-                if (!isset($__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte])) {
-                    break;
-                }
-                $__custosStringTrie60_0Node = $__custosStringTrie60_0Edges[$__custosStringTrie60_0Node][$__custosStringTrie60_0Byte];
-                $__custosStringTrie60_0Match += $__custosStringTrie60_0Terminal[$__custosStringTrie60_0Node];
-            }
-            $out[] = $__custosStringTrie60_0Match;
-        }
-        unset(
-            $__custosStringTrie60_0Ok,
-            $__custosStringTrie60_0Key,
-            $__custosStringTrie60_0Value,
-            $__custosStringTrie60_0Edges,
-            $__custosStringTrie60_0Terminal,
-            $__custosStringTrie60_0Node,
-            $__custosStringTrie60_0Length,
-            $__custosStringTrie60_0Position,
-            $__custosStringTrie60_0Byte,
-            $__custosStringTrie60_0Next,
-            $__custosStringTrie60_0Match
-        );
-
-        return $out;
-    }
-    unset(
-        $__custosStringTrie60_0Ok,
-        $__custosStringTrie60_0Key,
-        $__custosStringTrie60_0Value,
-        $__custosStringTrie60_0Edges,
-        $__custosStringTrie60_0Terminal,
-        $__custosStringTrie60_0Node,
-        $__custosStringTrie60_0Length,
-        $__custosStringTrie60_0Position,
-        $__custosStringTrie60_0Byte,
-        $__custosStringTrie60_0Next,
-        $__custosStringTrie60_0Match
-    );
-
-    $out = [];
-    foreach ($texts as $text) {
-        $count = 0;
-        foreach ($suffixes as $suffix) {
-            if (str_ends_with($text, $suffix)) {
-                ++$count;
-            }
-        }
-        $out[] = $count;
-    }
 
     return $out;
 }

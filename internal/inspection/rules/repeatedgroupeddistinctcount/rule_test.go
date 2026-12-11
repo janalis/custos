@@ -1,8 +1,6 @@
 package repeatedgroupeddistinctcount
 
 import (
-	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,14 +20,12 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func detected(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
@@ -37,14 +33,8 @@ func TestAlgorithm(t *testing.T) {
 		t.Fatal("contract")
 	}
 	New().(interface{ Semantic() }).Semantic()
-	fixed := rewritten(t, example)
-	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) > 0 {
-		t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) > 0 {
-		t.Fatal(got)
+	for _, v := range []phpversion.Version{phpversion.PHP74, phpversion.PHP80} {
+		detected(t, v, example)
 	}
 }
 
@@ -99,6 +89,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"foreach($rows as $row)", "foreach($rows as [$row])"},
 		{"if($row['kind']===$key && !in_array($row['value'],$unique,true))", "if(true)"},
 		{"if($row['kind']===$key && !in_array($row['value'],$unique,true))", "if($row['kind']==$key)"},
+		{"$row['kind']===$key &&", "$row['kind']===$unique &&"},
 		{"if($row['kind']===$key && !in_array($row['value'],$unique,true)) { $unique[]=$row['value']; }", "echo 1;"},
 		{"$row['kind']", "$key['kind']"},
 		{"$row['kind']", "$row[1]"},
@@ -141,74 +132,14 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestCollisionSingleIfAndStrictTypes(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$result", "$__custosGroupedDistinctSets"))
-	if !strings.Contains(fixed, "$__custosGroupedDistinct1Sets") {
-		t.Fatal("collision")
-	}
+func TestSingleIfAndStrictTypes(t *testing.T) {
 	src := strings.Replace(example, "{ if($row['kind']===$key && !in_array($row['value'],$unique,true)) { $unique[]=$row['value']; } }", "if($row['kind']===$key && !in_array($row['value'],$unique,true)) $unique[]=$row['value'];", 1)
-	rewritten(t, src)
-	rewritten(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
+	detected(t, phpversion.PHP80, src)
+	detected(t, phpversion.PHP80, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
 }
 
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	fixed := rewritten(t, example)
-	for _, setup := range []string{
-		`$keys=array();$rows=array();`,
-		`$keys=array(1,'1',9,1);$rows=array(array('kind'=>1,'value'=>1),array('kind'=>1,'value'=>'1'),array('kind'=>1,'value'=>1),array('kind'=>'1','value'=>1));`,
-		`$keys=array(1,'1');$rows=array(array('kind'=>1,'value'=>1),array('kind'=>1,'value'=>'1'),array('kind'=>'1','value'=>1));`,
-		`$keys=array('01',1);$rows=array(array('kind'=>'01','value'=>'01'),array('kind'=>'01','value'=>1));`,
-		`$keys=array(1);$rows=array(array('kind'=>1,'value'=>PHP_INT_MIN),array('kind'=>1,'value'=>PHP_INT_MAX));`,
-		`$keys=array(1);$rows=array();`,
-		`$keys=array(1);$rows=array(array('kind'=>1,'value'=>true),array('kind'=>1,'value'=>1));`,
-		`$keys=array(null);$rows=array(array('kind'=>null,'value'=>null));`,
-		`$keys=array(1);$rows=array(array('kind'=>1,'value'=>1.5));`,
-		`$keys=array(1);$rows=array(array('kind'=>1));`,
-		`$keys=array(1);$rows=array(array('kind'=>1,'value'=>new Observed));`,
-		`$keys=array(1);$rows=array(array('kind'=>1,'value'=>2,'extra'=>new Observed));`,
-		`$x=1;$keys=array(&$x);$rows=array(array('kind'=>1,'value'=>2));`,
-		`$x=2;$keys=array(1);$rows=array(array('kind'=>1,'value'=>&$x));`,
-		`$row=array('kind'=>1,'value'=>2);$keys=array(1);$rows=array(&$row);`,
-	} {
-		invocation := `class Observed {function __destruct(){echo 'destroy';}}error_reporting(0);` + setup + `$out=distinctGroups($keys,$rows);echo serialize(array($out,key($out),current($out)));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("original %s: %s %v", setup, before, err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixed %s: %s %v", setup, after, err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", setup, before, after)
-		}
-	}
-	program := strings.TrimPrefix(strings.Replace(example, "function distinctGroups(", "function beforeDistinct(", 1), "<?php ") + strings.TrimPrefix(strings.Replace(fixed, "function distinctGroups(", "function afterDistinct(", 1), "<?php ") + `mt_srand(182);for($n=0;$n<40;$n++){for($sample=0;$sample<10;$sample++){$keys=array();$rows=array();for($i=0;$i<8;$i++){$v=mt_rand(0,4);$keys[]=mt_rand(0,1)?$v:(string)$v;}for($i=0;$i<$n;$i++){$g=mt_rand(0,3);$v=mt_rand(0,3);$rows[]=array('kind'=>mt_rand(0,1)?$g:(string)$g,'value'=>mt_rand(0,1)?$v:(string)$v);}if(beforeDistinct($keys,$rows)!==afterDistinct($keys,$rows)){exit(1);}}}echo 'ok';`
-	out, err := exec.Command(php, "-r", program).CombinedOutput()
-	if err != nil || string(out) != "ok" {
-		t.Fatalf("random grouped distinct %v %s", err, out)
-	}
-}
-
-func TestMemoAndManyNames(t *testing.T) {
-	var src strings.Builder
-	src.WriteString("<?php function f(){")
-	for i := 0; i < 5000; i++ {
-		src.WriteString("$__custosGroupedDistinct")
-		if i > 0 {
-			src.WriteString(strconv.Itoa(i))
-		}
-		src.WriteString("Sets=1;")
-	}
-	src.WriteString("}")
-	file := syntax.ParseBest("a.php", []byte(src.String()), syntax.Options{})
-	if got := freshPrefix(file.Stmts[0].(*syntax.Function)); got != "$__custosGroupedDistinct5000" {
-		t.Fatal(got)
-	}
+func TestTicksMemo(t *testing.T) {
+	file := syntax.ParseBest("a.php", []byte("<?php function f(){}"), syntax.Options{})
 	first, second := hasTicks(file), hasTicks(file)
 	if first || second {
 		t.Fatal("ticks")

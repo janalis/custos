@@ -30,7 +30,7 @@ The dimensions n and m count needles and haystack entries. Hash access uses expe
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite accepting only nonreferenced integer and string elements. Build type-prefixed keys that distinguish integers from numeric strings. Keep the original key of the first matching haystack entry, including key zero and the empty string. Append one result per needle, with literal false when absent. Preserve needle order, duplicate needles, list output keys and the first-element internal pointer. Release all generated temporaries before running the original body for unsupported input. Eager validation and extra memory require risky-fix opt-in.
+No quick-fix. When needles and haystack hold only integers and strings, a hand-written version can walk the haystack once and store, for each value, the key of its first occurrence in a hash map, keeping integers and numeric strings apart (for example by prefixing the map key with its type). Each needle then costs one lookup, with false when it is absent: expected O(n+m) time with O(m) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every element and keep the original loop for other values, would add more code than it removes.
 
 ## Options
 
@@ -38,7 +38,7 @@ None.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+No version restriction.
 
 ## Examples
 
@@ -53,68 +53,6 @@ function firstPositions(array $needles, array $haystack)
     }</warning>
 
     return $positions;
-}
-```
-
-```php
-<?php
-
-function firstPositions(array $needles, array $haystack)
-{
-    foreach ($needles as $__custosArraySearchKey => $__custosArraySearchValue) {
-        if (
-            (!\is_int($__custosArraySearchValue) && !\is_string($__custosArraySearchValue))
-            || \ReflectionReference::fromArrayElement($needles, $__custosArraySearchKey) !== null
-        ) {
-            unset(
-                $__custosArraySearchIndex,
-                $__custosArraySearchResult,
-                $__custosArraySearchKey,
-                $__custosArraySearchValue,
-                $__custosArraySearchHash
-            );
-            $positions = [];
-            foreach ($needles as $needle) {
-                $positions[] = array_search($needle, $haystack, true);
-            }
-
-            return $positions;
-        }
-    }
-    $__custosArraySearchIndex = array();
-    foreach ($haystack as $__custosArraySearchKey => $__custosArraySearchValue) {
-        if (
-            (!\is_int($__custosArraySearchValue) && !\is_string($__custosArraySearchValue))
-            || \ReflectionReference::fromArrayElement($haystack, $__custosArraySearchKey) !== null
-        ) {
-            unset(
-                $__custosArraySearchIndex,
-                $__custosArraySearchResult,
-                $__custosArraySearchKey,
-                $__custosArraySearchValue,
-                $__custosArraySearchHash
-            );
-            $positions = [];
-            foreach ($needles as $needle) {
-                $positions[] = array_search($needle, $haystack, true);
-            }
-
-            return $positions;
-        }
-        $__custosArraySearchHash = (\is_int($__custosArraySearchValue) ? 'i:' : 's:').$__custosArraySearchValue;
-        if (!isset($__custosArraySearchIndex[$__custosArraySearchHash])) {
-            $__custosArraySearchIndex[$__custosArraySearchHash] = $__custosArraySearchKey;
-        }
-    }
-    $__custosArraySearchResult = array();
-    foreach ($needles as $__custosArraySearchValue) {
-        $__custosArraySearchHash = (\is_int($__custosArraySearchValue) ? 'i:' : 's:').$__custosArraySearchValue;
-        $__custosArraySearchResult[] = isset(
-            $__custosArraySearchIndex[$__custosArraySearchHash]
-        ) ? $__custosArraySearchIndex[$__custosArraySearchHash] : false;
-    }
-
-    return $__custosArraySearchResult;
 }
 ```
 

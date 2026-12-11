@@ -83,8 +83,8 @@ func TestRejectMutationAliasesAndOpaqueEffects(t *testing.T) {
 }
 
 func TestFreshSortNames(t *testing.T) {
-	f := syntax.ParseBest("names.php", []byte(`<?php function f(){$__custosSortCache=1;$__custosSort1Value=1;}`), syntax.Options{})
-	if got := fresh(&analysis.Context{File: f}, f.Stmts[0]); got != "$__custosSort2" {
+	f := syntax.ParseBest("names.php", []byte(`<?php function f(){$__custosCache=1;$__custos1Result=1;}`), syntax.Options{})
+	if got := fresh(&analysis.Context{File: f}, f.Stmts[0]); got != "$__custos2" {
 		t.Fatal(got)
 	}
 }

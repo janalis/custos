@@ -2,15 +2,12 @@
 package repeatedbytesearch
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index first byte positions: O(n*m) repeated searching can become O(n+m) time for single-byte needles."
@@ -89,11 +86,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
 		return
 	}
-	var fixes []diagnostic.Fix
-	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		fixes = []diagnostic.Fix{optimize(ctx, fn, haystack, input)}
-	}
-	ctx.ReportNode(loop, message, fixes...)
+	ctx.ReportNode(loop, message)
 }
 
 func text(ctx *analysis.Context, n syntax.Node) string {
@@ -146,60 +139,4 @@ func ticks(file *syntax.File) bool {
 		})
 		return found
 	}).(bool)
-}
-
-func optimize(ctx *analysis.Context, fn *syntax.Function, haystack, input string) diagnostic.Fix {
-	const base = "__custosByteSearch"
-	suffixes := []string{"Key", "Value", "Offsets", "Length", "Index", "Byte", "Result"}
-	used := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			used[v.Name] = true
-		}
-		return true
-	})
-	prefix := base
-	for candidate := 1; ; candidate++ {
-		free := true
-		for _, suffix := range suffixes {
-			if used[prefix+suffix] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-		prefix = fmt.Sprintf("%s%d", base, candidate)
-	}
-	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-foreach (@NEEDLES@ as @PREFIX@Key => @PREFIX@Value) {
-if (!\is_string(@PREFIX@Value) || \strlen(@PREFIX@Value) !== 1 || \ReflectionReference::fromArrayElement(@NEEDLES@, @PREFIX@Key) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-if (@NEEDLES@ === array()) {return array();}
-@PREFIX@Offsets = array();
-@PREFIX@Length = \strlen(@TEXT@);
-for (@PREFIX@Index = 0; @PREFIX@Index < @PREFIX@Length; ++@PREFIX@Index) {
-@PREFIX@Byte = \ord(@TEXT@[@PREFIX@Index]);
-if (!isset(@PREFIX@Offsets[@PREFIX@Byte])) {@PREFIX@Offsets[@PREFIX@Byte] = @PREFIX@Index;}
-}
-@PREFIX@Result = array();
-foreach (@NEEDLES@ as @PREFIX@Value) {
-@PREFIX@Byte = \ord(@PREFIX@Value);
-@PREFIX@Result[] = isset(@PREFIX@Offsets[@PREFIX@Byte]) ? @PREFIX@Offsets[@PREFIX@Byte] : false;
-}
-return @PREFIX@Result;
-}`
-	replacement := strings.NewReplacer("@NEEDLES@", "$"+input, "@TEXT@", "$"+haystack, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Index first byte positions (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
 }

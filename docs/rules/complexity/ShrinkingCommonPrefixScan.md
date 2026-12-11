@@ -6,7 +6,7 @@ title: ShrinkingCommonPrefixScan
 
 # ShrinkingCommonPrefixScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Compare bounded prefix bytes directly instead of repeatedly searching and removi
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10} [Before]
+```php{6,7,8,9,10}
 <?php
 
 function common_prefix(array $strings)
@@ -31,86 +29,6 @@ function common_prefix(array $strings)
     return $prefix;
 }
 ```
-
-```php [After fix]
-<?php
-
-function common_prefix(array $strings)
-{
-    if ($strings === array()) {
-        unset(
-            $__custosCommonPrefixPosition,
-            $__custosCommonPrefixKey,
-            $__custosCommonPrefixValue,
-            $__custosCommonPrefixPrefix,
-            $__custosCommonPrefixLength,
-            $__custosCommonPrefixLimit,
-            $__custosCommonPrefixIndex
-        );
-        $prefix = $strings[0];
-        foreach ($strings as $string) {
-            while (0 !== strpos($string, $prefix)) {
-                $prefix = substr($prefix, 0, -1);
-            }
-        }
-
-        return $prefix;
-    }
-    $__custosCommonPrefixPosition = 0;
-    foreach ($strings as $__custosCommonPrefixKey => $__custosCommonPrefixValue) {
-        if (
-            $__custosCommonPrefixKey !== $__custosCommonPrefixPosition
-            || !\is_string($__custosCommonPrefixValue)
-            || \ReflectionReference::fromArrayElement($strings, $__custosCommonPrefixKey) !== null
-        ) {
-            unset(
-                $__custosCommonPrefixPosition,
-                $__custosCommonPrefixKey,
-                $__custosCommonPrefixValue,
-                $__custosCommonPrefixPrefix,
-                $__custosCommonPrefixLength,
-                $__custosCommonPrefixLimit,
-                $__custosCommonPrefixIndex
-            );
-            $prefix = $strings[0];
-            foreach ($strings as $string) {
-                while (0 !== strpos($string, $prefix)) {
-                    $prefix = substr($prefix, 0, -1);
-                }
-            }
-
-            return $prefix;
-        }
-        $__custosCommonPrefixPosition++;
-    }
-    $__custosCommonPrefixPrefix = $strings[0];
-    $__custosCommonPrefixLength = \strlen($__custosCommonPrefixPrefix);
-    foreach ($strings as $__custosCommonPrefixValue) {
-        $__custosCommonPrefixLimit = \strlen($__custosCommonPrefixValue);
-        if ($__custosCommonPrefixLimit > $__custosCommonPrefixLength) {
-            $__custosCommonPrefixLimit = $__custosCommonPrefixLength;
-        }
-        $__custosCommonPrefixIndex = 0;
-        while (
-            $__custosCommonPrefixIndex < $__custosCommonPrefixLimit
-            && $__custosCommonPrefixPrefix[$__custosCommonPrefixIndex] === $__custosCommonPrefixValue[$__custosCommonPrefixIndex]
-        ) {
-            $__custosCommonPrefixIndex++;
-        }
-        if ($__custosCommonPrefixIndex < $__custosCommonPrefixLength) {
-            $__custosCommonPrefixPrefix = \substr($__custosCommonPrefixPrefix, 0, $__custosCommonPrefixIndex);
-            $__custosCommonPrefixLength = $__custosCommonPrefixIndex;
-        }
-        if ($__custosCommonPrefixLength === 0) {
-            return $__custosCommonPrefixPrefix;
-        }
-    }
-
-    return $__custosCommonPrefixPrefix;
-}
-```
-
-:::
 
 Reported:
 
@@ -132,15 +50,11 @@ Other bodies, reference iteration, shared roles, different comparisons, offsets,
 
 ## Fix
 
-From PHP 8.0, offer an explicitly risky whole-function rewrite when there are no comments or ticks. Empty input uses the original body, retaining its missing-element warning and original return value. Otherwise validate the complete input before comparing: keys form the insertion-ordered integer list zero through n-1, every value is a string and no cell is referenced. Check references with the builtin reflection facility.
-
-Start from the first string. For each string, compare bytes only up to the smaller of its length and the current prefix length. Truncate the prefix at most once per string, at the first differing byte or the shorter string's end. An empty prefix may return immediately only after complete input validation, so unsupported later values still take the original path. Preserve NUL bytes, invalid encodings and partial multibyte prefixes; do not perform character or grapheme iteration.
-
-Non-list keys, coercing values, referenced cells and unsupported inputs execute the original body after releasing generated temporaries. Preserve original casts, callbacks, warnings, errors, return types and object destruction order. Generated locals do not collide with the original function. Changed evaluation timing and temporary storage require risky-fix opt-in.
+No quick-fix. A faster version can be written by hand: keep the prefix length, compare each string with the prefix byte by byte up to the shorter of the two lengths, and cut the prefix once at the first difference. This bounds the work by the total input bytes instead of re-searching after every one-byte trim, but it is only equivalent for a plain list of strings without references, since other values are converted by the original calls. Guarding those inputs automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
+Diagnostics have no gating.
 
 ## Configure
 

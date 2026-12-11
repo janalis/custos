@@ -30,7 +30,7 @@ The dimensions n and m count requested keys and rows. Hash access uses expected 
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite. Accept ordinary arrays with nonreferenced integer or string keys, and nonreferenced rows whose fields are nonreferenced scalar or null values. Both named fields must exist; grouping values must be integers or strings and amounts must be nonnegative integers. Type-prefixed buckets preserve strict grouping identity. Check every bucket addition against the platform integer maximum, falling back before overflow. Emit a result for every requested key, assigning zero for absent groups. Preserve requested-key order, repeated-key overwrites, numeric-string output-key coercion, and the output pointer at the first entry. Release all generated temporaries before executing the original body for unsupported types, fields, references or overflow. Eager validation and extra memory require risky-fix opt-in.
+No quick-fix. When the requested keys and grouping values are integers or strings and the amounts are nonnegative integers, held without references, scan the rows once to accumulate totals in a hash map keyed by a type-tagged group value (so strict identity is kept), then emit each requested key's total, or zero when it has no rows. This takes expected O(n+m) time and O(m) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate keys, rows and fields, guard against overflow and keep the original loops as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -38,7 +38,7 @@ None.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -59,184 +59,6 @@ function categoryTotals(array $keys, array $rows)
     }</warning>
 
     return $totals;
-}
-```
-
-```php
-<?php
-
-function categoryTotals(array $keys, array $rows)
-{
-    if (!\is_array($keys) || !\is_array($rows)) {
-        unset(
-            $__custosGroupedSumBuckets,
-            $__custosGroupedSumKey,
-            $__custosGroupedSumRow,
-            $__custosGroupedSumField,
-            $__custosGroupedSumIndex,
-            $__custosGroupedSumResult,
-            $__custosGroupedSumPosition,
-            $__custosGroupedSumFieldKey,
-            $__custosGroupedSumAmount,
-            $__custosGroupedSumTotal
-        );
-        $totals = [];
-        foreach ($keys as $key) {
-            $total = 0;
-            foreach ($rows as $row) {
-                if ($row['category'] === $key) {
-                    $total += $row['amount'];
-                }
-            }
-            $totals[$key] = $total;
-        }
-
-        return $totals;
-    }
-    foreach ($keys as $__custosGroupedSumPosition => $__custosGroupedSumKey) {
-        if (
-            (!\is_int($__custosGroupedSumKey) && !\is_string($__custosGroupedSumKey))
-            || \ReflectionReference::fromArrayElement($keys, $__custosGroupedSumPosition) !== null
-        ) {
-            unset(
-                $__custosGroupedSumBuckets,
-                $__custosGroupedSumKey,
-                $__custosGroupedSumRow,
-                $__custosGroupedSumField,
-                $__custosGroupedSumIndex,
-                $__custosGroupedSumResult,
-                $__custosGroupedSumPosition,
-                $__custosGroupedSumFieldKey,
-                $__custosGroupedSumAmount,
-                $__custosGroupedSumTotal
-            );
-            $totals = [];
-            foreach ($keys as $key) {
-                $total = 0;
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $total += $row['amount'];
-                    }
-                }
-                $totals[$key] = $total;
-            }
-
-            return $totals;
-        }
-    }
-    $__custosGroupedSumBuckets = array();
-    foreach ($rows as $__custosGroupedSumPosition => $__custosGroupedSumRow) {
-        if (
-            \ReflectionReference::fromArrayElement($rows, $__custosGroupedSumPosition) !== null
-            || !\is_array($__custosGroupedSumRow)
-            || !\array_key_exists('category', $__custosGroupedSumRow)
-            || !\array_key_exists('amount', $__custosGroupedSumRow)
-            || (!\is_int($__custosGroupedSumRow['category']) && !\is_string($__custosGroupedSumRow['category']))
-        ) {
-            unset(
-                $__custosGroupedSumBuckets,
-                $__custosGroupedSumKey,
-                $__custosGroupedSumRow,
-                $__custosGroupedSumField,
-                $__custosGroupedSumIndex,
-                $__custosGroupedSumResult,
-                $__custosGroupedSumPosition,
-                $__custosGroupedSumFieldKey,
-                $__custosGroupedSumAmount,
-                $__custosGroupedSumTotal
-            );
-            $totals = [];
-            foreach ($keys as $key) {
-                $total = 0;
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $total += $row['amount'];
-                    }
-                }
-                $totals[$key] = $total;
-            }
-
-            return $totals;
-        }
-        foreach ($__custosGroupedSumRow as $__custosGroupedSumFieldKey => $__custosGroupedSumField) {
-            if (
-                (!\is_scalar($__custosGroupedSumField) && $__custosGroupedSumField !== null)
-                || \ReflectionReference::fromArrayElement($__custosGroupedSumRow, $__custosGroupedSumFieldKey) !== null
-            ) {
-                unset(
-                    $__custosGroupedSumBuckets,
-                    $__custosGroupedSumKey,
-                    $__custosGroupedSumRow,
-                    $__custosGroupedSumField,
-                    $__custosGroupedSumIndex,
-                    $__custosGroupedSumResult,
-                    $__custosGroupedSumPosition,
-                    $__custosGroupedSumFieldKey,
-                    $__custosGroupedSumAmount,
-                    $__custosGroupedSumTotal
-                );
-                $totals = [];
-                foreach ($keys as $key) {
-                    $total = 0;
-                    foreach ($rows as $row) {
-                        if ($row['category'] === $key) {
-                            $total += $row['amount'];
-                        }
-                    }
-                    $totals[$key] = $total;
-                }
-
-                return $totals;
-            }
-        }
-        $__custosGroupedSumIndex = (\is_int(
-            $__custosGroupedSumRow['category']
-        ) ? 'i:' : 's:').$__custosGroupedSumRow['category'];
-        $__custosGroupedSumAmount = $__custosGroupedSumRow['amount'];
-        $__custosGroupedSumTotal = isset(
-            $__custosGroupedSumBuckets[$__custosGroupedSumIndex]
-        ) ? $__custosGroupedSumBuckets[$__custosGroupedSumIndex] : 0;
-        if (
-            !\is_int($__custosGroupedSumAmount)
-            || $__custosGroupedSumAmount < 0
-            || $__custosGroupedSumAmount > \PHP_INT_MAX - $__custosGroupedSumTotal
-        ) {
-            unset(
-                $__custosGroupedSumBuckets,
-                $__custosGroupedSumKey,
-                $__custosGroupedSumRow,
-                $__custosGroupedSumField,
-                $__custosGroupedSumIndex,
-                $__custosGroupedSumResult,
-                $__custosGroupedSumPosition,
-                $__custosGroupedSumFieldKey,
-                $__custosGroupedSumAmount,
-                $__custosGroupedSumTotal
-            );
-            $totals = [];
-            foreach ($keys as $key) {
-                $total = 0;
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $total += $row['amount'];
-                    }
-                }
-                $totals[$key] = $total;
-            }
-
-            return $totals;
-        }
-        $__custosGroupedSumBuckets[$__custosGroupedSumIndex] = $__custosGroupedSumTotal + $__custosGroupedSumAmount;
-    }
-    $__custosGroupedSumResult = array();
-    foreach ($keys as $__custosGroupedSumKey) {
-        $__custosGroupedSumIndex = (\is_int($__custosGroupedSumKey) ? 'i:' : 's:').$__custosGroupedSumKey;
-        $__custosGroupedSumResult[$__custosGroupedSumKey] = isset(
-            $__custosGroupedSumBuckets[$__custosGroupedSumIndex]
-        ) ? $__custosGroupedSumBuckets[$__custosGroupedSumIndex] : 0;
-    }
-
-    return $__custosGroupedSumResult;
 }
 ```
 

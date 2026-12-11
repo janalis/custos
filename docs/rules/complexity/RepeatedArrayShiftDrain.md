@@ -35,12 +35,9 @@ function drain(array $items)
 
 function drain(array $items)
 {
-    foreach ($items as $__custosDrainKey => $__custosDrainValue) {
-        if (
-            (!\is_scalar($__custosDrainValue) && $__custosDrainValue !== null)
-            || \ReflectionReference::fromArrayElement($items, $__custosDrainKey) !== null
-        ) {
-            unset($__custosDrainKey, $__custosDrainValue, $__custosDrainResult);
+    foreach ($items as $__custosKey => $__custosValue) {
+        if (!\is_scalar($__custosValue ?? 0) || \ReflectionReference::fromArrayElement($items, $__custosKey) !== null) {
+            unset($__custosKey, $__custosValue);
             $result = [];
             while (!empty($items)) {
                 $result[] = array_shift($items);
@@ -49,11 +46,9 @@ function drain(array $items)
             return $result;
         }
     }
-    unset($__custosDrainKey, $__custosDrainValue);
-    $__custosDrainResult = \array_values($items);
-    \reset($__custosDrainResult);
+    \reset($items);
 
-    return $__custosDrainResult;
+    return \array_values($items);
 }
 ```
 
@@ -75,7 +70,7 @@ Other conditions, partial drains, reference assignments, reused output arrays, o
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that each value is scalar or null and no element is a reference. Return the global array_values result for supported arrays, retaining value order and producing zero-based list keys. Reset the result’s internal pointer to its first element, matching a freshly appended list, while preserving the caller’s input pointer. Unsupported arrays run the original function body after generated key and value temporaries are released. Fully qualified builtin names prevent namespace shadowing. Additional temporary storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that each value is scalar or null and no element is a reference. Return the global array_values result for supported arrays, retaining value order and producing zero-based list keys. Before that, reset the internal pointer of the function’s own copy of the input, so the result starts at its first element like a freshly appended list even when the input is already a list returned as is; the caller’s input pointer is untouched. Unsupported arrays release the generated key and value temporaries, then run the original function body unchanged. Fully qualified builtin names prevent namespace shadowing. Additional temporary storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
 
 ## PHP versions
 

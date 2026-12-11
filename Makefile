@@ -99,8 +99,8 @@ extract:
 
 rules-doc:
 	$(GO) generate ./internal/inspection/catalogue
-	$(GO) run ./tools/rulesdoc
 	$(GO) run ./tools/genexplain
+	$(GO) run ./tools/rulesdoc
 	$(GO) run ./tools/rulesref
 	$(GO) run ./tools/formatdoc
 

@@ -30,7 +30,7 @@ func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
 
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
-	for _, change := range [][2]string{{"not present", ""}, {"$result", "$__custosPrepend"}, {"[];", "array();"}} {
+	for _, change := range [][2]string{{"not present", ""}, {"$result", "$__custos"}, {"{\n    $result", "{ $result"}, {"[];", "array();"}} {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("prepend.php", []byte(src), syntax.Options{}))

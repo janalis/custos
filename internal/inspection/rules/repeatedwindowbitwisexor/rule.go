@@ -2,15 +2,11 @@
 package repeatedwindowbitwisexor
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Maintain a rolling window XOR: repeated slicing and XOR can become O(n) time with O(n) auxiliary space."
@@ -198,7 +194,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(loop, message, fix(ctx, n, body, input, width)...)
+	ctx.ReportNode(loop, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -211,81 +207,6 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 		return fn.Body, fn.Params, fn.ByRef
 	}
 	return nil, nil, true
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosWindowXor"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Values", "Key", "Value", "Mask", "Index", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, input, width string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	names := []string{"Count", "Values", "Key", "Value", "Mask", "Index", "Result"}
-	cleanup := make([]string, 0, len(names))
-	for _, name := range names {
-		cleanup = append(cleanup, p+name)
-	}
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count=\count(@VALUES@);
-if(@WIDTH@>0&&@WIDTH@>@P@Count){return array();}
-if(@P@Count<2||@P@Count===\PHP_INT_MAX||@WIDTH@<2){@FALLBACK@}
-foreach(@VALUES@ as @P@Key=>@P@Value){if(!\is_int(@P@Value)||\ReflectionReference::fromArrayElement(@VALUES@,@P@Key)!==null){@FALLBACK@}}
-@P@Values=\array_values(@VALUES@);@P@Mask=0;
-for(@P@Index=0;@P@Index<@WIDTH@;@P@Index++){@P@Mask^=@P@Values[@P@Index];}
-@P@Result=array(@P@Mask);
-for(@P@Index=@WIDTH@;@P@Index<@P@Count;@P@Index++){@P@Mask^=@P@Values[@P@Index-@WIDTH@];@P@Mask^=@P@Values[@P@Index];@P@Result[]=@P@Mask;}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@VALUES@", "$"+input, "@WIDTH@", "$"+width, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	return []diagnostic.Fix{{Title: "Maintain integer window XORs (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 }
 
 func superglobal(name string) bool { return syntax.Superglobal(name) }

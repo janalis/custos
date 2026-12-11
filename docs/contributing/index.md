@@ -150,7 +150,9 @@ check forbids (the test lists those rules). A PHP result is compared token
 by token at the example's PHP version, so it may be laid out as the page
 shows it (the page lays the After fix tab out in the Symfony style) rather
 than as the fix writes it; whitespace inside strings and inline HTML still
-counts. A `json` example is a
+counts. A Complexity rule's result is compared byte for byte instead, and
+must be in the Symfony style and at most twice the example's non-blank
+lines (see [Complexity quick-fixes](./adding-a-rule#complexity-quick-fixes)). A `json` example is a
 Composer manifest: it is checked as `composer.json` (unless `file=` names
 another file) and shown as written. A fix block with prose before it is an
 illustration: it is neither shown as the After fix tab nor checked.

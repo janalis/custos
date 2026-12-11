@@ -90,7 +90,9 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	var fixes []diagnostic.Fix
 	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		fixes = []diagnostic.Fix{optimize(membership, needle, mapName, text(ctx, membership))}
+		indent := astquery.LineIndent(ctx.File.Src, membership.Span().Start)
+		indent += astquery.StepIndent(ctx.File, membership, indent)
+		fixes = []diagnostic.Fix{optimize(membership, needle, mapName, text(ctx, membership), indent)}
 	}
 	ctx.ReportNode(membership, message, fixes...)
 }
@@ -168,9 +170,10 @@ func truth(ctx *analysis.Context, e syntax.Expr, value string) bool {
 	return ok && strings.EqualFold(text(ctx, v), value)
 }
 
-func optimize(call *syntax.FuncCall, needle, mapName, original string) diagnostic.Fix {
+func optimize(call *syntax.FuncCall, needle, mapName, original, indent string) diagnostic.Fix {
 	value := "$" + needle
-	lookup := "\\array_key_exists(" + value + ", $" + mapName + ")"
-	replacement := "(\\is_int(" + value + ") ? " + lookup + " : (\\is_string(" + value + ") ? ((\\array_key_first(array(" + value + " => true)) === " + value + ") ? " + lookup + " : " + original + ") : false))"
+	replacement := "\\is_int(" + value + ") || \\is_string(" + value + ") && \\array_key_first([" + value + " => true]) === " + value +
+		"\n" + indent + "? \\array_key_exists(" + value + ", $" + mapName + ")" +
+		"\n" + indent + ": " + original
 	return diagnostic.Fix{Title: "Look up eligible native array keys directly", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: call.Span(), NewText: replacement}} }}
 }

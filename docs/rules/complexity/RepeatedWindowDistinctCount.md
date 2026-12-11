@@ -6,7 +6,7 @@ title: RepeatedWindowDistinctCount
 
 # RepeatedWindowDistinctCount
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Maintain rolling integer frequencies instead of slicing and deduplicating every 
 
 ## Example
 
-::: code-group
-
-```php{6,7,8} [Before]
+```php{6,7,8}
 <?php
 
 function distinctWindows(array $items, int $width)
@@ -29,95 +27,6 @@ function distinctWindows(array $items, int $width)
     return $result;
 }
 ```
-
-```php [After fix]
-<?php
-
-function distinctWindows(array $items, int $width)
-{
-    if ($width < 1) {
-        unset(
-            $__custosWindowDistinctKey,
-            $__custosWindowDistinctValue,
-            $__custosWindowDistinctLength,
-            $__custosWindowDistinctValues,
-            $__custosWindowDistinctFrequencies,
-            $__custosWindowDistinctDistinct,
-            $__custosWindowDistinctIndex,
-            $__custosWindowDistinctOld,
-            $__custosWindowDistinctResult
-        );
-        $result = [];
-        for ($i = 0; $i <= count($items) - $width; ++$i) {
-            $result[] = count(array_unique(array_slice($items, $i, $width)));
-        }
-
-        return $result;
-    }
-    $__custosWindowDistinctLength = \count($items);
-    if ($width > $__custosWindowDistinctLength) {
-        return array();
-    }
-    foreach ($items as $__custosWindowDistinctKey => $__custosWindowDistinctValue) {
-        if (
-            !\is_int($__custosWindowDistinctValue)
-            || \ReflectionReference::fromArrayElement($items, $__custosWindowDistinctKey) !== null
-        ) {
-            unset(
-                $__custosWindowDistinctKey,
-                $__custosWindowDistinctValue,
-                $__custosWindowDistinctLength,
-                $__custosWindowDistinctValues,
-                $__custosWindowDistinctFrequencies,
-                $__custosWindowDistinctDistinct,
-                $__custosWindowDistinctIndex,
-                $__custosWindowDistinctOld,
-                $__custosWindowDistinctResult
-            );
-            $result = [];
-            for ($i = 0; $i <= count($items) - $width; ++$i) {
-                $result[] = count(array_unique(array_slice($items, $i, $width)));
-            }
-
-            return $result;
-        }
-    }
-    unset($__custosWindowDistinctKey, $__custosWindowDistinctValue);
-    $__custosWindowDistinctValues = \array_values($items);
-    $__custosWindowDistinctFrequencies = array();
-    $__custosWindowDistinctDistinct = 0;
-    for ($__custosWindowDistinctIndex = 0; $__custosWindowDistinctIndex < $width; ++$__custosWindowDistinctIndex) {
-        $__custosWindowDistinctValue = $__custosWindowDistinctValues[$__custosWindowDistinctIndex];
-        if (isset($__custosWindowDistinctFrequencies[$__custosWindowDistinctValue])) {
-            ++$__custosWindowDistinctFrequencies[$__custosWindowDistinctValue];
-        } else {
-            $__custosWindowDistinctFrequencies[$__custosWindowDistinctValue] = 1;
-            ++$__custosWindowDistinctDistinct;
-        }
-    }
-    $__custosWindowDistinctResult = array($__custosWindowDistinctDistinct);
-    for ($__custosWindowDistinctIndex = $width; $__custosWindowDistinctIndex < $__custosWindowDistinctLength; ++$__custosWindowDistinctIndex) {
-        $__custosWindowDistinctOld = $__custosWindowDistinctValues[$__custosWindowDistinctIndex - $width];
-        --$__custosWindowDistinctFrequencies[$__custosWindowDistinctOld];
-        if ($__custosWindowDistinctFrequencies[$__custosWindowDistinctOld] === 0) {
-            unset($__custosWindowDistinctFrequencies[$__custosWindowDistinctOld]);
-            --$__custosWindowDistinctDistinct;
-        }
-        $__custosWindowDistinctValue = $__custosWindowDistinctValues[$__custosWindowDistinctIndex];
-        if (isset($__custosWindowDistinctFrequencies[$__custosWindowDistinctValue])) {
-            ++$__custosWindowDistinctFrequencies[$__custosWindowDistinctValue];
-        } else {
-            $__custosWindowDistinctFrequencies[$__custosWindowDistinctValue] = 1;
-            ++$__custosWindowDistinctDistinct;
-        }
-        $__custosWindowDistinctResult[] = $__custosWindowDistinctDistinct;
-    }
-
-    return $__custosWindowDistinctResult;
-}
-```
-
-:::
 
 Reported:
 
@@ -135,11 +44,11 @@ Different loop bounds, reference assignments, different slice offsets or lengths
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Nonpositive widths execute the original algorithm. Positive widths larger than the input length return an empty result without inspecting values. For other widths, validate all input values as integers with no referenced elements, then normalize their positional order. Count frequencies in the first window and update the distinct count while removing the outgoing value and adding the incoming value. Remove a frequency entry when it reaches zero so later occurrences become distinct again and stale keys do not accumulate. Preserve one result per complete window in original positional order, including sparse or string-keyed inputs. Unsupported values and references run the original body after generated temporary references are released, preserving default array_unique comparisons, warnings and errors. Fully qualified builtin validation prevents namespace shadowing. Extra storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+No quick-fix. For a positive width and integer values held without references, copy the values into a list, count frequencies in the first window, then slide it: decrement the leaving value (dropping its entry at zero) and increment the entering one, adjusting the distinct count as entries appear and disappear. This takes expected O(n) time with O(n) extra memory for the list. The rewrite is left to the developer because a safe automatic version would have to validate every value and keep the original loop as a fallback, adding more code than it removes.
 
 ## PHP versions
 
-The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Configure
 

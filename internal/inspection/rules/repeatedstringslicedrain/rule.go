@@ -128,9 +128,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	var fixes []diagnostic.Fix
 	if !astquery.HasComment(ctx.File, fn.Body.Span()) && !fileHasTicks(ctx.File) {
-		replacement := fmt.Sprintf("{\nreturn $%s === '' ? array() : \\str_split($%s);\n}", input, input)
+		replacement := fmt.Sprintf("return $%s === '' ? [] : \\str_split($%s);", input, input)
+		span := syntax.Span{Start: fn.Body.Stmts[0].Span().Start, End: fn.Body.Stmts[2].Span().End}
 		fixes = []diagnostic.Fix{{Title: "Split the string into bytes once", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
+			return []diagnostic.TextEdit{{Span: span, NewText: replacement}}
 		}}}
 	}
 	ctx.ReportNode(loop, message, fixes...)

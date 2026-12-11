@@ -123,7 +123,7 @@ func ticks(file *syntax.File) bool {
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnostic.Fix {
-	const base = "__custosStringPrepend"
+	const base = "__custos"
 	used := map[string]bool{}
 	syntax.Inspect(fn, func(n syntax.Node) bool {
 		if v, ok := n.(*syntax.Variable); ok {
@@ -136,9 +136,24 @@ func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnost
 		prefix = fmt.Sprintf("%s%d", base, candidate)
 	}
 	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	fallback := "unset(" + p + "Key," + p + "Value);" + body[1:len(body)-1]
-	replacement := fmt.Sprintf("{\nforeach ($%s as %sKey => %sValue) {\nif (!\\is_string(%sValue) || \\ReflectionReference::fromArrayElement($%s, %sKey) !== null) {%s}\n}\nunset(%sKey, %sValue);\nreturn \\implode('', \\array_reverse($%s));\n}", input, p, p, p, input, p, fallback, p, p, input)
+	src := ctx.File.Src
+	stmts := fn.Body.Stmts
+	outer := astquery.LineIndent(src, fn.Span().Start)
+	in := astquery.LineIndent(src, stmts[0].Span().Start)
+	step := astquery.StepIndent(ctx.File, stmts[0], in)
+	if !strings.HasPrefix(in, outer) || len(in) == len(outer) {
+		in = outer + step
+	}
+	fallback := astquery.Reindent(ctx.File, syntax.Span{Start: stmts[0].Span().Start, End: stmts[2].Span().End}, in+step+step)
+	replacement := fmt.Sprintf("{\n%sforeach ($%s as %sKey => %sValue) {\n%s%sif (!\\is_string(%sValue) || \\ReflectionReference::fromArrayElement($%s, %sKey) !== null) {\n%s%s%sunset(%sKey, %sValue);\n%s%s%s%s\n%s%s}\n%s}\n\n%sreturn \\implode('', \\array_reverse($%s));\n%s}",
+		in, input, p, p,
+		in, step, p, input, p,
+		in, step, step, p, p,
+		in, step, step, fallback,
+		in, step,
+		in,
+		in, input,
+		outer)
 	return diagnostic.Fix{Title: "Join reversed string fragments (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
 		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
 	}}

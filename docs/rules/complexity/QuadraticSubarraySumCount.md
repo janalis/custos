@@ -6,7 +6,7 @@ title: QuadraticSubarraySumCount
 
 # QuadraticSubarraySumCount
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Replace a canonical quadratic count of subarrays having a target sum with prefix
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13,14,15} [Before]
+```php{7,8,9,10,11,12,13,14,15}
 <?php
 
 function countSums(array $values, int $target)
@@ -36,113 +34,6 @@ function countSums(array $values, int $target)
     return $answer;
 }
 ```
-
-```php [After fix]
-<?php
-
-function countSums(array $values, int $target)
-{
-    $__custosSumCount54_0Count = \count($values);
-    $__custosSumCount54_0Half = \intdiv(\PHP_INT_MAX, 2);
-    $__custosSumCount54_0Ok = $__custosSumCount54_0Count <= $__custosSumCount54_0Half && $target >= -$__custosSumCount54_0Half && $target <= $__custosSumCount54_0Half;
-    if ($__custosSumCount54_0Ok) {
-        $__custosSumCount54_0A = $__custosSumCount54_0Count;
-        $__custosSumCount54_0B = $__custosSumCount54_0Count + 1;
-        if ($__custosSumCount54_0A % 2 === 0) {
-            $__custosSumCount54_0A = \intdiv($__custosSumCount54_0A, 2);
-        } else {
-            $__custosSumCount54_0B = \intdiv($__custosSumCount54_0B, 2);
-        }
-        if ($__custosSumCount54_0A > \intdiv(\PHP_INT_MAX, $__custosSumCount54_0B)) {
-            $__custosSumCount54_0Ok = false;
-        }
-    }
-    $__custosSumCount54_0Bound = $__custosSumCount54_0Count === 0 ? $__custosSumCount54_0Half : \intdiv(
-        $__custosSumCount54_0Half,
-        $__custosSumCount54_0Count
-    );
-    $__custosSumCount54_0Ordinal = 0;
-    if ($__custosSumCount54_0Ok) {
-        foreach ($values as $__custosSumCount54_0Key => $__custosSumCount54_0Value) {
-            if (
-                $__custosSumCount54_0Key !== $__custosSumCount54_0Ordinal
-                || !\is_int($__custosSumCount54_0Value)
-                || $__custosSumCount54_0Value < -$__custosSumCount54_0Bound
-                || $__custosSumCount54_0Value > $__custosSumCount54_0Bound
-                || \ReflectionReference::fromArrayElement($values, $__custosSumCount54_0Key) !== null
-            ) {
-                $__custosSumCount54_0Ok = false;
-                break;
-            }
-            $__custosSumCount54_0Ordinal++;
-        }
-        unset($__custosSumCount54_0Key, $__custosSumCount54_0Value);
-    }
-    if ($__custosSumCount54_0Ok) {
-        $__custosSumCount54_0Frequencies = array(0 => 1);
-        $__custosSumCount54_0Prefix = 0;
-        $answer = 0;
-        foreach ($values as $__custosSumCount54_0Value) {
-            $__custosSumCount54_0Prefix += $__custosSumCount54_0Value;
-            $__custosSumCount54_0Needed = $__custosSumCount54_0Prefix - $target;
-            if (isset($__custosSumCount54_0Frequencies[$__custosSumCount54_0Needed])) {
-                $answer += $__custosSumCount54_0Frequencies[$__custosSumCount54_0Needed];
-            }
-            if (isset($__custosSumCount54_0Frequencies[$__custosSumCount54_0Prefix])) {
-                $__custosSumCount54_0Frequencies[$__custosSumCount54_0Prefix]++;
-            } else {
-                $__custosSumCount54_0Frequencies[$__custosSumCount54_0Prefix] = 1;
-            }
-        }
-        unset(
-            $__custosSumCount54_0Count,
-            $__custosSumCount54_0Half,
-            $__custosSumCount54_0A,
-            $__custosSumCount54_0B,
-            $__custosSumCount54_0Bound,
-            $__custosSumCount54_0Ordinal,
-            $__custosSumCount54_0Key,
-            $__custosSumCount54_0Value,
-            $__custosSumCount54_0Ok,
-            $__custosSumCount54_0Frequencies,
-            $__custosSumCount54_0Prefix,
-            $__custosSumCount54_0Needed
-        );
-
-        return $answer;
-    }
-    unset(
-        $__custosSumCount54_0Count,
-        $__custosSumCount54_0Half,
-        $__custosSumCount54_0A,
-        $__custosSumCount54_0B,
-        $__custosSumCount54_0Bound,
-        $__custosSumCount54_0Ordinal,
-        $__custosSumCount54_0Key,
-        $__custosSumCount54_0Value,
-        $__custosSumCount54_0Ok,
-        $__custosSumCount54_0Frequencies,
-        $__custosSumCount54_0Prefix,
-        $__custosSumCount54_0Needed
-    );
-
-    $size = count($values);
-    $answer = 0;
-    for ($i = 0; $i < $size; ++$i) {
-        $sum = 0;
-        for ($j = $i; $j < $size; ++$j) {
-            $sum += $values[$j];
-            if ($sum === $target) {
-                ++$answer;
-            }
-        }
-    }
-
-    return $answer;
-}
-```
-
-:::
 
 Reported:
 
@@ -158,11 +49,7 @@ All roles use distinct ordinary locals. Count resolves to the global builtin wit
 
 ## Fix
 
-Offer a risky prefix-frequency optimization on PHP 8.0 or later. Require a nonreference native integer list of length n. Let H be floor(PHP_INT_MAX / 2). Require n to be at most H, the target to lie between minus H and H, and, for nonempty inputs, every value to lie between minus floor(H / n) and plus floor(H / n). Check that n times (n + 1) divided by two fits in an integer, halving an even factor and testing with division before multiplication. Validate the entire input before processing it. Empty inputs return zero without dividing by zero.
-
-Initialize the frequency of prefix zero to one. For each value, advance the prefix, add the frequency of prefix minus target to the answer, then increment the frequency of the current prefix. This counts every matching nonempty subarray, including overlapping matches and zero sums. The guards keep prefixes, differences, frequencies and the answer within integer bounds.
-
-Unsupported values, references, nonlists or unsafe bounds execute the original body after every generated temporary has been cleared. Preserve comparisons, warnings, errors, object lifetimes, input keys and input pointers. Earlier inspection and additional storage require risky opt-in. Fresh generated names avoid existing locals and nested captures. Clear temporaries before returning.
+No quick-fix. Keep a running prefix sum and a frequency map of the prefix sums seen so far, starting with zero seen once; for each value, add the count of prefix minus target to the answer before recording the current prefix. That takes expected O(n) time and O(n) extra memory. It matches the original only for lists of integers without reference elements whose sums cannot overflow into floats. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

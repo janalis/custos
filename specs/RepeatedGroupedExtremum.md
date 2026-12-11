@@ -30,7 +30,9 @@ The dimensions n and m count requested keys and rows. Expected hash access assum
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite. Accept nonreferenced integer or string requested keys and rows whose fields are nonreferenced scalar or null values. Both named fields must exist; grouping values must be integers or strings and amounts must be integers, including negative values and platform extremes. Build type-prefixed buckets to preserve strict grouping identity and retain one minimum or maximum per group. Preserve requested-key order, repeated-key overwrites, native output-key coercion and the output pointer at the first entry. If any requested group has no matching rows, execute the original body so the original empty-match exception is retained. Release all generated temporaries before every fallback for missing groups or unsupported inputs. Eager validation and extra memory require risky-fix opt-in.
+No quick-fix.
+
+When the requested keys are integers or strings and every row is an array with an integer or string group value and an integer amount, one pass over the rows can keep the smallest or largest amount per group in an array keyed by type and value, and a second pass over the requested keys reads each result in expected linear time. A requested group with no matching row must still raise the same error as the original, so a hand-written version has to detect that case and fall back, as it must for other value types and references. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## Options
 
@@ -38,7 +40,7 @@ None.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -59,207 +61,6 @@ function categoryMinimums(array $keys, array $rows)
     }</warning>
 
     return $result;
-}
-```
-
-```php
-<?php
-
-function categoryMinimums(array $keys, array $rows)
-{
-    if (!\is_array($keys) || !\is_array($rows)) {
-        unset(
-            $__custosGroupedExtremumBuckets,
-            $__custosGroupedExtremumKey,
-            $__custosGroupedExtremumRow,
-            $__custosGroupedExtremumField,
-            $__custosGroupedExtremumIndex,
-            $__custosGroupedExtremumResult,
-            $__custosGroupedExtremumPosition,
-            $__custosGroupedExtremumFieldKey,
-            $__custosGroupedExtremumAmount
-        );
-        $result = [];
-        foreach ($keys as $key) {
-            $matches = [];
-            foreach ($rows as $row) {
-                if ($row['category'] === $key) {
-                    $matches[] = $row['amount'];
-                }
-            }
-            $result[$key] = min($matches);
-        }
-
-        return $result;
-    }
-    foreach ($keys as $__custosGroupedExtremumPosition => $__custosGroupedExtremumKey) {
-        if (
-            (!\is_int($__custosGroupedExtremumKey) && !\is_string($__custosGroupedExtremumKey))
-            || \ReflectionReference::fromArrayElement($keys, $__custosGroupedExtremumPosition) !== null
-        ) {
-            unset(
-                $__custosGroupedExtremumBuckets,
-                $__custosGroupedExtremumKey,
-                $__custosGroupedExtremumRow,
-                $__custosGroupedExtremumField,
-                $__custosGroupedExtremumIndex,
-                $__custosGroupedExtremumResult,
-                $__custosGroupedExtremumPosition,
-                $__custosGroupedExtremumFieldKey,
-                $__custosGroupedExtremumAmount
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                $matches = [];
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $matches[] = $row['amount'];
-                    }
-                }
-                $result[$key] = min($matches);
-            }
-
-            return $result;
-        }
-    }
-    $__custosGroupedExtremumBuckets = array();
-    foreach ($rows as $__custosGroupedExtremumPosition => $__custosGroupedExtremumRow) {
-        if (
-            \ReflectionReference::fromArrayElement($rows, $__custosGroupedExtremumPosition) !== null
-            || !\is_array($__custosGroupedExtremumRow)
-            || !\array_key_exists('category', $__custosGroupedExtremumRow)
-            || !\array_key_exists('amount', $__custosGroupedExtremumRow)
-            || (!\is_int(
-                $__custosGroupedExtremumRow['category']
-            ) && !\is_string($__custosGroupedExtremumRow['category']))
-        ) {
-            unset(
-                $__custosGroupedExtremumBuckets,
-                $__custosGroupedExtremumKey,
-                $__custosGroupedExtremumRow,
-                $__custosGroupedExtremumField,
-                $__custosGroupedExtremumIndex,
-                $__custosGroupedExtremumResult,
-                $__custosGroupedExtremumPosition,
-                $__custosGroupedExtremumFieldKey,
-                $__custosGroupedExtremumAmount
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                $matches = [];
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $matches[] = $row['amount'];
-                    }
-                }
-                $result[$key] = min($matches);
-            }
-
-            return $result;
-        }
-        foreach ($__custosGroupedExtremumRow as $__custosGroupedExtremumFieldKey => $__custosGroupedExtremumField) {
-            if (
-                (!\is_scalar($__custosGroupedExtremumField) && $__custosGroupedExtremumField !== null)
-                || \ReflectionReference::fromArrayElement(
-                    $__custosGroupedExtremumRow,
-                    $__custosGroupedExtremumFieldKey
-                ) !== null
-            ) {
-                unset(
-                    $__custosGroupedExtremumBuckets,
-                    $__custosGroupedExtremumKey,
-                    $__custosGroupedExtremumRow,
-                    $__custosGroupedExtremumField,
-                    $__custosGroupedExtremumIndex,
-                    $__custosGroupedExtremumResult,
-                    $__custosGroupedExtremumPosition,
-                    $__custosGroupedExtremumFieldKey,
-                    $__custosGroupedExtremumAmount
-                );
-                $result = [];
-                foreach ($keys as $key) {
-                    $matches = [];
-                    foreach ($rows as $row) {
-                        if ($row['category'] === $key) {
-                            $matches[] = $row['amount'];
-                        }
-                    }
-                    $result[$key] = min($matches);
-                }
-
-                return $result;
-            }
-        }
-        $__custosGroupedExtremumIndex = (\is_int(
-            $__custosGroupedExtremumRow['category']
-        ) ? 'i:' : 's:').$__custosGroupedExtremumRow['category'];
-        $__custosGroupedExtremumAmount = $__custosGroupedExtremumRow['amount'];
-        if (!\is_int($__custosGroupedExtremumAmount)) {
-            unset(
-                $__custosGroupedExtremumBuckets,
-                $__custosGroupedExtremumKey,
-                $__custosGroupedExtremumRow,
-                $__custosGroupedExtremumField,
-                $__custosGroupedExtremumIndex,
-                $__custosGroupedExtremumResult,
-                $__custosGroupedExtremumPosition,
-                $__custosGroupedExtremumFieldKey,
-                $__custosGroupedExtremumAmount
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                $matches = [];
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $matches[] = $row['amount'];
-                    }
-                }
-                $result[$key] = min($matches);
-            }
-
-            return $result;
-        }
-        if (
-            !isset($__custosGroupedExtremumBuckets[$__custosGroupedExtremumIndex])
-            || $__custosGroupedExtremumAmount < $__custosGroupedExtremumBuckets[$__custosGroupedExtremumIndex]
-        ) {
-            $__custosGroupedExtremumBuckets[$__custosGroupedExtremumIndex] = $__custosGroupedExtremumAmount;
-        }
-    }
-    $__custosGroupedExtremumResult = array();
-    foreach ($keys as $__custosGroupedExtremumKey) {
-        $__custosGroupedExtremumIndex = (\is_int(
-            $__custosGroupedExtremumKey
-        ) ? 'i:' : 's:').$__custosGroupedExtremumKey;
-        if (!isset($__custosGroupedExtremumBuckets[$__custosGroupedExtremumIndex])) {
-            unset(
-                $__custosGroupedExtremumBuckets,
-                $__custosGroupedExtremumKey,
-                $__custosGroupedExtremumRow,
-                $__custosGroupedExtremumField,
-                $__custosGroupedExtremumIndex,
-                $__custosGroupedExtremumResult,
-                $__custosGroupedExtremumPosition,
-                $__custosGroupedExtremumFieldKey,
-                $__custosGroupedExtremumAmount
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                $matches = [];
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $matches[] = $row['amount'];
-                    }
-                }
-                $result[$key] = min($matches);
-            }
-
-            return $result;
-        }
-        $__custosGroupedExtremumResult[$__custosGroupedExtremumKey] = $__custosGroupedExtremumBuckets[$__custosGroupedExtremumIndex];
-    }
-
-    return $__custosGroupedExtremumResult;
 }
 ```
 

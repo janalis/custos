@@ -24,20 +24,6 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
-	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("suffix.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
-		t.Fatalf("%s: %+v", src, got)
-	}
-	edits := got[0].Fixes[0].Edits()
-	if len(edits) != 1 {
-		t.Fatal(edits)
-	}
-	ed := edits[0]
-	return src[:ed.Span.Start] + ed.NewText + src[ed.Span.End:]
-}
-
 func TestRuleAndScopes(t *testing.T) {
 	r := New()
 	if r.ID() != "RepeatedSuffixSetScan" || len(r.Kinds()) != 3 {
@@ -45,10 +31,9 @@ func TestRuleAndScopes(t *testing.T) {
 	}
 	r.(interface{ Semantic() }).Semantic()
 	for _, src := range []string{sample, strings.Replace(sample, "function suffix_set", "class Bag {public function suffix_set", 1) + "}", strings.Replace(sample, "function suffix_set", "$suffix_set=function", 1) + ";", strings.Replace(sample, "<?php ", "<?php declare(strict_types=1); ", 1)} {
-		fixed := rewritten(t, src)
-		f := syntax.ParseBest("fixed.php", []byte(fixed), syntax.Options{})
-		if len(f.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(f)) > 0 {
-			t.Fatal(fixed, f.Errors)
+		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("suffix.php", []byte(src), syntax.Options{}))
+		if len(got) != 1 || len(got[0].Fixes) != 0 {
+			t.Fatalf("%s: %+v", src, got)
 		}
 	}
 	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) > 0 {
@@ -138,7 +123,7 @@ func TestHostileNamesAndMemoizedFileBarriers(t *testing.T) {
 	f := syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
 	start := testbudget.CPU()
 	got := e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
+	if len(got) != 1 {
 		t.Fatal("hostile name rejected", len(got))
 	}
 	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {

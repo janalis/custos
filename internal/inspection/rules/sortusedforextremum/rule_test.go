@@ -34,8 +34,12 @@ func TestAlgorithmBehavior(t *testing.T) {
 	if err != nil {
 		t.Skip("php unavailable")
 	}
-	for _, operation := range []string{"sort", "rsort"} {
+	// The arrow function's parameter shadows an input of the same name.
+	for _, operation := range []string{"sort", "rsort", "v"} {
 		src := strings.Replace(original, "sort(", operation+"(", 1)
+		if operation == "v" {
+			src = strings.ReplaceAll(original, "$values", "$v")
+		}
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.Parse("extremum.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
@@ -47,7 +51,7 @@ func TestAlgorithmBehavior(t *testing.T) {
 		if len(f.Errors) > 0 || len(e.Analyze(f)) > 0 || strings.Contains(fixed, "%!") {
 			t.Fatal(fixed, f.Errors)
 		}
-		for _, input := range []string{`array()`, `array(1)`, `array(3,-2,5,0)`, `array(1,1,1)`, `array('a'=>3,8=>-2,4=>7)`, `array(PHP_INT_MAX,PHP_INT_MIN,0)`, `array('1','2','3')`, `array(1,'2',3)`, `array(1.2,2.3,0.5)`, `array(null,true,false)`, `array(NAN,INF,1)`, `array(array(1),array(2))`, `array(new Observed(1),new Observed(2))`, `array(&$cell,2,5)`} {
+		for _, input := range []string{`array()`, `array(1)`, `array(3,-2,5,0)`, `array(1,1,1)`, `array('a'=>3,8=>-2,4=>7)`, `array(PHP_INT_MAX,PHP_INT_MIN,0)`, `array('1','2','3')`, `array(1,'2',3)`, `array(1.2,2.3,0.5)`, `array(null,true,false)`, `array(NAN,INF,1)`, `array(array(1),array(2))`, `array(new Observed(1),new Observed(2))`, `array(&$cell,2,5)`, `array(5,&$cell,4)`, `array(&$cell)`} {
 			invocation := `;class Observed {public $id;function __construct($id){$this->id=$id;}function __destruct(){echo 'drop'.$this->id;}} set_error_handler(function($n,$m){echo $n.':'.$m;return true;});$cell=3;$input=` + input + `;$result=extremum($input);echo serialize(array($result,$input,$cell));`
 			before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation).CombinedOutput()
 			if err != nil {

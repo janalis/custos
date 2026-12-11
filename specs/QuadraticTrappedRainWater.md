@@ -26,9 +26,9 @@ Count and min must resolve to global builtins with ordinary positional arguments
 
 ## Fix
 
-Offer a risky two-pointer optimization on PHP 8.0 or later. Validate the entire input as a nonreference list of nonnegative native integers. For nonempty length n, require every height to be at most floor(PHP_INT_MAX / n), bounding the total water and all running arithmetic by PHP_INT_MAX. Empty inputs return zero without dividing by zero.
+No quick-fix.
 
-Move the lower boundary inward, maintaining the greatest height encountered from each side and adding its difference from the current bar. Return the accumulated water. Unsupported inputs execute the original body after every generated temporary has been cleared. Preserve original arithmetic, errors, object lifetimes, keys and input pointers. Earlier inspection requires risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+For a zero-based list of nonnegative integers, two indices moving inward from both ends, each remembering the tallest bar seen on its side, compute the same total in one linear pass with constant extra space. The hand-written version should only take that path for plain integer lists without references whose heights are small enough that the running total cannot overflow, and keep the original loop for anything else. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## Options
 
@@ -62,103 +62,6 @@ function trappedWater(array $heights)
         }
         $water += min($left, $right) - $heights[$i];
     }</warning>
-
-    return $water;
-}
-```
-
-```php
-<?php
-
-function trappedWater(array $heights)
-{
-    $__custosRainWater45_0Count = \count($heights);
-    $__custosRainWater45_0Bound = $__custosRainWater45_0Count === 0 ? \PHP_INT_MAX : \intdiv(
-        \PHP_INT_MAX,
-        $__custosRainWater45_0Count
-    );
-    $__custosRainWater45_0Ordinal = 0;
-    $__custosRainWater45_0Ok = true;
-    foreach ($heights as $__custosRainWater45_0Key => $__custosRainWater45_0Value) {
-        if (
-            $__custosRainWater45_0Key !== $__custosRainWater45_0Ordinal
-            || !\is_int($__custosRainWater45_0Value)
-            || $__custosRainWater45_0Value < 0
-            || $__custosRainWater45_0Value > $__custosRainWater45_0Bound
-            || \ReflectionReference::fromArrayElement($heights, $__custosRainWater45_0Key) !== null
-        ) {
-            $__custosRainWater45_0Ok = false;
-            break;
-        }
-        $__custosRainWater45_0Ordinal++;
-    }
-    unset($__custosRainWater45_0Key, $__custosRainWater45_0Value);
-    if ($__custosRainWater45_0Ok) {
-        $__custosRainWater45_0Left = 0;
-        $__custosRainWater45_0Right = $__custosRainWater45_0Count - 1;
-        $__custosRainWater45_0LeftMax = 0;
-        $__custosRainWater45_0RightMax = 0;
-        $water = 0;
-        while ($__custosRainWater45_0Left <= $__custosRainWater45_0Right) {
-            if ($heights[$__custosRainWater45_0Left] <= $heights[$__custosRainWater45_0Right]) {
-                if ($heights[$__custosRainWater45_0Left] > $__custosRainWater45_0LeftMax) {
-                    $__custosRainWater45_0LeftMax = $heights[$__custosRainWater45_0Left];
-                }
-                $water += $__custosRainWater45_0LeftMax - $heights[$__custosRainWater45_0Left];
-                $__custosRainWater45_0Left++;
-            } else {
-                if ($heights[$__custosRainWater45_0Right] > $__custosRainWater45_0RightMax) {
-                    $__custosRainWater45_0RightMax = $heights[$__custosRainWater45_0Right];
-                }
-                $water += $__custosRainWater45_0RightMax - $heights[$__custosRainWater45_0Right];
-                $__custosRainWater45_0Right--;
-            }
-        }
-        unset(
-            $__custosRainWater45_0Count,
-            $__custosRainWater45_0Bound,
-            $__custosRainWater45_0Ordinal,
-            $__custosRainWater45_0Key,
-            $__custosRainWater45_0Value,
-            $__custosRainWater45_0Ok,
-            $__custosRainWater45_0Left,
-            $__custosRainWater45_0Right,
-            $__custosRainWater45_0LeftMax,
-            $__custosRainWater45_0RightMax
-        );
-
-        return $water;
-    }
-    unset(
-        $__custosRainWater45_0Count,
-        $__custosRainWater45_0Bound,
-        $__custosRainWater45_0Ordinal,
-        $__custosRainWater45_0Key,
-        $__custosRainWater45_0Value,
-        $__custosRainWater45_0Ok,
-        $__custosRainWater45_0Left,
-        $__custosRainWater45_0Right,
-        $__custosRainWater45_0LeftMax,
-        $__custosRainWater45_0RightMax
-    );
-
-    $size = count($heights);
-    $water = 0;
-    for ($i = 0; $i < $size; ++$i) {
-        $left = 0;
-        for ($j = 0; $j <= $i; ++$j) {
-            if ($heights[$j] > $left) {
-                $left = $heights[$j];
-            }
-        }
-        $right = 0;
-        for ($j = $i; $j < $size; ++$j) {
-            if ($heights[$j] > $right) {
-                $right = $heights[$j];
-            }
-        }
-        $water += min($left, $right) - $heights[$i];
-    }
 
     return $water;
 }

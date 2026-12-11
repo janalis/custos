@@ -2,14 +2,10 @@
 package repeatedintervaloverlapcount
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Sort endpoints once for overlap counts: O(n*q) scans can become O((n+q) log n) time with O(n) auxiliary space."
@@ -165,62 +161,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(outer, message, fix(ctx, n, body, values, queries)...)
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	names := []string{"Count", "Key", "Row", "Starts", "Ends", "Lower", "Upper", "QueryKey", "Query", "Result"}
-	cleanup := make([]string, 0, len(names))
-	for _, name := range names {
-		cleanup = append(cleanup, p+name)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count = \count($@VALUES@);
-if (@P@Count < 2 || \count($@QUERIES@) < @P@Count) {@FALLBACK@}
-@P@Starts = array();
-@P@Ends = array();
-foreach ($@VALUES@ as @P@Key => @P@Row) {
-if (!\is_array(@P@Row) || \count(@P@Row) !== 2 || !\array_key_exists(0, @P@Row) || !\array_key_exists(1, @P@Row) || !\is_int(@P@Row[0]) || !\is_int(@P@Row[1]) || @P@Row[0] > @P@Row[1] || \ReflectionReference::fromArrayElement($@VALUES@, @P@Key) !== null || \ReflectionReference::fromArrayElement(@P@Row, 0) !== null || \ReflectionReference::fromArrayElement(@P@Row, 1) !== null) {@FALLBACK@}
-@P@Starts[] = @P@Row[0];
-@P@Ends[] = @P@Row[1];
-}
-foreach ($@QUERIES@ as @P@QueryKey => @P@Query) {
-if (!\is_array(@P@Query) || \count(@P@Query) !== 2 || !\array_key_exists(0, @P@Query) || !\array_key_exists(1, @P@Query) || !\is_int(@P@Query[0]) || !\is_int(@P@Query[1]) || @P@Query[0] > @P@Query[1] || \ReflectionReference::fromArrayElement($@QUERIES@, @P@QueryKey) !== null || \ReflectionReference::fromArrayElement(@P@Query, 0) !== null || \ReflectionReference::fromArrayElement(@P@Query, 1) !== null) {@FALLBACK@}
-}
-\sort(@P@Starts);
-\sort(@P@Ends);
-@P@Lower = static function (array @P@Items, int @P@Needle) {
-@P@Left = 0;
-@P@Right = \count(@P@Items);
-while (@P@Left < @P@Right) {
-@P@Middle = @P@Left + \intdiv(@P@Right - @P@Left, 2);
-if (@P@Items[@P@Middle] < @P@Needle) {@P@Left = @P@Middle + 1;} else {@P@Right = @P@Middle;}
-}
-return @P@Left;
-};
-@P@Upper = static function (array @P@Items, int @P@Needle) {
-@P@Left = 0;
-@P@Right = \count(@P@Items);
-while (@P@Left < @P@Right) {
-@P@Middle = @P@Left + \intdiv(@P@Right - @P@Left, 2);
-if (@P@Items[@P@Middle] <= @P@Needle) {@P@Left = @P@Middle + 1;} else {@P@Right = @P@Middle;}
-}
-return @P@Left;
-};
-@P@Result = array();
-foreach ($@QUERIES@ as @P@Query) {
-@P@Result[] = @P@Upper(@P@Starts, @P@Query[1]) - @P@Lower(@P@Ends, @P@Query[0]);
-}
-return @P@Result;
-}`
-	replacement := strings.NewReplacer("@P@", p, "@VALUES@", values, "@QUERIES@", queries, "@FALLBACK@", fallback).Replace(template)
-	return []diagnostic.Fix{{Title: "Count overlaps with sorted endpoints", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: replacement}} }}}
+	ctx.ReportNode(outer, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -233,52 +174,4 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 		return fn.Body, fn.Params, fn.ByRef
 	}
 	return nil, nil, true
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosOverlap"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Row", "Starts", "Ends", "Lower", "Upper", "Items", "Needle", "Left", "Right", "Middle", "QueryKey", "Query", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
 }

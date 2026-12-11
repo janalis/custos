@@ -1,10 +1,8 @@
 package quadratictrappedrainwater
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -162,74 +160,74 @@ func loopIndex(loop *syntax.For, limit, start string, inclusive bool) string {
 	return index
 }
 
-func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fix) {
+func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	body, p := start(ctx, n)
 	if body == nil {
-		return nil, nil
+		return nil
 	}
 	input := p.Var.Name
 	sizeInit := assignment(body.Stmts[0])
 	if sizeInit == nil {
-		return nil, nil
+		return nil
 	}
 	size := variable(sizeInit.Var)
 	args := nativeArgs(ctx, sizeInit.Value, "count", 1)
 	if args == nil || variable(args[0]) != input {
-		return nil, nil
+		return nil
 	}
 	waterInit := assignment(body.Stmts[1])
 	if waterInit == nil || !integer(waterInit.Value, "0") {
-		return nil, nil
+		return nil
 	}
 	water := variable(waterInit.Var)
 	outer, ok := body.Stmts[2].(*syntax.For)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	i := loopIndex(outer, size, "", false)
 	if i == "" {
-		return nil, nil
+		return nil
 	}
 	outerBody := statements(outer.Body)
 	if len(outerBody) != 5 {
-		return nil, nil
+		return nil
 	}
 	leftInit, rightInit := assignment(outerBody[0]), assignment(outerBody[2])
 	if leftInit == nil || rightInit == nil || !integer(leftInit.Value, "0") || !integer(rightInit.Value, "0") {
-		return nil, nil
+		return nil
 	}
 	left, right := variable(leftInit.Var), variable(rightInit.Var)
 	leftLoop, ok := outerBody[1].(*syntax.For)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	jl := loopIndex(leftLoop, i, "", true)
 	if jl == "" || !maxScan(only(leftLoop.Body), input, jl, left) {
-		return nil, nil
+		return nil
 	}
 	rightLoop, ok := outerBody[3].(*syntax.For)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	jr := loopIndex(rightLoop, size, i, false)
 	if jr == "" || !maxScan(only(rightLoop.Body), input, jr, right) {
-		return nil, nil
+		return nil
 	}
 	addStmt, ok := outerBody[4].(*syntax.ExprStmt)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	add, ok := addStmt.Expr.(*syntax.Assign)
 	if !ok || add.ByRef || add.Op.Kind != syntax.TPlusEqual || variable(add.Var) != water {
-		return nil, nil
+		return nil
 	}
 	difference, ok := add.Value.(*syntax.Binary)
 	if !ok || difference.Op.Kind != syntax.TMinus || !at(difference.Right, input, i) {
-		return nil, nil
+		return nil
 	}
 	minimum := nativeArgs(ctx, difference.Left, "min", 2)
 	if minimum == nil || variable(minimum[0]) != left || variable(minimum[1]) != right {
-		return nil, nil
+		return nil
 	}
 	roles := []string{input, size, water, left, right, i, jl}
 	if jr != jl {
@@ -237,9 +235,9 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 	}
 	ret, ok := body.Stmts[3].(*syntax.Return)
 	if !ok || variable(ret.Expr) != water || !safeRoles(ctx, n, body, outer, p, roles) {
-		return nil, nil
+		return nil
 	}
-	return outer, []diagnostic.Fix{optimize(ctx, n, body, input, water)}
+	return outer
 }
 
 func maxScan(s syntax.Stmt, input, index, maximum string) bool {
@@ -253,65 +251,4 @@ func maxScan(s syntax.Stmt, input, index, maximum string) bool {
 	}
 	save := assignment(only(test.Body))
 	return save != nil && variable(save.Var) == maximum && at(save.Value, input, index)
-}
-
-type namesKey struct{ scope syntax.Node }
-
-func optimize(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, input, best string) diagnostic.Fix {
-	used := ctx.Shared(namesKey{scope}, func() any {
-		used := map[string]bool{}
-		syntax.Inspect(scope, func(n syntax.Node) bool {
-			if v, ok := n.(*syntax.Variable); ok {
-				used["$"+v.Name] = true
-			}
-			return true
-		})
-		return used
-	}).(map[string]bool)
-	tails := []string{"Count", "Bound", "Ordinal", "Key", "Value", "Ok", "Left", "Right", "LeftMax", "RightMax"}
-	prefix := ""
-	for index := 0; ; index++ {
-		prefix = fmt.Sprintf("$__custosRainWater%d_%d", body.Span().Start, index)
-		free := true
-		for _, tail := range tails {
-			if used[prefix+tail] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-	}
-	cleanup := []string{}
-	for _, tail := range tails {
-		cleanup = append(cleanup, prefix+tail)
-	}
-	clear := "unset(" + strings.Join(cleanup, ", ") + ");"
-	old := source(ctx, body)
-	template := `{
-@P@Count = \count(@INPUT@);@P@Bound = @P@Count === 0 ? \PHP_INT_MAX : \intdiv(\PHP_INT_MAX, @P@Count);@P@Ordinal = 0;@P@Ok = true;
-foreach (@INPUT@ as @P@Key => @P@Value) {
-if (@P@Key !== @P@Ordinal || !\is_int(@P@Value) || @P@Value < 0 || @P@Value > @P@Bound || \ReflectionReference::fromArrayElement(@INPUT@, @P@Key) !== null) {@P@Ok = false;break;}@P@Ordinal++;
-}
-unset(@P@Key,@P@Value);
-if (@P@Ok) {
-@P@Left = 0;@P@Right = @P@Count - 1;@P@LeftMax = 0;@P@RightMax = 0;@BEST@ = 0;
-while (@P@Left <= @P@Right) {
-if (@INPUT@[@P@Left] <= @INPUT@[@P@Right]) {
-if (@INPUT@[@P@Left] > @P@LeftMax) {@P@LeftMax = @INPUT@[@P@Left];}
-@BEST@ += @P@LeftMax - @INPUT@[@P@Left];@P@Left++;
-} else {
-if (@INPUT@[@P@Right] > @P@RightMax) {@P@RightMax = @INPUT@[@P@Right];}
-@BEST@ += @P@RightMax - @INPUT@[@P@Right];@P@Right--;
-}
-}
-@CLEAR@
-return @BEST@;
-}
-@CLEAR@
-@FALLBACK@
-}`
-	replacement := strings.NewReplacer("@INPUT@", "$"+input, "@BEST@", "$"+best, "@P@", prefix, "@CLEAR@", clear, "@FALLBACK@", old[1:len(old)-1]).Replace(template)
-	return diagnostic.Fix{Title: "Accumulate trapped water with two moving boundaries", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: replacement}} }}
 }

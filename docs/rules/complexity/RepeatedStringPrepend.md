@@ -35,12 +35,9 @@ function joined(array $fragments)
 
 function joined(array $fragments)
 {
-    foreach ($fragments as $__custosStringPrependKey => $__custosStringPrependValue) {
-        if (
-            !\is_string($__custosStringPrependValue)
-            || \ReflectionReference::fromArrayElement($fragments, $__custosStringPrependKey) !== null
-        ) {
-            unset($__custosStringPrependKey, $__custosStringPrependValue);
+    foreach ($fragments as $__custosKey => $__custosValue) {
+        if (!\is_string($__custosValue) || \ReflectionReference::fromArrayElement($fragments, $__custosKey) !== null) {
+            unset($__custosKey, $__custosValue);
             $result = '';
             foreach ($fragments as $fragment) {
                 $result = $fragment.$result;
@@ -49,7 +46,6 @@ function joined(array $fragments)
             return $result;
         }
     }
-    unset($__custosStringPrependKey, $__custosStringPrependValue);
 
     return \implode('', \array_reverse($fragments));
 }
@@ -73,7 +69,7 @@ Reference iteration, keyed iteration, reused output values, observable loop bodi
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that each input value is a string and no element is a reference. Reverse the array and join its fragments with an empty separator using fully qualified builtin functions. Array keys do not contribute to the joined string. Preserve all string bytes, including NUL bytes and multibyte sequences. Unsupported arrays run the original function body after generated key and value temporaries are released; string coercions and their observable behavior remain in that fallback. Additional temporary storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that each input value is a string and no element is a reference. Reverse the array and join its fragments with an empty separator using fully qualified builtin functions. Array keys do not contribute to the joined string. Preserve all string bytes, including NUL bytes and multibyte sequences. When a value is not a string or an element is a reference, the generated key and value temporaries are released and the original function body runs unchanged, so string coercions, destruction order and their observable behavior remain in that fallback. On the fast path the temporaries hold only strings and simply go out of scope when the function returns. Additional temporary storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
 
 ## PHP versions
 

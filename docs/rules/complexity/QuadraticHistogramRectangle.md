@@ -6,7 +6,7 @@ title: QuadraticHistogramRectangle
 
 # QuadraticHistogramRectangle
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Replace repeated histogram interval scans with a monotonic stack.
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13,14,15,16,17,18} [Before]
+```php{7,8,9,10,11,12,13,14,15,16,17,18}
 <?php
 
 function histogramArea(array $heights)
@@ -39,120 +37,6 @@ function histogramArea(array $heights)
     return $best;
 }
 ```
-
-```php [After fix]
-<?php
-
-function histogramArea(array $heights)
-{
-    $__custosHistogram46_0Count = \count($heights);
-    $__custosHistogram46_0Bound = $__custosHistogram46_0Count === 0 ? \PHP_INT_MAX : \intdiv(
-        \PHP_INT_MAX,
-        $__custosHistogram46_0Count
-    );
-    $__custosHistogram46_0Ordinal = 0;
-    $__custosHistogram46_0Ok = true;
-    foreach ($heights as $__custosHistogram46_0Key => $__custosHistogram46_0Value) {
-        if (
-            $__custosHistogram46_0Key !== $__custosHistogram46_0Ordinal
-            || !\is_int($__custosHistogram46_0Value)
-            || $__custosHistogram46_0Value < 0
-            || $__custosHistogram46_0Value > $__custosHistogram46_0Bound
-            || \ReflectionReference::fromArrayElement($heights, $__custosHistogram46_0Key) !== null
-        ) {
-            $__custosHistogram46_0Ok = false;
-            break;
-        }
-        $__custosHistogram46_0Ordinal++;
-    }
-    unset($__custosHistogram46_0Key, $__custosHistogram46_0Value);
-    if ($__custosHistogram46_0Ok) {
-        $__custosHistogram46_0Stack = array();
-        $__custosHistogram46_0Top = 0;
-        $best = 0;
-        for ($__custosHistogram46_0Position = 0; $__custosHistogram46_0Position < $__custosHistogram46_0Count; $__custosHistogram46_0Position++) {
-            while (
-                $__custosHistogram46_0Top > 0
-                && $heights[$__custosHistogram46_0Stack[$__custosHistogram46_0Top - 1]] > $heights[$__custosHistogram46_0Position]
-            ) {
-                $__custosHistogram46_0Top--;
-                $__custosHistogram46_0At = $__custosHistogram46_0Stack[$__custosHistogram46_0Top];
-                $__custosHistogram46_0Left = $__custosHistogram46_0Top === 0 ? 0 : $__custosHistogram46_0Stack[$__custosHistogram46_0Top - 1] + 1;
-                $__custosHistogram46_0Width = $__custosHistogram46_0Position - $__custosHistogram46_0Left;
-                $__custosHistogram46_0Area = $heights[$__custosHistogram46_0At] * $__custosHistogram46_0Width;
-                if ($__custosHistogram46_0Area > $best) {
-                    $best = $__custosHistogram46_0Area;
-                }
-                unset($__custosHistogram46_0Stack[$__custosHistogram46_0Top]);
-            }
-            $__custosHistogram46_0Stack[$__custosHistogram46_0Top] = $__custosHistogram46_0Position;
-            $__custosHistogram46_0Top++;
-        }
-        while ($__custosHistogram46_0Top > 0) {
-            $__custosHistogram46_0Top--;
-            $__custosHistogram46_0At = $__custosHistogram46_0Stack[$__custosHistogram46_0Top];
-            $__custosHistogram46_0Left = $__custosHistogram46_0Top === 0 ? 0 : $__custosHistogram46_0Stack[$__custosHistogram46_0Top - 1] + 1;
-            $__custosHistogram46_0Width = $__custosHistogram46_0Count - $__custosHistogram46_0Left;
-            $__custosHistogram46_0Area = $heights[$__custosHistogram46_0At] * $__custosHistogram46_0Width;
-            if ($__custosHistogram46_0Area > $best) {
-                $best = $__custosHistogram46_0Area;
-            }
-            unset($__custosHistogram46_0Stack[$__custosHistogram46_0Top]);
-        }
-        unset(
-            $__custosHistogram46_0Count,
-            $__custosHistogram46_0Bound,
-            $__custosHistogram46_0Ordinal,
-            $__custosHistogram46_0Key,
-            $__custosHistogram46_0Value,
-            $__custosHistogram46_0Ok,
-            $__custosHistogram46_0Stack,
-            $__custosHistogram46_0Top,
-            $__custosHistogram46_0Position,
-            $__custosHistogram46_0At,
-            $__custosHistogram46_0Left,
-            $__custosHistogram46_0Width,
-            $__custosHistogram46_0Area
-        );
-
-        return $best;
-    }
-    unset(
-        $__custosHistogram46_0Count,
-        $__custosHistogram46_0Bound,
-        $__custosHistogram46_0Ordinal,
-        $__custosHistogram46_0Key,
-        $__custosHistogram46_0Value,
-        $__custosHistogram46_0Ok,
-        $__custosHistogram46_0Stack,
-        $__custosHistogram46_0Top,
-        $__custosHistogram46_0Position,
-        $__custosHistogram46_0At,
-        $__custosHistogram46_0Left,
-        $__custosHistogram46_0Width,
-        $__custosHistogram46_0Area
-    );
-
-    $size = count($heights);
-    $best = 0;
-    for ($i = 0; $i < $size; ++$i) {
-        $minimum = PHP_INT_MAX;
-        for ($j = $i; $j < $size; ++$j) {
-            if ($heights[$j] < $minimum) {
-                $minimum = $heights[$j];
-            }
-            $area = $minimum * ($j - $i + 1);
-            if ($area > $best) {
-                $best = $area;
-            }
-        }
-    }
-
-    return $best;
-}
-```
-
-:::
 
 Reported:
 
@@ -170,9 +54,7 @@ The running minimum update may instead assign resolved global `min(current minim
 
 ## Fix
 
-Offer a risky stack optimization on PHP 8.0 or later. Validate the full input as a nonreference list of nonnegative native integers. For nonempty length n, require every height to be at most floor(PHP_INT_MAX / n), bounding every rectangle area by PHP_INT_MAX. Empty inputs return zero without dividing by zero.
-
-Keep unresolved bar positions on an increasing stack. A lower bar resolves preceding taller bars using the distance to the remaining stack boundary. Resolve the final stack using the input length. Equal heights and zero bars preserve the greatest rectangle area. Each bar is pushed and removed at most once. Unsupported inputs execute the original body after every generated temporary has been cleared. Preserve original arithmetic, errors, object lifetimes, keys and input pointers. Earlier inspection and additional storage require risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+No quick-fix. A single pass can keep the positions of unresolved bars on a stack of increasing heights; each lower bar pops the taller bars before it and measures their rectangles against the new stack top, and the bars left at the end are measured against the input length. Every bar is pushed and popped once, so the scan takes linear time and linear extra memory. It holds for lists of nonnegative integers whose areas stay within the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

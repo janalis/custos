@@ -2,15 +2,11 @@
 package repeatedrangedistinctcount
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index latest occurrences: repeated slice deduplication can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space; retain query order and empty-range zeros."
@@ -136,127 +132,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != out {
 		return
 	}
-	ctx.ReportNode(loop, message, fix(ctx, fn, values, queries)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-
-	prefix := "$" + freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	suffixes := []string{"Count", "Key", "Value", "Values", "QueryCount", "QueryKey", "Query", "Offset", "Length", "End", "Position", "ByEnd", "Result", "Tree", "Last", "Index", "Step", "Low", "Request", "Prefix"}
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, prefix+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-@P@Count = \count(@VALUES@);
-@P@QueryCount = \count(@QUERIES@);
-if (@P@Count < 2 || @P@QueryCount < @P@Count || @P@Count >= \PHP_INT_MAX) {@FALLBACK@}
-foreach (@VALUES@ as @P@Key => @P@Value) {
-if (!\is_int(@P@Value) || \ReflectionReference::fromArrayElement(@VALUES@, @P@Key) !== null) {@FALLBACK@}
-}
-@P@Values = \array_values(@VALUES@);
-@P@ByEnd = array();
-@P@Result = \array_fill(0, @P@QueryCount, 0);
-@P@Position = 0;
-foreach (@QUERIES@ as @P@QueryKey => @P@Query) {
-if (!\is_array(@P@Query) || \count(@P@Query) !== 2 || !\array_key_exists(0, @P@Query) || !\array_key_exists(1, @P@Query) || !\is_int(@P@Query[0]) || !\is_int(@P@Query[1]) || @P@Query[0] < 0 || @P@Query[1] < 0 || \ReflectionReference::fromArrayElement(@QUERIES@, @P@QueryKey) !== null || \ReflectionReference::fromArrayElement(@P@Query, 0) !== null || \ReflectionReference::fromArrayElement(@P@Query, 1) !== null) {@FALLBACK@}
-@P@Offset = @P@Query[0];
-if (@P@Offset > @P@Count) {@P@Offset = @P@Count;}
-@P@Length = @P@Query[1];
-if (@P@Length > @P@Count - @P@Offset) {@P@Length = @P@Count - @P@Offset;}
-if (@P@Length !== 0) {
-@P@End = @P@Offset + @P@Length;
-@P@ByEnd[@P@End][] = array(@P@Offset, @P@Position);
-}
-@P@Position++;
-}
-@P@Tree = \array_fill(0, @P@Count + 1, 0);
-@P@Last = array();
-@P@Prefix = static function (array @P@Tree, int @P@At) {
-@P@Sum = 0;
-while (@P@At > 0) {@P@Sum += @P@Tree[@P@At]; @P@At -= @P@At & -@P@At;}
-return @P@Sum;
-};
-for (@P@Index = 0; @P@Index < @P@Count; @P@Index++) {
-@P@Value = @P@Values[@P@Index];
-if (isset(@P@Last[@P@Value])) {
-@P@Step = @P@Last[@P@Value];
-while (@P@Step <= @P@Count) {
---@P@Tree[@P@Step];
-@P@Low = @P@Step & -@P@Step;
-if (@P@Low > @P@Count - @P@Step) {break;}
-@P@Step += @P@Low;
-}
-}
-@P@Step = @P@Index + 1;
-while (@P@Step <= @P@Count) {
-++@P@Tree[@P@Step];
-@P@Low = @P@Step & -@P@Step;
-if (@P@Low > @P@Count - @P@Step) {break;}
-@P@Step += @P@Low;
-}
-@P@Last[@P@Value] = @P@Index + 1;
-if (isset(@P@ByEnd[@P@Index + 1])) {
-foreach (@P@ByEnd[@P@Index + 1] as @P@Request) {
-@P@Result[@P@Request[1]] = @P@Prefix(@P@Tree, @P@Index + 1) - @P@Prefix(@P@Tree, @P@Request[0]);
-}
-}
-}
-return @P@Result;
-}`
-	replacement := strings.NewReplacer("@VALUES@", "$"+values, "@QUERIES@", "$"+queries, "@FALLBACK@", fallback, "@P@", prefix).Replace(template)
-
-	return []diagnostic.Fix{{Title: "Answer distinct ranges from latest occurrences", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRangeDistinct"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Value", "Values", "QueryCount", "QueryKey", "Query", "Offset", "Length", "End", "Position", "ByEnd", "Result", "Tree", "Last", "Index", "Step", "Low", "Request", "Prefix", "At", "Sum"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(loop, message)
 }

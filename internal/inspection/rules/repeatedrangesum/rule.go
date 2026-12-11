@@ -2,15 +2,11 @@
 package repeatedrangesum
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Precompute range totals: O(n*q) repeated slicing and summing can become O(n+q) time with O(n) auxiliary space."
@@ -132,84 +128,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != out {
 		return
 	}
-	ctx.ReportNode(loop, message, fix(ctx, fn, values, queries)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	prefix := "$" + freshPrefix(fn)
-	fallback := "unset(" + prefix + "Prefixes," + prefix + "Total," + prefix + "Value," + prefix + "Key," + prefix + "Count," + prefix + "Query," + prefix + "QueryKey," + prefix + "Offset," + prefix + "Length," + prefix + "End," + prefix + "Result);" + body[1:len(body)-1]
-	replacement := fmt.Sprintf(`{
-if ($%[2]s === array()) {return array();}
-%[3]sPrefixes = array(0);
-%[3]sTotal = 0;
-foreach ($%[1]s as %[3]sKey => %[3]sValue) {
-if (!\is_int(%[3]sValue) || %[3]sValue < 0 || \ReflectionReference::fromArrayElement($%[1]s, %[3]sKey) !== null || %[3]sValue > \PHP_INT_MAX - %[3]sTotal) {%[4]s}
-%[3]sTotal += %[3]sValue;
-%[3]sPrefixes[] = %[3]sTotal;
-}
-%[3]sCount = \count($%[1]s);
-%[3]sResult = array();
-foreach ($%[2]s as %[3]sQueryKey => %[3]sQuery) {
-if (!\is_array(%[3]sQuery) || \count(%[3]sQuery) !== 2 || !\array_key_exists(0, %[3]sQuery) || !\array_key_exists(1, %[3]sQuery) || !\is_int(%[3]sQuery[0]) || !\is_int(%[3]sQuery[1]) || %[3]sQuery[0] < 0 || %[3]sQuery[1] < 0 || \ReflectionReference::fromArrayElement($%[2]s, %[3]sQueryKey) !== null || \ReflectionReference::fromArrayElement(%[3]sQuery, 0) !== null || \ReflectionReference::fromArrayElement(%[3]sQuery, 1) !== null) {%[4]s}
-%[3]sOffset = %[3]sQuery[0];
-if (%[3]sOffset > %[3]sCount) {%[3]sOffset = %[3]sCount;}
-%[3]sLength = %[3]sQuery[1];
-if (%[3]sLength > %[3]sCount - %[3]sOffset) {%[3]sLength = %[3]sCount - %[3]sOffset;}
-%[3]sEnd = %[3]sOffset + %[3]sLength;
-%[3]sResult[] = %[3]sPrefixes[%[3]sEnd] - %[3]sPrefixes[%[3]sOffset];
-}
-return %[3]sResult;
-}`, values, queries, prefix, fallback)
-	return []diagnostic.Fix{{Title: "Answer ranges from checked prefix totals", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRange"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Prefixes", "Total", "Value", "Key", "Count", "Query", "QueryKey", "Offset", "Length", "End", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(loop, message)
 }

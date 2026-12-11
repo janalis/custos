@@ -33,7 +33,7 @@ func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
 
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
-	for _, change := range [][2]string{{"not present", ""}, {"sort($items)", "rsort($items)"}, {"sort($items)", "\\sort($items)"}, {"$items", "$__custosDuplicateSeen"}, {"$i++", "++$i"}} {
+	for _, change := range [][2]string{{"not present", ""}, {"sort($items)", "rsort($items)"}, {"sort($items)", "\\sort($items)"}, {"$items", "$__custosKey"}, {"{\n    sort", "{ sort"}, {"$i++", "++$i"}} {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("duplicates.php", []byte(src), syntax.Options{}))
@@ -162,7 +162,7 @@ func BenchmarkAlgorithm(b *testing.B) {
 }
 
 func TestHostileNamesAndDirectiveCache(t *testing.T) {
-	src := strings.ReplaceAll(sample, "$items", "$__custosDuplicate"+strings.Repeat("_", 1<<16))
+	src := strings.ReplaceAll(sample, "$items", "$__custos"+strings.Repeat("_", 1<<16))
 	f := syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
 	if len(f.Errors) != 0 {
 		t.Fatal("invalid hostile sample")

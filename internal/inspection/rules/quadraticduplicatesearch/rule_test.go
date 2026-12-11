@@ -1,7 +1,6 @@
 package quadraticduplicatesearch
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -32,22 +31,21 @@ func TestAlgorithm(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("got %d findings: %+v", len(got), got)
 	}
-	if len(got[0].Fixes) != 1 {
+	if len(got[0].Fixes) != 0 {
 		t.Fatalf("got %d fixes", len(got[0].Fixes))
 	}
-	edits := got[0].Fixes[0].Edits()
-	if len(edits) != 1 {
-		t.Fatal(edits)
+}
+
+func BenchmarkAlgorithm(b *testing.B) {
+	src := []byte("<?php function duplicates(array $xs) { foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($i!==$j && $x===$y) {return true;} } } return false; }")
+	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
+	if err != nil {
+		b.Fatal(err)
 	}
-	out := src[:edits[0].Span.Start] + edits[0].NewText + src[edits[0].Span.End:]
-	if strings.Contains(out, "%!") {
-		t.Fatal(out)
-	}
-	parsed := syntax.Parse("fixed.php", []byte(out), syntax.Options{})
-	if len(parsed.Errors) != 0 {
-		t.Fatalf("%s: %+v", out, parsed.Errors)
-	}
-	if findings := e.Analyze(parsed); len(findings) != 0 {
-		t.Fatalf("remaining findings: %+v", findings)
+	f := syntax.Parse("bench.php", src, syntax.Options{})
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		e.Analyze(f)
 	}
 }

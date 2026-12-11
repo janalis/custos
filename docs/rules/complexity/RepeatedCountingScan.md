@@ -6,7 +6,7 @@ title: RepeatedCountingScan
 
 # RepeatedCountingScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Count rows once instead of scanning them for every requested key: O(n*m) repeate
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12,13,14} [Before]
+```php{6,7,8,9,10,11,12,13,14}
 <?php
 
 function categoryCounts(array $keys, array $rows)
@@ -36,145 +34,6 @@ function categoryCounts(array $keys, array $rows)
 }
 ```
 
-```php [After fix]
-<?php
-
-function categoryCounts(array $keys, array $rows)
-{
-    if (!\is_array($keys) || !\is_array($rows)) {
-        unset(
-            $__custosCountingBuckets,
-            $__custosCountingKey,
-            $__custosCountingRow,
-            $__custosCountingField,
-            $__custosCountingIndex,
-            $__custosCountingResult,
-            $__custosCountingPosition,
-            $__custosCountingFieldKey
-        );
-        $counts = [];
-        foreach ($keys as $key) {
-            $count = 0;
-            foreach ($rows as $row) {
-                if ($row['category'] === $key) {
-                    ++$count;
-                }
-            }
-            $counts[$key] = $count;
-        }
-
-        return $counts;
-    }
-    foreach ($keys as $__custosCountingPosition => $__custosCountingKey) {
-        if (
-            (!\is_int($__custosCountingKey) && !\is_string($__custosCountingKey))
-            || \ReflectionReference::fromArrayElement($keys, $__custosCountingPosition) !== null
-        ) {
-            unset(
-                $__custosCountingBuckets,
-                $__custosCountingKey,
-                $__custosCountingRow,
-                $__custosCountingField,
-                $__custosCountingIndex,
-                $__custosCountingResult,
-                $__custosCountingPosition,
-                $__custosCountingFieldKey
-            );
-            $counts = [];
-            foreach ($keys as $key) {
-                $count = 0;
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        ++$count;
-                    }
-                }
-                $counts[$key] = $count;
-            }
-
-            return $counts;
-        }
-    }
-    $__custosCountingBuckets = array();
-    foreach ($rows as $__custosCountingPosition => $__custosCountingRow) {
-        if (
-            \ReflectionReference::fromArrayElement($rows, $__custosCountingPosition) !== null
-            || !\is_array($__custosCountingRow)
-            || !\array_key_exists('category', $__custosCountingRow)
-            || (!\is_int($__custosCountingRow['category']) && !\is_string($__custosCountingRow['category']))
-        ) {
-            unset(
-                $__custosCountingBuckets,
-                $__custosCountingKey,
-                $__custosCountingRow,
-                $__custosCountingField,
-                $__custosCountingIndex,
-                $__custosCountingResult,
-                $__custosCountingPosition,
-                $__custosCountingFieldKey
-            );
-            $counts = [];
-            foreach ($keys as $key) {
-                $count = 0;
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        ++$count;
-                    }
-                }
-                $counts[$key] = $count;
-            }
-
-            return $counts;
-        }
-        foreach ($__custosCountingRow as $__custosCountingFieldKey => $__custosCountingField) {
-            if (
-                (!\is_scalar($__custosCountingField) && $__custosCountingField !== null)
-                || \ReflectionReference::fromArrayElement($__custosCountingRow, $__custosCountingFieldKey) !== null
-            ) {
-                unset(
-                    $__custosCountingBuckets,
-                    $__custosCountingKey,
-                    $__custosCountingRow,
-                    $__custosCountingField,
-                    $__custosCountingIndex,
-                    $__custosCountingResult,
-                    $__custosCountingPosition,
-                    $__custosCountingFieldKey
-                );
-                $counts = [];
-                foreach ($keys as $key) {
-                    $count = 0;
-                    foreach ($rows as $row) {
-                        if ($row['category'] === $key) {
-                            ++$count;
-                        }
-                    }
-                    $counts[$key] = $count;
-                }
-
-                return $counts;
-            }
-        }
-        $__custosCountingIndex = (\is_int(
-            $__custosCountingRow['category']
-        ) ? 'i:' : 's:').$__custosCountingRow['category'];
-        $__custosCountingBuckets[$__custosCountingIndex] = isset(
-            $__custosCountingBuckets[$__custosCountingIndex]
-        ) ? $__custosCountingBuckets[$__custosCountingIndex] + 1 : 1;
-    }
-    $__custosCountingResult = array();
-    foreach ($keys as $__custosCountingKey) {
-        $__custosCountingIndex = (\is_int($__custosCountingKey) ? 'i:' : 's:').$__custosCountingKey;
-        $__custosCountingResult[$__custosCountingKey] = isset(
-            $__custosCountingBuckets[$__custosCountingIndex]
-        ) ? $__custosCountingBuckets[$__custosCountingIndex] : 0;
-    }
-
-    return $__custosCountingResult;
-}
-```
-
-:::
-
 Reported:
 
 <ul>
@@ -191,11 +50,11 @@ Exclude loose equality, additional work, alternative branches, computed fields, 
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite. Validate ordinary arrays, integer or string keys, and rows with scalar or null fields and an integer or string grouping field. Reject references in the outer arrays and row fields. Build type-prefixed frequency buckets preserving strict identity, then assign a count for every requested key. Missing keys receive zero. Repeated requested keys overwrite earlier counts using PHP's original output-key coercion and insertion order, including integer and numeric-string collisions. Release every generated temporary before executing the original function body for unsupported inputs. Eager validation and additional memory require risky-fix opt-in.
+No quick-fix. Scan the rows once to build a frequency array keyed by the grouping field, then fill the result by looking up each requested key and defaulting to zero, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every key and field value is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+No gating.
 
 ## Configure
 

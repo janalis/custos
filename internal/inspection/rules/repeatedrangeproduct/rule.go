@@ -2,15 +2,11 @@
 package repeatedrangeproduct
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index range products: repeated slice multiplication can become O(n + q) time with O(n) auxiliary space."
@@ -152,7 +148,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(outer, message, fix(ctx, n, body, values, queries)...)
+	ctx.ReportNode(outer, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -165,54 +161,6 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 		return fn.Body, fn.Params, fn.ByRef
 	}
 	return nil, nil, true
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRangeProduct"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Value", "Query", "Products", "Zeros", "Product", "ZeroCount", "Offset", "Length", "End", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
 }
 
 func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
@@ -233,42 +181,4 @@ func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Exp
 		out = append(out, a.Value)
 	}
 	return out
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	names := []string{"Count", "Key", "Value", "Query", "Products", "Zeros", "Product", "ZeroCount", "Offset", "Length", "End", "Result"}
-	cleanup := make([]string, 0, len(names))
-	for _, name := range names {
-		cleanup = append(cleanup, p+name)
-	}
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count=\count(@VALUES@);
-if (@P@Count<2 || @P@Count===\PHP_INT_MAX || \count(@QUERIES@)<@P@Count) {@FALLBACK@}
-foreach (@VALUES@ as @P@Key=>@P@Value) {if (!\is_int(@P@Value) || @P@Value<0 || \ReflectionReference::fromArrayElement(@VALUES@,@P@Key)!==null) {@FALLBACK@}}
-foreach (@QUERIES@ as @P@Key=>@P@Query) {
-if (!\is_array(@P@Query) || \count(@P@Query)!==2 || !\array_key_exists(0,@P@Query) || !\array_key_exists(1,@P@Query) || !\is_int(@P@Query[0]) || !\is_int(@P@Query[1]) || @P@Query[0]<0 || @P@Query[1]<0 || \ReflectionReference::fromArrayElement(@QUERIES@,@P@Key)!==null || \ReflectionReference::fromArrayElement(@P@Query,0)!==null || \ReflectionReference::fromArrayElement(@P@Query,1)!==null) {@FALLBACK@}
-}
-@P@Products=array(1);@P@Zeros=array(0);@P@Product=1;@P@ZeroCount=0;
-foreach(@VALUES@ as @P@Value){
-if(@P@Value===0){@P@ZeroCount++;}else{if(@P@Product>\intdiv(\PHP_INT_MAX,@P@Value)){@FALLBACK@}@P@Product*=@P@Value;}
-@P@Products[]=@P@Product;@P@Zeros[]=@P@ZeroCount;
-}
-@P@Result=array();
-foreach(@QUERIES@ as @P@Query){
-@P@Offset=@P@Query[0];@P@Length=@P@Query[1];
-if(@P@Offset>=@P@Count || @P@Length===0){@P@Result[]=1;continue;}
-if(@P@Length>@P@Count-@P@Offset){@P@Length=@P@Count-@P@Offset;}
-@P@End=@P@Offset+@P@Length;
-if(@P@Zeros[@P@End]!==@P@Zeros[@P@Offset]){@P@Result[]=0;}else{@P@Result[]=\intdiv(@P@Products[@P@End],@P@Products[@P@Offset]);}
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@VALUES@", "$"+values, "@QUERIES@", "$"+queries, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	return []diagnostic.Fix{{Title: "Index integer range products (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 }

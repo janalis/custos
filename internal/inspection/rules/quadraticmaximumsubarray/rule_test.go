@@ -1,11 +1,9 @@
 package quadraticmaximumsubarray
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -42,22 +40,8 @@ func TestAlgorithm(t *testing.T) {
 	for _, source := range []string{sample, strings.NewReplacer("count(", "\\count(", "array_fill(", "\\array_fill(").Replace(sample), strings.Replace(sample, "function maximumSum", "class Example{function maximumSum", 1) + "}", strings.Replace(sample, "function maximumSum", "$run=function", 1) + ";"} {
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("lis.php", []byte(source), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatalf("%s: %+v", source, got)
-		}
-		out := fixing.FixSource(e, "lis.php", []byte(source), fixing.Options{AllowRisky: true})
-		if out.Applied != 1 {
-			t.Fatalf("%+v", out)
-		}
-		parsed := syntax.ParseBest("lis.php", out.Source, syntax.Options{})
-		if len(parsed.Errors) != 0 {
-			t.Fatal(parsed.Errors)
-		}
-		if len(e.Analyze(parsed)) != 0 {
-			t.Fatal("remaining opportunity")
-		}
-		if safe := fixing.FixSource(e, "lis.php", []byte(source), fixing.Options{}); safe.Applied != 0 {
-			t.Fatal("risky rewrite selected by default")
 		}
 	}
 }
@@ -139,21 +123,10 @@ func TestBoundaries(t *testing.T) {
 	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
-	if node, fixes := inspect(&analysis.Context{PHP: phpversion.PHP80}, &syntax.File{}); node != nil || len(fixes) != 0 {
+	if node := inspect(&analysis.Context{PHP: phpversion.PHP80}, &syntax.File{}); node != nil {
 		t.Fatal("noncallable accepted")
 	}
 	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("empty.php", []byte("<?php function emptyBody(){}"), syntax.Options{})); len(got) != 0 {
-		t.Fatal(got)
-	}
-}
-
-func TestFreshName(t *testing.T) {
-	file := syntax.ParseBest("name.php", []byte(sample), syntax.Options{})
-	offset := file.Stmts[0].(*syntax.Function).Body.Span().Start
-	name := fmt.Sprintf("$__custosMaximumSum%d_0Ok", offset)
-	src := strings.ReplaceAll(sample, "$best", name)
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("name.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, fmt.Sprintf("$__custosMaximumSum%d_1Ok", offset)) {
 		t.Fatal(got)
 	}
 }

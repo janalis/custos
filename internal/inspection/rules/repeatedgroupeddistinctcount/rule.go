@@ -2,15 +2,12 @@
 package repeatedgroupeddistinctcount
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 type rule struct{}
@@ -26,39 +23,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(shape.outer, "Index distinct values by group: repeated row and membership scans can become expected O(n+m) time with O(m) auxiliary space; preserve strict values and zero counts.")
-		return
-	}
-	p := freshPrefix(fn)
-	raw := func(n syntax.Node) string { return string(ctx.File.Src[n.Span().Start:n.Span().End]) }
-	keys, rows := "$"+fn.Params[0].Var.Name, "$"+fn.Params[1].Var.Name
-	field := raw(shape.field)
-	valueField := raw(shape.value)
-	old := raw(fn.Body)
-	cleanup := "unset(" + p + "Sets," + p + "Key," + p + "Row," + p + "Field," + p + "Index," + p + "Result," + p + "Position," + p + "FieldKey," + p + "ValueHash);"
-	fallback := cleanup + old[1:len(old)-1]
-	// Tokens are substituted after formatting to keep the generated PHP readable.
-	template := `{
-if (!\is_array(@KEYS@) || !\is_array(@ROWS@)) {@FALLBACK@}
-foreach (@KEYS@ as @P@Position => @P@Key) {if ((!\is_int(@P@Key) && !\is_string(@P@Key)) || \ReflectionReference::fromArrayElement(@KEYS@, @P@Position) !== null) {@FALLBACK@}}
-@P@Sets = array();
-foreach (@ROWS@ as @P@Position => @P@Row) {
-if (\ReflectionReference::fromArrayElement(@ROWS@, @P@Position) !== null || !\is_array(@P@Row) || !\array_key_exists(@FIELD@, @P@Row) || !\array_key_exists(@VALUE@, @P@Row) || (!\is_int(@P@Row[@FIELD@]) && !\is_string(@P@Row[@FIELD@])) || (!\is_int(@P@Row[@VALUE@]) && !\is_string(@P@Row[@VALUE@]))) {@FALLBACK@}
-foreach (@P@Row as @P@FieldKey => @P@Field) {if ((!\is_scalar(@P@Field) && @P@Field !== null) || \ReflectionReference::fromArrayElement(@P@Row, @P@FieldKey) !== null) {@FALLBACK@}}
-@P@Index = (\is_int(@P@Row[@FIELD@]) ? 'i:' : 's:') . @P@Row[@FIELD@];
-@P@ValueHash = (\is_int(@P@Row[@VALUE@]) ? 'i:' : 's:') . @P@Row[@VALUE@];
-@P@Sets[@P@Index][@P@ValueHash] = true;
-}
-@P@Result = array();
-foreach (@KEYS@ as @P@Key) {
-@P@Index = (\is_int(@P@Key) ? 'i:' : 's:') . @P@Key;
-@P@Result[@P@Key] = isset(@P@Sets[@P@Index]) ? \count(@P@Sets[@P@Index]) : 0;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@KEYS@", keys, "@ROWS@", rows, "@FIELD@", field, "@VALUE@", valueField, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(shape.outer, "Index distinct values by group: repeated row and membership scans can become expected O(n+m) time with O(m) auxiliary space; preserve strict values and zero counts.", diagnostic.Fix{Title: "Index grouped distinct values (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(shape.outer, "Index distinct values by group: repeated row and membership scans can become expected O(n+m) time with O(m) auxiliary space; preserve strict values and zero counts.")
 }
 
 type groupedDistinct struct {
@@ -261,32 +226,6 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedDistinct, boo
 		return no, false
 	}
 	return groupedDistinct{outer, field, value}, true
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosGroupedDistinct"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Sets", "Key", "Row", "Field", "Index", "Result", "Position", "FieldKey", "ValueHash"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
 }
 
 type ticksKey struct{}

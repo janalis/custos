@@ -2,15 +2,11 @@
 package repeatedwindowsum
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Maintain a rolling window total: O(n*w) repeated slicing and summing can become O(n) time with O(n) auxiliary space."
@@ -160,49 +156,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != out {
 		return
 	}
-	ctx.ReportNode(loop, message, fix(ctx, fn, input, width)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, input, width string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) {
-		return nil
-	}
-	for _, tok := range ctx.File.Tokens {
-		if tok.Kind == syntax.TDeclare {
-			return nil
-		}
-	}
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	old := body[1 : len(body)-1]
-	prefix := "__custosWindow"
-	for strings.Contains(string(ctx.File.Src[fn.Span().Start:fn.Span().End]), "$"+prefix) {
-		prefix += "_"
-	}
-	prefix = "$" + prefix
-	fallback := "unset(" + prefix + "Value," + prefix + "Key," + prefix + "Total," + prefix + "Count," + prefix + "Values," + prefix + "Sum," + prefix + "Result," + prefix + "Index);" + old
-	replacement := fmt.Sprintf(`{
-if ($%[2]s <= 0) {%[4]s}
-%[3]sCount = \count($%[1]s);
-if ($%[2]s > %[3]sCount) {return array();}
-%[3]sTotal = 0;
-foreach ($%[1]s as %[3]sKey => %[3]sValue) {
-if (!\is_int(%[3]sValue) || %[3]sValue < 0 || \ReflectionReference::fromArrayElement($%[1]s, %[3]sKey) !== null || %[3]sValue > \PHP_INT_MAX - %[3]sTotal) {%[4]s}
-%[3]sTotal += %[3]sValue;
-}
-%[3]sValues = \array_values($%[1]s);
-%[3]sSum = 0;
-for (%[3]sIndex = 0; %[3]sIndex < $%[2]s; %[3]sIndex++) {%[3]sSum += %[3]sValues[%[3]sIndex];}
-%[3]sResult = array(%[3]sSum);
-for (%[3]sIndex = $%[2]s; %[3]sIndex < %[3]sCount; %[3]sIndex++) {
-%[3]sSum -= %[3]sValues[%[3]sIndex - $%[2]s];
-%[3]sSum += %[3]sValues[%[3]sIndex];
-%[3]sResult[] = %[3]sSum;
-}
-return %[3]sResult;
-}`, input, width, prefix, fallback)
-	return []diagnostic.Fix{{Title: "Maintain a checked rolling window total", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
+	ctx.ReportNode(loop, message)
 }
 
 func superglobal(name string) bool { return syntax.Superglobal(name) }

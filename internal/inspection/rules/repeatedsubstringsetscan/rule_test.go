@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -41,22 +40,8 @@ func TestAlgorithm(t *testing.T) {
 	for _, source := range []string{sample, strings.Replace(sample, "str_contains(", "\\str_contains(", 1), strings.Replace(sample, "function substringFlags", "class Example{function substringFlags", 1) + "}", strings.Replace(sample, "function substringFlags", "$f=function", 1) + ";"} {
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("substring.php", []byte(source), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatalf("%s: %+v", source, got)
-		}
-		out := fixing.FixSource(e, "substring.php", []byte(source), fixing.Options{AllowRisky: true})
-		if out.Applied != 1 {
-			t.Fatalf("%+v", out)
-		}
-		parsed := syntax.ParseBest("substring.php", out.Source, syntax.Options{})
-		if len(parsed.Errors) != 0 {
-			t.Fatal(parsed.Errors)
-		}
-		if len(e.Analyze(parsed)) != 0 {
-			t.Fatal("remaining opportunity")
-		}
-		if safe := fixing.FixSource(e, "substring.php", []byte(source), fixing.Options{}); safe.Applied != 0 {
-			t.Fatal("risky rewrite selected by default")
 		}
 	}
 	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("substring.php", []byte(sample), syntax.Options{})); len(got) != 0 {

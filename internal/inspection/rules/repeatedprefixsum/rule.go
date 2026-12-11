@@ -2,7 +2,6 @@
 package repeatedprefixsum
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -10,6 +9,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Maintain a running prefix total: O(n²) repeated slicing and summing can become O(n) time with O(1) auxiliary space."
@@ -158,17 +158,32 @@ func fix(ctx *analysis.Context, fn *syntax.Function, input string) []diagnostic.
 			return nil
 		}
 	}
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	old := body[1 : len(body)-1]
-	prefix := "__custosPrefix"
+	prefix := "__custos"
 	for strings.Contains(string(ctx.File.Src[fn.Span().Start:fn.Span().End]), "$"+prefix) {
 		prefix += "_"
 	}
-	prefix = "$" + prefix
-	fallback := "unset(" + prefix + "Value, " + prefix + "Result, " + prefix + "Total);" + old
-	replacement := fmt.Sprintf("{\n%sTotal = 0;\n%sResult = array();\nforeach ($%s as %sValue) {\nif (!\\is_int(%sValue) || %sValue < 0 || %sValue > \\PHP_INT_MAX - %sTotal) {%s}\n%sTotal += %sValue;\n%sResult[] = %sTotal;\n}\nreturn %sResult;\n}", prefix, prefix, input, prefix, prefix, prefix, prefix, prefix, fallback, prefix, prefix, prefix, prefix, prefix)
+	total, result, value := "$"+prefix+"Total", "$"+prefix+"Result", "$"+prefix+"Value"
+	stmts := fn.Body.Stmts
+	span := syntax.Span{Start: stmts[0].Span().Start, End: stmts[2].Span().End}
+	ind := astquery.LineIndent(ctx.File.Src, span.Start)
+	unit := astquery.StepIndent(ctx.File, stmts[0], ind)
+	empty := "[]"
+	if ctx.PHP.Below(phpversion.PHP54) {
+		empty = "array()"
+	}
+	in := ind + unit
+	replacement := total + " = 0;\n" +
+		ind + result + " = " + empty + ";\n" +
+		ind + "foreach ($" + input + " as " + value + ") {\n" +
+		in + "if (!\\is_int(" + value + ") || " + value + " < 0 || " + value + " > \\PHP_INT_MAX - " + total + ") {\n" +
+		in + unit + astquery.Reindent(ctx.File, span, in+unit) + "\n" +
+		in + "}\n" +
+		in + total + " += " + value + ";\n" +
+		in + result + "[] = " + total + ";\n" +
+		ind + "}\n\n" +
+		ind + "return " + result + ";"
 	return []diagnostic.Fix{{Title: "Maintain a checked running prefix total", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
+		return []diagnostic.TextEdit{{Span: span, NewText: replacement}}
 	}}}
 }
 

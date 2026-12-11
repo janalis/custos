@@ -1,7 +1,6 @@
 package repeatedrangevaluefrequency
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -18,19 +17,7 @@ func materializedSource(first bool) string {
 
 func TestMaterializedSlices(t *testing.T) {
 	for _, first := range []bool{false, true} {
-		src := materializedSource(first)
-		fixed := rewritten(t, src)
-		if f := syntax.ParseBest("fixed.php", []byte(fixed), syntax.Options{}); len(f.Errors) > 0 || len(engine(t).Analyze(f)) > 0 {
-			t.Fatal(f.Errors)
-		}
-		if bin, err := exec.LookPath("php"); err == nil {
-			tail := `echo serialize(rangeCounts([1,'1',2,1],[[0,4,1],[1,3,'1'],[4,0,1],[0,999,2]]));`
-			before := php(t, bin, strings.TrimPrefix(src, "<?php ")+tail)
-			after := php(t, bin, strings.TrimPrefix(fixed, "<?php ")+tail)
-			if string(before) != string(after) {
-				t.Fatal(string(before), string(after))
-			}
-		}
+		reported(t, materializedSource(first))
 	}
 }
 

@@ -1,8 +1,6 @@
 package repeatedmembershipfilter
 
 import (
-	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,14 +20,12 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func reported(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
-		t.Fatal(got)
+	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
+		t.Fatal(src, got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
@@ -42,15 +38,8 @@ func TestAlgorithm(t *testing.T) {
 		if exclude {
 			src = strings.Replace(src, "if(in_array", "if(!in_array", 1)
 		}
-		fixed := rewritten(t, src)
-		parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-		if len(parsed.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) > 0 {
-			t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-		}
-		got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) > 0 {
-			t.Fatal(got)
-		}
+		reported(t, phpversion.PHP80, src)
+		reported(t, phpversion.PHP74, src)
 	}
 }
 
@@ -95,66 +84,10 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestCollisionAndSingleStatement(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$result", "$__custosMembershipFilterSeen"))
-	if !strings.Contains(fixed, "$__custosMembershipFilter1Seen") {
-		t.Fatal("collision")
-	}
+func TestSingleStatement(t *testing.T) {
 	src := strings.Replace(example, "{ if(in_array($value,$right,true)) { $result[]=$value; } }", "if(in_array($value,$right,true)) $result[]=$value;", 1)
-	rewritten(t, src)
-}
-
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	for _, exclude := range []bool{false, true} {
-		src := example
-		if exclude {
-			src = strings.Replace(src, "if(in_array", "if(!in_array", 1)
-		}
-		fixed := rewritten(t, src)
-		for _, setup := range []string{
-			`$left=array();$right=array();`, `$left=array(1,1,'1',2,'2',9,1);$right=array(1,'2',1);`,
-			`$left=array(1,2,3);$right=array(''=>1,0=>2,'last'=>3,'again'=>1);`, `$left=array('01',1,'1');$right=array('zero'=>'01',9=>1,11=>'1');`,
-			`$left=array(true,null);$right=array(true,null);`, `$left=array(1.5);$right=array(1.5);`,
-			`$left=array(array(1));$right=array(array(1));`, `$o=new Observed;$left=array($o);$right=array($o);`,
-			`$left=array(1);$right=array(1,new Observed);`, `$left=array();$right=array(new Observed);`,
-			`$x=1;$left=array(&$x);$right=array(1);`, `$x=1;$left=array(1);$right=array(&$x,1);`,
-			`$left=array(2,1);$right=array(1,2,3);next($left);next($right);`,
-		} {
-			invoke := `class Observed {function __destruct(){echo 'destroy';}} ` + setup + `$out=filtered($left,$right);echo serialize(array($out,key($out),current($out)));`
-			before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+invoke).CombinedOutput()
-			if err != nil {
-				t.Fatalf("original %s: %s %v", setup, before, err)
-			}
-			after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke).CombinedOutput()
-			if err != nil {
-				t.Fatalf("fixed %s: %s %v", setup, after, err)
-			}
-			if string(before) != string(after) {
-				t.Errorf("exclude%v %s: %s != %s", exclude, setup, before, after)
-			}
-		}
-	}
-}
-
-func TestMemoAndManyNames(t *testing.T) {
-	var src strings.Builder
-	src.WriteString("<?php function f(){")
-	for i := 0; i < 5000; i++ {
-		src.WriteString("$__custosMembershipFilter")
-		if i > 0 {
-			src.WriteString(strconv.Itoa(i))
-		}
-		src.WriteString("Seen=1;")
-	}
-	src.WriteString("}")
-	file := syntax.ParseBest("a.php", []byte(src.String()), syntax.Options{})
-	if got := freshPrefix(file.Stmts[0].(*syntax.Function)); got != "$__custosMembershipFilter5000" {
-		t.Fatal(got)
-	}
+	reported(t, phpversion.PHP80, src)
+	file := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	first, second := hasDeclare(file), hasDeclare(file)
 	if first || second {
 		t.Fatal("declare")

@@ -105,47 +105,21 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBoundaries(t *testing.T) {
-	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;"} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 0 {
-			t.Fatal(got)
-		}
+func TestReportedVariants(t *testing.T) {
+	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;", strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1), strings.Replace(original, `foreach($values as $value){if($value[0]<=$query[1]&&$value[1]>=$query[0]){$count++;}}`, `foreach($values as $value)if($value[0]<=$query[1]&&$value[1]>=$query[0])$count++;`, 1)} {
+		reports(t, phpversion.PHP80, src)
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 0 {
-		t.Fatal(got)
-	}
-	src := strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)
-	f := syntax.Parse("strict.php", []byte(src), syntax.Options{})
-	got = engine(t, phpversion.PHP80).Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 || fileHasTicks(f) {
-		t.Fatal(got)
-	}
-	f.Memo(ticksMemo{}, func() any { return true })
-	if fileHasTicks(f) {
-		t.Fatal("memo replaced")
-	}
-	src = strings.Replace(original, `foreach($values as $value){if($value[0]<=$query[1]&&$value[1]>=$query[0]){$count++;}}`, `foreach($values as $value)if($value[0]<=$query[1]&&$value[1]>=$query[0])$count++;`, 1)
-	got = engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal(got)
-	}
+	reports(t, phpversion.PHP74, original)
 }
 
-func TestBoundedNames(t *testing.T) {
-	src := strings.NewReplacer("$values", "$__custosOverlapStarts", "$queries", "$__custosOverlap1Query", "$result", "$__custosOverlap2Result", "$query", "$__custosOverlap3Row", "$count", "$__custosOverlap4Count", "$value", "$__custosOverlap5Key").Replace(original)
-	got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("collisions.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosOverlap6Starts = array()") {
-		t.Fatal(got)
-	}
+func TestHostileNames(t *testing.T) {
 	name := "$__custosOverlap" + strings.Repeat("_", 1<<17) + "Result"
-	src = strings.ReplaceAll(original, "$result", name)
+	src := strings.ReplaceAll(original, "$result", name)
 	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
 	e := engine(t, phpversion.PHP80)
 	start := testbudget.CPU()
-	got = e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
+	got := e.Analyze(f)
+	if len(got) != 1 {
 		t.Fatal(got)
 	}
 	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {

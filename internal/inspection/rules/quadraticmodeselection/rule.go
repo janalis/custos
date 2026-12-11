@@ -30,26 +30,21 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 
 	p := freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + p + "Counts," + p + "Value," + p + "Key," + p + "Hash," + p + "Maximum," + p + "Winner);" + body[1:len(body)-1]
-	template := `{
-foreach (@VALUES@ as @P@Key => @P@Value) {if ((!\is_int(@P@Value) && !\is_string(@P@Value)) || \ReflectionReference::fromArrayElement(@VALUES@, @P@Key) !== null) {@FALLBACK@}}
-@P@Counts = array();
-foreach (@VALUES@ as @P@Value) {
-@P@Hash = (\is_int(@P@Value) ? 'i:' : 's:') . @P@Value;
-@P@Counts[@P@Hash] = isset(@P@Counts[@P@Hash]) ? @P@Counts[@P@Hash] + 1 : 1;
-}
-@P@Maximum = 0;
-@P@Winner = null;
-foreach (@VALUES@ as @P@Value) {
-@P@Hash = (\is_int(@P@Value) ? 'i:' : 's:') . @P@Value;
-if (@P@Counts[@P@Hash] > @P@Maximum) {@P@Maximum = @P@Counts[@P@Hash]; @P@Winner = @P@Value;}
-}
-return @P@Winner;
-}`
-	text := strings.NewReplacer("@VALUES@", "$"+fn.Params[0].Var.Name, "@FALLBACK@", fallback, "@P@", p).Replace(template)
+	in := astquery.LineIndent(ctx.File.Src, fn.Body.Span().Start)
+	step := astquery.StepIndent(ctx.File, fn.Body, in)
+	template := `
+	@P@Ints = \array_filter(@VALUES@, '\is_int') === @VALUES@;
+	if (@VALUES@ !== [] && (@P@Ints || \array_filter(@VALUES@, '\is_string') === @VALUES@)) {
+		@P@Counts = \array_count_values(@VALUES@);
+		@P@Winner = \array_search(\max(@P@Counts), @P@Counts, true);
 
-	ctx.ReportNode(shape.outer, "Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.", diagnostic.Fix{Title: "Select the first mode from frequencies (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+		return @P@Ints ? @P@Winner : (string) @P@Winner;
+	}
+	`
+	text := strings.NewReplacer("\n\n", "\n\n"+in, "\n", "\n"+in, "\t", step, "@VALUES@", "$"+fn.Params[0].Var.Name, "@P@", p).Replace(template)
+	span := syntax.Span{Start: fn.Body.Span().Start + 1, End: fn.Body.Stmts[0].Span().Start}
+
+	ctx.ReportNode(shape.outer, "Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.", diagnostic.Fix{Title: "Select the first mode from frequencies (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }})
 }
 
 type modeScan struct {
@@ -225,7 +220,7 @@ func freshPrefix(fn *syntax.Function) string {
 			prefix += strconv.Itoa(candidate)
 		}
 		taken := false
-		for _, suffix := range []string{"Counts", "Value", "Key", "Hash", "Maximum", "Winner"} {
+		for _, suffix := range []string{"Ints", "Counts", "Winner"} {
 			if names[prefix+suffix] {
 				taken = true
 				break

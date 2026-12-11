@@ -17,7 +17,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := inspect(ctx, n); node != nil {
-		ctx.ReportNode(node, "Track minimal subsequence tails: quadratic increasing-subsequence length can become O(n log n) time with O(n) auxiliary space.", fixes...)
+	if node := inspect(ctx, n); node != nil {
+		ctx.ReportNode(node, "Track minimal subsequence tails: quadratic increasing-subsequence length can become O(n log n) time with O(n) auxiliary space.")
 	}
 }

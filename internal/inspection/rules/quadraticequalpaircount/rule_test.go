@@ -1,8 +1,6 @@
 package quadraticequalpaircount
 
 import (
-	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,14 +20,12 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func reports(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
-		t.Fatal(got)
+	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
+		t.Fatal(src, got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
@@ -37,15 +33,8 @@ func TestAlgorithm(t *testing.T) {
 		t.Fatal("contract")
 	}
 	New().(interface{ Semantic() }).Semantic()
-	fixed := rewritten(t, example)
-	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) > 0 {
-		t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) > 0 {
-		t.Fatal(got)
-	}
+	reports(t, phpversion.PHP80, example)
+	reports(t, phpversion.PHP74, example)
 }
 
 func TestRejectedShapes(t *testing.T) {
@@ -115,72 +104,13 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestCollisionSingleStatementsAndStrictTypes(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$total", "$__custosEqualPairsCounts"))
-	if !strings.Contains(fixed, "$__custosEqualPairs1Counts") {
-		t.Fatal("collision")
-	}
-	src := strings.Replace(example, "{ if($values[$i]===$values[$j]) { $total++; } }", "if($values[$i]===$values[$j]) $total++;", 1)
-	rewritten(t, src)
-	rewritten(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
+func TestSingleStatementsAndStrictTypes(t *testing.T) {
+	reports(t, phpversion.PHP80, strings.Replace(example, "{ if($values[$i]===$values[$j]) { $total++; } }", "if($values[$i]===$values[$j]) $total++;", 1))
+	reports(t, phpversion.PHP80, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
 }
 
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	fixed := rewritten(t, example)
-	for _, setup := range []string{
-		`$values=array();`, `$values=array(1);`, `$values=array(1,1,1,1);`, `$values=array(1,'1',1,'1',2);`,
-		`$values=array(PHP_INT_MIN,PHP_INT_MAX,PHP_INT_MIN);`, `$values=array(3=>1,9=>1);`,
-		`$values=array(true,true,1);`, `$values=array(1.5,1.5);`, `$values=array(array(1),array(1));`,
-		`$o=new Observed;$values=array($o,$o);`, `$values=array(1,1,new Observed);`,
-		`$x=1;$values=array(&$x,1);`, `$values=array(1,1,2);next($values);`,
-	} {
-		invoke := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); ` + setup + `echo serialize(array(pairs($values),$values,key($values)));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke).CombinedOutput()
-		if err != nil {
-			t.Fatalf("original %s: %s %v", setup, before, err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke).CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixed %s: %s %v", setup, after, err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", setup, before, after)
-		}
-	}
-	program := strings.TrimPrefix(strings.Replace(example, "function pairs(", "function beforePairs(", 1), "<?php ") + strings.TrimPrefix(strings.Replace(fixed, "function pairs(", "function afterPairs(", 1), "<?php ") + `mt_srand(201);for($n=0;$n<80;$n++){for($sample=0;$sample<10;$sample++){$a=array();for($i=0;$i<$n;$i++){$v=mt_rand(-4,4);$a[]=mt_rand(0,1)?$v:(string)$v;}if(beforePairs($a)!==afterPairs($a)){exit(1);}}}echo 'ok';`
-	out, err := exec.Command(php, "-r", program).CombinedOutput()
-	if err != nil || string(out) != "ok" {
-		t.Fatalf("random pairs %v %s", err, out)
-	}
-	// Simulate a smaller integer ceiling to exercise the generated overflow
-	// fallback without allocating billions of list entries on a 64-bit host.
-	lowered := strings.Replace(fixed, `\PHP_INT_MAX`, "3", 1)
-	lowered = strings.ReplaceAll(lowered, "unset(", "echo 'fallback';unset(")
-	out, err = exec.Command(php, "-r", strings.TrimPrefix(lowered, "<?php ")+`echo pairs(array(1,1,1,1));`).CombinedOutput()
-	if err != nil || string(out) != "fallback6" {
-		t.Fatalf("overflow fallback %v %s", err, out)
-	}
-}
-
-func TestMemoAndManyNames(t *testing.T) {
-	var src strings.Builder
-	src.WriteString("<?php function f(){")
-	for i := 0; i < 5000; i++ {
-		src.WriteString("$__custosEqualPairs")
-		if i > 0 {
-			src.WriteString(strconv.Itoa(i))
-		}
-		src.WriteString("Counts=1;")
-	}
-	src.WriteString("}")
-	file := syntax.ParseBest("a.php", []byte(src.String()), syntax.Options{})
-	if got := freshPrefix(file.Stmts[0].(*syntax.Function)); got != "$__custosEqualPairs5000" {
-		t.Fatal(got)
-	}
+func TestTicksMemo(t *testing.T) {
+	file := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	first, second := hasTicks(file), hasTicks(file)
 	if first || second {
 		t.Fatal("ticks")

@@ -67,7 +67,7 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestScopesGuardsAndMemo(t *testing.T) {
+func TestScopesAndGuards(t *testing.T) {
 	for _, src := range []string{original + "function line(){return __LINE__;}", strings.Replace(original, "<?php ", "<?php declare(ticks=1); ", 1), strings.Replace(original, "$result=[];", "/*keep*/$result=[];", 1)} {
 		got := engine(t).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) > 0 {
@@ -90,8 +90,7 @@ func TestScopesGuardsAndMemo(t *testing.T) {
 		}
 	}
 	src := strings.Replace(original, "function byteCounts", "$f=function", 1) + ";"
-	rewritten(t, strings.Replace(src, "){", ")use($other){", 1))
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosByteFrequencyCount"))
+	reported(t, strings.Replace(src, "){", ")use($other){", 1))
 	for _, src := range []string{"<?php function f(){}", strings.ReplaceAll(original, "$queries", "$text")} {
 		if got := engine(t).Analyze(syntax.ParseBest("skip.php", []byte(src), syntax.Options{Permissive: true})); len(got) > 0 {
 			t.Fatal(got)
@@ -99,15 +98,9 @@ func TestScopesGuardsAndMemo(t *testing.T) {
 	}
 	f := syntax.ParseBest("plain.php", []byte("<?php 1;"), syntax.Options{})
 	callable(f)
-	f = syntax.ParseBest("memo.php", []byte(original), syntax.Options{})
-	engine(t).Analyze(f)
-	if value := f.Memo(ticksMemo{}, func() any { t.Fatal("source scan repeated"); return true }); value != false {
-		t.Fatal(value)
-	}
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosByteFrequency"+strings.Repeat("_", 1<<17)+"Result"))
 }
 
 func TestBareLoop(t *testing.T) {
 	src := strings.Replace(original, `foreach($queries as $query){$result[]=substr_count(substr($text,$query[0],$query[1]),$query[2]);}`, `foreach($queries as $query)$result[]=substr_count(substr($text,$query[0],$query[1]),$query[2]);`, 1)
-	rewritten(t, src)
+	reported(t, src)
 }

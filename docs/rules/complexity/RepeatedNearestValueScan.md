@@ -6,7 +6,7 @@ title: RepeatedNearestValueScan
 
 # RepeatedNearestValueScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Sort integer candidates once and inspect the neighboring values for each query. 
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12,13,14,15,16,17} [Before]
+```php{6,7,8,9,10,11,12,13,14,15,16,17}
 <?php
 
 function nearest_values(array $values, array $queries)
@@ -38,209 +36,6 @@ function nearest_values(array $values, array $queries)
     return $out;
 }
 ```
-
-```php [After fix]
-<?php
-
-function nearest_values(array $values, array $queries)
-{
-    $__custosNearestCount = \count($values);
-    if ($__custosNearestCount < 2 || \count($queries) < $__custosNearestCount) {
-        unset(
-            $__custosNearestCount,
-            $__custosNearestBound,
-            $__custosNearestRows,
-            $__custosNearestOrdinal,
-            $__custosNearestKey,
-            $__custosNearestValue,
-            $__custosNearestQuery,
-            $__custosNearestA,
-            $__custosNearestB,
-            $__custosNearestSorted,
-            $__custosNearestSize,
-            $__custosNearestRow,
-            $__custosNearestResult,
-            $__custosNearestLow,
-            $__custosNearestHigh,
-            $__custosNearestMid,
-            $__custosNearestBest,
-            $__custosNearestLeft,
-            $__custosNearestRight,
-            $__custosNearestLeftDistance,
-            $__custosNearestRightDistance
-        );
-        $out = [];
-        foreach ($queries as $query) {
-            $best = null;
-            $distance = PHP_INT_MAX;
-            foreach ($values as $value) {
-                $candidate = abs($value - $query);
-                if ($candidate < $distance) {
-                    $distance = $candidate;
-                    $best = $value;
-                }
-            }
-            $out[] = $best;
-        }
-
-        return $out;
-    }
-    $__custosNearestBound = \intdiv(\PHP_INT_MAX, 4);
-    $__custosNearestRows = array();
-    $__custosNearestOrdinal = 0;
-    foreach ($values as $__custosNearestKey => $__custosNearestValue) {
-        if (
-            !\is_int($__custosNearestValue)
-            || $__custosNearestValue < -$__custosNearestBound
-            || $__custosNearestValue > $__custosNearestBound
-            || \ReflectionReference::fromArrayElement($values, $__custosNearestKey) !== null
-        ) {
-            unset(
-                $__custosNearestCount,
-                $__custosNearestBound,
-                $__custosNearestRows,
-                $__custosNearestOrdinal,
-                $__custosNearestKey,
-                $__custosNearestValue,
-                $__custosNearestQuery,
-                $__custosNearestA,
-                $__custosNearestB,
-                $__custosNearestSorted,
-                $__custosNearestSize,
-                $__custosNearestRow,
-                $__custosNearestResult,
-                $__custosNearestLow,
-                $__custosNearestHigh,
-                $__custosNearestMid,
-                $__custosNearestBest,
-                $__custosNearestLeft,
-                $__custosNearestRight,
-                $__custosNearestLeftDistance,
-                $__custosNearestRightDistance
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $best = null;
-                $distance = PHP_INT_MAX;
-                foreach ($values as $value) {
-                    $candidate = abs($value - $query);
-                    if ($candidate < $distance) {
-                        $distance = $candidate;
-                        $best = $value;
-                    }
-                }
-                $out[] = $best;
-            }
-
-            return $out;
-        }
-        $__custosNearestRows[] = array($__custosNearestValue, $__custosNearestOrdinal);
-        $__custosNearestOrdinal++;
-    }
-    foreach ($queries as $__custosNearestKey => $__custosNearestQuery) {
-        if (
-            !\is_int($__custosNearestQuery)
-            || $__custosNearestQuery < -$__custosNearestBound
-            || $__custosNearestQuery > $__custosNearestBound
-            || \ReflectionReference::fromArrayElement($queries, $__custosNearestKey) !== null
-        ) {
-            unset(
-                $__custosNearestCount,
-                $__custosNearestBound,
-                $__custosNearestRows,
-                $__custosNearestOrdinal,
-                $__custosNearestKey,
-                $__custosNearestValue,
-                $__custosNearestQuery,
-                $__custosNearestA,
-                $__custosNearestB,
-                $__custosNearestSorted,
-                $__custosNearestSize,
-                $__custosNearestRow,
-                $__custosNearestResult,
-                $__custosNearestLow,
-                $__custosNearestHigh,
-                $__custosNearestMid,
-                $__custosNearestBest,
-                $__custosNearestLeft,
-                $__custosNearestRight,
-                $__custosNearestLeftDistance,
-                $__custosNearestRightDistance
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $best = null;
-                $distance = PHP_INT_MAX;
-                foreach ($values as $value) {
-                    $candidate = abs($value - $query);
-                    if ($candidate < $distance) {
-                        $distance = $candidate;
-                        $best = $value;
-                    }
-                }
-                $out[] = $best;
-            }
-
-            return $out;
-        }
-    }
-    \usort(
-        $__custosNearestRows,
-        static function (
-            array $__custosNearestA,
-            array $__custosNearestB
-        ) { return ($__custosNearestA[0] <=> $__custosNearestB[0]) ?: ($__custosNearestA[1] <=> $__custosNearestB[1]); }
-    );
-    $__custosNearestSorted = array();
-    $__custosNearestSize = 0;
-    foreach ($__custosNearestRows as $__custosNearestRow) {
-        if (
-            $__custosNearestSize === 0
-            || $__custosNearestRow[0] !== $__custosNearestSorted[$__custosNearestSize - 1][0]
-        ) {
-            $__custosNearestSorted[] = $__custosNearestRow;
-            $__custosNearestSize++;
-        }
-    }
-    unset($__custosNearestRows);
-    $__custosNearestResult = array();
-    foreach ($queries as $__custosNearestQuery) {
-        $__custosNearestLow = 0;
-        $__custosNearestHigh = $__custosNearestSize;
-        while ($__custosNearestLow < $__custosNearestHigh) {
-            $__custosNearestMid = $__custosNearestLow + \intdiv($__custosNearestHigh - $__custosNearestLow, 2);
-            if ($__custosNearestSorted[$__custosNearestMid][0] < $__custosNearestQuery) {
-                $__custosNearestLow = $__custosNearestMid + 1;
-            } else {
-                $__custosNearestHigh = $__custosNearestMid;
-            }
-        }
-        if ($__custosNearestLow === 0) {
-            $__custosNearestBest = $__custosNearestSorted[0];
-        } elseif ($__custosNearestLow === $__custosNearestSize) {
-            $__custosNearestBest = $__custosNearestSorted[$__custosNearestSize - 1];
-        } else {
-            $__custosNearestLeft = $__custosNearestSorted[$__custosNearestLow - 1];
-            $__custosNearestRight = $__custosNearestSorted[$__custosNearestLow];
-            $__custosNearestLeftDistance = $__custosNearestQuery - $__custosNearestLeft[0];
-            $__custosNearestRightDistance = $__custosNearestRight[0] - $__custosNearestQuery;
-            if (
-                $__custosNearestLeftDistance < $__custosNearestRightDistance
-                || ($__custosNearestLeftDistance === $__custosNearestRightDistance && $__custosNearestLeft[1] < $__custosNearestRight[1])
-            ) {
-                $__custosNearestBest = $__custosNearestLeft;
-            } else {
-                $__custosNearestBest = $__custosNearestRight;
-            }
-        }
-        $__custosNearestResult[] = $__custosNearestBest[0];
-    }
-
-    return $__custosNearestResult;
-}
-```
-
-:::
 
 Reported:
 
@@ -264,17 +59,11 @@ Other shapes, custom absolute-value functions, shadowed initial constants, nonst
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-body replacement when there are no body comments, ticks, or explicit line-number constants in the file. Preserve the callable declaration and captures. Use the original body for fewer than two values or fewer queries than values.
-
-Require every value and query to be a nonreferenced integer between negative and positive intdiv(PHP_INT_MAX, 4), inclusive. This bound keeps candidate differences and distances within the integer range. Unsupported values, references, or out-of-bound integers execute the original body after releasing private locals. Preserve original warnings, errors, coercions, null results, and object destruction order.
-
-Sort a private value-and-original-ordinal list by integer value then ordinal. Retain the earliest ordinal for each distinct value. For each query, binary-search the first value at least the query, then inspect its predecessor and successor when present. Choose the smaller distance; equal distances choose the smaller original ordinal. This preserves the first original occurrence on ties, including ties between distinct values and repeated candidates. Return values rather than sorted positions, and retain query order and multiplicity.
-
-Use midpoint left plus half the remaining distance. Compare integer values and ordinals without subtracting them in the sorting comparator. Generated locals do not collide with source locals or captures. No global helper or recursive reference cycle is introduced. Extra memory and eager validation require risky-fix opt-in.
+No quick-fix. A faster version can be written by hand: sort the values once together with their original positions, then for each query binary-search the first value not below it and compare that value with its predecessor, breaking ties by the earlier original position. This takes O((n+q)*log(n)) time with O(n) extra memory, but it only matches the original for integer values and queries small enough that their differences cannot overflow, without references. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Diagnostics have no restriction. Quick-fixes require PHP 8.0 or newer.
+Diagnostics have no restriction.
 
 ## Configure
 

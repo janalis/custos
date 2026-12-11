@@ -30,7 +30,9 @@ The symbols n and m describe requested key and row counts; k counts appended out
 
 ## Fix
 
-Offer a risky whole-function quick-fix using private local names. Validate ordinary arrays, integer or string requested keys and rows whose fields are scalar or null and whose grouping field is an integer or string. Build type-prefixed buckets preserving strict identity, then append each matching bucket in requested-key order using normal PHP output-key coercion. Repeated requested keys append their rows repeatedly, and no match creates no output element. Preserve row order and all duplicate rows. For unsupported input, release every generated temporary before executing the original body. Extra memory and eager validation require explicit risky-fix opt-in. Use syntax available in PHP 5.3.
+No quick-fix.
+
+When the requested keys are integers or strings and every row is an array whose grouping field is an integer or string, one pass over the rows can place them into buckets keyed by type and value, and a second pass over the requested keys can copy each matching bucket into the result. That runs in expected linear time with one extra array of buckets, and it must keep repeated requested keys, row order and strict identity between integers and numeric strings. Other inputs still need the nested scan. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## Options
 
@@ -57,120 +59,6 @@ function selectedGroups(array $keys, array $rows)
     }</warning>
 
     return $groups;
-}
-```
-
-```php
-<?php
-
-function selectedGroups(array $keys, array $rows)
-{
-    if (!\is_array($keys) || !\is_array($rows)) {
-        unset(
-            $__custosGroupingBuckets,
-            $__custosGroupingKey,
-            $__custosGroupingRow,
-            $__custosGroupingField,
-            $__custosGroupingIndex,
-            $__custosGroupingResult
-        );
-        $groups = [];
-        foreach ($keys as $key) {
-            foreach ($rows as $row) {
-                if ($row['category'] === $key) {
-                    $groups[$key][] = $row;
-                }
-            }
-        }
-
-        return $groups;
-    }
-    foreach ($keys as $__custosGroupingKey) {
-        if (!\is_int($__custosGroupingKey) && !\is_string($__custosGroupingKey)) {
-            unset(
-                $__custosGroupingBuckets,
-                $__custosGroupingKey,
-                $__custosGroupingRow,
-                $__custosGroupingField,
-                $__custosGroupingIndex,
-                $__custosGroupingResult
-            );
-            $groups = [];
-            foreach ($keys as $key) {
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $groups[$key][] = $row;
-                    }
-                }
-            }
-
-            return $groups;
-        }
-    }
-    $__custosGroupingBuckets = array();
-    foreach ($rows as $__custosGroupingRow) {
-        if (
-            !\is_array($__custosGroupingRow)
-            || !\array_key_exists('category', $__custosGroupingRow)
-            || (!\is_int($__custosGroupingRow['category']) && !\is_string($__custosGroupingRow['category']))
-        ) {
-            unset(
-                $__custosGroupingBuckets,
-                $__custosGroupingKey,
-                $__custosGroupingRow,
-                $__custosGroupingField,
-                $__custosGroupingIndex,
-                $__custosGroupingResult
-            );
-            $groups = [];
-            foreach ($keys as $key) {
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key) {
-                        $groups[$key][] = $row;
-                    }
-                }
-            }
-
-            return $groups;
-        }
-        foreach ($__custosGroupingRow as $__custosGroupingField) {
-            if (!\is_scalar($__custosGroupingField) && $__custosGroupingField !== null) {
-                unset(
-                    $__custosGroupingBuckets,
-                    $__custosGroupingKey,
-                    $__custosGroupingRow,
-                    $__custosGroupingField,
-                    $__custosGroupingIndex,
-                    $__custosGroupingResult
-                );
-                $groups = [];
-                foreach ($keys as $key) {
-                    foreach ($rows as $row) {
-                        if ($row['category'] === $key) {
-                            $groups[$key][] = $row;
-                        }
-                    }
-                }
-
-                return $groups;
-            }
-        }
-        $__custosGroupingIndex = (\is_int(
-            $__custosGroupingRow['category']
-        ) ? 'i:' : 's:').$__custosGroupingRow['category'];
-        $__custosGroupingBuckets[$__custosGroupingIndex][] = $__custosGroupingRow;
-    }
-    $__custosGroupingResult = array();
-    foreach ($keys as $__custosGroupingKey) {
-        $__custosGroupingIndex = (\is_int($__custosGroupingKey) ? 'i:' : 's:').$__custosGroupingKey;
-        if (isset($__custosGroupingBuckets[$__custosGroupingIndex])) {
-            foreach ($__custosGroupingBuckets[$__custosGroupingIndex] as $__custosGroupingRow) {
-                $__custosGroupingResult[$__custosGroupingKey][] = $__custosGroupingRow;
-            }
-        }
-    }
-
-    return $__custosGroupingResult;
 }
 ```
 

@@ -45,55 +45,29 @@ function mode(array $values)
 
 function mode(array $values)
 {
-    foreach ($values as $__custosModeKey => $__custosModeValue) {
-        if (
-            (!\is_int($__custosModeValue) && !\is_string($__custosModeValue))
-            || \ReflectionReference::fromArrayElement($values, $__custosModeKey) !== null
-        ) {
-            unset(
-                $__custosModeCounts,
-                $__custosModeValue,
-                $__custosModeKey,
-                $__custosModeHash,
-                $__custosModeMaximum,
-                $__custosModeWinner
-            );
-            $maximum = 0;
-            $winner = null;
-            foreach ($values as $query) {
-                $rank = 0;
-                foreach ($values as $value) {
-                    if ($value === $query) {
-                        ++$rank;
-                    }
-                }
-                if ($rank > $maximum) {
-                    $maximum = $rank;
-                    $winner = $query;
-                }
+    $__custosModeInts = \array_filter($values, '\is_int') === $values;
+    if ($values !== [] && ($__custosModeInts || \array_filter($values, '\is_string') === $values)) {
+        $__custosModeCounts = \array_count_values($values);
+        $__custosModeWinner = \array_search(\max($__custosModeCounts), $__custosModeCounts, true);
+
+        return $__custosModeInts ? $__custosModeWinner : (string) $__custosModeWinner;
+    }
+    $maximum = 0;
+    $winner = null;
+    foreach ($values as $query) {
+        $rank = 0;
+        foreach ($values as $value) {
+            if ($value === $query) {
+                ++$rank;
             }
-
-            return $winner;
         }
-    }
-    $__custosModeCounts = array();
-    foreach ($values as $__custosModeValue) {
-        $__custosModeHash = (\is_int($__custosModeValue) ? 'i:' : 's:').$__custosModeValue;
-        $__custosModeCounts[$__custosModeHash] = isset(
-            $__custosModeCounts[$__custosModeHash]
-        ) ? $__custosModeCounts[$__custosModeHash] + 1 : 1;
-    }
-    $__custosModeMaximum = 0;
-    $__custosModeWinner = null;
-    foreach ($values as $__custosModeValue) {
-        $__custosModeHash = (\is_int($__custosModeValue) ? 'i:' : 's:').$__custosModeValue;
-        if ($__custosModeCounts[$__custosModeHash] > $__custosModeMaximum) {
-            $__custosModeMaximum = $__custosModeCounts[$__custosModeHash];
-            $__custosModeWinner = $__custosModeValue;
+        if ($rank > $maximum) {
+            $maximum = $rank;
+            $winner = $query;
         }
     }
 
-    return $__custosModeWinner;
+    return $winner;
 }
 ```
 
@@ -115,7 +89,7 @@ Exclude loose comparisons, keyed outputs, altered update or break behavior, refe
 
 ## Fix
 
-On PHP 8.0 and later offer a risky guarded whole-function optimization. Validate every array cell as a nonreferenced integer or string before indexing. Build type-distinguishing frequency buckets, then traverse the original values in order and update the winner only for a strictly greater frequency. Unsupported values and reference cells execute the original algorithm after generated temporary cleanup. Extra memory and eager validation require risky-fix opt-in. Return behavior and native equality semantics remain unchanged.
+On PHP 8.0 and later offer a risky guarded optimization inserted ahead of the original body. When the array is not empty and holds only integers or only strings, count each value's occurrences with the native counting builtin, then take the first counted value whose frequency equals the greatest one; counts keep first-occurrence order, so this is the same first strict mode. A string list converts the found key back to a string, because numeric string keys become integers. Any other input, including mixed integer and string lists, runs the original algorithm unchanged. Extra memory and eager validation require risky-fix opt-in. Return behavior and native equality semantics remain unchanged.
 
 Expected hash access assumes ordinary average-case table behavior. Encoding and hashing string values cost time proportional to their byte lengths. The estimates count elements and queries rather than string bytes.
 

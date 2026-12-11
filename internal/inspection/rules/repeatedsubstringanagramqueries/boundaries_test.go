@@ -67,7 +67,7 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBarriers(t *testing.T) {
+func TestBarriersAndCaptures(t *testing.T) {
 	for _, src := range []string{original + "function line(){return __LINE__;}", strings.Replace(original, "<?php ", "<?php declare(ticks=1); ", 1), strings.Replace(original, "$result=[];", "/*keep*/$result=[];", 1)} {
 		got := engine(t).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) > 0 {
@@ -90,8 +90,7 @@ func TestFixBarriers(t *testing.T) {
 		}
 	}
 	src := strings.Replace(original, "function anagramQueries", "$f=function", 1) + ";"
-	rewritten(t, strings.Replace(src, "){", ")use($other){", 1))
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosAnagramQueriesCount"))
+	reported(t, strings.Replace(src, "){", ")use($other){", 1))
 	for _, src := range []string{"<?php function f(){}", strings.ReplaceAll(original, "$queries", "$values")} {
 		if got := engine(t).Analyze(syntax.ParseBest("skip.php", []byte(src), syntax.Options{Permissive: true})); len(got) > 0 {
 			t.Fatal(got)
@@ -101,16 +100,9 @@ func TestFixBarriers(t *testing.T) {
 	callable(f)
 }
 
-func TestBareIfAndMemo(t *testing.T) {
+func TestBareIf(t *testing.T) {
 	src := strings.Replace(original, `foreach($queries as $query){$result[]=count_chars(substr($values,$query[0],$query[2]),1)===count_chars(substr($values,$query[1],$query[2]),1);}`, `foreach($queries as $query)$result[]=count_chars(substr($values,$query[0],$query[2]),1)===count_chars(substr($values,$query[1],$query[2]),1);`, 1)
-	rewritten(t, src)
-	f := syntax.ParseBest("memo.php", []byte(original), syntax.Options{})
-	engine(t).Analyze(f)
-	if value := f.Memo(ticksMemo{}, func() any { t.Fatal("source scan repeated"); return true }); value != false {
-		t.Fatal(value)
-	}
-	name := "$__custosAnagramQueries" + strings.Repeat("_", 1<<17) + "Result"
-	rewritten(t, strings.ReplaceAll(original, "$result", name))
+	reported(t, src)
 }
 
 func TestEmptyInnerBlock(t *testing.T) {

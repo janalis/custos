@@ -6,7 +6,7 @@ title: RepeatedRankScan
 
 # RepeatedRankScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Sort once and binary-search ranks instead of scanning all values for each query:
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12,13,14} [Before]
+```php{6,7,8,9,10,11,12,13,14}
 <?php
 
 function ranks(array $values, array $queries)
@@ -36,120 +34,6 @@ function ranks(array $values, array $queries)
 }
 ```
 
-```php [After fix]
-<?php
-
-function ranks(array $values, array $queries)
-{
-    $__custosRankCount = \count($values);
-    if ($__custosRankCount < 2 || \count($queries) < $__custosRankCount) {
-        unset(
-            $__custosRankSorted,
-            $__custosRankValue,
-            $__custosRankQuery,
-            $__custosRankKey,
-            $__custosRankCount,
-            $__custosRankLeft,
-            $__custosRankRight,
-            $__custosRankMid,
-            $__custosRankResult
-        );
-        $result = [];
-        foreach ($queries as $query) {
-            $rank = 0;
-            foreach ($values as $value) {
-                if ($value < $query) {
-                    ++$rank;
-                }
-            }
-            $result[] = $rank;
-        }
-
-        return $result;
-    }
-    foreach ($values as $__custosRankKey => $__custosRankValue) {
-        if (
-            !\is_int($__custosRankValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosRankKey) !== null
-        ) {
-            unset(
-                $__custosRankSorted,
-                $__custosRankValue,
-                $__custosRankQuery,
-                $__custosRankKey,
-                $__custosRankCount,
-                $__custosRankLeft,
-                $__custosRankRight,
-                $__custosRankMid,
-                $__custosRankResult
-            );
-            $result = [];
-            foreach ($queries as $query) {
-                $rank = 0;
-                foreach ($values as $value) {
-                    if ($value < $query) {
-                        ++$rank;
-                    }
-                }
-                $result[] = $rank;
-            }
-
-            return $result;
-        }
-    }
-    foreach ($queries as $__custosRankKey => $__custosRankQuery) {
-        if (
-            !\is_int($__custosRankQuery)
-            || \ReflectionReference::fromArrayElement($queries, $__custosRankKey) !== null
-        ) {
-            unset(
-                $__custosRankSorted,
-                $__custosRankValue,
-                $__custosRankQuery,
-                $__custosRankKey,
-                $__custosRankCount,
-                $__custosRankLeft,
-                $__custosRankRight,
-                $__custosRankMid,
-                $__custosRankResult
-            );
-            $result = [];
-            foreach ($queries as $query) {
-                $rank = 0;
-                foreach ($values as $value) {
-                    if ($value < $query) {
-                        ++$rank;
-                    }
-                }
-                $result[] = $rank;
-            }
-
-            return $result;
-        }
-    }
-    $__custosRankSorted = \array_values($values);
-    \sort($__custosRankSorted, \SORT_REGULAR);
-    $__custosRankResult = array();
-    foreach ($queries as $__custosRankQuery) {
-        $__custosRankLeft = 0;
-        $__custosRankRight = $__custosRankCount;
-        while ($__custosRankLeft < $__custosRankRight) {
-            $__custosRankMid = $__custosRankLeft + \intdiv($__custosRankRight - $__custosRankLeft, 2);
-            if ($__custosRankSorted[$__custosRankMid] < $__custosRankQuery) {
-                $__custosRankLeft = $__custosRankMid + 1;
-            } else {
-                $__custosRankRight = $__custosRankMid;
-            }
-        }
-        $__custosRankResult[] = $__custosRankLeft;
-    }
-
-    return $__custosRankResult;
-}
-```
-
-:::
-
 Reported:
 
 <ul>
@@ -166,11 +50,11 @@ Exclude less-than-or-equal comparisons, reversed operands, distinct-value ranks,
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite for nonreferenced integer elements in both arrays. Use the indexed path only with at least two values and at least as many queries as values; otherwise execute the original algorithm. Normalize and sort a private value list once. Use a lower-bound binary search for every query so duplicate values count separately, equal values do not count, and query order and duplicates are preserved. Return a fresh sequential output list with its pointer at the first element. Release all generated temporaries before fallback. Extra memory and eager validation require risky-fix opt-in.
+No quick-fix. A faster version can be written by hand: sort a copy of the values once, then find each query's rank with a lower-bound binary search, which counts the strictly smaller values in O(log n). This takes O(n*log(n)+q*log(n)) time with O(n) extra memory, but it only matches the original comparisons when both arrays hold plain integers without references. Guarding other inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+Reporting has no version restriction.
 
 ## Configure
 

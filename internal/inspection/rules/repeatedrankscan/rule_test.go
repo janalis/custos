@@ -1,8 +1,6 @@
 package repeatedrankscan
 
 import (
-	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,29 +20,20 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func reported(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
-		t.Fatal(got)
+	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
+		t.Fatal(src, got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
 	if New().ID() != "RepeatedRankScan" || len(New().Kinds()) != 1 {
 		t.Fatal("contract")
 	}
-	fixed := rewritten(t, example)
-	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) > 0 {
-		t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) > 0 {
-		t.Fatal(got)
-	}
+	reported(t, phpversion.PHP80, example)
+	reported(t, phpversion.PHP74, example)
 }
 
 func TestRejectedShapes(t *testing.T) {
@@ -111,65 +100,11 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestCollisionSingleIfAndStrictTypes(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$result", "$__custosRankSorted"))
-	if !strings.Contains(fixed, "$__custosRank1Sorted") {
-		t.Fatal("collision")
-	}
+func TestSingleIfAndStrictTypes(t *testing.T) {
 	src := strings.Replace(example, "{ if($value<$query) { $rank++; } }", "if($value<$query) $rank++;", 1)
-	rewritten(t, src)
-	rewritten(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
-}
-
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	fixed := rewritten(t, example)
-	for _, setup := range []string{
-		`$values=array();$queries=array();`, `$values=array(1);$queries=array(0,1,2);`, `$values=array(1,2,3);$queries=array(2);`,
-		`$values=array(2,1,2,4);$queries=array(2,2,3,4,0,9);`, `$values=array(PHP_INT_MAX,PHP_INT_MIN,0);$queries=array(PHP_INT_MIN,0,PHP_INT_MAX);`,
-		`$values=array('1',2);$queries=array(1,2);`, `$values=array(1,true);$queries=array(1,2);`, `$values=array(1.5,2);$queries=array(1,2);`,
-		`$values=array(1,2);$queries=array('1',2);`, `$values=array(1,2);$queries=array(1,new Observed);`,
-		`$x=1;$values=array(&$x,2);$queries=array(1,2);`, `$x=1;$values=array(1,2);$queries=array(&$x,2);`,
-		`$values=array('a'=>2,7=>1);$queries=array('z'=>2,8=>1,9=>3);next($values);next($queries);`,
-	} {
-		invoke := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); ` + setup + `$out=ranks($values,$queries);echo serialize(array($out,key($out),current($out),$values,$queries));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke).CombinedOutput()
-		if err != nil {
-			t.Fatalf("original %s: %s %v", setup, before, err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke).CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixed %s: %s %v", setup, after, err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", setup, before, after)
-		}
-	}
-	program := strings.TrimPrefix(strings.Replace(example, "function ranks(", "function beforeRank(", 1), "<?php ") + strings.TrimPrefix(strings.Replace(fixed, "function ranks(", "function afterRank(", 1), "<?php ") + `mt_srand(174);for($n=0;$n<30;$n++){for($q=0;$q<40;$q++){$values=array();$queries=array();for($i=0;$i<$n;$i++){$values[]=mt_rand(-8,8);}for($i=0;$i<$q;$i++){$queries[]=mt_rand(-9,9);}if(beforeRank($values,$queries)!==afterRank($values,$queries)){exit(1);}}}echo 'ok';`
-	out, err := exec.Command(php, "-r", program).CombinedOutput()
-	if err != nil || string(out) != "ok" {
-		t.Fatalf("random ranks %v %s", err, out)
-	}
-}
-
-func TestMemoAndManyNames(t *testing.T) {
-	var src strings.Builder
-	src.WriteString("<?php function f(){")
-	for i := 0; i < 5000; i++ {
-		src.WriteString("$__custosRank")
-		if i > 0 {
-			src.WriteString(strconv.Itoa(i))
-		}
-		src.WriteString("Sorted=1;")
-	}
-	src.WriteString("}")
-	file := syntax.ParseBest("a.php", []byte(src.String()), syntax.Options{})
-	if got := freshPrefix(file.Stmts[0].(*syntax.Function)); got != "$__custosRank5000" {
-		t.Fatal(got)
-	}
+	reported(t, phpversion.PHP80, src)
+	reported(t, phpversion.PHP80, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
+	file := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	first, second := hasTicks(file), hasTicks(file)
 	if first || second {
 		t.Fatal("ticks")

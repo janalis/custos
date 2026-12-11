@@ -30,7 +30,9 @@ Here n is the text byte length and m is the needle count. The frequency table ha
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that every needle is a string of exactly one byte and no needle element is a reference. Empty needle arrays return an empty result without scanning the text. Otherwise count text bytes by ordinal value once, then emit each needle’s integer frequency in the original needle order, using integer zero for absent bytes. NUL bytes, arbitrary byte values and malformed UTF-8 are valid byte inputs. Unsupported needles, including empty strings, longer strings, objects and referenced cells, run the original algorithm after generated temporary references are released. Preserve original empty-needle errors and multibyte substring semantics through that fallback. Fully qualified builtin names prevent namespace shadowing. Extra table storage and eager needle inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+No quick-fix.
+
+When every needle is a one-byte string and no needle element is a reference, the text can be scanned once to build a table of byte counts, and each needle's count is then a table lookup; the cost drops to the text length plus the needle count, using a table of at most 256 entries. Empty, longer or non-string needles keep the original substring semantics, so a hand-written version must check the needles first and fall back for them. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## Options
 
@@ -38,7 +40,7 @@ None.
 
 ## PHP versions
 
-The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -53,60 +55,6 @@ function frequencies(string $text, array $needles)
     }</warning>
 
     return $result;
-}
-```
-
-```php
-<?php
-
-function frequencies(string $text, array $needles)
-{
-    foreach ($needles as $__custosByteCountKey => $__custosByteCountValue) {
-        if (
-            !\is_string($__custosByteCountValue)
-            || \strlen($__custosByteCountValue) !== 1
-            || \ReflectionReference::fromArrayElement($needles, $__custosByteCountKey) !== null
-        ) {
-            unset(
-                $__custosByteCountKey,
-                $__custosByteCountValue,
-                $__custosByteCountCounts,
-                $__custosByteCountLength,
-                $__custosByteCountIndex,
-                $__custosByteCountByte,
-                $__custosByteCountResult
-            );
-            $result = [];
-            foreach ($needles as $needle) {
-                $result[] = substr_count($text, $needle);
-            }
-
-            return $result;
-        }
-    }
-    unset($__custosByteCountKey, $__custosByteCountValue);
-    if ($needles === array()) {
-        return array();
-    }
-    $__custosByteCountCounts = array();
-    $__custosByteCountLength = \strlen($text);
-    for ($__custosByteCountIndex = 0; $__custosByteCountIndex < $__custosByteCountLength; ++$__custosByteCountIndex) {
-        $__custosByteCountByte = \ord($text[$__custosByteCountIndex]);
-        if (isset($__custosByteCountCounts[$__custosByteCountByte])) {
-            ++$__custosByteCountCounts[$__custosByteCountByte];
-        } else {
-            $__custosByteCountCounts[$__custosByteCountByte] = 1;
-        }
-    }
-    $__custosByteCountResult = array();
-    foreach ($needles as $__custosByteCountValue) {
-        $__custosByteCountByte = \ord($__custosByteCountValue);
-        $__custosByteCountResult[] = isset(
-            $__custosByteCountCounts[$__custosByteCountByte]
-        ) ? $__custosByteCountCounts[$__custosByteCountByte] : 0;
-    }
-
-    return $__custosByteCountResult;
 }
 ```
 

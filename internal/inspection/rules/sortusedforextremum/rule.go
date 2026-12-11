@@ -2,7 +2,6 @@
 package sortusedforextremum
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -86,18 +85,16 @@ func fix(ctx *analysis.Context, fn *syntax.Function, operation string) []diagnos
 			return nil
 		}
 	}
-	src := string(ctx.File.Src[fn.Span().Start:fn.Span().End])
-	prefix := "__custosExtremum"
-	for strings.Contains(src, "$"+prefix) {
-		prefix += "_"
-	}
-	prefix = "$" + prefix
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	old := body[1 : len(body)-1]
-	fallback := "unset(" + prefix + "Key," + prefix + "Value);" + old
+	stmts := fn.Body.Stmts
+	span := syntax.Span{Start: stmts[0].Span().Start, End: stmts[1].Span().End}
+	ind := astquery.LineIndent(ctx.File.Src, span.Start)
+	unit := astquery.StepIndent(ctx.File, stmts[0], ind)
 	input := "$" + fn.Params[0].Var.Name
-	replacement := fmt.Sprintf("{\nif (%s === array()) {%s}\nforeach (%s as %sKey => %sValue) {\nif (!\\is_int(%sValue) || \\ReflectionReference::fromArrayElement(%s, %sKey) !== null) {%s}\n}\nreturn \\%s(%s);\n}", input, fallback, input, prefix, prefix, prefix, input, prefix, fallback, operation, input)
+	replacement := "if (" + input + " === [] || \\array_filter(" + input + ", static fn ($v) => !\\is_int($v))) {\n" +
+		ind + unit + astquery.Reindent(ctx.File, span, ind+unit) + "\n" +
+		ind + "}\n\n" +
+		ind + "return \\" + operation + "(" + input + ");"
 	return []diagnostic.Fix{{Title: "Find the integer extremum without sorting", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
+		return []diagnostic.TextEdit{{Span: span, NewText: replacement}}
 	}}}
 }

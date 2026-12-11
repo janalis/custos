@@ -6,7 +6,7 @@ title: RepeatedSuffixSetScan
 
 # RepeatedSuffixSetScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Index suffix bytes once instead of comparing every suffix against every input st
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12,13,14,15} [Before]
+```php{6,7,8,9,10,11,12,13,14,15}
 <?php
 
 function hasAnySuffix(array $strings, array $suffixes)
@@ -36,124 +34,6 @@ function hasAnySuffix(array $strings, array $suffixes)
     return $result;
 }
 ```
-
-```php [After fix]
-<?php
-
-function hasAnySuffix(array $strings, array $suffixes)
-{
-    $__custosStringTrie62_0Ok = \count($strings) >= 2 && \count($suffixes) >= 2;
-    if ($__custosStringTrie62_0Ok) {
-        foreach ($strings as $__custosStringTrie62_0Key => $__custosStringTrie62_0Value) {
-            if (
-                !\is_string($__custosStringTrie62_0Value)
-                || \ReflectionReference::fromArrayElement($strings, $__custosStringTrie62_0Key) !== null
-            ) {
-                $__custosStringTrie62_0Ok = false;
-                break;
-            }
-        }
-        unset($__custosStringTrie62_0Key, $__custosStringTrie62_0Value);
-    }
-    if ($__custosStringTrie62_0Ok) {
-        foreach ($suffixes as $__custosStringTrie62_0Key => $__custosStringTrie62_0Value) {
-            if (
-                !\is_string($__custosStringTrie62_0Value)
-                || \ReflectionReference::fromArrayElement($suffixes, $__custosStringTrie62_0Key) !== null
-            ) {
-                $__custosStringTrie62_0Ok = false;
-                break;
-            }
-        }
-        unset($__custosStringTrie62_0Key, $__custosStringTrie62_0Value);
-    }
-    if ($__custosStringTrie62_0Ok) {
-        $__custosStringTrie62_0Edges = array(array());
-        $__custosStringTrie62_0Terminal = array(false);
-        foreach ($suffixes as $__custosStringTrie62_0Value) {
-            $__custosStringTrie62_0Node = 0;
-            $__custosStringTrie62_0Length = \strlen($__custosStringTrie62_0Value);
-            for ($__custosStringTrie62_0Position = 0; $__custosStringTrie62_0Position < $__custosStringTrie62_0Length; $__custosStringTrie62_0Position++) {
-                $__custosStringTrie62_0Byte = \ord(
-                    $__custosStringTrie62_0Value[$__custosStringTrie62_0Length - 1 - $__custosStringTrie62_0Position]
-                );
-                if (!isset($__custosStringTrie62_0Edges[$__custosStringTrie62_0Node][$__custosStringTrie62_0Byte])) {
-                    $__custosStringTrie62_0Next = \count($__custosStringTrie62_0Edges);
-                    $__custosStringTrie62_0Edges[$__custosStringTrie62_0Node][$__custosStringTrie62_0Byte] = $__custosStringTrie62_0Next;
-                    $__custosStringTrie62_0Edges[] = array();
-                    $__custosStringTrie62_0Terminal[] = false;
-                }
-                $__custosStringTrie62_0Node = $__custosStringTrie62_0Edges[$__custosStringTrie62_0Node][$__custosStringTrie62_0Byte];
-            }
-            $__custosStringTrie62_0Terminal[$__custosStringTrie62_0Node] = true;
-        }
-        $result = array();
-        foreach ($strings as $__custosStringTrie62_0Value) {
-            $__custosStringTrie62_0Node = 0;
-            $__custosStringTrie62_0Match = $__custosStringTrie62_0Terminal[0];
-            $__custosStringTrie62_0Length = \strlen($__custosStringTrie62_0Value);
-            for (
-                $__custosStringTrie62_0Position = 0; !$__custosStringTrie62_0Match
-                && $__custosStringTrie62_0Position < $__custosStringTrie62_0Length; $__custosStringTrie62_0Position++
-            ) {
-                $__custosStringTrie62_0Byte = \ord(
-                    $__custosStringTrie62_0Value[$__custosStringTrie62_0Length - 1 - $__custosStringTrie62_0Position]
-                );
-                if (!isset($__custosStringTrie62_0Edges[$__custosStringTrie62_0Node][$__custosStringTrie62_0Byte])) {
-                    break;
-                }
-                $__custosStringTrie62_0Node = $__custosStringTrie62_0Edges[$__custosStringTrie62_0Node][$__custosStringTrie62_0Byte];
-                $__custosStringTrie62_0Match = $__custosStringTrie62_0Terminal[$__custosStringTrie62_0Node];
-            }
-            $result[] = $__custosStringTrie62_0Match;
-        }
-        unset(
-            $__custosStringTrie62_0Ok,
-            $__custosStringTrie62_0Key,
-            $__custosStringTrie62_0Value,
-            $__custosStringTrie62_0Edges,
-            $__custosStringTrie62_0Terminal,
-            $__custosStringTrie62_0Node,
-            $__custosStringTrie62_0Length,
-            $__custosStringTrie62_0Position,
-            $__custosStringTrie62_0Byte,
-            $__custosStringTrie62_0Next,
-            $__custosStringTrie62_0Match
-        );
-
-        return $result;
-    }
-    unset(
-        $__custosStringTrie62_0Ok,
-        $__custosStringTrie62_0Key,
-        $__custosStringTrie62_0Value,
-        $__custosStringTrie62_0Edges,
-        $__custosStringTrie62_0Terminal,
-        $__custosStringTrie62_0Node,
-        $__custosStringTrie62_0Length,
-        $__custosStringTrie62_0Position,
-        $__custosStringTrie62_0Byte,
-        $__custosStringTrie62_0Next,
-        $__custosStringTrie62_0Match
-    );
-
-    $result = [];
-    foreach ($strings as $string) {
-        $found = false;
-        foreach ($suffixes as $suffix) {
-            if (str_ends_with($string, $suffix)) {
-                $found = true;
-                break;
-            }
-        }
-        $result[] = $found;
-    }
-
-    return $result;
-}
-```
-
-:::
 
 Reported:
 
@@ -171,11 +51,7 @@ Exclude reversed string/suffix arguments, prefix tests, loose or altered predica
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-callable rewrite. Fully validate both arrays as nonreferenced string cells before using an index. Use the indexed path only with at least two input strings and at least two suffixes. Unsupported types, references or smaller collections execute the original body after generated temporary cleanup, preserving coercions, errors and side effects.
-
-Build a private flat trie of suffix bytes traversed from the final byte toward the first. Use byte ordinals as edge keys so numeric-looking bytes retain byte identity and no PHP array-key coercion changes the index. An empty suffix marks the root terminal. Traverse each input string backward and return true at the first terminal node, or false when no edge matches before termination. Preserve empty and binary strings, duplicate suffixes, original input order, duplicate inputs, sequential output keys, and the output pointer at its first entry. No locale, encoding, character decoding or whole-string reversal is involved.
-
-Generated locals remain private. Exclude files with ticks or line-number magic constants and callable scopes that expose local references. Extra index memory and eager validation require risky-fix opt-in.
+No quick-fix. Building a trie of the suffixes read from their last byte toward the first, then walking each input string backward until a terminal node or a missing edge, answers every lookup in time proportional to the bytes examined instead of once per suffix. The trie needs memory proportional to the total suffix length and assumes every entry of both arrays is a string. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

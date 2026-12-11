@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 func TestRejectedShapes(t *testing.T) {
@@ -82,9 +84,9 @@ func TestFixBoundaries(t *testing.T) {
 			t.Fatal(got)
 		}
 	}
-	src := strings.ReplaceAll(original, "$result", "$__custosPrefixResult")
+	src := strings.ReplaceAll(original, "$result", "$__custosResult")
 	got := e.Analyze(syntax.Parse("names.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosPrefix_Result") {
+	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custos_Result") {
 		t.Fatal(got)
 	}
 }
@@ -92,6 +94,17 @@ func TestFixBoundaries(t *testing.T) {
 func TestBareLoopBody(t *testing.T) {
 	src := strings.Replace(original, `{ $result[]=array_sum(array_slice($values,0,$i)); }`, `$result[]=array_sum(array_slice($values,0,$i));`, 1)
 	if got := engine(t).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
+		t.Fatal(got)
+	}
+}
+
+func TestLegacyArraySyntax(t *testing.T) {
+	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}, PHP: phpversion.PHP53})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := e.Analyze(syntax.Parse("legacy.php", []byte(original), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "= array();") {
 		t.Fatal(got)
 	}
 }

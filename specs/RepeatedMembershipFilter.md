@@ -32,13 +32,7 @@ The dimensions n and m count left and right entries. Expected hash access assume
 
 ## Fix
 
-On PHP 8 or later, offer a risky predicate-only index when an unchanged unaliased local haystack is proven and holds a value on every path into the loop: written before it, bound by an enclosing loop, a parameter, or a closure capture. A documented type alone does not prove a value, and an undefined haystack would be read twice on the first evaluation. Retain the original loop, statements, output, duplicates, live iteration variables, and return behavior. Initialize a private cache before the loop and index only on the first executed membership operation, after evaluating its original needle exactly once. Unsupported haystack values, referenced cells, and unsupported needles use the original strict membership operation. Cached state contains only scalar keys and flags.
-
-For a direct arrow or single-return closure callback, evaluate the original filter input first and capture the original haystack next. Build a private scalar index and retain the original callback's signature, static modifier, expression order, and per-element execution. The original `array_filter` retains keys and callback order. Free variables other than the callback argument and haystack prevent this callback fix. A block closure must capture exactly its haystack by value; retain that capture and add private scalar-state and matcher captures. Assignments, nested closures, reference parameters, dynamic locals, or a needle mentioning the haystack also prevent it. The captured binding must be initialized independently of its type annotation; an implicit arrow capture of an undefined variable must not gain an eager warning. Earlier unsets or dynamic scope changes prevent this callback fix. A predicate with direct local introspection, extraction, inclusion, or a dynamic function call has no callback fix. The callback factory releases its frame before the native filter starts invoking user code. The enclosing callable and its statements are preserved.
-
-The original complete filtering function retains its guarded whole-function fix. Additional memory and input inspection require risky-fix opt-in. Proof failures keep diagnostics without fixes. Grouped region fixes retain suppressed or baselined membership operations and operations owned by another rule.
-
-Files with explicit line-number constants have no membership quick-fix because generated lines would alter those values.
+No quick-fix. A faster version can be written by hand: before the loop, flip the right-hand array into a lookup table keyed by its values, then test each left value with a key lookup instead of a strict search. This runs in expected O(n+m) time with O(m) extra memory, but it is only equivalent when both sides hold integers or strings, since other values cannot be keys and numeric strings would merge with integers unless the keys are tagged by type. Guarding those cases automatically would add more code than the filter it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -46,7 +40,7 @@ None.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+Reporting has no version restriction.
 
 ## Examples
 
@@ -63,74 +57,6 @@ function matchingValues(array $left, array $right)
     }</warning>
 
     return $result;
-}
-```
-
-```php
-<?php
-
-function matchingValues(array $left, array $right)
-{
-    foreach ($left as $__custosMembershipFilterKey => $__custosMembershipFilterValue) {
-        if (
-            (!\is_int($__custosMembershipFilterValue) && !\is_string($__custosMembershipFilterValue))
-            || \ReflectionReference::fromArrayElement($left, $__custosMembershipFilterKey) !== null
-        ) {
-            unset(
-                $__custosMembershipFilterSeen,
-                $__custosMembershipFilterResult,
-                $__custosMembershipFilterKey,
-                $__custosMembershipFilterValue,
-                $__custosMembershipFilterHash
-            );
-            $result = [];
-            foreach ($left as $value) {
-                if (in_array($value, $right, true)) {
-                    $result[] = $value;
-                }
-            }
-
-            return $result;
-        }
-    }
-    $__custosMembershipFilterSeen = array();
-    foreach ($right as $__custosMembershipFilterKey => $__custosMembershipFilterValue) {
-        if (
-            (!\is_int($__custosMembershipFilterValue) && !\is_string($__custosMembershipFilterValue))
-            || \ReflectionReference::fromArrayElement($right, $__custosMembershipFilterKey) !== null
-        ) {
-            unset(
-                $__custosMembershipFilterSeen,
-                $__custosMembershipFilterResult,
-                $__custosMembershipFilterKey,
-                $__custosMembershipFilterValue,
-                $__custosMembershipFilterHash
-            );
-            $result = [];
-            foreach ($left as $value) {
-                if (in_array($value, $right, true)) {
-                    $result[] = $value;
-                }
-            }
-
-            return $result;
-        }
-        $__custosMembershipFilterHash = (\is_int(
-            $__custosMembershipFilterValue
-        ) ? 'i:' : 's:').$__custosMembershipFilterValue;
-        $__custosMembershipFilterSeen[$__custosMembershipFilterHash] = true;
-    }
-    $__custosMembershipFilterResult = array();
-    foreach ($left as $__custosMembershipFilterValue) {
-        $__custosMembershipFilterHash = (\is_int(
-            $__custosMembershipFilterValue
-        ) ? 'i:' : 's:').$__custosMembershipFilterValue;
-        if (isset($__custosMembershipFilterSeen[$__custosMembershipFilterHash])) {
-            $__custosMembershipFilterResult[] = $__custosMembershipFilterValue;
-        }
-    }
-
-    return $__custosMembershipFilterResult;
 }
 ```
 

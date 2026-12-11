@@ -1,7 +1,6 @@
 package repeatedcountingscan
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -21,30 +20,20 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func detected(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
 	if New().ID() != "RepeatedCountingScan" || len(New().Kinds()) != 1 {
 		t.Fatal("contract")
 	}
-	fixed := rewritten(t, example)
-	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) != 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) != 0 {
-		t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-	}
-	for _, v := range []phpversion.Version{phpversion.PHP53, phpversion.PHP74} {
-		got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 0 {
-			t.Fatal(got)
-		}
+	for _, v := range []phpversion.Version{phpversion.PHP53, phpversion.PHP74, phpversion.PHP80} {
+		detected(t, v, example)
 	}
 }
 
@@ -69,6 +58,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"foreach($rows as $row)", "foreach($rows as [$row])"},
 		{"if($row['kind']===$key)", "if(true)"},
 		{"if($row['kind']===$key)", "if($row['kind']==$key)"},
+		{"if($row['kind']===$key)", "if($row['kind']===$count)"},
 		{"$row['kind']", "$key['kind']"},
 		{"$row['kind']", "$row[1]"},
 		{"$count=0;", "$count=1;"},
@@ -110,58 +100,9 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestNameCollision(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$counts", "$__custosCounting"))
-	if !strings.Contains(fixed, "$__custosCounting_Buckets") {
-		t.Fatal("collision")
-	}
-}
-
 func TestSingleIf(t *testing.T) {
 	src := strings.Replace(example, "{ if($row['kind']===$key) { $count++; } }", "if($row['kind']===$key) $count++;", 1)
-	rewritten(t, src)
-}
-
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	fixed := rewritten(t, example)
-	for _, args := range []string{
-		`array(),array()`, `array(1,1,'1',2,9),array(array('kind'=>1),array('kind'=>'1'),array('kind'=>1),array('kind'=>2))`,
-		`array('01',1,'1',1),array(array('kind'=>'01'),array('kind'=>1),array('kind'=>'1'))`,
-		`array(null),array(array('kind'=>null))`, `array(1),array(array('other'=>2))`, `array(1),array(array('kind'=>1,'extra'=>array(2)))`,
-		`array(),array(array('kind'=>new Observed))`, `array(1),array(array('kind'=>1,'extra'=>new Observed))`,
-		`array(true),array(array('kind'=>true))`, `array(1),array(array('kind'=>1),array('kind'=>2,'extra'=>new Observed))`,
-	} {
-		invocation := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); echo serialize(counted(` + args + `));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("original %s: %s %v", args, before, err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixed %s: %s %v", args, after, err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", args, before, after)
-		}
-	}
-	for _, setup := range []string{`$x=1;$keys=array(&$x);$rows=array(array('kind'=>1));`, `$x=1;$keys=array(1);$rows=array(array('kind'=>&$x));`, `$row=array('kind'=>1);$keys=array(1);$rows=array(&$row);`} {
-		invocation := setup + `echo serialize(counted($keys,$rows));echo serialize(array($keys,$rows));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatal(err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("references: %s != %s", before, after)
-		}
-	}
+	detected(t, phpversion.PHP80, src)
 }
 
 func BenchmarkAlgorithm(b *testing.B) {

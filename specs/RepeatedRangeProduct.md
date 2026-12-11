@@ -32,11 +32,7 @@ The bounds describe repeated work; they do not promise a universal speedup.
 
 ## Fix
 
-From PHP 8.0 offer a risky guarded whole-callable rewrite. Require at least two values and at least as many queries as values. Fully validate all value cells as nonreferenced nonnegative native integers. Require each query cell to be a nonreferenced exact array with keys 0 and 1 containing nonreferenced nonnegative native integer offset and length. Check prefix-table size before allocation.
-
-Build cumulative zero counts and cumulative products omitting zeros. Before each multiplication require that the entire nonzero product remains within the native integer maximum, using division before multiplication. Empty slices yield integer one, slices containing zeros yield integer zero, and other slices use exact integer division of bounding prefix products. Clamp length against the remaining input before offset addition. Preserve query order, sequential output keys and input pointer state.
-
-For negative, floating, reference, malformed or overflowing inputs, run the original body after temporary cleanup, preserving native coercions, warnings, errors, floating results and side effects. Reject fixes around comments, ticks and line-number magic constants. Generated locals are fresh. Extra memory and eager validation require risky-fix opt-in.
+No quick-fix. For nonnegative integer values and two-element nonnegative integer queries held without references, and when the product of all nonzero values fits the integer range, build cumulative counts of zeros and cumulative products of the nonzero values once. Each query then answers one for an empty range, zero when its range contains a zero, and otherwise the exact quotient of the two bounding prefix products. This takes O(n + q) time and O(n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, guard against overflow and keep the original loop as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -44,7 +40,7 @@ None.
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -59,163 +55,6 @@ function rangeProducts(array $values, array $queries)
     }</warning>
 
     return $out;
-}
-```
-
-```php
-<?php
-
-function rangeProducts(array $values, array $queries)
-{
-    $__custosRangeProductCount = \count($values);
-    if (
-        $__custosRangeProductCount < 2
-        || $__custosRangeProductCount === \PHP_INT_MAX
-        || \count($queries) < $__custosRangeProductCount
-    ) {
-        unset(
-            $__custosRangeProductCount,
-            $__custosRangeProductKey,
-            $__custosRangeProductValue,
-            $__custosRangeProductQuery,
-            $__custosRangeProductProducts,
-            $__custosRangeProductZeros,
-            $__custosRangeProductProduct,
-            $__custosRangeProductZeroCount,
-            $__custosRangeProductOffset,
-            $__custosRangeProductLength,
-            $__custosRangeProductEnd,
-            $__custosRangeProductResult
-        );
-        $out = [];
-        foreach ($queries as $query) {
-            $out[] = array_product(array_slice($values, $query[0], $query[1]));
-        }
-
-        return $out;
-    }
-    foreach ($values as $__custosRangeProductKey => $__custosRangeProductValue) {
-        if (
-            !\is_int($__custosRangeProductValue)
-            || $__custosRangeProductValue < 0
-            || \ReflectionReference::fromArrayElement($values, $__custosRangeProductKey) !== null
-        ) {
-            unset(
-                $__custosRangeProductCount,
-                $__custosRangeProductKey,
-                $__custosRangeProductValue,
-                $__custosRangeProductQuery,
-                $__custosRangeProductProducts,
-                $__custosRangeProductZeros,
-                $__custosRangeProductProduct,
-                $__custosRangeProductZeroCount,
-                $__custosRangeProductOffset,
-                $__custosRangeProductLength,
-                $__custosRangeProductEnd,
-                $__custosRangeProductResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $out[] = array_product(array_slice($values, $query[0], $query[1]));
-            }
-
-            return $out;
-        }
-    }
-    foreach ($queries as $__custosRangeProductKey => $__custosRangeProductQuery) {
-        if (
-            !\is_array($__custosRangeProductQuery)
-            || \count($__custosRangeProductQuery) !== 2
-            || !\array_key_exists(0, $__custosRangeProductQuery)
-            || !\array_key_exists(1, $__custosRangeProductQuery)
-            || !\is_int($__custosRangeProductQuery[0])
-            || !\is_int($__custosRangeProductQuery[1])
-            || $__custosRangeProductQuery[0] < 0
-            || $__custosRangeProductQuery[1] < 0
-            || \ReflectionReference::fromArrayElement($queries, $__custosRangeProductKey) !== null
-            || \ReflectionReference::fromArrayElement($__custosRangeProductQuery, 0) !== null
-            || \ReflectionReference::fromArrayElement($__custosRangeProductQuery, 1) !== null
-        ) {
-            unset(
-                $__custosRangeProductCount,
-                $__custosRangeProductKey,
-                $__custosRangeProductValue,
-                $__custosRangeProductQuery,
-                $__custosRangeProductProducts,
-                $__custosRangeProductZeros,
-                $__custosRangeProductProduct,
-                $__custosRangeProductZeroCount,
-                $__custosRangeProductOffset,
-                $__custosRangeProductLength,
-                $__custosRangeProductEnd,
-                $__custosRangeProductResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $out[] = array_product(array_slice($values, $query[0], $query[1]));
-            }
-
-            return $out;
-        }
-    }
-    $__custosRangeProductProducts = array(1);
-    $__custosRangeProductZeros = array(0);
-    $__custosRangeProductProduct = 1;
-    $__custosRangeProductZeroCount = 0;
-    foreach ($values as $__custosRangeProductValue) {
-        if ($__custosRangeProductValue === 0) {
-            $__custosRangeProductZeroCount++;
-        } else {
-            if ($__custosRangeProductProduct > \intdiv(\PHP_INT_MAX, $__custosRangeProductValue)) {
-                unset(
-                    $__custosRangeProductCount,
-                    $__custosRangeProductKey,
-                    $__custosRangeProductValue,
-                    $__custosRangeProductQuery,
-                    $__custosRangeProductProducts,
-                    $__custosRangeProductZeros,
-                    $__custosRangeProductProduct,
-                    $__custosRangeProductZeroCount,
-                    $__custosRangeProductOffset,
-                    $__custosRangeProductLength,
-                    $__custosRangeProductEnd,
-                    $__custosRangeProductResult
-                );
-                $out = [];
-                foreach ($queries as $query) {
-                    $out[] = array_product(array_slice($values, $query[0], $query[1]));
-                }
-
-                return $out;
-            }
-            $__custosRangeProductProduct *= $__custosRangeProductValue;
-        }
-        $__custosRangeProductProducts[] = $__custosRangeProductProduct;
-        $__custosRangeProductZeros[] = $__custosRangeProductZeroCount;
-    }
-    $__custosRangeProductResult = array();
-    foreach ($queries as $__custosRangeProductQuery) {
-        $__custosRangeProductOffset = $__custosRangeProductQuery[0];
-        $__custosRangeProductLength = $__custosRangeProductQuery[1];
-        if ($__custosRangeProductOffset >= $__custosRangeProductCount || $__custosRangeProductLength === 0) {
-            $__custosRangeProductResult[] = 1;
-            continue;
-        }
-        if ($__custosRangeProductLength > $__custosRangeProductCount - $__custosRangeProductOffset) {
-            $__custosRangeProductLength = $__custosRangeProductCount - $__custosRangeProductOffset;
-        }
-        $__custosRangeProductEnd = $__custosRangeProductOffset + $__custosRangeProductLength;
-        if ($__custosRangeProductZeros[$__custosRangeProductEnd] !== $__custosRangeProductZeros[$__custosRangeProductOffset]) {
-            $__custosRangeProductResult[] = 0;
-        } else {
-            $__custosRangeProductResult[] = \intdiv(
-                $__custosRangeProductProducts[$__custosRangeProductEnd],
-                $__custosRangeProductProducts[$__custosRangeProductOffset]
-            );
-        }
-    }
-
-    return $__custosRangeProductResult;
 }
 ```
 

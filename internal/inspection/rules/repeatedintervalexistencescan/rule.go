@@ -2,14 +2,10 @@
 package repeatedintervalexistencescan
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space."
@@ -158,91 +154,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != out {
 		return
 	}
-	ctx.ReportNode(outer, message, fix(ctx, fn, values, queries)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || hasObservableSource(ctx.File) {
-		return nil
-	}
-	prefix := "$" + freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + prefix + "Count," + prefix + "Key," + prefix + "Value," + prefix + "Sorted," + prefix + "Lower," + prefix + "Index," + prefix + "QueryKey," + prefix + "Query," + prefix + "Result);" + body[1:len(body)-1]
-	replacement := fmt.Sprintf(`{
-%[3]sCount = \count($%[1]s);
-if (%[3]sCount < 2 || \count($%[2]s) < %[3]sCount) {%[4]s}
-foreach ($%[1]s as %[3]sKey => %[3]sValue) {
-if (!\is_int(%[3]sValue) || \ReflectionReference::fromArrayElement($%[1]s, %[3]sKey) !== null) {%[4]s}
-}
-%[3]sSorted = \array_values($%[1]s);
-\sort(%[3]sSorted);
-%[3]sLower = static function (array %[3]sItems, int %[3]sNeedle) {
-%[3]sLeft = 0;
-%[3]sRight = \count(%[3]sItems);
-while (%[3]sLeft < %[3]sRight) {
-%[3]sMiddle = %[3]sLeft + \intdiv(%[3]sRight - %[3]sLeft, 2);
-if (%[3]sItems[%[3]sMiddle] < %[3]sNeedle) {%[3]sLeft = %[3]sMiddle + 1;} else {%[3]sRight = %[3]sMiddle;}
-}
-return %[3]sLeft;
-};
-%[3]sResult = array();
-foreach ($%[2]s as %[3]sQueryKey => %[3]sQuery) {
-if (!\is_array(%[3]sQuery) || \count(%[3]sQuery) !== 2 || !\array_key_exists(0, %[3]sQuery) || !\array_key_exists(1, %[3]sQuery) || !\is_int(%[3]sQuery[0]) || !\is_int(%[3]sQuery[1]) || \ReflectionReference::fromArrayElement($%[2]s, %[3]sQueryKey) !== null || \ReflectionReference::fromArrayElement(%[3]sQuery, 0) !== null || \ReflectionReference::fromArrayElement(%[3]sQuery, 1) !== null) {%[4]s}
-if (%[3]sQuery[0] > %[3]sQuery[1]) {%[3]sResult[] = false;continue;}
-%[3]sIndex = %[3]sLower(%[3]sSorted, %[3]sQuery[0]);
-%[3]sResult[] = %[3]sIndex < %[3]sCount && %[3]sSorted[%[3]sIndex] <= %[3]sQuery[1];
-}
-return %[3]sResult;
-}`, values, queries, prefix, fallback)
-	return []diagnostic.Fix{{Title: "Answer interval existence with binary searches", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type sourceObservabilityKey struct{}
-
-func hasObservableSource(file *syntax.File) bool {
-	return file.Memo(sourceObservabilityKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosIntervalExists"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Value", "Sorted", "Lower", "Index", "Items", "Needle", "Left", "Right", "Middle", "QueryKey", "Query", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(outer, message)
 }

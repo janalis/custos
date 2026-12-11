@@ -2,7 +2,6 @@ package repeatedsortinloop
 
 import (
 	"strconv"
-	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -25,12 +24,12 @@ func fresh(ctx *analysis.Context, scope syntax.Node) string {
 		return true
 	})
 	for i := 0; ; i++ {
-		p := "__custosSort"
+		p := "__custos"
 		if i > 0 {
 			p += strconv.Itoa(i)
 		}
 		taken := false
-		for _, suffix := range []string{"Cache", "Key", "Value"} {
+		for _, suffix := range []string{"Cache", "Result"} {
 			if names[p+suffix] {
 				taken = true
 				break
@@ -59,14 +58,19 @@ func indexedFix(ctx *analysis.Context, loop *syntax.Foreach, target syntax.Expr,
 	p := fresh(ctx, scope)
 	operand := source(ctx, target)
 	original := source(ctx, call)
-	template := `(@P@Cache ?? (static function () use (&@TARGET@, &@P@Cache) {
- if (!\is_array(@TARGET@)) {return @ORIGINAL@;}
- foreach (@TARGET@ as @P@Key => @P@Value) {
- if (!\is_int(@P@Value) || \ReflectionReference::fromArrayElement(@TARGET@, @P@Key) !== null) {return @ORIGINAL@;}
- }
- return @P@Cache = @ORIGINAL@;
- })())`
-	replacement := strings.NewReplacer("@P@", p, "@TARGET@", operand, "@ORIGINAL@", original).Replace(template)
-	text := p + "Cache = null;\n" + string(ctx.File.Src[loop.Span().Start:call.Span().Start]) + replacement + string(ctx.File.Src[call.Span().End:loop.Span().End])
+	key := "$k"
+	if operand == key {
+		key = "$i"
+	}
+	ind := astquery.LineIndent(ctx.File.Src, call.Span().Start)
+	unit := astquery.StepIndent(ctx.File, call, ind)
+	replacement := p + "Cache ?? ((" + p + "Result = " + original + ") && !\\array_filter(\n" +
+		ind + unit + "\\array_keys(" + operand + "),\n" +
+		ind + unit + "static fn (" + key + ") => !\\is_int(" + operand + "[" + key + "]) || \\ReflectionReference::fromArrayElement(" + operand + ", " + key + ")\n" +
+		ind + ") ? " + p + "Cache = " + p + "Result : " + p + "Result)"
+	if _, bare := call.Parent().(*syntax.ExprStmt); !bare {
+		replacement = "(" + replacement + ")"
+	}
+	text := p + "Cache = null;\n" + astquery.LineIndent(ctx.File.Src, loop.Span().Start) + string(ctx.File.Src[loop.Span().Start:call.Span().Start]) + replacement + string(ctx.File.Src[call.Span().End:loop.Span().End])
 	return []diagnostic.Fix{{Title: "Cache the first unchanged sort result (guarded integer arrays)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: loop.Span(), NewText: text}} }}}
 }

@@ -36,7 +36,7 @@ function bytes(string $remaining)
 
 function bytes(string $remaining)
 {
-    return $remaining === '' ? array() : \str_split($remaining);
+    return $remaining === '' ? [] : \str_split($remaining);
 }
 ```
 
@@ -60,7 +60,7 @@ Other function bodies, changed ordering, different indexes, offsets, comparisons
 
 ## Fix
 
-Offer a safe whole-function quick-fix when there are no comments or ticks. Return an empty array for an empty parameter; otherwise return the global str_split of the parameter with its default one-byte split length. The explicit empty guard preserves empty-array behavior on PHP 8.0 and 8.1 as well as newer versions.
+Offer a safe quick-fix replacing the function body's statements when there are no comments or ticks. Return an empty array for an empty parameter; otherwise return the global str_split of the parameter with its default one-byte split length. The explicit empty guard preserves empty-array behavior on PHP 8.0 and 8.1 as well as newer versions.
 
 Preserve byte values exactly, including NUL bytes, invalid text encodings and the individual bytes of multibyte text. Do not replace byte indexing with Unicode character or grapheme iteration. The isolated function has no externally observable local assignments; the parameter is passed by value, and no generated variables are introduced.
 

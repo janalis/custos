@@ -102,97 +102,97 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [LoopInvariantStringSearch](./complexity/LoopInvariantStringSearch) | native | warning | off |  | PHP ≥ 5.3 |
 | [LoopInvariantStringSplit](./complexity/LoopInvariantStringSplit) | native | warning | off |  | PHP ≥ 5.3 |
 | [LoopInvariantStringTransform](./complexity/LoopInvariantStringTransform) | native | warning | off | ✓ | any |
-| [NestedEqualPairCount](./complexity/NestedEqualPairCount) | native | warning | off | ✓ | any |
-| [NestedLoopJoin](./complexity/NestedLoopJoin) | native | warning | off | ✓ | any |
-| [QuadraticDuplicateSearch](./complexity/QuadraticDuplicateSearch) | native | warning | off | ✓ | any |
-| [QuadraticEqualPairCount](./complexity/QuadraticEqualPairCount) | native | warning | off | ✓ | any |
-| [QuadraticHistogramRectangle](./complexity/QuadraticHistogramRectangle) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticIncreasingSubsequence](./complexity/QuadraticIncreasingSubsequence) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticInversionCount](./complexity/QuadraticInversionCount) | native | warning | off | ✓ | any |
+| [NestedEqualPairCount](./complexity/NestedEqualPairCount) | native | warning | off |  | any |
+| [NestedLoopJoin](./complexity/NestedLoopJoin) | native | warning | off |  | any |
+| [QuadraticDuplicateSearch](./complexity/QuadraticDuplicateSearch) | native | warning | off |  | any |
+| [QuadraticEqualPairCount](./complexity/QuadraticEqualPairCount) | native | warning | off |  | any |
+| [QuadraticHistogramRectangle](./complexity/QuadraticHistogramRectangle) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticIncreasingSubsequence](./complexity/QuadraticIncreasingSubsequence) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticInversionCount](./complexity/QuadraticInversionCount) | native | warning | off |  | any |
 | [QuadraticLongestDistinctSubstring](./complexity/QuadraticLongestDistinctSubstring) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticLongestTargetSumSubarray](./complexity/QuadraticLongestTargetSumSubarray) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticLongestZeroSumSubarray](./complexity/QuadraticLongestZeroSumSubarray) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticMaximumSubarray](./complexity/QuadraticMaximumSubarray) | native | warning | off | ✓ | PHP ≥ 8.0 |
+| [QuadraticLongestTargetSumSubarray](./complexity/QuadraticLongestTargetSumSubarray) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticLongestZeroSumSubarray](./complexity/QuadraticLongestZeroSumSubarray) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticMaximumSubarray](./complexity/QuadraticMaximumSubarray) | native | warning | off |  | PHP ≥ 8.0 |
 | [QuadraticModeSelection](./complexity/QuadraticModeSelection) | native | warning | off | ✓ | any |
-| [QuadraticNextGreaterElement](./complexity/QuadraticNextGreaterElement) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticStockProfit](./complexity/QuadraticStockProfit) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticSubarrayMaximumSum](./complexity/QuadraticSubarrayMaximumSum) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticSubarrayMinimumSum](./complexity/QuadraticSubarrayMinimumSum) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticSubarrayRangeSum](./complexity/QuadraticSubarrayRangeSum) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticSubarraySumCount](./complexity/QuadraticSubarraySumCount) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticSubarrayXorCount](./complexity/QuadraticSubarrayXorCount) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticTrappedRainWater](./complexity/QuadraticTrappedRainWater) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [QuadraticTwoSumSearch](./complexity/QuadraticTwoSumSearch) | native | warning | off | ✓ | any |
+| [QuadraticNextGreaterElement](./complexity/QuadraticNextGreaterElement) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticStockProfit](./complexity/QuadraticStockProfit) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticSubarrayMaximumSum](./complexity/QuadraticSubarrayMaximumSum) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticSubarrayMinimumSum](./complexity/QuadraticSubarrayMinimumSum) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticSubarrayRangeSum](./complexity/QuadraticSubarrayRangeSum) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticSubarraySumCount](./complexity/QuadraticSubarraySumCount) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticSubarrayXorCount](./complexity/QuadraticSubarrayXorCount) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticTrappedRainWater](./complexity/QuadraticTrappedRainWater) | native | warning | off |  | PHP ≥ 8.0 |
+| [QuadraticTwoSumSearch](./complexity/QuadraticTwoSumSearch) | native | warning | off |  | any |
 | [RegexRestartBacktracking](./complexity/RegexRestartBacktracking) | native | warning | off |  | PHP ≥ 5.3 |
 | [RepeatedArrayKeyMembership](./complexity/RepeatedArrayKeyMembership) | native | warning | off | ✓ | any |
-| [RepeatedArrayRotation](./complexity/RepeatedArrayRotation) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [RepeatedArraySearch](./complexity/RepeatedArraySearch) | native | warning | off | ✓ | any |
+| [RepeatedArrayRotation](./complexity/RepeatedArrayRotation) | native | warning | off |  | PHP ≥ 8.0 |
+| [RepeatedArraySearch](./complexity/RepeatedArraySearch) | native | warning | off |  | any |
 | [RepeatedArrayShiftDrain](./complexity/RepeatedArrayShiftDrain) | native | warning | off | ✓ | any |
 | [RepeatedArrayUnshift](./complexity/RepeatedArrayUnshift) | native | warning | off | ✓ | any |
-| [RepeatedByteCount](./complexity/RepeatedByteCount) | native | warning | off | ✓ | any |
-| [RepeatedByteSearch](./complexity/RepeatedByteSearch) | native | warning | off | ✓ | any |
-| [RepeatedCountingScan](./complexity/RepeatedCountingScan) | native | warning | off | ✓ | any |
+| [RepeatedByteCount](./complexity/RepeatedByteCount) | native | warning | off |  | any |
+| [RepeatedByteSearch](./complexity/RepeatedByteSearch) | native | warning | off |  | any |
+| [RepeatedCountingScan](./complexity/RepeatedCountingScan) | native | warning | off |  | any |
 | [RepeatedCursorHelperScan](./complexity/RepeatedCursorHelperScan) | native | warning | off |  | PHP ≥ 5.3 |
 | [RepeatedDeduplicationScan](./complexity/RepeatedDeduplicationScan) | native | warning | off | ✓ | any |
-| [RepeatedFirstMatchScan](./complexity/RepeatedFirstMatchScan) | native | warning | off | ✓ | any |
-| [RepeatedGroupedDistinctCount](./complexity/RepeatedGroupedDistinctCount) | native | warning | off | ✓ | any |
-| [RepeatedGroupedExtremum](./complexity/RepeatedGroupedExtremum) | native | warning | off | ✓ | any |
-| [RepeatedGroupedSum](./complexity/RepeatedGroupedSum) | native | warning | off | ✓ | any |
-| [RepeatedGroupingScan](./complexity/RepeatedGroupingScan) | native | warning | off | ✓ | any |
-| [RepeatedIntervalContainmentCount](./complexity/RepeatedIntervalContainmentCount) | native | warning | off | ✓ | any |
-| [RepeatedIntervalCount](./complexity/RepeatedIntervalCount) | native | warning | off | ✓ | any |
-| [RepeatedIntervalExistenceScan](./complexity/RepeatedIntervalExistenceScan) | native | warning | off | ✓ | any |
-| [RepeatedIntervalOverlapCount](./complexity/RepeatedIntervalOverlapCount) | native | warning | off | ✓ | any |
-| [RepeatedIntervalSum](./complexity/RepeatedIntervalSum) | native | warning | off | ✓ | any |
-| [RepeatedMembershipFilter](./complexity/RepeatedMembershipFilter) | native | warning | off | ✓ | any |
-| [RepeatedMembershipScan](./complexity/RepeatedMembershipScan) | native | warning | off | ✓ | any |
-| [RepeatedNearestValueScan](./complexity/RepeatedNearestValueScan) | native | warning | off | ✓ | any |
-| [RepeatedPrefixSetCount](./complexity/RepeatedPrefixSetCount) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [RepeatedPrefixSetScan](./complexity/RepeatedPrefixSetScan) | native | warning | off | ✓ | PHP ≥ 8.0 |
+| [RepeatedFirstMatchScan](./complexity/RepeatedFirstMatchScan) | native | warning | off |  | any |
+| [RepeatedGroupedDistinctCount](./complexity/RepeatedGroupedDistinctCount) | native | warning | off |  | any |
+| [RepeatedGroupedExtremum](./complexity/RepeatedGroupedExtremum) | native | warning | off |  | any |
+| [RepeatedGroupedSum](./complexity/RepeatedGroupedSum) | native | warning | off |  | any |
+| [RepeatedGroupingScan](./complexity/RepeatedGroupingScan) | native | warning | off |  | any |
+| [RepeatedIntervalContainmentCount](./complexity/RepeatedIntervalContainmentCount) | native | warning | off |  | any |
+| [RepeatedIntervalCount](./complexity/RepeatedIntervalCount) | native | warning | off |  | any |
+| [RepeatedIntervalExistenceScan](./complexity/RepeatedIntervalExistenceScan) | native | warning | off |  | any |
+| [RepeatedIntervalOverlapCount](./complexity/RepeatedIntervalOverlapCount) | native | warning | off |  | any |
+| [RepeatedIntervalSum](./complexity/RepeatedIntervalSum) | native | warning | off |  | any |
+| [RepeatedMembershipFilter](./complexity/RepeatedMembershipFilter) | native | warning | off |  | any |
+| [RepeatedMembershipScan](./complexity/RepeatedMembershipScan) | native | warning | off |  | any |
+| [RepeatedNearestValueScan](./complexity/RepeatedNearestValueScan) | native | warning | off |  | any |
+| [RepeatedPrefixSetCount](./complexity/RepeatedPrefixSetCount) | native | warning | off |  | PHP ≥ 8.0 |
+| [RepeatedPrefixSetScan](./complexity/RepeatedPrefixSetScan) | native | warning | off |  | PHP ≥ 8.0 |
 | [RepeatedPrefixSum](./complexity/RepeatedPrefixSum) | native | warning | off | ✓ | any |
-| [RepeatedRangeBitwiseAnd](./complexity/RepeatedRangeBitwiseAnd) | native | warning | off | ✓ | any |
-| [RepeatedRangeBitwiseOr](./complexity/RepeatedRangeBitwiseOr) | native | warning | off | ✓ | any |
-| [RepeatedRangeBitwiseXor](./complexity/RepeatedRangeBitwiseXor) | native | warning | off | ✓ | any |
-| [RepeatedRangeBoundedCount](./complexity/RepeatedRangeBoundedCount) | native | warning | off | ✓ | any |
-| [RepeatedRangeDistinctCount](./complexity/RepeatedRangeDistinctCount) | native | warning | off | ✓ | any |
-| [RepeatedRangeExtremum](./complexity/RepeatedRangeExtremum) | native | warning | off | ✓ | any |
-| [RepeatedRangeKthSelection](./complexity/RepeatedRangeKthSelection) | native | warning | off | ✓ | any |
-| [RepeatedRangeMedian](./complexity/RepeatedRangeMedian) | native | warning | off | ✓ | any |
-| [RepeatedRangePredecessorScan](./complexity/RepeatedRangePredecessorScan) | native | warning | off | ✓ | any |
-| [RepeatedRangeProduct](./complexity/RepeatedRangeProduct) | native | warning | off | ✓ | any |
-| [RepeatedRangeRank](./complexity/RepeatedRangeRank) | native | warning | off | ✓ | any |
-| [RepeatedRangeSuccessorScan](./complexity/RepeatedRangeSuccessorScan) | native | warning | off | ✓ | any |
-| [RepeatedRangeSum](./complexity/RepeatedRangeSum) | native | warning | off | ✓ | any |
-| [RepeatedRangeValueFrequency](./complexity/RepeatedRangeValueFrequency) | native | warning | off | ✓ | any |
-| [RepeatedRankScan](./complexity/RepeatedRankScan) | native | warning | off | ✓ | any |
-| [RepeatedRectangleSum](./complexity/RepeatedRectangleSum) | native | warning | off | ✓ | any |
-| [RepeatedSetContainmentScan](./complexity/RepeatedSetContainmentScan) | native | warning | off | ✓ | any |
+| [RepeatedRangeBitwiseAnd](./complexity/RepeatedRangeBitwiseAnd) | native | warning | off |  | any |
+| [RepeatedRangeBitwiseOr](./complexity/RepeatedRangeBitwiseOr) | native | warning | off |  | any |
+| [RepeatedRangeBitwiseXor](./complexity/RepeatedRangeBitwiseXor) | native | warning | off |  | any |
+| [RepeatedRangeBoundedCount](./complexity/RepeatedRangeBoundedCount) | native | warning | off |  | any |
+| [RepeatedRangeDistinctCount](./complexity/RepeatedRangeDistinctCount) | native | warning | off |  | any |
+| [RepeatedRangeExtremum](./complexity/RepeatedRangeExtremum) | native | warning | off |  | any |
+| [RepeatedRangeKthSelection](./complexity/RepeatedRangeKthSelection) | native | warning | off |  | any |
+| [RepeatedRangeMedian](./complexity/RepeatedRangeMedian) | native | warning | off |  | any |
+| [RepeatedRangePredecessorScan](./complexity/RepeatedRangePredecessorScan) | native | warning | off |  | any |
+| [RepeatedRangeProduct](./complexity/RepeatedRangeProduct) | native | warning | off |  | any |
+| [RepeatedRangeRank](./complexity/RepeatedRangeRank) | native | warning | off |  | any |
+| [RepeatedRangeSuccessorScan](./complexity/RepeatedRangeSuccessorScan) | native | warning | off |  | any |
+| [RepeatedRangeSum](./complexity/RepeatedRangeSum) | native | warning | off |  | any |
+| [RepeatedRangeValueFrequency](./complexity/RepeatedRangeValueFrequency) | native | warning | off |  | any |
+| [RepeatedRankScan](./complexity/RepeatedRankScan) | native | warning | off |  | any |
+| [RepeatedRectangleSum](./complexity/RepeatedRectangleSum) | native | warning | off |  | any |
+| [RepeatedSetContainmentScan](./complexity/RepeatedSetContainmentScan) | native | warning | off |  | any |
 | [RepeatedSortInLoop](./complexity/RepeatedSortInLoop) | native | warning | off | ✓ | any |
 | [RepeatedStringPrepend](./complexity/RepeatedStringPrepend) | native | warning | off | ✓ | any |
 | [RepeatedStringSliceDrain](./complexity/RepeatedStringSliceDrain) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [RepeatedSubstringAnagramQueries](./complexity/RepeatedSubstringAnagramQueries) | native | warning | off | ✓ | any |
-| [RepeatedSubstringByteFrequency](./complexity/RepeatedSubstringByteFrequency) | native | warning | off | ✓ | any |
-| [RepeatedSubstringPalindrome](./complexity/RepeatedSubstringPalindrome) | native | warning | off | ✓ | any |
-| [RepeatedSubstringSetScan](./complexity/RepeatedSubstringSetScan) | native | warning | off | ✓ | PHP ≥ 8.0 |
+| [RepeatedSubstringAnagramQueries](./complexity/RepeatedSubstringAnagramQueries) | native | warning | off |  | any |
+| [RepeatedSubstringByteFrequency](./complexity/RepeatedSubstringByteFrequency) | native | warning | off |  | any |
+| [RepeatedSubstringPalindrome](./complexity/RepeatedSubstringPalindrome) | native | warning | off |  | any |
+| [RepeatedSubstringSetScan](./complexity/RepeatedSubstringSetScan) | native | warning | off |  | PHP ≥ 8.0 |
 | [RepeatedSuffixSearch](./complexity/RepeatedSuffixSearch) | native | warning | off | ✓ | any |
-| [RepeatedSuffixSetCount](./complexity/RepeatedSuffixSetCount) | native | warning | off | ✓ | PHP ≥ 8.0 |
-| [RepeatedSuffixSetScan](./complexity/RepeatedSuffixSetScan) | native | warning | off | ✓ | PHP ≥ 8.0 |
+| [RepeatedSuffixSetCount](./complexity/RepeatedSuffixSetCount) | native | warning | off |  | PHP ≥ 8.0 |
+| [RepeatedSuffixSetScan](./complexity/RepeatedSuffixSetScan) | native | warning | off |  | PHP ≥ 8.0 |
 | [RepeatedUnicodePrefixScan](./complexity/RepeatedUnicodePrefixScan) | native | warning | off |  | PHP ≥ 5.3 |
-| [RepeatedValueFrequencyScan](./complexity/RepeatedValueFrequencyScan) | native | warning | off | ✓ | any |
-| [RepeatedWindowBitwiseXor](./complexity/RepeatedWindowBitwiseXor) | native | warning | off | ✓ | any |
-| [RepeatedWindowDistinctCount](./complexity/RepeatedWindowDistinctCount) | native | warning | off | ✓ | any |
-| [RepeatedWindowExtremum](./complexity/RepeatedWindowExtremum) | native | warning | off | ✓ | any |
-| [RepeatedWindowMedian](./complexity/RepeatedWindowMedian) | native | warning | off | ✓ | any |
-| [RepeatedWindowProduct](./complexity/RepeatedWindowProduct) | native | warning | off | ✓ | any |
-| [RepeatedWindowSum](./complexity/RepeatedWindowSum) | native | warning | off | ✓ | any |
-| [ShrinkingCommonPrefixScan](./complexity/ShrinkingCommonPrefixScan) | native | warning | off | ✓ | any |
+| [RepeatedValueFrequencyScan](./complexity/RepeatedValueFrequencyScan) | native | warning | off |  | any |
+| [RepeatedWindowBitwiseXor](./complexity/RepeatedWindowBitwiseXor) | native | warning | off |  | any |
+| [RepeatedWindowDistinctCount](./complexity/RepeatedWindowDistinctCount) | native | warning | off |  | any |
+| [RepeatedWindowExtremum](./complexity/RepeatedWindowExtremum) | native | warning | off |  | any |
+| [RepeatedWindowMedian](./complexity/RepeatedWindowMedian) | native | warning | off |  | any |
+| [RepeatedWindowProduct](./complexity/RepeatedWindowProduct) | native | warning | off |  | any |
+| [RepeatedWindowSum](./complexity/RepeatedWindowSum) | native | warning | off |  | any |
+| [ShrinkingCommonPrefixScan](./complexity/ShrinkingCommonPrefixScan) | native | warning | off |  | any |
 | [SortUsedForByteAnagramCheck](./complexity/SortUsedForByteAnagramCheck) | native | warning | off | ✓ | any |
 | [SortUsedForDuplicateCheck](./complexity/SortUsedForDuplicateCheck) | native | warning | off | ✓ | any |
 | [SortUsedForExtremum](./complexity/SortUsedForExtremum) | native | warning | off | ✓ | any |
-| [SortUsedForMedian](./complexity/SortUsedForMedian) | native | warning | off | ✓ | any |
-| [SortUsedForMultisetComparison](./complexity/SortUsedForMultisetComparison) | native | warning | off | ✓ | any |
-| [SortUsedForOrderCheck](./complexity/SortUsedForOrderCheck) | native | warning | off | ✓ | any |
-| [SortUsedForTopK](./complexity/SortUsedForTopK) | native | warning | off | ✓ | any |
+| [SortUsedForMedian](./complexity/SortUsedForMedian) | native | warning | off |  | any |
+| [SortUsedForMultisetComparison](./complexity/SortUsedForMultisetComparison) | native | warning | off |  | any |
+| [SortUsedForOrderCheck](./complexity/SortUsedForOrderCheck) | native | warning | off |  | any |
+| [SortUsedForTopK](./complexity/SortUsedForTopK) | native | warning | off |  | any |
 | [UnboundedSuffixProcessing](./complexity/UnboundedSuffixProcessing) | native | warning | off |  | PHP ≥ 5.3 |
 
 ## Confusing constructs

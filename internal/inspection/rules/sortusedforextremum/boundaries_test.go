@@ -60,11 +60,6 @@ func TestFixBoundaries(t *testing.T) {
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
-	src := strings.ReplaceAll(original, "$values", "$__custosExtremumValues")
-	got = engine(t, phpversion.PHP80).Analyze(syntax.Parse("names.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosExtremum_Key") {
-		t.Fatal(got)
-	}
 }
 
 func TestShadowedBuiltin(t *testing.T) {

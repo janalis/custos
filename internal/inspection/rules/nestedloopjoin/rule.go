@@ -97,7 +97,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	ctx.ReportNode(outer, "Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.", indexedFix(ctx, outer, inner, l, r, out)...)
+	ctx.ReportNode(outer, "Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.")
 }
 
 // field reports whether e reads a dimension of variable name.

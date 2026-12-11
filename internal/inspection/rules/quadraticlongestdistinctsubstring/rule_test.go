@@ -1,7 +1,6 @@
 package quadraticlongestdistinctsubstring
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -152,12 +151,9 @@ func TestBoundaries(t *testing.T) {
 }
 
 func TestFreshName(t *testing.T) {
-	file := syntax.ParseBest("name.php", []byte(sample), syntax.Options{})
-	offset := file.Stmts[0].(*syntax.Function).Body.Span().Start
-	name := fmt.Sprintf("$__custosDistinct%d_0Last", offset)
-	src := strings.ReplaceAll(sample, "$best", name)
+	src := strings.ReplaceAll(sample, "$best", "$__custosLast")
 	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("name.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, fmt.Sprintf("$__custosDistinct%d_1Last", offset)) {
+	if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custos1_Last") {
 		t.Fatal(got)
 	}
 }

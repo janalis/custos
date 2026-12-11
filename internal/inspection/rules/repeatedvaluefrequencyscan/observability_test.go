@@ -23,7 +23,7 @@ func TestFileLineObservabilityPreventsRewrite(t *testing.T) {
 	src := example + "\nfunction textOnly(){return '__LINE__';} /* __LINE__ */"
 	f := syntax.ParseBest("text.php", []byte(src), syntax.Options{})
 	got := engine(t, phpversion.PHP80).Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 || hasObservableSource(f) {
+	if len(got) != 1 || len(got[0].Fixes) != 0 || hasObservableSource(f) {
 		t.Fatalf("line-like text is not observable: %+v", got)
 	}
 }

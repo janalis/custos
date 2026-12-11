@@ -17,7 +17,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := inspect(ctx, n); node != nil {
-		ctx.ReportNode(node, "Assign maximum ownership spans with a monotonic stack: quadratic interval scans can become O(n) time with O(n) auxiliary space.", fixes...)
+	if node := inspect(ctx, n); node != nil {
+		ctx.ReportNode(node, "Assign maximum ownership spans with a monotonic stack: quadratic interval scans can become O(n) time with O(n) auxiliary space.")
 	}
 }

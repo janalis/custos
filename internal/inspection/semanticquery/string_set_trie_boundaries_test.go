@@ -1,7 +1,6 @@
 package semanticquery
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -21,13 +20,12 @@ func (stringSetProbe) Kinds() []syntax.NodeKind {
 }
 
 func (r stringSetProbe) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := StringSetScan(ctx, n, r.suffix); node != nil {
-		ctx.Shared(loopCacheNamesKey{n}, func() any { panic("fresh-name inventory was not shared") })
+	if node := StringSetScan(ctx, n, r.suffix); node != nil {
 		first, second := LoopEffectSummary(ctx, node), LoopEffectSummary(ctx, node)
 		if first != second {
 			panic("loop effect summary was not shared")
 		}
-		ctx.ReportNode(node, "trie", fixes...)
+		ctx.ReportNode(node, "trie")
 	}
 }
 
@@ -109,10 +107,9 @@ func TestStringSetTrieBoundaries(t *testing.T) {
 		}
 		for _, src := range []string{strings.Replace(sample, "function f", "class Bag {function f", 1) + "}", closure, strings.Replace(closure, "){", ")use($unused){", 1)} {
 			got := e.Analyze(syntax.ParseBest("scope.php", []byte(src), syntax.Options{}))
-			if len(got) != 1 || len(got[0].Fixes) != 1 {
+			if len(got) != 1 {
 				t.Fatal(src, got)
 			}
-			got[0].Fixes[0].Edits()
 		}
 		builtin := "str_starts_with"
 		if suffix {
@@ -126,27 +123,15 @@ func TestStringSetTrieBoundaries(t *testing.T) {
 		}
 		bare := strings.Replace(sample, "foreach($patterns as $pattern){if("+builtin+"($text,$pattern)){$found=true;break;}}", "foreach($patterns as $pattern)if("+builtin+"($text,$pattern)){$found=true;break;}", 1)
 		got := e.Analyze(syntax.ParseBest("bare.php", []byte(bare), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 {
+		if len(got) != 1 {
 			t.Fatal(bare, got)
 		}
-		edits := got[0].Fixes[0].Edits()
-		if len(edits) != 1 {
-			t.Fatal(edits)
-		}
-		original := syntax.ParseBest("collision.php", []byte(sample), syntax.Options{})
-		start := original.Stmts[0].(*syntax.Function).Body.Span().Start
-		name := fmt.Sprintf("$__custosStringTrie%d_0Ok", start)
-		src := strings.ReplaceAll(sample, "$found", name)
-		got = e.Analyze(syntax.ParseBest("collision.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, fmt.Sprintf("$__custosStringTrie%d_1Ok", start)) {
-			t.Fatal("fresh-name collision", got)
-		}
 	}
-	if node, fixes := StringSetScan(&analysis.Context{PHP: phpversion.PHP74}, nil, false); node != nil || len(fixes) > 0 {
+	if node := StringSetScan(&analysis.Context{PHP: phpversion.PHP74}, nil, false); node != nil {
 		t.Fatal("PHP8 required")
 	}
 	f := syntax.ParseBest("plain.php", []byte("<?php 1;"), syntax.Options{})
-	if n, fix := StringSetScan(&analysis.Context{PHP: phpversion.PHP80, File: f}, f, false); n != nil || len(fix) > 0 {
+	if n := StringSetScan(&analysis.Context{PHP: phpversion.PHP80, File: f}, f, false); n != nil {
 		t.Fatal("unsupported callable")
 	}
 	if trieVariable(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {

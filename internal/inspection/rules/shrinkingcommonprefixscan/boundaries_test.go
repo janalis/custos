@@ -3,11 +3,9 @@ package shrinkingcommonprefixscan
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
-	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestRejectedShapes(t *testing.T) {
@@ -85,51 +83,10 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBoundaries(t *testing.T) {
-	for _, src := range []string{strings.Replace(original, "$prefix=$strings[0];", "/* keep */$prefix=$strings[0];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1)} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 0 {
-			t.Fatal(got)
-		}
-	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 0 {
+func TestBareBodies(t *testing.T) {
+	src := `<?php function common_prefix(array $strings){$prefix=$strings[0];foreach($strings as $string)while(strpos($string,$prefix)!==0)$prefix=substr($prefix,0,-1);return $prefix;}`
+	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
-	}
-	src := strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)
-	f := syntax.Parse("strict.php", []byte(src), syntax.Options{})
-	got = engine(t, phpversion.PHP80).Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 || fileHasTicks(f) {
-		t.Fatal(got)
-	}
-	f.Memo(ticksMemo{}, func() any { return true })
-	if fileHasTicks(f) {
-		t.Fatal("memo replaced")
-	}
-	src = `<?php function common_prefix(array $strings){$prefix=$strings[0];foreach($strings as $string)while(strpos($string,$prefix)!==0)$prefix=substr($prefix,0,-1);return $prefix;}`
-	got = engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal(got)
-	}
-}
-
-func TestBoundedNames(t *testing.T) {
-	src := strings.NewReplacer("$strings", "$__custosCommonPrefixPosition", "$prefix", "$__custosCommonPrefix1Prefix", "$string", "$__custosCommonPrefix2Value").Replace(original)
-	got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("collisions.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosCommonPrefix3Prefix = ") {
-		t.Fatal(got)
-	}
-	name := "$__custosCommonPrefix" + strings.Repeat("_", 1<<17) + "Prefix"
-	src = strings.ReplaceAll(original, "$prefix", name)
-	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
-	e := engine(t, phpversion.PHP80)
-	start := testbudget.CPU()
-	got = e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal(got)
-	}
-	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {
-		t.Fatalf("long variable used %v CPU", elapsed)
 	}
 }
 
@@ -141,7 +98,7 @@ func TestBuiltinResolution(t *testing.T) {
 		}
 	}
 	src := `<?php namespace Custom; use function strpos as position; use function substr as piece; ` + strings.NewReplacer("strpos(", "position(", "substr(", "piece(").Replace(strings.TrimPrefix(original, "<?php "))
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) != 1 {
+	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

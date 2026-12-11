@@ -1,7 +1,6 @@
 package repeatedgroupingscan
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -27,14 +26,8 @@ func TestAlgorithm(t *testing.T) {
 	}
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	got := e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
-	}
-	edit := got[0].Fixes[0].Edits()[0]
-	fixed := example[:edit.Span.Start] + edit.NewText + example[edit.Span.End:]
-	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) != 0 || len(e.Analyze(parsed)) != 0 {
-		t.Fatalf("bad fix: %s %v", fixed, parsed.Errors)
 	}
 }
 
@@ -61,6 +54,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"foreach($rows as $row)", "foreach($rows as [$row])"},
 		{"if($row['kind']===$key)", "if(true)"},
 		{"if($row['kind']===$key)", "if($row['kind']==$key)"},
+		{"if($row['kind']===$key)", "if('a'===$row['kind'])"},
 		{"$row['kind']", "$key['kind']"},
 		{"$row['kind']", "$row[1]"},
 		{"$groups[$key][]=$row;", "return $row;"},
@@ -92,48 +86,11 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestNameCollisionAndSingleStatements(t *testing.T) {
-	src := strings.ReplaceAll(example, "$groups", "$__custosGrouping")
-	src = strings.Replace(src, "{ if($row['kind']===$key) { $", "if($row['kind']===$key) { $", 1)
+func TestSingleStatements(t *testing.T) {
+	src := strings.Replace(example, "{ if($row['kind']===$key) { $", "if($row['kind']===$key) { $", 1)
 	src = strings.Replace(src, "; } } } return", "; } } return", 1)
-	e := engine(t)
-	got := e.Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 {
+	if got := engine(t).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(src)
-	}
-	if !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosGrouping_Buckets") {
-		t.Fatal("collision")
-	}
-}
-
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	e := engine(t)
-	got := e.Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
-	edit := got[0].Fixes[0].Edits()[0]
-	fixed := example[:edit.Span.Start] + edit.NewText + example[edit.Span.End:]
-	for _, args := range []string{
-		`array(),array()`, `array(1,1,'1',2),array(array('kind'=>1),array('kind'=>'1'),array('kind'=>1),array('kind'=>2))`,
-		`array('01',1,'1'),array(array('kind'=>'01'),array('kind'=>1),array('kind'=>'1'))`,
-		`array(null),array(array('kind'=>null))`, `array(1),array(array('other'=>2))`, `array(1),array(array('kind'=>1,'extra'=>array(2)))`,
-		`array(),array(array('kind'=>new Observed))`, `array(1),array(array('kind'=>1,'extra'=>new Observed))`,
-		`array(true),array(array('kind'=>true))`, `array(1),array(array('kind'=>1),array('kind'=>2,'extra'=>new Observed))`,
-	} {
-		invocation := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); echo serialize(grouped(` + args + `));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("original %s: %s %v", args, before, err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixed %s: %s %v", args, after, err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", args, before, after)
-		}
 	}
 }
 

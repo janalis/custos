@@ -95,8 +95,7 @@ func TestBoundaries(t *testing.T) {
 		}
 	}
 	src := strings.Replace(original, "function rangeSelections", "$f=function", 1) + ";"
-	rewritten(t, strings.Replace(src, "){", ")use($other){", 1))
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosRangeKthCount"))
+	detected(t, strings.Replace(src, "){", ")use($other){", 1))
 	for _, src := range []string{"<?php function f(){}", "<?php function f(array $values,array $queries);", strings.ReplaceAll(original, "$queries", "$values")} {
 		if got := engine(t).Analyze(syntax.ParseBest("skip.php", []byte(src), syntax.Options{Permissive: true})); len(got) > 0 {
 			t.Fatal(got)
@@ -106,15 +105,10 @@ func TestBoundaries(t *testing.T) {
 	callable(f)
 }
 
-func TestMemoAndHostileNames(t *testing.T) {
-	f := syntax.ParseBest("memo.php", []byte(original), syntax.Options{})
-	engine(t).Analyze(f)
-	if value := f.Memo(ticksMemo{}, func() any { t.Fatal("source scan repeated"); return true }); value != false {
-		t.Fatal(value)
-	}
+func TestHostileNames(t *testing.T) {
 	src := strings.ReplaceAll(original, "$result", "$__custosRangeKth"+strings.Repeat("_", 1<<17)+"Result")
-	f = syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
-	if got := engine(t).Analyze(f); len(got) != 1 || len(got[0].Fixes) != 1 {
+	f := syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
+	if got := engine(t).Analyze(f); len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal("hostile name", len(got))
 	}
 }

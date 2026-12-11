@@ -2,9 +2,6 @@
 package repeatedgroupingscan
 
 import (
-	"strings"
-
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -18,45 +15,11 @@ func (rule) ID() string               { return "RepeatedGroupingScan" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
-	shape, ok := recognize(ctx.File, fn)
+	outer, ok := recognize(ctx.File, fn)
 	if !ok {
 		return
 	}
-	p := "$__custosGrouping"
-	for strings.Contains(string(ctx.File.Src[fn.Span().Start:fn.Span().End]), p) {
-		p += "_"
-	}
-	raw := func(n syntax.Node) string { return string(ctx.File.Src[n.Span().Start:n.Span().End]) }
-	keys, rows := "$"+fn.Params[0].Var.Name, "$"+fn.Params[1].Var.Name
-	field := raw(shape.field)
-	old := raw(fn.Body)
-	cleanup := "unset(" + p + "Buckets," + p + "Key," + p + "Row," + p + "Field," + p + "Index," + p + "Result);"
-	fallback := cleanup + old[1:len(old)-1]
-	// Tokens are substituted after formatting to keep the generated PHP readable.
-	template := `{
-if (!\is_array(@KEYS@) || !\is_array(@ROWS@)) {@FALLBACK@}
-foreach (@KEYS@ as @P@Key) {if (!\is_int(@P@Key) && !\is_string(@P@Key)) {@FALLBACK@}}
-@P@Buckets = array();
-foreach (@ROWS@ as @P@Row) {
-if (!\is_array(@P@Row) || !\array_key_exists(@FIELD@, @P@Row) || (!\is_int(@P@Row[@FIELD@]) && !\is_string(@P@Row[@FIELD@]))) {@FALLBACK@}
-foreach (@P@Row as @P@Field) {if (!\is_scalar(@P@Field) && @P@Field !== null) {@FALLBACK@}}
-@P@Index = (\is_int(@P@Row[@FIELD@]) ? 'i:' : 's:') . @P@Row[@FIELD@];
-@P@Buckets[@P@Index][] = @P@Row;
-}
-@P@Result = array();
-foreach (@KEYS@ as @P@Key) {
-@P@Index = (\is_int(@P@Key) ? 'i:' : 's:') . @P@Key;
-if (isset(@P@Buckets[@P@Index])) {foreach (@P@Buckets[@P@Index] as @P@Row) {@P@Result[@P@Key][] = @P@Row;}}
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@KEYS@", keys, "@ROWS@", rows, "@FIELD@", field, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(shape.outer, "Group rows once: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space; preserve repeated requested keys and row order.", diagnostic.Fix{Title: "Index grouping rows (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
-}
-
-type grouping struct {
-	outer *syntax.Foreach
-	field *syntax.Literal
+	ctx.ReportNode(outer, "Group rows once: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space; preserve repeated requested keys and row order.")
 }
 
 func variable(n syntax.Node) string {
@@ -76,8 +39,8 @@ func sole(n syntax.Stmt) syntax.Stmt {
 	return n
 }
 
-func recognize(file *syntax.File, fn *syntax.Function) (grouping, bool) {
-	no := grouping{}
+func recognize(file *syntax.File, fn *syntax.Function) (*syntax.Foreach, bool) {
+	var no *syntax.Foreach
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(file, fn.Body.Span()) {
 		return no, false
 	}
@@ -148,8 +111,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (grouping, bool) {
 	if !ok || variable(fetch.Var) != variable(inner.Value) {
 		return no, false
 	}
-	field, ok := fetch.Dim.(*syntax.Literal)
-	if !ok || field.LitKind != syntax.LitString {
+	if field, ok := fetch.Dim.(*syntax.Literal); !ok || field.LitKind != syntax.LitString {
 		return no, false
 	}
 	stmt, ok := sole(test.Body).(*syntax.ExprStmt)
@@ -172,5 +134,5 @@ func recognize(file *syntax.File, fn *syntax.Function) (grouping, bool) {
 	if !ok || variable(ret.Expr) != out {
 		return no, false
 	}
-	return grouping{outer, field}, true
+	return outer, true
 }

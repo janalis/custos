@@ -2,15 +2,11 @@
 package quadraticinversioncount
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Count earlier larger ranks: O(n²) pair comparisons can become O(n log n) time with O(n) auxiliary space."
@@ -167,110 +163,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != total {
 		return
 	}
-	ctx.ReportNode(outer, message, fix(ctx, fn, input)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, input string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	prefix := "$" + freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + prefix + "Count," + prefix + "Position," + prefix + "Key," + prefix + "Value," + prefix + "Sorted," + prefix + "Distinct," + prefix + "Size," + prefix + "Tree," + prefix + "Processed," + prefix + "Total," + prefix + "Left," + prefix + "Right," + prefix + "Middle," + prefix + "Rank," + prefix + "Prefix," + prefix + "Index," + prefix + "Step," + prefix + "Larger);" + body[1:len(body)-1]
-	replacement := fmt.Sprintf(`{
-%[2]sCount = \count($%[1]s);
-if (%[2]sCount < 2 || %[2]sCount === \PHP_INT_MAX) {%[3]s}
-%[2]sPosition = 0;
-foreach ($%[1]s as %[2]sKey => %[2]sValue) {
-if (%[2]sKey !== %[2]sPosition || !\is_int(%[2]sValue) || \ReflectionReference::fromArrayElement($%[1]s, %[2]sKey) !== null) {%[3]s}
-%[2]sPosition++;
-}
-%[2]sSorted = $%[1]s;
-\sort(%[2]sSorted);
-%[2]sDistinct = array();
-foreach (%[2]sSorted as %[2]sValue) {
-if (%[2]sDistinct === array() || %[2]sValue !== %[2]sDistinct[\count(%[2]sDistinct) - 1]) {%[2]sDistinct[] = %[2]sValue;}
-}
-unset(%[2]sSorted);
-%[2]sSize = \count(%[2]sDistinct);
-%[2]sTree = \array_fill(0, %[2]sSize + 1, 0);
-%[2]sProcessed = 0;
-%[2]sTotal = 0;
-foreach ($%[1]s as %[2]sValue) {
-%[2]sLeft = 0;
-%[2]sRight = %[2]sSize;
-while (%[2]sLeft < %[2]sRight) {
-%[2]sMiddle = %[2]sLeft + \intdiv(%[2]sRight - %[2]sLeft, 2);
-if (%[2]sDistinct[%[2]sMiddle] < %[2]sValue) {%[2]sLeft = %[2]sMiddle + 1;} else {%[2]sRight = %[2]sMiddle;}
-}
-%[2]sRank = %[2]sLeft + 1;
-%[2]sPrefix = 0;
-%[2]sIndex = %[2]sRank;
-while (%[2]sIndex > 0) {
-%[2]sPrefix += %[2]sTree[%[2]sIndex];
-%[2]sStep = %[2]sIndex & (-%[2]sIndex);
-%[2]sIndex -= %[2]sStep;
-}
-%[2]sLarger = %[2]sProcessed - %[2]sPrefix;
-if (%[2]sLarger > \PHP_INT_MAX - %[2]sTotal) {%[3]s}
-%[2]sTotal += %[2]sLarger;
-%[2]sIndex = %[2]sRank;
-while (%[2]sIndex <= %[2]sSize) {
-%[2]sTree[%[2]sIndex]++;
-%[2]sStep = %[2]sIndex & (-%[2]sIndex);
-if (%[2]sStep > %[2]sSize - %[2]sIndex) {break;}
-%[2]sIndex += %[2]sStep;
-}
-%[2]sProcessed++;
-}
-return %[2]sTotal;
-}`, input, prefix, fallback)
-	return []diagnostic.Fix{{Title: "Count strict inversions with integer ranks", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosInversions"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Position", "Key", "Value", "Sorted", "Distinct", "Size", "Tree", "Processed", "Total", "Left", "Right", "Middle", "Rank", "Prefix", "Index", "Step", "Larger"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(outer, message)
 }

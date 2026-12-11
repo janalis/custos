@@ -24,18 +24,12 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func detected(t testing.TB, src string) {
 	t.Helper()
 	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("suffix.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatalf("%s: %+v", src, got)
 	}
-	edits := got[0].Fixes[0].Edits()
-	if len(edits) != 1 {
-		t.Fatal(edits)
-	}
-	ed := edits[0]
-	return src[:ed.Span.Start] + ed.NewText + src[ed.Span.End:]
 }
 
 func TestRuleAndScopes(t *testing.T) {
@@ -45,11 +39,7 @@ func TestRuleAndScopes(t *testing.T) {
 	}
 	r.(interface{ Semantic() }).Semantic()
 	for _, src := range []string{sample, strings.Replace(sample, "function suffix_count", "class Bag {public function suffix_count", 1) + "}", strings.Replace(sample, "function suffix_count", "$suffix_count=function", 1) + ";", strings.Replace(sample, "<?php ", "<?php declare(strict_types=1); ", 1)} {
-		fixed := rewritten(t, src)
-		f := syntax.ParseBest("fixed.php", []byte(fixed), syntax.Options{})
-		if len(f.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(f)) > 0 {
-			t.Fatal(fixed, f.Errors)
-		}
+		detected(t, src)
 	}
 	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) > 0 {
 		t.Fatal("builtin absent before PHP8", got)
@@ -138,7 +128,7 @@ func TestHostileNamesAndMemoizedFileBarriers(t *testing.T) {
 	f := syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
 	start := testbudget.CPU()
 	got := e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
+	if len(got) != 1 {
 		t.Fatal("hostile name rejected", len(got))
 	}
 	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {
@@ -175,18 +165,12 @@ func TestPrivateBoundaries(t *testing.T) {
 		}
 	}
 	bare := strings.Replace(sample, "foreach($suffixes as $suffix){if(str_ends_with($string,$suffix)){$found++;}}", "foreach($suffixes as $suffix)if(str_ends_with($string,$suffix))$found++;", 1)
-	rewritten(t, bare)
+	detected(t, bare)
 	f := syntax.ParseBest("node.php", []byte("<?php 1;"), syntax.Options{})
-	if n, _ := inspect(&analysis.Context{PHP: phpversion.PHP80, File: f}, f); n != nil {
+	if n := inspect(&analysis.Context{PHP: phpversion.PHP80, File: f}, f); n != nil {
 		t.Fatal(n)
 	}
 	if trieVariable(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {
 		t.Fatal("literal")
-	}
-	f = syntax.ParseBest("collision.php", []byte(sample), syntax.Options{})
-	start := f.Stmts[0].(*syntax.Function).Body.Span().Start
-	s := strings.ReplaceAll(sample, "$found", fmt.Sprintf("$__custosStringTrie%d_0Ok", start))
-	if fixed := rewritten(t, s); !strings.Contains(fixed, fmt.Sprintf("$__custosStringTrie%d_1Ok", start)) {
-		t.Fatal("collision")
 	}
 }

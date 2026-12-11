@@ -18,7 +18,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := semanticquery.StringSetScan(ctx, n, false); node != nil {
-		ctx.ReportNode(node, "Index prefix bytes once: repeated prefix-set scans can become O(B+T) expected time with O(B) auxiliary space.", fixes...)
+	if node := semanticquery.StringSetScan(ctx, n, false); node != nil {
+		ctx.ReportNode(node, "Index prefix bytes once: repeated prefix-set scans can become O(B+T) expected time with O(B) auxiliary space.")
 	}
 }

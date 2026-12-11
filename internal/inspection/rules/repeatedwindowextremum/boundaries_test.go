@@ -90,8 +90,8 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBoundaries(t *testing.T) {
-	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1)} {
+func TestReportedWithoutFix(t *testing.T) {
+	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)} {
 		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
@@ -99,11 +99,6 @@ func TestFixBoundaries(t *testing.T) {
 	}
 	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
-		t.Fatal(got)
-	}
-	src := strings.ReplaceAll(original, "$result", "$__custosWindowExtremumResult")
-	got = engine(t, phpversion.PHP80).Analyze(syntax.Parse("names.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosWindowExtremum1Result") {
 		t.Fatal(got)
 	}
 }

@@ -6,7 +6,7 @@ title: RepeatedArrayRotation
 
 # RepeatedArrayRotation
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Replace repeated shift-and-append array rotations with two slices and one fresh 
 
 ## Example
 
-::: code-group
-
-```php{5,6,7,8} [Before]
+```php{5,6,7,8}
 <?php
 
 function rotateList(array $values, int $steps)
@@ -29,66 +27,6 @@ function rotateList(array $values, int $steps)
     return $values;
 }
 ```
-
-```php [After fix]
-<?php
-
-function rotateList(array $values, int $steps)
-{
-    $__custosRotation54_0Count = \count($values);
-    $__custosRotation54_0Ok = $__custosRotation54_0Count >= 2 && $steps >= 2;
-    $__custosRotation54_0Ordinal = 0;
-    if ($__custosRotation54_0Ok) {
-        foreach ($values as $__custosRotation54_0Key => $__custosRotation54_0Value) {
-            if (
-                $__custosRotation54_0Key !== $__custosRotation54_0Ordinal
-                || (!\is_scalar($__custosRotation54_0Value) && $__custosRotation54_0Value !== null)
-                || \ReflectionReference::fromArrayElement($values, $__custosRotation54_0Key) !== null
-            ) {
-                $__custosRotation54_0Ok = false;
-                break;
-            }
-            $__custosRotation54_0Ordinal++;
-        }
-        unset($__custosRotation54_0Key, $__custosRotation54_0Value);
-    }
-    if ($__custosRotation54_0Ok) {
-        $__custosRotation54_0Offset = $steps % $__custosRotation54_0Count;
-        $values = \array_merge(
-            \array_slice($values, $__custosRotation54_0Offset),
-            \array_slice($values, 0, $__custosRotation54_0Offset)
-        );
-        \reset($values);
-        unset(
-            $__custosRotation54_0Count,
-            $__custosRotation54_0Ordinal,
-            $__custosRotation54_0Key,
-            $__custosRotation54_0Value,
-            $__custosRotation54_0Ok,
-            $__custosRotation54_0Offset
-        );
-
-        return $values;
-    }
-    unset(
-        $__custosRotation54_0Count,
-        $__custosRotation54_0Ordinal,
-        $__custosRotation54_0Key,
-        $__custosRotation54_0Value,
-        $__custosRotation54_0Ok,
-        $__custosRotation54_0Offset
-    );
-
-    for ($i = 0; $i < $steps; ++$i) {
-        $first = array_shift($values);
-        $values[] = $first;
-    }
-
-    return $values;
-}
-```
-
-:::
 
 Reported:
 
@@ -104,9 +42,7 @@ All roles use distinct ordinary locals. The builtin call has one ordinary positi
 
 ## Fix
 
-Offer a risky slice optimization on PHP 8.0 or later. Require at least two steps and at least two input entries, and validate the entire input as a list of nonreference scalar or null cells. Other inputs execute the original body after generated temporaries have been cleared, preserving key normalization, coercions, errors and object lifetimes.
-
-Reduce the steps modulo the list length, merge the suffix slice with the prefix slice into a fresh list, and reset its pointer to the first entry. A modulo-zero rotation still produces a fresh result with its pointer at the first entry, as repeated shifts do. Preserve values, output order, numeric keys and the caller's input pointer. Earlier inspection and extra storage require risky opt-in. Fresh local names avoid source locals and nested captures. Clear temporaries before returning.
+No quick-fix. For a plain list of scalar or null values without references, reduce the step count modulo the list length and merge the slice after that offset with the slice before it into a fresh list, which takes O(n) time and O(n) extra memory instead of one shift per step. The rewrite is left to the developer because a safe automatic version would have to validate the whole input and keep the original loop as a fallback, adding more code than it removes.
 
 ## PHP versions
 

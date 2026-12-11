@@ -1,10 +1,8 @@
 package quadraticlongesttargetsumsubarray
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -12,100 +10,100 @@ import (
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
-func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fix) {
+func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if !ctx.PHP.AtLeast(phpversion.PHP80) {
-		return nil, nil
+		return nil
 	}
 	switch fn := n.(type) {
 	case *syntax.Function:
 		if fn.ByRef {
-			return nil, nil
+			return nil
 		}
 	case *syntax.Method:
 		if fn.ByRef {
-			return nil, nil
+			return nil
 		}
 	case *syntax.Closure:
 		if fn.ByRef {
-			return nil, nil
+			return nil
 		}
 		for _, capture := range fn.Uses {
 			if capture.ByRef {
-				return nil, nil
+				return nil
 			}
 		}
 	default:
-		return nil, nil
+		return nil
 	}
 	body := syntax.FuncLikeBody(n)
 	params := syntax.FuncLikeParams(n)
 	if body == nil || len(body.Stmts) != 4 || len(params) != 2 {
-		return nil, nil
+		return nil
 	}
 	param := params[0]
 	if param.ByRef || param.Variadic || param.Default != nil || param.Var == nil || param.Type == nil || !strings.EqualFold(source(ctx, param.Type), "array") {
-		return nil, nil
+		return nil
 	}
 	targetParam := params[1]
 	if targetParam.ByRef || targetParam.Variadic || targetParam.Default != nil || targetParam.Var == nil || targetParam.Type == nil || !strings.EqualFold(source(ctx, targetParam.Type), "int") {
-		return nil, nil
+		return nil
 	}
 	target := targetParam.Var.Name
 	input := param.Var.Name
 	sizeInit := assignment(body.Stmts[0])
 	if sizeInit == nil {
-		return nil, nil
+		return nil
 	}
 	size := variable(sizeInit.Var)
 	count := nativeArgs(ctx, sizeInit.Value, "count", 1)
 	if count == nil || variable(count[0]) != input {
-		return nil, nil
+		return nil
 	}
 	bestInit := assignment(body.Stmts[1])
 	if bestInit == nil || !integer(bestInit.Value, "0") {
-		return nil, nil
+		return nil
 	}
 	best := variable(bestInit.Var)
 	outer, ok := body.Stmts[2].(*syntax.For)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	i := loopIndex(outer, size, "")
 	if i == "" {
-		return nil, nil
+		return nil
 	}
 	outerBody := statements(outer.Body)
 	if len(outerBody) != 2 {
-		return nil, nil
+		return nil
 	}
 	sumInit := assignment(outerBody[0])
 	if sumInit == nil || !integer(sumInit.Value, "0") {
-		return nil, nil
+		return nil
 	}
 	sum := variable(sumInit.Var)
 	inner, ok := outerBody[1].(*syntax.For)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	j := loopIndex(inner, size, i)
 	if j == "" {
-		return nil, nil
+		return nil
 	}
 	innerBody := statements(inner.Body)
 	if len(innerBody) != 2 {
-		return nil, nil
+		return nil
 	}
 	addStatement, ok := innerBody[0].(*syntax.ExprStmt)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	add, ok := addStatement.Expr.(*syntax.Assign)
 	if !ok || add.ByRef || add.Op.Kind != syntax.TPlusEqual || variable(add.Var) != sum || !at(add.Value, input, j) {
-		return nil, nil
+		return nil
 	}
 	selectBest, ok := innerBody[1].(*syntax.If)
 	if !ok || selectBest.Else != nil || len(selectBest.ElseIfs) != 0 {
-		return nil, nil
+		return nil
 	}
 	var zeroExpr, betterExpr syntax.Expr
 	saveBody := selectBest.Body
@@ -115,50 +113,50 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 		zeroExpr = selectBest.Cond
 		nested, ok := only(selectBest.Body).(*syntax.If)
 		if !ok || nested.Else != nil || len(nested.ElseIfs) != 0 {
-			return nil, nil
+			return nil
 		}
 		betterExpr = nested.Cond
 		saveBody = nested.Body
 	}
 	zero, ok := zeroExpr.(*syntax.Binary)
 	if !ok || zero.Op.Kind != syntax.TIsIdentical {
-		return nil, nil
+		return nil
 	}
 	if _, _, ok := astquery.Operands(zero, func(first, second syntax.Expr) bool {
 		return variable(first) == sum && variable(second) == target
 	}); !ok {
-		return nil, nil
+		return nil
 	}
 	better, ok := betterExpr.(*syntax.Binary)
 	if !ok || better.Op.Kind != syntax.TGreater || !windowLength(better.Left, j, i) || variable(better.Right) != best {
-		return nil, nil
+		return nil
 	}
 	saveBest := assignment(only(saveBody))
 	if saveBest == nil || variable(saveBest.Var) != best || !windowLength(saveBest.Value, j, i) {
-		return nil, nil
+		return nil
 	}
 	ret, ok := body.Stmts[3].(*syntax.Return)
 	if !ok || variable(ret.Expr) != best {
-		return nil, nil
+		return nil
 	}
 	seen := map[string]bool{}
 	for _, name := range []string{input, target, size, best, sum, i, j} {
 		if name == "" || name == "this" || syntax.Superglobal(name) || seen[name] {
-			return nil, nil
+			return nil
 		}
 		seen[name] = true
 	}
 	if closure, ok := n.(*syntax.Closure); ok {
 		for _, capture := range closure.Uses {
 			if capture.Var != nil && seen[capture.Var.Name] {
-				return nil, nil
+				return nil
 			}
 		}
 	}
 	if !semanticquery.LoopLocalUnmodifiedExcept(ctx, outer, param.Var, nil) || astquery.HasComment(ctx.File, body.Span()) {
-		return nil, nil
+		return nil
 	}
-	return outer, []diagnostic.Fix{optimize(ctx, n, body, input, target, best)}
+	return outer
 }
 
 func source(ctx *analysis.Context, n syntax.Node) string {
@@ -250,72 +248,6 @@ func loopIndex(loop *syntax.For, limit, start string) string {
 		return ""
 	}
 	return index
-}
-
-type namesKey struct{ scope syntax.Node }
-
-func optimize(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, input, target, best string) diagnostic.Fix {
-	used := ctx.Shared(namesKey{scope}, func() any {
-		names := map[string]bool{}
-		syntax.Inspect(scope, func(n syntax.Node) bool {
-			if v, ok := n.(*syntax.Variable); ok {
-				names["$"+v.Name] = true
-			}
-			return true
-		})
-		return names
-	}).(map[string]bool)
-	tails := []string{"Count", "Bound", "Ordinal", "Key", "Value", "Ok", "Seen", "Prefix", "Position", "Length", "Half", "Needed"}
-	prefix := ""
-	for index := 0; ; index++ {
-		prefix = fmt.Sprintf("$__custosTargetLength%d_%d", body.Span().Start, index)
-		free := true
-		for _, tail := range tails {
-			if used[prefix+tail] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-	}
-	cleanup := make([]string, 0, len(tails))
-	for _, tail := range tails {
-		cleanup = append(cleanup, prefix+tail)
-	}
-	clear := "unset(" + strings.Join(cleanup, ", ") + ");"
-	old := source(ctx, body)
-	template := `{
-@P@Count = \count(@INPUT@);
-@P@Half = \intdiv(\PHP_INT_MAX, 2);
-@P@Bound = @P@Count === 0 ? @P@Half : \intdiv(@P@Half, @P@Count);
-@P@Ok = @P@Count <= @P@Half && @TARGET@ >= -@P@Half && @TARGET@ <= @P@Half;@P@Ordinal = 0;
-if (@P@Ok) {
-foreach (@INPUT@ as @P@Key => @P@Value) {
-if (@P@Key !== @P@Ordinal || !\is_int(@P@Value) || @P@Value < -@P@Bound || @P@Value > @P@Bound || \ReflectionReference::fromArrayElement(@INPUT@, @P@Key) !== null) {@P@Ok = false;break;}@P@Ordinal++;
-}
-unset(@P@Key,@P@Value);
-}
-if (@P@Ok) {
-@P@Seen = array(0 => -1);@P@Prefix = 0;@BEST@ = 0;
-for (@P@Position = 0; @P@Position < @P@Count; @P@Position++) {
-@P@Prefix += @INPUT@[@P@Position];
-@P@Needed = @P@Prefix - @TARGET@;
-if (isset(@P@Seen[@P@Needed])) {
-@P@Length = @P@Position - @P@Seen[@P@Needed];if (@P@Length > @BEST@) {@BEST@ = @P@Length;}
-}
-if (!isset(@P@Seen[@P@Prefix])) {@P@Seen[@P@Prefix] = @P@Position;}
-}
-@CLEAR@
-return @BEST@;
-}
-@CLEAR@
-@FALLBACK@
-}`
-
-	replacement := strings.NewReplacer("@TARGET@", "$"+target, "@BEST@", "$"+best, "@INPUT@", "$"+input, "@P@", prefix, "@CLEAR@", clear, "@FALLBACK@", old[1:len(old)-1]).Replace(template)
-	return diagnostic.Fix{Title: "Find target-sum lengths from earliest prefix positions", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: replacement}} }}
 }
 
 func windowLength(e syntax.Expr, j, i string) bool {

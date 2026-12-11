@@ -1,7 +1,6 @@
 package quadraticduplicatesearch
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -14,26 +13,6 @@ func TestStatementShapes(t *testing.T) {
 		only(f.Stmts[0])
 	}
 	variable(nil)
-}
-
-func TestFixRequiresRecognizedResults(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := "<?php function duplicates(array $xs) { foreach($xs as $i=>$x) { foreach($xs as $j=>$y) { if($i!==$j && $x===$y) {return true;} } } return false; }"
-	for _, change := range [][2]string{{"array $xs", "array $other"}, {"return false;", "return true;"}, {"return false;", "echo 1;"}} {
-		text := strings.Replace(src, change[0], change[1], 1)
-		f := syntax.ParseBest("guard.php", []byte(text), syntax.Options{})
-		if len(f.Errors) != 0 {
-			t.Fatal(text, f.Errors)
-		}
-		for _, finding := range e.Analyze(f) {
-			if len(finding.Fixes) > 0 {
-				t.Errorf("unexpected fix for %s", text)
-			}
-		}
-	}
 }
 
 func TestDuplicateCollectionOverwrite(t *testing.T) {

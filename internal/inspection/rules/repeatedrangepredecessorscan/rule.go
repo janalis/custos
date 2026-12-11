@@ -2,15 +2,12 @@
 package repeatedrangepredecessorscan
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index range predecessors: repeated slice scans can become O((n + q) log(n + q)) time with O(n + q) auxiliary space."
@@ -212,7 +209,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(outer, message, fix(ctx, n, body, values, queries)...)
+	ctx.ReportNode(outer, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -225,54 +222,6 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 		return fn.Body, fn.Params, fn.ByRef
 	}
 	return nil, nil, true
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRangePredecessor"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Value", "Query", "Values", "Queries", "Position", "Offset", "Length", "Order", "Compare", "A", "B", "Tree", "Node", "Child", "First", "Second", "At", "Left", "Right", "Best", "Candidate", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
 }
 
 func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
@@ -293,49 +242,4 @@ func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Exp
 		out = append(out, a.Value)
 	}
 	return out
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	names := []string{"Count", "Key", "Value", "Query", "Values", "Queries", "Position", "Offset", "Length", "Order", "Compare", "A", "B", "Tree", "Node", "Child", "First", "Second", "At", "Left", "Right", "Best", "Candidate", "Result"}
-	cleanup := make([]string, 0, len(names))
-	for _, name := range names {
-		cleanup = append(cleanup, p+name)
-	}
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count=\count(@VALUES@);
-if(@P@Count<2 || @P@Count>\intdiv(\PHP_INT_MAX,2) || \count(@QUERIES@)<@P@Count){@FALLBACK@}
-foreach(@VALUES@ as @P@Key=>@P@Value){if(!\is_int(@P@Value)||\ReflectionReference::fromArrayElement(@VALUES@,@P@Key)!==null){@FALLBACK@}}
-foreach(@QUERIES@ as @P@Key=>@P@Query){
-if(!\is_array(@P@Query)||\count(@P@Query)!==3||!\array_key_exists(0,@P@Query)||!\array_key_exists(1,@P@Query)||!\array_key_exists(2,@P@Query)||!\is_int(@P@Query[0])||!\is_int(@P@Query[1])||!\is_int(@P@Query[2])||@P@Query[0]<0||@P@Query[1]<0||\ReflectionReference::fromArrayElement(@QUERIES@,@P@Key)!==null||\ReflectionReference::fromArrayElement(@P@Query,0)!==null||\ReflectionReference::fromArrayElement(@P@Query,1)!==null||\ReflectionReference::fromArrayElement(@P@Query,2)!==null){@FALLBACK@}}
-@P@Values=array();@P@Position=0;
-foreach(@VALUES@ as @P@Value){@P@Values[]=array(@P@Value,@P@Position);@P@Position++;}
-@P@Queries=array();@P@Order=0;
-foreach(@QUERIES@ as @P@Query){@P@Offset=@P@Query[0];@P@Length=@P@Query[1];if(@P@Offset>=@P@Count){@P@Length=0;}elseif(@P@Length>@P@Count-@P@Offset){@P@Length=@P@Count-@P@Offset;}@P@Queries[]=array(@P@Query[2],@P@Offset,@P@Length,@P@Order);@P@Order++;}
-@P@Compare=static function(array @P@A,array @P@B){return @P@A[0]<=>@P@B[0];};
-\usort(@P@Values,@P@Compare);\usort(@P@Queries,@P@Compare);
-@P@Tree=\array_fill(0,@P@Count*2,null);@P@Result=\array_fill(0,@P@Order,null);@P@At=0;
-foreach(@P@Queries as @P@Query){
-while(@P@At<@P@Count && @P@Values[@P@At][0]<=@P@Query[0]){
-@P@Node=@P@Count+@P@Values[@P@At][1];@P@Tree[@P@Node]=@P@Values[@P@At][0];@P@At++;
-while(@P@Node>1){@P@Node=\intdiv(@P@Node,2);@P@Child=@P@Node*2;@P@First=@P@Tree[@P@Child];@P@Second=@P@Tree[@P@Child+1];@P@Tree[@P@Node]=@P@First===null?@P@Second:(@P@Second===null||@P@First>@P@Second?@P@First:@P@Second);}
-}
-if(@P@Query[2]===0){continue;}
-@P@Left=@P@Count+@P@Query[1];@P@Right=@P@Left+@P@Query[2];@P@Best=null;
-while(@P@Left<@P@Right){
-if(@P@Left%2!==0){@P@Candidate=@P@Tree[@P@Left];if(@P@Candidate!==null&&(@P@Best===null||@P@Candidate>@P@Best)){@P@Best=@P@Candidate;}@P@Left++;}
-if(@P@Right%2!==0){@P@Right--;@P@Candidate=@P@Tree[@P@Right];if(@P@Candidate!==null&&(@P@Best===null||@P@Candidate>@P@Best)){@P@Best=@P@Candidate;}}
-@P@Left=\intdiv(@P@Left,2);@P@Right=\intdiv(@P@Right,2);
-}
-@P@Result[@P@Query[3]]=@P@Best;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@VALUES@", "$"+values, "@QUERIES@", "$"+queries, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	return []diagnostic.Fix{{Title: "Index integer range predecessors (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 }

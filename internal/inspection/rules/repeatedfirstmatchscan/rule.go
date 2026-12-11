@@ -2,14 +2,11 @@
 package repeatedfirstmatchscan
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index first matching rows: repeated scans can become expected O(n+m) lookups."
@@ -111,11 +108,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
 		return
 	}
-	var fixes []diagnostic.Fix
-	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		fixes = []diagnostic.Fix{optimize(ctx, fn, keys, rows, text(ctx, group))}
-	}
-	ctx.ReportNode(outer, message, fixes...)
+	ctx.ReportNode(outer, message)
 }
 
 func text(ctx *analysis.Context, n syntax.Node) string {
@@ -168,65 +161,4 @@ func ticks(file *syntax.File) bool {
 		})
 		return found
 	}).(bool)
-}
-
-func optimize(ctx *analysis.Context, fn *syntax.Function, keys, rows, group string) diagnostic.Fix {
-	const base = "__custosFirstMatch"
-	suffixes := []string{"Key", "Value", "Row", "FieldKey", "FieldValue", "TypedKey", "First", "Result"}
-	used := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			used[v.Name] = true
-		}
-		return true
-	})
-	prefix := base
-	for candidate := 1; ; candidate++ {
-		free := true
-		for _, suffix := range suffixes {
-			if used[prefix+suffix] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-		prefix = fmt.Sprintf("%s%d", base, candidate)
-	}
-	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-if (@KEYS@ === array()) {return array();}
-foreach (@KEYS@ as @PREFIX@Key => @PREFIX@Value) {
-if ((!\is_int(@PREFIX@Value) && !\is_string(@PREFIX@Value)) || \ReflectionReference::fromArrayElement(@KEYS@, @PREFIX@Key) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-@PREFIX@First = array();
-foreach (@ROWS@ as @PREFIX@Key => @PREFIX@Row) {
-if (\ReflectionReference::fromArrayElement(@ROWS@, @PREFIX@Key) !== null || !\is_array(@PREFIX@Row) || !\array_key_exists(@GROUP@, @PREFIX@Row) || (!\is_int(@PREFIX@Row[@GROUP@]) && !\is_string(@PREFIX@Row[@GROUP@]))) {@FALLBACK@}
-foreach (@PREFIX@Row as @PREFIX@FieldKey => @PREFIX@FieldValue) {
-if ((!\is_scalar(@PREFIX@FieldValue) && @PREFIX@FieldValue !== null) || \ReflectionReference::fromArrayElement(@PREFIX@Row, @PREFIX@FieldKey) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@FieldKey, @PREFIX@FieldValue);
-@PREFIX@TypedKey = (\is_int(@PREFIX@Row[@GROUP@]) ? 'i:' : 's:') . @PREFIX@Row[@GROUP@];
-if (!isset(@PREFIX@First[@PREFIX@TypedKey])) {@PREFIX@First[@PREFIX@TypedKey] = @PREFIX@Row;}
-}
-unset(@PREFIX@Key, @PREFIX@Row);
-@PREFIX@Result = array();
-foreach (@KEYS@ as @PREFIX@Value) {
-@PREFIX@TypedKey = (\is_int(@PREFIX@Value) ? 'i:' : 's:') . @PREFIX@Value;
-if (isset(@PREFIX@First[@PREFIX@TypedKey])) {@PREFIX@Result[@PREFIX@Value] = @PREFIX@First[@PREFIX@TypedKey];}
-}
-return @PREFIX@Result;
-}`
-	replacement := strings.NewReplacer("@KEYS@", "$"+keys, "@ROWS@", "$"+rows, "@GROUP@", group, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Index first matching rows (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
 }

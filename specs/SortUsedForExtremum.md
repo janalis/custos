@@ -30,9 +30,9 @@ Here n is the array cardinality. The sorting comparison model assumes constant-c
 
 ## Fix
 
-From PHP 8.0, offer an explicitly risky whole-function rewrite when there are no comments or ticks. For a nonempty ordinary array containing only integers and no referenced elements, return its minimum after sort, or its maximum after rsort, without sorting. Validate reference cells with the builtin reflection facility. Preserve input keys; the scalar result is independent of those keys.
+From PHP 8.0, offer an explicitly risky rewrite of the function body when there are no comments or ticks. For a nonempty ordinary array containing only integers, return its minimum after sort, or its maximum after rsort, without sorting. Referenced integer elements need no special case: the function sorts its own copy of the array, nothing else runs in between, and both forms read the same values. The scalar result is independent of the input keys.
 
-An empty array, noninteger value or referenced element runs the original function body unchanged, after releasing all generated temporary values. This preserves empty-input warnings, comparisons of mixed values, reference effects and unsupported object behavior. Private generated variable names do not collide with the original function. The quick-fix requires risky-fix opt-in because it changes allocation and evaluation timing.
+An empty array or a noninteger value runs the original statements unchanged. This preserves empty-input warnings, comparisons of mixed values and unsupported object behavior. The rewrite introduces no variable in the function scope; the integer check runs in a short closure whose own parameter is the only name it uses. The quick-fix requires risky-fix opt-in because it changes allocation and evaluation timing.
 
 ## Options
 
@@ -60,22 +60,10 @@ function smallest(array $values)
 
 function smallest(array $values)
 {
-    if ($values === array()) {
-        unset($__custosExtremumKey, $__custosExtremumValue);
+    if ($values === [] || \array_filter($values, static fn ($v) => !\is_int($v))) {
         sort($values);
 
         return $values[0];
-    }
-    foreach ($values as $__custosExtremumKey => $__custosExtremumValue) {
-        if (
-            !\is_int($__custosExtremumValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosExtremumKey) !== null
-        ) {
-            unset($__custosExtremumKey, $__custosExtremumValue);
-            sort($values);
-
-            return $values[0];
-        }
     }
 
     return \min($values);

@@ -2,15 +2,12 @@
 package repeatedsubstringanagramqueries
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index substring byte counts: repeated anagram queries can become O(n + sigma q log n) time with O(n + sigma) auxiliary space."
@@ -174,7 +171,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(outer, message, fix(ctx, n, body, values, queries)...)
+	ctx.ReportNode(outer, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -187,54 +184,6 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 		return fn.Body, fn.Params, fn.ByRef
 	}
 	return nil, nil, true
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosAnagramQueries"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Key", "Query", "Buckets", "Position", "Byte", "Lower", "Items", "Needle", "Left", "Right", "Middle", "StartA", "StartB", "LengthA", "LengthB", "EndA", "EndB", "Equal", "Result"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
 }
 
 func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
@@ -255,40 +204,4 @@ func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Exp
 		out = append(out, a.Value)
 	}
 	return out
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	names := []string{"Count", "Key", "Query", "Buckets", "Position", "Byte", "Lower", "Items", "Needle", "Left", "Right", "Middle", "StartA", "StartB", "LengthA", "LengthB", "EndA", "EndB", "Equal", "Result"}
-	cleanup := make([]string, 0, len(names))
-	for _, name := range names {
-		cleanup = append(cleanup, p+name)
-	}
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count=\strlen(@VALUES@);
-if(@P@Count<2 || @P@Count===\PHP_INT_MAX || \count(@QUERIES@)<@P@Count){@FALLBACK@}
-foreach(@QUERIES@ as @P@Key=>@P@Query){
-if(!\is_array(@P@Query)||\count(@P@Query)!==3||!\array_key_exists(0,@P@Query)||!\array_key_exists(1,@P@Query)||!\array_key_exists(2,@P@Query)||!\is_int(@P@Query[0])||!\is_int(@P@Query[1])||!\is_int(@P@Query[2])||@P@Query[0]<0||@P@Query[1]<0||@P@Query[2]<0||\ReflectionReference::fromArrayElement(@QUERIES@,@P@Key)!==null||\ReflectionReference::fromArrayElement(@P@Query,0)!==null||\ReflectionReference::fromArrayElement(@P@Query,1)!==null||\ReflectionReference::fromArrayElement(@P@Query,2)!==null){@FALLBACK@}}
-@P@Buckets=array();for(@P@Position=0;@P@Position<@P@Count;@P@Position++){@P@Byte=\ord(@VALUES@[@P@Position]);@P@Buckets[@P@Byte][]=@P@Position;}
-@P@Lower=static function(array @P@Items,int @P@Needle){@P@Left=0;@P@Right=\count(@P@Items);while(@P@Left<@P@Right){@P@Middle=@P@Left+\intdiv(@P@Right-@P@Left,2);if(@P@Items[@P@Middle]<@P@Needle){@P@Left=@P@Middle+1;}else{@P@Right=@P@Middle;}}return @P@Left;};
-@P@Result=array();
-foreach(@QUERIES@ as @P@Query){
-@P@StartA=@P@Query[0];@P@StartB=@P@Query[1];@P@LengthA=@P@Query[2];@P@LengthB=@P@LengthA;
-if(@P@StartA>=@P@Count){@P@LengthA=0;}elseif(@P@LengthA>@P@Count-@P@StartA){@P@LengthA=@P@Count-@P@StartA;}
-if(@P@StartB>=@P@Count){@P@LengthB=0;}elseif(@P@LengthB>@P@Count-@P@StartB){@P@LengthB=@P@Count-@P@StartB;}
-if(@P@LengthA!==@P@LengthB){@P@Result[]=false;continue;}
-if(@P@LengthA===0){@P@Result[]=true;continue;}
-@P@EndA=@P@StartA+@P@LengthA;@P@EndB=@P@StartB+@P@LengthB;@P@Equal=true;
-foreach(@P@Buckets as @P@Items){if(@P@Lower(@P@Items,@P@EndA)-@P@Lower(@P@Items,@P@StartA)!==@P@Lower(@P@Items,@P@EndB)-@P@Lower(@P@Items,@P@StartB)){@P@Equal=false;break;}}
-@P@Result[]=@P@Equal;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@VALUES@", "$"+values, "@QUERIES@", "$"+queries, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	return []diagnostic.Fix{{Title: "Index exact substring byte counts (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 }

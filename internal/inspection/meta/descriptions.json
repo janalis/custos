@@ -1192,12 +1192,10 @@
     "fix": true
   },
   "NestedEqualPairCount": {
-    "summary": "Count right-side frequencies instead of comparing the full Cartesian product: O(n*m) strict equal-pair counting becomes expected O(n+m) time with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Count right-side frequencies instead of comparing the full Cartesian product: O(n*m) strict equal-pair counting becomes expected O(n+m) time with O(m) auxiliary space."
   },
   "NestedLoopJoin": {
-    "summary": "Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types.",
-    "fix": true
+    "summary": "Index the inner collection into ordered buckets: O(n*m) matching can become expected O(n+m+k) with O(m) extra space; retain all k matches and strict key types."
   },
   "NestedNotOperators": {
     "summary": "Stacking logical-not operators (`!!$x`, `!!!$x`) is a cryptic way to write a\nboolean cast or a single negation. An even number of `!` is a `(bool)` cast, an\nodd number is one `!`.",
@@ -1523,26 +1521,21 @@
     "fix": true
   },
   "QuadraticDuplicateSearch": {
-    "summary": "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.",
-    "fix": true
+    "summary": "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values."
   },
   "QuadraticEqualPairCount": {
-    "summary": "Count prior occurrences instead of comparing every pair: O(n²) strict equal-pair counting becomes expected O(n) time with O(n) auxiliary space.",
-    "fix": true
+    "summary": "Count prior occurrences instead of comparing every pair: O(n²) strict equal-pair counting becomes expected O(n) time with O(n) auxiliary space."
   },
   "QuadraticHistogramRectangle": {
     "phpMin": "8.0",
-    "summary": "Replace repeated histogram interval scans with a monotonic stack.",
-    "fix": true
+    "summary": "Replace repeated histogram interval scans with a monotonic stack."
   },
   "QuadraticIncreasingSubsequence": {
     "phpMin": "8.0",
-    "summary": "Replace a canonical quadratic dynamic program for strictly increasing subsequence length with binary searches over minimal tails.",
-    "fix": true
+    "summary": "Replace a canonical quadratic dynamic program for strictly increasing subsequence length with binary searches over minimal tails."
   },
   "QuadraticInversionCount": {
-    "summary": "Count earlier larger values with compressed ranks instead of comparing every pair of positions. A Fenwick frequency tree can replace O(n²) pair comparisons with O(n log n) time and O(n) auxiliary space.",
-    "fix": true
+    "summary": "Count earlier larger values with compressed ranks instead of comparing every pair of positions. A Fenwick frequency tree can replace O(n²) pair comparisons with O(n log n) time and O(n) auxiliary space."
   },
   "QuadraticLongestDistinctSubstring": {
     "phpMin": "8.0",
@@ -1551,18 +1544,15 @@
   },
   "QuadraticLongestTargetSumSubarray": {
     "phpMin": "8.0",
-    "summary": "Find the longest target-sum interval using earliest prefix positions.",
-    "fix": true
+    "summary": "Find the longest target-sum interval using earliest prefix positions."
   },
   "QuadraticLongestZeroSumSubarray": {
     "phpMin": "8.0",
-    "summary": "Find the longest zero-sum interval by retaining the earliest position of each prefix sum.",
-    "fix": true
+    "summary": "Find the longest zero-sum interval by retaining the earliest position of each prefix sum."
   },
   "QuadraticMaximumSubarray": {
     "phpMin": "8.0",
-    "summary": "Replace a canonical quadratic maximum-subarray scan with a linear running sum.",
-    "fix": true
+    "summary": "Replace a canonical quadratic maximum-subarray scan with a linear running sum."
   },
   "QuadraticModeSelection": {
     "summary": "Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.",
@@ -1570,47 +1560,38 @@
   },
   "QuadraticNextGreaterElement": {
     "phpMin": "8.0",
-    "summary": "Replace repeated searches for the first later greater value with a monotonic stack.",
-    "fix": true
+    "summary": "Replace repeated searches for the first later greater value with a monotonic stack."
   },
   "QuadraticStockProfit": {
     "phpMin": "8.0",
-    "summary": "Replace repeated buy-and-later-sell comparisons with the smallest price seen so far.",
-    "fix": true
+    "summary": "Replace repeated buy-and-later-sell comparisons with the smallest price seen so far."
   },
   "QuadraticSubarrayMaximumSum": {
     "phpMin": "8.0",
-    "summary": "Sum subarray maxima using ownership spans instead of visiting every interval.",
-    "fix": true
+    "summary": "Sum subarray maxima using ownership spans instead of visiting every interval."
   },
   "QuadraticSubarrayMinimumSum": {
     "phpMin": "8.0",
-    "summary": "Sum subarray minima using each position's ownership span instead of visiting every interval.",
-    "fix": true
+    "summary": "Sum subarray minima using each position's ownership span instead of visiting every interval."
   },
   "QuadraticSubarrayRangeSum": {
     "phpMin": "8.0",
-    "summary": "Sum subarray ranges using maximum and minimum ownership spans instead of visiting every interval.",
-    "fix": true
+    "summary": "Sum subarray ranges using maximum and minimum ownership spans instead of visiting every interval."
   },
   "QuadraticSubarraySumCount": {
     "phpMin": "8.0",
-    "summary": "Replace a canonical quadratic count of subarrays having a target sum with prefix-sum frequencies.",
-    "fix": true
+    "summary": "Replace a canonical quadratic count of subarrays having a target sum with prefix-sum frequencies."
   },
   "QuadraticSubarrayXorCount": {
     "phpMin": "8.0",
-    "summary": "Count target-XOR subarrays using prefix frequencies instead of visiting every interval.",
-    "fix": true
+    "summary": "Count target-XOR subarrays using prefix frequencies instead of visiting every interval."
   },
   "QuadraticTrappedRainWater": {
     "phpMin": "8.0",
-    "summary": "Replace repeated left and right maximum scans with two moving boundaries.",
-    "fix": true
+    "summary": "Replace repeated left and right maximum scans with two moving boundaries."
   },
   "QuadraticTwoSumSearch": {
-    "summary": "Look up integer complements instead of testing every pair of positions. A hash set can replace O(n²) pair searching with expected O(n) time and O(n) auxiliary space.",
-    "fix": true
+    "summary": "Look up integer complements instead of testing every pair of positions. A hash set can replace O(n²) pair searching with expected O(n) time and O(n) auxiliary space."
   },
   "RandomApiMigration": {
     "summary": "The libc-based `rand()` family is weaker and slower than the Mersenne Twister\nfamily (`mt_*`), and since PHP 7.0 `random_int()` provides a CSPRNG integer.\nSuggest renaming legacy random calls to their modern counterpart.",
@@ -1705,12 +1686,10 @@
   },
   "RepeatedArrayRotation": {
     "phpMin": "8.0",
-    "summary": "Replace repeated shift-and-append array rotations with two slices and one fresh merge.",
-    "fix": true
+    "summary": "Replace repeated shift-and-append array rotations with two slices and one fresh merge."
   },
   "RepeatedArraySearch": {
-    "summary": "Index the first matching key instead of repeatedly scanning the haystack: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Index the first matching key instead of repeatedly scanning the haystack: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space."
   },
   "RepeatedArrayShiftDrain": {
     "summary": "Replace repeated front removal when a function only drains an array into a fresh result list.",
@@ -1721,20 +1700,17 @@
     "fix": true
   },
   "RepeatedByteCount": {
-    "summary": "Count byte frequencies once when a pure function repeatedly counts single-byte needles in the same string.",
-    "fix": true
+    "summary": "Count byte frequencies once when a pure function repeatedly counts single-byte needles in the same string."
   },
   "RepeatedByteSearch": {
-    "summary": "Index first byte positions when a pure function repeatedly searches one string for single-byte needles.",
-    "fix": true
+    "summary": "Index first byte positions when a pure function repeatedly searches one string for single-byte needles."
   },
   "RepeatedCookieHeaderReplacement": {
     "summary": "Detect a second header call with a Set-Cookie literal and default/true replace flag on a path with an earlier Set-Cookie header.",
     "fix": true
   },
   "RepeatedCountingScan": {
-    "summary": "Count rows once instead of scanning them for every requested key: O(n*m) repeated counting becomes expected O(n+m) with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Count rows once instead of scanning them for every requested key: O(n*m) repeated counting becomes expected O(n+m) with O(m) auxiliary space."
   },
   "RepeatedCursorHelperScan": {
     "phpMin": "5.3",
@@ -1745,141 +1721,109 @@
     "fix": true
   },
   "RepeatedFirstMatchScan": {
-    "summary": "Index the first matching row once instead of scanning all rows for every requested key.",
-    "fix": true
+    "summary": "Index the first matching row once instead of scanning all rows for every requested key."
   },
   "RepeatedGroupedDistinctCount": {
-    "summary": "Index distinct values by group instead of repeatedly scanning rows and match lists: grouped distinct counting can become expected O(n+m) time with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Index distinct values by group instead of repeatedly scanning rows and match lists: grouped distinct counting can become expected O(n+m) time with O(m) auxiliary space."
   },
   "RepeatedGroupedExtremum": {
-    "summary": "Find extrema by group once instead of rescanning rows for every requested key: O(n*m) grouped minimum or maximum selection becomes expected O(n+m) with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Find extrema by group once instead of rescanning rows for every requested key: O(n*m) grouped minimum or maximum selection becomes expected O(n+m) with O(m) auxiliary space."
   },
   "RepeatedGroupedSum": {
-    "summary": "Sum rows into groups once instead of rescanning them for every requested key: O(n*m) repeated grouped summation becomes expected O(n+m) with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Sum rows into groups once instead of rescanning them for every requested key: O(n*m) repeated grouped summation becomes expected O(n+m) with O(m) auxiliary space."
   },
   "RepeatedGroupingScan": {
-    "summary": "Group rows once instead of scanning them for every requested key: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space and k appended rows.",
-    "fix": true
+    "summary": "Group rows once instead of scanning them for every requested key: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space and k appended rows."
   },
   "RepeatedHtmlEntityEncoding": {
     "summary": "Detect htmlspecialchars or htmlentities directly nesting an equivalent encoding call with matching flags/encoding and default or true double_encode."
   },
   "RepeatedIntervalContainmentCount": {
-    "summary": "Sort interval endpoints once instead of scanning every interval for each inclusive containment query. Two binary searches replace O(n*q) repeated scans with O((n+q) log(n+q)) time and O(n+q) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Sort interval endpoints once instead of scanning every interval for each inclusive containment query. Two binary searches replace O(n*q) repeated scans with O((n+q) log(n+q)) time and O(n+q) auxiliary space, excluding output."
   },
   "RepeatedIntervalCount": {
-    "summary": "Sort integer values once instead of scanning the entire input for every inclusive interval. Two binary searches can replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Sort integer values once instead of scanning the entire input for every inclusive interval. Two binary searches can replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output."
   },
   "RepeatedIntervalExistenceScan": {
-    "summary": "Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space.",
-    "fix": true
+    "summary": "Sort once for interval existence: O(n*q) repeated scans can become O(n*log(n)+q*log(n)) time with O(n) auxiliary space."
   },
   "RepeatedIntervalOverlapCount": {
-    "summary": "Sort interval endpoints once instead of scanning every interval for each inclusive overlap query. Two binary searches replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Sort interval endpoints once instead of scanning every interval for each inclusive overlap query. Two binary searches replace O(n*q) repeated scans with O((n+q) log n) time and O(n) auxiliary space, excluding output."
   },
   "RepeatedIntervalSum": {
-    "summary": "Sort values once and use prefix sums with binary searches instead of scanning them for every inclusive value interval.",
-    "fix": true
+    "summary": "Sort values once and use prefix sums with binary searches instead of scanning them for every inclusive value interval."
   },
   "RepeatedMembershipFilter": {
-    "summary": "Index membership once instead of scanning the right collection for every left value: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space.",
-    "fix": true
+    "summary": "Index membership once instead of scanning the right collection for every left value: O(n*m) strict filtering becomes expected O(n+m) with O(m) auxiliary space."
   },
   "RepeatedMembershipScan": {
-    "summary": "Index the unchanged membership array: O(n*m) scanning can become expected O(n+m) with O(m) extra space; preserve strict value types.",
-    "fix": true
+    "summary": "Index the unchanged membership array: O(n*m) scanning can become expected O(n+m) with O(m) extra space; preserve strict value types."
   },
   "RepeatedNearestValueScan": {
-    "summary": "Sort integer candidates once and inspect the neighboring values for each query. O(n*q) repeated scans can become O((n+q) log n) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Sort integer candidates once and inspect the neighboring values for each query. O(n*q) repeated scans can become O((n+q) log n) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedPrefixSetCount": {
     "phpMin": "8.0",
-    "summary": "Count matching prefix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Count matching prefix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output."
   },
   "RepeatedPrefixSetScan": {
     "phpMin": "8.0",
-    "summary": "Index a repeated set of byte prefixes instead of scanning every prefix for every string.",
-    "fix": true
+    "summary": "Index a repeated set of byte prefixes instead of scanning every prefix for every string."
   },
   "RepeatedPrefixSum": {
     "summary": "Maintain a running total instead of repeatedly copying and summing longer prefixes. The recognized prefix-sum algorithm can improve from O(n²) to O(n) time with O(1) auxiliary space, excluding its output.",
     "fix": true
   },
   "RepeatedRangeBitwiseAnd": {
-    "summary": "Answer repeated slice bitwise-AND queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Answer repeated slice bitwise-AND queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output."
   },
   "RepeatedRangeBitwiseOr": {
-    "summary": "Answer repeated slice bitwise-OR queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Answer repeated slice bitwise-OR queries through an indexed sparse table. Repeated scanning can become O(n log n + q) time with O(n log n) auxiliary space, excluding output."
   },
   "RepeatedRangeBitwiseXor": {
-    "summary": "Answer repeated slice bitwise-XOR queries through indexed prefix XOR values. Repeated scanning can become O(n + q) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Answer repeated slice bitwise-XOR queries through indexed prefix XOR values. Repeated scanning can become O(n + q) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedRangeBoundedCount": {
-    "summary": "Index repeated bounded counts within array slices. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index repeated bounded counts within array slices. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output."
   },
   "RepeatedRangeDistinctCount": {
-    "summary": "Index latest occurrences instead of repeatedly slicing and deduplicating: repeated range distinct counts can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space.",
-    "fix": true
+    "summary": "Index latest occurrences instead of repeatedly slicing and deduplicating: repeated range distinct counts can become expected O((n+q)*log(n)) time with O(n+q) auxiliary space."
   },
   "RepeatedRangeExtremum": {
-    "summary": "Index repeated range minima or maxima instead of copying and scanning every slice. An iterative range tree can replace worst-case O(n*q) repeated work with O(n+q log n) time and O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index repeated range minima or maxima instead of copying and scanning every slice. An iterative range tree can replace worst-case O(n*q) repeated work with O(n+q log n) time and O(n) auxiliary space, excluding output."
   },
   "RepeatedRangeKthSelection": {
-    "summary": "Index repeated slice order statistics with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index repeated slice order statistics with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output."
   },
   "RepeatedRangeMedian": {
-    "summary": "Index repeated slice middle ranks with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index repeated slice middle ranks with persistent prefix frequencies instead of sorting every slice. O(q*w log w) repeated sorting can become O(n log n+q log n) time with O(n log n) auxiliary space, excluding output."
   },
   "RepeatedRangePredecessorScan": {
-    "summary": "Index repeated range-predecessor queries instead of scanning each slice. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index repeated range-predecessor queries instead of scanning each slice. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output."
   },
   "RepeatedRangeProduct": {
-    "summary": "Answer repeated slice products with prefix products and zero counts. Repeated multiplication can become O(n + q) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Answer repeated slice products with prefix products and zero counts. Repeated multiplication can become O(n + q) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedRangeRank": {
-    "summary": "Answer repeated slice rank queries with an offline value sweep. Repeated slice scanning can become O((n+q) log(n+q)) time with O(n+q) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Answer repeated slice rank queries with an offline value sweep. Repeated slice scanning can become O((n+q) log(n+q)) time with O(n+q) auxiliary space, excluding output."
   },
   "RepeatedRangeSuccessorScan": {
-    "summary": "Index repeated range-successor queries instead of scanning each slice. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index repeated range-successor queries instead of scanning each slice. Repeated work can become O((n + q) log(n + q)) time with O(n + q) auxiliary space, excluding output."
   },
   "RepeatedRangeSum": {
-    "summary": "Precompute prefix totals instead of repeatedly copying and summing arbitrary ranges. Worst-case O(n*q) repeated slice work can become O(n+q) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Precompute prefix totals instead of repeatedly copying and summing arbitrary ranges. Worst-case O(n*q) repeated slice work can become O(n+q) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedRangeValueFrequency": {
-    "summary": "Index value positions once instead of slicing and counting each queried range. Repeated O(q*w) copying and strict comparisons can become expected O(n+q log n) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index value positions once instead of slicing and counting each queried range. Repeated O(q*w) copying and strict comparisons can become expected O(n+q log n) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedRankScan": {
-    "summary": "Sort once and binary-search ranks instead of scanning all values for each query: O(n*q) rank counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space.",
-    "fix": true
+    "summary": "Sort once and binary-search ranks instead of scanning all values for each query: O(n*q) rank counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space."
   },
   "RepeatedRectangleSum": {
-    "summary": "Build a two-dimensional prefix sum for repeated inclusive rectangle queries. Repeated cell scanning can become O(r*c+q) time with O(r*c) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Build a two-dimensional prefix sum for repeated inclusive rectangle queries. Repeated cell scanning can become O(r*c+q) time with O(r*c) auxiliary space, excluding output."
   },
   "RepeatedSetContainmentScan": {
-    "summary": "Index strict membership once when a pure function checks that every needle occurs in a haystack array.",
-    "fix": true
+    "summary": "Index strict membership once when a pure function checks that every needle occurs in a haystack array."
   },
   "RepeatedSortInLoop": {
     "summary": "Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.",
@@ -1895,21 +1839,17 @@
     "fix": true
   },
   "RepeatedSubstringAnagramQueries": {
-    "summary": "Answer repeated byte-anagram queries from byte-position indexes. Repeated slicing and counting can become O(n + sigma q log n) time with O(n + sigma) auxiliary space, excluding output, where sigma is the number of distinct text bytes and is at most 256.",
-    "fix": true
+    "summary": "Answer repeated byte-anagram queries from byte-position indexes. Repeated slicing and counting can become O(n + sigma q log n) time with O(n + sigma) auxiliary space, excluding output, where sigma is the number of distinct text bytes and is at most 256."
   },
   "RepeatedSubstringByteFrequency": {
-    "summary": "Index byte positions once instead of copying and counting every queried substring. Repeated O(q*w) copying and scanning can become O(n+q log n) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index byte positions once instead of copying and counting every queried substring. Repeated O(q*w) copying and scanning can become O(n+q log n) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedSubstringPalindrome": {
-    "summary": "Index odd and even byte-palindrome radii once instead of copying and reversing each queried substring. Repeated O(q*w) work can become O(n+q) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Index odd and even byte-palindrome radii once instead of copying and reversing each queried substring. Repeated O(q*w) work can become O(n+q) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedSubstringSetScan": {
     "phpMin": "8.0",
-    "summary": "Index a repeated set of byte substrings instead of searching every pattern in every text.",
-    "fix": true
+    "summary": "Index a repeated set of byte substrings instead of searching every pattern in every text."
   },
   "RepeatedSuffixSearch": {
     "summary": "Test suffixes directly instead of searching the entire string for every needle.",
@@ -1917,45 +1857,36 @@
   },
   "RepeatedSuffixSetCount": {
     "phpMin": "8.0",
-    "summary": "Count matching suffix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Count matching suffix occurrences through a byte trie instead of comparing every pattern to every text. Repeated scans can become O(B+T) expected time with O(B) auxiliary space, excluding output."
   },
   "RepeatedSuffixSetScan": {
     "phpMin": "8.0",
-    "summary": "Index suffix bytes once instead of comparing every suffix against every input string.",
-    "fix": true
+    "summary": "Index suffix bytes once instead of comparing every suffix against every input string."
   },
   "RepeatedUnicodePrefixScan": {
     "phpMin": "5.3",
     "summary": "Avoid rescanning growing Unicode prefixes."
   },
   "RepeatedValueFrequencyScan": {
-    "summary": "Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space.",
-    "fix": true
+    "summary": "Index strict frequencies once: O(n*q) repeated counting can become expected O(n+q) time with O(n) auxiliary space."
   },
   "RepeatedWindowBitwiseXor": {
-    "summary": "Maintain each fixed-width window XOR instead of repeatedly slicing and scanning. Repeated work can become O(n) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Maintain each fixed-width window XOR instead of repeatedly slicing and scanning. Repeated work can become O(n) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedWindowDistinctCount": {
-    "summary": "Maintain rolling integer frequencies instead of slicing and deduplicating every overlapping window.",
-    "fix": true
+    "summary": "Maintain rolling integer frequencies instead of slicing and deduplicating every overlapping window."
   },
   "RepeatedWindowExtremum": {
-    "summary": "Maintain a monotonic queue instead of copying and scanning every overlapping window for its minimum or maximum. For positive window widths, O(n*w) repeated work can become amortized O(n) time with O(n) auxiliary space.",
-    "fix": true
+    "summary": "Maintain a monotonic queue instead of copying and scanning every overlapping window for its minimum or maximum. For positive window widths, O(n*w) repeated work can become amortized O(n) time with O(n) auxiliary space."
   },
   "RepeatedWindowMedian": {
-    "summary": "Maintain rolling value frequencies instead of copying and sorting every overlapping window for its indexed middle value. Compressed ranks and a Fenwick frequency tree can replace O(n*w log w) repeated sorting with O(n log n) time and O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Maintain rolling value frequencies instead of copying and sorting every overlapping window for its indexed middle value. Compressed ranks and a Fenwick frequency tree can replace O(n*w log w) repeated sorting with O(n log n) time and O(n) auxiliary space, excluding output."
   },
   "RepeatedWindowProduct": {
-    "summary": "Maintain each fixed-width window product instead of repeatedly slicing and multiplying. Repeated work can become O(n) time with O(n) auxiliary space, excluding output.",
-    "fix": true
+    "summary": "Maintain each fixed-width window product instead of repeatedly slicing and multiplying. Repeated work can become O(n) time with O(n) auxiliary space, excluding output."
   },
   "RepeatedWindowSum": {
-    "summary": "Maintain a rolling window total instead of copying and summing overlapping slices. For positive window widths, O(n*w) repeated work can become O(n) time with O(n) auxiliary space for normalized input values.",
-    "fix": true
+    "summary": "Maintain a rolling window total instead of copying and summing overlapping slices. For positive window widths, O(n*w) repeated work can become O(n) time with O(n) auxiliary space for normalized input values."
   },
   "RequestControlledSessionId": {
     "summary": "Accepting a session identifier from request data can let a caller choose the session being used. Generate identifiers independently of untrusted input."
@@ -2057,8 +1988,7 @@
     "summary": "Detect fread with a fixed positive byte count whose result reaches unpack requiring that exact length without a length check."
   },
   "ShrinkingCommonPrefixScan": {
-    "summary": "Compare bounded prefix bytes directly instead of repeatedly searching and removing one byte. Repeated trimming alone can copy a quadratic number of prefix bytes; direct comparisons can bound work by total input bytes plus row count.",
-    "fix": true
+    "summary": "Compare bounded prefix bytes directly instead of repeatedly searching and removing one byte. Repeated trimming alone can copy a quadratic number of prefix bytes; direct comparisons can bound work by total input bytes plus row count."
   },
   "SignalHandlerHasNoDispatchMechanism": {
     "phpMin": "7.1",
@@ -2138,20 +2068,16 @@
     "fix": true
   },
   "SortUsedForMedian": {
-    "summary": "Select the requested middle order statistic instead of sorting the entire array. Deterministic median-of-medians selection can replace O(n log n) full sorting with worst-case O(n) time and O(n) auxiliary space.",
-    "fix": true
+    "summary": "Select the requested middle order statistic instead of sorting the entire array. Deterministic median-of-medians selection can replace O(n log n) full sorting with worst-case O(n) time and O(n) auxiliary space."
   },
   "SortUsedForMultisetComparison": {
-    "summary": "Compare integer frequencies instead of sorting both arrays: O(n*log(n)+m*log(m)) sorting can become expected O(n+m) time with O(n) auxiliary space.",
-    "fix": true
+    "summary": "Compare integer frequencies instead of sorting both arrays: O(n*log(n)+m*log(m)) sorting can become expected O(n+m) time with O(n) auxiliary space."
   },
   "SortUsedForOrderCheck": {
-    "summary": "Check neighboring integers instead of sorting a copy solely to test whether a list is already ordered.",
-    "fix": true
+    "summary": "Check neighboring integers instead of sorting a copy solely to test whether a list is already ordered."
   },
   "SortUsedForTopK": {
-    "summary": "Retain only the requested sorted prefix instead of sorting every input value. A bounded heap can replace O(n log n) full sorting with O(n log(k+1)) time and O(k) heap storage when the input contains more than k values.",
-    "fix": true
+    "summary": "Retain only the requested sorted prefix instead of sorting every input value. A bounded heap can replace O(n log n) full sorting with O(n log(k+1)) time and O(k) heap storage when the input contains more than k values."
   },
   "SplFixedArrayIndexOutOfBounds": {
     "summary": "Use an index within the fixed array size."

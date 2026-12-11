@@ -1,7 +1,6 @@
 package repeatedsubstringsetscan
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -77,10 +76,9 @@ func TestAutomatonBoundaries(t *testing.T) {
 	}
 	for _, src := range []string{strings.Replace(sample, "function f", "class Bag {function f", 1) + "}", closure, strings.Replace(closure, "){", ")use($unused){", 1)} {
 		got := e.Analyze(syntax.ParseBest("scope.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 {
+		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
 		}
-		got[0].Fixes[0].Edits()
 	}
 	builtin := "str_contains"
 	for _, bad := range []string{"echo 1;", "if(true){$found=true;break;}"} {
@@ -91,26 +89,14 @@ func TestAutomatonBoundaries(t *testing.T) {
 	}
 	bare := strings.Replace(sample, "foreach($patterns as $pattern){if("+builtin+"($text,$pattern)){$found=true;break;}}", "foreach($patterns as $pattern)if("+builtin+"($text,$pattern)){$found=true;break;}", 1)
 	got := e.Analyze(syntax.ParseBest("bare.php", []byte(bare), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(bare, got)
 	}
-	edits := got[0].Fixes[0].Edits()
-	if len(edits) != 1 {
-		t.Fatal(edits)
-	}
-	original := syntax.ParseBest("collision.php", []byte(sample), syntax.Options{})
-	start := original.Stmts[0].(*syntax.Function).Body.Span().Start
-	name := fmt.Sprintf("$__custosSubstring%d_0Ok", start)
-	src := strings.ReplaceAll(sample, "$found", name)
-	got = e.Analyze(syntax.ParseBest("collision.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, fmt.Sprintf("$__custosSubstring%d_1Ok", start)) {
-		t.Fatal("fresh-name collision", got)
-	}
-	if node, fixes := inspect(&analysis.Context{PHP: phpversion.PHP74}, nil); node != nil || len(fixes) > 0 {
+	if node := inspect(&analysis.Context{PHP: phpversion.PHP74}, nil); node != nil {
 		t.Fatal("PHP8 required")
 	}
 	f := syntax.ParseBest("plain.php", []byte("<?php 1;"), syntax.Options{})
-	if n, fix := inspect(&analysis.Context{PHP: phpversion.PHP80, File: f}, f); n != nil || len(fix) > 0 {
+	if n := inspect(&analysis.Context{PHP: phpversion.PHP80, File: f}, f); n != nil {
 		t.Fatal("unsupported callable")
 	}
 	if trieVariable(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {

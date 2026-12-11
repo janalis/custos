@@ -26,9 +26,7 @@ All roles use distinct ordinary locals. Count and array_fill must resolve to the
 
 ## Fix
 
-Offer a risky guarded tails optimization on PHP 8.0 or later. Use it only for native integer lists with no reference cells and a length below PHP_INT_MAX. Validate the entire input before processing it. Other arrays execute the original body after all generated temporaries have been cleared, preserving PHP comparisons, warnings, errors and object lifetimes.
-
-For each integer, binary-search the first tail greater than or equal to it. Replace that tail, or append when every existing tail is smaller. Equal values never extend the subsequence. Return the number of tails; an empty input returns zero. Compute midpoints without overflowing and preserve input keys and pointers. The fast path may inspect values earlier and uses extra storage, so the quick-fix requires risky opt-in. Fresh generated names must avoid existing locals and nested captures. Clear temporaries before returning.
+No quick-fix. For a list of plain integers without references, keep an array of the smallest tail value for each subsequence length and binary-search the first tail that is not smaller than each new value, replacing it or appending when none is; the number of tails is the answer. This takes O(n log n) time and O(n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate the whole input and keep the original loops as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -58,97 +56,6 @@ function increasingLength(array $values)
             $best = $lengths[$i];
         }
     }</warning>
-
-    return $best;
-}
-```
-
-```php
-<?php
-
-function increasingLength(array $values)
-{
-    $__custosLIS48_0Count = \count($values);
-    $__custosLIS48_0Ok = $__custosLIS48_0Count < \PHP_INT_MAX;
-    $__custosLIS48_0Ordinal = 0;
-    if ($__custosLIS48_0Ok) {
-        foreach ($values as $__custosLIS48_0Key => $__custosLIS48_0Value) {
-            if (
-                $__custosLIS48_0Key !== $__custosLIS48_0Ordinal
-                || !\is_int($__custosLIS48_0Value)
-                || \ReflectionReference::fromArrayElement($values, $__custosLIS48_0Key) !== null
-            ) {
-                $__custosLIS48_0Ok = false;
-                break;
-            }
-            $__custosLIS48_0Ordinal++;
-        }
-        unset($__custosLIS48_0Key, $__custosLIS48_0Value);
-    }
-    if ($__custosLIS48_0Ok) {
-        $__custosLIS48_0Tails = array();
-        $__custosLIS48_0Length = 0;
-        foreach ($values as $__custosLIS48_0Value) {
-            $__custosLIS48_0Left = 0;
-            $__custosLIS48_0Right = $__custosLIS48_0Length;
-            while ($__custosLIS48_0Left < $__custosLIS48_0Right) {
-                $__custosLIS48_0Middle = $__custosLIS48_0Left + \intdiv(
-                    $__custosLIS48_0Right - $__custosLIS48_0Left,
-                    2
-                );
-                if ($__custosLIS48_0Tails[$__custosLIS48_0Middle] < $__custosLIS48_0Value) {
-                    $__custosLIS48_0Left = $__custosLIS48_0Middle + 1;
-                } else {
-                    $__custosLIS48_0Right = $__custosLIS48_0Middle;
-                }
-            }
-            $__custosLIS48_0Tails[$__custosLIS48_0Left] = $__custosLIS48_0Value;
-            if ($__custosLIS48_0Left === $__custosLIS48_0Length) {
-                $__custosLIS48_0Length++;
-            }
-        }
-        $best = $__custosLIS48_0Length;
-        unset(
-            $__custosLIS48_0Count,
-            $__custosLIS48_0Ordinal,
-            $__custosLIS48_0Key,
-            $__custosLIS48_0Value,
-            $__custosLIS48_0Ok,
-            $__custosLIS48_0Tails,
-            $__custosLIS48_0Length,
-            $__custosLIS48_0Left,
-            $__custosLIS48_0Right,
-            $__custosLIS48_0Middle
-        );
-
-        return $best;
-    }
-    unset(
-        $__custosLIS48_0Count,
-        $__custosLIS48_0Ordinal,
-        $__custosLIS48_0Key,
-        $__custosLIS48_0Value,
-        $__custosLIS48_0Ok,
-        $__custosLIS48_0Tails,
-        $__custosLIS48_0Length,
-        $__custosLIS48_0Left,
-        $__custosLIS48_0Right,
-        $__custosLIS48_0Middle
-    );
-
-    $size = count($values);
-    $lengths = array_fill(0, $size, 1);
-    $best = 0;
-    for ($i = 0; $i < $size; ++$i) {
-        for ($j = 0; $j < $i; ++$j) {
-            if ($values[$j] < $values[$i] && $lengths[$j] + 1 > $lengths[$i]) {
-                $lengths[$i] = $lengths[$j] + 1;
-            }
-        }
-        if ($lengths[$i] > $best) {
-            $best = $lengths[$i];
-        }
-    }
 
     return $best;
 }

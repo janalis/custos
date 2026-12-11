@@ -6,7 +6,7 @@ title: RepeatedRangeBitwiseXor
 
 # RepeatedRangeBitwiseXor
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Answer repeated slice bitwise-XOR queries through indexed prefix XOR values. Rep
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12} [Before]
+```php{6,7,8,9,10,11,12}
 <?php
 
 function rangeMasks(array $values, array $queries)
@@ -33,130 +31,6 @@ function rangeMasks(array $values, array $queries)
     return $out;
 }
 ```
-
-```php [After fix]
-<?php
-
-function rangeMasks(array $values, array $queries)
-{
-    $__custosRangeXorCount = \count($values);
-    if (
-        $__custosRangeXorCount < 2
-        || $__custosRangeXorCount === \PHP_INT_MAX
-        || \count($queries) < $__custosRangeXorCount
-    ) {
-        unset(
-            $__custosRangeXorCount,
-            $__custosRangeXorKey,
-            $__custosRangeXorValue,
-            $__custosRangeXorQuery,
-            $__custosRangeXorPrefix,
-            $__custosRangeXorPosition,
-            $__custosRangeXorOffset,
-            $__custosRangeXorLength,
-            $__custosRangeXorResult
-        );
-        $out = [];
-        foreach ($queries as $query) {
-            $mask = 0;
-            foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                $mask ^= $value;
-            }
-            $out[] = $mask;
-        }
-
-        return $out;
-    }
-    foreach ($values as $__custosRangeXorKey => $__custosRangeXorValue) {
-        if (
-            !\is_int($__custosRangeXorValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosRangeXorKey) !== null
-        ) {
-            unset(
-                $__custosRangeXorCount,
-                $__custosRangeXorKey,
-                $__custosRangeXorValue,
-                $__custosRangeXorQuery,
-                $__custosRangeXorPrefix,
-                $__custosRangeXorPosition,
-                $__custosRangeXorOffset,
-                $__custosRangeXorLength,
-                $__custosRangeXorResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $mask = 0;
-                foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                    $mask ^= $value;
-                }
-                $out[] = $mask;
-            }
-
-            return $out;
-        }
-    }
-    foreach ($queries as $__custosRangeXorKey => $__custosRangeXorQuery) {
-        if (
-            !\is_array($__custosRangeXorQuery)
-            || \count($__custosRangeXorQuery) !== 2
-            || !\array_key_exists(0, $__custosRangeXorQuery)
-            || !\array_key_exists(1, $__custosRangeXorQuery)
-            || !\is_int($__custosRangeXorQuery[0])
-            || !\is_int($__custosRangeXorQuery[1])
-            || $__custosRangeXorQuery[0] < 0
-            || $__custosRangeXorQuery[1] < 0
-            || \ReflectionReference::fromArrayElement($queries, $__custosRangeXorKey) !== null
-            || \ReflectionReference::fromArrayElement($__custosRangeXorQuery, 0) !== null
-            || \ReflectionReference::fromArrayElement($__custosRangeXorQuery, 1) !== null
-        ) {
-            unset(
-                $__custosRangeXorCount,
-                $__custosRangeXorKey,
-                $__custosRangeXorValue,
-                $__custosRangeXorQuery,
-                $__custosRangeXorPrefix,
-                $__custosRangeXorPosition,
-                $__custosRangeXorOffset,
-                $__custosRangeXorLength,
-                $__custosRangeXorResult
-            );
-            $out = [];
-            foreach ($queries as $query) {
-                $mask = 0;
-                foreach (array_slice($values, $query[0], $query[1]) as $value) {
-                    $mask ^= $value;
-                }
-                $out[] = $mask;
-            }
-
-            return $out;
-        }
-    }
-    $__custosRangeXorPrefix = array(0);
-    $__custosRangeXorPosition = 0;
-    foreach ($values as $__custosRangeXorValue) {
-        $__custosRangeXorPrefix[] = $__custosRangeXorPrefix[$__custosRangeXorPosition] ^ $__custosRangeXorValue;
-        $__custosRangeXorPosition++;
-    }
-    $__custosRangeXorResult = array();
-    foreach ($queries as $__custosRangeXorQuery) {
-        $__custosRangeXorOffset = $__custosRangeXorQuery[0];
-        $__custosRangeXorLength = $__custosRangeXorQuery[1];
-        if ($__custosRangeXorOffset >= $__custosRangeXorCount || $__custosRangeXorLength === 0) {
-            $__custosRangeXorResult[] = 0;
-            continue;
-        }
-        if ($__custosRangeXorLength > $__custosRangeXorCount - $__custosRangeXorOffset) {
-            $__custosRangeXorLength = $__custosRangeXorCount - $__custosRangeXorOffset;
-        }
-        $__custosRangeXorResult[] = $__custosRangeXorPrefix[$__custosRangeXorOffset + $__custosRangeXorLength] ^ $__custosRangeXorPrefix[$__custosRangeXorOffset];
-    }
-
-    return $__custosRangeXorResult;
-}
-```
-
-:::
 
 Reported:
 
@@ -176,15 +50,11 @@ Exclude altered operators, operands, bounds, initializers, keyed output, additio
 
 ## Fix
 
-From PHP 8.0 offer a risky guarded whole-callable rewrite. Require at least two values and at least as many queries as values. Fully validate all value cells as nonreferenced native integers, including negative values, and all query cells as nonreferenced exact two-element arrays with keys 0 and 1 containing nonreferenced nonnegative native integers. Otherwise run the original body after temporary cleanup.
-
-Build prefix XOR values in input iteration order, starting with integer zero. Answer each nonempty query by XORing the two bounding prefix values. Clamp length against the remaining input before adding offsets. Zero length and out-of-range offsets yield zero. Check prefix-table size and index arithmetic before indexed processing; unsupported sizes retain the original implementation. Preserve query order, sequential output keys and input pointer state. Negative offsets or lengths and unsupported values preserve native coercions, warnings, errors and side effects through fallback.
-
-Reject fixes around comments, ticks and line-number magic constants. Generated locals are fresh. Extra memory and eager validation require risky-fix opt-in.
+No quick-fix. A faster version can be written by hand: build a prefix table where each entry is the XOR of all earlier values, then answer each query by XORing the two prefix entries that bound its clamped range. This takes O(n + q) time with O(n) extra memory, but it only matches the original for integer values and queries holding non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction. The quick-fix requires PHP 8.0 or later.
+Diagnostics have no PHP-version restriction.
 
 ## Configure
 

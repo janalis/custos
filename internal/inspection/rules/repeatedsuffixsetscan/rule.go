@@ -20,8 +20,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	node, fixes := semanticquery.StringSetScan(ctx, n, true)
-	if node != nil {
-		ctx.ReportNode(node, message, fixes...)
+	if node := semanticquery.StringSetScan(ctx, n, true); node != nil {
+		ctx.ReportNode(node, message)
 	}
 }

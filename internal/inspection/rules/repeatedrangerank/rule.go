@@ -2,15 +2,12 @@
 package repeatedrangerank
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Sweep values once for range ranks: repeated slice scans can become O((n+q) log(n+q)) time with O(n+q) auxiliary space."
@@ -209,59 +206,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	ctx.ReportNode(outer, message, fix(ctx, n, body, values, queries)...)
-}
-
-func fix(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, values, queries string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	p := "$" + freshPrefix(scope)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	old := string(ctx.File.Src[body.Span().Start:body.Span().End])
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + old[1:len(old)-1]
-	template := `{
-@P@Count = \count($@VALUES@);
-@P@QueryCount = \count($@QUERIES@);
-if (@P@Count < 2 || @P@QueryCount < @P@Count || @P@Count === \PHP_INT_MAX) {@FALLBACK@}
-@P@Rows = array();
-@P@Position = 0;
-foreach ($@VALUES@ as @P@Key => @P@Value) {
-if (!\is_int(@P@Value) || \ReflectionReference::fromArrayElement($@VALUES@, @P@Key) !== null) {@FALLBACK@}
-@P@Rows[] = array(@P@Value, @P@Position);@P@Position++;
-}
-@P@Queries = array();@P@Ordinal = 0;
-foreach ($@QUERIES@ as @P@Key => @P@Query) {
-if (!\is_array(@P@Query) || \count(@P@Query) !== 3 || !\array_key_exists(0, @P@Query) || !\array_key_exists(1, @P@Query) || !\array_key_exists(2, @P@Query) || !\is_int(@P@Query[0]) || !\is_int(@P@Query[1]) || !\is_int(@P@Query[2]) || @P@Query[0] < 0 || @P@Query[1] < 0 || \ReflectionReference::fromArrayElement($@QUERIES@, @P@Key) !== null || \ReflectionReference::fromArrayElement(@P@Query, 0) !== null || \ReflectionReference::fromArrayElement(@P@Query, 1) !== null || \ReflectionReference::fromArrayElement(@P@Query, 2) !== null) {@FALLBACK@}
-@P@Start = @P@Query[0];if (@P@Start > @P@Count) {@P@Start = @P@Count;}
-@P@Length = @P@Query[1];if (@P@Length > @P@Count - @P@Start) {@P@Length = @P@Count - @P@Start;}
-@P@Queries[] = array(@P@Query[2], @P@Start, @P@Start + @P@Length, @P@Ordinal);@P@Ordinal++;
-}
-@P@Compare = static function (array @P@A, array @P@B) {return @P@A[0] <=> @P@B[0];};
-\usort(@P@Rows, @P@Compare);\usort(@P@Queries, @P@Compare);
-@P@Tree = \array_fill(0, @P@Count + 1, 0);
-@P@Result = \array_fill(0, @P@QueryCount, 0);
-@P@Prefix = static function (array @P@Items, int @P@Index) {
-@P@Sum = 0;
-while (@P@Index > 0) {@P@Sum += @P@Items[@P@Index];@P@Index -= @P@Index & (-@P@Index);}
-return @P@Sum;
-};
-@P@At = 0;
-foreach (@P@Queries as @P@Query) {
-while (@P@At < @P@Count && @P@Rows[@P@At][0] < @P@Query[0]) {
-@P@Index = @P@Rows[@P@At][1] + 1;
-while (@P@Index <= @P@Count) {@P@Tree[@P@Index]++;@P@Step = @P@Index & (-@P@Index);if (@P@Step > @P@Count - @P@Index) {break;}@P@Index += @P@Step;}
-@P@At++;
-}
-@P@Result[@P@Query[3]] = @P@Prefix(@P@Tree, @P@Query[2]) - @P@Prefix(@P@Tree, @P@Query[1]);
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@P@", p, "@VALUES@", values, "@QUERIES@", queries, "@FALLBACK@", fallback).Replace(template)
-	return []diagnostic.Fix{{Title: "Count slice ranks with an offline value sweep", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
+	ctx.ReportNode(outer, message)
 }
 
 func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
@@ -275,53 +220,3 @@ func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 	}
 	return nil, nil, true
 }
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn syntax.Node) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRangeRank"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range suffixes {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
-}
-
-var suffixes = [...]string{"Count", "QueryCount", "Rows", "Position", "Key", "Value", "Queries", "Ordinal", "Query", "Start", "Length", "Compare", "A", "B", "Tree", "Result", "Prefix", "Items", "Index", "Sum", "At", "Step"}

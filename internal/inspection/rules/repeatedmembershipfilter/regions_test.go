@@ -2,31 +2,12 @@ package repeatedmembershipfilter
 
 import (
 	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
-
-func regionRewrite(t testing.TB, src string) string {
-	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("region.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal(src, got)
-	}
-	out, _ := fixing.Apply([]byte(src), got[0].Fixes[0].Edits())
-	parsed := syntax.ParseBest("fixed.php", out, syntax.Options{})
-	if len(parsed.Errors) != 0 {
-		t.Fatal(string(out), parsed.Errors)
-	}
-	if again := engine(t, phpversion.PHP80).Analyze(parsed); len(again) > 0 {
-		t.Fatal(again)
-	}
-	return string(out)
-}
 
 func TestArrowAndCallableRegions(t *testing.T) {
 	for _, src := range []string{
@@ -36,27 +17,7 @@ func TestArrowAndCallableRegions(t *testing.T) {
 		`<?php class Finder{function f(array $items,array $hay){$result=[];foreach($items as $key=>$value){if(in_array($value,$hay,true)){$result[]=$value;} $last=$key;}return [$result,$last??null,$value??null];}}`,
 		`<?php $f=function(array $items,array $hay){$result=[];foreach($items as $value){if(!in_array($value,$hay,true)){$result[]=$value;}}return $result;};`,
 	} {
-		regionRewrite(t, src)
-	}
-}
-
-func TestArrowPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	src := `<?php function f(array $items,array $hay){echo 'begin';$result=array_filter($items,fn($item)=>in_array($item->getName(),$hay,true));echo 'end';return $result;}`
-	fixed := regionRewrite(t, src)
-	for _, hay := range []string{`[1,'2']`, `[true,null,[1]]`, `[new Value(9)]`, `$refs`, `[]`} {
-		tail := `class Value{function __construct(public $id){}function __destruct(){echo 'drop'.$this->id;}}class Item{function __construct(public $id){}function getName(){echo 'get'.$this->id;return new Value($this->id);}}$v=1;$refs=[&$v];$items=[3=>new Item(1),7=>new Item(2)];echo serialize(f($items,` + hay + `));unset($items,$refs);`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+tail).CombinedOutput()
-		if err != nil {
-			t.Fatal(err, string(before))
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+tail).CombinedOutput()
-		if err != nil || string(before) != string(after) {
-			t.Fatal(hay, err, string(before), string(after), fixed)
-		}
+		reported(t, phpversion.PHP80, src)
 	}
 }
 
@@ -89,6 +50,8 @@ func TestRegionBoundaries(t *testing.T) {
 		`<?php function f(array $items,array $hay){return array_filter(array:$items,callback:fn($x)=>in_array($x,$hay,true));}`,
 
 		`<?php function f(array $items,array $hay){return array_filter($items,fn($x)=>true);}`,
+		`<?php function f(array $items,array $hay){return array_filter($items,fn($x)=>in_array($x,$hay));}`,
+		`<?php function f(array $items,array $hay,bool $on){$out=[];if($on){foreach($items as $x){if(in_array($x,$hay,true)){$out[]=$x;}}}return $out;}`,
 		`<?php function f(array $items,array $hay){$out=[];foreach($items as $x){if(in_array($x,$hay,true)){$out[]=$x;}$hay=[];}return $out;}`,
 	} {
 		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
@@ -153,24 +116,6 @@ func TestComposerCallback(t *testing.T) {
 	}
 }
 
-func TestClosurePHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	src := `<?php function f(array $items,array $hay){echo 'before';$result=array_filter($items,static function($item)use($hay):bool{return !in_array($item->getName(),$hay,true);});echo 'after';return $result;}`
-	fixed := regionRewrite(t, src)
-	tail := `class Item{function __construct(public $id){}function getName(){echo 'get'.$this->id;return $this->id;}}echo serialize(f([3=>new Item(1),8=>new Item(2)],[1]));`
-	before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+tail).CombinedOutput()
-	if err != nil {
-		t.Fatal(err, string(before))
-	}
-	after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+tail).CombinedOutput()
-	if err != nil || string(before) != string(after) {
-		t.Fatal(err, string(before), string(after), fixed)
-	}
-}
-
 func TestFixedLocalListFilter(t *testing.T) {
 	src := `<?php function f(array $xs){$out=[];$hay=[1,2];foreach($xs as $x){if(in_array($x,$hay,true)){$out[]=$x;}}return $out;}`
 	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 0 {
@@ -219,7 +164,7 @@ func TestDefinedCallbackCaptures(t *testing.T) {
 		`<?php function f(array $xs,array $source){$hay=array_values($source);return array_filter($xs,fn($x)=>in_array($x,$hay,true));}`,
 		`<?php function f(array $xs,array $source){return (function()use($xs,$source){return array_filter($xs,fn($x)=>in_array($x,$source,true));})();}`,
 	} {
-		regionRewrite(t, src)
+		reported(t, phpversion.PHP80, src)
 	}
 	src := `<?php /** @var array $hay */ $result=array_filter([],fn($x)=>in_array($x,$hay,true));`
 	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
@@ -231,43 +176,6 @@ func TestDefinedCallbackCaptures(t *testing.T) {
 func TestCaptureInitializationInvalidated(t *testing.T) {
 	for _, before := range []string{`$hay=array_values($xs);unset($hay);`, `eval('unset($hay);');`, `include 'unknown.php';`, `$name='hay';unset($$name);`} {
 		src := `<?php function f(array $xs,array $hay){` + before + `/** @var array $hay */return array_filter([],fn($x)=>in_array($x,$hay,true));}`
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 0 {
-			t.Fatal(src, got)
-		}
-	}
-}
-
-func TestCallbackScopeEffectsHaveNoFix(t *testing.T) {
-	for _, needle := range []string{`extract($item)`, `get_defined_vars()`, `compact($item)`, `$item()`, `include $item`} {
-		src := `<?php function f(array $items,array $hay){return array_filter($items,fn($item)=>in_array(` + needle + `,$hay,true));}`
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-		if len(got) > 1 || (len(got) == 1 && len(got[0].Fixes) != 0) {
-			t.Fatal(src, got)
-		}
-	}
-}
-
-func TestCallbackFactoryFrameIsReleased(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	src := `<?php function f(array $items,array $hay){return array_filter($items,fn($item)=>in_array($item->depth(),$hay,true));}`
-	fixed := regionRewrite(t, src)
-	tail := `class Item{function depth(){echo "depth".count(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));return count(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS));}}echo serialize(f([new Item()],[3,4]));`
-	before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+tail).CombinedOutput()
-	if err != nil {
-		t.Fatal(err, string(before))
-	}
-	after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+tail).CombinedOutput()
-	if err != nil || string(before) != string(after) {
-		t.Fatal(err, string(before), string(after), fixed)
-	}
-}
-
-func TestLineConstantsPreventFilterRewrites(t *testing.T) {
-	for _, src := range []string{example + `echo __LINE__;`, `<?php function f(array $items,array $hay){return array_filter($items,fn($item)=>in_array(__LINE__,$hay,true));}`} {
 		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)

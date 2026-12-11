@@ -17,7 +17,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := inspect(ctx, n); node != nil {
-		ctx.ReportNode(node, "Track the cheapest earlier price: quadratic stock-profit scans can become O(n) time with O(1) auxiliary space.", fixes...)
+	if node := inspect(ctx, n); node != nil {
+		ctx.ReportNode(node, "Track the cheapest earlier price: quadratic stock-profit scans can become O(n) time with O(1) auxiliary space.")
 	}
 }

@@ -1,16 +1,15 @@
 <?php
 function reversed(array $items) {
-foreach ($items as $__custosPrependKey => $__custosPrependValue) {
-if ((!\is_scalar($__custosPrependValue) && $__custosPrependValue !== null) || \ReflectionReference::fromArrayElement($items, $__custosPrependKey) !== null) {unset($__custosPrependKey,$__custosPrependValue,$__custosPrependResult);
-    $result = [];
-    foreach ($items as $value) {
-        array_unshift($result, $value);
+    foreach ($items as $__custosKey => $__custosValue) {
+        if (!\is_scalar($__custosValue ?? 0) || \ReflectionReference::fromArrayElement($items, $__custosKey) !== null) {
+            unset($__custosKey, $__custosValue);
+            $result = [];
+            foreach ($items as $value) {
+                array_unshift($result, $value);
+            }
+            return $result;
+        }
     }
-    return $result;
-}
-}
-unset($__custosPrependKey, $__custosPrependValue);
-$__custosPrependResult = \array_reverse(\array_values($items));
-\reset($__custosPrependResult);
-return $__custosPrependResult;
+
+    return \array_reverse(\array_values($items));
 }

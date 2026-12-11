@@ -6,7 +6,7 @@ title: QuadraticNextGreaterElement
 
 # QuadraticNextGreaterElement
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Replace repeated searches for the first later greater value with a monotonic sta
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13,14,15,16} [Before]
+```php{7,8,9,10,11,12,13,14,15,16}
 <?php
 
 function nextGreater(array $values)
@@ -37,86 +35,6 @@ function nextGreater(array $values)
     return $out;
 }
 ```
-
-```php [After fix]
-<?php
-
-function nextGreater(array $values)
-{
-    $__custosNextGreater43_0Count = \count($values);
-    $__custosNextGreater43_0Ok = true;
-    $__custosNextGreater43_0Ordinal = 0;
-    foreach ($values as $__custosNextGreater43_0Key => $__custosNextGreater43_0Value) {
-        if (
-            $__custosNextGreater43_0Key !== $__custosNextGreater43_0Ordinal
-            || !\is_int($__custosNextGreater43_0Value)
-            || \ReflectionReference::fromArrayElement($values, $__custosNextGreater43_0Key) !== null
-        ) {
-            $__custosNextGreater43_0Ok = false;
-            break;
-        }
-        $__custosNextGreater43_0Ordinal++;
-    }
-    unset($__custosNextGreater43_0Key, $__custosNextGreater43_0Value);
-    if ($__custosNextGreater43_0Ok) {
-        $out = \array_fill(0, $__custosNextGreater43_0Count, null);
-        $__custosNextGreater43_0Stack = array();
-        $__custosNextGreater43_0Top = 0;
-        foreach ($values as $__custosNextGreater43_0Key => $__custosNextGreater43_0Value) {
-            while (
-                $__custosNextGreater43_0Top > 0
-                && $values[$__custosNextGreater43_0Stack[$__custosNextGreater43_0Top - 1]] < $__custosNextGreater43_0Value
-            ) {
-                $__custosNextGreater43_0Top--;
-                $__custosNextGreater43_0Position = $__custosNextGreater43_0Stack[$__custosNextGreater43_0Top];
-                $out[$__custosNextGreater43_0Position] = $__custosNextGreater43_0Value;
-                unset($__custosNextGreater43_0Stack[$__custosNextGreater43_0Top]);
-            }
-            $__custosNextGreater43_0Stack[$__custosNextGreater43_0Top] = $__custosNextGreater43_0Key;
-            $__custosNextGreater43_0Top++;
-        }
-        unset(
-            $__custosNextGreater43_0Count,
-            $__custosNextGreater43_0Ordinal,
-            $__custosNextGreater43_0Key,
-            $__custosNextGreater43_0Value,
-            $__custosNextGreater43_0Ok,
-            $__custosNextGreater43_0Stack,
-            $__custosNextGreater43_0Top,
-            $__custosNextGreater43_0Position
-        );
-
-        return $out;
-    }
-    unset(
-        $__custosNextGreater43_0Count,
-        $__custosNextGreater43_0Ordinal,
-        $__custosNextGreater43_0Key,
-        $__custosNextGreater43_0Value,
-        $__custosNextGreater43_0Ok,
-        $__custosNextGreater43_0Stack,
-        $__custosNextGreater43_0Top,
-        $__custosNextGreater43_0Position
-    );
-
-    $size = count($values);
-    $out = [];
-    for ($i = 0; $i < $size; ++$i) {
-        $next = null;
-        for ($j = $i + 1; $j < $size; ++$j) {
-            if ($values[$j] > $values[$i]) {
-                $next = $values[$j];
-                break;
-            }
-        }
-        $out[] = $next;
-    }
-
-    return $out;
-}
-```
-
-:::
 
 Reported:
 
@@ -132,9 +50,7 @@ All roles use distinct ordinary locals. Count resolves to the global builtin wit
 
 ## Fix
 
-Offer a risky monotonic-stack optimization on PHP 8.0 or later. Validate the entire input as a native integer list without reference cells. Other arrays execute the original body after every generated temporary has been cleared, preserving comparisons, warnings, errors and object lifetimes.
-
-Initialize every output position to null. Keep unresolved input positions on a decreasing stack. A new value resolves and removes every stack position having a strictly smaller value, then joins the stack itself. Equal values do not resolve each other. Each position is pushed and removed at most once. Preserve the first later greater value, output order, null for unresolved positions, empty input, keys and input pointers. Earlier inspection and extra storage require risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+No quick-fix. A hand-written version keeps a stack of positions whose next greater value is still unknown, with their values decreasing from bottom to top. Each new value pops and resolves every position holding a strictly smaller value, then pushes its own position, so every position enters and leaves the stack once: O(n) time with O(n) extra memory. It relies on a list with consecutive integer keys and integer values whose comparisons have no side effects. It is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## PHP versions
 

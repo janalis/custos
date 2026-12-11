@@ -2,15 +2,12 @@
 package quadraticequalpaircount
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Count prior occurrences: O(n²) strict pair comparisons become expected O(n) time with O(n) auxiliary space; count each unordered equal pair once."
@@ -28,30 +25,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(loop, message)
-		return
-	}
-	p := freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + p + "Counts," + p + "Key," + p + "Value," + p + "Expected," + p + "Hash," + p + "Prior," + p + "Total);" + body[1:len(body)-1]
-	template := `{
-@P@Counts = array();
-@P@Total = 0;
-@P@Expected = 0;
-foreach (@INPUT@ as @P@Key => @P@Value) {
-if (@P@Key !== @P@Expected || (!\is_int(@P@Value) && !\is_string(@P@Value)) || \ReflectionReference::fromArrayElement(@INPUT@, @P@Key) !== null) {@FALLBACK@}
-@P@Expected++;
-@P@Hash = (\is_int(@P@Value) ? 'i:' : 's:') . @P@Value;
-@P@Prior = isset(@P@Counts[@P@Hash]) ? @P@Counts[@P@Hash] : 0;
-if (@P@Prior > \PHP_INT_MAX - @P@Total) {@FALLBACK@}
-@P@Total += @P@Prior;
-@P@Counts[@P@Hash] = @P@Prior + 1;
-}
-return @P@Total;
-}`
-	text := strings.NewReplacer("@INPUT@", "$"+fn.Params[0].Var.Name, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(loop, message, diagnostic.Fix{Title: "Count equal pairs from prior frequencies (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(loop, message)
 }
 
 func variable(n syntax.Node) string {
@@ -194,32 +168,6 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.For, bool) {
 		return nil, false
 	}
 	return outer, true
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosEqualPairs"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Counts", "Key", "Value", "Expected", "Hash", "Prior", "Total"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
 }
 
 type ticksKey struct{}

@@ -3,11 +3,9 @@ package repeatednearestvaluescan
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
-	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestRejectedShapes(t *testing.T) {
@@ -102,7 +100,7 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixGuardsAndNames(t *testing.T) {
+func TestBarriersKeepReporting(t *testing.T) {
 	for _, src := range []string{strings.Replace(original, "$out=[];", "/* keep */$out=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;"} {
 		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
@@ -113,25 +111,5 @@ func TestFixGuardsAndNames(t *testing.T) {
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
-	src := strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)
-	f := syntax.ParseBest("strict.php", []byte(src), syntax.Options{})
-	if observableFile(f) {
-		t.Fatal("strict_types")
-	}
-	f.Memo(fileMemo{}, func() any { return true })
-	if observableFile(f) {
-		t.Fatal("memo replaced")
-	}
-	rewritten(t, src)
-	src = strings.NewReplacer("$values", "$__custosNearestRows", "$queries", "$__custosNearest1Query", "$out", "$__custosNearest2Result").Replace(original)
-	fixed := rewritten(t, src)
-	if !strings.Contains(fixed, "$__custosNearest3Rows") {
-		t.Fatal(fixed)
-	}
-	src = strings.ReplaceAll(original, "$out", "$__custosNearest"+strings.Repeat("_", 1<<17)+"Result")
-	start := testbudget.CPU()
-	rewritten(t, src)
-	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {
-		t.Fatal(elapsed)
-	}
+	reported(t, strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1))
 }

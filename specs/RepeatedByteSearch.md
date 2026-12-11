@@ -30,7 +30,7 @@ Here n is the text byte length and m is the needle count. The position table has
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that every needle is a string of exactly one byte and no needle element is a reference. An empty needle array returns an empty result without scanning the text. Otherwise scan the text once, recording the first offset of each byte using its ordinal value, then look up each needle in the original needle order. Preserve offset zero as an integer and return false for absent bytes. NUL bytes, arbitrary byte values and malformed UTF-8 are valid single-byte inputs. Unsupported needles, including empty strings, longer strings, objects and referenced cells, run the original algorithm after generated temporary references have been released. Fully qualified builtin names prevent namespace shadowing. Extra table storage and eager needle inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+No quick-fix. When every needle is a one-byte string held without references, scan the text once to record the first offset of each byte value in a table of at most 256 entries, then look each needle up in that table, keeping offset zero as an integer and returning false for absent bytes. This takes O(n+m) time. The rewrite is left to the developer because a safe automatic version would have to validate every needle and keep the original loop as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -38,7 +38,7 @@ None.
 
 ## PHP versions
 
-The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -53,58 +53,6 @@ function positions(string $text, array $needles)
     }</warning>
 
     return $result;
-}
-```
-
-```php
-<?php
-
-function positions(string $text, array $needles)
-{
-    foreach ($needles as $__custosByteSearchKey => $__custosByteSearchValue) {
-        if (
-            !\is_string($__custosByteSearchValue)
-            || \strlen($__custosByteSearchValue) !== 1
-            || \ReflectionReference::fromArrayElement($needles, $__custosByteSearchKey) !== null
-        ) {
-            unset(
-                $__custosByteSearchKey,
-                $__custosByteSearchValue,
-                $__custosByteSearchOffsets,
-                $__custosByteSearchLength,
-                $__custosByteSearchIndex,
-                $__custosByteSearchByte,
-                $__custosByteSearchResult
-            );
-            $result = [];
-            foreach ($needles as $needle) {
-                $result[] = strpos($text, $needle);
-            }
-
-            return $result;
-        }
-    }
-    unset($__custosByteSearchKey, $__custosByteSearchValue);
-    if ($needles === array()) {
-        return array();
-    }
-    $__custosByteSearchOffsets = array();
-    $__custosByteSearchLength = \strlen($text);
-    for ($__custosByteSearchIndex = 0; $__custosByteSearchIndex < $__custosByteSearchLength; ++$__custosByteSearchIndex) {
-        $__custosByteSearchByte = \ord($text[$__custosByteSearchIndex]);
-        if (!isset($__custosByteSearchOffsets[$__custosByteSearchByte])) {
-            $__custosByteSearchOffsets[$__custosByteSearchByte] = $__custosByteSearchIndex;
-        }
-    }
-    $__custosByteSearchResult = array();
-    foreach ($needles as $__custosByteSearchValue) {
-        $__custosByteSearchByte = \ord($__custosByteSearchValue);
-        $__custosByteSearchResult[] = isset(
-            $__custosByteSearchOffsets[$__custosByteSearchByte]
-        ) ? $__custosByteSearchOffsets[$__custosByteSearchByte] : false;
-    }
-
-    return $__custosByteSearchResult;
 }
 ```
 

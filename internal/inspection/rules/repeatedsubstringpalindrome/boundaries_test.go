@@ -93,8 +93,7 @@ func TestGuardedScopes(t *testing.T) {
 		}
 	}
 	src := strings.Replace(original, "function palindromeRanges", "$f=function", 1) + ";"
-	rewritten(t, strings.Replace(src, "){", ")use($other){", 1))
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosPalindromeCount"))
+	reported(t, strings.Replace(src, "){", ")use($other){", 1))
 	for _, src := range []string{"<?php function f(){}", "<?php function f(string $text,array $queries);", strings.ReplaceAll(original, "$queries", "$text")} {
 		if got := engine(t).Analyze(syntax.ParseBest("skip.php", []byte(src), syntax.Options{Permissive: true})); len(got) > 0 {
 			t.Fatal(got)
@@ -102,10 +101,4 @@ func TestGuardedScopes(t *testing.T) {
 	}
 	f := syntax.ParseBest("plain.php", []byte("<?php 1;"), syntax.Options{})
 	callable(f)
-	f = syntax.ParseBest("memo.php", []byte(original), syntax.Options{})
-	engine(t).Analyze(f)
-	if value := f.Memo(ticksMemo{}, func() any { t.Fatal("source scan repeated"); return true }); value != false {
-		t.Fatal(value)
-	}
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosPalindrome"+strings.Repeat("_", 1<<17)+"Result"))
 }

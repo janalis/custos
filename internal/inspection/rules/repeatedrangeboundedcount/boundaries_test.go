@@ -103,35 +103,13 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixGuardsAndNames(t *testing.T) {
-	for _, src := range []string{strings.Replace(original, "$out=[];", "/* keep */$out=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;"} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 0 {
-			t.Fatal(src, got)
-		}
+func TestFormerFixGuards(t *testing.T) {
+	for _, src := range []string{strings.Replace(original, "$out=[];", "/* keep */$out=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;", strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)} {
+		reported(t, src)
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(original), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 0 {
-		t.Fatal(got)
-	}
-	src := strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)
-	f := syntax.ParseBest("strict.php", []byte(src), syntax.Options{})
-	if fileHasTicks(f) {
-		t.Fatal("strict_types")
-	}
-	f.Memo(ticksMemo{}, func() any { return true })
-	if fileHasTicks(f) {
-		t.Fatal("memo replaced")
-	}
-	rewritten(t, src)
-	src = strings.NewReplacer("$values", "$__custosBoundedCountRows", "$queries", "$__custosBoundedCount1Query", "$out", "$__custosBoundedCount2Result").Replace(original)
-	fixed := rewritten(t, src)
-	if !strings.Contains(fixed, "$__custosBoundedCount3Rows") {
-		t.Fatal(fixed)
-	}
-	src = strings.ReplaceAll(original, "$out", "$__custosBoundedCount"+strings.Repeat("_", 1<<17)+"Result")
+	src := strings.ReplaceAll(original, "$out", "$__custosBoundedCount"+strings.Repeat("_", 1<<17)+"Result")
 	start := testbudget.CPU()
-	rewritten(t, src)
+	reported(t, src)
 	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {
 		t.Fatal(elapsed)
 	}

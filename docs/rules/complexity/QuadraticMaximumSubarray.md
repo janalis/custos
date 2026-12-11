@@ -6,7 +6,7 @@ title: QuadraticMaximumSubarray
 
 # QuadraticMaximumSubarray
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Replace a canonical quadratic maximum-subarray scan with a linear running sum.
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13,14,15} [Before]
+```php{7,8,9,10,11,12,13,14,15}
 <?php
 
 function maximumSum(array $values)
@@ -36,84 +34,6 @@ function maximumSum(array $values)
     return $best;
 }
 ```
-
-```php [After fix]
-<?php
-
-function maximumSum(array $values)
-{
-    $__custosMaximumSum42_0Count = \count($values);
-    $__custosMaximumSum42_0Bound = $__custosMaximumSum42_0Count === 0 ? \PHP_INT_MAX : \intdiv(
-        \PHP_INT_MAX,
-        $__custosMaximumSum42_0Count
-    );
-    $__custosMaximumSum42_0Ok = true;
-    $__custosMaximumSum42_0Ordinal = 0;
-    foreach ($values as $__custosMaximumSum42_0Key => $__custosMaximumSum42_0Value) {
-        if (
-            $__custosMaximumSum42_0Key !== $__custosMaximumSum42_0Ordinal
-            || !\is_int($__custosMaximumSum42_0Value)
-            || $__custosMaximumSum42_0Value < -$__custosMaximumSum42_0Bound
-            || $__custosMaximumSum42_0Value > $__custosMaximumSum42_0Bound
-            || \ReflectionReference::fromArrayElement($values, $__custosMaximumSum42_0Key) !== null
-        ) {
-            $__custosMaximumSum42_0Ok = false;
-            break;
-        }
-        $__custosMaximumSum42_0Ordinal++;
-    }
-    unset($__custosMaximumSum42_0Key, $__custosMaximumSum42_0Value);
-    if ($__custosMaximumSum42_0Ok) {
-        $__custosMaximumSum42_0Current = 0;
-        $best = 0;
-        foreach ($values as $__custosMaximumSum42_0Value) {
-            $__custosMaximumSum42_0Current += $__custosMaximumSum42_0Value;
-            if ($__custosMaximumSum42_0Current < 0) {
-                $__custosMaximumSum42_0Current = 0;
-            }
-            if ($__custosMaximumSum42_0Current > $best) {
-                $best = $__custosMaximumSum42_0Current;
-            }
-        }
-        unset(
-            $__custosMaximumSum42_0Count,
-            $__custosMaximumSum42_0Bound,
-            $__custosMaximumSum42_0Ordinal,
-            $__custosMaximumSum42_0Key,
-            $__custosMaximumSum42_0Value,
-            $__custosMaximumSum42_0Ok,
-            $__custosMaximumSum42_0Current
-        );
-
-        return $best;
-    }
-    unset(
-        $__custosMaximumSum42_0Count,
-        $__custosMaximumSum42_0Bound,
-        $__custosMaximumSum42_0Ordinal,
-        $__custosMaximumSum42_0Key,
-        $__custosMaximumSum42_0Value,
-        $__custosMaximumSum42_0Ok,
-        $__custosMaximumSum42_0Current
-    );
-
-    $size = count($values);
-    $best = 0;
-    for ($i = 0; $i < $size; ++$i) {
-        $sum = 0;
-        for ($j = $i; $j < $size; ++$j) {
-            $sum += $values[$j];
-            if ($sum > $best) {
-                $best = $sum;
-            }
-        }
-    }
-
-    return $best;
-}
-```
-
-:::
 
 Reported:
 
@@ -129,9 +49,7 @@ All roles use distinct ordinary locals. Count must resolve to the global builtin
 
 ## Fix
 
-Offer a risky guarded Kadane optimization on PHP 8.0 or later. Use it only for native integer lists with no reference cells. For a nonempty input of length n, require every value to lie between minus floor(PHP_INT_MAX / n) and plus floor(PHP_INT_MAX / n). Validate every element before processing the list. This bounds every contiguous sum and prevents either algorithm from overflowing into floating point. An empty input returns zero without dividing by zero.
-
-Start the current and best sums at zero. Add each value to the current sum, reset negative current sums to zero, and retain the greatest current sum. Return zero for empty or all-negative lists, preserving the original allowance of an empty subarray. Unsupported values, reference cells, nonlists and unsafe integer magnitudes execute the original body after every generated temporary has been cleared. Preserve original comparisons, errors, object lifetimes, input keys and input pointers. Earlier input inspection is observable in principle, so the quick-fix requires risky opt-in. Fresh local names must avoid existing locals and nested captures. Clear temporaries before returning.
+No quick-fix. Kadane's algorithm finds the same answer in one pass: keep a current sum that restarts at zero whenever it goes negative, and raise the best sum whenever the current sum exceeds it, for O(n) time and O(1) extra space. It matches the original only for lists of integers small enough that no contiguous sum overflows into a float, and with no reference elements. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

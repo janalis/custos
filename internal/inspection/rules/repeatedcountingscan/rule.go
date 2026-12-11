@@ -2,13 +2,9 @@
 package repeatedcountingscan
 
 import (
-	"strings"
-
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 type rule struct{}
@@ -23,40 +19,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(shape.outer, "Count rows once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero counts and native result keys.")
-		return
-	}
-	p := "$__custosCounting"
-	for strings.Contains(string(ctx.File.Src[fn.Span().Start:fn.Span().End]), p) {
-		p += "_"
-	}
-	raw := func(n syntax.Node) string { return string(ctx.File.Src[n.Span().Start:n.Span().End]) }
-	keys, rows := "$"+fn.Params[0].Var.Name, "$"+fn.Params[1].Var.Name
-	field := raw(shape.field)
-	old := raw(fn.Body)
-	cleanup := "unset(" + p + "Buckets," + p + "Key," + p + "Row," + p + "Field," + p + "Index," + p + "Result," + p + "Position," + p + "FieldKey);"
-	fallback := cleanup + old[1:len(old)-1]
-	// Tokens are substituted after formatting to keep the generated PHP readable.
-	template := `{
-if (!\is_array(@KEYS@) || !\is_array(@ROWS@)) {@FALLBACK@}
-foreach (@KEYS@ as @P@Position => @P@Key) {if ((!\is_int(@P@Key) && !\is_string(@P@Key)) || \ReflectionReference::fromArrayElement(@KEYS@, @P@Position) !== null) {@FALLBACK@}}
-@P@Buckets = array();
-foreach (@ROWS@ as @P@Position => @P@Row) {
-if (\ReflectionReference::fromArrayElement(@ROWS@, @P@Position) !== null || !\is_array(@P@Row) || !\array_key_exists(@FIELD@, @P@Row) || (!\is_int(@P@Row[@FIELD@]) && !\is_string(@P@Row[@FIELD@]))) {@FALLBACK@}
-foreach (@P@Row as @P@FieldKey => @P@Field) {if ((!\is_scalar(@P@Field) && @P@Field !== null) || \ReflectionReference::fromArrayElement(@P@Row, @P@FieldKey) !== null) {@FALLBACK@}}
-@P@Index = (\is_int(@P@Row[@FIELD@]) ? 'i:' : 's:') . @P@Row[@FIELD@];
-@P@Buckets[@P@Index] = isset(@P@Buckets[@P@Index]) ? @P@Buckets[@P@Index] + 1 : 1;
-}
-@P@Result = array();
-foreach (@KEYS@ as @P@Key) {
-@P@Index = (\is_int(@P@Key) ? 'i:' : 's:') . @P@Key;
-@P@Result[@P@Key] = isset(@P@Buckets[@P@Index]) ? @P@Buckets[@P@Index] : 0;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@KEYS@", keys, "@ROWS@", rows, "@FIELD@", field, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(shape.outer, "Count rows once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero counts and native result keys.", diagnostic.Fix{Title: "Index counting rows (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(shape.outer, "Count rows once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero counts and native result keys.")
 }
 
 type counting struct {

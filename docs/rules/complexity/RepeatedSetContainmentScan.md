@@ -6,7 +6,7 @@ title: RepeatedSetContainmentScan
 
 # RepeatedSetContainmentScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Index strict membership once when a pure function checks that every needle occur
 
 ## Example
 
-::: code-group
-
-```php{5,6,7,8,9} [Before]
+```php{5,6,7,8,9}
 <?php
 
 function containsAll(array $needles, array $haystack)
@@ -30,72 +28,6 @@ function containsAll(array $needles, array $haystack)
     return true;
 }
 ```
-
-```php [After fix]
-<?php
-
-function containsAll(array $needles, array $haystack)
-{
-    if ($needles === array()) {
-        return true;
-    }
-    foreach ($needles as $__custosContainmentKey => $__custosContainmentValue) {
-        if (
-            (!\is_int($__custosContainmentValue) && !\is_string($__custosContainmentValue))
-            || \ReflectionReference::fromArrayElement($needles, $__custosContainmentKey) !== null
-        ) {
-            unset(
-                $__custosContainmentKey,
-                $__custosContainmentValue,
-                $__custosContainmentTypedKey,
-                $__custosContainmentSeen
-            );
-            foreach ($needles as $needle) {
-                if (!in_array($needle, $haystack, true)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-    }
-    unset($__custosContainmentKey, $__custosContainmentValue);
-    $__custosContainmentSeen = array();
-    foreach ($haystack as $__custosContainmentKey => $__custosContainmentValue) {
-        if (
-            (!\is_int($__custosContainmentValue) && !\is_string($__custosContainmentValue))
-            || \ReflectionReference::fromArrayElement($haystack, $__custosContainmentKey) !== null
-        ) {
-            unset(
-                $__custosContainmentKey,
-                $__custosContainmentValue,
-                $__custosContainmentTypedKey,
-                $__custosContainmentSeen
-            );
-            foreach ($needles as $needle) {
-                if (!in_array($needle, $haystack, true)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-        $__custosContainmentTypedKey = (\is_int($__custosContainmentValue) ? 'i:' : 's:').$__custosContainmentValue;
-        $__custosContainmentSeen[$__custosContainmentTypedKey] = true;
-    }
-    unset($__custosContainmentKey, $__custosContainmentValue);
-    foreach ($needles as $__custosContainmentValue) {
-        $__custosContainmentTypedKey = (\is_int($__custosContainmentValue) ? 'i:' : 's:').$__custosContainmentValue;
-        if (!isset($__custosContainmentSeen[$__custosContainmentTypedKey])) {
-            return false;
-        }
-    }
-
-    return true;
-}
-```
-
-:::
 
 Reported:
 
@@ -113,11 +45,13 @@ Reference or keyed iteration, loose membership, different branches or returns, n
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Empty needles return true without examining the haystack. Otherwise validate both arrays as integer or string values with no referenced elements. Build a haystack set using distinct integer and string key prefixes, then look up each needle without consuming entries. Preserve strict distinctions such as integer 1 versus string '1', binary strings and repeated needles. Any unsupported value or referenced cell runs the original function body after all generated temporary references are released. Fully qualified builtin validation prevents namespace shadowing. Extra set storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+No quick-fix.
+
+When both arrays hold only integers or strings and no element is a reference, the haystack can be turned into a lookup table once, keeping integers and strings apart so that 1 and '1' stay distinct, and each needle is then checked in constant time; the cost drops to the sum of both lengths at the price of a table as large as the haystack. Other values need the original strict scan, so a hand-written version must validate the inputs first and fall back. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## PHP versions
 
-The diagnostic has no version gating. The quick-fix requires PHP 8.0 or later.
+No gating.
 
 ## Configure
 

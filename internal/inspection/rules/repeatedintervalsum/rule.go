@@ -2,14 +2,11 @@
 package repeatedintervalsum
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Sort once for interval sums: repeated scans can become expected O((n+q)*log(n)) time."
@@ -119,11 +116,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
 		return
 	}
-	var fixes []diagnostic.Fix
-	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		fixes = []diagnostic.Fix{optimize(ctx, fn, values, queries)}
-	}
-	ctx.ReportNode(outer, message, fixes...)
+	ctx.ReportNode(outer, message)
 }
 
 func text(ctx *analysis.Context, n syntax.Node) string {
@@ -186,82 +179,4 @@ func integer(e syntax.Expr, value string) bool {
 func field(e syntax.Expr, query, key string) bool {
 	f, ok := e.(*syntax.ArrayDimFetch)
 	return ok && !f.Curly && variable(f.Var) == query && integer(f.Dim, key)
-}
-
-func optimize(ctx *analysis.Context, fn *syntax.Function, values, queries string) diagnostic.Fix {
-	const base = "__custosIntervalSum"
-	suffixes := []string{"Key", "Value", "Length", "Total", "Sorted", "Prefix", "Running", "Query", "Low", "High", "Left", "Right", "Mid", "Lower", "Upper", "Result"}
-	used := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			used[v.Name] = true
-		}
-		return true
-	})
-	prefix := base
-	for candidate := 1; ; candidate++ {
-		free := true
-		for _, suffix := range suffixes {
-			if used[prefix+suffix] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-		prefix = fmt.Sprintf("%s%d", base, candidate)
-	}
-	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-@PREFIX@Length = \count(@VALUES@);
-if (@PREFIX@Length < 2 || \count(@QUERIES@) < @PREFIX@Length) {@FALLBACK@}
-@PREFIX@Total = 0;
-foreach (@VALUES@ as @PREFIX@Key => @PREFIX@Value) {
-if (!\is_int(@PREFIX@Value) || @PREFIX@Value < 0 || \ReflectionReference::fromArrayElement(@VALUES@, @PREFIX@Key) !== null || @PREFIX@Value > \PHP_INT_MAX - @PREFIX@Total) {@FALLBACK@}
-@PREFIX@Total += @PREFIX@Value;
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-foreach (@QUERIES@ as @PREFIX@Key => @PREFIX@Query) {
-if (\ReflectionReference::fromArrayElement(@QUERIES@, @PREFIX@Key) !== null || !\is_array(@PREFIX@Query) || \count(@PREFIX@Query) !== 2 || !\array_key_exists(0, @PREFIX@Query) || !\array_key_exists(1, @PREFIX@Query) || !\is_int(@PREFIX@Query[0]) || !\is_int(@PREFIX@Query[1]) || \ReflectionReference::fromArrayElement(@PREFIX@Query, 0) !== null || \ReflectionReference::fromArrayElement(@PREFIX@Query, 1) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@Key, @PREFIX@Query);
-@PREFIX@Sorted = \array_values(@VALUES@);
-\sort(@PREFIX@Sorted, \SORT_REGULAR);
-@PREFIX@Prefix = array(0);
-@PREFIX@Running = 0;
-foreach (@PREFIX@Sorted as @PREFIX@Value) {@PREFIX@Running += @PREFIX@Value; @PREFIX@Prefix[] = @PREFIX@Running;}
-@PREFIX@Result = array();
-foreach (@QUERIES@ as @PREFIX@Query) {
-@PREFIX@Low = @PREFIX@Query[0];
-@PREFIX@High = @PREFIX@Query[1];
-if (@PREFIX@Low > @PREFIX@High) {@PREFIX@Result[] = 0; continue;}
-@PREFIX@Left = 0;
-@PREFIX@Right = @PREFIX@Length;
-while (@PREFIX@Left < @PREFIX@Right) {
-@PREFIX@Mid = @PREFIX@Left + \intdiv(@PREFIX@Right - @PREFIX@Left, 2);
-if (@PREFIX@Sorted[@PREFIX@Mid] < @PREFIX@Low) {@PREFIX@Left = @PREFIX@Mid + 1;} else {@PREFIX@Right = @PREFIX@Mid;}
-}
-@PREFIX@Lower = @PREFIX@Left;
-@PREFIX@Left = 0;
-@PREFIX@Right = @PREFIX@Length;
-while (@PREFIX@Left < @PREFIX@Right) {
-@PREFIX@Mid = @PREFIX@Left + \intdiv(@PREFIX@Right - @PREFIX@Left, 2);
-if (@PREFIX@Sorted[@PREFIX@Mid] <= @PREFIX@High) {@PREFIX@Left = @PREFIX@Mid + 1;} else {@PREFIX@Right = @PREFIX@Mid;}
-}
-@PREFIX@Upper = @PREFIX@Left;
-@PREFIX@Result[] = @PREFIX@Prefix[@PREFIX@Upper] - @PREFIX@Prefix[@PREFIX@Lower];
-}
-return @PREFIX@Result;
-}`
-	replacement := strings.NewReplacer("@VALUES@", "$"+values, "@QUERIES@", "$"+queries, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Index integer interval sums (eager validation, sorting and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
 }

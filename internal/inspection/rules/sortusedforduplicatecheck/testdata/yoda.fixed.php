@@ -1,21 +1,19 @@
 <?php
 function duplicates(array $items) {
-$__custosDuplicateSeen = array();
-$__custosDuplicateDuplicate = false;
-foreach ($items as $__custosDuplicateKey => $__custosDuplicateValue) {
-if (!\is_int($__custosDuplicateValue) || \ReflectionReference::fromArrayElement($items, $__custosDuplicateKey) !== null) {unset($__custosDuplicateKey,$__custosDuplicateValue,$__custosDuplicateSeen,$__custosDuplicateDuplicate);
-    sort($items);
-    for ($i = 1; $i < count($items); $i++) {
-        if ($items[$i - 1] === $items[$i]) {
-            return true;
+    foreach ($items as $__custosKey => $__custosValue) {
+        if (!\is_int($__custosValue) || \ReflectionReference::fromArrayElement($items, $__custosKey) !== null) {
+            unset($__custosKey, $__custosValue);
+            sort($items);
+            for ($i = 1; $i < count($items); $i++) {
+                if ($items[$i - 1] === $items[$i]) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
-    return false;
-}
-if (isset($__custosDuplicateSeen[$__custosDuplicateValue])) {$__custosDuplicateDuplicate = true;}
-$__custosDuplicateSeen[$__custosDuplicateValue] = true;
-}
-return $__custosDuplicateDuplicate;
+
+    return \count(\array_flip($items)) !== \count($items);
 }
 
 function looseDuplicates(array $items) {

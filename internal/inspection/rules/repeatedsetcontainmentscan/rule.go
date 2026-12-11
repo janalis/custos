@@ -2,15 +2,12 @@
 package repeatedsetcontainmentscan
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index strict membership once: repeated scans can become expected O(n+m) set containment checks."
@@ -83,11 +80,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
 		return
 	}
-	var fixes []diagnostic.Fix
-	if ctx.PHP.AtLeast(phpversion.PHP80) {
-		fixes = []diagnostic.Fix{optimize(ctx, fn, input, haystack)}
-	}
-	ctx.ReportNode(loop, message, fixes...)
+	ctx.ReportNode(loop, message)
 }
 
 func text(ctx *analysis.Context, n syntax.Node) string {
@@ -133,60 +126,4 @@ func ticks(file *syntax.File) bool {
 		})
 		return found
 	}).(bool)
-}
-
-func optimize(ctx *analysis.Context, fn *syntax.Function, input, haystack string) diagnostic.Fix {
-	const base = "__custosContainment"
-	suffixes := []string{"Key", "Value", "TypedKey", "Seen"}
-	used := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			used[v.Name] = true
-		}
-		return true
-	})
-	prefix := base
-	for candidate := 1; ; candidate++ {
-		free := true
-		for _, suffix := range suffixes {
-			if used[prefix+suffix] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
-		prefix = fmt.Sprintf("%s%d", base, candidate)
-	}
-	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-if (@NEEDLES@ === array()) {return true;}
-foreach (@NEEDLES@ as @PREFIX@Key => @PREFIX@Value) {
-if ((!\is_int(@PREFIX@Value) && !\is_string(@PREFIX@Value)) || \ReflectionReference::fromArrayElement(@NEEDLES@, @PREFIX@Key) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-@PREFIX@Seen = array();
-foreach (@HAYSTACK@ as @PREFIX@Key => @PREFIX@Value) {
-if ((!\is_int(@PREFIX@Value) && !\is_string(@PREFIX@Value)) || \ReflectionReference::fromArrayElement(@HAYSTACK@, @PREFIX@Key) !== null) {@FALLBACK@}
-@PREFIX@TypedKey = (\is_int(@PREFIX@Value) ? 'i:' : 's:') . @PREFIX@Value;
-@PREFIX@Seen[@PREFIX@TypedKey] = true;
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-foreach (@NEEDLES@ as @PREFIX@Value) {
-@PREFIX@TypedKey = (\is_int(@PREFIX@Value) ? 'i:' : 's:') . @PREFIX@Value;
-if (!isset(@PREFIX@Seen[@PREFIX@TypedKey])) {return false;}
-}
-return true;
-}`
-	replacement := strings.NewReplacer("@NEEDLES@", "$"+input, "@HAYSTACK@", "$"+haystack, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Index strict set membership (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
 }

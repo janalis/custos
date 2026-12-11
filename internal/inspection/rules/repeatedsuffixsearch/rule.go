@@ -156,7 +156,7 @@ func hasObservableSource(file *syntax.File) bool {
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, haystack, input string) diagnostic.Fix {
-	const base = "__custosSuffix"
+	const base = "__custos"
 	suffixes := []string{"Key", "Value", "Result"}
 	used := map[string]bool{}
 	syntax.Inspect(fn, func(n syntax.Node) bool {
@@ -179,26 +179,24 @@ func optimize(ctx *analysis.Context, fn *syntax.Function, haystack, input string
 		}
 		prefix = fmt.Sprintf("%s%d", base, candidate)
 	}
-	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
-	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-foreach (@NEEDLES@ as @PREFIX@Key => @PREFIX@Value) {
-if (!\is_string(@PREFIX@Value) || \ReflectionReference::fromArrayElement(@NEEDLES@, @PREFIX@Key) !== null) {@FALLBACK@}
-}
-unset(@PREFIX@Key, @PREFIX@Value);
-@PREFIX@Result = array();
-foreach (@NEEDLES@ as @PREFIX@Value) {@PREFIX@Result[] = \str_ends_with(@TEXT@, @PREFIX@Value);}
-return @PREFIX@Result;
-}`
-
-	replacement := strings.NewReplacer("@NEEDLES@", "$"+input, "@TEXT@", "$"+haystack, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Compare suffixes directly (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
+	key, value, result := "$"+prefix+"Key", "$"+prefix+"Value", "$"+prefix+"Result"
+	stmts := fn.Body.Stmts
+	span := syntax.Span{Start: stmts[0].Span().Start, End: stmts[len(stmts)-1].Span().End}
+	ind := astquery.LineIndent(ctx.File.Src, span.Start)
+	unit := astquery.StepIndent(ctx.File, stmts[0], ind)
+	in, deep := ind+unit, ind+unit+unit
+	needles := "$" + input
+	replacement := result + " = [];\n" +
+		ind + "foreach (" + needles + " as " + key + " => " + value + ") {\n" +
+		in + "if (!\\is_string(" + value + ") || \\ReflectionReference::fromArrayElement(" + needles + ", " + key + ") !== null) {\n" +
+		deep + "unset(" + value + ");\n" +
+		deep + astquery.Reindent(ctx.File, span, deep) + "\n" +
+		in + "}\n" +
+		in + result + "[] = \\str_ends_with($" + haystack + ", " + value + ");\n" +
+		ind + "}\n\n" +
+		ind + "return " + result + ";"
+	return diagnostic.Fix{Title: "Compare suffixes directly (extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
+		return []diagnostic.TextEdit{{Span: span, NewText: replacement}}
 	}}
 }
 

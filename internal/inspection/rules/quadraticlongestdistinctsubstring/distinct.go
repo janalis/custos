@@ -270,9 +270,8 @@ func optimize(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, inpu
 		return used
 	}).(map[string]bool)
 	tails := []string{"Count", "Last", "Left", "Position", "Byte", "Length"}
-	prefix := ""
-	for index := 0; ; index++ {
-		prefix = fmt.Sprintf("$__custosDistinct%d_%d", body.Span().Start, index)
+	prefix := "$__custos"
+	for index := 1; ; index++ {
 		free := true
 		for _, tail := range tails {
 			if used[prefix+tail] {
@@ -283,26 +282,29 @@ func optimize(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, inpu
 		if free {
 			break
 		}
+		prefix = fmt.Sprintf("$__custos%d_", index)
 	}
-	cleanup := []string{}
-	for _, tail := range tails {
-		cleanup = append(cleanup, prefix+tail)
-	}
-	clear := "unset(" + strings.Join(cleanup, ", ") + ");"
+	in := astquery.LineIndent(ctx.File.Src, body.Span().Start)
+	step := astquery.StepIndent(ctx.File, body, in)
 	template := `{
-@P@Count = \strlen(@INPUT@);
-@P@Last = \array_fill(0, 256, -1);
-@P@Left = 0;@BEST@ = 0;
-for (@P@Position = 0; @P@Position < @P@Count; @P@Position++) {
-@P@Byte = \ord(@INPUT@[@P@Position]);
-if (@P@Last[@P@Byte] >= @P@Left) {@P@Left = @P@Last[@P@Byte] + 1;}
-@P@Last[@P@Byte] = @P@Position;
-@P@Length = @P@Position - @P@Left + 1;
-if (@P@Length > @BEST@) {@BEST@ = @P@Length;}
-}
-@CLEAR@
-return @BEST@;
+	@P@Count = \strlen(@INPUT@);
+	@P@Last = \array_fill(0, 256, -1);
+	@P@Left = 0;
+	@BEST@ = 0;
+	for (@P@Position = 0; @P@Position < @P@Count; ++@P@Position) {
+		@P@Byte = \ord(@INPUT@[@P@Position]);
+		if (@P@Last[@P@Byte] >= @P@Left) {
+			@P@Left = @P@Last[@P@Byte] + 1;
+		}
+		@P@Last[@P@Byte] = @P@Position;
+		@P@Length = @P@Position - @P@Left + 1;
+		if (@P@Length > @BEST@) {
+			@BEST@ = @P@Length;
+		}
+	}
+
+	return @BEST@;
 }`
-	replacement := strings.NewReplacer("@INPUT@", "$"+input, "@BEST@", "$"+best, "@P@", prefix, "@CLEAR@", clear).Replace(template)
+	replacement := strings.NewReplacer("\n\n", "\n\n"+in, "\n", "\n"+in, "\t", step, "@INPUT@", "$"+input, "@BEST@", "$"+best, "@P@", prefix).Replace(template)
 	return diagnostic.Fix{Title: "Find the longest distinct-byte window with last positions", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: replacement}} }}
 }

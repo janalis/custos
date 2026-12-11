@@ -99,97 +99,97 @@ Default: `✓` enabled by default, `exp.` experimental (disabled upstream and of
 | `LoopInvariantStringSearch` | warning |  |  | ✓ | N/A |
 | `LoopInvariantStringSplit` | warning |  |  | ✓ | N/A |
 | `LoopInvariantStringTransform` | warning |  | ✓ | ✓ | N/A |
-| `NestedEqualPairCount` | warning |  | ✓ | ✓ | N/A |
-| `NestedLoopJoin` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticDuplicateSearch` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticEqualPairCount` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticHistogramRectangle` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticIncreasingSubsequence` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticInversionCount` | warning |  | ✓ | ✓ | N/A |
+| `NestedEqualPairCount` | warning |  |  | ✓ | N/A |
+| `NestedLoopJoin` | warning |  |  | ✓ | N/A |
+| `QuadraticDuplicateSearch` | warning |  |  | ✓ | N/A |
+| `QuadraticEqualPairCount` | warning |  |  | ✓ | N/A |
+| `QuadraticHistogramRectangle` | warning |  |  | ✓ | N/A |
+| `QuadraticIncreasingSubsequence` | warning |  |  | ✓ | N/A |
+| `QuadraticInversionCount` | warning |  |  | ✓ | N/A |
 | `QuadraticLongestDistinctSubstring` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticLongestTargetSumSubarray` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticLongestZeroSumSubarray` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticMaximumSubarray` | warning |  | ✓ | ✓ | N/A |
+| `QuadraticLongestTargetSumSubarray` | warning |  |  | ✓ | N/A |
+| `QuadraticLongestZeroSumSubarray` | warning |  |  | ✓ | N/A |
+| `QuadraticMaximumSubarray` | warning |  |  | ✓ | N/A |
 | `QuadraticModeSelection` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticNextGreaterElement` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticStockProfit` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticSubarrayMaximumSum` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticSubarrayMinimumSum` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticSubarrayRangeSum` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticSubarraySumCount` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticSubarrayXorCount` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticTrappedRainWater` | warning |  | ✓ | ✓ | N/A |
-| `QuadraticTwoSumSearch` | warning |  | ✓ | ✓ | N/A |
+| `QuadraticNextGreaterElement` | warning |  |  | ✓ | N/A |
+| `QuadraticStockProfit` | warning |  |  | ✓ | N/A |
+| `QuadraticSubarrayMaximumSum` | warning |  |  | ✓ | N/A |
+| `QuadraticSubarrayMinimumSum` | warning |  |  | ✓ | N/A |
+| `QuadraticSubarrayRangeSum` | warning |  |  | ✓ | N/A |
+| `QuadraticSubarraySumCount` | warning |  |  | ✓ | N/A |
+| `QuadraticSubarrayXorCount` | warning |  |  | ✓ | N/A |
+| `QuadraticTrappedRainWater` | warning |  |  | ✓ | N/A |
+| `QuadraticTwoSumSearch` | warning |  |  | ✓ | N/A |
 | `RegexRestartBacktracking` | warning |  |  | ✓ | N/A |
 | `RepeatedArrayKeyMembership` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedArrayRotation` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedArraySearch` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedArrayRotation` | warning |  |  | ✓ | N/A |
+| `RepeatedArraySearch` | warning |  |  | ✓ | N/A |
 | `RepeatedArrayShiftDrain` | warning |  | ✓ | ✓ | N/A |
 | `RepeatedArrayUnshift` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedByteCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedByteSearch` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedCountingScan` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedByteCount` | warning |  |  | ✓ | N/A |
+| `RepeatedByteSearch` | warning |  |  | ✓ | N/A |
+| `RepeatedCountingScan` | warning |  |  | ✓ | N/A |
 | `RepeatedCursorHelperScan` | warning |  |  | ✓ | N/A |
 | `RepeatedDeduplicationScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedFirstMatchScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedGroupedDistinctCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedGroupedExtremum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedGroupedSum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedGroupingScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedIntervalContainmentCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedIntervalCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedIntervalExistenceScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedIntervalOverlapCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedIntervalSum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedMembershipFilter` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedMembershipScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedNearestValueScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedPrefixSetCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedPrefixSetScan` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedFirstMatchScan` | warning |  |  | ✓ | N/A |
+| `RepeatedGroupedDistinctCount` | warning |  |  | ✓ | N/A |
+| `RepeatedGroupedExtremum` | warning |  |  | ✓ | N/A |
+| `RepeatedGroupedSum` | warning |  |  | ✓ | N/A |
+| `RepeatedGroupingScan` | warning |  |  | ✓ | N/A |
+| `RepeatedIntervalContainmentCount` | warning |  |  | ✓ | N/A |
+| `RepeatedIntervalCount` | warning |  |  | ✓ | N/A |
+| `RepeatedIntervalExistenceScan` | warning |  |  | ✓ | N/A |
+| `RepeatedIntervalOverlapCount` | warning |  |  | ✓ | N/A |
+| `RepeatedIntervalSum` | warning |  |  | ✓ | N/A |
+| `RepeatedMembershipFilter` | warning |  |  | ✓ | N/A |
+| `RepeatedMembershipScan` | warning |  |  | ✓ | N/A |
+| `RepeatedNearestValueScan` | warning |  |  | ✓ | N/A |
+| `RepeatedPrefixSetCount` | warning |  |  | ✓ | N/A |
+| `RepeatedPrefixSetScan` | warning |  |  | ✓ | N/A |
 | `RepeatedPrefixSum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeBitwiseAnd` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeBitwiseOr` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeBitwiseXor` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeBoundedCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeDistinctCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeExtremum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeKthSelection` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeMedian` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangePredecessorScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeProduct` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeRank` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeSuccessorScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeSum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRangeValueFrequency` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRankScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedRectangleSum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSetContainmentScan` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedRangeBitwiseAnd` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeBitwiseOr` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeBitwiseXor` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeBoundedCount` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeDistinctCount` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeExtremum` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeKthSelection` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeMedian` | warning |  |  | ✓ | N/A |
+| `RepeatedRangePredecessorScan` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeProduct` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeRank` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeSuccessorScan` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeSum` | warning |  |  | ✓ | N/A |
+| `RepeatedRangeValueFrequency` | warning |  |  | ✓ | N/A |
+| `RepeatedRankScan` | warning |  |  | ✓ | N/A |
+| `RepeatedRectangleSum` | warning |  |  | ✓ | N/A |
+| `RepeatedSetContainmentScan` | warning |  |  | ✓ | N/A |
 | `RepeatedSortInLoop` | warning |  | ✓ | ✓ | N/A |
 | `RepeatedStringPrepend` | warning |  | ✓ | ✓ | N/A |
 | `RepeatedStringSliceDrain` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSubstringAnagramQueries` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSubstringByteFrequency` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSubstringPalindrome` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSubstringSetScan` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedSubstringAnagramQueries` | warning |  |  | ✓ | N/A |
+| `RepeatedSubstringByteFrequency` | warning |  |  | ✓ | N/A |
+| `RepeatedSubstringPalindrome` | warning |  |  | ✓ | N/A |
+| `RepeatedSubstringSetScan` | warning |  |  | ✓ | N/A |
 | `RepeatedSuffixSearch` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSuffixSetCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedSuffixSetScan` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedSuffixSetCount` | warning |  |  | ✓ | N/A |
+| `RepeatedSuffixSetScan` | warning |  |  | ✓ | N/A |
 | `RepeatedUnicodePrefixScan` | warning |  |  | ✓ | N/A |
-| `RepeatedValueFrequencyScan` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedWindowBitwiseXor` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedWindowDistinctCount` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedWindowExtremum` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedWindowMedian` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedWindowProduct` | warning |  | ✓ | ✓ | N/A |
-| `RepeatedWindowSum` | warning |  | ✓ | ✓ | N/A |
-| `ShrinkingCommonPrefixScan` | warning |  | ✓ | ✓ | N/A |
+| `RepeatedValueFrequencyScan` | warning |  |  | ✓ | N/A |
+| `RepeatedWindowBitwiseXor` | warning |  |  | ✓ | N/A |
+| `RepeatedWindowDistinctCount` | warning |  |  | ✓ | N/A |
+| `RepeatedWindowExtremum` | warning |  |  | ✓ | N/A |
+| `RepeatedWindowMedian` | warning |  |  | ✓ | N/A |
+| `RepeatedWindowProduct` | warning |  |  | ✓ | N/A |
+| `RepeatedWindowSum` | warning |  |  | ✓ | N/A |
+| `ShrinkingCommonPrefixScan` | warning |  |  | ✓ | N/A |
 | `SortUsedForByteAnagramCheck` | warning |  | ✓ | ✓ | N/A |
 | `SortUsedForDuplicateCheck` | warning |  | ✓ | ✓ | N/A |
 | `SortUsedForExtremum` | warning |  | ✓ | ✓ | N/A |
-| `SortUsedForMedian` | warning |  | ✓ | ✓ | N/A |
-| `SortUsedForMultisetComparison` | warning |  | ✓ | ✓ | N/A |
-| `SortUsedForOrderCheck` | warning |  | ✓ | ✓ | N/A |
-| `SortUsedForTopK` | warning |  | ✓ | ✓ | N/A |
+| `SortUsedForMedian` | warning |  |  | ✓ | N/A |
+| `SortUsedForMultisetComparison` | warning |  |  | ✓ | N/A |
+| `SortUsedForOrderCheck` | warning |  |  | ✓ | N/A |
+| `SortUsedForTopK` | warning |  |  | ✓ | N/A |
 | `UnboundedSuffixProcessing` | warning |  |  | ✓ | N/A |
 
 ## Confusing constructs

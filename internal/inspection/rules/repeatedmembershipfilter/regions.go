@@ -1,14 +1,10 @@
 package repeatedmembershipfilter
 
 import (
-	"strings"
-
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 func checkRegion(ctx *analysis.Context, call *syntax.FuncCall) {
@@ -16,15 +12,10 @@ func checkRegion(ctx *analysis.Context, call *syntax.FuncCall) {
 		checkArrow(ctx, filter)
 		return
 	}
-	loop := filterLoopCandidate(ctx, call)
-	if loop == nil {
+	if filterLoopCandidate(ctx, call) == nil {
 		return
 	}
-	var fixes []diagnostic.Fix
-	if fix, ok := semanticquery.MembershipLoopIndexFix(ctx, loop, call, message, func(site *syntax.FuncCall) bool { return filterLoopCandidate(ctx, site) == loop }); ok {
-		fixes = append(fixes, fix)
-	}
-	ctx.ReportNode(call, message, fixes...)
+	ctx.ReportNode(call, message)
 }
 
 func filterLoopCandidate(ctx *analysis.Context, call *syntax.FuncCall) *syntax.Foreach {
@@ -49,9 +40,9 @@ func filterLoopCandidate(ctx *analysis.Context, call *syntax.FuncCall) *syntax.F
 		}
 	}
 
-	// The original canonical function dispatch owns its existing finding/fix.
+	// The original canonical function dispatch owns its existing finding.
 	if fn, ok := syntax.EnclosingVariableScopeIn(ctx.File, loop).(*syntax.Function); ok {
-		if old, _, yes := recognize(ctx, fn); yes && old == loop {
+		if old, yes := recognize(ctx, fn); yes && old == loop {
 			return nil
 		}
 	}
@@ -135,76 +126,5 @@ func checkArrow(ctx *analysis.Context, filter *syntax.FuncCall) {
 			break
 		}
 	}
-	var fixes []diagnostic.Fix
-	if fix, ok := membershipFilterIndexFix(ctx, filter, callback, member); ok {
-		fixes = append(fixes, fix)
-	}
-	ctx.ReportNode(member, message, fixes...)
-}
-
-// membershipFilterIndexFix indexes a directly captured haystack while retaining
-// array_filter's callback order, result keys, and original predicate evaluation.
-func membershipFilterIndexFix(ctx *analysis.Context, filter *syntax.FuncCall, callback syntax.Node, member *syntax.FuncCall) (diagnostic.Fix, bool) {
-	args := semanticquery.StrictMembershipArguments(ctx, member)
-	outer := astquery.WrittenArguments(filter.Args)
-	if semanticquery.MembershipSourceLineSensitive(ctx.File) || hasDeclare(ctx.File) || ctx.PHP.Below(phpversion.PHP80) || len(args) != 3 || len(outer) != 2 || len(syntax.FuncLikeParams(callback)) != 1 || astquery.HasComment(ctx.File, filter.Span()) {
-		return diagnostic.Fix{}, false
-	}
-	param := syntax.FuncLikeParams(callback)[0]
-	hay, ok := args[1].Value.(*syntax.Variable)
-	if !ok || !semanticquery.MembershipHaystackDefined(ctx, filter, hay) || param.Var == nil || param.ByRef || param.Variadic || param.Default != nil || param.Var.Name == hay.Name || syntax.Superglobal(hay.Name) {
-		return diagnostic.Fix{}, false
-	}
-	valid := true
-	syntax.Inspect(args[0].Value, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok && (v.NameExpr != nil || (v.Name != hay.Name && v.Name != param.Var.Name)) {
-			valid = false
-		}
-		switch n.(type) {
-		case *syntax.Assign, *syntax.IncDec, *syntax.Yield, *syntax.Eval, *syntax.Include, *syntax.Closure, *syntax.ArrowFunction:
-			valid = false
-		}
-		if call, ok := n.(*syntax.FuncCall); ok {
-			name, static := call.Name.(*syntax.Name)
-			if !static {
-				valid = false
-			} else {
-				switch strings.ToLower(strings.TrimPrefix(name.Value, "\\")) {
-				case "get_defined_vars", "compact", "extract", "parse_str", "mb_parse_str":
-					valid = false
-				}
-			}
-		}
-		return valid
-	})
-	// A callback must not mutate the captured haystack through a needle argument.
-	syntax.Inspect(args[0].Value, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok && v.Name == hay.Name {
-			valid = false
-		}
-		return valid
-	})
-	if !valid {
-		return diagnostic.Fix{}, false
-	}
-	source := func(n syntax.Node) string { return string(ctx.File.Src[n.Span().Start:n.Span().End]) }
-	p := semanticquery.MembershipIndexPrefix(ctx, callback, filter.Span().Start)
-	build, match := semanticquery.MembershipIndexHelpers(p)
-	replacement := p + "Match(" + source(args[0].Value) + ", " + source(args[1].Value) + ", " + p + "State)"
-	textCallback := source(callback)
-	lo, hi := member.Span().Start-callback.Span().Start, member.Span().End-callback.Span().Start
-	textCallback = textCallback[:lo] + replacement + textCallback[hi:]
-	if closure, ok := callback.(*syntax.Closure); ok {
-		if len(closure.Uses) != 1 || closure.Uses[0].ByRef || closure.Uses[0].Var.Name != hay.Name {
-			return diagnostic.Fix{}, false
-		}
-		at := closure.Uses[0].Span().End - callback.Span().Start
-		textCallback = textCallback[:at] + ", " + p + "Match, " + p + "State" + textCallback[at:]
-	}
-	factory := "(function (" + source(hay) + ") {\n" + build + match + p + "State = " + p + "Build(" + source(hay) + ");\nreturn " + textCallback + ";\n})(" + source(hay) + ")"
-	original := source(filter)
-	start, end := callback.Span().Start-filter.Span().Start, callback.Span().End-filter.Span().Start
-	text := original[:start] + factory + original[end:]
-
-	return diagnostic.Fix{Title: "Index the captured membership array", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: filter.Span(), NewText: text}} }}, true
+	ctx.ReportNode(member, message)
 }

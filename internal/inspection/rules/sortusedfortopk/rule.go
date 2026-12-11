@@ -2,16 +2,12 @@
 package sortusedfortopk
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Retain only the requested sorted prefix: O(n log n) full sorting can become O(n log(k+1)) time with O(k) heap storage."
@@ -110,109 +106,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
 		return
 	}
-	count, ok := positiveCount(slice[2])
-	if !ok {
+	if _, ok := positiveCount(slice[2]); !ok {
 		return
 	}
-	ctx.ReportNode(call, message, fix(ctx, fn, input, operation, count)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, input, operation string, count int64) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	prefix := "$" + freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + prefix + "Count," + prefix + "Value," + prefix + "Key," + prefix + "Heap," + prefix + "Size," + prefix + "Hole," + prefix + "Parent," + prefix + "Temp," + prefix + "Child);" + body[1:len(body)-1]
-	better, worse, ordered := "<", ">", ">="
-	if operation == "rsort" {
-		better, worse, ordered = ">", "<", "<="
-	}
-	replacement := fmt.Sprintf(`{
-%[3]sCount = \count($%[1]s);
-if (%[3]sCount <= %[2]d) {%[4]s}
-foreach ($%[1]s as %[3]sKey => %[3]sValue) {
-if (!\is_int(%[3]sValue) || \ReflectionReference::fromArrayElement($%[1]s, %[3]sKey) !== null) {%[4]s}
-}
-%[3]sHeap = array();
-%[3]sSize = 0;
-foreach ($%[1]s as %[3]sValue) {
-if (%[3]sSize < %[2]d) {
-%[3]sHole = %[3]sSize;
-%[3]sHeap[] = %[3]sValue;
-%[3]sSize++;
-while (%[3]sHole > 0) {
-%[3]sParent = \intdiv(%[3]sHole - 1, 2);
-if (%[3]sHeap[%[3]sHole] %[5]s %[3]sHeap[%[3]sParent]) {
-%[3]sTemp = %[3]sHeap[%[3]sHole];
-%[3]sHeap[%[3]sHole] = %[3]sHeap[%[3]sParent];
-%[3]sHeap[%[3]sParent] = %[3]sTemp;
-%[3]sHole = %[3]sParent;
-} else {break;}
-}
-} elseif (%[3]sValue %[6]s %[3]sHeap[0]) {
-%[3]sHeap[0] = %[3]sValue;
-%[3]sHole = 0;
-while (%[3]sHole < \intdiv(%[3]sSize, 2)) {
-%[3]sChild = %[3]sHole * 2 + 1;
-if (%[3]sChild + 1 < %[3]sSize && %[3]sHeap[%[3]sChild + 1] %[5]s %[3]sHeap[%[3]sChild]) {%[3]sChild++;}
-if (%[3]sHeap[%[3]sHole] %[7]s %[3]sHeap[%[3]sChild]) {break;}
-%[3]sTemp = %[3]sHeap[%[3]sHole];
-%[3]sHeap[%[3]sHole] = %[3]sHeap[%[3]sChild];
-%[3]sHeap[%[3]sChild] = %[3]sTemp;
-%[3]sHole = %[3]sChild;
-}
-}
-}
-\%[8]s(%[3]sHeap);
-return %[3]sHeap;
-}`, input, count, prefix, fallback, worse, better, ordered, operation)
-	return []diagnostic.Fix{{Title: "Retain the integer prefix with a bounded heap", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosTopK"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Count", "Value", "Key", "Heap", "Size", "Hole", "Parent", "Temp", "Child"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(call, message)
 }

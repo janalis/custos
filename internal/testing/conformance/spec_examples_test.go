@@ -1,7 +1,9 @@
 package conformance
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/inspection/meta"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -254,7 +257,15 @@ func TestSpecExamples(t *testing.T) {
 			if b := fixBlock(d.Fix, blocks, lang); b != nil {
 				fixed = source(b.Body)
 			}
-			res, err := Check(engine, req, source(blocks[0].Body), fixed, CompareOptions{Messages: true, IgnoreLayout: true})
+			// A Complexity quick-fix shows exactly the code it writes, which
+			// must be short and in the Symfony style.
+			exact := r.Group == "Complexity" && fixed != nil
+			if exact {
+				for _, p := range complexityFixProblems(source(blocks[0].Body), fixed, req.PHP) {
+					t.Error(p)
+				}
+			}
+			res, err := Check(engine, req, source(blocks[0].Body), fixed, CompareOptions{Messages: true, IgnoreLayout: !exact, ExactFix: exact})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -264,6 +275,66 @@ func TestSpecExamples(t *testing.T) {
 	}
 	if checked == 0 && *ruleFilter == "" {
 		t.Fatal("no rule example found")
+	}
+}
+
+// complexityFixCap is how many times the non-blank lines of the code it
+// replaces a Complexity quick-fix may write, measured on the spec example.
+const complexityFixCap = 2
+
+// complexityFixProblems reports how fixed, the quick-fix result of the marked
+// example at PHP version php, breaks the Complexity quick-fix rules: at most
+// complexityFixCap times the example's non-blank lines, laid out in the
+// Symfony style.
+func complexityFixProblems(marked, fixed []byte, php string) []string {
+	var problems []string
+	clean, _, err := ParseMarkup(marked)
+	if err != nil {
+		clean = marked
+	}
+	if n, m := nonBlankLines(fixed), nonBlankLines(clean); n > complexityFixCap*m {
+		problems = append(problems, fmt.Sprintf("the quick-fix writes %d non-blank lines for an example of %d: a Complexity quick-fix may write at most %d times the code it replaces", n, m, complexityFixCap))
+	}
+	settings, _ := format.Resolve("symfony", false)
+	ver, _ := phpversion.Parse(php)
+	res := format.Source("example.php", fixed, format.Options{Settings: &settings.Settings, PHP: ver})
+	switch {
+	case res.Skipped != "":
+		problems = append(problems, "the quick-fix result cannot be laid out: "+res.Skipped)
+	case !bytes.Equal(res.Output, fixed):
+		problems = append(problems, fmt.Sprintf("the quick-fix result is not in the Symfony style; laid out, it reads:\n%s", res.Output))
+	}
+	return problems
+}
+
+// nonBlankLines counts the lines of b holding more than whitespace.
+func nonBlankLines(b []byte) int {
+	n := 0
+	for _, line := range bytes.Split(b, []byte("\n")) {
+		if len(bytes.TrimSpace(line)) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func TestComplexityFixProblems(t *testing.T) {
+	example := []byte("<?php\n\n$a = <warning descr=\"m\">f()</warning>;\n")
+	for _, c := range []struct {
+		name, fixed string
+		want        int
+	}{
+		{"short and laid out", "<?php\n\n$a = g();\n", 0},
+		{"too long", "<?php\n\n$a = g();\n$b = 1;\n$c = 2;\n$d = 3;\n", 1},
+		{"not laid out", "<?php\n\n$a=g();\n", 1},
+		{"unparsable", "<?php\n\n$a = ;\n", 1},
+	} {
+		if got := complexityFixProblems(example, []byte(c.fixed), ""); len(got) != c.want {
+			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+	if got := complexityFixProblems([]byte("<?php\n<warning"), []byte("<?php\n"), "8.0"); len(got) != 0 {
+		t.Errorf("unparsable markup: %q", got)
 	}
 }
 

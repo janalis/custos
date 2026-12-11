@@ -6,7 +6,7 @@ title: RepeatedWindowExtremum
 
 # RepeatedWindowExtremum
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Maintain a monotonic queue instead of copying and scanning every overlapping win
 
 ## Example
 
-::: code-group
-
-```php{6,7,8} [Before]
+```php{6,7,8}
 <?php
 
 function window_minima(array $values, int $width)
@@ -29,91 +27,6 @@ function window_minima(array $values, int $width)
     return $result;
 }
 ```
-
-```php [After fix]
-<?php
-
-function window_minima(array $values, int $width)
-{
-    if ($width <= 0) {
-        unset(
-            $__custosWindowExtremumValue,
-            $__custosWindowExtremumKey,
-            $__custosWindowExtremumCount,
-            $__custosWindowExtremumValues,
-            $__custosWindowExtremumQueue,
-            $__custosWindowExtremumHead,
-            $__custosWindowExtremumTail,
-            $__custosWindowExtremumResult,
-            $__custosWindowExtremumIndex
-        );
-        $result = [];
-        for ($i = 0; $i <= count($values) - $width; ++$i) {
-            $result[] = min(array_slice($values, $i, $width));
-        }
-
-        return $result;
-    }
-    $__custosWindowExtremumCount = \count($values);
-    if ($width > $__custosWindowExtremumCount) {
-        return array();
-    }
-    foreach ($values as $__custosWindowExtremumKey => $__custosWindowExtremumValue) {
-        if (
-            !\is_int($__custosWindowExtremumValue)
-            || \ReflectionReference::fromArrayElement($values, $__custosWindowExtremumKey) !== null
-        ) {
-            unset(
-                $__custosWindowExtremumValue,
-                $__custosWindowExtremumKey,
-                $__custosWindowExtremumCount,
-                $__custosWindowExtremumValues,
-                $__custosWindowExtremumQueue,
-                $__custosWindowExtremumHead,
-                $__custosWindowExtremumTail,
-                $__custosWindowExtremumResult,
-                $__custosWindowExtremumIndex
-            );
-            $result = [];
-            for ($i = 0; $i <= count($values) - $width; ++$i) {
-                $result[] = min(array_slice($values, $i, $width));
-            }
-
-            return $result;
-        }
-    }
-    $__custosWindowExtremumValues = \array_values($values);
-    $__custosWindowExtremumQueue = array();
-    $__custosWindowExtremumHead = 0;
-    $__custosWindowExtremumTail = 0;
-    $__custosWindowExtremumResult = array();
-    for ($__custosWindowExtremumIndex = 0; $__custosWindowExtremumIndex < $__custosWindowExtremumCount; $__custosWindowExtremumIndex++) {
-        while (
-            $__custosWindowExtremumHead < $__custosWindowExtremumTail
-            && $__custosWindowExtremumQueue[$__custosWindowExtremumHead] <= $__custosWindowExtremumIndex - $width
-        ) {
-            unset($__custosWindowExtremumQueue[$__custosWindowExtremumHead]);
-            $__custosWindowExtremumHead++;
-        }
-        while (
-            $__custosWindowExtremumHead < $__custosWindowExtremumTail
-            && $__custosWindowExtremumValues[$__custosWindowExtremumQueue[$__custosWindowExtremumTail - 1]] >= $__custosWindowExtremumValues[$__custosWindowExtremumIndex]
-        ) {
-            $__custosWindowExtremumTail--;
-            unset($__custosWindowExtremumQueue[$__custosWindowExtremumTail]);
-        }
-        $__custosWindowExtremumQueue[$__custosWindowExtremumTail] = $__custosWindowExtremumIndex;
-        $__custosWindowExtremumTail++;
-        if ($__custosWindowExtremumIndex >= $width - 1) {
-            $__custosWindowExtremumResult[] = $__custosWindowExtremumValues[$__custosWindowExtremumQueue[$__custosWindowExtremumHead]];
-        }
-    }
-
-    return $__custosWindowExtremumResult;
-}
-```
-
-:::
 
 Reported:
 
@@ -133,15 +46,11 @@ Changed inputs, different boundaries, flags, named arguments, unresolved builtin
 
 ## Fix
 
-From PHP 8.0, offer an explicitly risky whole-function rewrite when there are no comments or ticks. A positive width larger than the input returns an empty array. Otherwise require all input elements to be integers with no referenced cells, checking references with the builtin reflection facility. Normalize input values into insertion order, without retaining their keys.
-
-Maintain candidate indexes in a monotonic queue. Remove expired indexes from its front without shifting or reindexing the queue. Remove dominated candidates from its back, append the current index, and emit the front value for every complete window. Both the first and final full windows are included. Every index enters and leaves at most once, giving amortized O(n) time. Normalized input and queue storage use O(n) extra memory. Equal integer extrema preserve the same scalar result regardless of which matching candidate is retained.
-
-Zero or negative widths, noninteger values and referenced elements execute the original algorithm unchanged after releasing all generated temporary values. Preserve unsupported comparisons, warnings, empty-slice exceptions and object behavior rather than approximating them. Generated locals cannot collide with the original function. Additional memory and changed evaluation timing require risky-fix opt-in.
+No quick-fix. For integer values and a positive width, a hand-written version keeps a queue of candidate positions whose values stay monotonic: positions that left the window are dropped from the front, dominated candidates are dropped from the back before the current position is appended, and the front value is emitted once the first window is complete. Every position enters and leaves the queue once, for amortized O(n) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loop for other values and widths, would add more code than it removes.
 
 ## PHP versions
 
-Diagnostics have no gating. The quick-fix requires PHP 8.0 or newer.
+No version restriction.
 
 ## Configure
 

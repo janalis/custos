@@ -64,7 +64,6 @@ function ordered(array $items)
         }
         ++$__custosBubbleExpected;
     }
-    unset($__custosBubbleKey, $__custosBubbleValue, $__custosBubbleExpected);
     \sort($items, \SORT_REGULAR);
 
     return $items;

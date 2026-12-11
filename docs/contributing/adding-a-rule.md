@@ -139,6 +139,19 @@ func (r unnecessarySemicolon) Check(ctx *analysis.Context, n syntax.Node) {
   `ctx.PHP.AtLeast(phpversion.PHP80)` or `ctx.PHP.Below(phpversion.PHP80)`
   (`make architecture` rejects `<`/`>=` on version constants).
 
+### Complexity quick-fixes
+
+A Complexity rule's quick-fix must stay a fix a reviewer can read: on the
+spec example, the result has at most twice the non-blank lines of the
+example, and it is written in the Symfony coding standard, byte for byte
+(indented from the surrounding code, one statement per line, `[]` from PHP
+5.4). `TestSpecExamples` enforces both. A faster algorithm that needs more
+code than that is not offered as a quick-fix: the spec's Fix section says
+"No quick-fix." and describes the approach in prose. Keep generated
+temporaries few and short-named, check eligibility once and fall back to the
+original code once, and release a temporary only when its destruction time
+can be observed.
+
 ### Implementation notes
 
 This is the reference for `NOTES.md`; other files only point here. When a

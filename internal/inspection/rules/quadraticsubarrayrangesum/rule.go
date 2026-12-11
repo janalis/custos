@@ -17,7 +17,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := inspect(ctx, n); node != nil {
-		ctx.ReportNode(node, "Sum maximum and minimum ownership spans: quadratic range-sum scans can become O(n) time with O(n) auxiliary space.", fixes...)
+	if node := inspect(ctx, n); node != nil {
+		ctx.ReportNode(node, "Sum maximum and minimum ownership spans: quadratic range-sum scans can become O(n) time with O(n) auxiliary space.")
 	}
 }

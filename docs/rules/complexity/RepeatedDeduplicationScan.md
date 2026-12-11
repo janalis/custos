@@ -37,37 +37,20 @@ function uniqueCodes(array $codes)
 
 function uniqueCodes(array $codes)
 {
-    $__custosDeduplicationSeen = array();
-    $__custosDeduplicationResult = array();
-    foreach ($codes as $__custosDeduplicationKey => $__custosDeduplicationValue) {
-        if (
-            (!\is_int($__custosDeduplicationValue) && !\is_string($__custosDeduplicationValue))
-            || \ReflectionReference::fromArrayElement($codes, $__custosDeduplicationKey) !== null
-        ) {
-            unset(
-                $__custosDeduplicationSeen,
-                $__custosDeduplicationResult,
-                $__custosDeduplicationKey,
-                $__custosDeduplicationValue,
-                $__custosDeduplicationIndex
-            );
-            $result = [];
-            foreach ($codes as $code) {
-                if (!in_array($code, $result, true)) {
-                    $result[] = $code;
-                }
-            }
+    $__custosInts = \array_filter($codes, '\is_int') === $codes;
+    if ($__custosInts || \array_filter($codes, '\is_string') === $codes) {
+        $__custosResult = \array_keys(\array_flip($codes));
 
-            return $result;
-        }
-        $__custosDeduplicationIndex = (\is_int($__custosDeduplicationValue) ? 'i:' : 's:').$__custosDeduplicationValue;
-        if (!isset($__custosDeduplicationSeen[$__custosDeduplicationIndex])) {
-            $__custosDeduplicationSeen[$__custosDeduplicationIndex] = true;
-            $__custosDeduplicationResult[] = $__custosDeduplicationValue;
+        return $__custosInts ? $__custosResult : \array_map('\strval', $__custosResult);
+    }
+    $result = [];
+    foreach ($codes as $code) {
+        if (!in_array($code, $result, true)) {
+            $result[] = $code;
         }
     }
 
-    return $__custosDeduplicationResult;
+    return $result;
 }
 ```
 
@@ -89,7 +72,7 @@ Exclude loose equality, custom functions, unpacked or named arguments, replacing
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite. Accept integer and string values without referenced input elements. Type-prefixed keys preserve strict identity, including integer versus numeric-string distinctions. Append the first occurrence of every value to a fresh output list in input order, preserving numeric output keys and a pointer at the first element. For unsupported input, release every generated temporary before executing the original body. Extra memory and eager validation require explicit risky-fix opt-in.
+On PHP 8.0 and later, offer a risky guarded optimization inserted ahead of the original body. When the input holds only integers or only strings, flip values into keys and read the keys back: the hash keeps each value once, at its first occurrence, and yields a fresh list of plain values with numeric keys and its pointer at the first element. A string list converts every key back to a string, because numeric string keys become integers. Any other input, including mixed integer and string lists, runs the original body unchanged, which keeps strict identity between an integer and a numeric string. Extra memory and eager validation require explicit risky-fix opt-in.
 
 ## PHP versions
 

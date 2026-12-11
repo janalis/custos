@@ -107,42 +107,23 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBoundaries(t *testing.T) {
-	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1)} {
+func TestFormerFixGuards(t *testing.T) {
+	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)} {
 		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
 		}
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 0 {
-		t.Fatal(got)
-	}
-	src := strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)
-	f := syntax.Parse("strict.php", []byte(src), syntax.Options{})
-	got = engine(t, phpversion.PHP80).Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 || fileHasTicks(f) {
-		t.Fatal(got)
-	}
-	f.Memo(ticksMemo{}, func() any { return true })
-	if fileHasTicks(f) {
-		t.Fatal("memo replaced")
-	}
 }
 
-func TestBoundedNames(t *testing.T) {
-	src := strings.NewReplacer("$values", "$__custosWindowMedianValues", "$width", "$__custosWindowMedian1Requested", "$result", "$__custosWindowMedian2Result", "$i", "$__custosWindowMedian3Position", "$window", "$__custosWindowMedian4Sorted").Replace(original)
-	got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("collisions.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custosWindowMedian5Tree = \\array_fill") {
-		t.Fatal(got)
-	}
+func TestLongNames(t *testing.T) {
 	name := "$__custosWindowMedian" + strings.Repeat("_", 1<<17) + "Result"
-	src = strings.ReplaceAll(original, "$result", name)
+	src := strings.ReplaceAll(original, "$result", name)
 	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
 	e := engine(t, phpversion.PHP80)
 	start := testbudget.CPU()
-	got = e.Analyze(f)
-	if len(got) != 1 || len(got[0].Fixes) != 1 {
+	got := e.Analyze(f)
+	if len(got) != 1 {
 		t.Fatal(got)
 	}
 	if elapsed := testbudget.CPU() - start; elapsed > testbudget.Of(2*time.Second) {
@@ -156,7 +137,7 @@ func TestBuiltinResolution(t *testing.T) {
 		t.Fatal(got)
 	}
 	src = `<?php namespace Custom; use function rsort as order_window; ` + strings.Replace(strings.TrimPrefix(original, "<?php "), "sort($window)", "order_window($window)", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "Requested = $width - \\intdiv($width, 2);") {
+	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

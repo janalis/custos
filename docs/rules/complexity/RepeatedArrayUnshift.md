@@ -35,12 +35,9 @@ function reversed(array $items)
 
 function reversed(array $items)
 {
-    foreach ($items as $__custosPrependKey => $__custosPrependValue) {
-        if (
-            (!\is_scalar($__custosPrependValue) && $__custosPrependValue !== null)
-            || \ReflectionReference::fromArrayElement($items, $__custosPrependKey) !== null
-        ) {
-            unset($__custosPrependKey, $__custosPrependValue, $__custosPrependResult);
+    foreach ($items as $__custosKey => $__custosValue) {
+        if (!\is_scalar($__custosValue ?? 0) || \ReflectionReference::fromArrayElement($items, $__custosKey) !== null) {
+            unset($__custosKey, $__custosValue);
             $result = [];
             foreach ($items as $value) {
                 array_unshift($result, $value);
@@ -49,11 +46,8 @@ function reversed(array $items)
             return $result;
         }
     }
-    unset($__custosPrependKey, $__custosPrependValue);
-    $__custosPrependResult = \array_reverse(\array_values($items));
-    \reset($__custosPrependResult);
 
-    return $__custosPrependResult;
+    return \array_reverse(\array_values($items));
 }
 ```
 
@@ -75,7 +69,7 @@ Reference iteration, keyed iteration, reused output arrays, observable loop bodi
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that each input value is scalar or null and no element is a reference. Reverse the global array_values result with the global array_reverse function, preserving reversed value order and producing zero-based list keys. Reset the result’s internal pointer to its first element, matching the prepended list, while preserving the caller’s input pointer. Unsupported arrays run the original function body after generated key and value temporaries are released. Fully qualified builtin names prevent namespace shadowing. Additional temporary storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate that each input value is scalar or null and no element is a reference. Reverse the global array_values result with the global array_reverse function, preserving reversed value order and producing zero-based list keys. The reversed array is always new, so its internal pointer is at its first element, matching the prepended list, and the caller’s input pointer is untouched. Unsupported arrays release the generated key and value temporaries, then run the original function body unchanged. Fully qualified builtin names prevent namespace shadowing. Additional temporary storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
 
 ## PHP versions
 

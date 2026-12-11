@@ -30,7 +30,7 @@ The dimensions n and m count requested keys and rows. Expected hash access assum
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite. Accept nonreferenced integer or string requested keys and rows with nonreferenced scalar or null fields. Both named fields must exist and their values must be integers or strings. Use type-prefixed nested sets to preserve strict grouping and value identity, including integer versus numeric-string distinctions. Assign each requested group its distinct count, with zero for absent groups. Preserve requested-key order, repeated-key overwrites, native output-key coercion and the output pointer at the first entry. Release all generated temporaries before executing the original body for unsupported fields, types or references. Eager validation and extra memory require risky-fix opt-in.
+No quick-fix. Scan the rows once into nested sets keyed by group and then by value, and assign each requested group the size of its set, or zero when it has none, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every group and value is an integer or a string, and the keys need a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 
@@ -38,7 +38,7 @@ None.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+No gating.
 
 ## Examples
 
@@ -59,157 +59,6 @@ function distinctCodes(array $keys, array $rows)
     }</warning>
 
     return $result;
-}
-```
-
-```php
-<?php
-
-function distinctCodes(array $keys, array $rows)
-{
-    if (!\is_array($keys) || !\is_array($rows)) {
-        unset(
-            $__custosGroupedDistinctSets,
-            $__custosGroupedDistinctKey,
-            $__custosGroupedDistinctRow,
-            $__custosGroupedDistinctField,
-            $__custosGroupedDistinctIndex,
-            $__custosGroupedDistinctResult,
-            $__custosGroupedDistinctPosition,
-            $__custosGroupedDistinctFieldKey,
-            $__custosGroupedDistinctValueHash
-        );
-        $result = [];
-        foreach ($keys as $key) {
-            $unique = [];
-            foreach ($rows as $row) {
-                if ($row['category'] === $key && !in_array($row['code'], $unique, true)) {
-                    $unique[] = $row['code'];
-                }
-            }
-            $result[$key] = count($unique);
-        }
-
-        return $result;
-    }
-    foreach ($keys as $__custosGroupedDistinctPosition => $__custosGroupedDistinctKey) {
-        if (
-            (!\is_int($__custosGroupedDistinctKey) && !\is_string($__custosGroupedDistinctKey))
-            || \ReflectionReference::fromArrayElement($keys, $__custosGroupedDistinctPosition) !== null
-        ) {
-            unset(
-                $__custosGroupedDistinctSets,
-                $__custosGroupedDistinctKey,
-                $__custosGroupedDistinctRow,
-                $__custosGroupedDistinctField,
-                $__custosGroupedDistinctIndex,
-                $__custosGroupedDistinctResult,
-                $__custosGroupedDistinctPosition,
-                $__custosGroupedDistinctFieldKey,
-                $__custosGroupedDistinctValueHash
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                $unique = [];
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key && !in_array($row['code'], $unique, true)) {
-                        $unique[] = $row['code'];
-                    }
-                }
-                $result[$key] = count($unique);
-            }
-
-            return $result;
-        }
-    }
-    $__custosGroupedDistinctSets = array();
-    foreach ($rows as $__custosGroupedDistinctPosition => $__custosGroupedDistinctRow) {
-        if (
-            \ReflectionReference::fromArrayElement($rows, $__custosGroupedDistinctPosition) !== null
-            || !\is_array($__custosGroupedDistinctRow)
-            || !\array_key_exists('category', $__custosGroupedDistinctRow)
-            || !\array_key_exists('code', $__custosGroupedDistinctRow)
-            || (!\is_int(
-                $__custosGroupedDistinctRow['category']
-            ) && !\is_string($__custosGroupedDistinctRow['category']))
-            || (!\is_int($__custosGroupedDistinctRow['code']) && !\is_string($__custosGroupedDistinctRow['code']))
-        ) {
-            unset(
-                $__custosGroupedDistinctSets,
-                $__custosGroupedDistinctKey,
-                $__custosGroupedDistinctRow,
-                $__custosGroupedDistinctField,
-                $__custosGroupedDistinctIndex,
-                $__custosGroupedDistinctResult,
-                $__custosGroupedDistinctPosition,
-                $__custosGroupedDistinctFieldKey,
-                $__custosGroupedDistinctValueHash
-            );
-            $result = [];
-            foreach ($keys as $key) {
-                $unique = [];
-                foreach ($rows as $row) {
-                    if ($row['category'] === $key && !in_array($row['code'], $unique, true)) {
-                        $unique[] = $row['code'];
-                    }
-                }
-                $result[$key] = count($unique);
-            }
-
-            return $result;
-        }
-        foreach ($__custosGroupedDistinctRow as $__custosGroupedDistinctFieldKey => $__custosGroupedDistinctField) {
-            if (
-                (!\is_scalar($__custosGroupedDistinctField) && $__custosGroupedDistinctField !== null)
-                || \ReflectionReference::fromArrayElement(
-                    $__custosGroupedDistinctRow,
-                    $__custosGroupedDistinctFieldKey
-                ) !== null
-            ) {
-                unset(
-                    $__custosGroupedDistinctSets,
-                    $__custosGroupedDistinctKey,
-                    $__custosGroupedDistinctRow,
-                    $__custosGroupedDistinctField,
-                    $__custosGroupedDistinctIndex,
-                    $__custosGroupedDistinctResult,
-                    $__custosGroupedDistinctPosition,
-                    $__custosGroupedDistinctFieldKey,
-                    $__custosGroupedDistinctValueHash
-                );
-                $result = [];
-                foreach ($keys as $key) {
-                    $unique = [];
-                    foreach ($rows as $row) {
-                        if ($row['category'] === $key && !in_array($row['code'], $unique, true)) {
-                            $unique[] = $row['code'];
-                        }
-                    }
-                    $result[$key] = count($unique);
-                }
-
-                return $result;
-            }
-        }
-        $__custosGroupedDistinctIndex = (\is_int(
-            $__custosGroupedDistinctRow['category']
-        ) ? 'i:' : 's:').$__custosGroupedDistinctRow['category'];
-        $__custosGroupedDistinctValueHash = (\is_int(
-            $__custosGroupedDistinctRow['code']
-        ) ? 'i:' : 's:').$__custosGroupedDistinctRow['code'];
-        $__custosGroupedDistinctSets[$__custosGroupedDistinctIndex][$__custosGroupedDistinctValueHash] = true;
-    }
-    $__custosGroupedDistinctResult = array();
-    foreach ($keys as $__custosGroupedDistinctKey) {
-        $__custosGroupedDistinctIndex = (\is_int(
-            $__custosGroupedDistinctKey
-        ) ? 'i:' : 's:').$__custosGroupedDistinctKey;
-        $__custosGroupedDistinctResult[$__custosGroupedDistinctKey] = isset(
-            $__custosGroupedDistinctSets[$__custosGroupedDistinctIndex]
-        ) ? \count($__custosGroupedDistinctSets[$__custosGroupedDistinctIndex]) : 0;
-    }
-
-    return $__custosGroupedDistinctResult;
 }
 ```
 

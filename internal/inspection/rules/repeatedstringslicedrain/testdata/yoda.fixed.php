@@ -1,4 +1,4 @@
 <?php
 function bytes(string $remaining) {
-return $remaining === '' ? array() : \str_split($remaining);
+    return $remaining === '' ? [] : \str_split($remaining);
 }

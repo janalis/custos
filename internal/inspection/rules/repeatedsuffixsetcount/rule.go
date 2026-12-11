@@ -17,7 +17,7 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	if node, fixes := inspect(ctx, n); node != nil {
-		ctx.ReportNode(node, "Index suffix multiplicities: repeated suffix-set counting can become O(B+T) expected time with O(B) auxiliary space.", fixes...)
+	if node := inspect(ctx, n); node != nil {
+		ctx.ReportNode(node, "Index suffix multiplicities: repeated suffix-set counting can become O(B+T) expected time with O(B) auxiliary space.")
 	}
 }

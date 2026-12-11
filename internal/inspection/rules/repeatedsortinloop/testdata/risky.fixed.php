@@ -1,8 +1,5 @@
-<?php function ordered(array $xs, array $ys) { $__custosSortCache = null;
-foreach($xs as $x) { ($__custosSortCache ?? (static function () use (&$ys, &$__custosSortCache) {
- if (!\is_array($ys)) {return sort($ys);}
- foreach ($ys as $__custosSortKey => $__custosSortValue) {
- if (!\is_int($__custosSortValue) || \ReflectionReference::fromArrayElement($ys, $__custosSortKey) !== null) {return sort($ys);}
- }
- return $__custosSortCache = sort($ys);
- })()); } return $ys; }
+<?php function ordered(array $xs, array $ys) { $__custosCache = null;
+foreach($xs as $x) { $__custosCache ?? (($__custosResult = sort($ys)) && !\array_filter(
+    \array_keys($ys),
+    static fn ($k) => !\is_int($ys[$k]) || \ReflectionReference::fromArrayElement($ys, $k)
+) ? $__custosCache = $__custosResult : $__custosResult); } return $ys; }

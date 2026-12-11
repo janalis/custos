@@ -2,14 +2,11 @@
 package repeatedrankscan
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 type rule struct{}
@@ -24,36 +21,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(shape.outer, "Sort once and binary-search ranks: O(n*q) counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space; count every strictly smaller value.")
-		return
-	}
-
-	p := freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + p + "Sorted," + p + "Value," + p + "Query," + p + "Key," + p + "Count," + p + "Left," + p + "Right," + p + "Mid," + p + "Result);" + body[1:len(body)-1]
-	template := `{
-@P@Count = \count(@VALUES@);
-if (@P@Count < 2 || \count(@QUERIES@) < @P@Count) {@FALLBACK@}
-foreach (@VALUES@ as @P@Key => @P@Value) {if (!\is_int(@P@Value) || \ReflectionReference::fromArrayElement(@VALUES@, @P@Key) !== null) {@FALLBACK@}}
-foreach (@QUERIES@ as @P@Key => @P@Query) {if (!\is_int(@P@Query) || \ReflectionReference::fromArrayElement(@QUERIES@, @P@Key) !== null) {@FALLBACK@}}
-@P@Sorted = \array_values(@VALUES@);
-\sort(@P@Sorted, \SORT_REGULAR);
-@P@Result = array();
-foreach (@QUERIES@ as @P@Query) {
-@P@Left = 0;
-@P@Right = @P@Count;
-while (@P@Left < @P@Right) {
-@P@Mid = @P@Left + \intdiv(@P@Right - @P@Left, 2);
-if (@P@Sorted[@P@Mid] < @P@Query) {@P@Left = @P@Mid + 1;} else {@P@Right = @P@Mid;}
-}
-@P@Result[] = @P@Left;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@VALUES@", "$"+fn.Params[0].Var.Name, "@QUERIES@", "$"+fn.Params[1].Var.Name, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-
-	ctx.ReportNode(shape.outer, "Sort once and binary-search ranks: O(n*q) counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space; count every strictly smaller value.", diagnostic.Fix{Title: "Sort and index ranks (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(shape.outer, "Sort once and binary-search ranks: O(n*q) counting can become O(n*log(n)+q*log(n)) with O(n) auxiliary space; count every strictly smaller value.")
 }
 
 type rankScan struct {
@@ -188,32 +156,6 @@ func recognize(file *syntax.File, fn *syntax.Function) (rankScan, bool) {
 		return no, false
 	}
 	return rankScan{outer}, true
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosRank"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Sorted", "Value", "Query", "Key", "Count", "Left", "Right", "Mid", "Result"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
 }
 
 type ticksKey struct{}

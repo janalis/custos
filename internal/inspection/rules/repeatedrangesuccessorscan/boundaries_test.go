@@ -16,6 +16,8 @@ func TestRejectedShapes(t *testing.T) {
 		{`&&`, `||`},
 		{`$count===null`, `true`},
 		{`$count===null`, `$count==null`},
+		{`$count===null`, `$other===null`},
+		{`$count===null`, `$count===0`},
 		{`$value<$count`, `$value<=$count`},
 		{`$value<$count`, `$count<$value`},
 		{`$count=$value;`, `$count=$query;`},
@@ -90,7 +92,7 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestFixBarriers(t *testing.T) {
+func TestReportedVariants(t *testing.T) {
 	for _, src := range []string{original + "function line(){return __LINE__;}", strings.Replace(original, "<?php ", "<?php declare(ticks=1); ", 1), strings.Replace(original, "$result=[];", "/*keep*/$result=[];", 1)} {
 		got := engine(t).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) > 0 {
@@ -113,8 +115,8 @@ func TestFixBarriers(t *testing.T) {
 		}
 	}
 	src := strings.Replace(original, "function successors", "$f=function", 1) + ";"
-	rewritten(t, strings.Replace(src, "){", ")use($other){", 1))
-	rewritten(t, strings.ReplaceAll(original, "$result", "$__custosRangeSuccessorCount"))
+	reports(t, strings.Replace(src, "){", ")use($other){", 1))
+	reports(t, strings.ReplaceAll(original, "$result", "$__custosRangeSuccessorCount"))
 	for _, src := range []string{"<?php function f(){}", strings.ReplaceAll(original, "$queries", "$values")} {
 		if got := engine(t).Analyze(syntax.ParseBest("skip.php", []byte(src), syntax.Options{Permissive: true})); len(got) > 0 {
 			t.Fatal(got)
@@ -124,14 +126,9 @@ func TestFixBarriers(t *testing.T) {
 	callable(f)
 }
 
-func TestBareIfAndMemo(t *testing.T) {
+func TestBareIfAndHostileNames(t *testing.T) {
 	src := strings.Replace(original, `foreach(array_slice($values,$query[0],$query[1]) as $value){if($value>=$query[2]&&($count===null||$value<$count)){$count=$value;}}`, `foreach(array_slice($values,$query[0],$query[1]) as $value)if($value>=$query[2]&&($count===null||$value<$count)){$count=$value;}`, 1)
-	rewritten(t, src)
-	f := syntax.ParseBest("memo.php", []byte(original), syntax.Options{})
-	engine(t).Analyze(f)
-	if value := f.Memo(ticksMemo{}, func() any { t.Fatal("source scan repeated"); return true }); value != false {
-		t.Fatal(value)
-	}
+	reports(t, src)
 	name := "$__custosRangeSuccessor" + strings.Repeat("_", 1<<17) + "Result"
-	rewritten(t, strings.ReplaceAll(original, "$result", name))
+	reports(t, strings.ReplaceAll(original, "$result", name))
 }

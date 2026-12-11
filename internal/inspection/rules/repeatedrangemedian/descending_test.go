@@ -1,7 +1,6 @@
 package repeatedrangemedian
 
 import (
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -11,29 +10,11 @@ import (
 func TestDescendingShapes(t *testing.T) {
 	src := strings.Replace(original, "sort($window)", "rsort($window)", 1)
 	for _, text := range []string{src, strings.Replace(src, "function rangeMedians", "class Finder{function rangeMedians", 1) + "}", strings.Replace(src, "function rangeMedians", "$fn=static function", 1) + ";"} {
-		rewritten(t, text)
+		reported(t, text)
 	}
 	shadow := strings.Replace(src, "<?php ", "<?php namespace Other;function rsort(&$a){return true;}", 1)
 	if got := engine(t).Analyze(syntax.ParseBest("shadow.php", []byte(shadow), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
-	}
-}
-
-func TestDescendingPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	src := strings.Replace(original, "sort($window)", "rsort($window)", 1)
-	fixed := rewritten(t, src)
-	setup := `;set_error_handler(function($n,$m){throw new ErrorException($m,0,$n);});$cell=1;$query=[0,2];$cases=[[[PHP_INT_MIN,PHP_INT_MAX],[[0,PHP_INT_MAX],[0,2]]],[[0,1,2,3],[[0,4],[0,3],[1,2],[3,PHP_INT_MAX]]],[[1,2],[[0,0],[0,2]]],[[1,2],[[PHP_INT_MAX,1],[0,2]]],[[1,2],[[-1,2],[0,-1]]],[[&$cell,0],[[0,2],[0,2]]],[[0,1],[&$query,[0,2]]],[[1,'2'],[[0,2],[0,2]]]];mt_srand(11123);$pool=[PHP_INT_MIN,-2,-1,0,0,1,2,PHP_INT_MAX];for($t=0;$t<1500;$t++){$values=[];for($i=0,$n=mt_rand(0,55);$i<$n;$i++){$values[$i%2?'v'.$i:-$i-1]=$pool[mt_rand(0,count($pool)-1)];}$queries=[];for($i=0,$q=max(1,$n);$i<$q;$i++){$queries[]=[mt_rand(0,max(0,$n-1)),mt_rand(1,max(1,$n*2))];}$cases[]=[$values,$queries];}foreach($cases as$case){try{echo serialize(rangeMedians($case[0],$case[1]));}catch(Throwable$e){echo get_class($e).':'.$e->getMessage();}}echo serialize([$cell,$query,$cases]);`
-	before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+setup).CombinedOutput()
-	if err != nil {
-		t.Fatal(err, string(before))
-	}
-	after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+setup).CombinedOutput()
-	if err != nil || string(before) != string(after) {
-		t.Fatal(err, string(before), string(after))
 	}
 }
 

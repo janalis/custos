@@ -60,7 +60,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || ret.Expr == nil || !strings.EqualFold(string(ctx.File.Src[ret.Expr.Span().Start:ret.Expr.Span().End]), "true") {
 		return
 	}
-	ctx.ReportNode(outer, "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.", indexedFix(ctx, outer)...)
+	ctx.ReportNode(outer, "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.")
 }
 
 // compares reports whether comparison cmp has variables a and b as operands,
@@ -89,8 +89,8 @@ func only(body syntax.Stmt) syntax.Stmt {
 	return body
 }
 
-// Conditional fallback paths retain the original algorithm for unsupported
-// values; they do not establish an indexable optimization opportunity.
+// conditional reports whether n sits on a conditional path of its callable;
+// such loops are not reported.
 func conditional(n syntax.Node) bool {
 	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
 		switch p.(type) {

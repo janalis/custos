@@ -6,7 +6,7 @@ title: QuadraticSubarrayMaximumSum
 
 # QuadraticSubarrayMaximumSum
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 8.0" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 8.0" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Sum subarray maxima using ownership spans instead of visiting every interval.
 
 ## Example
 
-::: code-group
-
-```php{7,8,9,10,11,12,13,14,15} [Before]
+```php{7,8,9,10,11,12,13,14,15}
 <?php
 
 function maximumSum(array $values)
@@ -36,136 +34,6 @@ function maximumSum(array $values)
     return $total;
 }
 ```
-
-```php [After fix]
-<?php
-
-function maximumSum(array $values)
-{
-    $__custosMaximumSum42_0Count = \count($values);
-    $__custosMaximumSum42_0Ok = $__custosMaximumSum42_0Count < \PHP_INT_MAX;
-    $__custosMaximumSum42_0Triangles = 0;
-    if ($__custosMaximumSum42_0Ok) {
-        $__custosMaximumSum42_0A = $__custosMaximumSum42_0Count;
-        $__custosMaximumSum42_0B = $__custosMaximumSum42_0Count + 1;
-        if ($__custosMaximumSum42_0A % 2 === 0) {
-            $__custosMaximumSum42_0A = \intdiv($__custosMaximumSum42_0A, 2);
-        } else {
-            $__custosMaximumSum42_0B = \intdiv($__custosMaximumSum42_0B, 2);
-        }
-        if ($__custosMaximumSum42_0A > \intdiv(\PHP_INT_MAX, $__custosMaximumSum42_0B)) {
-            $__custosMaximumSum42_0Ok = false;
-        } else {
-            $__custosMaximumSum42_0Triangles = $__custosMaximumSum42_0A * $__custosMaximumSum42_0B;
-        }
-    }
-    $__custosMaximumSum42_0Bound = $__custosMaximumSum42_0Triangles === 0 ? \PHP_INT_MAX : \intdiv(
-        \PHP_INT_MAX,
-        $__custosMaximumSum42_0Triangles
-    );
-    $__custosMaximumSum42_0Ordinal = 0;
-    if ($__custosMaximumSum42_0Ok) {
-        foreach ($values as $__custosMaximumSum42_0Key => $__custosMaximumSum42_0Value) {
-            if (
-                $__custosMaximumSum42_0Key !== $__custosMaximumSum42_0Ordinal
-                || !\is_int($__custosMaximumSum42_0Value)
-                || $__custosMaximumSum42_0Value < 0
-                || $__custosMaximumSum42_0Value > $__custosMaximumSum42_0Bound
-                || \ReflectionReference::fromArrayElement($values, $__custosMaximumSum42_0Key) !== null
-            ) {
-                $__custosMaximumSum42_0Ok = false;
-                break;
-            }
-            $__custosMaximumSum42_0Ordinal++;
-        }
-        unset($__custosMaximumSum42_0Key, $__custosMaximumSum42_0Value);
-    }
-    if ($__custosMaximumSum42_0Ok) {
-        $__custosMaximumSum42_0Stack = array();
-        $__custosMaximumSum42_0Top = 0;
-        $total = 0;
-        for ($__custosMaximumSum42_0Position = 0; $__custosMaximumSum42_0Position < $__custosMaximumSum42_0Count; $__custosMaximumSum42_0Position++) {
-            while (
-                $__custosMaximumSum42_0Top > 0
-                && $values[$__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top - 1]] <= $values[$__custosMaximumSum42_0Position]
-            ) {
-                $__custosMaximumSum42_0Top--;
-                $__custosMaximumSum42_0At = $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top];
-                $__custosMaximumSum42_0Previous = $__custosMaximumSum42_0Top === 0 ? -1 : $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top - 1];
-                $__custosMaximumSum42_0Left = $__custosMaximumSum42_0At - $__custosMaximumSum42_0Previous;
-                $__custosMaximumSum42_0Right = $__custosMaximumSum42_0Position - $__custosMaximumSum42_0At;
-                $total += $values[$__custosMaximumSum42_0At] * $__custosMaximumSum42_0Left * $__custosMaximumSum42_0Right;
-                unset($__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top]);
-            }
-            $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top] = $__custosMaximumSum42_0Position;
-            $__custosMaximumSum42_0Top++;
-        }
-        while ($__custosMaximumSum42_0Top > 0) {
-            $__custosMaximumSum42_0Top--;
-            $__custosMaximumSum42_0At = $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top];
-            $__custosMaximumSum42_0Previous = $__custosMaximumSum42_0Top === 0 ? -1 : $__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top - 1];
-            $__custosMaximumSum42_0Left = $__custosMaximumSum42_0At - $__custosMaximumSum42_0Previous;
-            $__custosMaximumSum42_0Right = $__custosMaximumSum42_0Count - $__custosMaximumSum42_0At;
-            $total += $values[$__custosMaximumSum42_0At] * $__custosMaximumSum42_0Left * $__custosMaximumSum42_0Right;
-            unset($__custosMaximumSum42_0Stack[$__custosMaximumSum42_0Top]);
-        }
-        unset(
-            $__custosMaximumSum42_0Count,
-            $__custosMaximumSum42_0A,
-            $__custosMaximumSum42_0B,
-            $__custosMaximumSum42_0Triangles,
-            $__custosMaximumSum42_0Bound,
-            $__custosMaximumSum42_0Ordinal,
-            $__custosMaximumSum42_0Key,
-            $__custosMaximumSum42_0Value,
-            $__custosMaximumSum42_0Ok,
-            $__custosMaximumSum42_0Stack,
-            $__custosMaximumSum42_0Top,
-            $__custosMaximumSum42_0Position,
-            $__custosMaximumSum42_0At,
-            $__custosMaximumSum42_0Previous,
-            $__custosMaximumSum42_0Left,
-            $__custosMaximumSum42_0Right
-        );
-
-        return $total;
-    }
-    unset(
-        $__custosMaximumSum42_0Count,
-        $__custosMaximumSum42_0A,
-        $__custosMaximumSum42_0B,
-        $__custosMaximumSum42_0Triangles,
-        $__custosMaximumSum42_0Bound,
-        $__custosMaximumSum42_0Ordinal,
-        $__custosMaximumSum42_0Key,
-        $__custosMaximumSum42_0Value,
-        $__custosMaximumSum42_0Ok,
-        $__custosMaximumSum42_0Stack,
-        $__custosMaximumSum42_0Top,
-        $__custosMaximumSum42_0Position,
-        $__custosMaximumSum42_0At,
-        $__custosMaximumSum42_0Previous,
-        $__custosMaximumSum42_0Left,
-        $__custosMaximumSum42_0Right
-    );
-
-    $size = count($values);
-    $total = 0;
-    for ($start = 0; $start < $size; ++$start) {
-        $maximum = 0;
-        for ($end = $start; $end < $size; ++$end) {
-            if ($values[$end] > $maximum) {
-                $maximum = $values[$end];
-            }
-            $total += $maximum;
-        }
-    }
-
-    return $total;
-}
-```
-
-:::
 
 Reported:
 
@@ -181,11 +49,9 @@ Count resolves to the global builtin with one ordinary positional argument. All 
 
 ## Fix
 
-Offer a risky stack optimization on PHP 8.0 or later. Validate the full input as a nonreference list of nonnegative native integers. Require length n below PHP_INT_MAX and check that the triangular interval count T = n times (n + 1) divided by two fits in an integer, halving an even factor and testing with division before multiplication. For nonempty inputs, require every value to be at most floor(PHP_INT_MAX / T). Empty inputs return zero without dividing by zero.
+No quick-fix.
 
-Maintain decreasing stack positions. A new value resolves preceding positions with smaller or equal values, assigning ties to the rightmost maximum. Previous strictly greater and next greater-or-equal boundaries determine each position's left and right ownership distances. Add value times those distances, then resolve the final stack against the input length. Guards keep every product and the accumulated total within integer bounds. Each position is pushed and removed at most once.
-
-Unsupported inputs execute the original body after all generated temporaries have been cleared. Preserve original arithmetic, errors, object lifetimes, keys and input pointers. Earlier inspection and extra storage require risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+For a zero-based list of nonnegative integers, a stack of positions with decreasing values gives, for each element, how far its ownership as the maximum extends to the left and to the right; adding each value times those two distances yields the same total in linear time with linear extra space. A hand-written version must take that path only for plain integer lists without references whose values are small enough that the products and the total cannot overflow, and keep the original loops otherwise. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## PHP versions
 

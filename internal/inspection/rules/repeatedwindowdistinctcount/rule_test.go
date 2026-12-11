@@ -35,21 +35,8 @@ func TestAlgorithm(t *testing.T) {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("windows.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 {
+		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatalf("%s: %+v", src, got)
-		}
-		fx := got[0].Fixes[0]
-		if !fx.Risky {
-			t.Fatal("missing risky classification")
-		}
-		ed := fx.Edits()[0]
-		out := src[:ed.Span.Start] + ed.NewText + src[ed.Span.End:]
-		f := syntax.ParseBest("fixed.php", []byte(out), syntax.Options{})
-		if len(f.Errors) != 0 {
-			t.Fatal(f.Errors)
-		}
-		if len(e.Analyze(f)) != 0 {
-			t.Fatal("remaining opportunity")
 		}
 	}
 	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{}))
@@ -167,8 +154,8 @@ func TestHostileNamesAndDirectiveCache(t *testing.T) {
 	if len(f.Errors) != 0 {
 		t.Fatal("invalid hostile sample")
 	}
-	if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 1 || len(got[0].Fixes) != 1 {
-		t.Fatal("missing bounded fix")
+	if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 1 {
+		t.Fatal("missing bounded report")
 	}
 	if cached := f.Memo(ticksKey{}, func() any { t.Fatal("directive scan not cached"); return true }); cached != false {
 		t.Fatal(cached)

@@ -37,14 +37,9 @@ function duplicates(array $items)
 
 function duplicates(array $items)
 {
-    $__custosDuplicateSeen = array();
-    $__custosDuplicateDuplicate = false;
-    foreach ($items as $__custosDuplicateKey => $__custosDuplicateValue) {
-        if (
-            !\is_int($__custosDuplicateValue)
-            || \ReflectionReference::fromArrayElement($items, $__custosDuplicateKey) !== null
-        ) {
-            unset($__custosDuplicateKey, $__custosDuplicateValue, $__custosDuplicateSeen, $__custosDuplicateDuplicate);
+    foreach ($items as $__custosKey => $__custosValue) {
+        if (!\is_int($__custosValue) || \ReflectionReference::fromArrayElement($items, $__custosKey) !== null) {
+            unset($__custosKey, $__custosValue);
             sort($items);
             for ($i = 1; $i < count($items); ++$i) {
                 if ($items[$i] === $items[$i - 1]) {
@@ -54,13 +49,9 @@ function duplicates(array $items)
 
             return false;
         }
-        if (isset($__custosDuplicateSeen[$__custosDuplicateValue])) {
-            $__custosDuplicateDuplicate = true;
-        }
-        $__custosDuplicateSeen[$__custosDuplicateValue] = true;
     }
 
-    return $__custosDuplicateDuplicate;
+    return \count(\array_flip($items)) !== \count($items);
 }
 ```
 
@@ -82,7 +73,7 @@ Reference assignments, different counter bounds, loose equality, nonadjacent ele
 
 ## Fix
 
-On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. Validate every input value as an integer with no referenced element, while tracking integer values in a seen set. Record duplicate detection without returning early: unsupported later values must still execute the original algorithm. Return the recorded boolean after all values have been validated. Empty and singleton integer arrays return false. Keys do not affect the duplicate result because the original sort normalizes them before comparison. Unsupported values and references run the original body after generated temporary references are released, preserving native sorting, comparison behavior, warnings and exceptions. Fully qualified builtin validation prevents namespace shadowing. Extra set storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
+On PHP 8.0 or later, offer an explicitly risky whole-function rewrite. First validate every input value as an integer with no referenced element, without returning early: an unsupported later value must still run the original algorithm. Once every value is a plain integer, flip the array so its values become keys and report a duplicate when the flipped array holds fewer entries than the input; duplicate integers collapse onto one key, so this is exact for integers. Empty and singleton integer arrays return false. Keys do not affect the duplicate result because the original sort normalizes them before comparison. Unsupported values and references release the generated key and value temporaries, then run the original body unchanged, preserving native sorting, comparison behavior, warnings and exceptions. Fully qualified builtin calls prevent namespace shadowing. Extra hash storage and eager input inspection require risky-fix opt-in. No quick-fix is offered on earlier PHP versions.
 
 ## PHP versions
 

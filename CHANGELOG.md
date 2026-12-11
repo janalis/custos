@@ -14,6 +14,50 @@ versions follow [Semantic Versioning](https://semver.org/).
   replacements, the only part of the rule with a quick-fix, and the
   PhpUnitDeprecations example targets PHPUnit 9.1 to show the renamed
   assertions.
+- Complexity quick-fixes now write short, Symfony-formatted code, indented
+  like the surrounding code, with one fallback to the original code instead
+  of one per check; on each rule's documented example the result is at most
+  twice as long as the code it replaces.
+  QuadraticModeSelection, RepeatedDeduplicationScan and
+  SortUsedForDuplicateCheck use simpler fast paths.
+
+### Removed
+
+- The quick-fix of 74 complexity rules, whose safe rewrite needed several
+  times the code it replaced. They report exactly as before, and their pages
+  describe the faster approach to write by hand:
+  `NestedEqualPairCount`, `NestedLoopJoin`, `QuadraticDuplicateSearch`,
+  `QuadraticEqualPairCount`, `QuadraticHistogramRectangle`,
+  `QuadraticIncreasingSubsequence`, `QuadraticInversionCount`,
+  `QuadraticLongestTargetSumSubarray`, `QuadraticLongestZeroSumSubarray`,
+  `QuadraticMaximumSubarray`, `QuadraticNextGreaterElement`,
+  `QuadraticStockProfit`, `QuadraticSubarrayMaximumSum`,
+  `QuadraticSubarrayMinimumSum`, `QuadraticSubarrayRangeSum`,
+  `QuadraticSubarraySumCount`, `QuadraticSubarrayXorCount`,
+  `QuadraticTrappedRainWater`, `QuadraticTwoSumSearch`,
+  `RepeatedArrayRotation`, `RepeatedArraySearch`, `RepeatedByteCount`,
+  `RepeatedByteSearch`, `RepeatedCountingScan`, `RepeatedFirstMatchScan`,
+  `RepeatedGroupedDistinctCount`, `RepeatedGroupedExtremum`,
+  `RepeatedGroupedSum`, `RepeatedGroupingScan`,
+  `RepeatedIntervalContainmentCount`, `RepeatedIntervalCount`,
+  `RepeatedIntervalExistenceScan`, `RepeatedIntervalOverlapCount`,
+  `RepeatedIntervalSum`, `RepeatedMembershipFilter`, `RepeatedMembershipScan`,
+  `RepeatedNearestValueScan`, `RepeatedPrefixSetCount`,
+  `RepeatedPrefixSetScan`, `RepeatedRangeBitwiseAnd`,
+  `RepeatedRangeBitwiseOr`, `RepeatedRangeBitwiseXor`,
+  `RepeatedRangeBoundedCount`, `RepeatedRangeDistinctCount`,
+  `RepeatedRangeExtremum`, `RepeatedRangeKthSelection`, `RepeatedRangeMedian`,
+  `RepeatedRangePredecessorScan`, `RepeatedRangeProduct`, `RepeatedRangeRank`,
+  `RepeatedRangeSuccessorScan`, `RepeatedRangeSum`,
+  `RepeatedRangeValueFrequency`, `RepeatedRankScan`, `RepeatedRectangleSum`,
+  `RepeatedSetContainmentScan`, `RepeatedSubstringAnagramQueries`,
+  `RepeatedSubstringByteFrequency`, `RepeatedSubstringPalindrome`,
+  `RepeatedSubstringSetScan`, `RepeatedSuffixSetCount`,
+  `RepeatedSuffixSetScan`, `RepeatedValueFrequencyScan`,
+  `RepeatedWindowBitwiseXor`, `RepeatedWindowDistinctCount`,
+  `RepeatedWindowExtremum`, `RepeatedWindowMedian`, `RepeatedWindowProduct`,
+  `RepeatedWindowSum`, `ShrinkingCommonPrefixScan`, `SortUsedForMedian`,
+  `SortUsedForMultisetComparison`, `SortUsedForOrderCheck`, `SortUsedForTopK`.
 
 ## [0.3.1] - 2026-12-11
 

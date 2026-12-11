@@ -28,6 +28,7 @@ func TestPHPBehavior(t *testing.T) {
 		`$external='before';$input=array(&$external,'b');`, `$external='before';$input=array('a',&$external,'b');`, `$external='before';$input=array(&$external,'b',&$external);`,
 		`$external='before';$mutator=new StringMutator($external);$input=array(&$external,$mutator);`, `$external='before';$mutator=new StringMutator($external);$input=array($mutator,&$external);`,
 		`$handle=fopen('php://memory','r+');$input=array('a',$handle,'b');`,
+		`$external=new StringObserved('x');$mutator=new StringMutator($external);$input=array(&$external,$mutator,new StringObserved('y'));`,
 	} {
 		invocation := `class StringObserved {public $id;function __construct($id){$this->id=$id;}function __toString(){echo 'cast'.$this->id;return $this->id;}function __destruct(){echo 'drop'.$this->id;}}
  class StringFailure {function __toString(){echo 'castFail';throw new \RuntimeException('conversion');}function __destruct(){echo 'dropFail';}}

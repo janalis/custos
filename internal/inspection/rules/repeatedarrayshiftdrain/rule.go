@@ -137,14 +137,30 @@ func ticks(file *syntax.File) bool {
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnostic.Fix {
-	prefix := "__custosDrain"
+	prefix := "__custos"
 	for strings.Contains(text(ctx, fn), "$"+prefix) {
 		prefix += "_"
 	}
 	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	fallback := "unset(" + p + "Key," + p + "Value," + p + "Result);" + body[1:len(body)-1]
-	replacement := fmt.Sprintf("{\nforeach ($%s as %sKey => %sValue) {\nif ((!\\is_scalar(%sValue) && %sValue !== null) || \\ReflectionReference::fromArrayElement($%s, %sKey) !== null) {%s}\n}\nunset(%sKey, %sValue);\n%sResult = \\array_values($%s);\n\\reset(%sResult);\nreturn %sResult;\n}", input, p, p, p, p, input, p, fallback, p, p, p, input, p, p)
+	src := ctx.File.Src
+	stmts := fn.Body.Stmts
+	outer := astquery.LineIndent(src, fn.Span().Start)
+	in := astquery.LineIndent(src, stmts[0].Span().Start)
+	step := astquery.StepIndent(ctx.File, stmts[0], in)
+	if !strings.HasPrefix(in, outer) || len(in) == len(outer) {
+		in = outer + step
+	}
+	fallback := astquery.Reindent(ctx.File, syntax.Span{Start: stmts[0].Span().Start, End: stmts[2].Span().End}, in+step+step)
+	replacement := fmt.Sprintf("{\n%sforeach ($%s as %sKey => %sValue) {\n%s%sif (!\\is_scalar(%sValue ?? 0) || \\ReflectionReference::fromArrayElement($%s, %sKey) !== null) {\n%s%s%sunset(%sKey, %sValue);\n%s%s%s%s\n%s%s}\n%s}\n%s\\reset($%s);\n\n%sreturn \\array_values($%s);\n%s}",
+		in, input, p, p,
+		in, step, p, input, p,
+		in, step, step, p, p,
+		in, step, step, fallback,
+		in, step,
+		in,
+		in, input,
+		in, input,
+		outer)
 	return diagnostic.Fix{Title: "Collect array values directly (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
 		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
 	}}

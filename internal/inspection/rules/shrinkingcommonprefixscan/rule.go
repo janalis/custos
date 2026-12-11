@@ -2,15 +2,12 @@
 package shrinkingcommonprefixscan
 
 import (
-	"fmt"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Compare prefix bytes directly: repeated searching and trimming can become O(T+n) time with O(P) temporary space."
@@ -143,81 +140,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || variable(ret.Expr) != prefix {
 		return
 	}
-	ctx.ReportNode(outer, message, fix(ctx, fn, input)...)
-}
-
-func fix(ctx *analysis.Context, fn *syntax.Function, input string) []diagnostic.Fix {
-	if ctx.PHP.Below(phpversion.PHP80) || astquery.HasComment(ctx.File, fn.Body.Span()) || fileHasTicks(ctx.File) {
-		return nil
-	}
-	prefix := "$" + freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + prefix + "Position," + prefix + "Key," + prefix + "Value," + prefix + "Prefix," + prefix + "Length," + prefix + "Limit," + prefix + "Index);" + body[1:len(body)-1]
-	replacement := fmt.Sprintf(`{
-if ($%[1]s === array()) {%[3]s}
-%[2]sPosition = 0;
-foreach ($%[1]s as %[2]sKey => %[2]sValue) {
-if (%[2]sKey !== %[2]sPosition || !\is_string(%[2]sValue) || \ReflectionReference::fromArrayElement($%[1]s, %[2]sKey) !== null) {%[3]s}
-%[2]sPosition++;
-}
-%[2]sPrefix = $%[1]s[0];
-%[2]sLength = \strlen(%[2]sPrefix);
-foreach ($%[1]s as %[2]sValue) {
-%[2]sLimit = \strlen(%[2]sValue);
-if (%[2]sLimit > %[2]sLength) {%[2]sLimit = %[2]sLength;}
-%[2]sIndex = 0;
-while (%[2]sIndex < %[2]sLimit && %[2]sPrefix[%[2]sIndex] === %[2]sValue[%[2]sIndex]) {%[2]sIndex++;}
-if (%[2]sIndex < %[2]sLength) {%[2]sPrefix = \substr(%[2]sPrefix, 0, %[2]sIndex);%[2]sLength = %[2]sIndex;}
-if (%[2]sLength === 0) {return %[2]sPrefix;}
-}
-return %[2]sPrefix;
-}`, input, prefix, fallback)
-	return []diagnostic.Fix{{Title: "Compare common-prefix bytes directly", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}}
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := make(map[string]bool)
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosCommonPrefix"
-		if candidate > 0 {
-			prefix += fmt.Sprint(candidate)
-		}
-		collision := false
-		for _, suffix := range []string{"Position", "Key", "Value", "Prefix", "Length", "Limit", "Index"} {
-			if names[prefix+suffix] {
-				collision = true
-				break
-			}
-		}
-		if !collision {
-			return prefix
-		}
-	}
+	ctx.ReportNode(outer, message)
 }

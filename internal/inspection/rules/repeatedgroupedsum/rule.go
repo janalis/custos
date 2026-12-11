@@ -2,14 +2,11 @@
 package repeatedgroupedsum
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 type rule struct{}
@@ -24,47 +21,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(shape.outer, "Sum rows into groups once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero totals and native result keys.")
-		return
-	}
-	p := freshPrefix(fn)
-	raw := func(n syntax.Node) string { return string(ctx.File.Src[n.Span().Start:n.Span().End]) }
-	keys, rows := "$"+fn.Params[0].Var.Name, "$"+fn.Params[1].Var.Name
-	field := raw(shape.field)
-	amountField := raw(shape.amount)
-	old := raw(fn.Body)
-	cleanup := "unset(" + p + "Buckets," + p + "Key," + p + "Row," + p + "Field," + p + "Index," + p + "Result," + p + "Position," + p + "FieldKey," + p + "Amount," + p + "Total);"
-	fallback := cleanup + old[1:len(old)-1]
-	// Tokens are substituted after formatting to keep the generated PHP readable.
-	template := `{
-if (!\is_array(@KEYS@) || !\is_array(@ROWS@)) {@FALLBACK@}
-foreach (@KEYS@ as @P@Position => @P@Key) {if ((!\is_int(@P@Key) && !\is_string(@P@Key)) || \ReflectionReference::fromArrayElement(@KEYS@, @P@Position) !== null) {@FALLBACK@}}
-@P@Buckets = array();
-foreach (@ROWS@ as @P@Position => @P@Row) {
-if (\ReflectionReference::fromArrayElement(@ROWS@, @P@Position) !== null || !\is_array(@P@Row) || !\array_key_exists(@FIELD@, @P@Row) || !\array_key_exists(@AMOUNT@, @P@Row) || (!\is_int(@P@Row[@FIELD@]) && !\is_string(@P@Row[@FIELD@]))) {@FALLBACK@}
-foreach (@P@Row as @P@FieldKey => @P@Field) {if ((!\is_scalar(@P@Field) && @P@Field !== null) || \ReflectionReference::fromArrayElement(@P@Row, @P@FieldKey) !== null) {@FALLBACK@}}
-@P@Index = (\is_int(@P@Row[@FIELD@]) ? 'i:' : 's:') . @P@Row[@FIELD@];
-@P@Amount = @P@Row[@AMOUNT@];
-@P@Total = isset(@P@Buckets[@P@Index]) ? @P@Buckets[@P@Index] : 0;
-if (!\is_int(@P@Amount) || @P@Amount < 0 || @P@Amount > \PHP_INT_MAX - @P@Total) {@FALLBACK@}
-@P@Buckets[@P@Index] = @P@Total + @P@Amount;
-}
-@P@Result = array();
-foreach (@KEYS@ as @P@Key) {
-@P@Index = (\is_int(@P@Key) ? 'i:' : 's:') . @P@Key;
-@P@Result[@P@Key] = isset(@P@Buckets[@P@Index]) ? @P@Buckets[@P@Index] : 0;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@KEYS@", keys, "@ROWS@", rows, "@FIELD@", field, "@AMOUNT@", amountField, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(shape.outer, "Sum rows into groups once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero totals and native result keys.", diagnostic.Fix{Title: "Index grouped row totals (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(shape.outer, "Sum rows into groups once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; retain zero totals and native result keys.")
 }
 
 type groupedSum struct {
-	outer  *syntax.Foreach
-	field  *syntax.Literal
-	amount *syntax.Literal
+	outer *syntax.Foreach
 }
 
 func variable(n syntax.Node) string {
@@ -208,33 +169,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 	if !ok || variable(ret.Expr) != out {
 		return no, false
 	}
-	return groupedSum{outer, field, amount}, true
-}
-
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosGroupedSum"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Buckets", "Key", "Row", "Field", "Index", "Result", "Position", "FieldKey", "Amount", "Total"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
+	return groupedSum{outer}, true
 }
 
 type ticksKey struct{}

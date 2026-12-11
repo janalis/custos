@@ -6,7 +6,7 @@ title: NestedEqualPairCount
 
 # NestedEqualPairCount
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="tip" text="quick-fix" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -14,9 +14,7 @@ Count right-side frequencies instead of comparing the full Cartesian product: O(
 
 ## Example
 
-::: code-group
-
-```php{6,7,8,9,10,11,12} [Before]
+```php{6,7,8,9,10,11,12}
 <?php
 
 function matchingPairs(array $left, array $right)
@@ -34,103 +32,6 @@ function matchingPairs(array $left, array $right)
 }
 ```
 
-```php [After fix]
-<?php
-
-function matchingPairs(array $left, array $right)
-{
-    foreach ($left as $__custosNestedPairsKey => $__custosNestedPairsValue) {
-        if (
-            (!\is_int($__custosNestedPairsValue) && !\is_string($__custosNestedPairsValue))
-            || \ReflectionReference::fromArrayElement($left, $__custosNestedPairsKey) !== null
-        ) {
-            unset(
-                $__custosNestedPairsCounts,
-                $__custosNestedPairsKey,
-                $__custosNestedPairsValue,
-                $__custosNestedPairsHash,
-                $__custosNestedPairsPrior,
-                $__custosNestedPairsTotal
-            );
-            $total = 0;
-            foreach ($left as $a) {
-                foreach ($right as $b) {
-                    if ($a === $b) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-    }
-    foreach ($right as $__custosNestedPairsKey => $__custosNestedPairsValue) {
-        if (
-            (!\is_int($__custosNestedPairsValue) && !\is_string($__custosNestedPairsValue))
-            || \ReflectionReference::fromArrayElement($right, $__custosNestedPairsKey) !== null
-        ) {
-            unset(
-                $__custosNestedPairsCounts,
-                $__custosNestedPairsKey,
-                $__custosNestedPairsValue,
-                $__custosNestedPairsHash,
-                $__custosNestedPairsPrior,
-                $__custosNestedPairsTotal
-            );
-            $total = 0;
-            foreach ($left as $a) {
-                foreach ($right as $b) {
-                    if ($a === $b) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-    }
-    $__custosNestedPairsCounts = array();
-    foreach ($right as $__custosNestedPairsValue) {
-        $__custosNestedPairsHash = (\is_int($__custosNestedPairsValue) ? 'i:' : 's:').$__custosNestedPairsValue;
-        $__custosNestedPairsCounts[$__custosNestedPairsHash] = isset(
-            $__custosNestedPairsCounts[$__custosNestedPairsHash]
-        ) ? $__custosNestedPairsCounts[$__custosNestedPairsHash] + 1 : 1;
-    }
-    $__custosNestedPairsTotal = 0;
-    foreach ($left as $__custosNestedPairsValue) {
-        $__custosNestedPairsHash = (\is_int($__custosNestedPairsValue) ? 'i:' : 's:').$__custosNestedPairsValue;
-        $__custosNestedPairsPrior = isset(
-            $__custosNestedPairsCounts[$__custosNestedPairsHash]
-        ) ? $__custosNestedPairsCounts[$__custosNestedPairsHash] : 0;
-        if ($__custosNestedPairsPrior > \PHP_INT_MAX - $__custosNestedPairsTotal) {
-            unset(
-                $__custosNestedPairsCounts,
-                $__custosNestedPairsKey,
-                $__custosNestedPairsValue,
-                $__custosNestedPairsHash,
-                $__custosNestedPairsPrior,
-                $__custosNestedPairsTotal
-            );
-            $total = 0;
-            foreach ($left as $a) {
-                foreach ($right as $b) {
-                    if ($a === $b) {
-                        ++$total;
-                    }
-                }
-            }
-
-            return $total;
-        }
-        $__custosNestedPairsTotal += $__custosNestedPairsPrior;
-    }
-
-    return $__custosNestedPairsTotal;
-}
-```
-
-:::
-
 Reported:
 
 <ul>
@@ -147,11 +48,13 @@ Exclude loose equality, different accumulation, reference iteration, extra work 
 
 ## Fix
 
-On PHP 8.0 and later, offer a risky guarded whole-function rewrite accepting only nonreferenced integer and string elements. Fully validate both arrays before producing an early result. Type-prefixed right-side frequencies preserve strict integer versus numeric-string identity. Add the right-side frequency for every left occurrence, retaining full Cartesian multiplicities and ignoring original array keys. Check every addition against the platform integer maximum; on overflow, execute the original body to preserve its integer-to-float behavior. Release all generated temporaries before fallback for unsupported types, references or overflow. Eager validation and extra memory require risky-fix opt-in.
+No quick-fix.
+
+When both arrays hold only integer and string values with no referenced elements, counting how often each right-side value occurs (keyed by type and value, so integers and numeric strings stay distinct) and then summing those counts over the left side gives the same total in expected linear time, at the cost of a frequency table. Other value types, references, and totals that would overflow the integer range still need the nested loops. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## PHP versions
 
-Reporting has no version restriction. Quick-fixes require PHP 8.0 or later.
+No gating.
 
 ## Configure
 

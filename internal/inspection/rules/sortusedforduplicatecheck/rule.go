@@ -178,8 +178,7 @@ func ticks(file *syntax.File) bool {
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnostic.Fix {
-	const base = "__custosDuplicate"
-	suffixes := []string{"Key", "Value", "Seen", "Duplicate"}
+	const base = "__custos"
 	used := map[string]bool{}
 	syntax.Inspect(fn, func(n syntax.Node) bool {
 		if v, ok := n.(*syntax.Variable); ok {
@@ -188,38 +187,29 @@ func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnost
 		return true
 	})
 	prefix := base
-	for candidate := 1; ; candidate++ {
-		free := true
-		for _, suffix := range suffixes {
-			if used[prefix+suffix] {
-				free = false
-				break
-			}
-		}
-		if free {
-			break
-		}
+	for candidate := 1; used[prefix+"Key"] || used[prefix+"Value"]; candidate++ {
 		prefix = fmt.Sprintf("%s%d", base, candidate)
 	}
 	p := "$" + prefix
-	body := text(ctx, fn.Body)
-	cleanup := make([]string, 0, len(suffixes))
-	for _, suffix := range suffixes {
-		cleanup = append(cleanup, p+suffix)
+	src := ctx.File.Src
+	stmts := fn.Body.Stmts
+	outer := astquery.LineIndent(src, fn.Span().Start)
+	in := astquery.LineIndent(src, stmts[0].Span().Start)
+	step := astquery.StepIndent(ctx.File, stmts[0], in)
+	if !strings.HasPrefix(in, outer) || len(in) == len(outer) {
+		in = outer + step
 	}
-	fallback := "unset(" + strings.Join(cleanup, ",") + ");" + body[1:len(body)-1]
-	template := `{
-@PREFIX@Seen = array();
-@PREFIX@Duplicate = false;
-foreach (@INPUT@ as @PREFIX@Key => @PREFIX@Value) {
-if (!\is_int(@PREFIX@Value) || \ReflectionReference::fromArrayElement(@INPUT@, @PREFIX@Key) !== null) {@FALLBACK@}
-if (isset(@PREFIX@Seen[@PREFIX@Value])) {@PREFIX@Duplicate = true;}
-@PREFIX@Seen[@PREFIX@Value] = true;
-}
-return @PREFIX@Duplicate;
-}`
-	replacement := strings.NewReplacer("@INPUT@", "$"+input, "@PREFIX@", p, "@FALLBACK@", fallback).Replace(template)
-	return diagnostic.Fix{Title: "Track seen integer values (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
+	fallback := astquery.Reindent(ctx.File, syntax.Span{Start: stmts[0].Span().Start, End: stmts[2].Span().End}, in+step+step)
+	replacement := fmt.Sprintf("{\n%sforeach ($%s as %sKey => %sValue) {\n%s%sif (!\\is_int(%sValue) || \\ReflectionReference::fromArrayElement($%s, %sKey) !== null) {\n%s%s%sunset(%sKey, %sValue);\n%s%s%s%s\n%s%s}\n%s}\n\n%sreturn \\count(\\array_flip($%s)) !== \\count($%s);\n%s}",
+		in, input, p, p,
+		in, step, p, input, p,
+		in, step, step, p, p,
+		in, step, step, fallback,
+		in, step,
+		in,
+		in, input, input,
+		outer)
+	return diagnostic.Fix{Title: "Compare the count of distinct integer values (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
 		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
 	}}
 }

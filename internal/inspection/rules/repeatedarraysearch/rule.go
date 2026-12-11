@@ -2,15 +2,12 @@
 package repeatedarraysearch
 
 import (
-	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const message = "Index first matching keys: O(n*m) strict searches become expected O(n+m) with O(m) auxiliary space; preserve original keys and false for missing values."
@@ -28,33 +25,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if ctx.PHP.Below(phpversion.PHP80) {
-		ctx.ReportNode(loop, message)
-		return
-	}
-	p := freshPrefix(fn)
-	body := string(ctx.File.Src[fn.Body.Span().Start:fn.Body.Span().End])
-	fallback := "unset(" + p + "Index," + p + "Result," + p + "Key," + p + "Value," + p + "Hash);" + body[1:len(body)-1]
-	needles, haystack := "$"+fn.Params[0].Var.Name, "$"+fn.Params[1].Var.Name
-	template := `{
-foreach (@NEEDLES@ as @P@Key => @P@Value) {
-if ((!\is_int(@P@Value) && !\is_string(@P@Value)) || \ReflectionReference::fromArrayElement(@NEEDLES@, @P@Key) !== null) {@FALLBACK@}
-}
-@P@Index = array();
-foreach (@HAYSTACK@ as @P@Key => @P@Value) {
-if ((!\is_int(@P@Value) && !\is_string(@P@Value)) || \ReflectionReference::fromArrayElement(@HAYSTACK@, @P@Key) !== null) {@FALLBACK@}
-@P@Hash = (\is_int(@P@Value) ? 'i:' : 's:') . @P@Value;
-if (!isset(@P@Index[@P@Hash])) {@P@Index[@P@Hash] = @P@Key;}
-}
-@P@Result = array();
-foreach (@NEEDLES@ as @P@Value) {
-@P@Hash = (\is_int(@P@Value) ? 'i:' : 's:') . @P@Value;
-@P@Result[] = isset(@P@Index[@P@Hash]) ? @P@Index[@P@Hash] : false;
-}
-return @P@Result;
-}`
-	text := strings.NewReplacer("@NEEDLES@", needles, "@HAYSTACK@", haystack, "@FALLBACK@", fallback, "@P@", p).Replace(template)
-	ctx.ReportNode(loop, message, diagnostic.Fix{Title: "Index first matching keys (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: text}} }})
+	ctx.ReportNode(loop, message)
 }
 
 func variable(n syntax.Node) string {
@@ -152,34 +123,6 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		return nil, false
 	}
 	return loop, true
-}
-
-// Each candidate consumes a distinct occupied local name, so lookup work is
-// bounded by the number of variables inventoried in this callable.
-func freshPrefix(fn *syntax.Function) string {
-	names := map[string]bool{}
-	syntax.Inspect(fn, func(n syntax.Node) bool {
-		if v, ok := n.(*syntax.Variable); ok {
-			names[v.Name] = true
-		}
-		return true
-	})
-	for candidate := 0; ; candidate++ {
-		prefix := "__custosArraySearch"
-		if candidate > 0 {
-			prefix += strconv.Itoa(candidate)
-		}
-		taken := false
-		for _, suffix := range []string{"Index", "Result", "Key", "Value", "Hash"} {
-			if names[prefix+suffix] {
-				taken = true
-				break
-			}
-		}
-		if !taken {
-			return "$" + prefix
-		}
-	}
 }
 
 type declareKey struct{}

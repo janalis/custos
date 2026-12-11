@@ -1,11 +1,9 @@
 package repeatedarrayrotation
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -35,19 +33,8 @@ func TestAlgorithm(t *testing.T) {
 	for _, src := range []string{sample, strings.Replace(sample, "array_shift(", "\\array_shift(", 1), strings.Replace(sample, "function rotateList", "class Lists{function rotateList", 1) + "}", strings.Replace(sample, "function rotateList", "$run=function", 1) + ";"} {
 		e := engine(t, phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("rotation.php", []byte(src), syntax.Options{}))
-		if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
-		}
-		out := fixing.FixSource(e, "rotation.php", []byte(src), fixing.Options{AllowRisky: true})
-		if out.Applied != 1 {
-			t.Fatal(out)
-		}
-		f := syntax.ParseBest("fixed.php", out.Source, syntax.Options{})
-		if len(f.Errors) != 0 || len(e.Analyze(f)) != 0 {
-			t.Fatal(f.Errors)
-		}
-		if safe := fixing.FixSource(e, "rotation.php", []byte(src), fixing.Options{}); safe.Applied != 0 {
-			t.Fatal("risky selected")
 		}
 	}
 }
@@ -117,20 +104,10 @@ func TestBoundaries(t *testing.T) {
 	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
-	if n, f := inspect(&analysis.Context{PHP: phpversion.PHP80}, &syntax.File{}); n != nil || len(f) != 0 {
+	if n := inspect(&analysis.Context{PHP: phpversion.PHP80}, &syntax.File{}); n != nil {
 		t.Fatal("file accepted")
 	}
 	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("empty.php", []byte("<?php function emptyBody(){}"), syntax.Options{})); len(got) != 0 {
-		t.Fatal(got)
-	}
-}
-
-func TestFreshName(t *testing.T) {
-	f := syntax.ParseBest("name.php", []byte(sample), syntax.Options{})
-	at := f.Stmts[0].(*syntax.Function).Body.Span().Start
-	src := strings.ReplaceAll(sample, "$first", fmt.Sprintf("$__custosRotation%d_0Ok", at))
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("name.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, fmt.Sprintf("$__custosRotation%d_1Ok", at)) {
 		t.Fatal(got)
 	}
 }

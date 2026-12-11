@@ -132,6 +132,10 @@ type CompareOptions struct {
 	// only in layout: the same PHP tokens, whitespace aside (spec examples,
 	// which show the fix laid out as its rule page does).
 	IgnoreLayout bool
+	// ExactFix requires the fix output to equal the expected text exactly,
+	// trailing whitespace of the file aside (spec examples whose fix must
+	// be written in a given layout).
+	ExactFix bool
 }
 
 // Check runs engine on a marked-up fixture and compares the outcome.
@@ -178,8 +182,13 @@ func Check(engine Engine, req Request, marked, fixed []byte, opt CompareOptions)
 		if err != nil {
 			return res, err
 		}
-		if g, w := markup.NormalizeWS(out), markup.NormalizeWS(fixed); !bytes.Equal(g, w) && (!opt.IgnoreLayout || !sameTokens(out, fixed, req.PHP)) {
-			if opt.HideExpected {
+		g, w := markup.NormalizeWS(out), markup.NormalizeWS(fixed)
+		differs := !bytes.Equal(g, w) && (!opt.IgnoreLayout || !sameTokens(out, fixed, req.PHP))
+		if opt.ExactFix {
+			differs = !bytes.Equal(bytes.TrimRight(out, " \t\n"), bytes.TrimRight(fixed, " \t\n"))
+		}
+		if differs {
+			if opt.HideExpected && !opt.ExactFix {
 				// Clean room: never reveal upstream fixture text to implementers;
 				// only say where custos' (whitespace-collapsed) output diverges.
 				i := 0

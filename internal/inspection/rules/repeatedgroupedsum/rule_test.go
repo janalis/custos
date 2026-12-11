@@ -1,8 +1,6 @@
 package repeatedgroupedsum
 
 import (
-	"os/exec"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -22,26 +20,19 @@ func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
 	return e
 }
 
-func rewritten(t testing.TB, src string) string {
+func reported(t testing.TB, src string) {
 	t.Helper()
 	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
-	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
+	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
-	edit := got[0].Fixes[0].Edits()[0]
-	return src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 }
 
 func TestAlgorithm(t *testing.T) {
 	if New().ID() != "RepeatedGroupedSum" || len(New().Kinds()) != 1 {
 		t.Fatal("contract")
 	}
-	fixed := rewritten(t, example)
-	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) != 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) != 0 {
-		t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
-	}
-	for _, v := range []phpversion.Version{phpversion.PHP53, phpversion.PHP74} {
+	for _, v := range []phpversion.Version{phpversion.PHP53, phpversion.PHP74, phpversion.PHP80} {
 		got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
@@ -75,6 +66,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"foreach($rows as $row)", "foreach($rows as [$row])"},
 		{"if($row['kind']===$key)", "if(true)"},
 		{"if($row['kind']===$key)", "if($row['kind']==$key)"},
+		{"if($row['kind']===$key)", "if('a'===$row['kind'])"},
 		{"$row['kind']", "$key['kind']"},
 		{"$row['kind']", "$row[1]"},
 		{"$total=0;", "$total=1;"},
@@ -116,58 +108,9 @@ func TestRejectedShapes(t *testing.T) {
 	}
 }
 
-func TestNameCollision(t *testing.T) {
-	fixed := rewritten(t, strings.ReplaceAll(example, "$totals", "$__custosGroupedSumBuckets"))
-	if !strings.Contains(fixed, "$__custosGroupedSum1Buckets") {
-		t.Fatal("collision")
-	}
-}
-
 func TestSingleIf(t *testing.T) {
 	src := strings.Replace(example, "{ if($row['kind']===$key) { $total+=$row['amount']; } }", "if($row['kind']===$key) $total+=$row['amount'];", 1)
-	rewritten(t, src)
-}
-
-func TestPHPBehavior(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	fixed := rewritten(t, example)
-	for _, args := range []string{
-		`array(),array()`, `array(1,1,'1',2,9),array(array('kind'=>1,'amount'=>3),array('kind'=>'1','amount'=>2),array('kind'=>1,'amount'=>3),array('kind'=>2,'amount'=>4))`,
-		`array('01',1,'1',1),array(array('kind'=>'01','amount'=>7),array('kind'=>1,'amount'=>3),array('kind'=>'1','amount'=>2))`,
-		`array(null),array(array('kind'=>null))`, `array(1),array(array('other'=>2))`, `array(1),array(array('kind'=>1,'amount'=>3,'extra'=>array(2)))`,
-		`array(),array(array('kind'=>new Observed))`, `array(1),array(array('kind'=>1,'amount'=>3,'extra'=>new Observed))`,
-		`array(true),array(array('kind'=>true))`, `array(1),array(array('kind'=>1,'amount'=>3),array('kind'=>2,'amount'=>4,'extra'=>new Observed))`,
-	} {
-		invocation := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); echo serialize(summed(` + args + `));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("original %s: %s %v", args, before, err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixed %s: %s %v", args, after, err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", args, before, after)
-		}
-	}
-	for _, setup := range []string{`$x=3;$keys=array(1);$rows=array(array('kind'=>1,'amount'=>&$x));`, `$x=1;$keys=array(&$x);$rows=array(array('kind'=>1,'amount'=>3));`, `$x=1;$keys=array(1);$rows=array(array('kind'=>&$x,'amount'=>3));`, `$row=array('kind'=>1,'amount'=>3);$keys=array(1);$rows=array(&$row);`} {
-		invocation := "error_reporting(0);" + setup + `echo serialize(summed($keys,$rows));echo serialize(array($keys,$rows));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatal(err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("references: %s != %s", before, after)
-		}
-	}
+	reported(t, src)
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
@@ -180,50 +123,11 @@ func BenchmarkAlgorithm(b *testing.B) {
 	}
 }
 
-func TestAmountFallbacks(t *testing.T) {
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Skip("php unavailable")
-	}
-	fixed := rewritten(t, example)
-	for _, amount := range []string{"0", "7", "-1", "1.5", "'2'", "true", "null", "PHP_INT_MAX"} {
-		invocation := `error_reporting(0);echo serialize(summed(array(1,'1',1,8),array(array('kind'=>1,'amount'=>` + amount + `),array('kind'=>1,'amount'=>1),array('kind'=>'1','amount'=>3))));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatal(err)
-		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(before) != string(after) {
-			t.Errorf("%s: %s != %s", amount, before, after)
-		}
-	}
-}
-
 func TestTicksMemoAndStrictTypes(t *testing.T) {
-	rewritten(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
+	reported(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
 	file := syntax.ParseBest("a.php", []byte("<?php declare(strict_types=1);"), syntax.Options{})
 	first, second := hasTicks(file), hasTicks(file)
 	if first || second {
 		t.Fatal("strict_types is not ticks")
-	}
-}
-
-func TestBoundedFreshCandidates(t *testing.T) {
-	var src strings.Builder
-	src.WriteString("<?php function f(){")
-	for i := 0; i < 5000; i++ {
-		src.WriteString("$__custosGroupedSum")
-		if i > 0 {
-			src.WriteString(strconv.Itoa(i))
-		}
-		src.WriteString("Buckets=1;")
-	}
-	src.WriteString("}")
-	file := syntax.ParseBest("a.php", []byte(src.String()), syntax.Options{})
-	if freshPrefix(file.Stmts[0].(*syntax.Function)) != "$__custosGroupedSum5000" {
-		t.Fatal("collision")
 	}
 }

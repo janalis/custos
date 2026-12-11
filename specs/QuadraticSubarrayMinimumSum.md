@@ -28,11 +28,7 @@ The running minimum may instead be assigned from resolved global `min(current mi
 
 ## Fix
 
-Offer a risky stack optimization on PHP 8.0 or later. Validate the full input as a nonreference list of nonnegative native integers. Require length n below PHP_INT_MAX and check that the triangular interval count T = n times (n + 1) divided by two fits in an integer, halving an even factor and testing with division before multiplication. For nonempty inputs, require every value to be at most floor(PHP_INT_MAX / T). Empty inputs return zero without dividing by zero.
-
-Maintain increasing stack positions. A new value resolves every preceding position with a greater or equal value, assigning ties to the rightmost minimum. Its previous strictly smaller boundary and next smaller-or-equal boundary determine its left and right ownership distances. Add value times those distances to the total, and resolve the final stack against the input length. The guards bound each product and the accumulated total by PHP_INT_MAX. Each position is pushed and removed at most once.
-
-Unsupported inputs execute the original body after all generated temporaries have been cleared, preserving arithmetic, errors, object lifetimes, keys and input pointers. Earlier inspection and extra storage require risky opt-in. Fresh names avoid source locals and nested captures. Clear temporaries before returning.
+No quick-fix. For a list of non-negative integers, a hand-written version can give each value the intervals where it is the minimum, using a stack of positions with increasing values: the previous strictly smaller value and the next smaller-or-equal value bound its left and right distances, and the value times both distances is added to the total. Every position is pushed and popped once, for O(n) time with O(n) extra memory, provided the products and the total cannot overflow. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loops for other values, would add more code than it removes.
 
 ## Options
 
@@ -60,134 +56,6 @@ function minimumSum(array $values)
             $total += $minimum;
         }
     }</warning>
-
-    return $total;
-}
-```
-
-```php
-<?php
-
-function minimumSum(array $values)
-{
-    $__custosMinimumSum42_0Count = \count($values);
-    $__custosMinimumSum42_0Ok = $__custosMinimumSum42_0Count < \PHP_INT_MAX;
-    $__custosMinimumSum42_0Triangles = 0;
-    if ($__custosMinimumSum42_0Ok) {
-        $__custosMinimumSum42_0A = $__custosMinimumSum42_0Count;
-        $__custosMinimumSum42_0B = $__custosMinimumSum42_0Count + 1;
-        if ($__custosMinimumSum42_0A % 2 === 0) {
-            $__custosMinimumSum42_0A = \intdiv($__custosMinimumSum42_0A, 2);
-        } else {
-            $__custosMinimumSum42_0B = \intdiv($__custosMinimumSum42_0B, 2);
-        }
-        if ($__custosMinimumSum42_0A > \intdiv(\PHP_INT_MAX, $__custosMinimumSum42_0B)) {
-            $__custosMinimumSum42_0Ok = false;
-        } else {
-            $__custosMinimumSum42_0Triangles = $__custosMinimumSum42_0A * $__custosMinimumSum42_0B;
-        }
-    }
-    $__custosMinimumSum42_0Bound = $__custosMinimumSum42_0Triangles === 0 ? \PHP_INT_MAX : \intdiv(
-        \PHP_INT_MAX,
-        $__custosMinimumSum42_0Triangles
-    );
-    $__custosMinimumSum42_0Ordinal = 0;
-    if ($__custosMinimumSum42_0Ok) {
-        foreach ($values as $__custosMinimumSum42_0Key => $__custosMinimumSum42_0Value) {
-            if (
-                $__custosMinimumSum42_0Key !== $__custosMinimumSum42_0Ordinal
-                || !\is_int($__custosMinimumSum42_0Value)
-                || $__custosMinimumSum42_0Value < 0
-                || $__custosMinimumSum42_0Value > $__custosMinimumSum42_0Bound
-                || \ReflectionReference::fromArrayElement($values, $__custosMinimumSum42_0Key) !== null
-            ) {
-                $__custosMinimumSum42_0Ok = false;
-                break;
-            }
-            $__custosMinimumSum42_0Ordinal++;
-        }
-        unset($__custosMinimumSum42_0Key, $__custosMinimumSum42_0Value);
-    }
-    if ($__custosMinimumSum42_0Ok) {
-        $__custosMinimumSum42_0Stack = array();
-        $__custosMinimumSum42_0Top = 0;
-        $total = 0;
-        for ($__custosMinimumSum42_0Position = 0; $__custosMinimumSum42_0Position < $__custosMinimumSum42_0Count; $__custosMinimumSum42_0Position++) {
-            while (
-                $__custosMinimumSum42_0Top > 0
-                && $values[$__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top - 1]] >= $values[$__custosMinimumSum42_0Position]
-            ) {
-                $__custosMinimumSum42_0Top--;
-                $__custosMinimumSum42_0At = $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top];
-                $__custosMinimumSum42_0Previous = $__custosMinimumSum42_0Top === 0 ? -1 : $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top - 1];
-                $__custosMinimumSum42_0Left = $__custosMinimumSum42_0At - $__custosMinimumSum42_0Previous;
-                $__custosMinimumSum42_0Right = $__custosMinimumSum42_0Position - $__custosMinimumSum42_0At;
-                $total += $values[$__custosMinimumSum42_0At] * $__custosMinimumSum42_0Left * $__custosMinimumSum42_0Right;
-                unset($__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top]);
-            }
-            $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top] = $__custosMinimumSum42_0Position;
-            $__custosMinimumSum42_0Top++;
-        }
-        while ($__custosMinimumSum42_0Top > 0) {
-            $__custosMinimumSum42_0Top--;
-            $__custosMinimumSum42_0At = $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top];
-            $__custosMinimumSum42_0Previous = $__custosMinimumSum42_0Top === 0 ? -1 : $__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top - 1];
-            $__custosMinimumSum42_0Left = $__custosMinimumSum42_0At - $__custosMinimumSum42_0Previous;
-            $__custosMinimumSum42_0Right = $__custosMinimumSum42_0Count - $__custosMinimumSum42_0At;
-            $total += $values[$__custosMinimumSum42_0At] * $__custosMinimumSum42_0Left * $__custosMinimumSum42_0Right;
-            unset($__custosMinimumSum42_0Stack[$__custosMinimumSum42_0Top]);
-        }
-        unset(
-            $__custosMinimumSum42_0Count,
-            $__custosMinimumSum42_0A,
-            $__custosMinimumSum42_0B,
-            $__custosMinimumSum42_0Triangles,
-            $__custosMinimumSum42_0Bound,
-            $__custosMinimumSum42_0Ordinal,
-            $__custosMinimumSum42_0Key,
-            $__custosMinimumSum42_0Value,
-            $__custosMinimumSum42_0Ok,
-            $__custosMinimumSum42_0Stack,
-            $__custosMinimumSum42_0Top,
-            $__custosMinimumSum42_0Position,
-            $__custosMinimumSum42_0At,
-            $__custosMinimumSum42_0Previous,
-            $__custosMinimumSum42_0Left,
-            $__custosMinimumSum42_0Right
-        );
-
-        return $total;
-    }
-    unset(
-        $__custosMinimumSum42_0Count,
-        $__custosMinimumSum42_0A,
-        $__custosMinimumSum42_0B,
-        $__custosMinimumSum42_0Triangles,
-        $__custosMinimumSum42_0Bound,
-        $__custosMinimumSum42_0Ordinal,
-        $__custosMinimumSum42_0Key,
-        $__custosMinimumSum42_0Value,
-        $__custosMinimumSum42_0Ok,
-        $__custosMinimumSum42_0Stack,
-        $__custosMinimumSum42_0Top,
-        $__custosMinimumSum42_0Position,
-        $__custosMinimumSum42_0At,
-        $__custosMinimumSum42_0Previous,
-        $__custosMinimumSum42_0Left,
-        $__custosMinimumSum42_0Right
-    );
-
-    $size = count($values);
-    $total = 0;
-    for ($start = 0; $start < $size; ++$start) {
-        $minimum = PHP_INT_MAX;
-        for ($end = $start; $end < $size; ++$end) {
-            if ($values[$end] < $minimum) {
-                $minimum = $values[$end];
-            }
-            $total += $minimum;
-        }
-    }
 
     return $total;
 }
