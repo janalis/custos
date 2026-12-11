@@ -23,6 +23,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   highlighted and the message. The examples follow the Symfony coding standard.
 - The rules menu of the documentation lists each group's rules directly,
   without sub-groups by initial letter.
+- In the editor, changing a setting the flow summaries do not read, such as
+  a rule's severity or a format option, no longer restarts their background
+  build or throws away the summaries already built: edits after it update
+  them instead of building them all again. Changing the flow options, the
+  PHP version, short open tags, the analyzed paths or exclusions still
+  rebuilds them.
 
 ### Fixed
 

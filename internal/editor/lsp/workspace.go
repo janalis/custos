@@ -1922,7 +1922,9 @@ func (s *Server) refreshFlow() {
 	// supersedes it (its context is then done, and what it summarized maybe
 	// incomplete), as does any flow publication since it started (an
 	// incremental update of newer text).
-	published := ctx.Err() == nil && s.flowEpoch == epoch && s.flowTyped == typed && s.engine != nil && s.index == ix && s.cfg == cfg && s.flowBuild == previous
+	// A configuration since that left the summaries' inputs as they were
+	// records itself as the one read (see reconfigure).
+	published := ctx.Err() == nil && s.flowEpoch == epoch && s.flowTyped == typed && s.engine != nil && s.index == ix && s.cfg == s.flowRefreshRead.cfg && s.flowBuild == previous
 	if published {
 		s.flow, s.flowBuild, s.flowSymbols, s.flowBuildEpoch = build.Snapshot, build, built, epoch
 		s.flowEdited = nil // the build read every buffer
