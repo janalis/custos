@@ -202,6 +202,11 @@ func TestBranchesWhereAnOperandDecided(t *testing.T) {
 		{`function t($c) { $x = $_GET['x']; $c && ($x = 'a') || $c && ($x = 'b') ? probe($x) : 0; }`, false},
 		{`function t($c) { $x = $_GET['x']; $c && ($x = 'a') || $c && ($x = 'b') ? 0 : probe($x); }`, true},
 		{`function t($c) { $x = $_GET['x']; ($c || !($x = 'a')) && ($c || !($x = 'b')) ? 0 : probe($x); }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if ((($c && ($x = 'a')) || ($d && ($x = 'b'))) || ($e && ($x = 'c'))) { probe($x); } }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if (($c && ($x = 'a') || $d && ($x = 'b')) && $e) { probe($x); } }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if ($e && ($c && ($x = 'a') || $d && ($x = 'b'))) { probe($x); } }`, false},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if (($c && ($x = 'a') || $d) && $e) { probe($x); } }`, true},
+		{`function t($c, $d, $e) { $x = $_GET['x']; if (($c && ($x = 'a') || $d && ($x = 'b')) && $e) {} else { probe($x); } }`, true},
 	} {
 		e, f := environment(t, tc.src, nil)
 		if got := e.Tainted(argument(callsNamed(f, "probe")[0]), Shell); got != tc.tainted {

@@ -55,9 +55,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The branch an `||` condition takes when one of its operands held reads
   what that operand assigned, when the operand is an `&&` chain that ran
   to its end, and the same for the branch an `&&` condition takes when
-  one of its operands failed: in
+  one of its operands failed, however the chains nest: in
   `if ($c && ($x = 'a') || $d && ($x = 'b')) { system($x); }`,
-  UntrustedShellCommand no longer reports `$x`.
+  UntrustedShellCommand no longer reports `$x`, nor in a nested mix of
+  `||` and `&&` identity tests that each path into the branch passed one
+  of.
 - A condition silenced with `@`, or a comparison of a silenced operand, now
   tests what it silences: in `if (@($x === 'ls')) { system($x); }`,
   `if (@$x === 'ls') { system($x); }` or

@@ -71,7 +71,8 @@ func TestDisjunctionsKeepValuesAssignedInPlace(t *testing.T) {
 }
 
 // A long allow-list refines like a short one, and a deeply nested mix of
-// `||` and `&&`, which is no allow-list, costs no more than its size. The
+// `||` and `&&` costs no more than its size: each path into its branch
+// passed one of its identity tests, kept apart as the chains nest. The
 // read past the branch, still request data, shows the scope was followed
 // to its end: an incomplete one vouches for nothing.
 func TestLongAndNestedAllowLists(t *testing.T) {
@@ -82,18 +83,22 @@ func TestLongAndNestedAllowLists(t *testing.T) {
 		}
 		fmt.Fprintf(&long, "$x === 'a%d'", i)
 	}
-	nested := `$x === 'a0'`
-	for i := range 30 {
-		if i%2 == 0 {
-			nested = "(" + nested + " || $x === 'a')"
-		} else {
-			nested = "(" + nested + " && $x !== 'b')"
+	nest := func(nested string) string {
+		for i := range 30 {
+			if i%2 == 0 {
+				nested = "(" + nested + " || $x === 'a')"
+			} else {
+				nested = "(" + nested + " && $x !== 'b')"
+			}
 		}
+		return nested
 	}
+	// One path that tests nothing of $x leaves it as it was.
+	nested, open := nest(`$x === 'a0'`), nest(`$c`)
 	for _, tc := range []struct {
 		condition string
 		cleared   bool
-	}{{long.String(), true}, {nested, false}} {
+	}{{long.String(), true}, {nested, true}, {open, false}} {
 		condition := tc.condition
 		src := `$x=$_GET['x']; if (` + condition + `) { probe($x); } after($x);`
 		start := testbudget.CPU()

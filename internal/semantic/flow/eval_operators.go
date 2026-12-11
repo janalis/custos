@@ -111,17 +111,20 @@ func (e *Env) evalLogical(top *syntax.Binary, f *frame, r *scopeResult, depth in
 // path in c.start: this chain runs on from it, not from the paths of the
 // operand joined back. Where every operand of it running stops this chain,
 // `$a && $b` in `$a && $b || $c`, it leaves that path in c.exit: this chain
-// leaves from it.
+// leaves from it. The paths where an operand of it stopped it, when it
+// keeps them apart, do the other.
 func (e *Env) evalOperand(x syntax.Expr, f *frame, c *chainState, r *scopeResult, depth int) Value {
 	var v Value
 	eval := func() { v = e.eval(x, f, r, depth) }
-	if inner, truth := chainOf(x); inner != nil {
+	if inner, _ := chainOf(x); inner != nil {
 		if paths, ran := e.evalCondition(x, f, r, eval); ran {
-			if truth == c.goesOn {
-				c.start, c.started = paths.run, true
-			} else {
-				// Every operand of x running is where x stops this chain.
-				c.exit, c.exited, c.exits = paths.run, true, true
+			// Every operand of x running goes on with this chain, or
+			// stops it; an operand of x stopping x does the other.
+			if goesOn := paths.from(c.goesOn); goesOn != nil {
+				c.start, c.started = *goesOn, true
+			}
+			if stops := paths.from(!c.goesOn); stops != nil {
+				c.exit, c.exited, c.exits = *stops, true, true
 			}
 		}
 		return v
@@ -196,11 +199,10 @@ func chainOf(cond syntax.Expr) (*syntax.Binary, bool) {
 	}
 }
 
-// evalCondition evaluates a condition a branch is taken on. It returns the
-// frame of the path that ran every operand of the logical chain the
-// condition tests, and the condition's truth there, when the chain records
-// one: refining the frame that joined the paths leaving the chain early
-// cannot tell that path apart from them.
+// evalCondition evaluates a condition a branch is taken on. When the
+// logical chain the condition tests records them, it returns the paths
+// each branch starts from (see chainPaths): refining the frame that joined
+// the paths back cannot tell them apart.
 func (e *Env) evalCondition(cond syntax.Expr, f *frame, r *scopeResult, eval func()) (chainPaths, bool) {
 	chain, truth := chainOf(cond)
 	if chain == nil {
