@@ -14,6 +14,29 @@ already split over several lines, putting one item per line. A list you
 wrote on several lines stays on several lines unless you turn on
 `join_fitting_lists`.
 
+To split lists by their number of items instead, whatever their width, set
+`max_array_items_on_line`, `max_arguments_on_line`,
+`max_parameters_on_line` or `max_match_arms_on_line` (0, the default in
+every preset, sets no limit), or `promoted_parameter_line` for constructors
+that promote properties. With `max_parameters_on_line: 1` and
+`max_array_items_on_line: 1`:
+
+```diff
+-public function __construct(private Clock $clock, private Repo $repo) {}
++public function __construct(
++    private Clock $clock,
++    private Repo $repo,
++) {}
+-$limits = ['daily' => 10, 'monthly' => 200];
++$limits = [
++    'daily' => 10,
++    'monthly' => 200,
++];
+```
+
+A list with a comment between its items stays as written, and
+`join_fitting_lists` never joins a list these settings split.
+
 ```diff
 -$total = $calculator->invoiceTotal($order->lines(), $customer->discountRate(), $taxes->forCountry($country), $shippingCost);
 +$total = $calculator->invoiceTotal(
@@ -151,8 +174,8 @@ the tools' other rules are left to the preset.
 
 | File | Preset | Also imported |
 |---|---|---|
-| `pint.json` | its `preset`: `laravel`, `per`, `psr12`, `symfony`, or `empty` as `psr1`; `laravel` when it names none | — |
-| `.php-cs-fixer.php`, `.php-cs-fixer.dist.php` | the last layout rule set enabled: `@PSR1` as `psr1`, `@PSR2` and `@PSR12` as `psr12`, `@PER-CS…` as `per`, `@Symfony` and `@PhpCsFixer` as `symfony`; `psr12` without one | `setIndent()` (`indent_style`, `indent_size`) and `setLineEnding()` (`line_ending`), written as string literals |
+| `pint.json` | its `preset`: `laravel`, `per`, `psr12`, `symfony`, or `empty` as `psr1`; `laravel` when it names none | the `multiline_promoted_properties` rule (`promoted_parameter_line`), unless its `minimum_number_of_parameters` is not 1 |
+| `.php-cs-fixer.php`, `.php-cs-fixer.dist.php` | the last layout rule set enabled: `@PSR1` as `psr1`, `@PSR2` and `@PSR12` as `psr12`, `@PER-CS…` as `per`, `@Symfony` and `@PhpCsFixer` as `symfony`; `psr12` without one | `setIndent()` (`indent_style`, `indent_size`) and `setLineEnding()` (`line_ending`), written as string literals; the `multiline_promoted_properties` rule (`promoted_parameter_line`), unless its `minimum_number_of_parameters` is not 1 |
 | `mago.toml`, `mago.dist.toml` | `[formatter]` `preset`: `default` as `per`, `psr-12` as `psr12`, `laravel` and `pint` as `laravel`, `drupal`; `per` without one | `print-width` (`line_length`), `tab-width` (`indent_size`, `tab_width`), `use-tabs` (`indent_style`) |
 
 `--show-config` names the file the preset came from. Risky rule sets such as
@@ -323,6 +346,7 @@ the custos settings that cover them:
 | `ordered_imports` | `import_order`, `import_groups` |
 | `no_leading_import_slash`, `single_import_per_statement`, `blank_line_between_import_groups` | the settings of the same name |
 | `method_argument_space` (fully multi-line) | `wrap` |
+| `multiline_promoted_properties` | `promoted_parameter_line` |
 | `class_definition` (`single_line`) | `single_line_class_definition` |
 | `yoda_style`, `single_quote`, `no_unused_imports`, `declare_strict_types`, `increment_style`, `heredoc_to_nowdoc`, `ordered_traits` | `yoda`, `single_quote`, `remove_unused_imports`, `declare_strict_types`, `increment_style`, `heredoc_to_nowdoc`, `ordered_traits` ([risky](#risky-settings) in custos) |
 
