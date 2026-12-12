@@ -68,6 +68,7 @@ func (e *engine) items(o int) []int {
 	var out []int
 	next := o + 1
 	arm := e.br[e.sig[o]] != brMatch // whether the item may end at a comma
+	fns := 0                         // arrow functions whose => is still ahead
 	for k := o + 1; k < c; k++ {
 		if k == next {
 			if e.kind(k) == syntax.TComma {
@@ -78,8 +79,8 @@ func (e *engine) items(o int) []int {
 		switch kd := e.kind(k); {
 		case opener(kd) && e.match[k] > k:
 			k = e.match[k]
-		case kd == syntax.TDoubleArrow:
-			arm = true
+		case kd == syntax.TDoubleArrow || e.role[e.sig[k]] == roleArrowKeyword:
+			arm = e.armArrow(k, &fns) || arm
 		case kd == syntax.TComma && arm:
 			next = k + 1
 			arm = e.br[e.sig[o]] != brMatch
@@ -97,12 +98,13 @@ func (e *engine) armConditions(o int) []int {
 	}
 	var out []int
 	arm := false
+	fns := 0
 	for k := o + 1; k < e.match[o]; k++ {
 		switch kd := e.kind(k); {
 		case opener(kd) && e.match[k] > k:
 			k = e.match[k]
-		case kd == syntax.TDoubleArrow:
-			arm = true
+		case kd == syntax.TDoubleArrow || e.role[e.sig[k]] == roleArrowKeyword:
+			arm = e.armArrow(k, &fns) || arm
 		case kd == syntax.TComma && arm:
 			arm = false
 		case kd == syntax.TComma && k+1 < e.match[o]:
@@ -110,6 +112,20 @@ func (e *engine) armConditions(o int) []int {
 		}
 	}
 	return out
+}
+
+// armArrow reports whether unit k, an fn keyword or a =>, is the arrow of a
+// match arm. fns counts the arrow functions whose own => is still ahead.
+func (e *engine) armArrow(k int, fns *int) bool {
+	switch {
+	case e.kind(k) != syntax.TDoubleArrow:
+		*fns++
+	case *fns > 0:
+		*fns--
+	default:
+		return true
+	}
+	return false
 }
 
 // splittable reports whether the list opened at o may be laid out one
@@ -219,7 +235,7 @@ func (e *engine) arrowParams(o int) bool {
 	if e.kind(k) == syntax.TAmpersand {
 		k--
 	}
-	return e.kind(k) == syntax.TFn
+	return e.role[e.sig[k]] == roleArrowKeyword
 }
 
 // wrapPartial normalizes lists split over several lines to one item per line.
@@ -228,19 +244,23 @@ func (e *engine) wrapPartial() {
 	if e.s.Wrap != "long" && !e.s.SplitMultilineArrays && !counts {
 		return
 	}
-	for o := range e.sig {
-		forced := ""
-		if counts && opener(e.kind(o)) {
-			forced = e.forcedSplit(o)
+	if counts {
+		// Before the other splits, which look at the lines lists span.
+		for o := range e.sig {
+			if opener(e.kind(o)) && e.itemGapsFree(o) {
+				if rule := e.forcedSplit(o); rule != "" {
+					e.split(o, rule)
+				}
+			}
 		}
+	}
+	for o := range e.sig {
 		switch {
 		case e.kind(o) == syntax.TLParen && e.br[e.sig[o]] == brControl:
 			if e.s.Wrap == "long" {
 				e.splitControl(o)
 			}
 		case !opener(e.kind(o)):
-		case forced != "" && e.itemGapsFree(o):
-			e.split(o, forced)
 		case e.s.Wrap == "long" && e.splittable(o) && e.partlySplit(o):
 			e.split(o, "wrap")
 		case e.s.SplitMultilineArrays && (e.br[e.sig[o]] == brArray || e.br[e.sig[o]] == brShortArray) && e.itemGapsFree(o) && !e.oneLine(o, e.match[o]):
