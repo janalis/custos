@@ -138,6 +138,9 @@ func TestConfigurationDuringTheIndexBuildSummaries(t *testing.T) {
 	_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": {"flow": {"order": true}}}`)})
 	waitFor(t, s, "the summary build of the configuration replaced runs on", func() bool { return running.Err() != nil })
 	done.Wait()
+	// The replacement build may still be running: quiet cancels whatever is
+	// pending, so let it publish first.
+	waitFor(t, s, "the summary build after the configuration publishes", func() bool { return s.flow != nil })
 	quiet(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
