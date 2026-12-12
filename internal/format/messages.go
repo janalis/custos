@@ -35,6 +35,7 @@ var messages = map[string]string{
 	"trim_bracket_blank_lines":         "Remove the blank line at the edge of the brackets",
 	"split_multiline_arrays":           "Put each item of the array on its own line",
 	"max_array_items_on_line":          "Put each item of the array on its own line",
+	"max_arguments_scope":              "Put each argument on its own line",
 	"max_arguments_on_line":            "Put each argument on its own line",
 	"max_parameters_on_line":           "Put each parameter on its own line",
 	"max_match_arms_on_line":           "Put each match arm on its own line",

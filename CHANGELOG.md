@@ -12,6 +12,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   `max_arguments_on_line`, `max_parameters_on_line` and
   `max_match_arms_on_line`, plus `promoted_parameter_line` for constructors
   that promote a property. All are off in every preset.
+  `max_arguments_scope` chooses the argument lists `max_arguments_on_line`
+  splits: attributes, calls, constructs (`isset`, `unset`, `clone`), `new`.
 - The `auto` format preset imports the `multiline_promoted_properties` rule
   of `pint.json` and PHP-CS-Fixer configurations as
   `promoted_parameter_line`.

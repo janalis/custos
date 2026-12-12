@@ -122,6 +122,7 @@ Preset values:
 | `split_multiline_arrays` | bool | `true`, `false` | Write an array that spans several lines one item per line, also when only its last item spans lines. |
 | `max_array_items_on_line` | int | integer, 0 or more | Write an array with more items than this one item per line; destructuring is left as written. 0 sets no limit. |
 | `max_arguments_on_line` | int | integer, 0 or more | Write the arguments of a call, `new` or attribute one per line when there are more than this. 0 sets no limit. |
+| `max_arguments_scope` | list | list of `attributes`, `calls`, `constructs`, `new` | Argument lists `max_arguments_on_line` splits: those of attributes, of function, method and static calls, of `isset`, `unset` and `clone` (`constructs`), and of `new` and anonymous classes. |
 | `max_parameters_on_line` | int | integer, 0 or more | Write the parameters of a function, method or closure one per line when there are more than this; arrow functions are left as written. 0 sets no limit. |
 | `max_match_arms_on_line` | int | integer, 0 or more | Write the arms of a `match` one per line when there are more than this. 0 sets no limit. |
 | `promoted_parameter_line` | bool | `true`, `false` | Write the parameters of a constructor one per line when one of them promotes a property. |
@@ -153,6 +154,7 @@ Preset values:
 | `split_multiline_arrays` | `false` | `false` | `false` | `false` | `false` | `true` |
 | `max_array_items_on_line` | `0` | `0` | `0` | `0` | `0` | `0` |
 | `max_arguments_on_line` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `max_arguments_scope` | `attributes`, `calls`, `constructs`, `new` | `attributes`, `calls`, `constructs`, `new` | `attributes`, `calls`, `constructs`, `new` | `attributes`, `calls`, `constructs`, `new` | `attributes`, `calls`, `constructs`, `new` | `attributes`, `calls`, `constructs`, `new` |
 | `max_parameters_on_line` | `0` | `0` | `0` | `0` | `0` | `0` |
 | `max_match_arms_on_line` | `0` | `0` | `0` | `0` | `0` | `0` |
 | `promoted_parameter_line` | `false` | `false` | `false` | `false` | `false` | `false` |

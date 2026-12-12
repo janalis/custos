@@ -36,6 +36,9 @@ that promote properties. With `max_parameters_on_line: 1` and
 
 A list with a comment between its items stays as written, and
 `join_fitting_lists` never joins a list these settings split.
+`max_arguments_scope` limits `max_arguments_on_line` to some argument lists:
+`[calls, new]` leaves attributes and `isset`, `unset` and `clone` on one
+line.
 
 ```diff
 -$total = $calculator->invoiceTotal($order->lines(), $customer->discountRate(), $taxes->forCountry($country), $shippingCost);

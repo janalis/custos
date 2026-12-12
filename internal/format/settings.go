@@ -95,6 +95,7 @@ type Settings struct {
 	SplitMultilineArrays      bool
 	MaxArrayItemsOnLine       int // 0: no limit
 	MaxArgumentsOnLine        int // 0: no limit
+	MaxArgumentsScope         []string
 	MaxParametersOnLine       int // 0: no limit
 	MaxMatchArmsOnLine        int // 0: no limit
 	PromotedParameterLine     bool
@@ -255,6 +256,7 @@ var (
 	blankBefore  = []string{"break", "continue", "declare", "do", "for", "foreach", "if", "return", "switch", "throw", "try", "while", "yield"}
 	sepValues    = []string{"one", "none", "keep"}
 	sepOneOrKeep = []string{"one", "keep"}
+	calleeValues = []string{"attributes", "calls", "constructs", "new"}
 )
 
 // registry lists every setting in documentation order.
@@ -307,6 +309,7 @@ var registry = []*Setting{
 	{ID: "split_multiline_arrays", Group: "lines", Kind: KindBool, Description: "Write an array that spans several lines one item per line, also when only its last item spans lines.", field: func(s *Settings) any { return &s.SplitMultilineArrays }},
 	{ID: "max_array_items_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write an array with more items than this one item per line; destructuring is left as written. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxArrayItemsOnLine }},
 	{ID: "max_arguments_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write the arguments of a call, `new` or attribute one per line when there are more than this. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxArgumentsOnLine }},
+	{ID: "max_arguments_scope", Group: "lines", Kind: KindList, Values: calleeValues, Description: "Argument lists `max_arguments_on_line` splits: those of attributes, of function, method and static calls, of `isset`, `unset` and `clone` (`constructs`), and of `new` and anonymous classes.", field: func(s *Settings) any { return &s.MaxArgumentsScope }},
 	{ID: "max_parameters_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write the parameters of a function, method or closure one per line when there are more than this; arrow functions are left as written. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxParametersOnLine }},
 	{ID: "max_match_arms_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write the arms of a `match` one per line when there are more than this. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxMatchArmsOnLine }},
 	{ID: "promoted_parameter_line", Group: "lines", Kind: KindBool, Description: "Write the parameters of a constructor one per line when one of them promotes a property.", field: func(s *Settings) any { return &s.PromotedParameterLine }},

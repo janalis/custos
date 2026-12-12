@@ -162,6 +162,9 @@ func (e *engine) forcedSplit(o int) string {
 	case "arrays":
 		limit, rule = e.s.MaxArrayItemsOnLine, "max_array_items_on_line"
 	case "arguments":
+		if !slices.Contains(e.s.MaxArgumentsScope, e.callOf[e.sig[o]].String()) {
+			return ""
+		}
 		limit, rule = e.s.MaxArgumentsOnLine, "max_arguments_on_line"
 	case "match":
 		limit, rule = e.s.MaxMatchArmsOnLine, "max_match_arms_on_line"
