@@ -37,7 +37,8 @@ var keepAll = map[string]any{
 	"import_order": "none", "import_groups": "none", "no_leading_import_slash": false,
 	"single_import_per_statement": false, "single_trait_per_statement": false, "parameter_attribute_line": false,
 	"visibility": "keep", "anonymous_class_space": "keep", "null_type_last": false, "case_body_line": false, "semicolon_line": "keep", "comment_spacing": false,
-	"hex_case": "keep", "blank_line_after_throw": true, "catch_type_space": "keep", "function_separation": false, "single_line_class_definition": false, "trim_bracket_blank_lines": false, "split_multiline_arrays": false, "branch_comment": "body", "case_comment": "body", "assignment_chain": "one",
+	"hex_case": "keep", "blank_line_after_throw": true, "catch_type_space": "keep", "function_separation": false, "single_line_class_definition": false, "trim_bracket_blank_lines": false, "split_multiline_arrays": false,
+	"max_array_items_on_line": 0, "max_arguments_on_line": 0, "max_arguments_scope": []string{"attributes", "calls", "constructs", "new"}, "max_parameters_on_line": 0, "max_match_arms_on_line": 0, "promoted_parameter_line": false, "branch_comment": "body", "case_comment": "body", "assignment_chain": "one",
 	"yoda": "keep", "single_quote": false, "remove_unused_imports": false, "declare_strict_types": false,
 	"increment_style": "keep", "heredoc_to_nowdoc": false, "ordered_traits": false,
 }

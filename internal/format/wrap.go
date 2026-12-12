@@ -61,11 +61,14 @@ func (e *engine) operatorLinebreaks() {
 	}
 }
 
-// items returns the units starting the items of the list opened at o.
+// items returns the units starting the items of the list opened at o. The
+// conditions of a match arm, separated by commas, belong to one item.
 func (e *engine) items(o int) []int {
 	c := e.match[o]
 	var out []int
 	next := o + 1
+	arm := e.br[e.sig[o]] != brMatch // whether the item may end at a comma
+	fns := 0                         // arrow functions whose => is still ahead
 	for k := o + 1; k < c; k++ {
 		if k == next {
 			if e.kind(k) == syntax.TComma {
@@ -76,11 +79,53 @@ func (e *engine) items(o int) []int {
 		switch kd := e.kind(k); {
 		case opener(kd) && e.match[k] > k:
 			k = e.match[k]
-		case kd == syntax.TComma:
+		case kd == syntax.TDoubleArrow || e.role[e.sig[k]] == roleArrowKeyword:
+			arm = e.armArrow(k, &fns) || arm
+		case kd == syntax.TComma && arm:
 			next = k + 1
+			arm = e.br[e.sig[o]] != brMatch
 		}
 	}
 	return out
+}
+
+// armConditions returns the units that follow a comma between the
+// conditions of a match arm in the match opened at o. Splitting keeps them
+// where they are; joining puts them on the line of the arm.
+func (e *engine) armConditions(o int) []int {
+	if e.br[e.sig[o]] != brMatch {
+		return nil
+	}
+	var out []int
+	arm := false
+	fns := 0
+	for k := o + 1; k < e.match[o]; k++ {
+		switch kd := e.kind(k); {
+		case opener(kd) && e.match[k] > k:
+			k = e.match[k]
+		case kd == syntax.TDoubleArrow || e.role[e.sig[k]] == roleArrowKeyword:
+			arm = e.armArrow(k, &fns) || arm
+		case kd == syntax.TComma && arm:
+			arm = false
+		case kd == syntax.TComma && k+1 < e.match[o]:
+			out = append(out, k+1)
+		}
+	}
+	return out
+}
+
+// armArrow reports whether unit k, an fn keyword or a =>, is the arrow of a
+// match arm. fns counts the arrow functions whose own => is still ahead.
+func (e *engine) armArrow(k int, fns *int) bool {
+	switch {
+	case e.kind(k) != syntax.TDoubleArrow:
+		*fns++
+	case *fns > 0:
+		*fns--
+	default:
+		return true
+	}
+	return false
 }
 
 // splittable reports whether the list opened at o may be laid out one
@@ -139,13 +184,75 @@ func (e *engine) partlySplit(o int) bool {
 			all = false
 		}
 	}
+	for _, k := range e.armConditions(o) {
+		if e.leadBreaks(&e.gaps[k]) > 0 {
+			broken = true // an arm split between its conditions
+		}
+	}
 	return broken && !all
+}
+
+// countSplits reports whether a setting splits lists by their item count.
+func (e *engine) countSplits() bool {
+	return e.s.MaxArrayItemsOnLine > 0 || e.s.MaxArgumentsOnLine > 0 || e.s.MaxParametersOnLine > 0 ||
+		e.s.MaxMatchArmsOnLine > 0 || e.s.PromotedParameterLine
+}
+
+// forcedSplit returns the setting that requires the list opened at o to be
+// written one item per line whatever its width, if any.
+func (e *engine) forcedSplit(o int) string {
+	kind, _ := e.listKind(o)
+	limit, rule := 0, ""
+	switch kind {
+	case "arrays":
+		limit, rule = e.s.MaxArrayItemsOnLine, "max_array_items_on_line"
+	case "arguments":
+		if e.callOf == nil || !slices.Contains(e.s.MaxArgumentsScope, e.callOf[e.sig[o]].String()) {
+			return ""
+		}
+		limit, rule = e.s.MaxArgumentsOnLine, "max_arguments_on_line"
+	case "match":
+		limit, rule = e.s.MaxMatchArmsOnLine, "max_match_arms_on_line"
+	case "parameters":
+		if e.arrowParams(o) {
+			return ""
+		}
+		if e.promoted != nil && e.promoted[e.sig[o]] {
+			return "promoted_parameter_line"
+		}
+		limit, rule = e.s.MaxParametersOnLine, "max_parameters_on_line"
+	}
+	if limit > 0 && len(e.items(o)) > limit {
+		return rule
+	}
+	return ""
+}
+
+// arrowParams reports whether the parenthesis o opens the parameters of an
+// arrow function: fn ( or fn & (.
+func (e *engine) arrowParams(o int) bool {
+	k := o - 1
+	if e.kind(k) == syntax.TAmpersand {
+		k--
+	}
+	return e.role[e.sig[k]] == roleArrowKeyword
 }
 
 // wrapPartial normalizes lists split over several lines to one item per line.
 func (e *engine) wrapPartial() {
-	if e.s.Wrap != "long" && !e.s.SplitMultilineArrays {
+	counts := e.countSplits()
+	if e.s.Wrap != "long" && !e.s.SplitMultilineArrays && !counts {
 		return
+	}
+	if counts {
+		// Before the other splits, which look at the lines lists span.
+		for o := range e.sig {
+			if opener(e.kind(o)) && e.itemGapsFree(o) {
+				if rule := e.forcedSplit(o); rule != "" {
+					e.split(o, rule)
+				}
+			}
+		}
 	}
 	for o := range e.sig {
 		switch {
@@ -324,11 +431,11 @@ func (e *engine) joinFitting(out []byte) bool {
 // joinList writes the list opened at o on one line when it fits, holds no
 // comment and no line break of its own, and reports whether it did.
 func (e *engine) joinList(o, lead int, out []byte, rule string) bool {
-	if !e.splittable(o) {
+	if !e.splittable(o) || e.countSplits() && e.forcedSplit(o) != "" {
 		return false
 	}
 	c := e.match[o]
-	its := append(e.items(o), c)
+	its := append(append(e.items(o), c), e.armConditions(o)...)
 	if lead < o {
 		its = append(its, o) // o goes on the line of lead too
 	}
@@ -377,6 +484,7 @@ func (e *engine) join(units []int, drop int, rule string) bool {
 	}
 	if drop >= 0 && !e.deleted[drop] {
 		e.remove(drop, rule)
+		e.gaps[drop+1].drop = false // the space before the closing bracket follows the spacing rules
 	}
 	return changed
 }

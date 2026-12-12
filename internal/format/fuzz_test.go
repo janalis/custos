@@ -49,8 +49,19 @@ func BenchmarkFormat(b *testing.B) {
 	// a file with errors is left as written without being formatted.
 	body := strings.ReplaceAll(strings.TrimPrefix(string(src), "<?php"), "?>\n", "")
 	big := []byte("<?php" + strings.Repeat(body+"\n", 20))
-	for _, p := range []string{"per", "laravel"} {
-		r, _ := Resolve(p, false)
+	counts := Layer{Source: "bench", Values: map[string]any{
+		"max_array_items_on_line": 2, "max_arguments_on_line": 3, "max_parameters_on_line": 2,
+		"max_match_arms_on_line": 2, "promoted_parameter_line": true,
+	}}
+	for _, p := range []string{"per", "laravel", "per+counts"} {
+		var layers []Layer
+		if p == "per+counts" {
+			layers = []Layer{counts}
+		}
+		r, err := Resolve(strings.TrimSuffix(p, "+counts"), false, layers...)
+		if err != nil {
+			b.Fatal(err)
+		}
 		if res := Source("bench.php", big, Options{Settings: &r.Settings}); res.Skipped != "" {
 			b.Fatal(p, ": ", res.Skipped)
 		}

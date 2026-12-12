@@ -75,6 +75,22 @@ const (
 	brExprBrace // ${ } and ->{ }
 )
 
+// callee is what an argument list is passed to, as max_arguments_scope
+// names it.
+type callee uint8
+
+const (
+	calleeCall      callee = iota // function, method or static call
+	calleeAttribute               // attribute
+	calleeNew                     // new, anonymous class
+	calleeConstruct               // isset, unset, clone
+)
+
+// String returns the max_arguments_scope value naming c.
+func (c callee) String() string {
+	return [...]string{"calls", "attributes", "new", "constructs"}[c]
+}
+
 // list reports whether items of b are separated by commas, one per line
 // when split.
 func (b bracket) list() bool {
@@ -107,6 +123,12 @@ func (e *engine) annotate() {
 	e.typeName = make([]bool, n)
 	e.constName = make([]bool, n)
 	e.destruct = make([]bool, n)
+	if e.s.MaxArgumentsOnLine > 0 {
+		e.callOf = make([]callee, n)
+	}
+	if e.s.PromotedParameterLine {
+		e.promoted = make([]bool, n)
+	}
 	for _, st := range e.f.Stmts {
 		e.markStart(st)
 		e.walk(st)
@@ -244,6 +266,25 @@ func (e *engine) parenAfter(from, to uint32, kind bracket) int {
 	return i
 }
 
+// calledBy records what the argument list a is passed to.
+func (e *engine) calledBy(a *syntax.ArgList, c callee) {
+	if a == nil || e.callOf == nil {
+		return
+	}
+	if i := e.at(a.Span().Start); i >= 0 {
+		e.callOf[i] = c
+	}
+}
+
+// construct marks the parenthesis i as the argument list of a language
+// construct such as isset.
+func (e *engine) construct(i int) {
+	e.setBr(i, brCall)
+	if i >= 0 && e.callOf != nil {
+		e.callOf[i] = calleeConstruct
+	}
+}
+
 func (e *engine) argList(a *syntax.ArgList) {
 	if a == nil {
 		return
@@ -265,9 +306,12 @@ func (e *engine) signature(from uint32, params []*syntax.Param, ret syntax.Expr)
 	} else if !isNil(ret) {
 		end = ret.Span().Start
 	}
-	e.parenAfter(from, end+1, brParams)
+	i := e.parenAfter(from, end+1, brParams)
 	for _, p := range params {
 		e.markStart(p)
+		if len(p.Modifiers) > 0 && i >= 0 && e.promoted != nil {
+			e.promoted[i] = true // constructor promotion
+		}
 	}
 	if !isNil(ret) {
 		if i := e.prevSig(ret.Span().Start); i >= 0 && e.toks[i].Kind == syntax.TColon {
@@ -593,6 +637,7 @@ func (e *engine) node(n syntax.Node) {
 		if v.Name == nil {
 			kind = brAnonClass
 			e.argList(v.Args)
+			e.calledBy(v.Args, calleeNew)
 		}
 		e.setBr(e.at(v.LBrace.Start), kind)
 		if !isNil(v.EnumType) {
@@ -603,8 +648,10 @@ func (e *engine) node(n syntax.Node) {
 		e.stmts(v.Members)
 	case *syntax.New:
 		e.setRole(e.at(v.Span().Start), roleNewKeyword)
+		e.calledBy(v.Args, calleeNew)
 	case *syntax.Attribute:
 		e.argList(v.Args)
+		e.calledBy(v.Args, calleeAttribute)
 	case *syntax.FuncCall:
 		e.argList(v.Args)
 	case *syntax.MethodCall:
@@ -615,8 +662,9 @@ func (e *engine) node(n syntax.Node) {
 		e.argList(v.Args)
 	case *syntax.Clone:
 		e.argList(v.Args)
+		e.calledBy(v.Args, calleeConstruct)
 	case *syntax.Isset:
-		e.setBr(e.find(v.Span().Start, v.Span().End, syntax.TLParen), brCall)
+		e.construct(e.find(v.Span().Start, v.Span().End, syntax.TLParen))
 		for _, x := range v.Vars {
 			e.markStart(x)
 		}
@@ -625,7 +673,7 @@ func (e *engine) node(n syntax.Node) {
 	case *syntax.Eval:
 		e.setBr(e.find(v.Span().Start, v.Span().End, syntax.TLParen), brCall)
 	case *syntax.Unset:
-		e.setBr(e.find(v.Span().Start, v.Span().End, syntax.TLParen), brCall)
+		e.construct(e.find(v.Span().Start, v.Span().End, syntax.TLParen))
 		for _, x := range v.Vars {
 			e.markStart(x)
 		}

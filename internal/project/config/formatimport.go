@@ -20,7 +20,8 @@ type toolFormat struct {
 // importFormat reads the style of the first formatter configuration found at
 // the root: Laravel Pint, then PHP-CS-Fixer, then Mago. Without any, the
 // default preset applies. Only what maps unambiguously onto custos settings
-// is imported; the tools' other rules are left to the preset.
+// is imported (multiline_promoted_properties among the rules); the tools'
+// other rules are left to the preset.
 func importFormat(read func(string) ([]byte, error)) toolFormat {
 	if read == nil {
 		return toolFormat{preset: format.DefaultPreset, source: "default"}
@@ -44,7 +45,8 @@ var pintPresets = map[string]string{
 }
 
 // pintFormat reads pint.json: its "preset", laravel (Pint's default) when it
-// names none or one custos does not know.
+// names none or one custos does not know, and the multiline_promoted_properties
+// entry of its "rules".
 func pintFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
 	const name = "pint.json"
 	b, err := read(name)
@@ -52,20 +54,53 @@ func pintFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
 		return toolFormat{}, false
 	}
 	var f struct {
-		Preset string `json:"preset"`
+		Preset string                     `json:"preset"`
+		Rules  map[string]json.RawMessage `json:"rules"`
 	}
 	_ = json.Unmarshal(b, &f)
 	preset, ok := pintPresets[strings.ToLower(f.Preset)]
 	if !ok {
 		preset = "laravel"
 	}
-	return toolFormat{preset: preset, source: name}, true
+	t := toolFormat{preset: preset, source: name}
+	if raw, ok := f.Rules[promotedRule]; ok {
+		var v any
+		_ = json.Unmarshal(raw, &v)
+		switch v := v.(type) {
+		case bool:
+			t.layers = promotedLayer(name, v, 1)
+		case map[string]any:
+			n, isNum := v["minimum_number_of_parameters"].(float64)
+			if _, set := v["minimum_number_of_parameters"]; !set {
+				n, isNum = 1, true
+			}
+			if isNum {
+				t.layers = promotedLayer(name, true, n)
+			}
+		}
+	}
+	return t, true
+}
+
+// promotedRule is the PHP-CS-Fixer rule that splits the parameters of
+// constructors promoting properties, as promoted_parameter_line does.
+const promotedRule = "multiline_promoted_properties"
+
+// promotedLayer returns the layer setting promoted_parameter_line from the
+// rule's state, or none when its minimum number of parameters is above 1:
+// custos splits from the first promoting parameter.
+func promotedLayer(source string, on bool, minimum float64) []format.Layer {
+	if on && minimum > 1 {
+		return nil
+	}
+	return []format.Layer{{Source: source, Values: map[string]any{"promoted_parameter_line": on}}}
 }
 
 // csFixerFormat reads the PHP-CS-Fixer configuration (parsed, never run):
 // the last layout rule set it enables (`'@Symfony' => true`) gives the
 // preset, `setIndent()` the indentation and `setLineEnding()` the line
-// ending, when written as string literals. Risky sets (`@Symfony:risky`)
+// ending, when written as string literals, and multiline_promoted_properties
+// promoted_parameter_line. Risky sets (`@Symfony:risky`)
 // leave the layout alone and are ignored. Without a set, PHP-CS-Fixer
 // applies @PSR12.
 func csFixerFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
@@ -83,6 +118,9 @@ func csFixerFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
 				if preset := csFixerSet(csFixerString(n.Key)); preset != "" && csFixerConst(n.Value, "true") {
 					t.preset = preset
 				}
+				if csFixerString(n.Key) == promotedRule {
+					csFixerPromoted(n.Value, values)
+				}
 			case *syntax.MethodCall:
 				csFixerSetting(n, values)
 			}
@@ -94,6 +132,46 @@ func csFixerFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
 		return t, true
 	}
 	return toolFormat{}, false
+}
+
+// csFixerPromoted reads the value of multiline_promoted_properties: a
+// boolean, or options whose minimum_number_of_parameters, an integer
+// literal, defaults to 1.
+func csFixerPromoted(v syntax.Expr, values map[string]any) {
+	delete(values, "promoted_parameter_line") // the last entry decides
+	var layers []format.Layer
+	switch {
+	case csFixerConst(v, "true"):
+		layers = promotedLayer("", true, 1)
+	case csFixerConst(v, "false"):
+		layers = promotedLayer("", false, 1)
+	default:
+		arr, ok := v.(*syntax.Array)
+		if !ok {
+			return
+		}
+		minimum := 1.0
+		for _, it := range arr.Items {
+			if it == nil || csFixerString(it.Key) != "minimum_number_of_parameters" {
+				continue
+			}
+			lit, ok := it.Value.(*syntax.Literal)
+			if !ok || lit.LitKind != syntax.LitInt {
+				return
+			}
+			n, err := strconv.Atoi(lit.Raw)
+			if err != nil {
+				return
+			}
+			minimum = float64(n)
+		}
+		layers = promotedLayer("", true, minimum)
+	}
+	for _, l := range layers {
+		for k, val := range l.Values {
+			values[k] = val
+		}
+	}
 }
 
 // csFixerSet returns the preset closest to a PHP-CS-Fixer rule set: @PSR2

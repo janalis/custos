@@ -93,6 +93,12 @@ type Settings struct {
 	SingleLineClassDefinition bool
 	TrimBracketBlankLines     bool
 	SplitMultilineArrays      bool
+	MaxArrayItemsOnLine       int // 0: no limit
+	MaxArgumentsOnLine        int // 0: no limit
+	MaxArgumentsScope         []string
+	MaxParametersOnLine       int // 0: no limit
+	MaxMatchArmsOnLine        int // 0: no limit
+	PromotedParameterLine     bool
 	BranchComment             string // body, next
 	CaseComment               string // body, label
 	AssignmentChain           string // one, stairs
@@ -250,6 +256,7 @@ var (
 	blankBefore  = []string{"break", "continue", "declare", "do", "for", "foreach", "if", "return", "switch", "throw", "try", "while", "yield"}
 	sepValues    = []string{"one", "none", "keep"}
 	sepOneOrKeep = []string{"one", "keep"}
+	calleeValues = []string{"attributes", "calls", "constructs", "new"}
 )
 
 // registry lists every setting in documentation order.
@@ -300,6 +307,12 @@ var registry = []*Setting{
 	{ID: "branch_comment", Group: "file", Kind: KindEnum, Values: []string{"body", "next"}, Description: "Indentation of comments just before `} else`, `} elseif`, `} catch` or `} finally`: with the block they end (`body`), or with the next branch when written at the brace's level (`next`).", field: func(s *Settings) any { return &s.BranchComment }},
 	{ID: "case_comment", Group: "file", Kind: KindEnum, Values: []string{"body", "label"}, Description: "Indentation of comments just before a `case` or `default` that follows another case: with the body of the case they end (`body`), or with the label after a `return`, `break`, `continue` or `throw` (`label`).", field: func(s *Settings) any { return &s.CaseComment }},
 	{ID: "split_multiline_arrays", Group: "lines", Kind: KindBool, Description: "Write an array that spans several lines one item per line, also when only its last item spans lines.", field: func(s *Settings) any { return &s.SplitMultilineArrays }},
+	{ID: "max_array_items_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write an array with more items than this one item per line; destructuring is left as written. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxArrayItemsOnLine }},
+	{ID: "max_arguments_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write the arguments of a call, `new`, attribute, `isset`, `unset` or `clone` one per line when there are more than this; `max_arguments_scope` narrows the lists it applies to. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxArgumentsOnLine }},
+	{ID: "max_arguments_scope", Group: "lines", Kind: KindList, Values: calleeValues, Description: "Argument lists `max_arguments_on_line` splits: those of attributes, of function, method and static calls, of `isset`, `unset` and `clone` (`constructs`), and of `new` and anonymous classes.", field: func(s *Settings) any { return &s.MaxArgumentsScope }},
+	{ID: "max_parameters_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write the parameters of a function, method or closure one per line when there are more than this; arrow functions are left as written. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxParametersOnLine }},
+	{ID: "max_match_arms_on_line", Group: "lines", Kind: KindInt, Max: 100, Description: "Write the arms of a `match` one per line when there are more than this. 0 sets no limit.", field: func(s *Settings) any { return &s.MaxMatchArmsOnLine }},
+	{ID: "promoted_parameter_line", Group: "lines", Kind: KindBool, Description: "Write the parameters of a constructor one per line when one of them promotes a property.", field: func(s *Settings) any { return &s.PromotedParameterLine }},
 	{ID: "trim_bracket_blank_lines", Group: "lines", Kind: KindBool, Description: "Remove blank lines after an opening and before a closing bracket or parenthesis.", field: func(s *Settings) any { return &s.TrimBracketBlankLines }},
 	{ID: "trim_block_blank_lines", Group: "lines", Kind: KindBool, Description: "Remove blank lines after the opening and before the closing brace of a function or control structure.", field: func(s *Settings) any { return &s.TrimBlockBlankLines }},
 	{ID: "blank_line_after_trait_use", Group: "lines", Kind: KindBool, Description: "One blank line between the trait imports of a class and its next member.", field: func(s *Settings) any { return &s.BlankLineAfterTraitUse }},
