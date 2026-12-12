@@ -88,6 +88,30 @@ func (e *engine) items(o int) []int {
 	return out
 }
 
+// armConditions returns the units that follow a comma between the
+// conditions of a match arm in the match opened at o. Splitting keeps them
+// where they are; joining puts them on the line of the arm.
+func (e *engine) armConditions(o int) []int {
+	if e.br[e.sig[o]] != brMatch {
+		return nil
+	}
+	var out []int
+	arm := false
+	for k := o + 1; k < e.match[o]; k++ {
+		switch kd := e.kind(k); {
+		case opener(kd) && e.match[k] > k:
+			k = e.match[k]
+		case kd == syntax.TDoubleArrow:
+			arm = true
+		case kd == syntax.TComma && arm:
+			arm = false
+		case kd == syntax.TComma && k+1 < e.match[o]:
+			out = append(out, k+1)
+		}
+	}
+	return out
+}
+
 // splittable reports whether the list opened at o may be laid out one
 // item per line: a list bracket holding items, with no comment between them.
 func (e *engine) splittable(o int) bool {
@@ -144,6 +168,11 @@ func (e *engine) partlySplit(o int) bool {
 			all = false
 		}
 	}
+	for _, k := range e.armConditions(o) {
+		if e.leadBreaks(&e.gaps[k]) > 0 {
+			broken = true // an arm split between its conditions
+		}
+	}
 	return broken && !all
 }
 
@@ -162,7 +191,7 @@ func (e *engine) forcedSplit(o int) string {
 	case "arrays":
 		limit, rule = e.s.MaxArrayItemsOnLine, "max_array_items_on_line"
 	case "arguments":
-		if !slices.Contains(e.s.MaxArgumentsScope, e.callOf[e.sig[o]].String()) {
+		if e.callOf == nil || !slices.Contains(e.s.MaxArgumentsScope, e.callOf[e.sig[o]].String()) {
 			return ""
 		}
 		limit, rule = e.s.MaxArgumentsOnLine, "max_arguments_on_line"
@@ -172,7 +201,7 @@ func (e *engine) forcedSplit(o int) string {
 		if e.arrowParams(o) {
 			return ""
 		}
-		if e.s.PromotedParameterLine && e.promotes(o) {
+		if e.promoted != nil && e.promoted[e.sig[o]] {
 			return "promoted_parameter_line"
 		}
 		limit, rule = e.s.MaxParametersOnLine, "max_parameters_on_line"
@@ -193,21 +222,6 @@ func (e *engine) arrowParams(o int) bool {
 	return e.kind(k) == syntax.TFn
 }
 
-// promotes reports whether a parameter of the list opened at o promotes a
-// property: a visibility or readonly modifier outside nested brackets.
-func (e *engine) promotes(o int) bool {
-	for k := o + 1; k < e.match[o]; k++ {
-		switch kd := e.kind(k); {
-		case opener(kd) && e.match[k] > k:
-			k = e.match[k]
-		case kd == syntax.TPublic || kd == syntax.TProtected || kd == syntax.TPrivate || kd == syntax.TReadonly ||
-			kd == syntax.TPublicSet || kd == syntax.TProtectedSet || kd == syntax.TPrivateSet:
-			return true
-		}
-	}
-	return false
-}
-
 // wrapPartial normalizes lists split over several lines to one item per line.
 func (e *engine) wrapPartial() {
 	counts := e.countSplits()
@@ -215,14 +229,18 @@ func (e *engine) wrapPartial() {
 		return
 	}
 	for o := range e.sig {
+		forced := ""
+		if counts && opener(e.kind(o)) {
+			forced = e.forcedSplit(o)
+		}
 		switch {
 		case e.kind(o) == syntax.TLParen && e.br[e.sig[o]] == brControl:
 			if e.s.Wrap == "long" {
 				e.splitControl(o)
 			}
 		case !opener(e.kind(o)):
-		case counts && e.itemGapsFree(o) && e.forcedSplit(o) != "":
-			e.split(o, e.forcedSplit(o))
+		case forced != "" && e.itemGapsFree(o):
+			e.split(o, forced)
 		case e.s.Wrap == "long" && e.splittable(o) && e.partlySplit(o):
 			e.split(o, "wrap")
 		case e.s.SplitMultilineArrays && (e.br[e.sig[o]] == brArray || e.br[e.sig[o]] == brShortArray) && e.itemGapsFree(o) && !e.oneLine(o, e.match[o]):
@@ -397,7 +415,7 @@ func (e *engine) joinList(o, lead int, out []byte, rule string) bool {
 		return false
 	}
 	c := e.match[o]
-	its := append(e.items(o), c)
+	its := append(append(e.items(o), c), e.armConditions(o)...)
 	if lead < o {
 		its = append(its, o) // o goes on the line of lead too
 	}
@@ -446,6 +464,7 @@ func (e *engine) join(units []int, drop int, rule string) bool {
 	}
 	if drop >= 0 && !e.deleted[drop] {
 		e.remove(drop, rule)
+		e.gaps[drop+1].drop = false // the space before the closing bracket follows the spacing rules
 	}
 	return changed
 }

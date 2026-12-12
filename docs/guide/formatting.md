@@ -177,8 +177,8 @@ the tools' other rules are left to the preset.
 
 | File | Preset | Also imported |
 |---|---|---|
-| `pint.json` | its `preset`: `laravel`, `per`, `psr12`, `symfony`, or `empty` as `psr1`; `laravel` when it names none | the `multiline_promoted_properties` rule (`promoted_parameter_line`), unless its `minimum_number_of_parameters` is not 1 |
-| `.php-cs-fixer.php`, `.php-cs-fixer.dist.php` | the last layout rule set enabled: `@PSR1` as `psr1`, `@PSR2` and `@PSR12` as `psr12`, `@PER-CS…` as `per`, `@Symfony` and `@PhpCsFixer` as `symfony`; `psr12` without one | `setIndent()` (`indent_style`, `indent_size`) and `setLineEnding()` (`line_ending`), written as string literals; the `multiline_promoted_properties` rule (`promoted_parameter_line`), unless its `minimum_number_of_parameters` is not 1 |
+| `pint.json` | its `preset`: `laravel`, `per`, `psr12`, `symfony`, or `empty` as `psr1`; `laravel` when it names none | the `multiline_promoted_properties` rule (`promoted_parameter_line`), unless its `minimum_number_of_parameters` is above 1 |
+| `.php-cs-fixer.php`, `.php-cs-fixer.dist.php` | the last layout rule set enabled: `@PSR1` as `psr1`, `@PSR2` and `@PSR12` as `psr12`, `@PER-CS…` as `per`, `@Symfony` and `@PhpCsFixer` as `symfony`; `psr12` without one | `setIndent()` (`indent_style`, `indent_size`) and `setLineEnding()` (`line_ending`), written as string literals; the `multiline_promoted_properties` rule (`promoted_parameter_line`), unless its `minimum_number_of_parameters` is above 1 |
 | `mago.toml`, `mago.dist.toml` | `[formatter]` `preset`: `default` as `per`, `psr-12` as `psr12`, `laravel` and `pint` as `laravel`, `drupal`; `per` without one | `print-width` (`line_length`), `tab-width` (`indent_size`, `tab_width`), `use-tabs` (`indent_style`) |
 
 `--show-config` names the file the preset came from. Risky rule sets such as

@@ -21,3 +21,15 @@ final class D
 {
     public function __construct(protected(set) string $name) {}
 }
+
+final class E
+{
+    public function __construct(Visibility $v = Visibility::Private, $b = self::READONLY) {}
+
+    public function run(Visibility $v = Visibility::Public, $b = self::PROTECTED): void {}
+}
+
+final class F
+{
+    public function __construct(final string $x, int $y) {}
+}

@@ -22,6 +22,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - Wrapping a `match` no longer puts the conditions of one arm, such as
   `1, 2 => …`, on separate lines.
+- `join_fitting_lists` keeps the space before the `}` of a `match` it joins
+  on one line.
 
 ## [0.3.2] - 2026-12-12
 

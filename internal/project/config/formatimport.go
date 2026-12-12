@@ -87,10 +87,10 @@ func pintFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
 const promotedRule = "multiline_promoted_properties"
 
 // promotedLayer returns the layer setting promoted_parameter_line from the
-// rule's state, or none when its minimum number of parameters is not 1:
-// custos splits from the first promoting parameter only.
+// rule's state, or none when its minimum number of parameters is above 1:
+// custos splits from the first promoting parameter.
 func promotedLayer(source string, on bool, minimum float64) []format.Layer {
-	if on && minimum != 1 {
+	if on && minimum > 1 {
 		return nil
 	}
 	return []format.Layer{{Source: source, Values: map[string]any{"promoted_parameter_line": on}}}
@@ -138,6 +138,7 @@ func csFixerFormat(read func(string) ([]byte, error)) (toolFormat, bool) {
 // boolean, or options whose minimum_number_of_parameters, an integer
 // literal, defaults to 1.
 func csFixerPromoted(v syntax.Expr, values map[string]any) {
+	delete(values, "promoted_parameter_line") // the last entry decides
 	var layers []format.Layer
 	switch {
 	case csFixerConst(v, "true"):

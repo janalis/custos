@@ -103,6 +103,8 @@ func TestFormatImport(t *testing.T) {
 		{"pint promoted off", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": false}}`}, "laravel", "pint.json", map[string]any{"promoted_parameter_line": false}},
 		{"pint promoted options", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": {"keep_blank_lines": true}}}`}, "laravel", "pint.json", map[string]any{"promoted_parameter_line": true}},
 		{"pint promoted minimum 1", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": {"minimum_number_of_parameters": 1}}}`}, "laravel", "pint.json", map[string]any{"promoted_parameter_line": true}},
+		{"pint promoted minimum 0", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": {"minimum_number_of_parameters": 0}}}`}, "laravel", "pint.json", map[string]any{"promoted_parameter_line": true}},
+		{"fixer promoted last wins", map[string]string{".php-cs-fixer.php": fixer + "->setRules(array_merge(['multiline_promoted_properties' => true], ['multiline_promoted_properties' => ['minimum_number_of_parameters' => 3]]));"}, "psr12", ".php-cs-fixer.php", nil},
 		{"pint promoted minimum 2", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": {"minimum_number_of_parameters": 2}}}`}, "laravel", "pint.json", nil},
 		{"pint promoted bad", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": {"minimum_number_of_parameters": "x"}, "other": 1}}`}, "laravel", "pint.json", nil},
 		{"pint promoted string", map[string]string{"pint.json": `{"rules": {"multiline_promoted_properties": "yes"}}`}, "laravel", "pint.json", nil},

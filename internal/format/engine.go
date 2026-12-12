@@ -33,7 +33,8 @@ type engine struct {
 	kept     []region // lines keeping their indentation
 	noWrap   []region // statements kept on one line
 	destruct []bool   // per token: opening bracket of a destructuring list
-	callOf   []callee // per token: what an argument list's ( calls
+	callOf   []callee // per token: what an argument list's ( calls; nil unless max_arguments_on_line is set
+	promoted []bool   // per token: ( of parameters promoting a property; nil unless promoted_parameter_line is set
 
 	// Per unit k.
 	sig      []int    // token index of the unit's first token

@@ -121,7 +121,7 @@ Preset values:
 | `class_close_blank_line` | enum | `one`, `none`, `keep` | Blank line before the closing brace of a class. |
 | `split_multiline_arrays` | bool | `true`, `false` | Write an array that spans several lines one item per line, also when only its last item spans lines. |
 | `max_array_items_on_line` | int | integer, 0 or more | Write an array with more items than this one item per line; destructuring is left as written. 0 sets no limit. |
-| `max_arguments_on_line` | int | integer, 0 or more | Write the arguments of a call, `new` or attribute one per line when there are more than this. 0 sets no limit. |
+| `max_arguments_on_line` | int | integer, 0 or more | Write the arguments of a call, `new`, attribute, `isset`, `unset` or `clone` one per line when there are more than this; `max_arguments_scope` narrows the lists it applies to. 0 sets no limit. |
 | `max_arguments_scope` | list | list of `attributes`, `calls`, `constructs`, `new` | Argument lists `max_arguments_on_line` splits: those of attributes, of function, method and static calls, of `isset`, `unset` and `clone` (`constructs`), and of `new` and anonymous classes. |
 | `max_parameters_on_line` | int | integer, 0 or more | Write the parameters of a function, method or closure one per line when there are more than this; arrow functions are left as written. 0 sets no limit. |
 | `max_match_arms_on_line` | int | integer, 0 or more | Write the arms of a `match` one per line when there are more than this. 0 sets no limit. |

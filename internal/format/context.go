@@ -123,7 +123,12 @@ func (e *engine) annotate() {
 	e.typeName = make([]bool, n)
 	e.constName = make([]bool, n)
 	e.destruct = make([]bool, n)
-	e.callOf = make([]callee, n)
+	if e.s.MaxArgumentsOnLine > 0 {
+		e.callOf = make([]callee, n)
+	}
+	if e.s.PromotedParameterLine {
+		e.promoted = make([]bool, n)
+	}
 	for _, st := range e.f.Stmts {
 		e.markStart(st)
 		e.walk(st)
@@ -263,7 +268,7 @@ func (e *engine) parenAfter(from, to uint32, kind bracket) int {
 
 // calledBy records what the argument list a is passed to.
 func (e *engine) calledBy(a *syntax.ArgList, c callee) {
-	if a == nil {
+	if a == nil || e.callOf == nil {
 		return
 	}
 	if i := e.at(a.Span().Start); i >= 0 {
@@ -275,7 +280,7 @@ func (e *engine) calledBy(a *syntax.ArgList, c callee) {
 // construct such as isset.
 func (e *engine) construct(i int) {
 	e.setBr(i, brCall)
-	if i >= 0 {
+	if i >= 0 && e.callOf != nil {
 		e.callOf[i] = calleeConstruct
 	}
 }
@@ -301,9 +306,12 @@ func (e *engine) signature(from uint32, params []*syntax.Param, ret syntax.Expr)
 	} else if !isNil(ret) {
 		end = ret.Span().Start
 	}
-	e.parenAfter(from, end+1, brParams)
+	i := e.parenAfter(from, end+1, brParams)
 	for _, p := range params {
 		e.markStart(p)
+		if len(p.Modifiers) > 0 && i >= 0 && e.promoted != nil {
+			e.promoted[i] = true // constructor promotion
+		}
 	}
 	if !isNil(ret) {
 		if i := e.prevSig(ret.Span().Start); i >= 0 && e.toks[i].Kind == syntax.TColon {
