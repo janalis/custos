@@ -77,7 +77,11 @@ Reported:
 
 A function, method or block closure takes one ordinary string parameter. Its complete body caches strlen(input), initializes the best length to zero, and visits each starting index in an outer counted loop. Each outer iteration creates an empty seen array. An inner counted loop starts at the outer index. It breaks when isset(seen[input[index]]) is true; otherwise it marks that byte true and, when index minus start plus one exceeds the best length, assigns that length to the best. The callable returns the best length.
 
-All roles use distinct ordinary locals. Strlen resolves to the global builtin with one ordinary positional argument. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+All roles use distinct ordinary locals. Strlen resolves to the global builtin with one ordinary positional argument.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Fix
 

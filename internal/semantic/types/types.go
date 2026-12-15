@@ -50,7 +50,7 @@ var (
 	Void   = Of("void")
 )
 
-// Of builds a type from atoms (normalised and deduplicated).
+// Of builds a type from atoms (normalized and deduplicated).
 func Of(atoms ...string) Type {
 	out := make([]string, 0, len(atoms))
 	for _, a := range atoms {

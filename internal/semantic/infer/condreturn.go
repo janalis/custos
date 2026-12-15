@@ -225,7 +225,7 @@ func (e *Env) textValue(s string) argValue {
 	return v
 }
 
-// constValue returns the initialiser text of class constant cls::name
+// constValue returns the initializer text of class constant cls::name
 // ("" when unknown).
 func (e *Env) constValue(cls, name string) string {
 	if k := e.Index.FindConst(cls, name, e.PHP); k != nil && !k.Case {
@@ -236,7 +236,7 @@ func (e *Env) constValue(cls, name string) string {
 
 // literalOf returns a comparable form of v's value: `s:<value>` for a
 // string, `n:<value>` for a number ("" when not a literal), following a
-// class constant to its initialiser.
+// class constant to its initializer.
 func (e *Env) literalOf(v argValue) string {
 	switch {
 	case v.isStr:
@@ -261,7 +261,7 @@ func (e *Env) textLiteral(s string) string {
 	return e.literalOf(tv)
 }
 
-// numKey normalises a number literal ("" when it does not parse).
+// numKey normalizes a number literal ("" when it does not parse).
 func numKey(s string) string {
 	f, err := strconv.ParseFloat(strings.ReplaceAll(s, "_", ""), 64)
 	if err != nil {

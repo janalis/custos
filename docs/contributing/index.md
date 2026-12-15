@@ -44,7 +44,7 @@ code compiles.
 | `make architecture` | Check production dependencies, inspection catalogue completeness, rule package comments and fixture names. |
 | `make build` | Build `bin/custos`. |
 | `make test` | `go test ./...` |
-| `make lint` | golangci-lint, actionlint, editorconfig-checker and markdownlint (see [Code style](#code-style)). |
+| `make lint` | golangci-lint, actionlint, editorconfig-checker, misspell on Markdown and markdownlint (see [Code style](#code-style)). |
 | `make fmt` | Apply the Go formatters and markdownlint's automatic fixes. |
 | `make fmt-check` / `make vet` | Shortcuts for the formatter diff and `govet`; both are part of `make lint`. |
 | `make fixtures RULE=<ID>` | Run the own fixtures of every rule package, optionally for one rule. |
@@ -53,6 +53,7 @@ code compiles.
 | `make extract` | Regenerate the EA-modeled rule facts and the local upstream case index from `EA_PATH`, then `make rules-doc`. |
 | `make coverage` | 100% statement coverage gates (see [Ground rules](#ground-rules)). |
 | `make clean` | Remove `bin/`, `dist/` and the docs build output. |
+| `make clean-cache` | Delete the top-level `.cache/` entries unchanged for `CACHE_DAYS` days (default 30), keeping the benchmark corpora, the EA index, stub sources, style checkers, PHP builds and the corpus baseline. `CACHE_DRY=1` only lists them. |
 | `make rules-doc` | Regenerate the inspection catalogue (`internal/inspection/catalogue/catalogue.go`), the rule catalogue docs (`docs/rules/`, `docs/internals/rules.md`, `custos explain` texts) and the format settings reference (`docs/guide/format-settings.md`). |
 | `make docs` / `make docs-dev` | Build or serve this site. |
 | `make bench` / `make fuzz` | Benchmarks (`-benchmem`), with the language server's edit-latency budget enforced, and a short fuzz run of every fuzz target. |
@@ -95,6 +96,7 @@ a tool's variable empty to skip it offline (`make lint MDLINT=`).
 | Go | [golangci-lint](https://golangci-lint.run) | `.golangci.yml`: `gofumpt` and `goimports` formatting (standard library, then `custos/...` imports), `govet`, `staticcheck`, `errcheck`, `errorlint`, `revive`, `gocritic`, `misspell` and a few more. |
 | GitHub workflows | [actionlint](https://github.com/rhysd/actionlint) | Workflow syntax and expressions; `run:` scripts through `shellcheck` when it is installed. |
 | All text files | [editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker) | `.editorconfig`: UTF-8, LF, final newline, no trailing whitespace, tabs in Go and the `Makefile`, spaces elsewhere. |
+| Markdown | [misspell](https://github.com/golangci/misspell) | US spelling in every tracked Markdown file. The `MISSPELL_IGNORE` list in the `Makefile` holds the intended exceptions (`analyse`, the command's name; `catalogue`, the package's). |
 | Markdown | [markdownlint](https://github.com/DavidAnson/markdownlint) | `.markdownlint-cli2.jsonc`: the default rules, without line length, inline HTML and code-span spacing checks. |
 
 - Fix findings rather than silencing them. When a finding is wrong, silence

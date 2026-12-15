@@ -16,3 +16,7 @@
 /.claude/skills
 # checkouts that agent sessions work in
 /.claude/worktrees/
+# graphify knowledge-graph output
+/graphify-out/
+# macOS Finder metadata
+.DS_Store

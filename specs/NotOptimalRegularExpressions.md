@@ -862,7 +862,7 @@ preg_match($recordPattern, $line);
   an escaped backslash then a dot — for an escaped dot, so
   `'/(?:[^\\\\]|\\\\.)+/s'` (any character after a backslash, newline
   included) was told `/s` is pointless. custos walks the pattern once,
-  honouring escapes, `\Q…\E` and character classes (D9b, D10).
+  honoring escapes, `\Q…\E` and character classes (D9b, D10).
 - **preg_quote() text (custos diverges from E3).** `preg_quote()`'s
   argument is literal text, not a pattern: only D20 applies to it (the
   delimiter split still decides whether it looks delimited); D7 and D9–D19

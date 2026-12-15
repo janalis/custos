@@ -16,7 +16,11 @@ Replace repeated shift-and-append array rotations with two slices and one fresh 
 
 A function, method or block closure takes an ordinary array parameter and an ordinary integer steps parameter. Its complete body runs a counted loop from zero while the index is less than steps. Each iteration assigns the resolved global array_shift(input) to a fresh first-value local, then appends that local to the same input. The callable returns the input array.
 
-All roles use distinct ordinary locals. The builtin call has one ordinary positional argument. References, defaults, variadics, extra statements, alternate loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+All roles use distinct ordinary locals. The builtin call has one ordinary positional argument.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

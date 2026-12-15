@@ -40,7 +40,7 @@ Reported:
 
 ## Detection
 
-- Parse a literal Content-Disposition header and identify an unquoted filename parameter containing characters outside HTTP token grammar, including whitespace. Report the full header call. Split the header value into parameters only on semicolons outside double-quoted strings, honouring backslash escapes inside them, so `; filename=` text inside another parameter's quoted value is not a filename parameter. Recognize filename-star as separate syntax.
+- Parse a literal Content-Disposition header and identify an unquoted filename parameter containing characters outside HTTP token grammar, including whitespace. Report the full header call. Split the header value into parameters only on semicolons outside double-quoted strings, honoring backslash escapes inside them, so `; filename=` text inside another parameter's quoted value is not a filename parameter. Recognize filename-star as separate syntax.
 - Emit one finding per violating operation. Flow facts require a reachable path with no intervening mutation, escaped alias or unknown call involving the tracked value. When the proof is inconclusive, nothing is reported.
 
 ## Exceptions (no report)

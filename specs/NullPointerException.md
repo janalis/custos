@@ -152,11 +152,11 @@ walk for this name, *skip* goes to the next usage:
   all through parentheses) → stop.
 - **U4** `P` is a `catch` clause (`catch (E $n)`) → stop.
 - **U5** `v` is an argument (`P` is an argument list) and `G` is either:
-  - a method call of **any** flavour — instance `->`, nullsafe `?->` or
+  - a method call of **any** flavor — instance `->`, nullsafe `?->` or
     static `::` (`$this->assertNotNull($v)`, `self::assertNotNull($v)`,
     `Assertion::notNull($v)`) — named `assertNotNull`, `assertInstanceOf`,
     `notNull`, `isInstanceOf` or `isInstanceOfAny`; or
-  - a method call of any flavour (again including static:
+  - a method call of any flavor (again including static:
     `Assert::that($v)`, `$x->that($v)`) named `that`, where climbing from
     `G` through its directly enclosing method calls (each one having the
     previous as its object, any operator) reaches a call named `notNull`

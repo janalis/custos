@@ -18,7 +18,7 @@ Require a proven native array that retains appended elements across loop iterati
 
 Repeated projection work follows the sum of retained array sizes. The diagnostic does not assert an unconditional quadratic bound.
 
-## Exceptions
+## Exceptions (no report)
 
 Exclude stable arrays, resets, references, unknown types, unresolved consumers and uncertain dispatch. Exclude intermediate projection snapshots and complete projection output, which may be intentional. This first version reports only proven cases.
 

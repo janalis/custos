@@ -32,6 +32,10 @@ Inspect literal patterns passed to resolved native preg functions, including sup
 
 The warning describes conditional restart and backtracking work on long matching runs with a failing suffix. It is not a universal runtime or regex-engine bound.
 
+## Exceptions (no report)
+
+Exclude anchors, atomic groups, possessive or lazy quantifiers, finite bounds, lookarounds, alternatives, backreferences, recursion and unsupported flags or syntax. Do not infer a pattern from a dynamic value or user-defined preg replacement.
+
 ## Fix
 
 No quick-fix: changing matching or capture behavior requires review.

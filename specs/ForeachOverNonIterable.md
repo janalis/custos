@@ -55,3 +55,7 @@ function total(int $count): void
     }
 }
 ```
+
+## Divergences
+
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

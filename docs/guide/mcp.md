@@ -44,7 +44,7 @@ nothing new. What it reported is kept in a private directory under
 `TMPDIR`, removed when the session ends, or after 7 days without use for a
 session that did not end cleanly.
 
-With `CUSTOS_CROSS_FILE=1`, the hook also analyses the whole project, as
+With `CUSTOS_CROSS_FILE=1`, the hook also analyzes the whole project, as
 `custos.json` configures it, and reports the findings that appeared in
 other files since the previous edit, such as callers of a function whose
 signature changed. Anything that changed those files in between counts

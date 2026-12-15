@@ -45,7 +45,11 @@ Reported:
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the best sum to zero, and visits each starting index in an outer counted loop. Each outer iteration initializes a running sum to zero. An inner counted loop starts at the outer index and visits the remaining indices, adding each input value to the running sum. When the running sum exceeds the best sum, it assigns the running sum to the best. The callable returns the best sum.
 
-All roles use distinct ordinary locals. Count must resolve to the global builtin with one ordinary positional argument. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+All roles use distinct ordinary locals. Count must resolve to the global builtin with one ordinary positional argument.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Fix
 

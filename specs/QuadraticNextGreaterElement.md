@@ -16,7 +16,11 @@ Replace repeated searches for the first later greater value with a monotonic sta
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes an empty output array, and visits each index from zero in an outer counted loop. Each iteration initializes a candidate to null. An inner loop starts one index later and searches the remaining input. On a strictly greater value it assigns that value to the candidate and immediately breaks. The outer loop appends the candidate, and the callable returns the output.
 
-All roles use distinct ordinary locals. Count resolves to the global builtin with one ordinary positional argument. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+All roles use distinct ordinary locals. Count resolves to the global builtin with one ordinary positional argument.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

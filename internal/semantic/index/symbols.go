@@ -31,7 +31,7 @@ func (a Avail) In(v phpversion.Version) bool {
 	return (a.From == 0 || v >= a.From) && (a.To == 0 || v <= a.To)
 }
 
-// Param is a function/method parameter. Types are normalised type strings
+// Param is a function/method parameter. Types are normalized type strings
 // (see internal/semantic/types), "" when undeclared.
 type Param struct {
 	Name string `json:"n"`

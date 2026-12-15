@@ -18,7 +18,7 @@ Require a proven native string with retained loop-carried nonempty growth. Recog
 
 The cost follows the sum of inspected bytes. Early matches and input contents can reduce work; no unconditional quadratic runtime is asserted.
 
-## Exceptions
+## Exceptions (no report)
 
 Exclude empty growth, resets, changing or possibly empty needles, unknown casts, references, unavailable helpers and uncertain dispatch. Byte-length-only work and existing regex, hash or Unicode-prefix diagnostics are separate. This first version requires proven growth and native types; uncertain paths do not produce a lower-confidence finding.
 

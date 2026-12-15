@@ -13,7 +13,7 @@ func (e *Env) constType(n *syntax.ConstFetch) types.Type {
 	return e.resolvedConstType(n)
 }
 
-// literalTextType infers the type of a constant initialiser from its source text.
+// literalTextType infers the type of a constant initializer from its source text.
 func literalTextType(v string) types.Type {
 	v = strings.TrimSpace(v)
 	if v == "" {

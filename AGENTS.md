@@ -77,7 +77,7 @@ docs/                               VitePress guide, contributing docs, generate
 ```text
 make build          # bin/custos
 make test           # go test ./...
-make lint           # golangci-lint + actionlint + editorconfig-checker + markdownlint (pinned; GOLANGCI=/ACTIONLINT=/ECCHECK=/MDLINT= to skip)
+make lint           # golangci-lint + actionlint + editorconfig-checker + misspell (Markdown) + markdownlint (pinned; GOLANGCI=/ACTIONLINT=/ECCHECK=/MISSPELL=/MDLINT= to skip)
 make vet / fmt-check # govet only / formatter diff (both part of lint)
 make fmt            # gofumpt + goimports + markdownlint --fix (run before committing)
 make extract        # regenerate rule facts + local EA index (EA_PATH=~/Sites/phpinspectionsea), then rules-doc
@@ -91,14 +91,17 @@ make docs / docs-dev # build / serve the docs site (Node 20+, docs/package.json)
 make coverage       # 100% gates: internal/inspection/rules from own fixtures + rule and catalogue tests; cmd/ + internal/ + tools/ from the whole suite
 make architecture   # package boundaries, complete inspection catalogue, rule package comments, fixture names
 make examples       # build the example programs using the public Go API (pkg/custos)
-make verify         # definition of done: architecture + lint + test + examples + fixtures + coverage + cleanroom
+make verify         # definition of done: architecture + lint + test + examples + fixtures + coverage + cleanroom + doc-examples
+make doc-examples   # handwritten PHP examples in the docs follow the Symfony presentation style
 make stubs          # rebuild embedded PHP stubs index
 make deprecations   # regenerate DeprecatedFeature's table (DEPRECATION_PHP="8.0=/path/php ..."; one binary per release)
 make corpus-baseline / corpus-diff  # record every rule's findings on the pinned bench corpora / fail on any change (CORPORA= filter)
 make typecov        # share of unknown inferred types on the bench corpora, by kind and cause (.cache/typecov/)
 make mutations      # report fixture findings that survive when assigned calls become closures (.cache/mutations.json)
 make fixcheck       # apply every quick-fix on CUSTOS_CORPUS, require parsable output (FIXCHECK=php adds php -l samples; FIXCHECK_TIMEOUT=90m for laravel)
+make formatcheck    # format each bench corpus with each preset, run its style checker (needs PHP + Composer; not in verify)
 make clean          # remove bin/, dist/ and docs build output
+make clean-cache    # prune .cache/ entries older than CACHE_DAYS=30, keeping corpora and tool inputs (CACHE_DRY=1 lists)
 go generate ./internal/php/syntax  # regenerate node kinds after editing ast.go
 ```
 

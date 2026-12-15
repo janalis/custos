@@ -275,6 +275,6 @@ func isVirtualClassRef(x syntax.Expr) bool {
 	return !ok || strings.EqualFold(n.Value, "static")
 }
 
-// LiteralTextType infers the type of a constant/default initialiser from its
+// LiteralTextType infers the type of a constant/default initializer from its
 // source text (literals, arrays, true/false/null); unknown otherwise.
 func LiteralTextType(v string) types.Type { return literalTextType(v) }

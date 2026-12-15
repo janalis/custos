@@ -58,3 +58,7 @@ function bump(array $counts): int
     return <error descr="Use a number here, not array.">$counts</error> * 2;
 }
 ```
+
+## Divergences
+
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

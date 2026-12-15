@@ -422,7 +422,7 @@ function silenced(array $out)
 - **Anonymous class arguments (custos diverges).** The constructor
   arguments of `new class ($a, $b) { … }` are evaluated in the enclosing
   scope: a closure import passed only
-  there (`use ($organisation)`, Matomo tests) is a use, not "never used".
+  there (a closure importing the argument, seen in Matomo tests) is a use, not "never used".
 - **Element writes on values of unknown type (custos diverges, extends
   D4c).** For a local variable, when every lost write is an element write
   (`$v['k'] = …`) and the variable's inferred type there is unknown or has

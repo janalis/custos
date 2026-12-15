@@ -45,7 +45,11 @@ Reported:
 
 A function, method or block closure takes exactly two ordinary array parameters. Its complete body initializes an empty output array, iterates the first parameter by value, initializes a false flag, then iterates the second parameter by value. The inner loop tests the resolved global str_starts_with builtin with the outer and inner values as two ordinary positional arguments. A match assigns true to the flag and immediately breaks the inner loop. Each outer iteration appends the flag to the output, and the callable returns that output.
 
-All parameters, output and iteration locals must have distinct ordinary names. References, defaults, variadics, keys, extra statements, alternate control flow, comments, dynamic names and unresolved or shadowed builtins are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files with an explicit __LINE__ constant are excluded.
+All parameters, output and iteration locals must have distinct ordinary names.
+
+## Exceptions (no report)
+
+References, defaults, variadics, keys, extra statements, alternate control flow, comments, dynamic names and unresolved or shadowed builtins are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files with an explicit __LINE__ constant are excluded.
 
 ## Fix
 

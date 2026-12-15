@@ -211,7 +211,7 @@ class Mailer
   is reported although the e-mail address no longer contains the host
   name. custos stops at an unconditional overwrite with a value that does
   not depend on the variable (D5a). String transformations of the variable
-  itself (`str_replace('www.', '', $base)`) are not sanitising — the client
+  itself (`str_replace('www.', '', $base)`) are not sanitizing — the client
   still controls the result — so they keep being followed, as upstream does.
 - **Operand-accurate concatenation check (custos diverges):** upstream only
   inspects the right operand of the first concatenation found and the

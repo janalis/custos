@@ -43,6 +43,10 @@ For conditional fragments, retain the conditions that select the wildcard. Exclu
 
 The warning identifies potential overlapping wildcard work. It does not prove that every input generates the overlap or that every engine execution has the same cost.
 
+## Exceptions (no report)
+
+Exclude arbitrary strings, unavailable or ambiguous builder bodies, unresolved sinks, escaped literal stars, disjoint slash-excluding classes and proven duplicate-wildcard guards. Unsupported or excessively complex conditions remain unknown.
+
 ## Fix
 
 No quick-fix: collapsing wildcards may affect matching or capture semantics.

@@ -12,7 +12,7 @@ php: { min: "5.6", max: "" }
 
 Since PHP 5.6, `call_user_func_array('fn', $args)` with a literal function
 name can be written as a direct call with argument unpacking, `fn(...$args)`,
-which is faster and easier to read and analyse.
+which is faster and easier to read and analyze.
 
 ## Detection
 

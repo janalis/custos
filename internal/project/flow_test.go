@@ -205,7 +205,7 @@ func TestFlowChainAcrossFiles(t *testing.T) {
 	}
 }
 
-func TestFlowBuildStopsWhenCancelled(t *testing.T) {
+func TestFlowBuildStopsWhenCanceled(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
 	writeFile(t, path, "<?php function source() { return $_GET['value']; }")

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Array literal constant initialisers keep their shape, element type and
+// Array literal constant initializers keep their shape, element type and
 // emptiness; values the extractor cannot type are mixed.
 func TestConstantArrayShapes(t *testing.T) {
 	checkShape(t, `<?php

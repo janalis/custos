@@ -16,7 +16,11 @@ Find the longest zero-sum interval by retaining the earliest position of each pr
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the best length to zero, and visits starting indices in an outer counted loop. Each iteration initializes a sum to zero. An inner loop starts at that index, adds each value to the sum, and updates the best when the sum is strictly identical to zero (written in either operand order) and end minus start plus one is greater than the best. The callable returns the best length.
 
-Count resolves to the global builtin with one ordinary positional argument. All roles use distinct ordinary locals. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+Count resolves to the global builtin with one ordinary positional argument. All roles use distinct ordinary locals.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

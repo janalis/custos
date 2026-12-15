@@ -16,7 +16,11 @@ Sum subarray ranges using maximum and minimum ownership spans instead of visitin
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(input), initializes the total to zero, and visits starting indices in an outer counted loop. Each iteration initializes a minimum to the global PHP_INT_MAX and a maximum to zero. An inner loop starts at that index and visits the remaining values. It conditionally updates the minimum when the current value is smaller, then the maximum when the value is greater, and adds maximum minus minimum to the total. The callable returns the total.
 
-Count and the sentinel resolve to their global builtin and constant bindings. All roles use distinct ordinary locals. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+Count and the sentinel resolve to their global builtin and constant bindings. All roles use distinct ordinary locals.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

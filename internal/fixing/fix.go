@@ -19,7 +19,7 @@ type Analyzer interface {
 	Analyze(*syntax.File) []diagnostic.Finding
 }
 
-// MaxIterations bounds the re-analyse/re-fix loop.
+// MaxIterations bounds the re-analyze/re-fix loop.
 const MaxIterations = 10
 
 // Apply applies edits to src. Edits overlapping an earlier (by position,
@@ -195,7 +195,7 @@ func overlapsAny(a, b []diagnostic.TextEdit) bool {
 			// point, or an insertion at either end of a replacement) is
 			// ambiguous: `\` inserted before a call that another fix
 			// rewrites would land before the rewritten text. Keep the first;
-			// the next iteration re-analyses the result.
+			// the next iteration re-analyzes the result.
 			if (x.Span.Start == x.Span.End && y.Span.Start <= x.Span.Start && x.Span.Start <= y.Span.End) ||
 				(y.Span.Start == y.Span.End && x.Span.Start <= y.Span.Start && y.Span.Start <= x.Span.End) {
 				return true

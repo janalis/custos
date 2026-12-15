@@ -27,7 +27,7 @@ qualified) is ignored —, with exactly **1 or
 Let `L` be the configured PHP language level. Several findings may be
 produced for one call; checks are independent unless noted.
 
-- **D1 (modernise)** `L ≥ 7.0` → report the call (info).
+- **D1 (modernize)** `L ≥ 7.0` → report the call (info).
 - **D2 (missing 2nd argument)** exactly one argument → report the call
   (error); the meaning differs per variant: O — the strength flag
   out-parameter is not captured; M — the entropy source is not given

@@ -16,9 +16,13 @@ Replace repeated buy-and-later-sell comparisons with the smallest price seen so 
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(prices), initializes the best profit to zero, and visits each buying index in an outer counted loop. An inner loop starts at the following index and visits later selling indices. It assigns selling price minus buying price to a profit local and updates the best when that profit is greater. The callable returns the best profit.
 
-Count resolves to the global builtin with one ordinary positional argument. All roles use distinct ordinary locals. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+Count resolves to the global builtin with one ordinary positional argument. All roles use distinct ordinary locals.
 
 The best-profit update may instead assign resolved global `max(current best, current profit)` in that exact argument order. The separate profit assignment must remain immediately before this update. Require exactly two ordinary positional arguments, no unpacking or reference arguments, and the same target and profit locals. Preserve the existing whole-body and role requirements.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

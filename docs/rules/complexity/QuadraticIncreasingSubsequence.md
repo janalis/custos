@@ -47,7 +47,11 @@ Reported:
 
 A function, method or block closure takes one ordinary array parameter. Its complete body assigns the input count to a fresh length local, initializes a lengths array with array_fill(0, length, 1), and initializes a best length to zero. An outer counted loop visits indices from zero through length minus one. An inner counted loop visits earlier indices. When an earlier input value is strictly smaller than the current input value and its subsequence length plus one exceeds the current length, the program assigns that earlier length plus one to the current length. After the inner loop, it replaces the best length with the current length only when the current length is greater. The callable returns the best length. A second exact form tests only whether the earlier value is smaller, assigns max(current length, earlier length + 1), then assigns max(best length, current length) after the inner loop. Both max calls must resolve to the global builtin with two ordinary positional arguments.
 
-All roles use distinct ordinary locals. Count and array_fill must resolve to the global builtins with ordinary positional arguments. References, defaults, variadics, extra statements, alternate comparisons, alternate loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+All roles use distinct ordinary locals. Count and array_fill must resolve to the global builtins with ordinary positional arguments.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons, alternate loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Fix
 

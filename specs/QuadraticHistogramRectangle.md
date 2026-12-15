@@ -16,9 +16,13 @@ Replace repeated histogram interval scans with a monotonic stack.
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(heights), initializes the best area to zero, and visits starting indices in an outer counted loop. Each outer iteration initializes a minimum height to the global PHP_INT_MAX. An inner counted loop starts at that index and visits the remaining bars. It updates the minimum when the current height is smaller, computes minimum times (end minus start plus one), and updates the best area when that area is greater. The callable returns the best area.
 
-Count must resolve to the global builtin with one ordinary positional argument, and the sentinel must resolve to the global constant. All roles use distinct ordinary locals. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+Count must resolve to the global builtin with one ordinary positional argument, and the sentinel must resolve to the global constant. All roles use distinct ordinary locals.
 
 The running minimum update may instead assign resolved global `min(current minimum, current height)` in that exact argument order. The best-area update may independently assign resolved global `max(current best, current area)` in that exact order. Either or both assignments are supported. Require two ordinary positional arguments without unpacking or reference arguments and the same distinct local roles. The complete-body requirement remains unchanged.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

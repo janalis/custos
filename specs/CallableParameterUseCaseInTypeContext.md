@@ -343,7 +343,7 @@ function untyped($flag = null) {
   custos treats an unresolvable class, or a class whose hierarchy is only
   partly known, as unknown and stays silent (D7e.2).
   The same holds for the parameter side: a parameter whose P names a
-  class that does not resolve (`@param unknown_type $x`, a misspelt or
+  class that does not resolve (`@param unknown_type $x`, a misspelled or
   unindexed class, `Ghost $g`) is skipped — nothing is known about the
   values it accepts (SuiteCRM's SOAP layer, 6 findings).
 - **Sound arithmetic (custos diverges):** the arithmetic T-rule's

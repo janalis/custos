@@ -37,6 +37,10 @@ Detect repeated Unicode or grapheme length scans of input prefixes ending at a c
 
 Use the captured project revision, including unsaved editor sources. Require resolved native operations or unique function, static method, private method or final method bodies. Do not infer a cost from a helper name alone. Conditional provenance survives only when the relevant branches agree. Mutation, references, dynamic effects and missing or ambiguous project bodies invalidate unsupported conclusions.
 
+## Exceptions (no report)
+
+Do not report constant-size work, unrelated source or cursor roots, unproved helper contracts or bounded windows. Failure to establish a bound is distinct from proving a particular regex worst-case cost.
+
 ## Fix
 
 No quick-fix. Establish a bounded input view or redesign the repeated processing after checking semantics.

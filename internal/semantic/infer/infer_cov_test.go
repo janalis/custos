@@ -290,7 +290,7 @@ func TestCovEnvEdges(t *testing.T) {
 		}
 		return true
 	})
-	// A constant whose initialiser text is empty (malformed source) is unknown.
+	// A constant whose initializer text is empty (malformed source) is unknown.
 	fs := &index.FileSymbols{Path: "c.php", Constants: []*index.Constant{{FQN: "EMPTYC", Value: ""}}}
 	env2, f2 := envFor(t, `<?php echo EMPTYC;`, fs)
 	syntax.InspectFile(f2, func(n syntax.Node) bool {

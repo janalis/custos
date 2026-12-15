@@ -12,7 +12,7 @@ import (
 //
 // The comment applies to the whole statement. A comment before the first
 // statement of a file would apply to the whole file, so that statement is
-// never annotated. Callers should re-analyse the edited source to confirm
+// never annotated. Callers should re-analyze the edited source to confirm
 // only the intended finding goes away.
 func SuppressEdit(f *syntax.File, rule string, span syntax.Span) (diagnostic.TextEdit, bool) {
 	var inner syntax.Stmt

@@ -56,7 +56,7 @@ swallowed or its cause is lost).
   header or earlier in the loop body counts as well. Loops outside the
   enclosing function, method or closure are not considered. The same
   exclusions as D4b apply (nested scopes, catch clauses rebinding the name).
-- **D5** Two flavours (same range, different message):
+- **D5** Two flavors (same range, different message):
   - **D5a** the catch body contains **no** statements (empty, or only
     comments) → "swallowed" message;
   - **D5b** the body contains at least one statement (counted as in D2) →

@@ -44,6 +44,10 @@ Reported:
 
 An exact function, method or closure with two ordinary array parameters initializes an empty output list. For each query initialize a counter to zero and traverse global `array_slice(values, query[0], query[1])`. Increment the counter only when the value is at least `query[2]` and at most `query[3]`, in that order. Append the counter after traversal and return the output list. Require positional arguments, distinct ordinary locals, unkeyed by-value loops and no additional effects. Exclude reference callables, parameters and captures, defaults, variadics, superglobals and captured algorithm-role locals.
 
+## Exceptions (no report)
+
+Exclude changed operands, comparisons, initializers, additional statements, keyed loops and user-defined slice functions.
+
 ## Fix
 
 No quick-fix.

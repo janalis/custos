@@ -174,7 +174,7 @@ interface Printer
   level. From PHP 8.0 a same-named method is no longer a constructor, so the
   report would be wrong and the rename would take a regular method away from
   its callers (and fail to compile when it declares a return type). custos
-  stays silent there (E7); analyse with a target below 8.0 to find legacy
+  stays silent there (E7); analyze with a target below 8.0 to find legacy
   constructors before migrating.
 - **Return type (custos diverges)**: the rename is withheld for a method that
   declares a return type (F2).

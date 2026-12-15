@@ -60,7 +60,7 @@ entry.
 ## Fix
 
 Each report carries a fix acting on its own entry; fixes are applied one at a
-time (the conformance runner re-analyses until fixpoint), so each fix sees the
+time (the conformance runner re-analyzes until fixpoint), so each fix sees the
 list as left by the previous ones.
 
 - **F1** The entry is the **only** entry of the `implements` list: delete

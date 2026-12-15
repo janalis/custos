@@ -135,9 +135,9 @@ func (x *extractor) classBody(n *syntax.ClassLike) {
 // readsRunCode reports whether reading the property `name` declared with
 // these modifiers and hooks may run code: it is abstract, has a `get` hook
 // or an abstract hook, or is virtual (no hook touches its backing store).
-// ownConst resolves, for constant initialisers of class n (FQN fqn), a
+// ownConst resolves, for constant initializers of class n (FQN fqn), a
 // fetch of one of n's own constants (`self::NAME`, or n's name) to its
-// initialiser; nil for any other fetch.
+// initializer; nil for any other fetch.
 func (x *extractor) ownConst(n *syntax.ClassLike, fqn string) func(f *syntax.ClassConstFetch) syntax.Expr {
 	return func(f *syntax.ClassConstFetch) syntax.Expr {
 		cls, ok := f.Class.(*syntax.Name)

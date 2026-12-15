@@ -206,7 +206,7 @@ abstract class Node {
     }
     public ?string $code = null;
 }
-trait Localised {
+trait Localized {
     #[ORM\Column(length: 35, nullable: true)]
     public ?string $locale = null;
 }
@@ -217,7 +217,7 @@ trait Titled {
     public string $title = '';
 }
 final class Page extends Node {
-    use Localised, <weak_warning descr="Node and trait Coded both declare property $code.">Coded</weak_warning>, Titled;
+    use Localized, <weak_warning descr="Node and trait Coded both declare property $code.">Coded</weak_warning>, Titled;
 
     public string <error descr="Page and trait Titled both declare property $title.">$title</error> = '' {
         set(string $v) { $this->title = trim($v); }

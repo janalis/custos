@@ -9,11 +9,11 @@ import (
 )
 
 // maxConstRefs bounds the `self::NAME` references followed while typing one
-// initialiser (reference cycles stop there).
+// initializer (reference cycles stop there).
 const maxConstRefs = 64
 
-// constTyper types array literal constant initialisers at extraction time,
-// when their source is at hand. local returns the initialiser of a constant
+// constTyper types array literal constant initializers at extraction time,
+// when their source is at hand. local returns the initializer of a constant
 // of the class being extracted that a class constant fetch names (`self::`
 // or the class's own name); nil outside a class.
 type constTyper struct {
@@ -21,7 +21,7 @@ type constTyper struct {
 	refs  int
 }
 
-// constArrayDoc returns the documented type of initialiser v when it is an
+// constArrayDoc returns the documented type of initializer v when it is an
 // array literal, "" otherwise: a sealed shape when every key is known, else
 // the union of its values as element type with its emptiness. A value it
 // cannot type is mixed.

@@ -10,7 +10,7 @@ STUBS_REPO ?= https://github.com/JetBrains/phpstorm-stubs
 FIXCHECK ?= 1
 FIXCHECK_TIMEOUT ?= 30m
 
-.PHONY: doc-examples architecture deprecations examples coverage fixcheck mutations formatcheck corpus-baseline corpus-diff typecov stubs build test vet fmt fmt-check lint bench compare compare-doc fuzz extract rules-doc fixtures conformance cleanroom verify clean docs docs-dev
+.PHONY: doc-examples architecture deprecations examples coverage fixcheck mutations formatcheck corpus-baseline corpus-diff typecov stubs build test vet fmt fmt-check lint bench compare compare-doc fuzz extract rules-doc fixtures conformance cleanroom verify clean clean-cache docs docs-dev
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -27,6 +27,12 @@ GOLANGCI   ?= $(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v
 ACTIONLINT ?= $(GO) run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 ECCHECK    ?= $(GO) run github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker@v3.11.3
 MDLINT     ?= docs/node_modules/.bin/markdownlint-cli2
+# golangci-lint runs misspell on Go; this one checks the Markdown prose
+# (specs, docs) in the same US locale. `catalogue` is the package's name,
+# `contians` a deliberate typo in UndefinedFunction's example, `alse` the
+# tail of `\false`.
+MISSPELL   ?= $(GO) run github.com/golangci/misspell/cmd/misspell@v0.8.0
+MISSPELL_IGNORE := analyse,alse,catalogue,catalogues,contians
 
 # Rules: .golangci.yml, .editorconfig (+ .editorconfig-checker.json),
 # .markdownlint-cli2.jsonc. See docs/contributing/index.md.
@@ -34,6 +40,7 @@ lint:
 	@$(if $(GOLANGCI),$(GOLANGCI) run ./...,echo "golangci-lint skipped")
 	@$(if $(ACTIONLINT),$(ACTIONLINT),echo "actionlint skipped")
 	@$(if $(ECCHECK),$(ECCHECK),echo "editorconfig-checker skipped")
+	@$(if $(MISSPELL),git ls-files -z '*.md' | xargs -0 $(MISSPELL) -error -locale US -i $(MISSPELL_IGNORE),echo "misspell skipped")
 	@$(if $(MDLINT),if [ ! -x "$(MDLINT)" ]; then echo "markdownlint missing: run npm ci --prefix docs (or MDLINT= to skip)"; exit 1; fi; $(MDLINT),echo "markdownlint skipped")
 
 # Apply the formatters (gofumpt, goimports) and markdownlint's fixes.
@@ -216,3 +223,13 @@ coverage:
 
 clean:
 	rm -rf bin dist docs/.vitepress/dist docs/.vitepress/cache
+
+# Prune the ignored .cache/ folder: delete its top-level entries unchanged
+# for CACHE_DAYS days, apart from the inputs the tools reuse (benchmark
+# corpora, the EA index, stub sources, style checkers, PHP builds and the
+# corpus baseline). Coverage profiles, logs and scratch output are rebuilt
+# on demand. CACHE_DRY=1 only lists what would go.
+CACHE_DAYS ?= 30
+CACHE_KEEP := bench ea stubs-src formatcheck php corpus-diff
+clean-cache:
+	@if [ -d .cache ]; then find .cache -mindepth 1 -maxdepth 1 -mtime +$(CACHE_DAYS) $(foreach k,$(CACHE_KEEP),! -name $(k)) -print $(if $(CACHE_DRY),,-exec rm -rf {} +); fi

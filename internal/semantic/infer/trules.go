@@ -258,7 +258,7 @@ func (r *TRules) floatish(s types.Type) bool {
 }
 
 // hasArray reports whether s contains array (in SpecOnly mode, also any
-// `T[]` form, as the arithmetic rule normalises its operands).
+// `T[]` form, as the arithmetic rule normalizes its operands).
 func (r *TRules) hasArray(s types.Type) bool {
 	if s.Has("array") {
 		return true

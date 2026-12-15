@@ -51,7 +51,11 @@ Reported:
 
 A function, method or block closure takes one ordinary array parameter. Its complete body caches count(heights), initializes trapped water to zero, and visits each index. For each index, it initializes a left maximum to zero, scans indices zero through that index inclusively, and updates the maximum when a height is greater. It then initializes a right maximum to zero, scans from that index through the remaining input, and updates the right maximum similarly. It adds min(left maximum, right maximum) minus the current height to the water count. The callable returns the count.
 
-Count and min must resolve to global builtins with ordinary positional arguments. All roles use distinct ordinary locals; the left and right scans may reuse the same inner-loop index. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+Count and min must resolve to global builtins with ordinary positional arguments. All roles use distinct ordinary locals; the left and right scans may reuse the same inner-loop index.
+
+## Exceptions (no report)
+
+References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Fix
 

@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The rule reference now lists the exceptions of 25 Complexity rules
+  (`GrowingStringRescan`, the `Quadratic…` family and others), whose pages
+  left that section out.
+
 ## [0.3.3] - 2026-12-12
 
 ### Added
@@ -1134,7 +1140,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   the call, unpacked or unknown named arguments, magic methods and, before
   PHP 8.0, PHP's own functions are left alone.
 - `--parse-once` (or `"parseOnce": true` in `custos.json`) parses each
-  analysed file once and keeps its syntax tree from indexing until its
+  analyzed file once and keeps its syntax tree from indexing until its
   analysis, instead of parsing it again in each phase. This trades memory
   for avoiding repeated parsing; findings are the same.
 - `analyse` and `fix` keep the cross-file summaries of the checked files in
@@ -1707,7 +1713,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   would assign `null` from a string.
 - NotOptimalIfConditions: filesystem calls (`is_file()`, `is_dir()`,
   `file_exists()`, …) are no longer considered cheaper than in-memory checks;
-  an operand is no longer moved ahead of a neighbour that narrows one of
+  an operand is no longer moved ahead of a neighbor that narrows one of
   its variables (null/false comparison, `instanceof`, `is_*()`); property
   reads that run code (a PHP 8.4 `get` hook, a virtual, abstract or
   interface property, `__get()`) cost like a method call and are never

@@ -362,7 +362,7 @@ interface Printable { public function __toString(); }
   report `_get`, `_set`… when a parent, interface or trait of the class
   declares the same method: the name is imposed by the hierarchy (an
   abstract cache class's `_get()` hook, 8 reports on PrestaShop), not a
-  misspelt magic method. The declaring ancestor is reported as before
+  misspelled magic method. The declaring ancestor is reported as before
   unless it is abstract (E1). The same holds for the reserved-prefix
   report: a `__`-prefixed method implementing an interface or overriding
   a parent (Restler's `iFilter::__isAllowed()`, 14 reports on Dolibarr)
@@ -409,7 +409,7 @@ interface Printable { public function __toString(); }
   declares the real magic method (`__construct()` calling
   `$this->_construct()`, Magento models and blocks) or when the file calls
   the method by name (`$this->_get($k)`, `$this->_call($args)`): they are
-  deliberate hooks, not misspelt magic methods. For an anonymous class the
+  deliberate hooks, not misspelled magic methods. For an anonymous class the
   hierarchy is its own body plus the parent, interfaces and traits it names.
 - **Parent constructors that only store their parameters (custos
   diverges).** C-parent does not report a constructor whose parent

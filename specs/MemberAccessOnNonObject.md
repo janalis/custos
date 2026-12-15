@@ -59,3 +59,7 @@ function label(int $id): string
     return <error descr="Access this member on an object, not int.">$id</error>->name;
 }
 ```
+
+## Divergences
+
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.
