@@ -84,6 +84,9 @@ func (c *common) prepare(args []string) (*setup, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, warning := range cfg.Warnings {
+		fmt.Fprintf(c.fs.Output(), "custos: %s\n", warning)
+	}
 	switch c.style {
 	case "":
 	case "regular":

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -413,5 +414,21 @@ func TestAnalyzeComplexity(t *testing.T) {
 	ev := items[0].(Output)["finding"].(evidence)
 	if ev.Rule != "ComplexityEstimate" || !strings.HasPrefix(ev.Message, "sample: time ") || ev.Start >= ev.End {
 		t.Fatalf("%+v", ev)
+	}
+}
+
+// Options a rule does not have are listed with the workspace and the
+// analysis.
+func TestConfigWarnings(t *testing.T) {
+	s, ctx, root := fixture(t)
+	writeFile(t, filepath.Join(root, "custos.json"), `{"php":"8.2","rules":{"NestedNotOperators":{"options":{"strict":true}}}}`)
+	want := []string{`config: rule NestedNotOperators has no option "strict"; it has no options`}
+	a := invoke(ctx, t, s, "analyze", Input{})
+	if got, _ := a["warnings"].([]string); !slices.Equal(got, want) {
+		t.Fatal(a)
+	}
+	w := invoke(ctx, t, s, "workspace", Input{})
+	if got, _ := w["items"].([]any)[0].(Output)["warnings"].([]string); !slices.Equal(got, want) {
+		t.Fatal(w)
 	}
 }

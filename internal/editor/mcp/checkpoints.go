@@ -291,7 +291,11 @@ func (s *Server) workspaceInfo(ctx context.Context, in Input) (Output, error) {
 				cps = append(cps, summary(cp))
 			}
 		}
-		items = append(items, Output{"workspaceId": w.ID, "default": w.ID == s.options.Default, "provenance": w.Provenance, "write": allowed(identity(ctx), w.Writers) && ctx.Value(writeScopeKey{}) == true, "settings": settingsView(cfg), "checkpoints": cps})
+		item := Output{"workspaceId": w.ID, "default": w.ID == s.options.Default, "provenance": w.Provenance, "write": allowed(identity(ctx), w.Writers) && ctx.Value(writeScopeKey{}) == true, "settings": settingsView(cfg), "checkpoints": cps}
+		if len(cfg.Warnings) > 0 {
+			item["warnings"] = cfg.Warnings
+		}
+		items = append(items, item)
 	}
 	sort.Slice(items, func(i, j int) bool {
 		return items[i].(Output)["workspaceId"].(string) < items[j].(Output)["workspaceId"].(string)
@@ -341,6 +345,9 @@ func (s *Server) analyze(ctx context.Context, w *workspace, in Input) (Output, e
 	s.prune()
 	out := summary(cp)
 	out["summary"] = tally(cp.Findings)
+	if len(snap.Config.Warnings) > 0 {
+		out["warnings"] = snap.Config.Warnings
+	}
 	if snap.SkippedCount > 0 {
 		out["limitations"] = fmt.Sprintf("%d vendor entries were not indexed (symlinks are not followed; oversized or unparsable files are skipped), so types declared there are unknown: %s", snap.SkippedCount, strings.Join(snap.Skipped, ", "))
 	}

@@ -2,6 +2,7 @@ package config
 
 import (
 	"maps"
+	"slices"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -47,6 +48,8 @@ func Overlay(base *Config, over File, extra ...analysis.Rule) (*Config, error) {
 	merged.Paths, merged.Exclude, merged.Baseline = base.Paths, base.Exclude, base.Baseline
 	merged.CustomRuleFiles, merged.CustomRuleTests = base.CustomRuleFiles, base.CustomRuleTests
 	merged.Format = base.Format
+	// The project's rule settings apply too, and so do their warnings.
+	merged.Warnings = slices.Compact(slices.Sorted(slices.Values(slices.Concat(base.Warnings, merged.Warnings))))
 	// A client rule entry overrides the project's field by field.
 	for id, rc := range base.Rules {
 		over, ok := merged.Rules[id]

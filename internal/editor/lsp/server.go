@@ -223,6 +223,9 @@ type Server struct {
 	// shownFailure is the last configuration error shown (see
 	// configurationFailed).
 	shownFailure string
+	// shownWarnings are the configuration warnings last shown (see
+	// configurationWarned).
+	shownWarnings string
 	// formatLater: the configuring put off is forced, for a format change
 	// put off by a build (applyChanges; it recorded nothing stale) or a
 	// forced configuring met by another build (reconfigureStale). One a

@@ -93,6 +93,9 @@ type Config struct {
 	Exclude         []string
 	Baseline        string
 	Rules           map[string]analysis.RuleConfig
+	// Warnings name what the configuration sets to no effect: options a
+	// rule does not have, misspelled or removed. Sorted.
+	Warnings []string `json:"-"`
 	// Custom holds the compiled custom rules, declared in Definitions
 	// (inline ones first, then those of CustomRuleFiles, in order).
 	Custom          []analysis.Rule `json:"-"`
@@ -232,6 +235,7 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 		if !ok {
 			return nil, fmt.Errorf("config: unknown rule %q", id)
 		}
+		c.Warnings = append(c.Warnings, unknownOptions(m.ID, m.Options, rs.Options)...)
 		rc := analysis.RuleConfig{Enabled: rs.Enabled, Options: rs.Options}
 		switch rs.Severity {
 		case "":
@@ -242,6 +246,7 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 		}
 		c.Rules[m.ID] = rc
 	}
+	slices.Sort(c.Warnings)
 	v := composerPHPUnitRead(read)
 	if v == 0 {
 		v = schemaPHPUnitRead(read)
@@ -309,6 +314,28 @@ func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error 
 // Registry returns the rules to run: base, then the project's custom rules.
 func (c *Config) Registry(base []analysis.Rule) []analysis.Rule {
 	return append(base[:len(base):len(base)], c.Custom...)
+}
+
+// unknownOptions warns of each option set for rule id that it does not
+// declare: the rule would ignore it. Keys starting with "@" are the
+// configuration's own (see resolve).
+func unknownOptions(id string, declared []meta.Option, set map[string]any) []string {
+	known := make([]string, 0, len(declared))
+	for _, o := range declared {
+		known = append(known, o.Name)
+	}
+	slices.Sort(known)
+	hint := "it has no options"
+	if len(known) > 0 {
+		hint = "its options are " + strings.Join(known, ", ")
+	}
+	var out []string
+	for name := range set {
+		if !strings.HasPrefix(name, "@") && !slices.Contains(known, name) {
+			out = append(out, fmt.Sprintf("config: rule %s has no option %q; %s", id, name, hint))
+		}
+	}
+	return out
 }
 
 // composerPHPUnit returns the lowest PHPUnit version composer.json allows

@@ -83,7 +83,11 @@ when `custos.json` is not valid JSON, or when it has:
 - in `format`: an unknown preset or setting, a value a setting does not
   accept, or a `risky` entry that is not a risky setting.
 
-Unknown top-level keys and unknown rule options are ignored.
+Unknown top-level keys are ignored. An option the rule does not have (a
+misspelled or removed name) is ignored too, with a warning:
+`custos analyse` and `custos fix` print it on stderr, the language server
+shows it once, and the MCP server lists it under `warnings` in
+`custos_workspace` and `custos_analyze`.
 
 ## Format
 

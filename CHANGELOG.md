@@ -13,6 +13,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - LSP: hover shows the type inferred for the expression under the cursor,
   and go to definition finds the declaration of a class, function,
   constant, method or class constant.
+- A rule option in `custos.json` or the editor settings that the rule
+  does not have now produces a warning instead of being ignored silently.
 
 ### Fixed
 

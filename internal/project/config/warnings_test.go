@@ -1,0 +1,43 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// An option a rule does not have is reported, not applied silently; the
+// editor's settings add theirs to the project's.
+func TestUnknownOptionWarnings(t *testing.T) {
+	dir := t.TempDir()
+	body := `{"rules": {
+		"ForgottenDebugOutput": {"options": {"migratedIntoUserSpace": true, "configuraton": [], "@internal": 1}},
+		"NestedNotOperators": {"options": {"strict": true}}
+	}}`
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := []string{
+		`config: rule ForgottenDebugOutput has no option "configuraton"; its options are configuration, migratedIntoUserSpace`,
+		`config: rule NestedNotOperators has no option "strict"; it has no options`,
+	}
+	if !slices.Equal(c.Warnings, project) {
+		t.Fatalf("warnings: %q", c.Warnings)
+	}
+	merged, err := Overlay(c, File{Rules: map[string]RuleSettings{"StaticClosureCanBeUsed": {Options: map[string]any{"short": true}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append(project, `config: rule StaticClosureCanBeUsed has no option "short"; its options are SUGGEST_FOR_SHORT_FUNCTIONS`)
+	if !slices.Equal(merged.Warnings, want) {
+		t.Fatalf("merged warnings: %q", merged.Warnings)
+	}
+	if again, err := Overlay(c, File{}); err != nil || !slices.Equal(again.Warnings, project) {
+		t.Fatalf("project warnings once: %q, %v", again.Warnings, err)
+	}
+}

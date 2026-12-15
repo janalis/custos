@@ -35,7 +35,7 @@ func TestSummaryInputsClassifyEveryField(t *testing.T) {
 	unread := []string{
 		"ParseOnce", "PHPSource", "PHPUnit", "ComparisonStyle", "TypeCheck",
 		"Baseline", "Rules", "Custom", "Definitions", "CustomRuleFiles",
-		"CustomRuleTests", "Format",
+		"CustomRuleTests", "Format", "Warnings",
 	}
 	classified := map[string]bool{}
 	for _, name := range unread {

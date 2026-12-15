@@ -59,6 +59,20 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 	}, nil
 }
 
+// configurationWarned shows the warnings of a configuration loaded (see
+// config.Config.Warnings), logged, once until they change.
+func (s *Server) configurationWarned(warnings []string) {
+	text := strings.Join(warnings, "; ")
+	s.mu.Lock()
+	show := text != "" && text != s.shownWarnings
+	s.shownWarnings = text
+	s.mu.Unlock()
+	if show {
+		s.logf("configuration: %s", text)
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 2, "message": "custos: " + text})
+	}
+}
+
 // configurationFailed reports a configuration that could not be loaded:
 // logged, and shown while none is (nothing is analyzed until one is), once
 // per error (any file change tries again, see applyInputs) until the
@@ -169,6 +183,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	s.configurationWarned(cfg.Warnings)
 	bl := s.loadBaseline(cfg)
 	// The folders above the open documents are looked in before the engine
 	// reading their .editorconfig files is installed (see readAbove).
