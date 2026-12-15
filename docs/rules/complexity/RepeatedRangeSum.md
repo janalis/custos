@@ -42,7 +42,8 @@ The loop's only statement appends the global sum of a global array slice. That s
 
 ## Exceptions (no report)
 
-Other bodies, changed inputs, reference iteration, different indexes, slice flags, named arguments, unresolved or shadowed builtins and aliased variable roles are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- Other bodies, changed inputs, reference iteration, different indexes, slice flags, named arguments, unresolved or shadowed builtins and aliased variable roles are excluded.
+- A complexity estimate alone does not establish an optimization opportunity.
 
 ## Fix
 

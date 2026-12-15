@@ -48,7 +48,8 @@ Use the captured project revision, including unsaved editor sources. Require res
 
 ## Exceptions (no report)
 
-Do not report constant-size work, unrelated source or cursor roots, unproved helper contracts or bounded windows. Failure to establish a bound is distinct from proving a particular regex worst-case cost.
+- Do not report constant-size work, unrelated source or cursor roots, unproved helper contracts or bounded windows.
+- Failure to establish a bound is distinct from proving a particular regex worst-case cost.
 
 ## Fix
 

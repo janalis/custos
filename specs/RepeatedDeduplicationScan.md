@@ -18,7 +18,7 @@ A function with one array parameter initializes a fresh empty result array, iter
 
 ## Exceptions (no report)
 
-Exclude loose equality, custom functions, unpacked or named arguments, replacing rather than appending values, reference iteration, additional statements and unrecognized algorithms.
+- E1. Exclude loose equality, custom functions, unpacked or named arguments, replacing rather than appending values, reference iteration, additional statements and unrecognized algorithms.
 
 ## Report
 

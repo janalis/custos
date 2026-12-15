@@ -31,11 +31,8 @@ not qualify for this rule.
 
 ## Exceptions (no report)
 
-Exclude writeback, fresh or reset state, fixed-key replacement without growth,
-one-time processing, a fixed-size outer container with a growing child,
-unknown or mixed elements, unknown reference effects, ambiguous dispatch,
-unsupported comparison modes, named or unpacked arguments, and incomplete
-analysis. Emit no conditional informational findings.
+- E1. Exclude writeback, fresh or reset state, fixed-key replacement without growth, one-time processing, a fixed-size outer container with a growing child, unknown or mixed elements, unknown reference effects, ambiguous dispatch, unsupported comparison modes, named or unpacked arguments, and incomplete analysis.
+- E2. Emit no conditional informational findings.
 
 ## Report
 

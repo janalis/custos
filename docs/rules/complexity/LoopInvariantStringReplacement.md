@@ -36,7 +36,7 @@ Require a resolved global `str_replace` call with exactly three ordinary positio
 
 ## Exceptions (no report)
 
-Exclude dynamic or empty search strings, dynamic replacements, changing or unproven subjects, references, mutation uncertainty, optional count arguments, helper forwarding, unsupported arguments, one-time or unreachable processing, and incomplete proof.
+- Exclude dynamic or empty search strings, dynamic replacements, changing or unproven subjects, references, mutation uncertainty, optional count arguments, helper forwarding, unsupported arguments, one-time or unreachable processing, and incomplete proof.
 
 ## Fix
 

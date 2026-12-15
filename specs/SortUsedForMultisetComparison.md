@@ -18,7 +18,7 @@ A function with two distinct ordinary array parameters sorts its first parameter
 
 ## Exceptions (no report)
 
-Exclude mixed sort directions, different comparison operators, custom sorting functions, named or unpacked arguments, extra statements and unrecognized comparisons.
+- E1. Exclude mixed sort directions, different comparison operators, custom sorting functions, named or unpacked arguments, extra statements and unrecognized comparisons.
 
 ## Report
 

@@ -18,7 +18,7 @@ A function with two ordinary array parameters initializes an empty result, loops
 
 ## Exceptions (no report)
 
-Exclude loose comparisons, computed fields, different uniqueness predicates, different output forms, references, extra work and unrecognized algorithms.
+- E1. Exclude loose comparisons, computed fields, different uniqueness predicates, different output forms, references, extra work and unrecognized algorithms.
 
 ## Report
 

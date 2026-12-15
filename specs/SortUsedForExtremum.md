@@ -18,7 +18,8 @@ The complete function has one ordinary array parameter and exactly two statement
 
 ## Exceptions (no report)
 
-Different function bodies, retained sorted arrays, other indexes, key-preserving sorts, custom comparators and unresolved or shadowed builtin calls are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- E1. Different function bodies, retained sorted arrays, other indexes, key-preserving sorts, custom comparators and unresolved or shadowed builtin calls are excluded.
+- E2. A complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

@@ -40,7 +40,8 @@ A named function with two ordinary, nonreference parameters, string text followe
 
 ## Exceptions (no report)
 
-Reference or keyed iteration, reused outputs, extra loop behavior, explicit count offsets or lengths, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded. The rule does not treat arbitrary substring counting as byte-frequency counting.
+- Reference or keyed iteration, reused outputs, extra loop behavior, explicit count offsets or lengths, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded.
+- The rule does not treat arbitrary substring counting as byte-frequency counting.
 
 ## Fix
 

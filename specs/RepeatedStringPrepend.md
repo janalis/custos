@@ -18,7 +18,8 @@ A named function with one ordinary, nonreference array parameter has exactly thr
 
 ## Exceptions (no report)
 
-Reference iteration, keyed iteration, reused output values, observable loop bodies, alternate concatenation operands and alternate return values are excluded. The rule does not rewrite arbitrary string coercions or string-building loops.
+- E1. Reference iteration, keyed iteration, reused output values, observable loop bodies, alternate concatenation operands and alternate return values are excluded.
+- E2. The rule does not rewrite arbitrary string coercions or string-building loops.
 
 ## Report
 

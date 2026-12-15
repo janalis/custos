@@ -18,7 +18,8 @@ The complete function has one ordinary array parameter, no reference parameters,
 
 ## Exceptions (no report)
 
-Different loop boundaries, slice offsets, array-slice flags, named arguments, reference assignments, conditional loops and changed inputs are excluded. A high complexity estimate alone does not establish an optimization opportunity.
+- E1. Different loop boundaries, slice offsets, array-slice flags, named arguments, reference assignments, conditional loops and changed inputs are excluded.
+- E2. A high complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

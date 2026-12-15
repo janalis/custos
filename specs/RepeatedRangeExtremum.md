@@ -20,7 +20,8 @@ The loop's only statement appends the global minimum or maximum of a global arra
 
 ## Exceptions (no report)
 
-Other bodies, changed inputs, reference iteration, different indexes, slice flags, named arguments, unresolved or shadowed builtins and aliased variable roles are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- E1. Other bodies, changed inputs, reference iteration, different indexes, slice flags, named arguments, unresolved or shadowed builtins and aliased variable roles are excluded.
+- E2. A complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

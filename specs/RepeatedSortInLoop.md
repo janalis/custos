@@ -18,11 +18,10 @@ A by-value foreach contains a resolved global sort, rsort, asort, arsort, ksort 
 
 ## Exceptions (no report)
 
-Exclude reference iteration, nonlocal operands, changes to the sorted collection, unresolved calls, unsupported effects, ticks and scope aliases. A high estimate alone is insufficient.
-
-By-reference generators can expose local arrays through yielded references, including yields before the recognized region; exclude these implicit aliases.
-
-Files containing line-number magic constants are excluded because rewrites can change observed source lines outside the recognized region.
+- E1. Exclude reference iteration, nonlocal operands, changes to the sorted collection, unresolved calls, unsupported effects, ticks and scope aliases.
+- E2. A high estimate alone is insufficient.
+- E3. By-reference generators can expose local arrays through yielded references, including yields before the recognized region; exclude these implicit aliases.
+- E4. Files containing line-number magic constants are excluded because rewrites can change observed source lines outside the recognized region.
 
 ## Report
 

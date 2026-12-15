@@ -22,7 +22,8 @@ Exclude references, defaults, variadics, reference returns, superglobals, the re
 
 ## Exceptions (no report)
 
-Exclude other bodies, custom slicing functions, nonstrict comparisons, altered argument roles, keyed output, and changed slice arguments. A complexity estimate alone does not establish an opportunity.
+- E1. Exclude other bodies, custom slicing functions, nonstrict comparisons, altered argument roles, keyed output, and changed slice arguments.
+- E2. A complexity estimate alone does not establish an opportunity.
 
 ## Report
 

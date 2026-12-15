@@ -46,7 +46,7 @@ An exact function, method or closure with two ordinary array parameters initiali
 
 ## Exceptions (no report)
 
-Exclude changed operands, comparisons, initializers, additional statements, keyed loops and user-defined slice functions.
+- Exclude changed operands, comparisons, initializers, additional statements, keyed loops and user-defined slice functions.
 
 ## Fix
 

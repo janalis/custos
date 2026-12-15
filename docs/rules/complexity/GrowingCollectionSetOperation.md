@@ -40,7 +40,8 @@ Require a resolved global `array_diff` or `array_intersect` call with exactly tw
 
 ## Exceptions (no report)
 
-Exclude callbacks, extra arguments, unknown element domains, aliases or references, mutable second input, fresh or reset first input, one-time processing, and result writeback into either input. Exclude a provably empty second input for `array_diff`, whose native empty-input shortcut can bypass the growing input.
+- Exclude callbacks, extra arguments, unknown element domains, aliases or references, mutable second input, fresh or reset first input, one-time processing, and result writeback into either input.
+- Exclude a provably empty second input for `array_diff`, whose native empty-input shortcut can bypass the growing input.
 
 ## Fix
 

@@ -39,7 +39,7 @@ Require a proven native array whose retained elements are native integers or str
 
 ## Exceptions (no report)
 
-Exclude callbacks, flags, named or unpacked arguments, unknown element domains, references or ambiguous mutation, fresh or reset collections, one-time processing, and result writeback into the growing source.
+- Exclude callbacks, flags, named or unpacked arguments, unknown element domains, references or ambiguous mutation, fresh or reset collections, one-time processing, and result writeback into the growing source.
 
 ## Fix
 

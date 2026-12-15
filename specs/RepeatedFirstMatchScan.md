@@ -18,7 +18,8 @@ A named function with ordinary, nonreference array parameters for requested keys
 
 ## Exceptions (no report)
 
-Reference or keyed iteration, loose comparisons, dynamic field names, different assignment keys or row values, nonlocal breaks, alternate returns and observable additional work are excluded. The rule does not replace last-match or all-match collection algorithms with first-match lookup.
+- E1. Reference or keyed iteration, loose comparisons, dynamic field names, different assignment keys or row values, nonlocal breaks, alternate returns and observable additional work are excluded.
+- E2. The rule does not replace last-match or all-match collection algorithms with first-match lookup.
 
 ## Report
 

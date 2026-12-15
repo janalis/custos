@@ -48,7 +48,7 @@ The slice may be assigned to a distinct local adjacent to the best initializer, 
 
 ## Exceptions (no report)
 
-Exclude altered comparisons, bounds, operands, initializers, keyed output, additional statements and user-defined slice functions.
+- Exclude altered comparisons, bounds, operands, initializers, keyed output, additional statements and user-defined slice functions.
 
 ## Fix
 

@@ -46,7 +46,7 @@ Two ordinary array parameters contain values and queries. Initialize an empty ou
 
 ## Exceptions (no report)
 
-Exclude loose comparisons, keyed outputs, altered update or break behavior, reference bindings, extra statements and other unrecognized shapes.
+- Exclude loose comparisons, keyed outputs, altered update or break behavior, reference bindings, extra statements and other unrecognized shapes.
 
 ## Fix
 

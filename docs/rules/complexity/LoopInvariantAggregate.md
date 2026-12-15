@@ -64,7 +64,8 @@ Reference-returning callables are excluded, including generators that can expose
 
 ## Exceptions (no report)
 
-User-defined or unresolved callees, named or unpacked arguments, partial calls, properties and dynamic operands, unproven native types, changing inputs are excluded. Unknown stability does not establish a finding.
+- User-defined or unresolved callees, named or unpacked arguments, partial calls, properties and dynamic operands, unproven native types, changing inputs are excluded.
+- Unknown stability does not establish a finding.
 
 ## Fix
 

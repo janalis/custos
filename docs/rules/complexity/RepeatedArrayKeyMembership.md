@@ -60,7 +60,7 @@ A named function with ordinary, nonreference array parameters for needles and ma
 
 ## Exceptions (no report)
 
-Reference or keyed iteration, different append or return values, loose membership, filtered array_keys calls, named arguments, unpacking, partial calls, shadowed functions and extra observable work are excluded.
+- Reference or keyed iteration, different append or return values, loose membership, filtered array_keys calls, named arguments, unpacking, partial calls, shadowed functions and extra observable work are excluded.
 
 ## Fix
 

@@ -49,7 +49,9 @@ All parameters, output and iteration locals must have distinct ordinary names.
 
 ## Exceptions (no report)
 
-References, defaults, variadics, keys, extra statements, alternate control flow, comments, dynamic names and unresolved or shadowed builtins are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files with an explicit __LINE__ constant are excluded.
+- References, defaults, variadics, keys, extra statements, alternate control flow, comments, dynamic names and unresolved or shadowed builtins are excluded.
+- Closures with reference captures or captured algorithm locals are excluded.
+- Reference-returning callables, ticks and files with an explicit __LINE__ constant are excluded.
 
 ## Fix
 

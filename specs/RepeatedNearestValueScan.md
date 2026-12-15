@@ -24,7 +24,8 @@ All algorithm variable roles are distinct ordinary cells (eight in the temporary
 
 ## Exceptions (no report)
 
-Other shapes, custom absolute-value functions, shadowed initial constants, nonstrict updates, mixed subtraction directions between repeated calls, extra work, or different returned values are excluded. A complexity estimate alone does not establish an opportunity.
+- E1. Other shapes, custom absolute-value functions, shadowed initial constants, nonstrict updates, mixed subtraction directions between repeated calls, extra work, or different returned values are excluded.
+- E2. A complexity estimate alone does not establish an opportunity.
 
 ## Report
 

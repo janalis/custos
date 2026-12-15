@@ -30,11 +30,8 @@ paths, and uniquely resolved forwarding helpers may retain the connection.
 
 ## Exceptions (no report)
 
-Exclude loose comparison, omitted or nonliteral strictness, named or unpacked
-arguments, arrays or objects as needles, floating-point, boolean or null
-needles, unproven collection elements, fresh or reset state, fixed-key
-replacement, one-time processing, reference uncertainty, ambiguous dispatch,
-and incomplete analysis. Do not emit conditional informational findings.
+- E1. Exclude loose comparison, omitted or nonliteral strictness, named or unpacked arguments, arrays or objects as needles, floating-point, boolean or null needles, unproven collection elements, fresh or reset state, fixed-key replacement, one-time processing, reference uncertainty, ambiguous dispatch, and incomplete analysis.
+- E2. Do not emit conditional informational findings.
 
 ## Report
 

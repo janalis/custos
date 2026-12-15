@@ -51,7 +51,9 @@ All roles use distinct ordinary locals. Count and array_fill must resolve to the
 
 ## Exceptions (no report)
 
-References, defaults, variadics, extra statements, alternate comparisons, alternate loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+- References, defaults, variadics, extra statements, alternate comparisons, alternate loop bounds, comments and dynamic bindings are excluded.
+- Closures with reference captures or captured algorithm locals are excluded.
+- Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Fix
 

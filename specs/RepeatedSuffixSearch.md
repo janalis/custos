@@ -18,7 +18,7 @@ A function with ordinary string-text and array-needles parameters initializes an
 
 ## Exceptions (no report)
 
-Exclude offsets, loose equality, alternate arithmetic, custom functions, named or unpacked arguments, keyed output, references, extra work and unrecognized algorithms.
+- E1. Exclude offsets, loose equality, alternate arithmetic, custom functions, named or unpacked arguments, keyed output, references, extra work and unrecognized algorithms.
 
 ## Report
 

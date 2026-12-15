@@ -45,7 +45,7 @@ A function with one ordinary array parameter initializes an integer total to zer
 
 ## Exceptions (no report)
 
-Exclude loose equality, different pair boundaries, self-comparisons, reference operations, additional statements and unrecognized algorithms.
+- Exclude loose equality, different pair boundaries, self-comparisons, reference operations, additional statements and unrecognized algorithms.
 
 ## Fix
 

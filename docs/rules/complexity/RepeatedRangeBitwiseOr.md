@@ -46,7 +46,7 @@ The slice may instead be assigned to a distinct ordinary local immediately befor
 
 ## Exceptions (no report)
 
-Exclude altered operators, operands, bounds, initializers, keyed output, additional statements and user-defined slice functions.
+- Exclude altered operators, operands, bounds, initializers, keyed output, additional statements and user-defined slice functions.
 
 ## Fix
 

@@ -50,7 +50,8 @@ Exclude references, defaults, variadics, reference returns, superglobals, the re
 
 ## Exceptions (no report)
 
-Other matrix accesses, loop directions, exclusive bounds, changed query offsets, altered accumulation, keyed results, and extra work are excluded. A complexity estimate alone does not establish an opportunity.
+- Other matrix accesses, loop directions, exclusive bounds, changed query offsets, altered accumulation, keyed results, and extra work are excluded.
+- A complexity estimate alone does not establish an opportunity.
 
 ## Fix
 

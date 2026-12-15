@@ -46,7 +46,7 @@ The range slice may be assigned to a distinct local immediately before or after 
 
 ## Exceptions (no report)
 
-Exclude altered operators, operands, bounds, initializers, keyed output, additional statements and user-defined slice functions.
+- Exclude altered operators, operands, bounds, initializers, keyed output, additional statements and user-defined slice functions.
 
 ## Fix
 

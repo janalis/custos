@@ -46,7 +46,7 @@ A function with two ordinary array parameters initializes an empty result, loops
 
 ## Exceptions (no report)
 
-Exclude loose comparisons, computed fields, appending output, different accumulation operations, reference iteration, extra work and unrecognized algorithms.
+- Exclude loose comparisons, computed fields, appending output, different accumulation operations, reference iteration, extra work and unrecognized algorithms.
 
 ## Fix
 

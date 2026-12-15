@@ -20,7 +20,9 @@ All roles use distinct ordinary locals. Count must resolve to the global builtin
 
 ## Exceptions (no report)
 
-References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+- E1. References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded.
+- E2. Closures with reference captures or captured algorithm locals are excluded.
+- E3. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Report
 

@@ -44,7 +44,8 @@ A function with two ordinary array parameters initializes an integer total to ze
 
 ## Exceptions (no report)
 
-Exclude loose equality, different accumulation, reference iteration, extra work and unrecognized algorithms. This rule counts the entire Cartesian product, including all duplicate multiplicities.
+- Exclude loose equality, different accumulation, reference iteration, extra work and unrecognized algorithms.
+- This rule counts the entire Cartesian product, including all duplicate multiplicities.
 
 ## Fix
 

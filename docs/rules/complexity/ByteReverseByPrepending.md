@@ -53,7 +53,8 @@ A named function with one ordinary, nonreference string parameter has exactly th
 
 ## Exceptions (no report)
 
-Different loop bounds, reference assignments, observable loop bodies, reused outputs, alternate concatenation operands and shadowed or nonordinary strlen calls are excluded. This rule recognizes byte reversal, not Unicode character reversal or arbitrary prefix-building algorithms.
+- Different loop bounds, reference assignments, observable loop bodies, reused outputs, alternate concatenation operands and shadowed or nonordinary strlen calls are excluded.
+- This rule recognizes byte reversal, not Unicode character reversal or arbitrary prefix-building algorithms.
 
 ## Fix
 

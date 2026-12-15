@@ -20,7 +20,8 @@ The warning describes conditional restart and backtracking work on long matching
 
 ## Exceptions (no report)
 
-Exclude anchors, atomic groups, possessive or lazy quantifiers, finite bounds, lookarounds, alternatives, backreferences, recursion and unsupported flags or syntax. Do not infer a pattern from a dynamic value or user-defined preg replacement.
+- E1. Exclude anchors, atomic groups, possessive or lazy quantifiers, finite bounds, lookarounds, alternatives, backreferences, recursion and unsupported flags or syntax.
+- E2. Do not infer a pattern from a dynamic value or user-defined preg replacement.
 
 ## Report
 

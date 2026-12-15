@@ -50,11 +50,8 @@ establish loop-carried growth.
 
 ## Exceptions (no report)
 
-Exclude zero-length or unproven growth, nonstring input, casts with unproven
-semantics, writeback to the growing source, fresh state each iteration,
-one-time processing, reference uncertainty, ambiguous dispatch, unsupported
-arguments, and incomplete analysis. Do not emit conditional informational
-findings.
+- Exclude zero-length or unproven growth, nonstring input, casts with unproven semantics, writeback to the growing source, fresh state each iteration, one-time processing, reference uncertainty, ambiguous dispatch, unsupported arguments, and incomplete analysis.
+- Do not emit conditional informational findings.
 
 ## Fix
 

@@ -41,7 +41,8 @@ A named function with two ordinary, nonreference array parameters, needles follo
 
 ## Exceptions (no report)
 
-Reference or keyed iteration, loose membership, different branches or returns, named arguments, unpacking, partial calls, shadowed functions and observable additional work are excluded. This is set containment: repeated needle values do not consume haystack occurrences.
+- Reference or keyed iteration, loose membership, different branches or returns, named arguments, unpacking, partial calls, shadowed functions and observable additional work are excluded.
+- This is set containment: repeated needle values do not consume haystack occurrences.
 
 ## Fix
 

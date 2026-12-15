@@ -18,7 +18,7 @@ Require a resolved global `md5` or `sha1` call with exactly one ordinary positio
 
 ## Exceptions (no report)
 
-Exclude changing or unproven input, reference exposure, mutation uncertainty, optional output-format arguments, named or unpacked arguments, one-time or unreachable processing, and incomplete proof.
+- E1. Exclude changing or unproven input, reference exposure, mutation uncertainty, optional output-format arguments, named or unpacked arguments, one-time or unreachable processing, and incomplete proof.
 
 ## Report
 

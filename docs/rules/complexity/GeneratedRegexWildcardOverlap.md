@@ -45,7 +45,8 @@ The warning identifies potential overlapping wildcard work. It does not prove th
 
 ## Exceptions (no report)
 
-Exclude arbitrary strings, unavailable or ambiguous builder bodies, unresolved sinks, escaped literal stars, disjoint slash-excluding classes and proven duplicate-wildcard guards. Unsupported or excessively complex conditions remain unknown.
+- Exclude arbitrary strings, unavailable or ambiguous builder bodies, unresolved sinks, escaped literal stars, disjoint slash-excluding classes and proven duplicate-wildcard guards.
+- Unsupported or excessively complex conditions remain unknown.
 
 ## Fix
 

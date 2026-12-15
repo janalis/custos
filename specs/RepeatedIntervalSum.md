@@ -18,7 +18,8 @@ A named function with ordinary, nonreference array parameters for values and que
 
 ## Exceptions (no report)
 
-Reference or keyed iteration, alternate predicates or bounds, nonzero initial sums, alternate accumulation expressions, different append or return values and additional observable work are excluded. Arbitrary numeric coercions and overflowing sums are not assumed equivalent to checked integer prefix sums.
+- E1. Reference or keyed iteration, alternate predicates or bounds, nonzero initial sums, alternate accumulation expressions, different append or return values and additional observable work are excluded.
+- E2. Arbitrary numeric coercions and overflowing sums are not assumed equivalent to checked integer prefix sums.
 
 ## Report
 

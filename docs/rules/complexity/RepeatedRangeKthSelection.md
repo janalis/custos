@@ -42,7 +42,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Exceptions (no report)
 
-Exclude arithmetic means, different rank expressions, reversed argument roles, custom sorting, named or unpacked arguments, keyed outputs and altered algorithms.
+- Exclude arithmetic means, different rank expressions, reversed argument roles, custom sorting, named or unpacked arguments, keyed outputs and altered algorithms.
 
 ## Fix
 

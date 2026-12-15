@@ -20,7 +20,8 @@ The loop initializes a distinct counter to zero, increments it by one and contin
 
 ## Exceptions (no report)
 
-Changed inputs, different boundaries, flags, named arguments, unresolved builtins, different function bodies and aliased variable roles are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- E1. Changed inputs, different boundaries, flags, named arguments, unresolved builtins, different function bodies and aliased variable roles are excluded.
+- E2. A complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

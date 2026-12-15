@@ -46,7 +46,7 @@ A function with two ordinary parameters initializes an empty result array, loops
 
 ## Exceptions (no report)
 
-Exclude loose equality, additional work, alternative branches, computed fields, reference operations, appending results and unrecognized counting algorithms.
+- Exclude loose equality, additional work, alternative branches, computed fields, reference operations, appending results and unrecognized counting algorithms.
 
 ## Fix
 

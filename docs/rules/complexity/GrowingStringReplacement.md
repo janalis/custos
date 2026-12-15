@@ -37,7 +37,7 @@ Require a resolved global `str_replace` call with exactly three ordinary positio
 
 ## Exceptions (no report)
 
-Exclude unknown or reference-exposed input, resets, empty or unproven growth, one-time processing, unsupported arguments, and replacement result writeback into the growing subject.
+- Exclude unknown or reference-exposed input, resets, empty or unproven growth, one-time processing, unsupported arguments, and replacement result writeback into the growing subject.
 
 ## Fix
 

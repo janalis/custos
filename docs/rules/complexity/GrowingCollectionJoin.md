@@ -51,11 +51,8 @@ does not qualify.
 
 ## Exceptions (no report)
 
-Exclude fresh or reset state each iteration, fixed-key replacement without
-growth, one-time processing, a fixed-size outer container with a growing child,
-unknown or mixed element types, reference effects, ambiguous dispatch, changed
-or unproven separators, legacy array-first argument order, named or unpacked
-arguments, and incomplete analysis. Emit no conditional informational findings.
+- Exclude fresh or reset state each iteration, fixed-key replacement without growth, one-time processing, a fixed-size outer container with a growing child, unknown or mixed element types, reference effects, ambiguous dispatch, changed or unproven separators, legacy array-first argument order, named or unpacked arguments, and incomplete analysis.
+- Emit no conditional informational findings.
 
 ## Fix
 

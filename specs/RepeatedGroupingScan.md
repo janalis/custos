@@ -18,7 +18,8 @@ A function takes exactly two ordinary parameters: requested keys and rows. Its b
 
 ## Exceptions (no report)
 
-Exclude loose comparison, alternative branches, additional statements, output replacement, reference iteration, computed fields and unrecognized algorithms. Nested loops alone do not establish an optimization opportunity.
+- E1. Exclude loose comparison, alternative branches, additional statements, output replacement, reference iteration, computed fields and unrecognized algorithms.
+- E2. Nested loops alone do not establish an optimization opportunity.
 
 ## Report
 

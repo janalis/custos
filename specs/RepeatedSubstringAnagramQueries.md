@@ -20,7 +20,7 @@ The query body may assign the left substring and then the right substring to dis
 
 ## Exceptions (no report)
 
-Exclude loose comparisons, different modes, operands or bounds, keyed output, additional statements and user-defined builtins.
+- E1. Exclude loose comparisons, different modes, operands or bounds, keyed output, additional statements and user-defined builtins.
 
 ## Report
 

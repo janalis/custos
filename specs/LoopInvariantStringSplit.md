@@ -30,11 +30,8 @@ are outside the first version's scope.
 
 ## Exceptions (no report)
 
-Exclude changing input, unproven string types, growing strings, reference
-uncertainty, unknown calls that may mutate the input, unsupported separators
-or limits, invalid chunk lengths, named or unpacked arguments, one-time
-processing, and incomplete analysis. Do not emit conditional informational
-findings.
+- E1. Exclude changing input, unproven string types, growing strings, reference uncertainty, unknown calls that may mutate the input, unsupported separators or limits, invalid chunk lengths, named or unpacked arguments, one-time processing, and incomplete analysis.
+- E2. Do not emit conditional informational findings.
 
 ## Report
 

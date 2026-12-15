@@ -53,7 +53,7 @@ A function, method or closure with two ordinary string parameters assigns global
 
 ## Exceptions (no report)
 
-Exclude default/numeric/locale flags, reversed or different split inputs, extra work, loose equality, alternative sort directions and unresolved/shadowed builtins or constants.
+- Exclude default/numeric/locale flags, reversed or different split inputs, extra work, loose equality, alternative sort directions and unresolved/shadowed builtins or constants.
 
 ## Fix
 

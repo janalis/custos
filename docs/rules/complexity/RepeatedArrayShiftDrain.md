@@ -66,7 +66,8 @@ A named function with one ordinary, nonreference array parameter has exactly thr
 
 ## Exceptions (no report)
 
-Other conditions, partial drains, reference assignments, reused output arrays, observable loop bodies, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded. The rule does not assume that arbitrary uses of array_shift can be replaced.
+- Other conditions, partial drains, reference assignments, reused output arrays, observable loop bodies, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded.
+- The rule does not assume that arbitrary uses of array_shift can be replaced.
 
 ## Fix
 

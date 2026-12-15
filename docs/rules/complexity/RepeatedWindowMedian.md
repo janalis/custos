@@ -46,7 +46,8 @@ Every call has exact positional arguments, with no names, references or unpackin
 
 ## Exceptions (no report)
 
-Other bodies, changed inputs, different boundaries, ranks, flags, arithmetic means, endpoint indexes, unresolved or shadowed builtins and additional effects are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- Other bodies, changed inputs, different boundaries, ranks, flags, arithmetic means, endpoint indexes, unresolved or shadowed builtins and additional effects are excluded.
+- A complexity estimate alone does not establish an optimization opportunity.
 
 ## Fix
 

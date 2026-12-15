@@ -494,8 +494,15 @@ func specProblems(spec, kind string) []string {
 	if table && rows == 0 {
 		problems = append(problems, "specification Options has an empty table; write None.")
 	}
+	if !exceptionLabel.MatchString(specmd.Section(spec, "Exceptions (no report)")) {
+		problems = append(problems, "specification Exceptions lists no numbered case (E1, E2, …)")
+	}
 	return problems
 }
+
+// exceptionLabel is the label of a case in a specification's Exceptions
+// section, as specs/_TEMPLATE.md numbers them (E1, E2, …).
+var exceptionLabel = regexp.MustCompile(`\bE\d+[a-z]?\b`)
 
 // specHeadings are the sections every specification has, spelled as in
 // specs/_TEMPLATE.md: the rule reference renders some of them by title, so

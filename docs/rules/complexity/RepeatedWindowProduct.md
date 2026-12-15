@@ -42,7 +42,7 @@ The window body may contain exactly an assignment of the slice to a distinct loc
 
 ## Exceptions (no report)
 
-Exclude altered bounds, increments, calls, operands, keyed output and user-defined builtins.
+- Exclude altered bounds, increments, calls, operands, keyed output and user-defined builtins.
 
 ## Fix
 

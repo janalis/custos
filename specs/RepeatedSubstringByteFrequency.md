@@ -20,7 +20,7 @@ Also recognize a query body containing exactly an ordinary local assignment from
 
 ## Exceptions (no report)
 
-Exclude alternate argument roles, extra builtin arguments, keyed output, additional work and unrecognized or shadowed calls.
+- E1. Exclude alternate argument roles, extra builtin arguments, keyed output, additional work and unrecognized or shadowed calls.
 
 ## Report
 

@@ -39,7 +39,8 @@ The requested length has no leading zero, separators or sign and is at most the 
 
 ## Exceptions (no report)
 
-Other function bodies, retained sorted inputs, different offsets, nonpositive or computed lengths, other sort modes, unresolved or shadowed builtins and reference parameters are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- Other function bodies, retained sorted inputs, different offsets, nonpositive or computed lengths, other sort modes, unresolved or shadowed builtins and reference parameters are excluded.
+- A complexity estimate alone does not establish an optimization opportunity.
 
 ## Fix
 

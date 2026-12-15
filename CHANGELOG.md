@@ -33,7 +33,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   type) instead of the type it held before, often nothing.
 - The rule reference now lists the exceptions of 25 Complexity rules
   (`GrowingStringRescan`, the `Quadratic…` family and others), whose pages
-  left that section out.
+  left that section out. The exceptions of 118 Complexity rules are now
+  listed one case per item, as other rules list theirs.
 
 ## [0.3.3] - 2026-12-12
 

@@ -18,7 +18,8 @@ Two by-value foreach loops traverse the same collection with distinct key and va
 
 ## Exceptions (no report)
 
-Unrecognized algorithm shapes, loops inside conditional branches, reference iteration, loose comparisons and changed collections are excluded. A high complexity estimate alone does not establish an optimization opportunity.
+- E1. Unrecognized algorithm shapes, loops inside conditional branches, reference iteration, loose comparisons and changed collections are excluded.
+- E2. A high complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

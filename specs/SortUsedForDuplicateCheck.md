@@ -18,7 +18,8 @@ A named function with one ordinary, nonreference array parameter contains exactl
 
 ## Exceptions (no report)
 
-Reference assignments, different counter bounds, loose equality, nonadjacent elements, extra sort or count arguments, named arguments, unpacking, partial calls, shadowed builtins, alternate returns and additional observable work are excluded. The rule does not assume that sorting mixed PHP values is interchangeable with hashing.
+- E1. Reference assignments, different counter bounds, loose equality, nonadjacent elements, extra sort or count arguments, named arguments, unpacking, partial calls, shadowed builtins, alternate returns and additional observable work are excluded.
+- E2. The rule does not assume that sorting mixed PHP values is interchangeable with hashing.
 
 ## Report
 

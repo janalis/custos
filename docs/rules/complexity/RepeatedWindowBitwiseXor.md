@@ -44,7 +44,7 @@ An exact function, method or closure accepts an ordinary array and integer width
 
 ## Exceptions (no report)
 
-Exclude altered bounds, increments, calls, operands, keyed output and user-defined builtins.
+- Exclude altered bounds, increments, calls, operands, keyed output and user-defined builtins.
 
 ## Fix
 

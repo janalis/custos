@@ -79,16 +79,10 @@ None.
 
 ## Exceptions (no report)
 
-This reports a modeled retained-state cost, not an unconditional whole-function
-quadratic bound. Object serialization hooks and unsupported external helpers
-remain unknown. No upstream inspection is used.
-
-When a uniquely resolved declaration body connects the growth and processing but
-overridable dispatch or dynamic exclusions prevent a definitive retention proof,
-report only an informational conditional finding: "If this helper implementation
-retains the growing path, avoid repeatedly serializing it." Its evidence keeps
-those unresolved conditions explicit. Explicit removal of the growth path
-suppresses both definite and conditional findings.
+- E1. This reports a modeled retained-state cost, not an unconditional whole-function quadratic bound.
+- E2. Object serialization hooks and unsupported external helpers remain unknown.
+- E3. When a uniquely resolved declaration body connects the growth and processing but overridable dispatch or dynamic exclusions prevent a definitive retention proof, report only an informational conditional finding: "If this helper implementation retains the growing path, avoid repeatedly serializing it." Its evidence keeps those unresolved conditions explicit.
+- E4. Explicit removal of the growth path suppresses both definite and conditional findings.
 
 ## PHP versions
 

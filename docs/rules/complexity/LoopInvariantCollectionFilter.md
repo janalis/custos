@@ -36,7 +36,7 @@ Require a resolved global `array_filter` call with exactly one ordinary position
 
 ## Exceptions (no report)
 
-Exclude callbacks, flags, unknown element types, mutations, references, unknown effects, helper forwarding, unsupported arguments, one-time or unreachable processing, and incomplete proof.
+- Exclude callbacks, flags, unknown element types, mutations, references, unknown effects, helper forwarding, unsupported arguments, one-time or unreachable processing, and incomplete proof.
 
 ## Fix
 

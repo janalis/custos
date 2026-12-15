@@ -40,7 +40,7 @@ A function with two ordinary array parameters initializes an empty output list, 
 
 ## Exceptions (no report)
 
-Exclude explicit uniqueness flags, computed query fields, custom functions, named or unpacked arguments, keyed output, references, extra work and unrecognized algorithms.
+- Exclude explicit uniqueness flags, computed query fields, custom functions, named or unpacked arguments, keyed output, references, extra work and unrecognized algorithms.
 
 ## Fix
 

@@ -18,7 +18,7 @@ One ordinary array parameter. Initialize maximum to integer zero and winner to n
 
 ## Exceptions (no report)
 
-Exclude loose comparisons, keyed outputs, altered update or break behavior, reference bindings, extra statements and other unrecognized shapes.
+- E1. Exclude loose comparisons, keyed outputs, altered update or break behavior, reference bindings, extra statements and other unrecognized shapes.
 
 ## Report
 

@@ -22,7 +22,8 @@ Input, total, bound and both indexes are distinct ordinary variable cells, not s
 
 ## Exceptions (no report)
 
-Other bodies, changed loop boundaries, shared variable roles, different comparisons, duplicate-inclusive comparisons, additional effects, unresolved count calls and reference parameters are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- E1. Other bodies, changed loop boundaries, shared variable roles, different comparisons, duplicate-inclusive comparisons, additional effects, unresolved count calls and reference parameters are excluded.
+- E2. A complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

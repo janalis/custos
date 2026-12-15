@@ -408,7 +408,7 @@ func TestSpecKind(t *testing.T) {
 
 // specBody holds every template section, so a fixture spec reports only
 // what a test changes.
-const specBody = "\n## Summary\n\nS.\n\n## Detection\n\nD.\n\n## Exceptions (no report)\n\nNone.\n\n## Report\n\nR.\n\n## Fix\n\nNone.\n\n## Options\n\nNone.\n\n## PHP versions\n\nAll.\n\n## Examples\n\nE.\n\n## Divergences\n\nNone.\n"
+const specBody = "\n## Summary\n\nS.\n\n## Detection\n\nD.\n\n## Exceptions (no report)\n\n- E1. None.\n\n## Report\n\nR.\n\n## Fix\n\nNone.\n\n## Options\n\nNone.\n\n## PHP versions\n\nAll.\n\n## Examples\n\nE.\n\n## Divergences\n\nNone.\n"
 
 func TestSpecHeadings(t *testing.T) {
 	if got := missingSpecHeadings("# Example\n" + specBody); got != nil {
@@ -439,10 +439,24 @@ func TestSpecOptions(t *testing.T) {
 		{"Comparison style selects the operand order of F1.", "refers to F1"},
 	}
 	for _, tc := range cases {
-		problems := specProblems("---\nkind: syntax\n---\n# Example\n\n## Options\n\n"+tc.options+"\n\n## PHP versions\n\nNo gating (D1).\n", "syntax")
+		problems := specProblems("---\nkind: syntax\n---\n# Example\n\n## Exceptions (no report)\n\n- E1. None.\n\n## Options\n\n"+tc.options+"\n\n## PHP versions\n\nNo gating (D1).\n", "syntax")
 		got := strings.Join(problems, "\n")
 		if tc.want == "" && got != "" || !strings.Contains(got, tc.want) || tc.want != "" && len(problems) != 1 {
 			t.Errorf("%q: %v", tc.options, problems)
+		}
+	}
+}
+
+func TestSpecExceptions(t *testing.T) {
+	for body, want := range map[string]bool{
+		"- E1. Dynamic names are excluded.": true,
+		"- **E2a** Closures.":               true,
+		"Dynamic names are excluded.":       false,
+		"See EE1.":                          false,
+	} {
+		problems := specProblems("---\nkind: syntax\n---\n# Example\n\n## Exceptions (no report)\n\n"+body+"\n\n## Report\n\nR.\n", "syntax")
+		if ok := len(problems) == 0; ok != want {
+			t.Errorf("%q: %v", body, problems)
 		}
 	}
 }

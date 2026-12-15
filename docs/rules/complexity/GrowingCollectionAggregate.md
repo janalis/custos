@@ -53,11 +53,8 @@ for retained growth.
 
 ## Exceptions (no report)
 
-Do not report a one-time aggregate outside a repeating loop; fresh or reset
-state each iteration; fixed-key replacement without growth; a fixed-size outer
-container whose child alone grows; unproven element types; ambiguous helper
-dispatch; unknown reference effects; unsupported argument bindings; or
-incomplete analysis. Do not emit conditional informational findings.
+- Do not report a one-time aggregate outside a repeating loop; fresh or reset state each iteration; fixed-key replacement without growth; a fixed-size outer container whose child alone grows; unproven element types; ambiguous helper dispatch; unknown reference effects; unsupported argument bindings; or incomplete analysis.
+- Do not emit conditional informational findings.
 
 ## Fix
 

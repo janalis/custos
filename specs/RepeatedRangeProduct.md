@@ -20,7 +20,7 @@ The query body may contain exactly an assignment of the range slice to a distinc
 
 ## Exceptions (no report)
 
-Exclude altered calls, bounds or operands, keyed output, extra statements and user-defined builtins.
+- E1. Exclude altered calls, bounds or operands, keyed output, extra statements and user-defined builtins.
 
 ## Report
 

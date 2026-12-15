@@ -58,11 +58,10 @@ A by-value foreach contains a standalone assignment merging a local accumulator 
 
 ## Exceptions (no report)
 
-Unrecognized algorithm shapes, reference iteration, accumulator aliases or additional reads inside the loop that may retain growing snapshots, unknown effects and other accumulator mutations are excluded. A high complexity estimate alone does not establish an optimization opportunity.
-
-By-reference generators can expose local arrays through yielded references, including yields before the recognized region; exclude these implicit aliases.
-
-Files containing line-number magic constants are excluded because rewrites can change observed source lines outside the recognized region.
+- Unrecognized algorithm shapes, reference iteration, accumulator aliases or additional reads inside the loop that may retain growing snapshots, unknown effects and other accumulator mutations are excluded.
+- A high complexity estimate alone does not establish an optimization opportunity.
+- By-reference generators can expose local arrays through yielded references, including yields before the recognized region; exclude these implicit aliases.
+- Files containing line-number magic constants are excluded because rewrites can change observed source lines outside the recognized region.
 
 ## Fix
 

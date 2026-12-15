@@ -18,7 +18,7 @@ A function with two ordinary array parameters initializes an empty output list, 
 
 ## Exceptions (no report)
 
-Exclude less-than-or-equal comparisons, reversed operands, distinct-value ranks, keyed output, references, extra work and unrecognized algorithms.
+- E1. Exclude less-than-or-equal comparisons, reversed operands, distinct-value ranks, keyed output, references, extra work and unrecognized algorithms.
 
 ## Report
 

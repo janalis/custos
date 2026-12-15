@@ -39,7 +39,7 @@ Require native string input that retains proven nonempty append growth across re
 
 ## Exceptions (no report)
 
-Exclude resets, bounded or one-time processing, unknown or reference-exposed input, empty or unproven growth, unsupported limits, dynamic separators, and assigning the result back into the growing source.
+- Exclude resets, bounded or one-time processing, unknown or reference-exposed input, empty or unproven growth, unsupported limits, dynamic separators, and assigning the result back into the growing source.
 
 ## Fix
 

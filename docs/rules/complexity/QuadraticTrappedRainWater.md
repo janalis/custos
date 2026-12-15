@@ -55,7 +55,9 @@ Count and min must resolve to global builtins with ordinary positional arguments
 
 ## Exceptions (no report)
 
-References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded. Closures with reference captures or captured algorithm locals are excluded. Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
+- References, defaults, variadics, extra statements, alternate comparisons or loop bounds, comments and dynamic bindings are excluded.
+- Closures with reference captures or captured algorithm locals are excluded.
+- Reference-returning callables, ticks and files containing an explicit `__LINE__` constant are excluded.
 
 ## Fix
 

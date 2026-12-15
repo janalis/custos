@@ -48,7 +48,8 @@ Input, target, bound and both indexes are distinct ordinary variable cells, not 
 
 ## Exceptions (no report)
 
-Other bodies, changed loop boundaries, shared index roles, different arithmetic, loose comparisons, additional effects, unresolved count calls and reference parameters are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- Other bodies, changed loop boundaries, shared index roles, different arithmetic, loose comparisons, additional effects, unresolved count calls and reference parameters are excluded.
+- A complexity estimate alone does not establish an optimization opportunity.
 
 ## Fix
 

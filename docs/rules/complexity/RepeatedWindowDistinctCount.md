@@ -40,7 +40,8 @@ A named function with ordinary, nonreference array input and integer width param
 
 ## Exceptions (no report)
 
-Different loop bounds, reference assignments, different slice offsets or lengths, explicit uniqueness modes or key-preservation flags, named arguments, unpacking, partial calls, shadowed functions and extra observable work are excluded. Default array_unique comparison behavior must not be replaced for arbitrary PHP values.
+- Different loop bounds, reference assignments, different slice offsets or lengths, explicit uniqueness modes or key-preservation flags, named arguments, unpacking, partial calls, shadowed functions and extra observable work are excluded.
+- Default array_unique comparison behavior must not be replaced for arbitrary PHP values.
 
 ## Fix
 

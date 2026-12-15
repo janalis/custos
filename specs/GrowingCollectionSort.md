@@ -63,12 +63,9 @@ comparison cost remains an explicit modeling assumption.
 
 ## Exceptions (no report)
 
-Do not report fresh-per-iteration state, whole-state reset, fixed-key replacement,
-known unreachable growth, one-time sorting outside the loop, removed growth
-paths, or sorting an outer fixed-size container whose nested child alone grows.
-Unknown reference effects, helper dispatch, exclusions, unsupported options,
-and exhausted analysis must not manufacture a proven finding. The first
-version emits no conditional informational findings.
+- E1. Do not report fresh-per-iteration state, whole-state reset, fixed-key replacement, known unreachable growth, one-time sorting outside the loop, removed growth paths, or sorting an outer fixed-size container whose nested child alone grows.
+- E2. Unknown reference effects, helper dispatch, exclusions, unsupported options, and exhausted analysis must not manufacture a proven finding.
+- E3. The first version emits no conditional informational findings.
 
 ## Report
 

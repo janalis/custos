@@ -46,7 +46,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Exceptions (no report)
 
-Exclude loose equality, reversed operands, different tuple indexes, additional slice arguments, keyed output, altered increments, extra effects and other unrecognized shapes.
+- Exclude loose equality, reversed operands, different tuple indexes, additional slice arguments, keyed output, altered increments, extra effects and other unrecognized shapes.
 
 ## Fix
 

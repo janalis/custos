@@ -18,7 +18,8 @@ A named function with one ordinary, nonreference array parameter has exactly thr
 
 ## Exceptions (no report)
 
-Reference iteration, keyed iteration, reused output arrays, observable loop bodies, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded. Arbitrary array_unshift calls do not establish an equivalent reversal.
+- E1. Reference iteration, keyed iteration, reused output arrays, observable loop bodies, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded.
+- E2. Arbitrary array_unshift calls do not establish an equivalent reversal.
 
 ## Report
 

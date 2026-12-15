@@ -18,7 +18,8 @@ A named function with two ordinary, nonreference parameters, string text followe
 
 ## Exceptions (no report)
 
-Reference or keyed iteration, reused outputs, extra loop behavior, an explicit strpos offset, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded. The rule does not assume arbitrary substring search is a single-byte operation.
+- E1. Reference or keyed iteration, reused outputs, extra loop behavior, an explicit strpos offset, alternate return values, shadowed functions, named arguments, unpacking and partial calls are excluded.
+- E2. The rule does not assume arbitrary substring search is a single-byte operation.
 
 ## Report
 

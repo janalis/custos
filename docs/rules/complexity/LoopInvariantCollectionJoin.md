@@ -36,7 +36,7 @@ Require a resolved global `implode` call with either one ordinary positional nat
 
 ## Exceptions (no report)
 
-Exclude unproven or mixed element types, mutations, reference exposure, unknown effects, unsupported arguments, helper forwarding, one-time or unreachable processing, and incomplete proof.
+- Exclude unproven or mixed element types, mutations, reference exposure, unknown effects, unsupported arguments, helper forwarding, one-time or unreachable processing, and incomplete proof.
 
 ## Fix
 

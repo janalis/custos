@@ -18,7 +18,8 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Exceptions (no report)
 
-Exclude reversed string/suffix arguments, prefix tests, loose or altered predicates, keyed output, missing or changed breaks, externally observable locals, and callable reference escapes. A repeated comparison alone does not justify changing unknown behavior.
+- E1. Exclude reversed string/suffix arguments, prefix tests, loose or altered predicates, keyed output, missing or changed breaks, externally observable locals, and callable reference escapes.
+- E2. A repeated comparison alone does not justify changing unknown behavior.
 
 ## Report
 

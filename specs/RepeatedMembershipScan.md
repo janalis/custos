@@ -18,9 +18,9 @@ A strict positional global `in_array` call appears in a by-value `foreach` body.
 
 ## Exceptions (no report)
 
-Unrecognized algorithm shapes, loops inside conditional branches, reference iteration, loose comparisons and changed collections are excluded. A high complexity estimate alone does not establish an optimization opportunity.
-
-Detection skips a haystack initialized by an immediately preceding literal array without unpacking: its search dimension is fixed by source size, so indexing does not establish an asymptotic gain.
+- E1. Unrecognized algorithm shapes, loops inside conditional branches, reference iteration, loose comparisons and changed collections are excluded.
+- E2. A high complexity estimate alone does not establish an optimization opportunity.
+- E3. Detection skips a haystack initialized by an immediately preceding literal array without unpacking: its search dimension is fixed by source size, so indexing does not establish an asymptotic gain.
 
 ## Report
 

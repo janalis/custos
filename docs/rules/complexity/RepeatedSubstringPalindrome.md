@@ -41,7 +41,7 @@ A function, method or closure with ordinary string-text and array-query paramete
 
 ## Exceptions (no report)
 
-Exclude loose equality, reversed comparison operands, alternate substr arguments, character or locale transformations, keyed output, extra work and unresolved or shadowed builtins.
+- Exclude loose equality, reversed comparison operands, alternate substr arguments, character or locale transformations, keyed output, extra work and unresolved or shadowed builtins.
 
 ## Fix
 

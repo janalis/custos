@@ -18,7 +18,8 @@ A named function with one ordinary, nonreference array parameter has exactly thr
 
 ## Exceptions (no report)
 
-Reference assignments, extra sort arguments, named arguments, unpacking, partial calls, shadowed functions, loose comparisons, reused copies, different operands and observable additional work are excluded. The rule does not claim that sorting arbitrary PHP values is equivalent to neighboring-value comparisons.
+- E1. Reference assignments, extra sort arguments, named arguments, unpacking, partial calls, shadowed functions, loose comparisons, reused copies, different operands and observable additional work are excluded.
+- E2. The rule does not claim that sorting arbitrary PHP values is equivalent to neighboring-value comparisons.
 
 ## Report
 

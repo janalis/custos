@@ -36,7 +36,7 @@ Require a resolved global `strpos`, `substr_count`, or `str_contains` call with 
 
 ## Exceptions (no report)
 
-Exclude empty or unproven needles, changing haystacks or needles, reference uncertainty, unknown mutation-capable operations, unsupported arguments, one-time or unreachable processing, and incomplete proof.
+- Exclude empty or unproven needles, changing haystacks or needles, reference uncertainty, unknown mutation-capable operations, unsupported arguments, one-time or unreachable processing, and incomplete proof.
 
 ## Fix
 

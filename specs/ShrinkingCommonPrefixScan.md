@@ -22,7 +22,8 @@ Input, prefix and current-string variables are distinct ordinary cells, not supe
 
 ## Exceptions (no report)
 
-Other bodies, reference iteration, shared roles, different comparisons, offsets, lengths, unresolved or shadowed builtins and additional effects are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- E1. Other bodies, reference iteration, shared roles, different comparisons, offsets, lengths, unresolved or shadowed builtins and additional effects are excluded.
+- E2. A complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

@@ -48,7 +48,8 @@ The interval loop contains only an if with the exact short-circuit condition int
 
 ## Exceptions (no report)
 
-Exclude different bodies, endpoint indexes, comparison or boolean operators, reordered comparisons, reference iteration, shared roles, superglobals, the reserved this variable, and added effects. A complexity estimate alone does not establish an opportunity.
+- Exclude different bodies, endpoint indexes, comparison or boolean operators, reordered comparisons, reference iteration, shared roles, superglobals, the reserved this variable, and added effects.
+- A complexity estimate alone does not establish an opportunity.
 
 ## Fix
 

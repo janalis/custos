@@ -46,7 +46,8 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Exceptions (no report)
 
-Exclude boolean existence scans, loose/altered predicates, reversed operands, changed increments, keyed output and custom builtins. Comments in the body, ticks and files using line-number magic constants are also excluded.
+- Exclude boolean existence scans, loose/altered predicates, reversed operands, changed increments, keyed output and custom builtins.
+- Comments in the body, ticks and files using line-number magic constants are also excluded.
 
 ## Fix
 

@@ -18,9 +18,9 @@ Recognize strict positional global membership filtering in a by-value foreach: a
 
 ## Exceptions (no report)
 
-Exclude loose comparisons, custom functions, named or unpacked arguments, keyed output, reference iteration, visibly modified or aliased haystacks, and unrelated algorithms.
-
-New region detection skips a haystack initialized by an immediately preceding literal array without unpacking: its search dimension is fixed by source size, so indexing does not establish an asymptotic gain. The original complete-function recognizer is retained.
+- E1. Exclude loose comparisons, custom functions, named or unpacked arguments, keyed output, reference iteration, visibly modified or aliased haystacks, and unrelated algorithms.
+- E2. New region detection skips a haystack initialized by an immediately preceding literal array without unpacking: its search dimension is fixed by source size, so indexing does not establish an asymptotic gain.
+- E3. The original complete-function recognizer is retained.
 
 ## Report
 

@@ -18,7 +18,8 @@ A named function with one nonreference array parameter contains exactly a global
 
 ## Exceptions (no report)
 
-Reference returns, reference or variadic parameters, default arguments, superglobals, comments within the function body, ticks, alternate loop bounds, additional statements, alternative branches, nonadjacent comparisons and swaps with observable side effects are excluded. The finding identifies this concrete bubble-sort shape rather than treating every nested loop as an inefficient sort.
+- E1. Reference returns, reference or variadic parameters, default arguments, superglobals, comments within the function body, ticks, alternate loop bounds, additional statements, alternative branches, nonadjacent comparisons and swaps with observable side effects are excluded.
+- E2. The finding identifies this concrete bubble-sort shape rather than treating every nested loop as an inefficient sort.
 
 ## Report
 

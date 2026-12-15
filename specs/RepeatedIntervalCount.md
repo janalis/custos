@@ -22,7 +22,8 @@ All six variable roles are distinct ordinary cells, not superglobals or the rese
 
 ## Exceptions (no report)
 
-Other bodies, changed inputs, reference iteration, shared variable roles, different comparison operators, endpoint indexes, boolean operators or additional effects are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- E1. Other bodies, changed inputs, reference iteration, shared variable roles, different comparison operators, endpoint indexes, boolean operators or additional effects are excluded.
+- E2. A complexity estimate alone does not establish an optimization opportunity.
 
 ## Report
 

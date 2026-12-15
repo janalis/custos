@@ -56,7 +56,8 @@ The loop continues while the input parameter is strictly different from the empt
 
 ## Exceptions (no report)
 
-Other function bodies, changed ordering, different indexes, offsets, comparisons, legacy curly-brace offsets, string operations, unresolved or shadowed substr calls and aliased variable roles are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- Other function bodies, changed ordering, different indexes, offsets, comparisons, legacy curly-brace offsets, string operations, unresolved or shadowed substr calls and aliased variable roles are excluded.
+- A complexity estimate alone does not establish an optimization opportunity.
 
 ## Fix
 

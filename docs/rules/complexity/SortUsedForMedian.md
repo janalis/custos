@@ -39,7 +39,8 @@ Every call has exact positional arguments, with no names, references or unpackin
 
 ## Exceptions (no report)
 
-Other bodies, retained sorted inputs, different ranks, arithmetic means, explicit sort flags, unresolved or shadowed builtins and reference parameters are excluded. A complexity estimate alone does not establish an optimization opportunity.
+- Other bodies, retained sorted inputs, different ranks, arithmetic means, explicit sort flags, unresolved or shadowed builtins and reference parameters are excluded.
+- A complexity estimate alone does not establish an optimization opportunity.
 
 ## Fix
 

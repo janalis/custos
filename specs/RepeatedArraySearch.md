@@ -18,7 +18,7 @@ A function with two ordinary array parameters initializes an empty output list, 
 
 ## Exceptions (no report)
 
-Exclude loose search, custom search functions, named or unpacked arguments, alternative algorithms, reference iteration and additional statements.
+- E1. Exclude loose search, custom search functions, named or unpacked arguments, alternative algorithms, reference iteration and additional statements.
 
 ## Report
 
