@@ -178,23 +178,6 @@ type symbol struct {
 	vendor, magic                        bool
 }
 
-// rank orders matches: exact name, a whole trailing segment, any suffix,
-// then any substring. A negative rank is no match.
-func rank(name, query string) int {
-	name = strings.ToLower(name)
-	switch {
-	case name == query:
-		return 0
-	case strings.HasSuffix(name, `\`+query) || strings.HasSuffix(name, "::"+query):
-		return 1
-	case strings.HasSuffix(name, query):
-		return 2
-	case strings.Contains(name, query):
-		return 3
-	}
-	return -1
-}
-
 func parameters(params []index.Param) string {
 	var parts []string
 	for _, p := range params {
@@ -301,7 +284,7 @@ func (s *Server) symbols(ctx context.Context, cp *checkpoint, snap *project.Snap
 	counts := map[string]int{}
 	add := func(sym symbol) {
 		sym.vendor = !own[sym.path]
-		sym.rank = rank(sym.name, query)
+		sym.rank = project.SymbolRank(sym.name, query)
 		if sym.rank < 0 || (in.Path != "" && in.Path != sym.path) || (in.Kind != "" && in.Kind != sym.kind) || (scope == "project" && sym.vendor) || (scope == "vendor" && !sym.vendor) {
 			return
 		}

@@ -54,6 +54,7 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 			"documentRangeFormattingProvider": true,
 			"hoverProvider":                   true,
 			"definitionProvider":              true,
+			"workspaceSymbolProvider":         true,
 		},
 		"serverInfo": map[string]any{"name": "custos", "version": Version},
 	}, nil

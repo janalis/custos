@@ -1,7 +1,7 @@
 # Editor adapter
 
 `lsp` owns transport, settings, workspace indexing, document lifecycle,
-baseline filtering, diagnostics, code actions, hover and definition. `mcp` owns MCP tools,
+baseline filtering, diagnostics, code actions, hover, definition and workspace symbols. `mcp` owns MCP tools,
 transports, authorization, checkpoints, prepared fix plans and confined
 writes; it receives the inspection list from the CLI and must not import the
 catalogue or report formats (`make architecture`). Reuse project buffer/index operations and

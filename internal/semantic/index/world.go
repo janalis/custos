@@ -151,6 +151,19 @@ func (ix *Index) Symbols(path string) *FileSymbols {
 	return nil
 }
 
+// Files returns what this index (not its base) holds of each file, in
+// path order. The results are shared: callers must not modify them.
+func (ix *Index) Files() []*FileSymbols {
+	locked := ix.rlock()
+	out := make([]*FileSymbols, 0, len(ix.files))
+	for _, fs := range ix.files {
+		out = append(out, fs)
+	}
+	ix.runlock(locked)
+	slices.SortFunc(out, func(a, b *FileSymbols) int { return strings.Compare(a.Path, b.Path) })
+	return out
+}
+
 // PathsUnder returns, by folder of dirs, sorted, the paths of the files
 // this index (not its base) holds under it, in one pass over the files
 // whatever the number of folders.

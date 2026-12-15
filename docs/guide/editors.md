@@ -2,8 +2,8 @@
 
 `custos lsp` is a language server that speaks LSP over stdio. Run it
 **alongside** your main PHP language server (Intelephense, Phpactor…): custos
-adds diagnostics and code actions, and answers hover and go-to-definition
-requests from the types and declarations its rules use.
+adds diagnostics and code actions, and answers hover, go-to-definition and
+workspace symbol requests from the types and declarations its rules use.
 
 What it offers:
 
@@ -25,11 +25,15 @@ What it offers:
   the cursor, reading PHPDoc, and its native type when that differs;
 - go to definition (`textDocument/definition`): the declaration of the
   class, function, constant, method or class constant under the cursor, in
-  the project or its vendor directory. Builtin declarations have none.
+  the project or its vendor directory. Builtin declarations have none;
+- workspace symbols (`workspace/symbol`): the classes, interfaces, enums,
+  methods, functions and constants of the project and its vendor
+  directory whose name contains the query, exact and short-name matches
+  first, at most 200.
 
 Hover and definition read the workspace index once it is built; before
 that, or when no enabled rule reads it, they know the builtins and the
-document's own declarations only.
+document's own declarations only, and workspace symbols lists nothing.
 
 Diagnostics follow your typing with a short delay (150 ms). Once you pause
 for a second, the server updates the cross-file flow summaries of the edited

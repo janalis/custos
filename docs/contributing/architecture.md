@@ -29,7 +29,7 @@ summarize the same responsibilities.
 | `internal/output` | `report` renders text, JSON, Checkstyle, GitHub and SARIF; `diff` renders changes. |
 | `internal/cli` | Arguments, configuration precedence, profiling, output, exit codes and file writes. |
 | `internal/editor/mcp` | MCP tools, transports, authorization, checkpoints, prepared plan lifecycle and confined writes. |
-| `internal/editor/lsp` | Transport dispatch, settings, workspace indexing, documents, diagnostics, code actions, hover and definition. |
+| `internal/editor/lsp` | Transport dispatch, settings, workspace indexing, documents, diagnostics, code actions, hover, definition and workspace symbols. |
 | `internal/platform/safeio` | Bounded filesystem primitives. |
 | `internal/platform/selfupdate` | Release lookup, install-method detection, the saved update check and checksum-verified replacement of a release binary. |
 | `internal/platform/sysmem` | Memory available to the process: physical memory, capped on Linux by the cgroup memory limit. |

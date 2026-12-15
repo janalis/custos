@@ -1,8 +1,10 @@
 package lsp
 
 import (
+	"cmp"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/janalis/custos/internal/php/syntax"
@@ -124,19 +126,126 @@ func (s *Server) definition(p positionParams) *location {
 	if path == "" {
 		return nil
 	}
+	text, ok := s.textOf(path)
+	if !ok || int(span.End) > len(text) {
+		return nil // unreadable, or changed since it was indexed
+	}
+	return &location{URI: pathURI(path), Range: toRange(syntax.NewLineIndex(text), span)}
+}
+
+// textOf is the text of the file at path: its open buffer, else what is
+// saved; ok is false when it cannot be read.
+func (s *Server) textOf(path string) (text []byte, ok bool) {
 	s.mu.Lock()
 	text, open := s.openBuffer(path)
 	s.mu.Unlock()
-	if !open {
-		var err error
-		if text, err = safeio.ReadFile(path, syntax.MaxFileSize); err != nil {
-			return nil
+	if open {
+		return text, true
+	}
+	text, err := safeio.ReadFile(path, syntax.MaxFileSize)
+	return text, err == nil
+}
+
+// LSP symbol kinds.
+const (
+	symbolClass     = 5
+	symbolMethod    = 6
+	symbolEnum      = 10
+	symbolInterface = 11
+	symbolFunction  = 12
+	symbolConstant  = 14
+)
+
+// maxWorkspaceSymbols bounds a workspace/symbol answer: clients query again
+// as the user types. Tests lower it.
+var maxWorkspaceSymbols = 200
+
+type symbolInformation struct {
+	Name          string   `json:"name"`
+	Kind          int      `json:"kind"`
+	Location      location `json:"location"`
+	ContainerName string   `json:"containerName,omitempty"`
+}
+
+// workspaceSymbols lists the declarations of the workspace index matching
+// query (case-insensitively, the best matches first: see
+// project.SymbolRank), at most maxWorkspaceSymbols; none before the index
+// is built.
+func (s *Server) workspaceSymbols(query string) []symbolInformation {
+	s.mu.Lock()
+	ix := s.index
+	s.mu.Unlock()
+	out := []symbolInformation{}
+	if ix == nil {
+		return out
+	}
+	query = strings.ToLower(strings.TrimPrefix(query, `\`))
+	type found struct {
+		name, container, path string
+		kind, rank            int
+		span                  syntax.Span
+	}
+	var matches []found
+	add := func(f found) {
+		if f.rank = project.SymbolRank(f.name, query); f.rank >= 0 {
+			matches = append(matches, f)
 		}
 	}
-	if int(span.End) > len(text) {
-		return nil // the file changed since it was indexed
+	for _, fs := range ix.Files() {
+		for _, c := range fs.Classes {
+			if c.Anonymous {
+				continue
+			}
+			kind := symbolClass
+			switch c.Kind {
+			case syntax.KindInterface:
+				kind = symbolInterface
+			case syntax.KindEnum:
+				kind = symbolEnum
+			}
+			add(found{name: c.FQN, path: fs.Path, kind: kind, span: c.Span})
+			for _, m := range c.Methods {
+				// A @method tag declares no span: the class stands for it.
+				add(found{name: c.FQN + "::" + m.Name, container: c.FQN, path: fs.Path, kind: symbolMethod, span: methodSpan(m, c)})
+			}
+		}
+		for _, f := range fs.Functions {
+			add(found{name: f.FQN, path: fs.Path, kind: symbolFunction, span: f.Span})
+		}
+		for _, k := range fs.Constants {
+			add(found{name: k.FQN, path: fs.Path, kind: symbolConstant, span: k.Span})
+		}
 	}
-	return &location{URI: pathURI(path), Range: toRange(syntax.NewLineIndex(text), span)}
+	slices.SortStableFunc(matches, func(a, b found) int {
+		return cmp.Or(cmp.Compare(a.rank, b.rank), strings.Compare(a.name, b.name), strings.Compare(a.path, b.path))
+	})
+	type file struct {
+		lines *syntax.LineIndex
+		size  int
+	}
+	files := map[string]file{}
+	for _, m := range matches {
+		if len(out) == maxWorkspaceSymbols {
+			break
+		}
+		f, read := files[m.path]
+		if !read {
+			if text, ok := s.textOf(m.path); ok {
+				f = file{syntax.NewLineIndex(text), len(text)}
+			}
+			files[m.path] = f
+		}
+		if f.lines == nil || int(m.span.End) > f.size {
+			continue // unreadable, or changed since it was indexed
+		}
+		li := f.lines
+		name := m.name
+		if m.container != "" {
+			name = strings.TrimPrefix(m.name, m.container+"::")
+		}
+		out = append(out, symbolInformation{Name: name, Kind: m.kind, Location: location{URI: pathURI(m.path), Range: toRange(li, m.span)}, ContainerName: m.container})
+	}
+	return out
 }
 
 // declarationAt returns the file and span of the declaration the name

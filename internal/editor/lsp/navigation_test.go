@@ -33,6 +33,12 @@ class Sub extends Repo
 {
     public function again() { return parent::find(1) ?? self::LIMIT; }
 }
+
+interface Shape {}
+
+enum Suit {}
+
+$anonymous = new class {};
 `
 
 const navigationMain = `<?php
@@ -231,6 +237,12 @@ func TestNavigationProtocol(t *testing.T) {
 	if res := cl.call(6, "textDocument/hover", "x"); res.Error == nil || res.Error.Code != codeInvalidParams {
 		t.Fatalf("invalid params: %+v", res)
 	}
+	if res := cl.call(7, "workspace/symbol", map[string]any{"query": "a"}); res.Error != nil || string(res.Result) != "[]" {
+		t.Fatalf("symbols without an index: %s %+v", res.Result, res.Error)
+	}
+	if res := cl.call(8, "workspace/symbol", "x"); res.Error == nil || res.Error.Code != codeInvalidParams {
+		t.Fatalf("invalid symbol params: %+v", res)
+	}
 }
 
 // Without a configuration, nothing is resolved.
@@ -254,5 +266,73 @@ func writeTestFile(t *testing.T, path, text string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWorkspaceSymbols(t *testing.T) {
+	dir := t.TempDir()
+	lib := filepath.Join(dir, "lib.php")
+	writeTestFile(t, lib, navigationLib)
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if got := s.workspaceSymbols("repo"); len(got) != 0 {
+		t.Fatalf("before the index: %+v", got)
+	}
+	if !s.beginIndexing() {
+		t.Fatal("no index wanted")
+	}
+	s.buildIndex()
+	line := func(marker string) int {
+		before, _, found := strings.Cut(navigationLib, marker)
+		if !found {
+			t.Fatalf("no %q in the library", marker)
+		}
+		return strings.Count(before, "\n")
+	}
+	type want struct {
+		name, container string
+		kind, line      int
+	}
+	for query, wants := range map[string][]want{
+		`\App\Repo`: {{"App\\Repo", "", symbolClass, line("class Repo\n")}, {"find", "App\\Repo", symbolMethod, line("public function find")}},
+		"FIND":      {{"find", "App\\Repo", symbolMethod, line("public function find")}},
+		"magic":     {{"magic", "App\\Repo", symbolMethod, line("class Repo\n")}},
+		"helper":    {{"App\\helper", "", symbolFunction, line("function helper")}},
+		"answer":    {{"App\\ANSWER", "", symbolConstant, line("const ANSWER")}},
+		"shape":     {{"App\\Shape", "", symbolInterface, line("interface Shape")}},
+		"suit":      {{"App\\Suit", "", symbolEnum, line("enum Suit")}},
+		"nothing":   nil,
+	} {
+		// The best matches first; a class's methods match its name too.
+		got := s.workspaceSymbols(query)
+		if len(got) < len(wants) || len(wants) == 0 && len(got) != 0 {
+			t.Errorf("%s: %+v", query, got)
+			continue
+		}
+		for i, w := range wants {
+			g := got[i]
+			if g.Name != w.name || g.ContainerName != w.container || g.Kind != w.kind || g.Location.URI != pathURI(lib) || g.Location.Range.Start.Line != w.line {
+				t.Errorf("%s #%d: %+v, want %+v", query, i, g, w)
+			}
+		}
+	}
+	// Exact names first, and no more than the bound.
+	defer func(max int) { maxWorkspaceSymbols = max }(maxWorkspaceSymbols)
+	maxWorkspaceSymbols = 2
+	if got := s.workspaceSymbols("app\\user"); len(got) != 1 || got[0].Name != "App\\User" {
+		t.Fatalf("exact: %+v", got)
+	}
+	if got := s.workspaceSymbols(""); len(got) != 2 {
+		t.Fatalf("bound: %+v", got)
+	}
+	// A file changed or gone since it was indexed lists nothing.
+	writeTestFile(t, lib, "<?php\n")
+	if got := s.workspaceSymbols("repo"); len(got) != 0 {
+		t.Fatalf("shortened: %+v", got)
+	}
+	if err := os.Remove(lib); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.workspaceSymbols("repo"); len(got) != 0 {
+		t.Fatalf("removed: %+v", got)
 	}
 }

@@ -138,6 +138,14 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			return l, nil
 		}
 		return nil, nil
+	case "workspace/symbol":
+		var p struct {
+			Query string `json:"query"`
+		}
+		if err := json.Unmarshal(m.Params, &p); err != nil {
+			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
+		}
+		return s.workspaceSymbols(p.Query), nil
 	case "workspace/executeCommand":
 		var p executeCommandParams
 		if err := json.Unmarshal(m.Params, &p); err != nil {

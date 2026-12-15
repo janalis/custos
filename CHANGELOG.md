@@ -20,13 +20,16 @@ versions follow [Semantic Versioning](https://semver.org/).
   `custos analyse --complexity`: only the Complexity rules, plus a time and
   space estimate for each callable.
 - LSP: hover shows the type inferred for the expression under the cursor,
-  and go to definition finds the declaration of a class, function,
-  constant, method or class constant.
+  go to definition finds the declaration of a class, function, constant,
+  method or class constant, and workspace symbols searches the project's
+  and its dependencies' declarations.
 - A rule option in `custos.json` or the editor settings that the rule
   does not have now produces a warning instead of being ignored silently.
 
 ### Fixed
 
+- MCP: `custos_type` on the variable an assignment writes reports the
+  assigned type instead of nothing.
 - The rule reference now lists the exceptions of 25 Complexity rules
   (`GrowingStringRescan`, the `Quadratic…` family and others), whose pages
   left that section out.
