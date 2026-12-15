@@ -401,23 +401,7 @@ func (s *Server) typeAt(snap *project.Snapshot, in Input) (Output, error) {
 		return nil, errors.New("byte offset outside the file")
 	}
 	file := syntax.ParseBest(in.Path, src, snap.Config.Parse())
-	var expr syntax.Expr
-	syntax.InspectFile(file, func(n syntax.Node) bool {
-		span := n.Span()
-		if offset < span.Start || offset >= span.End {
-			return false
-		}
-		switch n.(type) {
-		case *syntax.Identifier, *syntax.Name, *syntax.Arg, *syntax.ArgList:
-			return true
-		}
-		if e, ok := n.(syntax.Expr); ok {
-			if expr == nil || span.End-span.Start < expr.Span().End-expr.Span().Start {
-				expr = e
-			}
-		}
-		return true
-	})
+	expr := syntax.ExprAt(file, offset)
 	if expr == nil {
 		return Output{"resolved": false, "reason": "No expression at this position."}, nil
 	}

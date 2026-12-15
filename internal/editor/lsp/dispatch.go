@@ -122,6 +122,22 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			return nil, &rpcError{Code: codeInvalidParams, Message: "rangeFormatting needs a range"}
 		}
 		return s.formatting(p), nil
+	case "textDocument/hover", "textDocument/definition":
+		var p positionParams
+		if err := json.Unmarshal(m.Params, &p); err != nil {
+			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
+		}
+		// A typed nil would encode as a result, not as null.
+		if m.Method == "textDocument/hover" {
+			if h := s.hover(p); h != nil {
+				return h, nil
+			}
+			return nil, nil
+		}
+		if l := s.definition(p); l != nil {
+			return l, nil
+		}
+		return nil, nil
 	case "workspace/executeCommand":
 		var p executeCommandParams
 		if err := json.Unmarshal(m.Params, &p); err != nil {

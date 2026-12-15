@@ -173,6 +173,8 @@ type Server struct {
 	initOpts json.RawMessage
 	root     string
 	resolve  bool // client supports codeAction/resolve
+	// hoverMarkdown is set when the client renders Markdown hovers.
+	hoverMarkdown bool
 	// watchDynamic: client supports dynamic registration of file watchers.
 	watchDynamic bool
 	// watched holds the names watchedBases gave when the watchers were

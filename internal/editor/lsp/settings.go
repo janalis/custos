@@ -34,6 +34,7 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 	s.initOpts = p.InitializationOptions
 	s.resolve = p.Capabilities.TextDocument.CodeAction.ResolveSupport != nil
 	s.watchDynamic = p.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
+	s.hoverMarkdown = slices.Contains(p.Capabilities.TextDocument.Hover.ContentFormat, "markdown")
 	if err := s.configure(); err != nil {
 		// Started all the same, analyzing nothing: a client following the
 		// protocol would stop on a failed initialize, and the configuration
@@ -51,6 +52,8 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 			"executeCommandProvider":          map[string]any{"commands": []string{cmdFixFile, cmdFixRule}},
 			"documentFormattingProvider":      true,
 			"documentRangeFormattingProvider": true,
+			"hoverProvider":                   true,
+			"definitionProvider":              true,
 		},
 		"serverInfo": map[string]any{"name": "custos", "version": Version},
 	}, nil

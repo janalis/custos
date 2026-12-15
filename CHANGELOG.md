@@ -10,6 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - MCP: `custos_analyze` accepts `complexity: true`, which works like
   `custos analyse --complexity`: only the Complexity rules, plus a time and
   space estimate for each callable.
+- LSP: hover shows the type inferred for the expression under the cursor,
+  and go to definition finds the declaration of a class, function,
+  constant, method or class constant.
 
 ### Fixed
 

@@ -45,6 +45,9 @@ type initializeParams struct {
 					Properties []string `json:"properties"`
 				} `json:"resolveSupport"`
 			} `json:"codeAction"`
+			Hover struct {
+				ContentFormat []string `json:"contentFormat"`
+			} `json:"hover"`
 		} `json:"textDocument"`
 	} `json:"capabilities"`
 }
