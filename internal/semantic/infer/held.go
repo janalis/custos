@@ -10,10 +10,10 @@ import (
 
 // HeldType is the type expr holds where it stands. The target of an
 // assignment holds what it is assigned rather than what it held before:
-// a variable, and an element of an array (or of nothing yet, which the
-// write makes an array). A property declared with a native type holds that
-// type, which PHP converts the value to; an element of an object or a
-// string keeps the type reading it gives.
+// a variable, and an element of an array or of what the write makes one
+// (nothing yet, null, or mixed). A property declared with a native type
+// holds its declared type, which PHP converts the value to; an element of
+// an object or a string keeps the type reading it gives.
 func (e *Env) HeldType(expr syntax.Expr) types.Type {
 	a := syntax.AssignmentOf(e.File, expr)
 	if a == nil {
@@ -23,11 +23,11 @@ func (e *Env) HeldType(expr syntax.Expr) types.Type {
 	case *syntax.Variable:
 		return e.TypeOf(a)
 	case *syntax.ArrayDimFetch:
-		if base := e.TypeOf(n.Var); base.IsUnknown() || base.IsArrayLike() {
+		if base := e.TypeOf(n.Var).Without("null", "mixed"); base.IsUnknown() || base.IsArrayLike() {
 			return e.TypeOf(a)
 		}
 	case *syntax.PropertyFetch, *syntax.StaticPropertyFetch:
-		if t := e.nativePropertyType(expr); !t.IsUnknown() {
+		if t := e.declaredPropertyType(expr); !t.IsUnknown() {
 			return t
 		}
 		return e.TypeOf(a)
@@ -35,9 +35,10 @@ func (e *Env) HeldType(expr syntax.Expr) types.Type {
 	return e.TypeOf(expr)
 }
 
-// nativePropertyType is the native type the property fetch expr is
-// declared with, unnarrowed; unknown when any class it may read lacks one.
-func (e *Env) nativePropertyType(expr syntax.Expr) types.Type {
+// declaredPropertyType is the type the property fetch expr is declared
+// with, unnarrowed (its PHPDoc refining it outside the native
+// environment); unknown when a class it may read declares no native type.
+func (e *Env) declaredPropertyType(expr syntax.Expr) types.Type {
 	type owner struct {
 		p   *index.Property
 		cls string
@@ -51,7 +52,8 @@ func (e *Env) nativePropertyType(expr syntax.Expr) types.Type {
 		}
 		has := func(c string) bool { return e.Index.FindProperty(c, id.Value, e.PHP) != nil }
 		classes := e.memberClasses(e.chainReceiver(n.Var, n.NullSafe), has)
-		if trait := e.traitThis(n.Var); trait != "" {
+		// A trait's own property, whatever class it requires.
+		if trait := e.traitThis(n.Var); trait != "" && has(trait) {
 			classes = []string{trait}
 		}
 		for _, cls := range classes {
@@ -72,7 +74,7 @@ func (e *Env) nativePropertyType(expr syntax.Expr) types.Type {
 		if o.p == nil || o.p.Type == "" {
 			return types.Unknown
 		}
-		ts = append(ts, e.bindMember(e.parsedType(o.p.Type), o.p.Class, o.p.TypeClass, o.cls))
+		ts = append(ts, e.propType(o.p, o.cls))
 	}
 	if len(ts) == 0 {
 		return types.Unknown

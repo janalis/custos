@@ -16,6 +16,11 @@ import (
 // a property whose type is known.
 func TestHeldType(t *testing.T) {
 	src := `<?php
+class Base { protected int $n; }
+/** @phpstan-require-extends Base */
+trait R {
+    function r() { $this->n = '5'; }
+}
 trait T {
     public int $t;
     public static string $ts;
@@ -29,8 +34,14 @@ class C {
     public $d;
     public static ?int $s;
     public ?C $c;
+    /** @var list<C> */
+    public array $items;
+    function mixed(): mixed { return 1; }
     function m(\ArrayAccess $o, string $str, $x, C&\Countable $both) {
         $both->f = 2;
+        $z = null; $z[] = 1;
+        $this->items = [];
+        $m = $this->mixed(); $m['k'] = 1;
         $v = 'a';
         $a = []; $a['k'] = 1;
         $n['k'] = true;
@@ -70,6 +81,10 @@ class C {
 		"$x->q = ":         "int",
 		"static::${$x} = ": "int",
 		"$v;":              "string",
+		"$z[] = ":          "int",
+		"$m['k'] = ":       "int",
+		"$this->items = ":  `\C[]`,
+		"$this->n = ":      "int",
 		"self::$ts = ":     "string",
 		"$both->f = ":      "float",
 		"[$l] = ":          "array",
@@ -87,6 +102,12 @@ class C {
 		}
 		if got := env.HeldType(target).String(); got != want {
 			t.Errorf("%s: %s, want %s", marker, got, want)
+		}
+		// The native environment ignores the PHPDoc refining a property.
+		if marker == "$this->items = " {
+			if got := env.Native().HeldType(target).String(); got != "array" {
+				t.Errorf("native %s: %s", marker, got)
+			}
 		}
 	}
 }
