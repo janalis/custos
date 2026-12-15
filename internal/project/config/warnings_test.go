@@ -41,3 +41,16 @@ func TestUnknownOptionWarnings(t *testing.T) {
 		t.Fatalf("project warnings once: %q, %v", again.Warnings, err)
 	}
 }
+
+// A rule outside the catalogue reads options it need not declare: setting
+// one is no warning.
+func TestAddedRuleOptionsNoWarning(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(`{"rules": {"Embedded": {"options": {"limit": 3}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(dir, embedded{})
+	if err != nil || len(c.Warnings) != 0 {
+		t.Fatalf("%q, %v", c.Warnings, err)
+	}
+}

@@ -235,7 +235,10 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 		if !ok {
 			return nil, fmt.Errorf("config: unknown rule %q", id)
 		}
-		c.Warnings = append(c.Warnings, unknownOptions(m.ID, m.Options, rs.Options)...)
+		// Rules outside the catalogue read options they need not declare.
+		if _, catalogue := meta.Lookup(m.ID); catalogue {
+			c.Warnings = append(c.Warnings, unknownOptions(m.ID, m.Options, rs.Options)...)
+		}
 		rc := analysis.RuleConfig{Enabled: rs.Enabled, Options: rs.Options}
 		switch rs.Severity {
 		case "":
