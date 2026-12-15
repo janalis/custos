@@ -328,7 +328,8 @@ func (s *Server) buildIndex() {
 			changes = indexBuffers(ix, cfg, s.docs, s.bufferURIs(), buffers, parsed)
 			s.engine = s.engine.WithIndex(ix)
 			s.index, s.worldKey, s.worldStamp = ix, worldKey, worldStamp
-			s.flowEpoch++ // the build in use read the index replaced
+			s.symbols = nil // it holds the index replaced
+			s.flowEpoch++   // the build in use read the index replaced
 			s.indexFlowPending, epoch = s.flowEpoch, s.flowEpoch
 			s.flowTypedStates = nil
 			s.indexing = false

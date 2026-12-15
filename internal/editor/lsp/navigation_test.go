@@ -381,4 +381,12 @@ func TestWorkspaceSymbolsVendor(t *testing.T) {
 	if got := s.workspaceSymbols("draft"); len(got) != 0 || s.symbols == first {
 		t.Fatalf("unsaved buffer listed, or list kept: %+v", got)
 	}
+	// A new index lets the list of the old one go.
+	if !s.beginIndexing() {
+		t.Fatal("no index wanted")
+	}
+	s.buildIndex()
+	if s.symbols != nil {
+		t.Fatal("list of the replaced index kept")
+	}
 }

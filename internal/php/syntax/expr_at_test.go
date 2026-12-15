@@ -37,8 +37,7 @@ func TestAssignmentOf(t *testing.T) {
 	if got := AssignmentOf(f, b); got != nil {
 		t.Fatalf("value: %v", got)
 	}
-	// A property keeps its declared type.
-	if got := AssignmentOf(f, ExprAt(f, uint32(strings.Index(src, "p =")))); got != nil {
-		t.Fatalf("property: %v", got)
+	if got := AssignmentOf(f, ExprAt(f, uint32(strings.Index(src, "p =")))); got == nil {
+		t.Fatal("property target")
 	}
 }

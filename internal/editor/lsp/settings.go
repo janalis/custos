@@ -246,7 +246,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 		// Read another way, kept unread (its world not followed) while no
 		// rule needed it, or another project's: none read until built
 		// again.
-		s.index = nil
+		s.index, s.symbols = nil, nil
 		s.flow = nil
 	}
 	if flowEnabled {
