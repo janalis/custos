@@ -8,6 +8,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const sample = `<?php
@@ -30,19 +31,10 @@ function distinctLength(string $text) {
 }
 `
 
-func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: version, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
 	for _, source := range []string{sample, strings.NewReplacer("strlen(", "\\strlen(", "array_fill(", "\\array_fill(").Replace(sample), strings.Replace(sample, "function distinctLength", "class Example{function distinctLength", 1) + "}", strings.Replace(sample, "function distinctLength", "$run=function", 1) + ";"} {
-		e := engine(t, phpversion.PHP80)
+		e := ruletest.Engine(t, New(), phpversion.PHP80)
 		got := e.Analyze(syntax.ParseBest("lis.php", []byte(source), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
 			t.Fatalf("%s: %+v", source, got)
@@ -120,46 +112,46 @@ func TestBoundaries(t *testing.T) {
 		if strings.Contains(change[1], "$run=") {
 			src += ";"
 		}
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("boundary.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("boundary.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatalf("%s: %+v", src, got)
 		}
 	}
 	for _, prefix := range []string{`declare(ticks=1);`, `namespace Shadow;function strlen($value){return 1;}`} {
 		src := strings.Replace(sample, "<?php", "<?php "+prefix, 1)
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("barrier.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("barrier.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(got)
 		}
 	}
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("line.php", []byte(sample+`function observe(){return __LINE__;}`), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("line.php", []byte(sample+`function observe(){return __LINE__;}`), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 	for _, capture := range []string{"&$best", "&$external", "$best", "$i", "$seen"} {
 		src := strings.Replace(sample, "function distinctLength(string $text)", "$run=function(string $text)use("+capture+")", 1) + ";"
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(capture, got)
 		}
 	}
-	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 	if node, fixes := inspect(&analysis.Context{PHP: phpversion.PHP80}, &syntax.File{}); node != nil || len(fixes) != 0 {
 		t.Fatal("noncallable accepted")
 	}
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("empty.php", []byte("<?php function emptyBody(){}"), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("empty.php", []byte("<?php function emptyBody(){}"), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
 
 func TestFreshName(t *testing.T) {
 	src := strings.ReplaceAll(sample, "$best", "$__custosLast")
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("name.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("name.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || !strings.Contains(got[0].Fixes[0].Edits()[0].NewText, "$__custos1_Last") {
 		t.Fatal(got)
 	}
 }
 
 func BenchmarkDistinct(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	file := syntax.ParseBest("lis.php", []byte(sample), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -170,7 +162,7 @@ func BenchmarkDistinct(b *testing.B) {
 
 func TestBareIf(t *testing.T) {
 	src := strings.Replace(sample, "if ($j - $i + 1 > $best) {\n                $best = $j - $i + 1;\n            }", "if ($j - $i + 1 > $best) $best = $j - $i + 1;", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

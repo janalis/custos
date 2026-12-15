@@ -3,8 +3,8 @@ package decompressionfailureconsumed
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // A result computed from a project call or a property is guarded by the facts
@@ -33,10 +33,7 @@ func TestLocalGuardWalk(t *testing.T) {
 		{"finally after guarded return", produce + "try{if($n===false){return;}}finally{strlen($n);}", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"DecompressionFailureConsumed"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("guard.php", []byte("<?php function f($b,$x){"+tc.source+"}"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("invalid source: %+v", f.Errors)

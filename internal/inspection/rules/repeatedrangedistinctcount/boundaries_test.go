@@ -6,10 +6,11 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`array_unique(array_slice($values,$query[0],$query[1]))`, `array_slice($values,$query[0],$query[1])`},
 		{`array_unique(array_slice($values,$query[0],$query[1]))`, `array_unique(array_slice($values,$query[0],$query[1]),SORT_NUMERIC)`},
@@ -87,7 +88,7 @@ func TestReportedVariants(t *testing.T) {
 		strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1),
 		strings.Replace(original, "{$result[]=count(array_unique(array_slice($values,$query[0],$query[1])));}", "$result[]=count(array_unique(array_slice($values,$query[0],$query[1])));", 1),
 	} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("variant.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("variant.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
 		}
@@ -96,7 +97,7 @@ func TestReportedVariants(t *testing.T) {
 
 func TestShadowedBuiltin(t *testing.T) {
 	src := `<?php namespace Custom; function count($a){return 0;} ` + strings.TrimPrefix(original, "<?php ")
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
 		t.Fatal(got)
 	}
 }

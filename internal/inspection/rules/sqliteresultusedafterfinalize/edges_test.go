@@ -3,8 +3,8 @@ package sqliteresultusedafterfinalize
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestEdges(t *testing.T) {
@@ -16,10 +16,7 @@ func TestEdges(t *testing.T) {
 		{"function f(SQLite3Result $r){if($r->finalize()){$r->columnName(0);}}", 1},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"SqliteResultUsedAfterFinalize"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("edges.php", []byte("<?php "+tc.src), syntax.Options{})
 			got := e.Analyze(f)
 			if len(got) != tc.want {

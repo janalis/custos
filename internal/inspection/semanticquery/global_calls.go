@@ -49,3 +49,23 @@ func NativeBuiltin(ctx *analysis.Context, call *syntax.FuncCall, name string) bo
 	// needs the available declaration, rather than one lookup per rule.
 	return ctx.GlobalFunctionName(call) == name && !call.Args.Partial() && NativeBuiltinName(ctx, call) == name
 }
+
+// GlobalCallArgs returns the argument values of e when it is a call to the
+// global function name (see GlobalCall) written with exactly n plain
+// positional arguments: no names, unpacking or by-reference markers. It
+// returns nil for anything else.
+func GlobalCallArgs(ctx *analysis.Context, e syntax.Node, name string, n int) []syntax.Expr {
+	call, _ := GlobalCall(ctx, e, name)
+	if call == nil || call.Args == nil || len(call.Args.Args) != n {
+		return nil
+	}
+	values := make([]syntax.Expr, n)
+	for i, written := range call.Args.Args {
+		arg, ok := written.(*syntax.Arg)
+		if !ok || arg.Name != nil || arg.ByRef || arg.Unpack || arg.Value == nil {
+			return nil
+		}
+		values[i] = arg.Value
+	}
+	return values
+}

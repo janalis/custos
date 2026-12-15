@@ -508,7 +508,7 @@ func (c *magicCheck) forwards() int {
 // redoes reports whether the constructor does itself everything the parent
 // constructor does to the object (inits, see index.Method.Inits) when that
 // includes calling methods of the object: it re-implements the parent's
-// initialisation (Symfony's DescriptorHelper registers its own descriptors)
+// initialization (Symfony's DescriptorHelper registers its own descriptors)
 // instead of forgetting it (custos, see Divergences).
 func (c *magicCheck) redoes(inits []string) bool {
 	calls := false
@@ -653,9 +653,9 @@ func (c *magicCheck) ownMethod(call syntax.Node) *syntax.Method {
 	return nil
 }
 
-// normaliseMagicType maps self to the containing class and typed arrays
+// normalizeMagicType maps self to the containing class and typed arrays
 // (`string[]`) to array.
-func (c *magicCheck) normaliseMagicType(t types.Type) []string {
+func (c *magicCheck) normalizeMagicType(t types.Type) []string {
 	var out []string
 	for _, a := range t.Atoms() {
 		if a == "self" && c.fqn != "" {
@@ -695,7 +695,7 @@ func (c *magicCheck) returns(allowed ...string) {
 	if c.m.ReturnType != nil {
 		at := c.m.ReturnType.Span().Start
 		t := types.FromNode(c.m.ReturnType, func(w string) string { return c.ctx.Names().Class(w, at) })
-		if bad := offending(c.normaliseMagicType(t)); len(bad) > 0 {
+		if bad := offending(c.normalizeMagicType(t)); len(bad) > 0 {
 			c.report(msg(bad))
 		}
 		return
@@ -721,7 +721,7 @@ func (c *magicCheck) returns(allowed ...string) {
 		if t.IsUnknown() || t.Has("mixed") { // mixed may well be the right type
 			return
 		}
-		if bad := offending(c.normaliseMagicType(t)); len(bad) > 0 {
+		if bad := offending(c.normalizeMagicType(t)); len(bad) > 0 {
 			c.ctx.ReportNode(r, msg(bad))
 		}
 	})

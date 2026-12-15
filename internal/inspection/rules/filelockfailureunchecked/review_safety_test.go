@@ -3,8 +3,8 @@ package filelockfailureunchecked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewLockResultTests pins which tests of a flock result establish the
@@ -44,10 +44,7 @@ func TestReviewLockResultTests(t *testing.T) {
 		{"numeric comparison", "function f($h){$ok=flock($h,LOCK_EX);if($ok===0){return;}fwrite($h,'x');}", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FileLockFailureUnchecked"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d findings, want %d: %+v", len(got), tc.want, got)

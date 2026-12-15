@@ -4,15 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestFixRequiresRecognizedResults(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	src := "<?php function collect(array $xs) { $out=[]; foreach($xs as $x) { $out=array_merge($out,[$x]); } return $out; }"
 	for _, change := range [][2]string{{"$out=[]; ", ""}, {"$out=array_merge", "$out=/* preserve */array_merge"}} {
 		text := strings.Replace(src, change[0], change[1], 1)

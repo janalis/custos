@@ -3,15 +3,12 @@ package nestedpdotransactionwithoutsavepoint
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewSafety(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"NestedPdoTransactionWithoutSavepoint"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	const open = "<?php $p = new PDO('sqlite::memory:'); $p->beginTransaction(); "
 	for _, tc := range []struct {
 		name, statement string

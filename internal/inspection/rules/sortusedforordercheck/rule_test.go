@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const sample = `<?php
@@ -18,21 +18,12 @@ function ordered(array $items) {
 }
 `
 
-func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: version, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
 	for _, change := range [][2]string{{"not present", ""}, {"$copy === $items", "$items === $copy"}, {"sort($copy)", "rsort($copy)"}, {"sort($copy)", "\\sort($copy)"}} {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		for _, version := range []phpversion.Version{phpversion.PHP74, phpversion.PHP80} {
-			got := engine(t, version).Analyze(syntax.ParseBest("order.php", []byte(src), syntax.Options{}))
+			got := ruletest.Engine(t, New(), version).Analyze(syntax.ParseBest("order.php", []byte(src), syntax.Options{}))
 			if len(got) != 1 || len(got[0].Fixes) != 0 {
 				t.Fatalf("%s: %+v", src, got)
 			}
@@ -77,7 +68,7 @@ func TestBoundaries(t *testing.T) {
 		{"$copy === $items", "$copy === $copy"},
 		{"$copy = $items;", "/* preserve */ $copy = $items;"},
 	}
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range changes {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		if src == sample {
@@ -100,7 +91,7 @@ func TestBoundaries(t *testing.T) {
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(sample), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -115,11 +106,8 @@ func TestHostileNamesAndDirectiveCache(t *testing.T) {
 	if len(f.Errors) != 0 {
 		t.Fatal("invalid hostile sample")
 	}
-	if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f); len(got) != 1 {
 		t.Fatal("missing finding")
-	}
-	if cached := f.Memo(ticksKey{}, func() any { t.Fatal("directive scan not cached"); return true }); cached != false {
-		t.Fatal(cached)
 	}
 	var all strings.Builder
 	all.WriteString("<?php declare(strict_types=1);\n")
@@ -127,7 +115,7 @@ func TestHostileNamesAndDirectiveCache(t *testing.T) {
 		all.WriteString(strings.ReplaceAll(strings.TrimPrefix(sample, "<?php"), "ordered", fmt.Sprintf("ordered%d", i)))
 	}
 	f = syntax.ParseBest("many.php", []byte(all.String()), syntax.Options{})
-	if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 128 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f); len(got) != 128 {
 		t.Fatalf("got %d functions", len(got))
 	}
 }

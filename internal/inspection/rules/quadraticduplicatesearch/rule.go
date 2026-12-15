@@ -24,23 +24,23 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if outer.ByRef {
 		return
 	}
-	inner, ok := only(outer.Body).(*syntax.Foreach)
+	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.Foreach)
 	if !ok || inner.ByRef {
 		return
 	}
-	source := variable(outer.Expr)
-	if source == "" || variable(inner.Expr) != source {
+	source := astquery.BareVariableName(outer.Expr)
+	if source == "" || astquery.BareVariableName(inner.Expr) != source {
 		return
 	}
-	left, right := variable(outer.Value), variable(inner.Value)
-	k1, k2 := variable(outer.Key), variable(inner.Key)
+	left, right := astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)
+	k1, k2 := astquery.BareVariableName(outer.Key), astquery.BareVariableName(inner.Key)
 	if source == left || source == right || source == k1 || source == k2 {
 		return
 	}
 	if left == "" || right == "" || left == right || k1 == "" || k2 == "" || k1 == k2 || k1 == left || k1 == right || k2 == left || k2 == right {
 		return
 	}
-	test, ok := only(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || len(test.ElseIfs) != 0 || test.Else != nil {
 		return
 	}
@@ -56,7 +56,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || eq.Op.Kind != syntax.TIsIdentical || !compares(eq, left, right) {
 		return
 	}
-	ret, ok := only(test.Body).(*syntax.Return)
+	ret, ok := astquery.SoleStatement(test.Body).(*syntax.Return)
 	if !ok || ret.Expr == nil || !strings.EqualFold(string(ctx.File.Src[ret.Expr.Span().Start:ret.Expr.Span().End]), "true") {
 		return
 	}
@@ -67,26 +67,9 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 // written in either order.
 func compares(cmp *syntax.Binary, a, b string) bool {
 	_, _, ok := astquery.Operands(cmp, func(first, second syntax.Expr) bool {
-		return variable(first) == a && variable(second) == b
+		return astquery.BareVariableName(first) == a && astquery.BareVariableName(second) == b
 	})
 	return ok
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func only(body syntax.Stmt) syntax.Stmt {
-	if b, ok := body.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return body
 }
 
 // conditional reports whether n sits on a conditional path of its callable;

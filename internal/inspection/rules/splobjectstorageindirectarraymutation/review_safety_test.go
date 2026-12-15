@@ -3,8 +3,8 @@ package splobjectstorageindirectarraymutation
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewReplacedValue covers writes that may replace the stored array
@@ -38,10 +38,7 @@ func TestReviewReplacedValue(t *testing.T) {
 		{"unrelated argument", "$q->attach('label');$s[$o]['c']=2;", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"SplObjectStorageIndirectArrayMutation"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			for _, src := range []string{"<?php " + head + tc.src, "<?php function f($c,$p,$q,$m,$other){" + head + tc.src + "}"} {
 				f := syntax.Parse("review.php", []byte(src), syntax.Options{})
 				if len(f.Errors) > 0 {

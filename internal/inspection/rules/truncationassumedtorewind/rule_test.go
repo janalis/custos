@@ -14,6 +14,7 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/conformance"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestContracts(t *testing.T) {
@@ -103,10 +104,7 @@ func TestContracts(t *testing.T) {
 }
 
 func TestUnknownAndShadowed(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"TruncationAssumedToRewind"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	f := syntax.Parse("edge.php", []byte(`<?php namespace Local; class SplQueue { function dequeue() {} } class SplFixedArray { function __construct($n) {} } class WeakMap {} class ReflectionFunction { function __construct($s) {} function invokeArgs($a) {} } class Attribute {} class Override {} function fseek($s,$n){} function readdir($s){} function fputcsv($s,$r){} function unknown($v) {} function test($x,$fp) { $x->dequeue(); $x->extract(); $x->top(); $x->getName(); $x->invokeArgs([]); $x->setSize(0); $x->fgetcsv(); $x->fputcsv([]); $x->setCsvControl(); $x[9]=1; $x[$fp]=[]; $x[$fp][0]++; foreach($x as $v){} if(fseek($fp,0)){} while(readdir($fp)){} fputcsv($fp,[]); echo unknown($x); } new SplQueue(); new SplFixedArray(1); new ReflectionFunction('test'); #[Attribute] class Annotated{} #[Override] function method() {}`), syntax.Options{})
 	if got := e.Analyze(f); len(got) != 0 {
 		t.Fatalf("unknown/shadowed: %+v", got)
@@ -123,10 +121,7 @@ func TestEdges(t *testing.T) {
 		{"$f=fopen($p,'w+');if($f===false){return;}fseek($f,$offset);if(ftruncate($f,0)){fwrite($f,'x');}", 0},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"TruncationAssumedToRewind"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("edge.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)
@@ -149,10 +144,7 @@ func TestVersionAndOtherEdges(t *testing.T) {
 		{"$f=fopen($p,'w+');if($f===false){return;}if(fseek($f,0)===0){fwrite($f,$unknown);if(ftruncate($f,0)){fwrite($f,'x');}}", 0, "8.4"},
 	} {
 		t.Run(tc.src+tc.php, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.MustParse(tc.php), Only: []string{"TruncationAssumedToRewind"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), phpversion.MustParse(tc.php))
 			f := syntax.Parse("edge.php", []byte("<?php "+tc.src), syntax.Options{})
 			if got := e.Analyze(f); len(got) != tc.want {
 				t.Fatalf("got %d want %d: %+v", len(got), tc.want, got)
@@ -182,10 +174,7 @@ func TestReviewSafety(t *testing.T) {
 		{"unknown mode", "$f=fopen($p,$mode);" + guard, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"TruncationAssumedToRewind"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("review.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)

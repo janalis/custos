@@ -2,8 +2,6 @@
 package repeatedgroupedsum
 
 import (
-	"strings"
-
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -28,23 +26,6 @@ type groupedSum struct {
 	outer *syntax.Foreach
 }
 
-func variable(n syntax.Node) string {
-	if v, ok := n.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func sole(n syntax.Stmt) syntax.Stmt {
-	if b, ok := n.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return n
-}
-
 func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 	no := groupedSum{}
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(file, fn.Body.Span()) {
@@ -55,7 +36,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 			return no, false
 		}
 	}
-	if hasTicks(file) {
+	if astquery.DeclaresTicks(file) {
 		return no, false
 	}
 	observable := false
@@ -80,12 +61,12 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 	if !ok || len(empty.Items) != 0 {
 		return no, false
 	}
-	out := variable(assign.Var)
+	out := astquery.BareVariableName(assign.Var)
 	if out == "" {
 		return no, false
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != fn.Params[0].Var.Name {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != fn.Params[0].Var.Name {
 		return no, false
 	}
 	outerBody, ok := outer.Body.(*syntax.Block)
@@ -100,23 +81,23 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 	if !ok || countAssign.ByRef || countAssign.Op.Kind != syntax.TEqual {
 		return no, false
 	}
-	counter := variable(countAssign.Var)
+	counter := astquery.BareVariableName(countAssign.Var)
 	zero, ok := countAssign.Value.(*syntax.Literal)
 	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
 		return no, false
 	}
 	inner, ok := outerBody.Stmts[1].(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || variable(inner.Expr) != fn.Params[1].Var.Name {
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != fn.Params[1].Var.Name {
 		return no, false
 	}
 	seen := map[string]bool{}
-	for _, name := range []string{out, counter, fn.Params[0].Var.Name, fn.Params[1].Var.Name, variable(outer.Value), variable(inner.Value)} {
+	for _, name := range []string{out, counter, fn.Params[0].Var.Name, fn.Params[1].Var.Name, astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)} {
 		if name == "" || seen[name] {
 			return no, false
 		}
 		seen[name] = true
 	}
-	test, ok := sole(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) > 0 {
 		return no, false
 	}
@@ -124,28 +105,30 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 	if !ok || eq.Op.Kind != syntax.TIsIdentical {
 		return no, false
 	}
-	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool { return variable(second) == variable(outer.Value) })
+	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool {
+		return astquery.BareVariableName(second) == astquery.BareVariableName(outer.Value)
+	})
 	if !ok {
 		return no, false
 	}
 	fetch, ok := read.(*syntax.ArrayDimFetch)
-	if !ok || variable(fetch.Var) != variable(inner.Value) {
+	if !ok || astquery.BareVariableName(fetch.Var) != astquery.BareVariableName(inner.Value) {
 		return no, false
 	}
 	field, ok := fetch.Dim.(*syntax.Literal)
 	if !ok || field.LitKind != syntax.LitString {
 		return no, false
 	}
-	stmt, ok := sole(test.Body).(*syntax.ExprStmt)
+	stmt, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return no, false
 	}
 	add, ok := stmt.Expr.(*syntax.Assign)
-	if !ok || add.ByRef || add.Op.Kind != syntax.TPlusEqual || variable(add.Var) != counter {
+	if !ok || add.ByRef || add.Op.Kind != syntax.TPlusEqual || astquery.BareVariableName(add.Var) != counter {
 		return no, false
 	}
 	amountFetch, ok := add.Value.(*syntax.ArrayDimFetch)
-	if !ok || variable(amountFetch.Var) != variable(inner.Value) {
+	if !ok || astquery.BareVariableName(amountFetch.Var) != astquery.BareVariableName(inner.Value) {
 		return no, false
 	}
 	amount, ok := amountFetch.Dim.(*syntax.Literal)
@@ -158,35 +141,16 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 		return no, false
 	}
 	outputAssign, ok := output.Expr.(*syntax.Assign)
-	if !ok || outputAssign.ByRef || outputAssign.Op.Kind != syntax.TEqual || variable(outputAssign.Value) != counter {
+	if !ok || outputAssign.ByRef || outputAssign.Op.Kind != syntax.TEqual || astquery.BareVariableName(outputAssign.Value) != counter {
 		return no, false
 	}
 	group, ok := outputAssign.Var.(*syntax.ArrayDimFetch)
-	if !ok || variable(group.Var) != out || variable(group.Dim) != variable(outer.Value) {
+	if !ok || astquery.BareVariableName(group.Var) != out || astquery.BareVariableName(group.Dim) != astquery.BareVariableName(outer.Value) {
 		return no, false
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return no, false
 	}
 	return groupedSum{outer}, true
-}
-
-type ticksKey struct{}
-
-func hasTicks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

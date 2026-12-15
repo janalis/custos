@@ -69,40 +69,6 @@ func source(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }
 
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok && v.NameExpr == nil {
-		return v.Name
-	}
-	return ""
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	statement, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	assign, ok := statement.Expr.(*syntax.Assign)
-	if !ok || assign.ByRef || assign.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return assign
-}
-
-func statements(s syntax.Stmt) []syntax.Stmt {
-	if block, ok := s.(*syntax.Block); ok {
-		return block.Stmts
-	}
-	return []syntax.Stmt{s}
-}
-
-func only(s syntax.Stmt) syntax.Stmt {
-	body := statements(s)
-	if len(body) == 1 {
-		return body[0]
-	}
-	return nil
-}
-
 func integer(e syntax.Expr, raw string) bool {
 	literal, ok := e.(*syntax.Literal)
 	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
@@ -110,23 +76,7 @@ func integer(e syntax.Expr, raw string) bool {
 
 func at(e syntax.Expr, name, index string) bool {
 	fetch, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !fetch.Curly && variable(fetch.Var) == name && variable(fetch.Dim) == index
-}
-
-func nativeArgs(ctx *analysis.Context, e syntax.Expr, name string, count int) []syntax.Expr {
-	call, _ := semanticquery.GlobalCall(ctx, e, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != count {
-		return nil
-	}
-	args := make([]syntax.Expr, count)
-	for index, written := range call.Args.Args {
-		arg, ok := written.(*syntax.Arg)
-		if !ok || arg.Name != nil || arg.ByRef || arg.Unpack {
-			return nil
-		}
-		args[index] = arg.Value
-	}
-	return args
+	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.BareVariableName(fetch.Dim) == index
 }
 
 func loopIndex(loop *syntax.For, limit, start string) string {
@@ -141,16 +91,16 @@ func loopIndex(loop *syntax.For, limit, start string) string {
 		if !integer(init.Value, "0") {
 			return ""
 		}
-	} else if variable(init.Value) != start {
+	} else if astquery.BareVariableName(init.Value) != start {
 		return ""
 	}
-	index := variable(init.Var)
+	index := astquery.BareVariableName(init.Var)
 	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TLess || variable(cond.Left) != index || variable(cond.Right) != limit {
+	if !ok || cond.Op.Kind != syntax.TLess || astquery.BareVariableName(cond.Left) != index || astquery.BareVariableName(cond.Right) != limit {
 		return ""
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != index {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
 		return ""
 	}
 	return index
@@ -162,20 +112,20 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	input := p.Var.Name
-	sizeInit := assignment(body.Stmts[0])
+	sizeInit := astquery.PlainAssignStmt(body.Stmts[0])
 	if sizeInit == nil {
 		return nil
 	}
-	size := variable(sizeInit.Var)
-	args := nativeArgs(ctx, sizeInit.Value, "count", 1)
-	if args == nil || variable(args[0]) != input {
+	size := astquery.BareVariableName(sizeInit.Var)
+	args := semanticquery.GlobalCallArgs(ctx, sizeInit.Value, "count", 1)
+	if args == nil || astquery.BareVariableName(args[0]) != input {
 		return nil
 	}
-	bestInit := assignment(body.Stmts[1])
+	bestInit := astquery.PlainAssignStmt(body.Stmts[1])
 	if bestInit == nil || !integer(bestInit.Value, "0") {
 		return nil
 	}
-	best := variable(bestInit.Var)
+	best := astquery.BareVariableName(bestInit.Var)
 	outer, ok := body.Stmts[2].(*syntax.For)
 	if !ok {
 		return nil
@@ -184,15 +134,15 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if i == "" {
 		return nil
 	}
-	outerBody := statements(outer.Body)
+	outerBody := astquery.StatementList(outer.Body)
 	if len(outerBody) != 2 {
 		return nil
 	}
-	minInit := assignment(outerBody[0])
+	minInit := astquery.PlainAssignStmt(outerBody[0])
 	if minInit == nil || !semanticquery.ReadsGlobalConstant(ctx, minInit.Value, "PHP_INT_MAX") {
 		return nil
 	}
-	minimum := variable(minInit.Var)
+	minimum := astquery.BareVariableName(minInit.Var)
 	inner, ok := outerBody[1].(*syntax.For)
 	if !ok {
 		return nil
@@ -201,13 +151,13 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if j == "" {
 		return nil
 	}
-	innerBody := statements(inner.Body)
+	innerBody := astquery.StatementList(inner.Body)
 	if len(innerBody) != 3 {
 		return nil
 	}
-	if lower := assignment(innerBody[0]); lower != nil {
-		args := nativeArgs(ctx, lower.Value, "min", 2)
-		if variable(lower.Var) != minimum || args == nil || variable(args[0]) != minimum || !at(args[1], input, j) {
+	if lower := astquery.PlainAssignStmt(innerBody[0]); lower != nil {
+		args := semanticquery.GlobalCallArgs(ctx, lower.Value, "min", 2)
+		if astquery.BareVariableName(lower.Var) != minimum || args == nil || astquery.BareVariableName(args[0]) != minimum || !at(args[1], input, j) {
 			return nil
 		}
 	} else {
@@ -216,26 +166,26 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 			return nil
 		}
 		condition, ok := lower.Cond.(*syntax.Binary)
-		if !ok || condition.Op.Kind != syntax.TLess || !at(condition.Left, input, j) || variable(condition.Right) != minimum {
+		if !ok || condition.Op.Kind != syntax.TLess || !at(condition.Left, input, j) || astquery.BareVariableName(condition.Right) != minimum {
 			return nil
 		}
-		saveMin := assignment(only(lower.Body))
-		if saveMin == nil || variable(saveMin.Var) != minimum || !at(saveMin.Value, input, j) {
+		saveMin := astquery.PlainAssignStmt(astquery.SoleStatement(lower.Body))
+		if saveMin == nil || astquery.BareVariableName(saveMin.Var) != minimum || !at(saveMin.Value, input, j) {
 			return nil
 		}
 	}
-	areaInit := assignment(innerBody[1])
+	areaInit := astquery.PlainAssignStmt(innerBody[1])
 	if areaInit == nil {
 		return nil
 	}
-	area := variable(areaInit.Var)
+	area := astquery.BareVariableName(areaInit.Var)
 	product, ok := areaInit.Value.(*syntax.Binary)
-	if !ok || product.Op.Kind != syntax.TMul || variable(product.Left) != minimum || !width(syntax.UnwrapParens(product.Right), j, i) {
+	if !ok || product.Op.Kind != syntax.TMul || astquery.BareVariableName(product.Left) != minimum || !width(syntax.UnwrapParens(product.Right), j, i) {
 		return nil
 	}
-	if choose := assignment(innerBody[2]); choose != nil {
-		args := nativeArgs(ctx, choose.Value, "max", 2)
-		if variable(choose.Var) != best || args == nil || variable(args[0]) != best || variable(args[1]) != area {
+	if choose := astquery.PlainAssignStmt(innerBody[2]); choose != nil {
+		args := semanticquery.GlobalCallArgs(ctx, choose.Value, "max", 2)
+		if astquery.BareVariableName(choose.Var) != best || args == nil || astquery.BareVariableName(args[0]) != best || astquery.BareVariableName(args[1]) != area {
 			return nil
 		}
 	} else {
@@ -244,16 +194,16 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 			return nil
 		}
 		better, ok := choose.Cond.(*syntax.Binary)
-		if !ok || better.Op.Kind != syntax.TGreater || variable(better.Left) != area || variable(better.Right) != best {
+		if !ok || better.Op.Kind != syntax.TGreater || astquery.BareVariableName(better.Left) != area || astquery.BareVariableName(better.Right) != best {
 			return nil
 		}
-		saveBest := assignment(only(choose.Body))
-		if saveBest == nil || variable(saveBest.Var) != best || variable(saveBest.Value) != area {
+		saveBest := astquery.PlainAssignStmt(astquery.SoleStatement(choose.Body))
+		if saveBest == nil || astquery.BareVariableName(saveBest.Var) != best || astquery.BareVariableName(saveBest.Value) != area {
 			return nil
 		}
 	}
 	ret, ok := body.Stmts[3].(*syntax.Return)
-	if !ok || variable(ret.Expr) != best || !safeRoles(ctx, n, body, outer, p, []string{input, size, best, minimum, area, i, j}) {
+	if !ok || astquery.BareVariableName(ret.Expr) != best || !safeRoles(ctx, n, body, outer, p, []string{input, size, best, minimum, area, i, j}) {
 		return nil
 	}
 	return outer
@@ -265,5 +215,5 @@ func width(e syntax.Expr, j, i string) bool {
 		return false
 	}
 	diff, ok := sum.Left.(*syntax.Binary)
-	return ok && diff.Op.Kind == syntax.TMinus && variable(diff.Left) == j && variable(diff.Right) == i
+	return ok && diff.Op.Kind == syntax.TMinus && astquery.BareVariableName(diff.Left) == j && astquery.BareVariableName(diff.Right) == i
 }

@@ -137,7 +137,7 @@ func mergeNotAccumulating(ctx *analysis.Context, loop syntax.Node, a *syntax.Ass
 }
 
 // mergeLoopWrites returns the plain variables assigned by the loop header
-// (foreach key/value, for initialiser/step, assignments in a while
+// (foreach key/value, for initializer/step, assignments in a while
 // condition) or by a plain assignment in its body other than a.
 func mergeLoopWrites(loop syntax.Node, a *syntax.Assign, skip func(syntax.Node) bool) map[string]bool {
 	out := map[string]bool{}
@@ -742,7 +742,7 @@ func (n *forNames) pick(f *syntax.For, ci int, base string) string {
 	}
 }
 
-// forLengthFix implements F1: cache the length call in the initialiser.
+// forLengthFix implements F1: cache the length call in the initializer.
 func forLengthFix(ctx *analysis.Context, f *syntax.For, call *syntax.FuncCall, v string) diagnostic.Fix {
 	init := v + " = " + ctx.Text(call)
 	return diagnostic.Fix{

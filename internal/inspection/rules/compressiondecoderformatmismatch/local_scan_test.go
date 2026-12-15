@@ -3,18 +3,15 @@ package compressiondecoderformatmismatch
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestLocalScan covers inputs the shared resolvers still answer with a value,
 // so the rule's own scan of the scope decides whether to report.
 func TestLocalScan(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP85, Only: []string{"CompressionDecoderFormatMismatch"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP85)
 	for _, tc := range []struct {
 		name, source string
 		findings     int

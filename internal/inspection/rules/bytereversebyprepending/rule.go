@@ -32,11 +32,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input := p.Var.Name
-	init := assignment(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	output := variable(init.Var)
+	output := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Literal)
 	if output == "" || output == input || syntax.Superglobal(output) || syntax.Superglobal(input) || !ok || empty.LitKind != syntax.LitString || (empty.Raw != "''" && empty.Raw != "\"\"") {
 		return
@@ -49,13 +49,13 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || counter.ByRef || counter.Op.Kind != syntax.TEqual {
 		return
 	}
-	index := variable(counter.Var)
+	index := astquery.BareVariableName(counter.Var)
 	zero, ok := counter.Value.(*syntax.Literal)
 	if index == "" || index == input || index == output || syntax.Superglobal(index) || !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
 		return
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TLess || variable(condition.Left) != index {
+	if !ok || condition.Op.Kind != syntax.TLess || astquery.BareVariableName(condition.Left) != index {
 		return
 	}
 	call, ok := condition.Right.(*syntax.FuncCall)
@@ -67,30 +67,30 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	arg, ok := call.Args.Args[0].(*syntax.Arg)
-	if !ok || arg.Name != nil || arg.ByRef || arg.Unpack || variable(arg.Value) != input {
+	if !ok || arg.Name != nil || arg.ByRef || arg.Unpack || astquery.BareVariableName(arg.Value) != input {
 		return
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != index {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
 		return
 	}
-	append := assignment(single(loop.Body))
-	if append == nil || variable(append.Var) != output {
+	append := astquery.PlainAssignStmt(astquery.SoleStatement(loop.Body))
+	if append == nil || astquery.BareVariableName(append.Var) != output {
 		return
 	}
 	concat, ok := append.Value.(*syntax.Binary)
-	if !ok || concat.Op.Kind != syntax.TDot || variable(concat.Right) != output {
+	if !ok || concat.Op.Kind != syntax.TDot || astquery.BareVariableName(concat.Right) != output {
 		return
 	}
 	byte, ok := concat.Left.(*syntax.ArrayDimFetch)
-	if !ok || byte.Curly || variable(byte.Var) != input || variable(byte.Dim) != index {
+	if !ok || byte.Curly || astquery.BareVariableName(byte.Var) != input || astquery.BareVariableName(byte.Dim) != index {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != output {
+	if !ok || astquery.BareVariableName(ret.Expr) != output {
 		return
 	}
-	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
+	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return
 	}
 	var fixes []diagnostic.Fix
@@ -102,54 +102,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 
 func text(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func single(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-type ticksKey struct{}
-
-func ticks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(string(file.Src[item.Key.Span().Start:item.Key.Span().End]), "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }
 
 func optimize(fn *syntax.Function, input string) diagnostic.Fix {

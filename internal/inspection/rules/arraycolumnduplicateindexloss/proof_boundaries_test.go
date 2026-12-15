@@ -3,8 +3,8 @@ package arraycolumnduplicateindexloss
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"strtoupper(\"a\");", 0}, {"array_column($unknown,\"v\",\"id\");", 0}, {"array_column([1],\"v\",\"id\");", 0}, {"array_column([[\"id\"=>1]],\"v\",\"id\");", 0}, {"array_column([[\"v\"=>1]],\"v\",\"id\");", 0}, {"array_column([[\"v\"=>1,\"id\"=>$x]],\"v\",\"id\");", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArrayColumnDuplicateIndexLoss"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

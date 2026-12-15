@@ -7,11 +7,12 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function middle_windows`, `function &middle_windows`},
 		{`array $values`, `array &$values`},
@@ -109,7 +110,7 @@ func TestRejectedShapes(t *testing.T) {
 
 func TestFormerFixGuards(t *testing.T) {
 	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
 		}
@@ -120,7 +121,7 @@ func TestLongNames(t *testing.T) {
 	name := "$__custosWindowMedian" + strings.Repeat("_", 1<<17) + "Result"
 	src := strings.ReplaceAll(original, "$result", name)
 	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	start := testbudget.CPU()
 	got := e.Analyze(f)
 	if len(got) != 1 {
@@ -133,11 +134,11 @@ func TestLongNames(t *testing.T) {
 
 func TestBuiltinResolution(t *testing.T) {
 	src := `<?php namespace Custom; function sort($a){return true;} ` + strings.TrimPrefix(original, "<?php ")
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
 		t.Fatal(got)
 	}
 	src = `<?php namespace Custom; use function rsort as order_window; ` + strings.Replace(strings.TrimPrefix(original, "<?php "), "sort($window)", "order_window($window)", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

@@ -5,16 +5,13 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/fixing"
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestAuditFixBytes(t *testing.T) {
 	src := []byte("<?php array_map(function($s){trim($s);},$names);")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArrayMapMissingCallbackReturn"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	got := e.Analyze(syntax.Parse("before.php", src, syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 {
 		t.Fatalf("findings %+v", got)

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/fixing"
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestFixPreservesComments(t *testing.T) {
@@ -14,10 +14,7 @@ func TestFixPreservesComments(t *testing.T) {
 		{"usort($xs, fn($a,$b) => $a /* first */ < /* second */ $b);", "usort($xs, fn($a,$b) => $b /* first */ <=> /* second */ $a);"},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"SortComparatorReturnsBoolean"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			engine := ruletest.Engine(t, New(), 0)
 			src := []byte("<?php " + tc.source)
 			findings := engine.Analyze(syntax.Parse("test.php", src, syntax.Options{}))
 			if len(findings) != 1 || len(findings[0].Fixes) != 1 {

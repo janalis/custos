@@ -6,6 +6,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 // recorder is a testing.TB that keeps failures instead of stopping.
@@ -34,6 +35,16 @@ func TestCount(t *testing.T) {
 	Count(r, rule{"NestedNotOperators"}, "other", []Case{{Src: "$a = !$b;", Want: 2}, {Src: "$a = !$b;", Want: 1}})
 	Count(r, rule{"NoSuchRule"}, "m", nil)
 	if len(r.failures) != 3 {
+		t.Fatalf("failures: %q", r.failures)
+	}
+}
+
+func TestEngine(t *testing.T) {
+	if got := Engine(t, rule{"NestedNotOperators"}, phpversion.PHP80).Analyze(syntax.Parse("t.php", []byte("<?php $a = !$b;"), syntax.Options{})); len(got) != 1 {
+		t.Fatalf("got %+v", got)
+	}
+	r := &recorder{TB: t}
+	if Engine(r, rule{"NoSuchRule"}, 0) != nil || len(r.failures) != 1 {
 		t.Fatalf("failures: %q", r.failures)
 	}
 }

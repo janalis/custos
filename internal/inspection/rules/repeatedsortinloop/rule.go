@@ -34,8 +34,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if loop == nil || loop.ByRef {
 		return
 	}
-	target := variable(args[0].Value)
-	if target == "" || target == variable(loop.Expr) || target == variable(loop.Value) || target == variable(loop.Key) {
+	target := astquery.BareVariableName(args[0].Value)
+	if target == "" || target == astquery.BareVariableName(loop.Expr) || target == astquery.BareVariableName(loop.Value) || target == astquery.BareVariableName(loop.Key) {
 		return
 	}
 	if !semanticquery.LoopInvariantLocalExcept(ctx, loop, args[0].Value, semanticquery.LoopContentStable, call) {
@@ -54,11 +54,4 @@ func loopOf(n syntax.Node) *syntax.Foreach {
 		}
 	}
 	return nil
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
 }

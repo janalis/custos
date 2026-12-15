@@ -4,24 +4,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestStatementShapes(t *testing.T) {
 	for _, src := range []string{"<?php ;", "<?php {}", "<?php {;}", "<?php {;;}"} {
 		f := syntax.ParseBest("shape.php", []byte(src), syntax.Options{})
-		only(f.Stmts[0])
+		astquery.SoleStatement(f.Stmts[0])
 	}
-	variable(nil)
+	astquery.BareVariableName(nil)
 }
 
 func TestJoinVariableCollisions(t *testing.T) {
 	src := "<?php function f(array $xs,array $ys) { $out=[]; foreach($xs as $x) { foreach($ys as $y) { if($x['id']===$y['id']) { $out[]=[$x,$y]; } } } return $out; }"
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, change := range [][2]string{{"foreach($xs as $x)", "foreach($xs as $ys=>$x)"}, {"foreach($xs as $x)", "foreach($xs as $out=>$x)"}, {"foreach($ys as $y)", "foreach($ys as $ys)"}, {"if($x['id']===$y['id']) { $out[]=[$x,$y]; }", "echo 1;"}, {"$out[]=[$x,$y]", "$out[]+=[$x,$y]"}} {
 		text := strings.Replace(src, change[0], change[1], 1)
 		f := syntax.ParseBest("guard.php", []byte(text), syntax.Options{})

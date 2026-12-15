@@ -3,8 +3,8 @@ package validatedintegerzerorejected
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // A report implies the `=== false` fix, so the rule must stay silent whenever
@@ -34,10 +34,7 @@ func TestReviewFailureValueSafety(t *testing.T) {
 		{"default outside options entry", "!filter_var($v, FILTER_VALIDATE_INT, ['default' => 3]);", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ValidatedIntegerZeroRejected"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d findings, want %d: %+v", len(got), tc.want, got)

@@ -3,8 +3,8 @@ package curluploaddeclaredsizemismatch
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // The last-write option lookup is invalidated by anything that may change
@@ -22,10 +22,7 @@ func TestReviewCurlOptionLookupInvalidation(t *testing.T) {
 		{"other builtin call on handle", open + "curl_setopt($c,CURLOPT_UPLOAD,true);curl_reset($c);" + tail, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"CurlUploadDeclaredSizeMismatch"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("audit.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %+v, want %d", got, tc.want)

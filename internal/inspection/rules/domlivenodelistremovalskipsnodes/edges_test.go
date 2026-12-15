@@ -3,8 +3,8 @@ package domlivenodelistremovalskipsnodes
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestEdges(t *testing.T) {
@@ -32,10 +32,7 @@ func TestEdges(t *testing.T) {
 		"function f(DOMNodeList $nodes){$n=$nodes->item($i);$n->parentNode->removeChild($n);}",
 	} {
 		t.Run(src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"DomLiveNodeListRemovalSkipsNodes"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("edges.php", []byte("<?php "+src), syntax.Options{}))
 			if len(got) != 0 {
 				t.Fatalf("unexpected: %+v", got)

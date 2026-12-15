@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func materializedSource(first bool) string {
@@ -27,13 +29,13 @@ func TestMaterializedRejectsEffectsAndAliases(t *testing.T) {
 		{`$slice=array_slice($values,$query[0],$query[1]);`, `echo 1;`}, {"$slice=array_slice", "echo 1;array_slice"}, {"$slice=array_slice", "$query=array_slice"}, {"$count=0;", "$slice=0;"}, {"foreach($slice as $value)", "foreach($other as $value)"}, {"as $value)", "as $slice)"}, {"$slice=array_slice($values,$query[0],$query[1]);", "$slice=array_slice($values,$query[0],$query[1]);echo $slice;"},
 	} {
 		src := strings.Replace(s, c[0], c[1], 1)
-		if got := engine(t).Analyze(syntax.ParseBest("bad.php", []byte(src), syntax.Options{})); len(got) > 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(src), syntax.Options{})); len(got) > 0 {
 			t.Fatal(src, got)
 		}
 	}
 	s = materializedSource(false)
 	s = strings.Replace(s, "$slice=array_slice($values,$query[0],$query[1]);", "echo 1;", 1)
-	if got := engine(t).Analyze(syntax.ParseBest("bad.php", []byte(s), syntax.Options{})); len(got) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(s), syntax.Options{})); len(got) > 0 {
 		t.Fatal(got)
 	}
 }

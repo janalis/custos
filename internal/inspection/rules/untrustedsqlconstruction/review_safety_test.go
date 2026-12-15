@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewSinksAndProvenScalars(t *testing.T) {
@@ -44,10 +44,7 @@ func TestReviewSinksAndProvenScalars(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"UntrustedSqlConstruction"}, PHP: version})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), version)
 			got := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d, want %d: %+v", len(got), tc.want, got)

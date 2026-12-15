@@ -311,7 +311,7 @@ func pifConstructor(ctx *analysis.Context, m *syntax.Method) {
 			continue
 		}
 		reuses := read.all || read.names[id.Value] // D7
-		// A typed property without default is uninitialised: objects made
+		// A typed property without default is uninitialized: objects made
 		// without the constructor (unserialize, reflection, ORM hydration)
 		// would then throw on access, so its default is kept (custos).
 		typed := c.prop.Type != nil

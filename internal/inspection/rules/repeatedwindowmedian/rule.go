@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -18,52 +19,11 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedWindowMedian" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
+func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
+
 func integer(e syntax.Expr, raw string) bool {
 	lit, ok := e.(*syntax.Literal)
 	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
-func assignment(e syntax.Expr) *syntax.Assign {
-	a, ok := e.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-func assign(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	return assignment(st.Expr)
-}
-
-func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
-	call, ok := e.(*syntax.FuncCall)
-	if !ok {
-		return nil
-	}
-	call, _ = semanticquery.GlobalCall(ctx, call, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != n {
-		return nil
-	}
-	out := make([]syntax.Expr, 0, n)
-	for _, packed := range call.Args.Args {
-		a, ok := packed.(*syntax.Arg)
-		if !ok || a.Name != nil || a.Unpack || a.ByRef {
-			return nil
-		}
-		out = append(out, a.Value)
-	}
-	return out
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
@@ -88,11 +48,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if input == width {
 		return
 	}
-	init := assign(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	out := variable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if badName(out) || out == input || out == width || !ok || len(empty.Items) != 0 {
 		return
@@ -101,44 +61,44 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
 		return
 	}
-	start := assignment(loop.Init[0])
+	start := astquery.PlainAssign(loop.Init[0])
 	if start == nil || !integer(start.Value, "0") {
 		return
 	}
-	index := variable(start.Var)
+	index := astquery.BareVariableName(start.Var)
 	if badName(index) || index == input || index == width || index == out {
 		return
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TIsSmallerOrEqual || variable(condition.Left) != index {
+	if !ok || condition.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(condition.Left) != index {
 		return
 	}
 	bound, ok := condition.Right.(*syntax.Binary)
-	if !ok || bound.Op.Kind != syntax.TMinus || variable(bound.Right) != width {
+	if !ok || bound.Op.Kind != syntax.TMinus || astquery.BareVariableName(bound.Right) != width {
 		return
 	}
-	count := args(ctx, bound.Left, "count", 1)
-	if len(count) != 1 || variable(count[0]) != input {
+	count := semanticquery.GlobalCallArgs(ctx, bound.Left, "count", 1)
+	if len(count) != 1 || astquery.BareVariableName(count[0]) != input {
 		return
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != index {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
 		return
 	}
 	body, ok := loop.Body.(*syntax.Block)
 	if !ok || len(body.Stmts) != 3 {
 		return
 	}
-	fresh := assign(body.Stmts[0])
+	fresh := astquery.PlainAssignStmt(body.Stmts[0])
 	if fresh == nil {
 		return
 	}
-	window := variable(fresh.Var)
+	window := astquery.BareVariableName(fresh.Var)
 	if badName(window) || window == input || window == width || window == index || window == out {
 		return
 	}
-	slice := args(ctx, fresh.Value, "array_slice", 3)
-	if len(slice) != 3 || variable(slice[0]) != input || variable(slice[1]) != index || variable(slice[2]) != width {
+	slice := semanticquery.GlobalCallArgs(ctx, fresh.Value, "array_slice", 3)
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input || astquery.BareVariableName(slice[1]) != index || astquery.BareVariableName(slice[2]) != width {
 		return
 	}
 	sorted, ok := body.Stmts[1].(*syntax.ExprStmt)
@@ -157,32 +117,32 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if descending, _ := semanticquery.GlobalCall(ctx, call, "rsort"); descending != nil {
 		operation = "rsort"
 	}
-	sortArgs := args(ctx, call, operation, 1)
-	if len(sortArgs) != 1 || variable(sortArgs[0]) != window {
+	sortArgs := semanticquery.GlobalCallArgs(ctx, call, operation, 1)
+	if len(sortArgs) != 1 || astquery.BareVariableName(sortArgs[0]) != window {
 		return
 	}
-	appendExpr := assign(body.Stmts[2])
+	appendExpr := astquery.PlainAssignStmt(body.Stmts[2])
 	if appendExpr == nil {
 		return
 	}
 	dst, ok := appendExpr.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || variable(dst.Var) != out {
+	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
 		return
 	}
 	middle, ok := appendExpr.Value.(*syntax.ArrayDimFetch)
-	if !ok || middle.Curly || variable(middle.Var) != window {
+	if !ok || middle.Curly || astquery.BareVariableName(middle.Var) != window {
 		return
 	}
-	division := args(ctx, middle.Dim, "intdiv", 2)
+	division := semanticquery.GlobalCallArgs(ctx, middle.Dim, "intdiv", 2)
 	if len(division) != 2 || !integer(division[1], "2") {
 		return
 	}
-	windowCount := args(ctx, division[0], "count", 1)
-	if len(windowCount) != 1 || variable(windowCount[0]) != window {
+	windowCount := semanticquery.GlobalCallArgs(ctx, division[0], "count", 1)
+	if len(windowCount) != 1 || astquery.BareVariableName(windowCount[0]) != window {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return
 	}
 	ctx.ReportNode(loop, message)

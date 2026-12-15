@@ -3,16 +3,13 @@ package untrustedfilesystempath
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewSafety(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP85, Only: []string{"UntrustedFilesystemPath"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP85)
 	const (
 		canonical = "$p = realpath('/srv/d/' . $_GET['f']); "
 		checked   = canonical + "if (!str_starts_with($p, '/srv/d/')) { exit; } "
@@ -112,10 +109,7 @@ func TestReviewSafety(t *testing.T) {
 }
 
 func TestReviewGlobalRebinding(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP85, Only: []string{"UntrustedFilesystemPath"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP85)
 	const guarded = "$p = realpath('/srv/d/' . $_GET['f']); if (!str_starts_with($p, '/srv/d/')) { exit; } "
 	for source, findings := range map[string]int{
 		// The called function writes request data to the global.

@@ -38,29 +38,29 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if haystack == input || syntax.Superglobal(haystack) {
 		return
 	}
-	init := assignment(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	output := variable(init.Var)
+	output := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if output == "" || output == input || output == haystack || syntax.Superglobal(output) || syntax.Superglobal(input) || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || loop.ByRef || loop.Key != nil || variable(loop.Expr) != input {
+	if !ok || loop.ByRef || loop.Key != nil || astquery.BareVariableName(loop.Expr) != input {
 		return
 	}
-	item := variable(loop.Value)
+	item := astquery.BareVariableName(loop.Value)
 	if item == "" || item == input || item == haystack || item == output || syntax.Superglobal(item) {
 		return
 	}
-	append := assignment(single(loop.Body))
+	append := astquery.PlainAssignStmt(astquery.SoleStatement(loop.Body))
 	if append == nil {
 		return
 	}
 	target, ok := append.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || target.Dim != nil || variable(target.Var) != output {
+	if !ok || target.Curly || target.Dim != nil || astquery.BareVariableName(target.Var) != output {
 		return
 	}
 	call, ok := append.Value.(*syntax.FuncCall)
@@ -72,18 +72,18 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	first, ok := call.Args.Args[0].(*syntax.Arg)
-	if !ok || first.Name != nil || first.ByRef || first.Unpack || variable(first.Value) != haystack {
+	if !ok || first.Name != nil || first.ByRef || first.Unpack || astquery.BareVariableName(first.Value) != haystack {
 		return
 	}
 	second, ok := call.Args.Args[1].(*syntax.Arg)
-	if !ok || second.Name != nil || second.ByRef || second.Unpack || variable(second.Value) != item {
+	if !ok || second.Name != nil || second.ByRef || second.Unpack || astquery.BareVariableName(second.Value) != item {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != output {
+	if !ok || astquery.BareVariableName(ret.Expr) != output {
 		return
 	}
-	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
+	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return
 	}
 	ctx.ReportNode(loop, message)
@@ -91,52 +91,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 
 func text(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func single(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-type ticksKey struct{}
-
-func ticks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(string(file.Src[item.Key.Span().Start:item.Key.Span().End]), "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

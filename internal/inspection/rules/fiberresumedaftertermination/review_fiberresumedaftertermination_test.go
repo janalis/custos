@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/diagnostic"
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewFiberResumedAfterTermination(t *testing.T) {
@@ -70,9 +70,6 @@ func TestReviewFiberResumedAfterTermination(t *testing.T) {
 
 func analyzeReview(t *testing.T, src string) []diagnostic.Finding {
 	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FiberResumedAfterTermination"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	return e.Analyze(syntax.Parse("review.php", []byte("<?php "+src), syntax.Options{}))
 }

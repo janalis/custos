@@ -93,7 +93,7 @@ type cpState struct {
 	accesses map[string][]*syntax.Variable // reachable accesses by name
 }
 
-// cpNorm is the N normalisation of one type name.
+// cpNorm is the N normalization of one type name.
 func cpNorm(a string) string {
 	if strings.Contains(a, "[]") {
 		return "array"
@@ -925,7 +925,7 @@ func (cp *cpState) classRef(nm *syntax.Name) string {
 	return cp.ctx.Names().Class(nm.Value, nm.Span().Start)
 }
 
-// typeOf returns the raw (unnormalised) type atoms of e per the shared
+// typeOf returns the raw (unnormalized) type atoms of e per the shared
 // T-rules typer (specs/UnnecessaryCasting.md), nil when unknown.
 func (cp *cpState) typeOf(e syntax.Expr) []string {
 	return cp.tr.TypeOf(e).Atoms()

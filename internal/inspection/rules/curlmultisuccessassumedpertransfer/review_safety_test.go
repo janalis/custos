@@ -3,15 +3,12 @@ package curlmultisuccessassumedpertransfer
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewSafety(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"CurlMultiSuccessAssumedPerTransfer"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	const setup = "$h=curl_multi_init();curl_multi_add_handle($h,curl_init());"
 	const check = "if(curl_multi_exec($h,$running)===CURLM_OK && !$running){return true;}"
 	for _, tc := range []struct {

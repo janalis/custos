@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestPHPKeyTypes(t *testing.T) {
@@ -40,7 +41,7 @@ func TestPHPKeyTypes(t *testing.T) {
 			}
 			src = strings.Replace(src, "<?php", "<?php "+prefix, 1)
 		}
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("keys.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("keys.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 1 {
 			t.Fatal(got)
 		}

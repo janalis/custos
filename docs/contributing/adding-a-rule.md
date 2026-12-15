@@ -123,7 +123,8 @@ func (r unnecessarySemicolon) Check(ctx *analysis.Context, n syntax.Node) {
   call of the closure uses them.
 - Keep rule-specific helpers and companion tests in the inspection package.
   Shared helpers live in `astquery`, `flowquery` and `semanticquery`; see
-  [Inspection helpers](./architecture#inspection-helpers).
+  [Inspection helpers](./architecture#inspection-helpers). Tests build a
+  one-rule engine with `ruletest.Engine(t, New(), version)`.
 - Do not edit `internal/inspection/catalogue/catalogue.go` by hand: it is
   generated from the rule facts and the rule packages, in group execution
   order and sorted by ID within each group. Run

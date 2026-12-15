@@ -4,25 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const example = `<?php function summed(array $keys,array $rows) { $totals=[]; foreach($keys as $key) { $total=0; foreach($rows as $row) { if($row['kind']===$key) { $total+=$row['amount']; } } $totals[$key]=$total; } return $totals; }`
 
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func reported(t testing.TB, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -33,7 +25,7 @@ func TestAlgorithm(t *testing.T) {
 		t.Fatal("contract")
 	}
 	for _, v := range []phpversion.Version{phpversion.PHP53, phpversion.PHP74, phpversion.PHP80} {
-		got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
+		got := ruletest.Engine(t, New(), v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
 		}
@@ -90,7 +82,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"$totals=[];", "/* retain */ $totals=[];"},
 		{"$key", "$_GET"},
 	}
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range changes {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
@@ -114,7 +106,7 @@ func TestSingleIf(t *testing.T) {
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -126,7 +118,7 @@ func BenchmarkAlgorithm(b *testing.B) {
 func TestTicksMemoAndStrictTypes(t *testing.T) {
 	reported(t, strings.Replace(example, "<?php ", "<?php declare(strict_types=1); ", 1))
 	file := syntax.ParseBest("a.php", []byte("<?php declare(strict_types=1);"), syntax.Options{})
-	first, second := hasTicks(file), hasTicks(file)
+	first, second := astquery.DeclaresTicks(file), astquery.DeclaresTicks(file)
 	if first || second {
 		t.Fatal("strict_types is not ticks")
 	}

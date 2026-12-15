@@ -3,8 +3,8 @@ package bufferedwriteflushedafterunlock
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestContracts(t *testing.T) {
@@ -30,10 +30,7 @@ func TestContracts(t *testing.T) {
 		{"<?php function unreachable(){return;\nflock($h, LOCK_EX); fwrite($h, $data); flock($h, LOCK_UN); fflush($h);\n}", 0},
 		{"<?php \nflock($h, LOCK_EX); fwrite($h, $data); flock($h, LOCK_UN); fflush($h);\n function broken(", 0},
 	} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"BufferedWriteFlushedAfterUnlock"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		got := e.Analyze(syntax.Parse("test.php", []byte(tc.src), syntax.Options{}))
 		if len(got) != tc.want {
 			t.Errorf("%s: got %d findings, want %d: %+v", tc.src, len(got), tc.want, got)

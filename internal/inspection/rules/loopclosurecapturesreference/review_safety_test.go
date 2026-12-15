@@ -3,8 +3,8 @@ package loopclosurecapturesreference
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewCounterWritesAreNotReads pins which occurrences of the captured
@@ -38,10 +38,7 @@ func TestReviewCounterWritesAreNotReads(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "<?php $jobs=[]; for($i=0;$i<3;$i++){ $jobs[]=function() use (&$i){" + tc.body + "}; } foreach($jobs as $job){echo $job();}"
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"LoopClosureCapturesReference"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("test.php", []byte(src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Errorf("%s: got %d findings, want %d", tc.body, len(got), tc.want)

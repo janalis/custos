@@ -35,12 +35,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || a.Value != call || a.ByRef || a.Op.Kind != syntax.TEqual {
 		return
 	}
-	target := variable(a.Var)
-	if target == "" || variable(args[0].Value) != target {
+	target := astquery.BareVariableName(a.Var)
+	if target == "" || astquery.BareVariableName(args[0].Value) != target {
 		return
 	}
 	loop := loopOf(call)
-	if loop == nil || loop.ByRef || variable(loop.Value) == target || variable(loop.Key) == target || variable(loop.Expr) == target {
+	if loop == nil || loop.ByRef || astquery.BareVariableName(loop.Value) == target || astquery.BareVariableName(loop.Key) == target || astquery.BareVariableName(loop.Expr) == target {
 		return
 	}
 	st, ok := a.Parent().(*syntax.ExprStmt)
@@ -56,7 +56,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	init, ok := ps.Expr.(*syntax.Assign)
-	if !ok || init.ByRef || variable(init.Var) != target || init.Op.Kind != syntax.TEqual {
+	if !ok || init.ByRef || astquery.BareVariableName(init.Var) != target || init.Op.Kind != syntax.TEqual {
 		return
 	}
 	empty, ok := init.Value.(*syntax.Array)
@@ -76,7 +76,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	default:
 		return
 	}
-	if variable(item.Value) == target {
+	if astquery.BareVariableName(item.Value) == target {
 		return
 	}
 	if astquery.HasComment(ctx.File, a.Span()) {
@@ -108,11 +108,4 @@ func loopOf(n syntax.Node) *syntax.Foreach {
 		}
 	}
 	return nil
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
 }

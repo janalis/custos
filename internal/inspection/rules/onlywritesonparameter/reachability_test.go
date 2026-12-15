@@ -3,8 +3,8 @@ package onlywritesonparameter
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // A read placed after a do-while counts unless the loop certainly never
@@ -36,10 +36,7 @@ func TestReadAfterDoWhile(t *testing.T) {
 		{"jump only in a nested closure", "do{$h=function(){do{break;}while(true);};return $h;}while($ok);", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"OnlyWritesOnParameter"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("reach.php", []byte("<?php function f(array $v,$ok,$n){$v[]=1;"+tc.body+"return $v;}"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestEmptyExitArgumentList covers paths closed by exit() or die() with an
@@ -59,10 +59,7 @@ func TestEmptyExitArgumentList(t *testing.T) {
 		{"if ($x) header('Content-Length: 9'); echo 'a'; exit();", 0},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ContentLengthKnownBodyMismatch"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			file := syntax.Parse("review.php", []byte("<?php "+tc.source), syntax.Options{})
 			if len(file.Errors) != 0 {
 				t.Fatal(file.Errors)

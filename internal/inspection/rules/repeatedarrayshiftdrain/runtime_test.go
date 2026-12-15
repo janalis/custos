@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestPHPBehavior(t *testing.T) {
@@ -14,7 +15,7 @@ func TestPHPBehavior(t *testing.T) {
 	if err != nil {
 		t.Skip("php unavailable")
 	}
-	findings := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("drain.php", []byte(sample), syntax.Options{}))
+	findings := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("drain.php", []byte(sample), syntax.Options{}))
 	if len(findings) != 1 || len(findings[0].Fixes) != 1 {
 		t.Fatal(findings)
 	}

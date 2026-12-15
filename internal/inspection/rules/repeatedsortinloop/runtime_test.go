@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestPHPBehavior compares independently executed original and rewritten
@@ -27,10 +27,7 @@ func TestPHPBehavior(t *testing.T) {
 
 func checkPHPBehavior(t *testing.T, php, src string) {
 	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	findings := e.Analyze(syntax.Parse("runtime.php", []byte(src), syntax.Options{}))
 	if len(findings) != 1 || len(findings[0].Fixes) != 1 {
 		t.Fatal(findings)
@@ -60,10 +57,7 @@ func checkPHPBehavior(t *testing.T, php, src string) {
 
 func BenchmarkAlgorithm(b *testing.B) {
 	src := []byte("<?php function ordered(array $xs, array $ys) { foreach($xs as $x) { sort($ys); } return $ys; }")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		b.Fatal(err)
-	}
+	e := ruletest.Engine(b, New(), 0)
 	f := syntax.Parse("bench.php", src, syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

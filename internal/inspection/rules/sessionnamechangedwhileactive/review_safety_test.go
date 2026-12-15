@@ -3,9 +3,9 @@ package sessionnamechangedwhileactive
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestNullArgumentGetter(t *testing.T) {
@@ -25,10 +25,7 @@ func TestNullArgumentGetter(t *testing.T) {
 		{"variable proven string", `session_start(); $n = "x"; session_name($n);`, phpversion.PHP80, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: tc.php, Only: []string{"SessionNameChangedWhileActive"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), tc.php)
 			got := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d findings, want %d: %+v", len(got), tc.want, got)

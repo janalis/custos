@@ -5,25 +5,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const sample = `<?php function anagrams(string $left,string $right){$a=str_split($left);$b=str_split($right);sort($a,SORT_STRING);sort($b,SORT_STRING);return $a===$b;}`
 
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func rewritten(t testing.TB, s string) string {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(s), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(s), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
 		t.Fatal(s, got)
 	}
@@ -40,14 +31,14 @@ func TestScopes(t *testing.T) {
 	for _, s := range []string{sample, strings.Replace(sample, "function anagrams", "class C{function anagrams", 1) + "}", strings.Replace(sample, "function anagrams", "$f=function", 1) + ";", strings.Replace(sample, "$a===$b", "$b===$a", 1), strings.Replace(sample, "<?php ", "<?php declare(strict_types=1); ", 1)} {
 		fixed := rewritten(t, s)
 		f := syntax.ParseBest("fixed.php", []byte(fixed), syntax.Options{})
-		if len(f.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(f)) > 0 {
+		if len(f.Errors) > 0 || len(ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f)) > 0 {
 			t.Fatal(fixed, f.Errors)
 		}
 	}
 }
 
 func TestGuards(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, c := range [][2]string{
 		{"function anagrams", "function &anagrams"}, {"string $left", "string &$left"}, {"string $left", "string ...$left"}, {"string $left", "string $left=''"}, {"string $left", "$left"}, {"string $left", "array $left"}, {"$right", "$left"}, {"$a=", "$left="}, {"$a=str_split($left);", "echo 1;"}, {"$a=str_split($left);", "$a=&$left;"}, {"$a=str_split($left);", "str_split($left);"}, {"str_split($left)", "str_split($right)"}, {"str_split($left)", "str_split($left,1)"}, {"str_split($left)", "str_split(string:$left)"}, {"str_split($left)", "str_split(...$left)"}, {"str_split($left)", "other($left)"}, {"str_split($left)", "1"}, {"sort($a,SORT_STRING);", "echo 1;"}, {"sort($a,SORT_STRING);", "$x=1;"}, {"sort($a,SORT_STRING);", "sort($a);"}, {"sort($a,SORT_STRING);", "sort($b,SORT_STRING);"}, {"SORT_STRING", "SORT_NUMERIC"}, {"return $a===$b;", "echo 1;"}, {"return $a===$b;", "return true;"}, {"$a===$b", "$a==$b"}, {"$a===$b", "$a===$left"}, {"$left", "$_GET"}, {"$a=str_split($left);", "/*keep*/$a=str_split($left);"},
 	} {
@@ -78,7 +69,7 @@ func TestGuards(t *testing.T) {
 	if got := e.Analyze(syntax.ParseBest("ref.php", []byte(s), syntax.Options{})); len(got) > 0 {
 		t.Fatal(got)
 	}
-	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) > 0 {
 		t.Fatal(got)
 	}
 }
@@ -97,7 +88,7 @@ func TestDifferential(t *testing.T) {
 }
 
 func BenchmarkAnagram(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("b.php", []byte(sample), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {
@@ -107,7 +98,7 @@ func BenchmarkAnagram(b *testing.B) {
 
 func TestNonVariableSplitTarget(t *testing.T) {
 	s := strings.Replace(sample, "$a=str_split", "$a[0]=str_split", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(s), syntax.Options{})); len(got) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(s), syntax.Options{})); len(got) > 0 {
 		t.Fatal(got)
 	}
 }

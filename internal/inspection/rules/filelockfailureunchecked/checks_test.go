@@ -3,22 +3,13 @@ package filelockfailureunchecked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
-
-func engine(t *testing.T) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FileLockFailureUnchecked"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 // TestChecks counts the findings on short sources.
 func TestChecks(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		src  string
 		want int

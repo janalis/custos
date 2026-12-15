@@ -26,25 +26,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(loop, message)
 }
 
-func variable(n syntax.Node) string {
-	if v, ok := n.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func sole(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
 func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, bool) {
-	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(ctx.File, fn.Body.Span()) || hasTicks(ctx.File) {
+	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return nil, false
 	}
 	for _, p := range fn.Params {
@@ -68,23 +51,23 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
 		return nil, false
 	}
-	total := variable(init.Var)
+	total := astquery.BareVariableName(init.Var)
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != fn.Params[0].Var.Name {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != fn.Params[0].Var.Name {
 		return nil, false
 	}
-	inner, ok := sole(outer.Body).(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || variable(inner.Expr) != fn.Params[1].Var.Name {
+	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.Foreach)
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != fn.Params[1].Var.Name {
 		return nil, false
 	}
 	names := map[string]bool{}
-	for _, name := range []string{total, fn.Params[0].Var.Name, fn.Params[1].Var.Name, variable(outer.Value), variable(inner.Value)} {
+	for _, name := range []string{total, fn.Params[0].Var.Name, fn.Params[1].Var.Name, astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)} {
 		if name == "" || names[name] || syntax.Superglobal(name) || name == "this" {
 			return nil, false
 		}
 		names[name] = true
 	}
-	test, ok := sole(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) > 0 {
 		return nil, false
 	}
@@ -93,40 +76,21 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		return nil, false
 	}
 	if _, _, ok := astquery.Operands(eq, func(first, second syntax.Expr) bool {
-		return variable(first) == variable(outer.Value) && variable(second) == variable(inner.Value)
+		return astquery.BareVariableName(first) == astquery.BareVariableName(outer.Value) && astquery.BareVariableName(second) == astquery.BareVariableName(inner.Value)
 	}); !ok {
 		return nil, false
 	}
-	increment, ok := sole(test.Body).(*syntax.ExprStmt)
+	increment, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return nil, false
 	}
 	inc, ok := increment.Expr.(*syntax.IncDec)
-	if !ok || inc.Op.Kind != syntax.TInc || variable(inc.Var) != total {
+	if !ok || inc.Op.Kind != syntax.TInc || astquery.BareVariableName(inc.Var) != total {
 		return nil, false
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != total {
+	if !ok || astquery.BareVariableName(ret.Expr) != total {
 		return nil, false
 	}
 	return outer, true
-}
-
-type ticksKey struct{}
-
-func hasTicks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

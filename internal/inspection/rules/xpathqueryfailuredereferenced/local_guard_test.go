@@ -3,8 +3,8 @@ package xpathqueryfailuredereferenced
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // The flow facts do not combine two operands that each exclude false (a true
@@ -29,10 +29,7 @@ func TestLocalGuardWalk(t *testing.T) {
 		{"assignment tested in place", "if(($n=$xp->query($q))||$n instanceof DOMNodeList){return $n->length;}", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"XPathQueryFailureDereferenced"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("guard.php", []byte("<?php function f(DOMXPath $xp,$q,$x){"+tc.source+"}"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("invalid source: %+v", f.Errors)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestNoncanonicalNumericStringKeys(t *testing.T) {
@@ -14,7 +15,7 @@ func TestNoncanonicalNumericStringKeys(t *testing.T) {
 	if err != nil {
 		t.Skip("php unavailable")
 	}
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(sample), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(sample), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 {
 		t.Fatal(got)
 	}

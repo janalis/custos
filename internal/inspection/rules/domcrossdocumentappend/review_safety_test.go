@@ -3,8 +3,8 @@ package domcrossdocumentappend
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewAdoptedNodeOwnership(t *testing.T) {
@@ -36,10 +36,7 @@ func TestReviewAdoptedNodeOwnership(t *testing.T) {
 		{"unrelated call before append", "$n = $b->createElement('x'); $a->saveXML(); strlen('x'); $a->appendChild($n);", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"DomCrossDocumentAppend"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("review.php", []byte("<?php function f(DOMDocument $d, $k) { "+docs+tc.src+" }"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)

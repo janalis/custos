@@ -3,15 +3,12 @@ package nonvoidfunctionfallsthrough
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func BenchmarkFallthrough(b *testing.B) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"NonVoidFunctionFallsThrough"}})
-	if err != nil {
-		b.Fatal(err)
-	}
+	e := ruletest.Engine(b, New(), 0)
 	file := syntax.Parse("bench.php", []byte("<?php function f(): int { if ($unknown) { 1 / 0; } else { echo 'x'; } }"), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

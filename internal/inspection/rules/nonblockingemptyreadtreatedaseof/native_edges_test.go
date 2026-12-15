@@ -3,15 +3,12 @@ package nonblockingemptyreadtreatedaseof
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestOperationalBoundaries(t *testing.T) {
-	engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"NonBlockingEmptyReadTreatedAsEof"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	engine := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		source string
 		want   int
@@ -34,10 +31,7 @@ func TestOperationalBoundaries(t *testing.T) {
 }
 
 func TestOperationalAdditionalBoundaries(t *testing.T) {
-	engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"NonBlockingEmptyReadTreatedAsEof"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	engine := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		source string
 		want   int

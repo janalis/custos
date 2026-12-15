@@ -34,11 +34,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input, width := fn.Params[0].Var.Name, fn.Params[1].Var.Name
-	init := assignment(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	output := variable(init.Var)
+	output := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if output == "" || !ok || len(empty.Items) != 0 {
 		return
@@ -51,7 +51,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || start.ByRef || start.Op.Kind != syntax.TEqual {
 		return
 	}
-	index := variable(start.Var)
+	index := astquery.BareVariableName(start.Var)
 	zero, ok := start.Value.(*syntax.Literal)
 	if index == "" || !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
 		return
@@ -68,46 +68,46 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TIsSmallerOrEqual || variable(condition.Left) != index {
+	if !ok || condition.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(condition.Left) != index {
 		return
 	}
 	bound, ok := condition.Right.(*syntax.Binary)
-	if !ok || bound.Op.Kind != syntax.TMinus || variable(bound.Right) != width {
+	if !ok || bound.Op.Kind != syntax.TMinus || astquery.BareVariableName(bound.Right) != width {
 		return
 	}
-	length := nativeArgs(ctx, bound.Left, "count", 1)
-	if length == nil || variable(length[0]) != input {
+	length := semanticquery.GlobalCallArgs(ctx, bound.Left, "count", 1)
+	if length == nil || astquery.BareVariableName(length[0]) != input {
 		return
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != index {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
 		return
 	}
-	append := assignment(single(loop.Body))
+	append := astquery.PlainAssignStmt(astquery.SoleStatement(loop.Body))
 	if append == nil {
 		return
 	}
 	target, ok := append.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || target.Dim != nil || variable(target.Var) != output {
+	if !ok || target.Curly || target.Dim != nil || astquery.BareVariableName(target.Var) != output {
 		return
 	}
-	total := nativeArgs(ctx, append.Value, "count", 1)
+	total := semanticquery.GlobalCallArgs(ctx, append.Value, "count", 1)
 	if total == nil {
 		return
 	}
-	unique := nativeArgs(ctx, total[0], "array_unique", 1)
+	unique := semanticquery.GlobalCallArgs(ctx, total[0], "array_unique", 1)
 	if unique == nil {
 		return
 	}
-	slice := nativeArgs(ctx, unique[0], "array_slice", 3)
-	if slice == nil || variable(slice[0]) != input || variable(slice[1]) != index || variable(slice[2]) != width {
+	slice := semanticquery.GlobalCallArgs(ctx, unique[0], "array_slice", 3)
+	if slice == nil || astquery.BareVariableName(slice[0]) != input || astquery.BareVariableName(slice[1]) != index || astquery.BareVariableName(slice[2]) != width {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != output {
+	if !ok || astquery.BareVariableName(ret.Expr) != output {
 		return
 	}
-	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
+	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return
 	}
 	ctx.ReportNode(loop, message)
@@ -115,68 +115,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 
 func text(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func single(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-type ticksKey struct{}
-
-func ticks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(string(file.Src[item.Key.Span().Start:item.Key.Span().End]), "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
-}
-
-func nativeArgs(ctx *analysis.Context, e syntax.Expr, name string, count int) []syntax.Expr {
-	call, _ := semanticquery.GlobalCall(ctx, e, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != count {
-		return nil
-	}
-	args := make([]syntax.Expr, count)
-	for index, written := range call.Args.Args {
-		arg, ok := written.(*syntax.Arg)
-		if !ok || arg.Name != nil || arg.ByRef || arg.Unpack || arg.Value == nil {
-			return nil
-		}
-		args[index] = arg.Value
-	}
-	return args
 }

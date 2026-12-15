@@ -5,20 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const original = `<?php function totals(array $values) { $result=[]; for($i=1;$i<=count($values);$i++){ $result[]=array_sum(array_slice($values,0,$i)); } return $result; }`
-
-func engine(t testing.TB) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 func TestContract(t *testing.T) {
 	r := New()
@@ -29,7 +20,7 @@ func TestContract(t *testing.T) {
 }
 
 func TestOptimization(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	findings := e.Analyze(syntax.Parse("prefix.php", []byte(original), syntax.Options{}))
 	if len(findings) != 1 || len(findings[0].Fixes) != 1 || !findings[0].Fixes[0].Risky {
 		t.Fatal(findings)
@@ -58,7 +49,7 @@ func TestOptimization(t *testing.T) {
 }
 
 func BenchmarkPrefixSum(b *testing.B) {
-	e := engine(b)
+	e := ruletest.Engine(b, New(), 0)
 	f := syntax.Parse("prefix.php", []byte(original), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

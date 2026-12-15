@@ -5,15 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRegionsAndLiveOut(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, src := range []string{`<?php function region(array $xs){$trace=[];$out=[];foreach($xs as $x){if($x<0){continue;}$out=array_merge($out,[$x]);$trace[]=$x;}return [$out,$trace];}`, `<?php class Worker {public function region(array $xs){$trace=[];$out=[];foreach($xs as $x){if($x<0){continue;}$out=array_merge($out,[$x]);$trace[]=$x;}return [$out,$trace];}}`, `<?php $region=function(array $xs){$trace=[];$out=[];foreach($xs as $x){if($x<0){continue;}$out=array_merge($out,[$x]);$trace[]=$x;}return [$out,$trace];};`} {
 		f := syntax.ParseBest("region.php", []byte(src), syntax.Options{})
 		got := e.Analyze(f)
@@ -52,10 +49,7 @@ func TestRegionsAndLiveOut(t *testing.T) {
 }
 
 func TestRejectAliasesEffectsAndRetainedSnapshots(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, src := range []string{
 		`<?php function f(array $xs){$out=[];foreach($xs as $x){$out=array_merge(foo:$out,bar:[$x]);}}`,
 		`<?php function f(array $xs){$out=[];foreach($xs as $x){$out=array_merge($out,...[$x]);}}`,

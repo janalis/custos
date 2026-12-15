@@ -189,7 +189,7 @@ func castStatementLine(src []byte, span syntax.Span) syntax.Span {
 	return span
 }
 
-// castStrictTypes computes the normalised strict type of a (T1–T4).
+// castStrictTypes computes the normalized strict type of a (T1–T4).
 func castStrictTypes(ctx *analysis.Context, tr *infer.TRules, a syntax.Expr) []string {
 	env := tr.Env
 	var t types.Type
@@ -223,7 +223,7 @@ func castStrictTypes(ctx *analysis.Context, tr *infer.TRules, a syntax.Expr) []s
 	seen := map[string]bool{}
 	var out []string
 	for _, at := range t.Atoms() {
-		// Atoms are already normalised (integer→int, boolean→bool); a
+		// Atoms are already normalized (integer→int, boolean→bool); a
 		// remaining `\Integer` / `\Boolean` is a class, not a scalar alias.
 		switch {
 		case strings.Contains(at, "[]"):

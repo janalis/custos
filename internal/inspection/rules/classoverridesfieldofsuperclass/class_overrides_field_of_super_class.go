@@ -121,13 +121,13 @@ func (classOverridesFieldOfSuperClass) Check(ctx *analysis.Context, n syntax.Nod
 	}
 }
 
-// cofsDefault normalises a property default for comparison: whitespace
+// cofsDefault normalizes a property default for comparison: whitespace
 // removed, lower-cased `null`; an untyped property without default holds
-// null, a typed one is uninitialised.
+// null, a typed one is uninitialized.
 func cofsDefault(text string, has, typed bool) string {
 	if !has {
 		if typed {
-			return "<uninitialised>"
+			return "<uninitialized>"
 		}
 		return "null"
 	}

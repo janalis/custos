@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func materialized(_ bool) string {
@@ -18,19 +20,19 @@ func TestMaterializedShapes(t *testing.T) {
 	}
 	for _, c := range [][2]string{{`$slice=array_slice`, `$slice=&array_slice`}, {`$slice=array_slice`, `$slice[0]=array_slice`}, {`$slice=array_slice($values,$query[0],$query[1]);`, `echo 1;`}, {`array_product($slice)`, `array_product($other)`}, {`$slice`, `$values`}, {`$slice`, `$queries`}, {`$slice`, `$query`}, {`$slice`, `$result`}, {`$slice`, `$_GET`}, {`$result[]=array_product($slice);`, `$result[]=array_product($slice);echo $slice;`}} {
 		bad := strings.ReplaceAll(src, c[0], c[1])
-		if g := engine(t).Analyze(syntax.ParseBest("bad.php", []byte(bad), syntax.Options{})); len(g) != 0 {
+		if g := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(bad), syntax.Options{})); len(g) != 0 {
 			t.Fatal(bad, g)
 		}
 	}
 	closure := strings.Replace(src, "function rangeProducts", "$fn=function", 1)
 	closure = strings.Replace(closure, "){", ")use($slice){", 1) + ";"
-	if g := engine(t).Analyze(syntax.ParseBest("capture.php", []byte(closure), syntax.Options{})); len(g) != 0 {
+	if g := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(closure), syntax.Options{})); len(g) != 0 {
 		t.Fatal(g)
 	}
 }
 
 func BenchmarkMaterializedProduct(b *testing.B) {
-	e := engine(b)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(materialized(false)), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

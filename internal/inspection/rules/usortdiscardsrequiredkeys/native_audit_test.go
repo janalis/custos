@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestAuditKeyWritesAndBuiltinFix(t *testing.T) {
@@ -22,10 +22,7 @@ func TestAuditKeyWritesAndBuiltinFix(t *testing.T) {
 		{"namespace Audit;function uasort(&$a,$c){} $a=['k'=>1];usort($a,$cmp);echo $a['k'];", 1, "\\uasort($a,$cmp)"},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"UsortDiscardsRequiredKeys"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			src := []byte("<?php " + tc.src)
 			got := e.Analyze(syntax.Parse("audit.php", src, syntax.Options{}))
 			if len(got) != tc.want {

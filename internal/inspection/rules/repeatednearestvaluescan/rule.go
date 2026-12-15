@@ -21,39 +21,8 @@ func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 func (rule) Semantic() {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func assign(s syntax.Stmt) *syntax.Assign {
-	statement, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := statement.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
-	switch fn := n.(type) {
-	case *syntax.Function:
-		return fn.Body, fn.Params, fn.ByRef
-	case *syntax.Method:
-		return fn.Body, fn.Params, fn.ByRef
-	case *syntax.Closure:
-		return fn.Body, fn.Params, fn.ByRef
-	}
-	return nil, nil, true
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	body, params, byRef := callable(n)
+	body, params, byRef := astquery.FunctionParts(n)
 	if byRef || len(params) != 2 || body == nil || len(body.Stmts) != 3 {
 		return
 	}
@@ -67,7 +36,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	values, queries := params[0].Var.Name, params[1].Var.Name
-	init := assign(body.Stmts[0])
+	init := astquery.PlainAssignStmt(body.Stmts[0])
 	if init == nil {
 		return
 	}
@@ -75,17 +44,17 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || len(empty.Items) != 0 {
 		return
 	}
-	out := variable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	outer, ok := body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != queries {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != queries {
 		return
 	}
-	query := variable(outer.Value)
+	query := astquery.BareVariableName(outer.Value)
 	loop, ok := outer.Body.(*syntax.Block)
 	if !ok || len(loop.Stmts) != 4 {
 		return
 	}
-	bestInit, distanceInit := assign(loop.Stmts[0]), assign(loop.Stmts[1])
+	bestInit, distanceInit := astquery.PlainAssignStmt(loop.Stmts[0]), astquery.PlainAssignStmt(loop.Stmts[1])
 	if bestInit == nil || distanceInit == nil {
 		return
 	}
@@ -96,12 +65,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !semanticquery.ReadsGlobalConstant(ctx, distanceInit.Value, "PHP_INT_MAX") {
 		return
 	}
-	best, distance := variable(bestInit.Var), variable(distanceInit.Var)
+	best, distance := astquery.BareVariableName(bestInit.Var), astquery.BareVariableName(distanceInit.Var)
 	inner, ok := loop.Stmts[2].(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || variable(inner.Expr) != values {
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != values {
 		return
 	}
-	value := variable(inner.Value)
+	value := astquery.BareVariableName(inner.Value)
 	innerBody, ok := inner.Body.(*syntax.Block)
 	if !ok || (len(innerBody.Stmts) != 1 && len(innerBody.Stmts) != 2) {
 		return
@@ -109,11 +78,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	candidate := ""
 	direction := 0
 	if len(innerBody.Stmts) == 2 {
-		trial := assign(innerBody.Stmts[0])
+		trial := astquery.PlainAssignStmt(innerBody.Stmts[0])
 		if trial == nil || absoluteDifference(ctx, trial.Value, value, query) == 0 {
 			return
 		}
-		candidate = variable(trial.Var)
+		candidate = astquery.BareVariableName(trial.Var)
 		if candidate == "" {
 			return
 		}
@@ -123,11 +92,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	condition, ok := test.Cond.(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TLess || variable(condition.Right) != distance {
+	if !ok || condition.Op.Kind != syntax.TLess || astquery.BareVariableName(condition.Right) != distance {
 		return
 	}
 	if candidate != "" {
-		if variable(condition.Left) != candidate {
+		if astquery.BareVariableName(condition.Left) != candidate {
 			return
 		}
 	} else {
@@ -140,27 +109,27 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || len(update.Stmts) != 2 {
 		return
 	}
-	updateDistance, updateBest := assign(update.Stmts[0]), assign(update.Stmts[1])
-	if updateDistance == nil || updateBest == nil || variable(updateDistance.Var) != distance || variable(updateBest.Var) != best || variable(updateBest.Value) != value {
+	updateDistance, updateBest := astquery.PlainAssignStmt(update.Stmts[0]), astquery.PlainAssignStmt(update.Stmts[1])
+	if updateDistance == nil || updateBest == nil || astquery.BareVariableName(updateDistance.Var) != distance || astquery.BareVariableName(updateBest.Var) != best || astquery.BareVariableName(updateBest.Value) != value {
 		return
 	}
 	if candidate != "" {
-		if variable(updateDistance.Value) != candidate {
+		if astquery.BareVariableName(updateDistance.Value) != candidate {
 			return
 		}
 	} else if absoluteDifference(ctx, updateDistance.Value, value, query) != direction {
 		return
 	}
-	appendValue := assign(loop.Stmts[3])
-	if appendValue == nil || variable(appendValue.Value) != best {
+	appendValue := astquery.PlainAssignStmt(loop.Stmts[3])
+	if appendValue == nil || astquery.BareVariableName(appendValue.Value) != best {
 		return
 	}
 	destination, ok := appendValue.Var.(*syntax.ArrayDimFetch)
-	if !ok || destination.Curly || destination.Dim != nil || variable(destination.Var) != out {
+	if !ok || destination.Curly || destination.Dim != nil || astquery.BareVariableName(destination.Var) != out {
 		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return
 	}
 	roles := map[string]bool{}
@@ -197,10 +166,10 @@ func absoluteDifference(ctx *analysis.Context, e syntax.Expr, value, query strin
 	if !ok || difference.Op.Kind != syntax.TMinus {
 		return 0
 	}
-	if variable(difference.Left) == value && variable(difference.Right) == query {
+	if astquery.BareVariableName(difference.Left) == value && astquery.BareVariableName(difference.Right) == query {
 		return 1
 	}
-	if variable(difference.Left) == query && variable(difference.Right) == value {
+	if astquery.BareVariableName(difference.Left) == query && astquery.BareVariableName(difference.Right) == value {
 		return 2
 	}
 	return 0

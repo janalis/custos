@@ -22,7 +22,7 @@ func (offsetOperations) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KArrayDimFetch}
 }
 
-// offsetNormalize normalises inferred atoms (D1); ok is false when t is
+// offsetNormalize normalizes inferred atoms (D1); ok is false when t is
 // unknown.
 func offsetNormalize(t types.Type) ([]string, bool) {
 	if t.IsUnknown() {

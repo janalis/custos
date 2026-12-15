@@ -102,7 +102,7 @@ func (unsetConstructsCanBeMerged) Check(ctx *analysis.Context, n syntax.Node) {
 				args = append(args, group...)
 				groups = append(groups, strings.Join(group, ", "))
 			}
-			// F1: regenerate the first statement (normalises `unset ( $x )`).
+			// F1: regenerate the first statement (normalizes `unset ( $x )`).
 			text := "unset(" + strings.Join(args, ", ") + ");"
 			indent := astquery.LineIndent(f.Src, first.Span().Start)
 			last := merged[len(merged)-1].Span().End

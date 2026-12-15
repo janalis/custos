@@ -3,9 +3,9 @@ package realpathfailureusedaspath
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewSafety(t *testing.T) {
@@ -107,10 +107,7 @@ func TestReviewSafety(t *testing.T) {
 		{"direct call", "if ($o) { is_file(realpath($d) . '/x'); }", phpversion.PHP85, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: tc.php, Only: []string{"RealpathFailureUsedAsPath"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), tc.php)
 			f := syntax.ParseBest("review.php", []byte("<?php\n"+tc.body+"\n"), syntax.Options{Version: phpversion.PHP85})
 			if len(f.Errors) != 0 {
 				t.Fatalf("invalid probe: %v", f.Errors)

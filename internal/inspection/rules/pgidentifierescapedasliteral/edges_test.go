@@ -6,6 +6,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestEdges(t *testing.T) {
@@ -24,10 +25,7 @@ func TestEdges(t *testing.T) {
 		{"$a['x']=pg_escape_literal($c,'x');pg_query($c,\"SELECT * FROM {$a['x']}\");", 0},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"PgIdentifierEscapedAsLiteral"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("edges.php", []byte("<?php "+tc.src), syntax.Options{})
 			got := e.Analyze(f)
 			if len(got) != tc.want {

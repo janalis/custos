@@ -3,8 +3,8 @@ package arraymapmissingcallbackreturn
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewReplacementCounter(t *testing.T) {
@@ -24,10 +24,7 @@ func TestReviewReplacementCounter(t *testing.T) {
 		{"array_map(function($v)use(&$t){trim($v);str_replace('x','y',$v,$t);},$names);", 1},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArrayMapMissingCallbackReturn"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("review.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %+v, want %d", got, tc.want)

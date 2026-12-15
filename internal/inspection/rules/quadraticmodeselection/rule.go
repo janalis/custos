@@ -51,23 +51,6 @@ type modeScan struct {
 	outer *syntax.Foreach
 }
 
-func variable(n syntax.Node) string {
-	if v, ok := n.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func sole(n syntax.Stmt) syntax.Stmt {
-	if b, ok := n.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return n
-}
-
 func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 	no := modeScan{}
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 1 || len(fn.Body.Stmts) != 4 || astquery.HasComment(file, fn.Body.Span()) {
@@ -83,7 +66,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 		}
 	}
 
-	if hasObservableSource(file) {
+	if astquery.ObservableSource(file) {
 		return no, false
 	}
 	observable := false
@@ -108,7 +91,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 	if !ok || zeroMax.LitKind != syntax.LitInt || zeroMax.Raw != "0" {
 		return no, false
 	}
-	maximum := variable(assign.Var)
+	maximum := astquery.BareVariableName(assign.Var)
 	winnerInit, ok := fn.Body.Stmts[1].(*syntax.ExprStmt)
 	if !ok {
 		return no, false
@@ -121,9 +104,9 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 	if !ok || !strings.EqualFold(null.Name.Value, "null") {
 		return no, false
 	}
-	winner := variable(winnerAssign.Var)
+	winner := astquery.BareVariableName(winnerAssign.Var)
 	outer, ok := fn.Body.Stmts[2].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != fn.Params[0].Var.Name {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != fn.Params[0].Var.Name {
 		return no, false
 	}
 	outerBody, ok := outer.Body.(*syntax.Block)
@@ -138,23 +121,23 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 	if !ok || countAssign.ByRef || countAssign.Op.Kind != syntax.TEqual {
 		return no, false
 	}
-	counter := variable(countAssign.Var)
+	counter := astquery.BareVariableName(countAssign.Var)
 	zero, ok := countAssign.Value.(*syntax.Literal)
 	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
 		return no, false
 	}
 	inner, ok := outerBody.Stmts[1].(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || variable(inner.Expr) != fn.Params[0].Var.Name {
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != fn.Params[0].Var.Name {
 		return no, false
 	}
 	seen := map[string]bool{}
-	for _, name := range []string{maximum, winner, counter, fn.Params[0].Var.Name, variable(outer.Value), variable(inner.Value)} {
+	for _, name := range []string{maximum, winner, counter, fn.Params[0].Var.Name, astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)} {
 		if name == "" || name == "this" || seen[name] {
 			return no, false
 		}
 		seen[name] = true
 	}
-	test, ok := sole(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) > 0 {
 		return no, false
 	}
@@ -163,17 +146,17 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 		return no, false
 	}
 	if _, _, ok := astquery.Operands(same, func(first, second syntax.Expr) bool {
-		return variable(first) == variable(inner.Value) && variable(second) == variable(outer.Value)
+		return astquery.BareVariableName(first) == astquery.BareVariableName(inner.Value) && astquery.BareVariableName(second) == astquery.BareVariableName(outer.Value)
 	}); !ok {
 		return no, false
 	}
 
-	stmt, ok := sole(test.Body).(*syntax.ExprStmt)
+	stmt, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return no, false
 	}
 	inc, ok := stmt.Expr.(*syntax.IncDec)
-	if !ok || inc.Op.Kind != syntax.TInc || variable(inc.Var) != counter {
+	if !ok || inc.Op.Kind != syntax.TInc || astquery.BareVariableName(inc.Var) != counter {
 		return no, false
 	}
 	update, ok := outerBody.Stmts[2].(*syntax.If)
@@ -181,25 +164,25 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 		return no, false
 	}
 	greater, ok := update.Cond.(*syntax.Binary)
-	if !ok || greater.Op.Kind != syntax.TGreater || variable(greater.Left) != counter || variable(greater.Right) != maximum {
+	if !ok || greater.Op.Kind != syntax.TGreater || astquery.BareVariableName(greater.Left) != counter || astquery.BareVariableName(greater.Right) != maximum {
 		return no, false
 	}
 	updates, ok := update.Body.(*syntax.Block)
 	if !ok || len(updates.Stmts) != 2 {
 		return no, false
 	}
-	for i, pair := range [][2]string{{maximum, counter}, {winner, variable(outer.Value)}} {
+	for i, pair := range [][2]string{{maximum, counter}, {winner, astquery.BareVariableName(outer.Value)}} {
 		st, ok := updates.Stmts[i].(*syntax.ExprStmt)
 		if !ok {
 			return no, false
 		}
 		a, ok := st.Expr.(*syntax.Assign)
-		if !ok || a.ByRef || a.Op.Kind != syntax.TEqual || variable(a.Var) != pair[0] || variable(a.Value) != pair[1] {
+		if !ok || a.ByRef || a.Op.Kind != syntax.TEqual || astquery.BareVariableName(a.Var) != pair[0] || astquery.BareVariableName(a.Value) != pair[1] {
 			return no, false
 		}
 	}
 	ret, ok := fn.Body.Stmts[3].(*syntax.Return)
-	if !ok || variable(ret.Expr) != winner {
+	if !ok || astquery.BareVariableName(ret.Expr) != winner {
 		return no, false
 	}
 
@@ -230,26 +213,4 @@ func freshPrefix(fn *syntax.Function) string {
 			return "$" + prefix
 		}
 	}
-}
-
-type sourceObservabilityKey struct{}
-
-func hasObservableSource(file *syntax.File) bool {
-	return file.Memo(sourceObservabilityKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

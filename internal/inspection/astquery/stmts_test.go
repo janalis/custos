@@ -6,7 +6,7 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
-func TestStmtNeighbours(t *testing.T) {
+func TestStmtNeighbors(t *testing.T) {
 	f := Parse(t, "<?php a(); function g() { b(); /* c */ c(); } if ($x) d();")
 	if _, ok := PrevStmt(f, f.Stmts[0]); ok {
 		t.Fatal("first top-level stmt has no previous")

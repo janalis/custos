@@ -3,8 +3,8 @@ package arraysplicediscardsreplacementkeys
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"strlen(\"x\");", 0}, {"array_splice($a,0,0,[\"k\"=>1]);", 0}, {"$a=[]; array_splice($a,0,0,[\"k\"=>1]);", 0}, {"$a=[]; echo array_splice($a,0,0,[\"k\"=>1]);", 0}, {"$a=[\"k\"=>1]; array_splice($a,0,0,[\"k\"=>2]); echo $a[\"k\"];", 0}, {"$a=[]; array_splice($a,0,0,[\"q\"=>1]); echo $a[\"k\"];", 0}, {"$a=[]; array_splice($a,0,0,[\"q\"=>1]); echo $a[$unknown];", 0}, {"$a=[]; array_splice($a,0,0,[\"q\"=>1]); echo $b[\"q\"];", 0}, {"array_splice($obj->p,0,0,[\"k\"=>1]);", 0}, {"$a=[];array_splice($a,0,0,[\"k\"=>1]);echo $a[\"k\"],1;", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArraySpliceDiscardsReplacementKeys"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)
@@ -75,10 +72,7 @@ func TestPrivateLocalProof(t *testing.T) {
 		{"later read", "function f(){ $a=[]; g(); " + splice + " return $a; }", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArraySpliceDiscardsReplacementKeys"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) != 0 {
 				t.Fatalf("invalid probe: %v", f.Errors)

@@ -3,8 +3,8 @@ package heapiterationconsumescollection
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewLocalClone covers iteration over a local that holds a clone: only
@@ -55,10 +55,7 @@ func TestReviewLocalClone(t *testing.T) {
 		{"eval", pre + "$copy = clone $h; eval($n); foreach ($copy as $v) {} }", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"HeapIterationConsumesCollection"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("review.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)

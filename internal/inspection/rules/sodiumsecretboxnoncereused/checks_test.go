@@ -3,23 +3,14 @@ package sodiumsecretboxnoncereused
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
-
-func engine(t *testing.T) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"SodiumSecretboxNonceReused"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 // TestChecks counts the findings on short sources.
 func TestChecks(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		src  string
 		want int
@@ -44,10 +35,7 @@ func TestChecks(t *testing.T) {
 
 // Before PHP 7.2 the sodium functions do not exist and the rule stays silent.
 func TestBeforeSodium(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP71, Only: []string{"SodiumSecretboxNonceReused"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP71)
 	if got := e.Analyze(syntax.Parse("old.php", []byte("<?php $n=random_bytes(24);sodium_crypto_secretbox('a',$n,$k);sodium_crypto_secretbox('b',$n,$k);"), syntax.Options{})); len(got) != 0 {
 		t.Fatalf("got %+v", got)
 	}

@@ -5,15 +5,17 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const trieSample = `<?php function f(array $strings,array $patterns){$out=[];foreach($strings as $text){$found=false;foreach($patterns as $pattern){if(str_contains($text,$pattern)){$found=true;break;}}$out[]=$found;}return $out;}`
 
 func TestAutomatonBoundaries(t *testing.T) {
 	sample := trieSample
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	changes := [][2]string{
 		{"array $strings", "array &$strings"},
 		{"array $strings", "$strings"},
@@ -99,7 +101,7 @@ func TestAutomatonBoundaries(t *testing.T) {
 	if n := inspect(&analysis.Context{PHP: phpversion.PHP80, File: f}, f); n != nil {
 		t.Fatal("unsupported callable")
 	}
-	if trieVariable(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {
+	if astquery.BareVariableName(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {
 		t.Fatal("literal variable")
 	}
 }

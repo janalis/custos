@@ -3,8 +3,8 @@ package transactionearlyreturn
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestIndependentNativeEdges(t *testing.T) {
@@ -15,10 +15,7 @@ func TestIndependentNativeEdges(t *testing.T) {
 		{"function good(PDO $p){if(!$p->beginTransaction()){return false;}try{return true;}finally{$p->rollBack();}}", 0},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"TransactionEarlyReturn"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d, want %d: %+v", len(got), tc.want, got)

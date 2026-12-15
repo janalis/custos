@@ -19,13 +19,8 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "ShrinkingCommonPrefixScan" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
+func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
+
 func integer(e syntax.Expr, raw string) bool {
 	lit, ok := e.(*syntax.Literal)
 	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
@@ -34,48 +29,6 @@ func integer(e syntax.Expr, raw string) bool {
 func minusOne(e syntax.Expr) bool {
 	unary, ok := e.(*syntax.Unary)
 	return ok && unary.Op.Kind == syntax.TMinus && integer(unary.Expr, "1")
-}
-
-func assign(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-func only(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
-	call, ok := e.(*syntax.FuncCall)
-	if !ok {
-		return nil
-	}
-	call, _ = semanticquery.GlobalCall(ctx, call, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != n {
-		return nil
-	}
-	out := make([]syntax.Expr, 0, n)
-	for _, packed := range call.Args.Args {
-		a, ok := packed.(*syntax.Arg)
-		if !ok || a.Name != nil || a.Unpack || a.ByRef {
-			return nil
-		}
-		out = append(out, a.Value)
-	}
-	return out
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
@@ -92,27 +45,27 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input := p.Var.Name
-	init := assign(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	prefix := variable(init.Var)
+	prefix := astquery.BareVariableName(init.Var)
 	if badName(prefix) || prefix == input {
 		return
 	}
 	first, ok := init.Value.(*syntax.ArrayDimFetch)
-	if !ok || first.Curly || variable(first.Var) != input || !integer(first.Dim, "0") {
+	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !integer(first.Dim, "0") {
 		return
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != input {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != input {
 		return
 	}
-	current := variable(outer.Value)
+	current := astquery.BareVariableName(outer.Value)
 	if badName(current) || current == input || current == prefix {
 		return
 	}
-	loop, ok := only(outer.Body).(*syntax.While)
+	loop, ok := astquery.SoleStatement(outer.Body).(*syntax.While)
 	if !ok {
 		return
 	}
@@ -124,20 +77,20 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	search := args(ctx, position, "strpos", 2)
-	if len(search) != 2 || variable(search[0]) != current || variable(search[1]) != prefix {
+	search := semanticquery.GlobalCallArgs(ctx, position, "strpos", 2)
+	if len(search) != 2 || astquery.BareVariableName(search[0]) != current || astquery.BareVariableName(search[1]) != prefix {
 		return
 	}
-	trim := assign(only(loop.Body))
-	if trim == nil || variable(trim.Var) != prefix {
+	trim := astquery.PlainAssignStmt(astquery.SoleStatement(loop.Body))
+	if trim == nil || astquery.BareVariableName(trim.Var) != prefix {
 		return
 	}
-	slice := args(ctx, trim.Value, "substr", 3)
-	if len(slice) != 3 || variable(slice[0]) != prefix || !integer(slice[1], "0") || !minusOne(slice[2]) {
+	slice := semanticquery.GlobalCallArgs(ctx, trim.Value, "substr", 3)
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != prefix || !integer(slice[1], "0") || !minusOne(slice[2]) {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != prefix {
+	if !ok || astquery.BareVariableName(ret.Expr) != prefix {
 		return
 	}
 	ctx.ReportNode(outer, message)

@@ -6,25 +6,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const example = `<?php function mode(array $values) { $maximum=0; $winner=null; foreach($values as $query) { $rank=0; foreach($values as $value) { if($value===$query) { $rank++; } } if($rank>$maximum){$maximum=$rank;$winner=$query;} } return $winner; }`
 
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func rewritten(t testing.TB, src string) string {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 || !got[0].Fixes[0].Risky {
 		t.Fatal(got)
 	}
@@ -38,10 +30,10 @@ func TestAlgorithm(t *testing.T) {
 	}
 	fixed := rewritten(t, example)
 	parsed := syntax.ParseBest("a.php", []byte(fixed), syntax.Options{})
-	if len(parsed.Errors) > 0 || len(engine(t, phpversion.PHP80).Analyze(parsed)) > 0 {
+	if len(parsed.Errors) > 0 || len(ruletest.Engine(t, New(), phpversion.PHP80).Analyze(parsed)) > 0 {
 		t.Fatalf("bad fix %s %v", fixed, parsed.Errors)
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) > 0 {
 		t.Fatal(got)
 	}
@@ -97,7 +89,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"$maximum", "$_GET"},
 		{"$maximum=0;", "/* retain */ $maximum=0;"},
 	}
-	e := engine(t, phpversion.PHP86)
+	e := ruletest.Engine(t, New(), phpversion.PHP86)
 	for _, change := range changes {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
@@ -176,14 +168,14 @@ func TestMemoAndManyNames(t *testing.T) {
 	if got := freshPrefix(file.Stmts[0].(*syntax.Function)); got != "$__custosMode5000" {
 		t.Fatal(got)
 	}
-	first, second := hasObservableSource(file), hasObservableSource(file)
+	first, second := astquery.ObservableSource(file), astquery.ObservableSource(file)
 	if first || second {
 		t.Fatal("ticks")
 	}
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

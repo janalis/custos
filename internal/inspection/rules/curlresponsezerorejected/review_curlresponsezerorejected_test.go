@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewCurlResponseZeroRejected(t *testing.T) {
@@ -43,7 +44,7 @@ func TestReviewCurlResponseZeroRejected(t *testing.T) {
 		{"negated assignment", on + "if(!($r=curl_exec($c))){return false;}", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := engine(t).Analyze(syntax.Parse("audit.php", []byte("<?php "+tc.src), syntax.Options{}))
+			got := ruletest.Engine(t, New(), 0).Analyze(syntax.Parse("audit.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %+v, want %d", got, tc.want)
 			}

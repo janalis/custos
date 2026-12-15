@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestTextTransformOutput(t *testing.T) {
@@ -34,10 +34,7 @@ func TestTextTransformOutput(t *testing.T) {
 		{`$_GET['v']=htmlspecialchars($_GET['v']);echo '<p>'.` + strings.Repeat("strtoupper(", 9) + `$_GET['v']` + strings.Repeat(")", 9) + `;`, 1},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"UnescapedHtmlOutput"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("output.php", []byte("<?php "+tc.source), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatal(f.Errors)

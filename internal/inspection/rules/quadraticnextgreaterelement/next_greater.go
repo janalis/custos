@@ -45,20 +45,20 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	input := p.Var.Name
-	sizeInit := assignment(body.Stmts[0])
+	sizeInit := astquery.PlainAssignStmt(body.Stmts[0])
 	if sizeInit == nil {
 		return nil
 	}
-	size := variable(sizeInit.Var)
-	args := nativeArgs(ctx, sizeInit.Value, "count", 1)
-	if args == nil || variable(args[0]) != input {
+	size := astquery.BareVariableName(sizeInit.Var)
+	args := semanticquery.GlobalCallArgs(ctx, sizeInit.Value, "count", 1)
+	if args == nil || astquery.BareVariableName(args[0]) != input {
 		return nil
 	}
-	outInit := assignment(body.Stmts[1])
+	outInit := astquery.PlainAssignStmt(body.Stmts[1])
 	if outInit == nil {
 		return nil
 	}
-	out := variable(outInit.Var)
+	out := astquery.BareVariableName(outInit.Var)
 	empty, ok := outInit.Value.(*syntax.Array)
 	if !ok || len(empty.Items) != 0 {
 		return nil
@@ -71,15 +71,15 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if i == "" {
 		return nil
 	}
-	outerBody := statements(outer.Body)
+	outerBody := astquery.StatementList(outer.Body)
 	if len(outerBody) != 3 {
 		return nil
 	}
-	nextInit := assignment(outerBody[0])
+	nextInit := astquery.PlainAssignStmt(outerBody[0])
 	if nextInit == nil || !syntax.IsNullConst(nextInit.Value) {
 		return nil
 	}
-	next := variable(nextInit.Var)
+	next := astquery.BareVariableName(nextInit.Var)
 	inner, ok := outerBody[1].(*syntax.For)
 	if !ok {
 		return nil
@@ -88,7 +88,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if j == "" {
 		return nil
 	}
-	test, ok := only(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) != 0 {
 		return nil
 	}
@@ -96,28 +96,28 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if !ok || greater.Op.Kind != syntax.TGreater || !at(greater.Left, input, j) || !at(greater.Right, input, i) {
 		return nil
 	}
-	matched := statements(test.Body)
+	matched := astquery.StatementList(test.Body)
 	if len(matched) != 2 {
 		return nil
 	}
-	save := assignment(matched[0])
-	if save == nil || variable(save.Var) != next || !at(save.Value, input, j) {
+	save := astquery.PlainAssignStmt(matched[0])
+	if save == nil || astquery.BareVariableName(save.Var) != next || !at(save.Value, input, j) {
 		return nil
 	}
 	stop, ok := matched[1].(*syntax.Break)
 	if !ok || stop.Num != nil {
 		return nil
 	}
-	appendResult := assignment(outerBody[2])
-	if appendResult == nil || variable(appendResult.Value) != next {
+	appendResult := astquery.PlainAssignStmt(outerBody[2])
+	if appendResult == nil || astquery.BareVariableName(appendResult.Value) != next {
 		return nil
 	}
 	dst, ok := appendResult.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || variable(dst.Var) != out {
+	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
 		return nil
 	}
 	ret, ok := body.Stmts[3].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return nil
 	}
 	names := map[string]bool{}
@@ -144,40 +144,6 @@ func source(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }
 
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok && v.NameExpr == nil {
-		return v.Name
-	}
-	return ""
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	statement, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	assign, ok := statement.Expr.(*syntax.Assign)
-	if !ok || assign.ByRef || assign.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return assign
-}
-
-func statements(s syntax.Stmt) []syntax.Stmt {
-	if block, ok := s.(*syntax.Block); ok {
-		return block.Stmts
-	}
-	return []syntax.Stmt{s}
-}
-
-func only(s syntax.Stmt) syntax.Stmt {
-	body := statements(s)
-	if len(body) == 1 {
-		return body[0]
-	}
-	return nil
-}
-
 func integer(e syntax.Expr, raw string) bool {
 	literal, ok := e.(*syntax.Literal)
 	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
@@ -185,23 +151,7 @@ func integer(e syntax.Expr, raw string) bool {
 
 func at(e syntax.Expr, name, index string) bool {
 	fetch, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !fetch.Curly && variable(fetch.Var) == name && variable(fetch.Dim) == index
-}
-
-func nativeArgs(ctx *analysis.Context, e syntax.Expr, name string, count int) []syntax.Expr {
-	call, _ := semanticquery.GlobalCall(ctx, e, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != count {
-		return nil
-	}
-	args := make([]syntax.Expr, count)
-	for index, written := range call.Args.Args {
-		arg, ok := written.(*syntax.Arg)
-		if !ok || arg.Name != nil || arg.ByRef || arg.Unpack {
-			return nil
-		}
-		args[index] = arg.Value
-	}
-	return args
+	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.BareVariableName(fetch.Dim) == index
 }
 
 func loopIndex(loop *syntax.For, limit, start string) string {
@@ -219,13 +169,13 @@ func loopIndex(loop *syntax.For, limit, start string) string {
 	} else if !nextIndex(init.Value, start) {
 		return ""
 	}
-	index := variable(init.Var)
+	index := astquery.BareVariableName(init.Var)
 	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TLess || variable(cond.Left) != index || variable(cond.Right) != limit {
+	if !ok || cond.Op.Kind != syntax.TLess || astquery.BareVariableName(cond.Left) != index || astquery.BareVariableName(cond.Right) != limit {
 		return ""
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != index {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
 		return ""
 	}
 	return index
@@ -233,5 +183,5 @@ func loopIndex(loop *syntax.For, limit, start string) string {
 
 func nextIndex(e syntax.Expr, start string) bool {
 	sum, ok := e.(*syntax.Binary)
-	return ok && sum.Op.Kind == syntax.TPlus && variable(sum.Left) == start && integer(sum.Right, "1")
+	return ok && sum.Op.Kind == syntax.TPlus && astquery.BareVariableName(sum.Left) == start && integer(sum.Right, "1")
 }

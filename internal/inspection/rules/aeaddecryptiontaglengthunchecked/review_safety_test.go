@@ -3,18 +3,15 @@ package aeaddecryptiontaglengthunchecked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewSafety pins the accepted spellings of the exact-length proof and
 // the shapes that must keep reporting.
 func TestReviewSafety(t *testing.T) {
 	const open = `openssl_decrypt($c,"aes-256-gcm",$k,0,$iv,`
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		name, src string
 		want      int

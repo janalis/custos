@@ -79,7 +79,7 @@ func (missingArrayInitialization) Check(ctx *analysis.Context, n syntax.Node) {
 		if initialized {
 			return false
 		}
-		if cv, ok := c.(*syntax.Variable); ok && cv.Name == name && initialisesArray(cv) {
+		if cv, ok := c.(*syntax.Variable); ok && cv.Name == name && initializesArray(cv) {
 			initialized = true
 		}
 		return !initialized
@@ -90,10 +90,10 @@ func (missingArrayInitialization) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(access, "Array '$"+name+"' is never initialized; initialize it before the loops.")
 }
 
-// initialisesArray reports whether variable v is a direct assignment operand,
+// initializesArray reports whether variable v is a direct assignment operand,
 // part of a foreach header, a global/static declaration, or a destructuring
 // target.
-func initialisesArray(v *syntax.Variable) bool {
+func initializesArray(v *syntax.Variable) bool {
 	switch p := v.Parent().(type) {
 	case *syntax.Assign:
 		return p.Var == syntax.Expr(v) || p.Value == syntax.Expr(v)

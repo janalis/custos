@@ -12,8 +12,8 @@ summarize the same responsibilities.
 
 | Root | Responsibilities |
 |---|---|
-| `internal/php` | `syntax`: lexer, parser, arena AST, traversal and positions; `version`: PHP 5.3–8.6; `phpdoc`: doc tags and type expressions. |
-| `internal/semantic` | `names`, `types`, `index`, `infer` and embedded `stubs`: resolution, declarations, inheritance, inference and narrowing; `wire`: the binary form semantic values take in caches kept between runs; `readmap`: the typed concurrent map of caches stored once per key and read by every worker. |
+| `internal/php` | `syntax`: lexer, parser, arena AST, traversal and positions; `version`: PHP 5.3–8.6; `phpdoc`: doc tags and type expressions.; `regexcost`: bounded, engine-independent cost motifs of regular expressions. |
+| `internal/semantic` | `names`, `types`, `index`, `infer` and embedded `stubs`: resolution, declarations, inheritance, inference and narrowing; `wire`: the binary form semantic values take in caches kept between runs; `readmap`: the typed concurrent map of caches stored once per key and read by every worker.; `complexity`: bounded, model-based estimates of callable time and auxiliary space, and the algorithm facts the Complexity rules report; `wiretest` (under `wire`) fills and lists the fields a codec must write, for round-trip tests. |
 | `internal/semantic/flow` | Bounded file-local value and state analysis (possible values, origins, integer ranges, receiver state) and immutable project-local callable summaries, exposed through `Context.Flow()`. |
 | `internal/inspection` | `analysis`: dispatch, context and suppressions; `meta`: independent rule facts and descriptions; `catalogue`: explicit constructors; `rules`: one package per lowercase inspection ID. |
 | `internal/inspection/astquery` | Lexical queries over nodes and tokens, plus exact source-edit builders. Written names do not imply resolved symbols. |
@@ -23,7 +23,7 @@ summarize the same responsibilities.
 | `internal/inspection/phpunit` | Shared assertion-call shapes, method spelling and PHPUnit version detection. |
 | `internal/format` | The formatter behind `custos format`, LSP formatting, MCP `custos_format` and the Formatting rule: the settings registry (`settings.go`: ID, group, kind, values, description, risky flag) and the presets (`presets.go`); a one-pass gap engine that decides, from the token stream and the syntax tree, the whitespace between every two significant tokens and the token rewrites, and returns the output with the list of changes that produce it; and a safety check that leaves a file as written unless its output holds the same tokens (apart from the rewrites) and no new syntax error. |
 | `internal/format/editorconfig` | EditorConfig parser, glob matcher and per-file property resolution; IO goes through a caller-supplied reader. |
-| `internal/diagnostic` | Severity, findings, lazy fixes, edits, file results and positioned items. |
+| `internal/diagnostic` | Severity, findings, lazy fixes, edits, file results and positioned items. `markup` parses, sorts and compares the inline finding tags of fixtures (`<warning descr="…">`). |
 | `internal/fixing` | Conflict detection, edit application and bounded iterative fixing. |
 | `internal/project` | Discovery, bounded reading, indexing and flow snapshots, buffer analysis, project reporting and prepared file fixes; `config` and `baseline` subpackages. |
 | `internal/output` | `report` renders text, JSON, Checkstyle, GitHub and SARIF; `diff` renders changes. |
@@ -33,7 +33,9 @@ summarize the same responsibilities.
 | `internal/platform/safeio` | Bounded filesystem primitives. |
 | `internal/platform/selfupdate` | Release lookup, install-method detection, the saved update check and checksum-verified replacement of a release binary. |
 | `internal/platform/sysmem` | Memory available to the process: physical memory, capped on Linux by the cgroup memory limit. |
-| `internal/testing` | Conformance harness, spec reader and load-scaled test budgets. |
+| `internal/testing` | `conformance`: fixture and conformance harness; `specmd`: spec reader; `testbudget`: load-scaled test budgets; `ruletest`: one-rule engines and snippet checks for rule tests. |
+| `cmd/custos` | The executable: passes process arguments and streams to the CLI. |
+| `pkg/custos` | Public Go API for programs that build their own binary with extra rules; `ast` aliases the syntax tree. |
 | `tools` | Generators, architecture enforcement, coverage and clean-room checks. |
 
 ```mermaid
@@ -203,6 +205,12 @@ inspection needs it, then choose its owner by behavior:
   Operation histories (`semanticquery.CallHistory`) separate mandatory from
   possible predecessors; their doc comments define when a history proves
   absence.
+
+The written shapes the algorithm rules match (`astquery.BareVariableName`,
+`StatementList`, `SoleStatement`, `PlainAssign`, `PlainAssignStmt`,
+`FunctionParts`, `LiteralIndex`, `DeclaresTicks`, `ObservableSource`, and
+`semanticquery.GlobalCallArgs`) are shared once: `make architecture` reports
+a rule function that copies one of them, whatever its local names.
 
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include

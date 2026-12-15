@@ -3,8 +3,8 @@ package encodingconversionargumentsreversed
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestAuditRegressions exercises independent valid programs and comment-preservation boundaries.
@@ -16,10 +16,7 @@ func TestAuditRegressions(t *testing.T) {
 		{"json_encode(mb_convert_encoding(\"\\u{00C3}\\u{00A9}\",\"ISO-8859-1\",\"UTF-8\"));", 0, -1},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("audit.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) != 0 {
 				t.Fatalf("bad regression source: %+v", f.Errors)

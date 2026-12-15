@@ -4,9 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const sample = `<?php
@@ -25,15 +26,6 @@ function ordered(array $items) {
 }
 `
 
-func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: version, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func TestAlgorithm(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
 	for _, change := range [][2]string{{"not present", ""}, {"$i < $n;", "$i < $n - 1;"}, {"$n - $i - 1", "$n - 1"}, {" > ", " < "}, {"$i++", "++$i"}, {"$j++", "++$j"}, {"$saved", "$__custosBubble"}} {
@@ -42,7 +34,7 @@ func TestAlgorithm(t *testing.T) {
 		if len(f.Errors) != 0 {
 			t.Fatal(f.Errors)
 		}
-		e := engine(t, phpversion.PHP80)
+		e := ruletest.Engine(t, New(), phpversion.PHP80)
 		got := e.Analyze(f)
 		if len(got) != 1 || len(got[0].Fixes) != 1 {
 			t.Fatalf("%s: %+v", src, got)
@@ -64,7 +56,7 @@ func TestAlgorithm(t *testing.T) {
 			t.Fatal("remaining opportunity")
 		}
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -132,7 +124,7 @@ func TestBoundaries(t *testing.T) {
 		{"return $items;", "echo $items;"},
 		{"$n = count", "/* preserve */ $n = count"},
 	}
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range changes {
 		src := strings.ReplaceAll(sample, change[0], change[1])
 		f := syntax.ParseBest("bounds.php", []byte(src), syntax.Options{})
@@ -152,7 +144,7 @@ func TestBoundaries(t *testing.T) {
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(sample), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -164,6 +156,6 @@ func BenchmarkAlgorithm(b *testing.B) {
 func TestStatementBody(t *testing.T) {
 	for _, src := range []string{"<?php ;", "<?php {}", "<?php {;;}"} {
 		f := syntax.ParseBest("single.php", []byte(src), syntax.Options{})
-		single(f.Stmts[0])
+		astquery.SoleStatement(f.Stmts[0])
 	}
 }

@@ -7,13 +7,11 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRegionsAndLiveOut(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, src := range []string{`<?php function region(array $xs,array $ys){$trace=[];foreach($xs as $x){if($x<0){continue;}$ok=sort($ys);$trace[]=$x;}return [$ys,$trace,$ok??null];}`, `<?php class Worker {public function region(array $xs,array $ys){$trace=[];foreach($xs as $x){if($x<0){continue;}$ok=sort($ys);$trace[]=$x;}return [$ys,$trace,$ok??null];}}`, `<?php $region=function(array $xs,array $ys){$trace=[];foreach($xs as $x){if($x<0){continue;}$ok=sort($ys);$trace[]=$x;}return [$ys,$trace,$ok??null];};`} {
 		f := syntax.ParseBest("region.php", []byte(src), syntax.Options{})
 		got := e.Analyze(f)
@@ -52,10 +50,7 @@ func TestRegionsAndLiveOut(t *testing.T) {
 }
 
 func TestRejectMutationAliasesAndOpaqueEffects(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, src := range []string{
 		`<?php function f(array $xs,array $ys){foreach($xs as $x){sort(array:$ys);}}`,
 		`<?php function f(array $xs,array $ys){foreach($xs as $x){sort(...$ys);}}`,

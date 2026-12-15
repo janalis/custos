@@ -3,8 +3,8 @@ package exhaustedgeneratorreused
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewIdentityAndRebinding pins the review findings: separate generator
@@ -45,10 +45,7 @@ func TestReviewIdentityAndRebinding(t *testing.T) {
 		{"second iterator_to_array", "function f(){$g=gen(); iterator_to_array($g); return iterator_to_array($g);}", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ExhaustedGeneratorReused"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("review.php", []byte("<?php "+gen+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d findings, want %d: %+v", len(got), tc.want, got)

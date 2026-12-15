@@ -3,8 +3,8 @@ package jsonforceobjectchangesnestedlists
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"json_decode($x);", 0}, {"json_encode([[4=>\"a\"]],JSON_FORCE_OBJECT);", 0}, {"json_encode([[]],0);", 0}, {"json_encode([\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>[\"k\"=>\"a\"]]]]]]]]]]]]]]]]]],JSON_FORCE_OBJECT);", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"JsonForceObjectChangesNestedLists"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

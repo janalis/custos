@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestEdges(t *testing.T) {
@@ -52,10 +52,7 @@ func TestEdges(t *testing.T) {
 		{"header('Content-Encoding: gzip');echo (gzcompress('x'));", 1},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ContentEncodingBodyMismatch"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("edge.php", []byte("<?php "+tc.source), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d want %d: %+v", len(got), tc.want, got)
@@ -66,10 +63,7 @@ func TestEdges(t *testing.T) {
 
 func TestStatementBudget(t *testing.T) {
 	source := "<?php " + strings.Repeat("header('X: y');", 4097) + "header('Content-Encoding: gzip');echo gzcompress('x');"
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ContentEncodingBodyMismatch"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	if got := e.Analyze(syntax.Parse("bounded.php", []byte(source), syntax.Options{})); len(got) != 0 {
 		t.Fatalf("budget exceeded: %+v", got)
 	}

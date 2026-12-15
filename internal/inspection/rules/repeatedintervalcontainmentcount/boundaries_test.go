@@ -6,10 +6,11 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function intervals`, `function &intervals`},
 		{`array $values`, `array &$values`},
@@ -105,18 +106,18 @@ func TestRejectedShapes(t *testing.T) {
 
 func TestBarriersKeepReporting(t *testing.T) {
 	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;"} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
 		}
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
 	reported(t, strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1))
 	src := strings.Replace(original, `foreach($values as $value){if($value[0]>=$query[0]&&$value[1]<=$query[1]){$count++;}}`, `foreach($values as $value)if($value[0]>=$query[0]&&$value[1]<=$query[1])$count++;`, 1)
-	got = engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{}))
+	got = ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}

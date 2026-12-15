@@ -3,8 +3,8 @@ package arrayflipduplicatevalueloss
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRule(t *testing.T) {
@@ -23,10 +23,7 @@ func TestRule(t *testing.T) {
 		{"namespace Custom; function other($a) {} other([1]);", 0},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArrayFlipDuplicateValueLoss"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{})
 			got := e.Analyze(f)
 			if len(got) != tc.want {

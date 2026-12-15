@@ -4,25 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const original = `<?php function intervals(array $values,array $queries){$result=[];foreach($queries as $query){$count=0;foreach($values as $value){if($value[0]>=$query[0]&&$value[1]<=$query[1]){$count++;}}$result[]=$count;}return $result;}`
 
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}, PHP: v})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func reported(t testing.TB, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("source.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("source.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(src, got)
 	}
@@ -32,7 +24,7 @@ func TestContract(t *testing.T) {
 	if New().ID() != "RepeatedIntervalContainmentCount" || len(New().Kinds()) != 3 {
 		t.Fatal(New())
 	}
-	callable(nil)
+	astquery.FunctionParts(nil)
 }
 
 func TestCallableScopes(t *testing.T) {
@@ -42,7 +34,7 @@ func TestCallableScopes(t *testing.T) {
 	for _, capture := range []string{"&$unused", "$result", "$values", "$queries", "$query", "$value", "$count"} {
 		src := strings.Replace(original, "function intervals", "$fn=function", 1)
 		src = strings.Replace(src, "){", ")use("+capture+"){", 1) + ";"
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("closure.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("closure.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
@@ -52,7 +44,7 @@ func TestCallableScopes(t *testing.T) {
 }
 
 func BenchmarkContainmentCount(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(original), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

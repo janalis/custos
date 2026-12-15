@@ -19,24 +19,11 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "QuadraticTwoSumSearch" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
+func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
+
 func integer(e syntax.Expr, raw string) bool {
 	lit, ok := e.(*syntax.Literal)
 	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
-func assignment(e syntax.Expr) *syntax.Assign {
-	a, ok := e.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
 }
 
 func stmtAssignment(s syntax.Stmt) *syntax.Assign {
@@ -44,17 +31,7 @@ func stmtAssignment(s syntax.Stmt) *syntax.Assign {
 	if !ok {
 		return nil
 	}
-	return assignment(st.Expr)
-}
-
-func only(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
+	return astquery.PlainAssign(st.Expr)
 }
 
 func header(loop *syntax.For, index, bound string) bool {
@@ -62,16 +39,16 @@ func header(loop *syntax.For, index, bound string) bool {
 		return false
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TLess || variable(condition.Left) != index || variable(condition.Right) != bound {
+	if !ok || condition.Op.Kind != syntax.TLess || astquery.BareVariableName(condition.Left) != index || astquery.BareVariableName(condition.Right) != bound {
 		return false
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	return ok && step.Op.Kind == syntax.TInc && variable(step.Var) == index
+	return ok && step.Op.Kind == syntax.TInc && astquery.BareVariableName(step.Var) == index
 }
 
 func indexed(e syntax.Expr, input, index string) bool {
 	dim, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !dim.Curly && variable(dim.Var) == input && variable(dim.Dim) == index
+	return ok && !dim.Curly && astquery.BareVariableName(dim.Var) == input && astquery.BareVariableName(dim.Dim) == index
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
@@ -100,7 +77,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if size == nil {
 		return
 	}
-	bound := variable(size.Var)
+	bound := astquery.BareVariableName(size.Var)
 	if badName(bound) || bound == input || bound == target {
 		return
 	}
@@ -113,38 +90,38 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	arg, ok := call.Args.Args[0].(*syntax.Arg)
-	if !ok || arg.Name != nil || arg.Unpack || arg.ByRef || variable(arg.Value) != input {
+	if !ok || arg.Name != nil || arg.Unpack || arg.ByRef || astquery.BareVariableName(arg.Value) != input {
 		return
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.For)
 	if !ok || len(outer.Init) != 1 {
 		return
 	}
-	outerStart := assignment(outer.Init[0])
+	outerStart := astquery.PlainAssign(outer.Init[0])
 	if outerStart == nil || !integer(outerStart.Value, "0") {
 		return
 	}
-	i := variable(outerStart.Var)
+	i := astquery.BareVariableName(outerStart.Var)
 	if badName(i) || i == input || i == target || i == bound || !header(outer, i, bound) {
 		return
 	}
-	inner, ok := only(outer.Body).(*syntax.For)
+	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.For)
 	if !ok || len(inner.Init) != 1 {
 		return
 	}
-	innerStart := assignment(inner.Init[0])
+	innerStart := astquery.PlainAssign(inner.Init[0])
 	if innerStart == nil {
 		return
 	}
-	j := variable(innerStart.Var)
+	j := astquery.BareVariableName(innerStart.Var)
 	if badName(j) || j == input || j == target || j == bound || j == i || !header(inner, j, bound) {
 		return
 	}
 	next, ok := innerStart.Value.(*syntax.Binary)
-	if !ok || next.Op.Kind != syntax.TPlus || variable(next.Left) != i || !integer(next.Right, "1") {
+	if !ok || next.Op.Kind != syntax.TPlus || astquery.BareVariableName(next.Left) != i || !integer(next.Right, "1") {
 		return
 	}
-	test, ok := only(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) != 0 {
 		return
 	}
@@ -154,11 +131,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	if _, _, ok := astquery.Operands(equal, func(first, second syntax.Expr) bool {
 		sum, ok := first.(*syntax.Binary)
-		return ok && sum.Op.Kind == syntax.TPlus && indexed(sum.Left, input, i) && indexed(sum.Right, input, j) && variable(second) == target
+		return ok && sum.Op.Kind == syntax.TPlus && indexed(sum.Left, input, i) && indexed(sum.Right, input, j) && astquery.BareVariableName(second) == target
 	}); !ok {
 		return
 	}
-	hit, ok := only(test.Body).(*syntax.Return)
+	hit, ok := astquery.SoleStatement(test.Body).(*syntax.Return)
 	if !ok {
 		return
 	}

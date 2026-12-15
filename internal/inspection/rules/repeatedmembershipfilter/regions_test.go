@@ -5,8 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestArrowAndCallableRegions(t *testing.T) {
@@ -27,7 +29,7 @@ func TestArrowDiagnosticsWithoutFix(t *testing.T) {
 		`<?php function f(array $items,array $hay,$other){return array_filter($items,fn($item)=>in_array($other,$hay,true));}`,
 		`<?php function f(array $items,array $hay){return array_filter($items,fn($item)=>in_array(change($hay),$hay,true));}`,
 	} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
 		}
@@ -36,7 +38,7 @@ func TestArrowDiagnosticsWithoutFix(t *testing.T) {
 
 func BenchmarkArrowCallback(b *testing.B) {
 	src := []byte(`<?php function f(array $items,array $hay){return array_filter($items,fn($item)=>in_array($item,$hay,true));}`)
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", src, syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {
@@ -54,7 +56,7 @@ func TestRegionBoundaries(t *testing.T) {
 		`<?php function f(array $items,array $hay,bool $on){$out=[];if($on){foreach($items as $x){if(in_array($x,$hay,true)){$out[]=$x;}}}return $out;}`,
 		`<?php function f(array $items,array $hay){$out=[];foreach($items as $x){if(in_array($x,$hay,true)){$out[]=$x;}$hay=[];}return $out;}`,
 	} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 		if len(got) != 0 {
 			t.Fatal(src, got)
 		}
@@ -64,13 +66,13 @@ func TestRegionBoundaries(t *testing.T) {
 
 		`<?php function f(array $items,array $hay){return array_filter($items,fn(...$x)=>in_array($x,$hay,true));}`,
 	} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	src := `<?php function f(array $items,array $hay){return array_filter($items,fn($x)=>in_array($x,$hay,true));}`
-	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
 }
@@ -90,11 +92,11 @@ func TestLegacyMatcherBoundaries(t *testing.T) {
 	} {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
-		engine(t, phpversion.PHP80).Analyze(f)
+		ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f)
 	}
 	f := syntax.ParseBest("a.php", []byte(strings.Replace(example, "<?php ", "<?php declare(ticks=1); ", 1)), syntax.Options{})
-	engine(t, phpversion.PHP80).Analyze(f)
-	if !hasDeclare(f) {
+	ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f)
+	if !astquery.DeclaresTicks(f) {
 		t.Fatal("ticks")
 	}
 }
@@ -104,7 +106,7 @@ func TestComposerCallback(t *testing.T) {
 	if err != nil {
 		t.Skip("pinned Composer corpus unavailable")
 	}
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("AutoloadGenerator.php", src, syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("AutoloadGenerator.php", src, syntax.Options{}))
 	found := false
 	for _, f := range got {
 		if strings.Contains(string(src[f.Span.Start:f.Span.End]), "$item[0]->getName(), $filteredDevPackages") {
@@ -118,7 +120,7 @@ func TestComposerCallback(t *testing.T) {
 
 func TestFixedLocalListFilter(t *testing.T) {
 	src := `<?php function f(array $xs){$out=[];$hay=[1,2];foreach($xs as $x){if(in_array($x,$hay,true)){$out[]=$x;}}return $out;}`
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
@@ -133,12 +135,12 @@ func TestCallbackRejectedSignatures(t *testing.T) {
 		if len(f.Errors) != 0 {
 			t.Fatal(src, f.Errors)
 		}
-		if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	src := `<?php function f(array $xs,array $hay,$other){return array_filter($xs,function($x)use($hay,$other){return in_array($x,$hay,true);});}`
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -146,14 +148,14 @@ func TestCallbackRejectedSignatures(t *testing.T) {
 
 func TestFixedLocalListCallback(t *testing.T) {
 	src := `<?php function f(array $xs){$hay=[1,2];return array_filter($xs,fn($x)=>in_array($x,$hay,true));}`
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
 
 func TestUndefinedImplicitCaptureHasNoFix(t *testing.T) {
 	src := `<?php function f(array $xs){/** @var array $hay */return array_filter($xs,fn($x)=>in_array($x,$hay,true));}`
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -167,7 +169,7 @@ func TestDefinedCallbackCaptures(t *testing.T) {
 		reported(t, phpversion.PHP80, src)
 	}
 	src := `<?php /** @var array $hay */ $result=array_filter([],fn($x)=>in_array($x,$hay,true));`
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -176,7 +178,7 @@ func TestDefinedCallbackCaptures(t *testing.T) {
 func TestCaptureInitializationInvalidated(t *testing.T) {
 	for _, before := range []string{`$hay=array_values($xs);unset($hay);`, `eval('unset($hay);');`, `include 'unknown.php';`, `$name='hay';unset($$name);`} {
 		src := `<?php function f(array $xs,array $hay){` + before + `/** @var array $hay */return array_filter([],fn($x)=>in_array($x,$hay,true));}`
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
 		}

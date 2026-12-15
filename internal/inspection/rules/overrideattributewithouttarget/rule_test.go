@@ -15,6 +15,7 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/conformance"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestContracts(t *testing.T) {
@@ -104,10 +105,7 @@ func TestContracts(t *testing.T) {
 }
 
 func TestUnknownAndShadowed(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"OverrideAttributeWithoutTarget"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	f := syntax.Parse("edge.php", []byte(`<?php namespace Local; class SplQueue { function dequeue() {} } class SplFixedArray { function __construct($n) {} } class WeakMap {} class ReflectionFunction { function __construct($s) {} function invokeArgs($a) {} } class Attribute {} class Override {} function fseek($s,$n){} function readdir($s){} function fputcsv($s,$r){} function unknown($v) {} function test($x,$fp) { $x->dequeue(); $x->extract(); $x->top(); $x->getName(); $x->invokeArgs([]); $x->setSize(0); $x->fgetcsv(); $x->fputcsv([]); $x->setCsvControl(); $x[9]=1; $x[$fp]=[]; $x[$fp][0]++; foreach($x as $v){} if(fseek($fp,0)){} while(readdir($fp)){} fputcsv($fp,[]); echo unknown($x); } new SplQueue(); new SplFixedArray(1); new ReflectionFunction('test'); #[Attribute] class Annotated{} #[Override] function method() {}`), syntax.Options{})
 	if got := e.Analyze(f); len(got) != 0 {
 		t.Fatalf("unknown/shadowed: %+v", got)
@@ -136,10 +134,7 @@ func TestEdges(t *testing.T) {
 		{"class A{#[Override]function toString(){}}", 1},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"OverrideAttributeWithoutTarget"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("edge.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)
@@ -165,10 +160,7 @@ func TestVersionAndOtherEdges(t *testing.T) {
 		{"#[Override]class A{}", 0, "8.4"},
 	} {
 		t.Run(tc.src+tc.php, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.MustParse(tc.php), Only: []string{"OverrideAttributeWithoutTarget"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), phpversion.MustParse(tc.php))
 			f := syntax.Parse("edge.php", []byte("<?php "+tc.src), syntax.Options{})
 			if got := e.Analyze(f); len(got) != tc.want {
 				t.Fatalf("got %d want %d: %+v", len(got), tc.want, got)
@@ -185,10 +177,7 @@ func TestAdditionalEdges(t *testing.T) {
 		{"class A implements Missing{#[Override]function f(){}}", 0},
 		{"class A{#[Override]const X=1;}", 0},
 	} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"OverrideAttributeWithoutTarget"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		f := syntax.Parse("edge.php", []byte("<?php "+tc.src), syntax.Options{})
 		if got := e.Analyze(f); len(got) != tc.want {
 			t.Fatalf("%s got %d want %d: %+v", tc.src, len(got), tc.want, got)
@@ -203,10 +192,7 @@ func TestAncestorBudget(t *testing.T) {
 		fmt.Fprintf(&src, "class C%d extends C%d{}", i, i-1)
 	}
 	src.WriteString("class Last extends C257{#[Override]function absent(){}}")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"OverrideAttributeWithoutTarget"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	f := syntax.Parse("budget.php", []byte(src.String()), syntax.Options{})
 	if got := e.Analyze(f); len(got) != 0 {
 		t.Fatalf("incomplete ancestry: %+v", got)

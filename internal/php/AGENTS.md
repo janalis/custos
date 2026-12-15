@@ -1,7 +1,8 @@
 # PHP language ownership
 
 `syntax` (lexer, parser, arena AST, traversal, positions), `version`
-(PHP 5.3–8.6) and `phpdoc` (doc tags and type expressions). Production
+(PHP 5.3–8.6), `phpdoc` (doc tags and type expressions) and `regexcost`
+(bounded cost motifs of regular expressions). Production
 imports stay within this root. Resolution, inspection decisions and
 filesystem/project coordination belong elsewhere.
 

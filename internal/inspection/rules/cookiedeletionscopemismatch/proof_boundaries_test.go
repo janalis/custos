@@ -3,8 +3,8 @@ package cookiedeletionscopemismatch
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"strlen(\"x\");", 0}, {"setcookie(\"a\",\"\",[]);", 0}, {"setcookie(\"a\",\"\",[\"expires\"=>2]);", 0}, {"setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"echo 1;setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"strlen(\"x\");setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"setcookie(\"b\",\"x\",[]);setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"setcookie(\"a\",\"x\",$options);setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"setcookie(\"a\",\"x\",[...$options]);setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"setcookie(\"a\",\"x\",0);setcookie(\"a\",\"\",1);", 0}, {"setcookie(\"a\",\"x\",[\"path\"=>$unknown]);setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"setcookie(\"a\",\"x\",[\"domain\"=>$unknown]);setcookie(\"a\",\"\",[\"expires\"=>1]);", 0}, {"echo setcookie(\"a\",\"\",1);", 0}, {"$x=1;setcookie(\"a\",\"\",1);", 0}, {"setcookie(\"a\",\"x\");setcookie(\"a\",\"\",1);", 0}, {"setcookie(\"a\",\"x\",[$unknown=>1]);setcookie(\"a\",\"\",1);", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"CookieDeletionScopeMismatch"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

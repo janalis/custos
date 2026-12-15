@@ -4,16 +4,13 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/fixing"
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewSafety(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP85, Only: []string{"UsortDiscardsRequiredKeys"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP85)
 	const setup = "<?php $a=['k'=>2,'j'=>1];"
 	for _, tc := range []struct {
 		name, source string

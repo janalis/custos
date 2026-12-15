@@ -3,8 +3,8 @@ package failedclosurebindinginvoked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // The flow analysis answers every guard of a plain variable in a scope it
@@ -91,10 +91,7 @@ func TestLocalGuards(t *testing.T) {
 		{"flag unused", "function f(){$c=static function(){};$b=$c->bindTo(new stdClass());$ok=$b!==null;return $b();}", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FailedClosureBindingInvoked"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("guard.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("parse: %+v", f.Errors)

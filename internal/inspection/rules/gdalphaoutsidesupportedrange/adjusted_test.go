@@ -3,8 +3,8 @@ package gdalphaoutsidesupportedrange
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestAdjustedBefore(t *testing.T) {
@@ -20,10 +20,7 @@ func TestAdjustedBefore(t *testing.T) {
 		{"reassigned after extract", "function f($i, $o) { extract($o); $a = 200; return imagecolorallocatealpha($i, 1, 2, 3, $a); }", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"GdAlphaOutsideSupportedRange"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("adjusted.php", []byte("<?php "+tc.source), syntax.Options{})
 			if len(f.Errors) != 0 {
 				t.Fatalf("invalid probe: %v", f.Errors)

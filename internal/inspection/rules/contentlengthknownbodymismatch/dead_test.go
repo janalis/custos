@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/conformance"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestUnreachableCall(t *testing.T) {
@@ -20,10 +20,7 @@ func TestUnreachableCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := strings.TrimPrefix(string(src), "<?php")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ContentLengthKnownBodyMismatch"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	file := syntax.Parse("dead.php", []byte("<?php function unreachable(){return;"+body+"}"), syntax.Options{})
 	if len(file.Errors) != 0 {
 		t.Fatal(file.Errors)

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -19,50 +20,9 @@ func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func assign(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-func only(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
-	switch f := n.(type) {
-	case *syntax.Function:
-		return f.Body, f.Params, f.ByRef
-	case *syntax.Method:
-		return f.Body, f.Params, f.ByRef
-	case *syntax.Closure:
-		return f.Body, f.Params, f.ByRef
-	}
-	return nil, nil, true
-}
-
 func queryIndex(e syntax.Expr, name, raw string) bool {
 	d, ok := e.(*syntax.ArrayDimFetch)
-	if !ok || d.Curly || variable(d.Var) != name {
+	if !ok || d.Curly || astquery.BareVariableName(d.Var) != name {
 		return false
 	}
 	i, ok := d.Dim.(*syntax.Literal)
@@ -77,20 +37,20 @@ func loopIndex(loop *syntax.For, query, start, end string) string {
 	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !queryIndex(init.Value, query, start) {
 		return ""
 	}
-	index := variable(init.Var)
+	index := astquery.BareVariableName(init.Var)
 	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TIsSmallerOrEqual || variable(cond.Left) != index || !queryIndex(cond.Right, query, end) {
+	if !ok || cond.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(cond.Left) != index || !queryIndex(cond.Right, query, end) {
 		return ""
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != index {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
 		return ""
 	}
 	return index
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	body, params, byRef := callable(n)
+	body, params, byRef := astquery.FunctionParts(n)
 	if byRef || body == nil || len(body.Stmts) != 3 || len(params) != 2 {
 		return
 	}
@@ -104,7 +64,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	matrix, queries := params[0].Var.Name, params[1].Var.Name
-	init := assign(body.Stmts[0])
+	init := astquery.PlainAssignStmt(body.Stmts[0])
 	if init == nil {
 		return
 	}
@@ -112,17 +72,17 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || len(empty.Items) != 0 {
 		return
 	}
-	out := variable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	outer, ok := body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != queries {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != queries {
 		return
 	}
-	query := variable(outer.Value)
+	query := astquery.BareVariableName(outer.Value)
 	queryBody, ok := outer.Body.(*syntax.Block)
 	if !ok || len(queryBody.Stmts) != 3 {
 		return
 	}
-	zero := assign(queryBody.Stmts[0])
+	zero := astquery.PlainAssignStmt(queryBody.Stmts[0])
 	if zero == nil {
 		return
 	}
@@ -130,7 +90,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || literal.LitKind != syntax.LitInt || literal.Raw != "0" {
 		return
 	}
-	sum := variable(zero.Var)
+	sum := astquery.BareVariableName(zero.Var)
 	rows, ok := queryBody.Stmts[1].(*syntax.For)
 	if !ok {
 		return
@@ -139,7 +99,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if row == "" {
 		return
 	}
-	cols, ok := only(rows.Body).(*syntax.For)
+	cols, ok := astquery.SoleStatement(rows.Body).(*syntax.For)
 	if !ok {
 		return
 	}
@@ -147,32 +107,32 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if col == "" {
 		return
 	}
-	addition, ok := only(cols.Body).(*syntax.ExprStmt)
+	addition, ok := astquery.SoleStatement(cols.Body).(*syntax.ExprStmt)
 	if !ok {
 		return
 	}
 	add, ok := addition.Expr.(*syntax.Assign)
-	if !ok || add.ByRef || add.Op.Kind != syntax.TPlusEqual || variable(add.Var) != sum {
+	if !ok || add.ByRef || add.Op.Kind != syntax.TPlusEqual || astquery.BareVariableName(add.Var) != sum {
 		return
 	}
 	cell, ok := add.Value.(*syntax.ArrayDimFetch)
-	if !ok || cell.Curly || variable(cell.Dim) != col {
+	if !ok || cell.Curly || astquery.BareVariableName(cell.Dim) != col {
 		return
 	}
 	matrixRow, ok := cell.Var.(*syntax.ArrayDimFetch)
-	if !ok || matrixRow.Curly || variable(matrixRow.Var) != matrix || variable(matrixRow.Dim) != row {
+	if !ok || matrixRow.Curly || astquery.BareVariableName(matrixRow.Var) != matrix || astquery.BareVariableName(matrixRow.Dim) != row {
 		return
 	}
-	appendValue := assign(queryBody.Stmts[2])
-	if appendValue == nil || variable(appendValue.Value) != sum {
+	appendValue := astquery.PlainAssignStmt(queryBody.Stmts[2])
+	if appendValue == nil || astquery.BareVariableName(appendValue.Value) != sum {
 		return
 	}
 	destination, ok := appendValue.Var.(*syntax.ArrayDimFetch)
-	if !ok || destination.Curly || destination.Dim != nil || variable(destination.Var) != out {
+	if !ok || destination.Curly || destination.Dim != nil || astquery.BareVariableName(destination.Var) != out {
 		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return
 	}
 	roles := map[string]bool{}

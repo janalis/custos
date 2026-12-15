@@ -6,10 +6,11 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function windows`, `function &windows`},
 		{`array $values`, `array &$values`},
@@ -92,12 +93,12 @@ func TestRejectedShapes(t *testing.T) {
 
 func TestReportedWithoutFix(t *testing.T) {
 	for _, src := range []string{strings.Replace(original, "$result=[];", "/* keep */$result=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("boundary.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(got)
 		}
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.Parse("old.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -105,7 +106,7 @@ func TestReportedWithoutFix(t *testing.T) {
 
 func TestBareLoopBody(t *testing.T) {
 	src := strings.Replace(original, `{$result[]=min(array_slice($values,$i,$width));}`, `$result[]=min(array_slice($values,$i,$width));`, 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

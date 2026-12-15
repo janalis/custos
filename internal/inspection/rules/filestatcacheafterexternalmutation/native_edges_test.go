@@ -3,16 +3,13 @@ package filestatcacheafterexternalmutation
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestOperationalBoundaries(t *testing.T) {
-	engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FileStatCacheAfterExternalMutation"}, PHP: phpversion.PHP82})
-	if err != nil {
-		t.Fatal(err)
-	}
+	engine := ruletest.Engine(t, New(), phpversion.PHP82)
 	for _, tc := range []struct {
 		source string
 		want   int

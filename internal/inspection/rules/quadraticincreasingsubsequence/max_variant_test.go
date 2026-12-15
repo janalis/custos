@@ -6,6 +6,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func maxSample() string {
@@ -14,7 +15,7 @@ func maxSample() string {
 
 func TestMaxVariant(t *testing.T) {
 	source := maxSample()
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	if got := e.Analyze(syntax.ParseBest("max.php", []byte(source), syntax.Options{})); len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}
@@ -28,7 +29,7 @@ func TestMaxVariant(t *testing.T) {
 }
 
 func BenchmarkLISMax(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	file := syntax.ParseBest("max.php", []byte(maxSample()), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

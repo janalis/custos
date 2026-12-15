@@ -3,15 +3,12 @@ package growingarraymerge
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReferenceYieldBeforeInitializationExportsAccumulator(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, src := range []string{
 		`<?php function stream(array $xs){$rows=[[]];foreach($rows as &$out){}$out=[];foreach($xs as $x){$rows[0]=[5=>99];$out=array_merge($out,[$x]);}return $out;}`,
 		`<?php function &stream(array $xs){$out=[];yield $out;$out=[];foreach($xs as $x){$out=array_merge($out,[$x]);yield $x;}return $out;}`,
@@ -29,10 +26,7 @@ func TestReferenceYieldBeforeInitializationExportsAccumulator(t *testing.T) {
 }
 
 func TestSuffixLineMagicConstantPreventsRegionRewrite(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for _, src := range []string{`<?php function line_sensitive(array $xs){$out=[];foreach($xs as $x){$out=array_merge(
 $out,
 [$x]

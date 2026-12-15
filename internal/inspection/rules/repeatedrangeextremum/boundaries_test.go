@@ -7,11 +7,12 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function extrema`, `function &extrema`},
 		{`array $values`, `array &$values`},
@@ -91,7 +92,7 @@ func TestHostileNames(t *testing.T) {
 	name := "$__custosRangeExtremum" + strings.Repeat("_", 1<<17) + "Result"
 	src := strings.ReplaceAll(original, "$result", name)
 	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	start := testbudget.CPU()
 	got := e.Analyze(f)
 	if len(got) != 1 {
@@ -104,7 +105,7 @@ func TestHostileNames(t *testing.T) {
 
 func TestShadowedBuiltin(t *testing.T) {
 	src := `<?php namespace Custom; function min($a){return 0;} ` + strings.TrimPrefix(original, "<?php ")
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
 		t.Fatal(got)
 	}
 }

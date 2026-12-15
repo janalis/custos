@@ -4,25 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const example = `<?php function sameValues(array $left,array $right) { sort($left); sort($right); return $left===$right; }`
 
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func reports(t testing.TB, v phpversion.Version, src string) {
 	t.Helper()
-	got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), v).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(src, got)
 	}
@@ -66,7 +58,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"$right", "$left"},
 		{"sort($left);", "/* retain */sort($left);"},
 	}
-	e := engine(t, phpversion.PHP86)
+	e := ruletest.Engine(t, New(), phpversion.PHP86)
 	for _, change := range changes {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
@@ -91,14 +83,14 @@ func TestOperandOrderAndStrictTypes(t *testing.T) {
 
 func TestTicksMemo(t *testing.T) {
 	file := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
-	first, second := hasTicks(file), hasTicks(file)
+	first, second := astquery.DeclaresTicks(file), astquery.DeclaresTicks(file)
 	if first || second {
 		t.Fatal("ticks")
 	}
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

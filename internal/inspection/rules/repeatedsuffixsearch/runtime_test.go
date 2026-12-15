@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestPHPSuffixes(t *testing.T) {
@@ -33,7 +34,7 @@ func TestPHPSuffixes(t *testing.T) {
 			src = strings.ReplaceAll(src, "strlen($needle)", "length($needle)")
 		}
 
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("search.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("search.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 1 {
 			t.Fatal(got)
 		}

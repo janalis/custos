@@ -58,29 +58,29 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if index == "" {
 		return nil
 	}
-	stmts := statements(loop.Body)
+	stmts := astquery.StatementList(loop.Body)
 	if len(stmts) != 2 {
 		return nil
 	}
-	firstInit := assignment(stmts[0])
+	firstInit := astquery.PlainAssignStmt(stmts[0])
 	if firstInit == nil {
 		return nil
 	}
-	first := variable(firstInit.Var)
-	args := nativeArgs(ctx, firstInit.Value, "array_shift", 1)
-	if args == nil || variable(args[0]) != input {
+	first := astquery.BareVariableName(firstInit.Var)
+	args := semanticquery.GlobalCallArgs(ctx, firstInit.Value, "array_shift", 1)
+	if args == nil || astquery.BareVariableName(args[0]) != input {
 		return nil
 	}
-	appendFirst := assignment(stmts[1])
-	if appendFirst == nil || variable(appendFirst.Value) != first {
+	appendFirst := astquery.PlainAssignStmt(stmts[1])
+	if appendFirst == nil || astquery.BareVariableName(appendFirst.Value) != first {
 		return nil
 	}
 	dst, ok := appendFirst.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || variable(dst.Var) != input {
+	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != input {
 		return nil
 	}
 	ret, ok := body.Stmts[1].(*syntax.Return)
-	if !ok || variable(ret.Expr) != input {
+	if !ok || astquery.BareVariableName(ret.Expr) != input {
 		return nil
 	}
 	names := map[string]bool{}
@@ -107,51 +107,9 @@ func source(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }
 
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok && v.NameExpr == nil {
-		return v.Name
-	}
-	return ""
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	statement, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	assign, ok := statement.Expr.(*syntax.Assign)
-	if !ok || assign.ByRef || assign.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return assign
-}
-
-func statements(s syntax.Stmt) []syntax.Stmt {
-	if block, ok := s.(*syntax.Block); ok {
-		return block.Stmts
-	}
-	return []syntax.Stmt{s}
-}
-
 func integer(e syntax.Expr, raw string) bool {
 	literal, ok := e.(*syntax.Literal)
 	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
-}
-
-func nativeArgs(ctx *analysis.Context, e syntax.Expr, name string, count int) []syntax.Expr {
-	call, _ := semanticquery.GlobalCall(ctx, e, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != count {
-		return nil
-	}
-	args := make([]syntax.Expr, count)
-	for index, written := range call.Args.Args {
-		arg, ok := written.(*syntax.Arg)
-		if !ok || arg.Name != nil || arg.ByRef || arg.Unpack {
-			return nil
-		}
-		args[index] = arg.Value
-	}
-	return args
 }
 
 func loopIndex(loop *syntax.For, limit string) string {
@@ -162,17 +120,17 @@ func loopIndex(loop *syntax.For, limit string) string {
 	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
 		return ""
 	}
-	index := variable(init.Var)
+	index := astquery.BareVariableName(init.Var)
 	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || variable(cond.Left) != index {
+	if !ok || astquery.BareVariableName(cond.Left) != index {
 		return ""
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || variable(step.Var) != index {
+	if !ok || astquery.BareVariableName(step.Var) != index {
 		return ""
 	}
-	ascending := integer(init.Value, "0") && cond.Op.Kind == syntax.TLess && variable(cond.Right) == limit && step.Op.Kind == syntax.TInc
-	descending := variable(init.Value) == limit && cond.Op.Kind == syntax.TGreater && integer(cond.Right, "0") && step.Op.Kind == syntax.TDec
+	ascending := integer(init.Value, "0") && cond.Op.Kind == syntax.TLess && astquery.BareVariableName(cond.Right) == limit && step.Op.Kind == syntax.TInc
+	descending := astquery.BareVariableName(init.Value) == limit && cond.Op.Kind == syntax.TGreater && integer(cond.Right, "0") && step.Op.Kind == syntax.TDec
 	if !ascending && !descending {
 		return ""
 	}

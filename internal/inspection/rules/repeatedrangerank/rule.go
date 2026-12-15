@@ -22,46 +22,9 @@ func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
 func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
-func assign(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-func only(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func queryIndex(e syntax.Expr, query, raw string) bool {
-	dim, ok := e.(*syntax.ArrayDimFetch)
-	if !ok || dim.Curly || variable(dim.Var) != query {
-		return false
-	}
-	index, ok := dim.Dim.(*syntax.Literal)
-	return ok && index.LitKind == syntax.LitInt && index.Raw == raw
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
-	body, params, byRef := callable(n)
+	body, params, byRef := astquery.FunctionParts(n)
 	if byRef || len(params) != 2 || body == nil || len(body.Stmts) != 3 {
 		return
 	}
@@ -78,20 +41,20 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if values == queries {
 		return
 	}
-	init := assign(body.Stmts[0])
+	init := astquery.PlainAssignStmt(body.Stmts[0])
 	if init == nil {
 		return
 	}
-	out := variable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if badName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
 		return
 	}
 	outer, ok := body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != queries {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != queries {
 		return
 	}
-	query := variable(outer.Value)
+	query := astquery.BareVariableName(outer.Value)
 	if badName(query) || query == values || query == queries || query == out {
 		return
 	}
@@ -99,12 +62,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || (len(queryBody.Stmts) != 3 && len(queryBody.Stmts) != 4) {
 		return
 	}
-	zero := assign(queryBody.Stmts[0])
+	zero := astquery.PlainAssignStmt(queryBody.Stmts[0])
 	innerAt, appendAt := 1, 2
 	materialized := ""
 	var sliceExpr syntax.Expr
 	if len(queryBody.Stmts) == 4 {
-		first, second := assign(queryBody.Stmts[0]), assign(queryBody.Stmts[1])
+		first, second := astquery.PlainAssignStmt(queryBody.Stmts[0]), astquery.PlainAssignStmt(queryBody.Stmts[1])
 		if first == nil || second == nil {
 			return
 		}
@@ -113,7 +76,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		if literal, ok := first.Value.(*syntax.Literal); ok && literal.LitKind == syntax.LitInt && literal.Raw == "0" {
 			zero, local = first, second
 		}
-		materialized = variable(local.Var)
+		materialized = astquery.BareVariableName(local.Var)
 		if badName(materialized) {
 			return
 		}
@@ -123,7 +86,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if zero == nil {
 		return
 	}
-	counter := variable(zero.Var)
+	counter := astquery.BareVariableName(zero.Var)
 	literal, ok := zero.Value.(*syntax.Literal)
 	if badName(counter) || counter == values || counter == queries || counter == query || counter == out || !ok || literal.LitKind != syntax.LitInt || literal.Raw != "0" {
 		return
@@ -133,7 +96,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	if materialized != "" {
-		if variable(inner.Expr) != materialized {
+		if astquery.BareVariableName(inner.Expr) != materialized {
 			return
 		}
 	} else {
@@ -152,39 +115,39 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	if variable(arguments[0].Value) != values || !queryIndex(arguments[1].Value, query, "0") || !queryIndex(arguments[2].Value, query, "1") {
+	if astquery.BareVariableName(arguments[0].Value) != values || !astquery.LiteralIndex(arguments[1].Value, query, "0") || !astquery.LiteralIndex(arguments[2].Value, query, "1") {
 		return
 	}
-	value := variable(inner.Value)
+	value := astquery.BareVariableName(inner.Value)
 	if badName(value) || value == values || value == queries || value == out || value == query || value == counter {
 		return
 	}
-	test, ok := only(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) != 0 {
 		return
 	}
 	condition, ok := test.Cond.(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TLess || variable(condition.Left) != value || !queryIndex(condition.Right, query, "2") {
+	if !ok || condition.Op.Kind != syntax.TLess || astquery.BareVariableName(condition.Left) != value || !astquery.LiteralIndex(condition.Right, query, "2") {
 		return
 	}
-	increment, ok := only(test.Body).(*syntax.ExprStmt)
+	increment, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return
 	}
 	step, ok := increment.Expr.(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || variable(step.Var) != counter {
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != counter {
 		return
 	}
-	appendExpr := assign(queryBody.Stmts[appendAt])
-	if appendExpr == nil || variable(appendExpr.Value) != counter {
+	appendExpr := astquery.PlainAssignStmt(queryBody.Stmts[appendAt])
+	if appendExpr == nil || astquery.BareVariableName(appendExpr.Value) != counter {
 		return
 	}
 	dst, ok := appendExpr.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || variable(dst.Var) != out {
+	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
 		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return
 	}
 	if materialized != "" {
@@ -207,16 +170,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	ctx.ReportNode(outer, message)
-}
-
-func callable(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
-	switch fn := n.(type) {
-	case *syntax.Function:
-		return fn.Body, fn.Params, fn.ByRef
-	case *syntax.Method:
-		return fn.Body, fn.Params, fn.ByRef
-	case *syntax.Closure:
-		return fn.Body, fn.Params, fn.ByRef
-	}
-	return nil, nil, true
 }

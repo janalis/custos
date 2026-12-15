@@ -6,10 +6,11 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function windows`, `function &windows`},
 		{`array $values`, `array &$values`},
@@ -96,7 +97,7 @@ func TestReportedVariants(t *testing.T) {
 
 func TestBareLoopBody(t *testing.T) {
 	src := strings.Replace(original, `{$result[]=array_product(array_slice($values,$i,$width));}`, `$result[]=array_product(array_slice($values,$i,$width));`, 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

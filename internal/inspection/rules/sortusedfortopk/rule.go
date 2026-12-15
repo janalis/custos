@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -19,33 +20,6 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "SortUsedForTopK" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
-	call, ok := e.(*syntax.FuncCall)
-	if !ok {
-		return nil
-	}
-	call, _ = semanticquery.GlobalCall(ctx, call, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != n {
-		return nil
-	}
-	out := make([]syntax.Expr, 0, n)
-	for _, packed := range call.Args.Args {
-		a, ok := packed.(*syntax.Arg)
-		if !ok || a.Name != nil || a.Unpack || a.ByRef {
-			return nil
-		}
-		out = append(out, a.Value)
-	}
-	return out
-}
-
 func positiveCount(e syntax.Expr) (int64, bool) {
 	lit, ok := e.(*syntax.Literal)
 	if !ok || lit.LitKind != syntax.LitInt || lit.Raw == "" || len(lit.Raw) > 19 || lit.Raw[0] < '1' || lit.Raw[0] > '9' {
@@ -90,16 +64,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if descending, _ := semanticquery.GlobalCall(ctx, call, "rsort"); descending != nil {
 		operation = "rsort"
 	}
-	sortArgs := args(ctx, call, operation, 1)
-	if len(sortArgs) != 1 || variable(sortArgs[0]) != input {
+	sortArgs := semanticquery.GlobalCallArgs(ctx, call, operation, 1)
+	if len(sortArgs) != 1 || astquery.BareVariableName(sortArgs[0]) != input {
 		return
 	}
 	ret, ok := fn.Body.Stmts[1].(*syntax.Return)
 	if !ok {
 		return
 	}
-	slice := args(ctx, ret.Expr, "array_slice", 3)
-	if len(slice) != 3 || variable(slice[0]) != input {
+	slice := semanticquery.GlobalCallArgs(ctx, ret.Expr, "array_slice", 3)
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input {
 		return
 	}
 	zero, ok := slice[1].(*syntax.Literal)

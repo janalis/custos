@@ -22,13 +22,6 @@ func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 
-func variable(n syntax.Expr) string {
-	if v, ok := n.(*syntax.Variable); ok && v.NameExpr == nil {
-		return v.Name
-	}
-	return ""
-}
-
 func args(ctx *analysis.Context, n syntax.Expr, name string, count int) []syntax.Expr {
 	c, _ := semanticquery.GlobalCall(ctx, n, name)
 	if c == nil || c.Args == nil || len(c.Args.Args) != count {
@@ -43,18 +36,6 @@ func args(ctx *analysis.Context, n syntax.Expr, name string, count int) []syntax
 		out[i] = a.Value
 	}
 	return out
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	e, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := e.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
@@ -92,11 +73,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	left, right := params[0].Var.Name, params[1].Var.Name
-	a, b := assignment(body.Stmts[0]), assignment(body.Stmts[1])
+	a, b := astquery.PlainAssignStmt(body.Stmts[0]), astquery.PlainAssignStmt(body.Stmts[1])
 	if a == nil || b == nil {
 		return
 	}
-	names := []string{left, right, variable(a.Var), variable(b.Var)}
+	names := []string{left, right, astquery.BareVariableName(a.Var), astquery.BareVariableName(b.Var)}
 	seen := map[string]bool{}
 	for _, name := range names {
 		if name == "" || name == "this" || syntax.Superglobal(name) || seen[name] {
@@ -106,7 +87,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	for i, pair := range []*syntax.Assign{a, b} {
 		split := args(ctx, pair.Value, "str_split", 1)
-		if len(split) != 1 || variable(split[0]) != names[i] {
+		if len(split) != 1 || astquery.BareVariableName(split[0]) != names[i] {
 			return
 		}
 		st, ok := body.Stmts[i+2].(*syntax.ExprStmt)
@@ -114,7 +95,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 		sort := args(ctx, st.Expr, "sort", 2)
-		if len(sort) != 2 || variable(sort[0]) != names[i+2] || !semanticquery.ReadsGlobalConstant(ctx, sort[1], "SORT_STRING") {
+		if len(sort) != 2 || astquery.BareVariableName(sort[0]) != names[i+2] || !semanticquery.ReadsGlobalConstant(ctx, sort[1], "SORT_STRING") {
 			return
 		}
 	}
@@ -126,7 +107,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || eq.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	x, y := variable(eq.Left), variable(eq.Right)
+	x, y := astquery.BareVariableName(eq.Left), astquery.BareVariableName(eq.Right)
 	if !((x == names[2] && y == names[3]) || (x == names[3] && y == names[2])) {
 		return
 	}
@@ -137,7 +118,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-	if astquery.HasComment(ctx.File, body.Span()) || sourceObservable(ctx.File) {
+	if astquery.HasComment(ctx.File, body.Span()) || astquery.ObservableSource(ctx.File) {
 		return
 	}
 	var fixes []diagnostic.Fix
@@ -147,26 +128,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		fixes = []diagnostic.Fix{{Title: "Compare byte histograms", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: text}} }}}
 	}
 	ctx.ReportNode(body.Stmts[2], "Compare byte histograms: splitting and sorting anagrams can become O(n+m) time with fixed-alphabet auxiliary space.", fixes...)
-}
-
-type sourceKey struct{}
-
-func sourceObservable(f *syntax.File) bool {
-	return f.Memo(sourceKey{}, func() any {
-		found := false
-		syntax.Inspect(f, func(n syntax.Node) bool {
-			if m, ok := n.(*syntax.MagicConst); ok && m.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, v := range d.Items {
-					if v != nil && v.Key != nil && strings.EqualFold(v.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

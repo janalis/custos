@@ -4,34 +4,26 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const example = `<?php function ranks(array $values,array $queries) { $result=[]; foreach($queries as $query) { $rank=0; foreach($values as $value) { if($value===$query) { $rank++; } } $result[]=$rank; } return $result; }`
-
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 func TestAlgorithm(t *testing.T) {
 	if New().ID() != "RepeatedValueFrequencyScan" || len(New().Kinds()) != 1 {
 		t.Fatal("contract")
 	}
 	for _, v := range []phpversion.Version{phpversion.PHP74, phpversion.PHP80} {
-		got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
+		got := ruletest.Engine(t, New(), v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) > 0 {
 			t.Fatal(got)
 		}
 	}
 	src := strings.Replace(example, "{ if($value===$query) { $rank++; } }", "if($value===$query) $rank++;", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }
@@ -83,7 +75,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"return $result;", "return $values;"},
 		{"$result", "$_GET"},
 	}
-	e := engine(t, phpversion.PHP86)
+	e := ruletest.Engine(t, New(), phpversion.PHP86)
 	for _, change := range changes {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
@@ -103,14 +95,14 @@ func TestRejectedShapes(t *testing.T) {
 
 func TestMemo(t *testing.T) {
 	file := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
-	first, second := hasObservableSource(file), hasObservableSource(file)
+	first, second := astquery.ObservableSource(file), astquery.ObservableSource(file)
 	if first || second {
 		t.Fatal("ticks")
 	}
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

@@ -22,16 +22,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if outer.ByRef {
 		return
 	}
-	inner, ok := only(outer.Body).(*syntax.Foreach)
+	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.Foreach)
 	if !ok || inner.ByRef {
 		return
 	}
-	first, second := variable(outer.Expr), variable(inner.Expr)
-	left, right := variable(outer.Value), variable(inner.Value)
+	first, second := astquery.BareVariableName(outer.Expr), astquery.BareVariableName(inner.Expr)
+	left, right := astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)
 	if first == "" || second == "" || first == second || left == "" || right == "" || left == right || left == second {
 		return
 	}
-	for _, name := range []string{variable(outer.Key), variable(inner.Key)} {
+	for _, name := range []string{astquery.BareVariableName(outer.Key), astquery.BareVariableName(inner.Key)} {
 		if name != "" && (name == first || name == second || name == left || name == right) {
 			return
 		}
@@ -39,7 +39,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if first == left || first == right || second == left || second == right {
 		return
 	}
-	test, ok := only(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || len(test.ElseIfs) != 0 || test.Else != nil {
 		return
 	}
@@ -62,7 +62,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || rk.LitKind != syntax.LitString {
 		return
 	}
-	st, ok := only(test.Body).(*syntax.ExprStmt)
+	st, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return
 	}
@@ -74,11 +74,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || dst.Dim != nil {
 		return
 	}
-	out := variable(dst.Var)
+	out := astquery.BareVariableName(dst.Var)
 	if out == "" || out == first || out == second || out == left || out == right {
 		return
 	}
-	if out == variable(outer.Key) || out == variable(inner.Key) {
+	if out == astquery.BareVariableName(outer.Key) || out == astquery.BareVariableName(inner.Key) {
 		return
 	}
 	pair, ok := a.Value.(*syntax.Array)
@@ -93,7 +93,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		if i == 1 {
 			want = right
 		}
-		if variable(item.Value) != want {
+		if astquery.BareVariableName(item.Value) != want {
 			return
 		}
 	}
@@ -103,24 +103,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 // field reports whether e reads a dimension of variable name.
 func field(e syntax.Expr, name string) bool {
 	d, ok := e.(*syntax.ArrayDimFetch)
-	return ok && variable(d.Var) == name
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func only(body syntax.Stmt) syntax.Stmt {
-	if b, ok := body.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return body
+	return ok && astquery.BareVariableName(d.Var) == name
 }
 
 // Conditional fallback paths retain the original algorithm for unsupported

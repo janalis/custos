@@ -3,8 +3,8 @@ package stringpademptypadding
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestReviewStaleArguments(t *testing.T) {
@@ -38,10 +38,7 @@ func TestReviewStaleArguments(t *testing.T) {
 		{"other function call before", "<?php function f() { $p = ''; trim('x'); return str_pad('ab', 5, $p); }", 1},
 		{"variable variable argument stays unknown", "<?php function f() { $n = 'p'; return str_pad('ab', 5, $$n); }", 0},
 	} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"StringPadEmptyPadding"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		got := e.Analyze(syntax.Parse("test.php", []byte(tc.src), syntax.Options{}))
 		if len(got) != tc.want {
 			t.Errorf("%s: got %d findings, want %d: %+v", tc.name, len(got), tc.want, got)

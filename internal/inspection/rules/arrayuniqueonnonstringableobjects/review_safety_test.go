@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // wideClass declares a class implementing more interfaces than the index
@@ -47,10 +47,7 @@ func TestReviewSafety(t *testing.T) {
 		{"case-insensitive builtin", "array_unique([new STDCLASS,new stdclass]);", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("review.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) != 0 {
 				t.Fatalf("invalid probe: %+v", f.Errors)

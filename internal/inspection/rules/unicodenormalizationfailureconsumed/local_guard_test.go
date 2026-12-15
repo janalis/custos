@@ -3,8 +3,8 @@ package unicodenormalizationfailureconsumed
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // A result normalized from a project call or a property is guarded by the
@@ -61,10 +61,7 @@ func TestLocalGuardWalk(t *testing.T) {
 		{"compared predicate of another stored result", "$n=normalizer_normalize(load($b));return is_string($x=normalizer_normalize($b))===true?strlen($n):0;", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"UnicodeNormalizationFailureConsumed"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("guard.php", []byte("<?php function f($b,$x){"+tc.source+"}"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("invalid source: %+v", f.Errors)

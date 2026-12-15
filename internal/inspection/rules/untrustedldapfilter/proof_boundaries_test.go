@@ -3,8 +3,8 @@ package untrustedldapfilter
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"strlen(\"x\");", 0}, {"ldap_search($ldap,$base,$unknown);", 0}, {"ldap_search($ldap,$base,\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"x\".\"safe\");", 0}, {"ldap_search($l,$b,$o->p[\"user\"]);", 0}, {"ldap_search($l,$b,$custom[\"user\"]);", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"UntrustedLdapFilter"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

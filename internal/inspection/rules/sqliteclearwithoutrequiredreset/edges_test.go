@@ -3,9 +3,9 @@ package sqliteclearwithoutrequiredreset
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestEdges(t *testing.T) {
@@ -18,10 +18,7 @@ func TestEdges(t *testing.T) {
 		{"function f(SQLite3Stmt $s){$r=$s->execute();if($r->fetchArray()){$s->clear();$s->bindParam(1,$v);$s->execute();}}", 1},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP71, Only: []string{"SqliteClearWithoutRequiredReset"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), phpversion.PHP71)
 			f := syntax.Parse("edges.php", []byte("<?php "+tc.src), syntax.Options{})
 			got := e.Analyze(f)
 			if len(got) != tc.want {

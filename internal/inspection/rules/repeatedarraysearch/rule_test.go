@@ -4,21 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const example = `<?php function positions(array $needles,array $haystack) { $result=[]; foreach($needles as $needle) { $result[]=array_search($needle,$haystack,true); } return $result; }`
-
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 func TestAlgorithm(t *testing.T) {
 	if New().ID() != "RepeatedArraySearch" || len(New().Kinds()) != 1 {
@@ -26,13 +17,13 @@ func TestAlgorithm(t *testing.T) {
 	}
 	New().(interface{ Semantic() }).Semantic()
 	for _, v := range []phpversion.Version{phpversion.PHP74, phpversion.PHP80} {
-		got := engine(t, v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
+		got := ruletest.Engine(t, New(), v).Analyze(syntax.ParseBest("a.php", []byte(example), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) > 0 {
 			t.Fatal(got)
 		}
 	}
 	src := strings.Replace(example, "{ $result[]=array_search($needle,$haystack,true); }", "$result[]=array_search($needle,$haystack,true);", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }
@@ -73,7 +64,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"return $result;", "return $needles;"},
 		{"$result", "$_GET"},
 	}
-	e := engine(t, phpversion.PHP86)
+	e := ruletest.Engine(t, New(), phpversion.PHP86)
 	for _, change := range changes {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
@@ -92,7 +83,7 @@ func TestRejectedShapes(t *testing.T) {
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

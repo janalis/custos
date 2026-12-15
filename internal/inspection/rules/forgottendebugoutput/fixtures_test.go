@@ -3,16 +3,13 @@ package forgottendebugoutput
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestFixtureFiles: E8 skips files under a Fixtures directory only.
 func TestFixtureFiles(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ForgottenDebugOutput"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	for path, want := range map[string]int{
 		"tests/Fixtures/dump_server.php": 0,
 		`tests\Fixtures\dump_server.php`: 0,

@@ -41,29 +41,29 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if haystack == input || syntax.Superglobal(haystack) {
 		return
 	}
-	init := assignment(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	output := variable(init.Var)
+	output := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if output == "" || output == input || output == haystack || syntax.Superglobal(output) || syntax.Superglobal(input) || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || loop.ByRef || loop.Key != nil || variable(loop.Expr) != input {
+	if !ok || loop.ByRef || loop.Key != nil || astquery.BareVariableName(loop.Expr) != input {
 		return
 	}
-	item := variable(loop.Value)
+	item := astquery.BareVariableName(loop.Value)
 	if item == "" || item == input || item == haystack || item == output || syntax.Superglobal(item) {
 		return
 	}
-	append := assignment(single(loop.Body))
+	append := astquery.PlainAssignStmt(astquery.SoleStatement(loop.Body))
 	if append == nil {
 		return
 	}
 	target, ok := append.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || target.Dim != nil || variable(target.Var) != output {
+	if !ok || target.Curly || target.Dim != nil || astquery.BareVariableName(target.Var) != output {
 		return
 	}
 	comparison, ok := append.Value.(*syntax.Binary)
@@ -72,7 +72,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	if _, _, ok := astquery.Operands(comparison, func(first, second syntax.Expr) bool {
 		search := nativeArgs(ctx, first, "strrpos", 2)
-		if len(search) != 2 || variable(search[0]) != haystack || variable(search[1]) != item {
+		if len(search) != 2 || astquery.BareVariableName(search[0]) != haystack || astquery.BareVariableName(search[1]) != item {
 			return false
 		}
 		difference, ok := second.(*syntax.Binary)
@@ -81,16 +81,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		textLength := nativeArgs(ctx, difference.Left, "strlen", 1)
 		needleLength := nativeArgs(ctx, difference.Right, "strlen", 1)
-		return len(textLength) == 1 && variable(textLength[0]) == haystack && len(needleLength) == 1 && variable(needleLength[0]) == item
+		return len(textLength) == 1 && astquery.BareVariableName(textLength[0]) == haystack && len(needleLength) == 1 && astquery.BareVariableName(needleLength[0]) == item
 	}); !ok {
 		return
 	}
 
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != output {
+	if !ok || astquery.BareVariableName(ret.Expr) != output {
 		return
 	}
-	if astquery.HasComment(ctx.File, fn.Body.Span()) || hasObservableSource(ctx.File) {
+	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.ObservableSource(ctx.File) {
 		return
 	}
 	var fixes []diagnostic.Fix
@@ -102,57 +102,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 
 func text(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func single(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-type sourceObservabilityKey struct{}
-
-func hasObservableSource(file *syntax.File) bool {
-	return file.Memo(sourceObservabilityKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if magic, ok := n.(*syntax.MagicConst); ok && magic.Token.Kind == syntax.TLine {
-				found = true
-			}
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(string(file.Src[item.Key.Span().Start:item.Key.Span().End]), "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, haystack, input string) diagnostic.Fix {

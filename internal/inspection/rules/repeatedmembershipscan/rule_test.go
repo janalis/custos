@@ -3,8 +3,8 @@ package repeatedmembershipscan
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -19,10 +19,7 @@ func TestRuleContract(t *testing.T) {
 
 func TestAlgorithm(t *testing.T) {
 	src := "<?php function overlaps(array $xs, array $ys) { foreach($xs as $x) { if(in_array($x,$ys,true)) {return true;} } return false; }"
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	f := syntax.Parse("test.php", []byte(src), syntax.Options{})
 	if len(f.Errors) != 0 {
 		t.Fatal(f.Errors)
@@ -38,10 +35,7 @@ func TestAlgorithm(t *testing.T) {
 
 func BenchmarkAlgorithm(b *testing.B) {
 	src := []byte("<?php function overlaps(array $xs, array $ys) { foreach($xs as $x) { if(in_array($x,$ys,true)) {return true;} } return false; }")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		b.Fatal(err)
-	}
+	e := ruletest.Engine(b, New(), 0)
 	f := syntax.Parse("bench.php", src, syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

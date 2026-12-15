@@ -416,7 +416,7 @@ func guardedByIsDir(ctx *analysis.Context, call *syntax.FuncCall, keys []string)
 }
 
 // hasIsDirCall reports whether e contains an is_dir() call whose first
-// argument is one of the directory expressions in keys (normalised text).
+// argument is one of the directory expressions in keys (normalized text).
 func hasIsDirCall(ctx *analysis.Context, e syntax.Node, keys []string) bool {
 	return hasCheckCall(ctx, e, keys, isDirOnly)
 }
@@ -455,7 +455,7 @@ func checksDir(ctx *analysis.Context, call *syntax.FuncCall, keys []string, name
 	return slices.Contains(keys, mkdirNorm(ctx.Text(syntax.UnwrapParens(a.Value))))
 }
 
-// mkdirDirKeys returns the normalised texts an is_dir() re-check may use for
+// mkdirDirKeys returns the normalized texts an is_dir() re-check may use for
 // mkdir's directory: the directory argument itself and, when it is an
 // assignment (`mkdir($d = expr)`), the assigned variable and the assigned value.
 func mkdirDirKeys(ctx *analysis.Context, dirArg syntax.Expr) []string {

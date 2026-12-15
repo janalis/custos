@@ -21,13 +21,6 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "SortUsedForExtremum" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 1 || fn.Body == nil || len(fn.Body.Stmts) != 2 {
@@ -54,7 +47,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	a, ok := call.Args.Args[0].(*syntax.Arg)
-	if !ok || a.Name != nil || a.Unpack || a.ByRef || variable(a.Value) != p.Var.Name {
+	if !ok || a.Name != nil || a.Unpack || a.ByRef || astquery.BareVariableName(a.Value) != p.Var.Name {
 		return
 	}
 	ret, ok := fn.Body.Stmts[1].(*syntax.Return)
@@ -62,7 +55,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	dim, ok := ret.Expr.(*syntax.ArrayDimFetch)
-	if !ok || variable(dim.Var) != p.Var.Name {
+	if !ok || astquery.BareVariableName(dim.Var) != p.Var.Name {
 		return
 	}
 	zero, ok := dim.Dim.(*syntax.Literal)

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -18,54 +19,8 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedRangeDistinctCount" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
+func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
 
-func assign(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
-	call, ok := e.(*syntax.FuncCall)
-	if !ok {
-		return nil
-	}
-	call, _ = semanticquery.GlobalCall(ctx, call, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != n {
-		return nil
-	}
-	out := make([]syntax.Expr, 0, n)
-	for _, packed := range call.Args.Args {
-		a, ok := packed.(*syntax.Arg)
-		if !ok || a.Name != nil || a.Unpack || a.ByRef {
-			return nil
-		}
-		out = append(out, a.Value)
-	}
-	return out
-}
-
-func queryIndex(e syntax.Expr, query, raw string) bool {
-	dim, ok := e.(*syntax.ArrayDimFetch)
-	if !ok || dim.Curly || variable(dim.Var) != query {
-		return false
-	}
-	index, ok := dim.Dim.(*syntax.Literal)
-	return ok && index.LitKind == syntax.LitInt && index.Raw == raw
-}
-func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 2 || fn.Body == nil || len(fn.Body.Stmts) != 3 {
@@ -84,20 +39,20 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if values == queries {
 		return
 	}
-	init := assign(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	out := variable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if badName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || loop.ByRef || loop.Key != nil || variable(loop.Expr) != queries {
+	if !ok || loop.ByRef || loop.Key != nil || astquery.BareVariableName(loop.Expr) != queries {
 		return
 	}
-	query := variable(loop.Value)
+	query := astquery.BareVariableName(loop.Value)
 	if badName(query) || query == values || query == queries || query == out {
 		return
 	}
@@ -108,28 +63,28 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		statement = body.Stmts[0]
 	}
-	appendExpr := assign(statement)
+	appendExpr := astquery.PlainAssignStmt(statement)
 	if appendExpr == nil {
 		return
 	}
 	dst, ok := appendExpr.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || variable(dst.Var) != out {
+	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
 		return
 	}
-	sum := args(ctx, appendExpr.Value, "count", 1)
+	sum := semanticquery.GlobalCallArgs(ctx, appendExpr.Value, "count", 1)
 	if len(sum) != 1 {
 		return
 	}
-	unique := args(ctx, sum[0], "array_unique", 1)
+	unique := semanticquery.GlobalCallArgs(ctx, sum[0], "array_unique", 1)
 	if len(unique) != 1 {
 		return
 	}
-	slice := args(ctx, unique[0], "array_slice", 3)
-	if len(slice) != 3 || variable(slice[0]) != values || !queryIndex(slice[1], query, "0") || !queryIndex(slice[2], query, "1") {
+	slice := semanticquery.GlobalCallArgs(ctx, unique[0], "array_slice", 3)
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != values || !astquery.LiteralIndex(slice[1], query, "0") || !astquery.LiteralIndex(slice[2], query, "1") {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return
 	}
 	ctx.ReportNode(loop, message)

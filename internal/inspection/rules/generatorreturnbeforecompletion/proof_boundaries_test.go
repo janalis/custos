@@ -3,8 +3,8 @@ package generatorreturnbeforecompletion
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -21,10 +21,7 @@ func TestRuleContract(t *testing.T) {
 }
 
 func TestUnavailableVersion(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: 503, Only: []string{"GeneratorReturnBeforeCompletion"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 503)
 	f := syntax.Parse("test.php", []byte("<?php $g=(function(){yield 1;return 2;})(); $v=$g->getReturn();"), syntax.Options{})
 	if got := e.Analyze(f); len(got) != 0 {
 		t.Fatalf("unavailable API reported: %+v", got)
@@ -36,10 +33,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"$x->start();", 0}, {"$x->$name();", 0}, {"new stdClass(); $x->getReturn();", 0}, {"$x=1; $x->getReturn();", 0}, {"$x=function(){yield 1;}; $x->getReturn();", 0}, {"$x=(function(){return 1;})(); $x->getReturn();", 0}, {"$x=(function(){yield 1;})(); echo $x->getReturn();", 1}, {"if($a) $x->getReturn();", 0}, {"$g=&$other; $g->getReturn();", 0}, {"$g=(function(){yield 1;})(); $other->getReturn();", 0}, {"$obj->p=1; $obj->getReturn();", 0}, {"(new stdClass)->getReturn();", 0}, {"if($x){} $g->getReturn();", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"GeneratorReturnBeforeCompletion"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

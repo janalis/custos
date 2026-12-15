@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestPHPBehavior compares independently executed original and rewritten
@@ -17,10 +17,7 @@ func TestPHPBehavior(t *testing.T) {
 		t.Skip("php unavailable")
 	}
 	src := "<?php function collect(array $xs) { $out=[]; foreach($xs as $x) { $out=array_merge($out,[$x]); } return $out; }"
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	findings := e.Analyze(syntax.Parse("runtime.php", []byte(src), syntax.Options{}))
 	if len(findings) != 1 || len(findings[0].Fixes) != 1 {
 		t.Fatal(findings)
@@ -45,10 +42,7 @@ func TestPHPBehavior(t *testing.T) {
 
 func BenchmarkAlgorithm(b *testing.B) {
 	src := []byte("<?php function collect(array $xs) { $out=[]; foreach($xs as $x) { $out=array_merge($out,[$x]); } return $out; }")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		b.Fatal(err)
-	}
+	e := ruletest.Engine(b, New(), 0)
 	f := syntax.Parse("bench.php", src, syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

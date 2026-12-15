@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -18,33 +19,6 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "SortUsedForMedian" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func args(ctx *analysis.Context, e syntax.Expr, name string, n int) []syntax.Expr {
-	call, ok := e.(*syntax.FuncCall)
-	if !ok {
-		return nil
-	}
-	call, _ = semanticquery.GlobalCall(ctx, call, name)
-	if call == nil || call.Args == nil || len(call.Args.Args) != n {
-		return nil
-	}
-	out := make([]syntax.Expr, 0, n)
-	for _, packed := range call.Args.Args {
-		a, ok := packed.(*syntax.Arg)
-		if !ok || a.Name != nil || a.Unpack || a.ByRef {
-			return nil
-		}
-		out = append(out, a.Value)
-	}
-	return out
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 1 || fn.Body == nil || len(fn.Body.Stmts) != 2 {
@@ -75,8 +49,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if descending, _ := semanticquery.GlobalCall(ctx, call, "rsort"); descending != nil {
 		operation = "rsort"
 	}
-	sortArgs := args(ctx, call, operation, 1)
-	if len(sortArgs) != 1 || variable(sortArgs[0]) != input {
+	sortArgs := semanticquery.GlobalCallArgs(ctx, call, operation, 1)
+	if len(sortArgs) != 1 || astquery.BareVariableName(sortArgs[0]) != input {
 		return
 	}
 	ret, ok := fn.Body.Stmts[1].(*syntax.Return)
@@ -84,10 +58,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	dim, ok := ret.Expr.(*syntax.ArrayDimFetch)
-	if !ok || dim.Curly || variable(dim.Var) != input {
+	if !ok || dim.Curly || astquery.BareVariableName(dim.Var) != input {
 		return
 	}
-	division := args(ctx, dim.Dim, "intdiv", 2)
+	division := semanticquery.GlobalCallArgs(ctx, dim.Dim, "intdiv", 2)
 	if len(division) != 2 {
 		return
 	}
@@ -95,8 +69,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || two.LitKind != syntax.LitInt || two.Raw != "2" {
 		return
 	}
-	count := args(ctx, division[0], "count", 1)
-	if len(count) != 1 || variable(count[0]) != input {
+	count := semanticquery.GlobalCallArgs(ctx, division[0], "count", 1)
+	if len(count) != 1 || astquery.BareVariableName(count[0]) != input {
 		return
 	}
 	ctx.ReportNode(call, message)

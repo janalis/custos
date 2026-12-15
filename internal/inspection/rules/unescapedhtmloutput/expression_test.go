@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestUnsafeExpressionRange(t *testing.T) {
@@ -33,10 +33,7 @@ func TestUnsafeExpressionRange(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := []byte("<?php " + tc.source)
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"UnescapedHtmlOutput"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("output.php", src, syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatal(f.Errors)

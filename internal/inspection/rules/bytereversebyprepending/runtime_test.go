@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestPHPBytes(t *testing.T) {
@@ -19,7 +20,7 @@ func TestPHPBytes(t *testing.T) {
 		if strings.Contains(prefix, "byte_length") {
 			src = strings.Replace(src, "strlen($bytes)", "byte_length($bytes)", 1)
 		}
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("bytes.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bytes.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 1 {
 			t.Fatal(got)
 		}

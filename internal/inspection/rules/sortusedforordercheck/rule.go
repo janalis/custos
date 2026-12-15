@@ -30,12 +30,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input := p.Var.Name
-	init := assignment(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	copied := variable(init.Var)
-	if copied == "" || copied == input || syntax.Superglobal(copied) || syntax.Superglobal(input) || variable(init.Value) != input {
+	copied := astquery.BareVariableName(init.Var)
+	if copied == "" || copied == input || syntax.Superglobal(copied) || syntax.Superglobal(input) || astquery.BareVariableName(init.Value) != input {
 		return
 	}
 	statement, ok := fn.Body.Stmts[1].(*syntax.ExprStmt)
@@ -51,7 +51,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	arg, ok := call.Args.Args[0].(*syntax.Arg)
-	if !ok || arg.Name != nil || arg.ByRef || arg.Unpack || variable(arg.Value) != copied {
+	if !ok || arg.Name != nil || arg.ByRef || arg.Unpack || astquery.BareVariableName(arg.Value) != copied {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
@@ -62,11 +62,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || comparison.Op.Kind != syntax.TIsIdentical {
 		return
 	}
-	left, right := variable(comparison.Left), variable(comparison.Right)
+	left, right := astquery.BareVariableName(comparison.Left), astquery.BareVariableName(comparison.Right)
 	if !((left == copied && right == input) || (left == input && right == copied)) {
 		return
 	}
-	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
+	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return
 	}
 	ctx.ReportNode(call, message)
@@ -74,42 +74,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 
 func text(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
-type ticksKey struct{}
-
-func ticks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(string(file.Src[item.Key.Span().Start:item.Key.Span().End]), "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

@@ -307,12 +307,12 @@ func tucLiteralValue(lit syntax.Expr, content string) (string, bool) {
 	return "", false
 }
 
-// tucNormalizedParts returns the normalised type parts of e (nil when unknown).
+// tucNormalizedParts returns the normalized type parts of e (nil when unknown).
 func tucNormalizedParts(ctx *analysis.Context, e syntax.Expr) []string {
 	return tucParts(ctx.TypeOf(e))
 }
 
-// tucParts returns the normalised parts of t (nil when unknown).
+// tucParts returns the normalized parts of t (nil when unknown).
 func tucParts(t types.Type) []string {
 	if t.IsUnknown() {
 		return nil

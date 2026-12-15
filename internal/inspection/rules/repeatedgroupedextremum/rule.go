@@ -26,23 +26,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(outer, "Find extrema by group once: O(n*m) repeated scanning becomes expected O(n+m) with O(m) auxiliary space; preserve strict groups and empty-match exceptions.")
 }
 
-func variable(n syntax.Node) string {
-	if v, ok := n.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func sole(n syntax.Stmt) syntax.Stmt {
-	if b, ok := n.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return n
-}
-
 func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, bool) {
 	file := ctx.File
 	var no *syntax.Foreach
@@ -58,7 +41,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 			return no, false
 		}
 	}
-	if hasTicks(file) {
+	if astquery.DeclaresTicks(file) {
 		return no, false
 	}
 	observable := false
@@ -83,12 +66,12 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	if !ok || len(empty.Items) != 0 {
 		return no, false
 	}
-	out := variable(assign.Var)
+	out := astquery.BareVariableName(assign.Var)
 	if out == "" {
 		return no, false
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != fn.Params[0].Var.Name {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != fn.Params[0].Var.Name {
 		return no, false
 	}
 	outerBody, ok := outer.Body.(*syntax.Block)
@@ -103,24 +86,24 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	if !ok || countAssign.ByRef || countAssign.Op.Kind != syntax.TEqual {
 		return no, false
 	}
-	counter := variable(countAssign.Var)
+	counter := astquery.BareVariableName(countAssign.Var)
 	matchInit, ok := countAssign.Value.(*syntax.Array)
 	if !ok || len(matchInit.Items) != 0 {
 		return no, false
 	}
 
 	inner, ok := outerBody.Stmts[1].(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || variable(inner.Expr) != fn.Params[1].Var.Name {
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != fn.Params[1].Var.Name {
 		return no, false
 	}
 	seen := map[string]bool{}
-	for _, name := range []string{out, counter, fn.Params[0].Var.Name, fn.Params[1].Var.Name, variable(outer.Value), variable(inner.Value)} {
+	for _, name := range []string{out, counter, fn.Params[0].Var.Name, fn.Params[1].Var.Name, astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)} {
 		if name == "" || seen[name] {
 			return no, false
 		}
 		seen[name] = true
 	}
-	test, ok := sole(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) > 0 {
 		return no, false
 	}
@@ -128,18 +111,20 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	if !ok || eq.Op.Kind != syntax.TIsIdentical {
 		return no, false
 	}
-	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool { return variable(second) == variable(outer.Value) })
+	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool {
+		return astquery.BareVariableName(second) == astquery.BareVariableName(outer.Value)
+	})
 	if !ok {
 		return no, false
 	}
 	fetch, ok := read.(*syntax.ArrayDimFetch)
-	if !ok || variable(fetch.Var) != variable(inner.Value) {
+	if !ok || astquery.BareVariableName(fetch.Var) != astquery.BareVariableName(inner.Value) {
 		return no, false
 	}
 	if field, ok := fetch.Dim.(*syntax.Literal); !ok || field.LitKind != syntax.LitString {
 		return no, false
 	}
-	stmt, ok := sole(test.Body).(*syntax.ExprStmt)
+	stmt, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return no, false
 	}
@@ -148,12 +133,12 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		return no, false
 	}
 	appendTarget, ok := add.Var.(*syntax.ArrayDimFetch)
-	if !ok || appendTarget.Dim != nil || variable(appendTarget.Var) != counter {
+	if !ok || appendTarget.Dim != nil || astquery.BareVariableName(appendTarget.Var) != counter {
 		return no, false
 	}
 
 	amountFetch, ok := add.Value.(*syntax.ArrayDimFetch)
-	if !ok || variable(amountFetch.Var) != variable(inner.Value) {
+	if !ok || astquery.BareVariableName(amountFetch.Var) != astquery.BareVariableName(inner.Value) {
 		return no, false
 	}
 	if amount, ok := amountFetch.Dim.(*syntax.Literal); !ok || amount.LitKind != syntax.LitString {
@@ -173,35 +158,16 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		return no, false
 	}
 	arg, ok := call.Args.Args[0].(*syntax.Arg)
-	if !ok || arg.Name != nil || arg.Unpack || arg.ByRef || variable(arg.Value) != counter {
+	if !ok || arg.Name != nil || arg.Unpack || arg.ByRef || astquery.BareVariableName(arg.Value) != counter {
 		return no, false
 	}
 	group, ok := outputAssign.Var.(*syntax.ArrayDimFetch)
-	if !ok || variable(group.Var) != out || variable(group.Dim) != variable(outer.Value) {
+	if !ok || astquery.BareVariableName(group.Var) != out || astquery.BareVariableName(group.Dim) != astquery.BareVariableName(outer.Value) {
 		return no, false
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return no, false
 	}
 	return outer, true
-}
-
-type ticksKey struct{}
-
-func hasTicks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

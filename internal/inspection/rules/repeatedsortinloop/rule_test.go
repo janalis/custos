@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -20,10 +20,7 @@ func TestRuleContract(t *testing.T) {
 
 func TestAlgorithm(t *testing.T) {
 	src := "<?php function ordered(array $xs, array $ys) { foreach($xs as $x) { sort($ys); } return $ys; }"
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	f := syntax.Parse("test.php", []byte(src), syntax.Options{})
 	if len(f.Errors) != 0 {
 		t.Fatal(f.Errors)

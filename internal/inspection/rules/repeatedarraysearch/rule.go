@@ -28,35 +28,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(loop, message)
 }
 
-func variable(n syntax.Node) string {
-	if v, ok := n.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func sole(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
-func assignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
-}
-
 func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, bool) {
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(ctx.File, fn.Body.Span()) {
 		return nil, false
@@ -74,7 +45,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		return nil, false
 	}
 
-	init := assignment(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return nil, false
 	}
@@ -82,24 +53,24 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	if !ok || len(empty.Items) != 0 {
 		return nil, false
 	}
-	output := variable(init.Var)
+	output := astquery.BareVariableName(init.Var)
 	loop, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || loop.ByRef || loop.Key != nil || variable(loop.Expr) != fn.Params[0].Var.Name {
+	if !ok || loop.ByRef || loop.Key != nil || astquery.BareVariableName(loop.Expr) != fn.Params[0].Var.Name {
 		return nil, false
 	}
 	names := map[string]bool{}
-	for _, name := range []string{output, fn.Params[0].Var.Name, fn.Params[1].Var.Name, variable(loop.Value)} {
+	for _, name := range []string{output, fn.Params[0].Var.Name, fn.Params[1].Var.Name, astquery.BareVariableName(loop.Value)} {
 		if name == "" || names[name] || syntax.Superglobal(name) {
 			return nil, false
 		}
 		names[name] = true
 	}
-	append := assignment(sole(loop.Body))
+	append := astquery.PlainAssignStmt(astquery.SoleStatement(loop.Body))
 	if append == nil {
 		return nil, false
 	}
 	dst, ok := append.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Dim != nil || variable(dst.Var) != output {
+	if !ok || dst.Dim != nil || astquery.BareVariableName(dst.Var) != output {
 		return nil, false
 	}
 	call, _ := semanticquery.GlobalCall(ctx, append.Value, "array_search")
@@ -115,11 +86,11 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		args[i] = arg
 	}
 	strict, ok := args[2].Value.(*syntax.ConstFetch)
-	if !ok || !strings.EqualFold(string(ctx.File.Src[strict.Span().Start:strict.Span().End]), "true") || variable(args[0].Value) != variable(loop.Value) || variable(args[1].Value) != fn.Params[1].Var.Name {
+	if !ok || !strings.EqualFold(string(ctx.File.Src[strict.Span().Start:strict.Span().End]), "true") || astquery.BareVariableName(args[0].Value) != astquery.BareVariableName(loop.Value) || astquery.BareVariableName(args[1].Value) != fn.Params[1].Var.Name {
 		return nil, false
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != output {
+	if !ok || astquery.BareVariableName(ret.Expr) != output {
 		return nil, false
 	}
 	return loop, true

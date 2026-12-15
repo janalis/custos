@@ -3,15 +3,12 @@ package quadraticduplicatesearch
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestUnsupportedAlgorithmShapes(t *testing.T) {
-	engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	engine := ruletest.Engine(t, New(), 0)
 	cases := []string{
 		`<?php function f(array $xs) { foreach($xs as $i=>&$x) { foreach($xs as $j=>$y) { if($i!==$j && $x===$y) { return true; } } } return false; }`,
 		`<?php function f(array $xs) { foreach($xs as $i=>$x) { foreach($xs as $j=>&$y) { if($i!==$j && $x===$y) { return true; } } } return false; }`,

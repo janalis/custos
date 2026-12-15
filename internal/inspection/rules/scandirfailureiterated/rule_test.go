@@ -3,8 +3,8 @@ package scandirfailureiterated
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestContracts(t *testing.T) {
@@ -22,10 +22,7 @@ func TestContracts(t *testing.T) {
 		{"<?php \nforeach (scandir($directory) as $entry) { echo $entry; }\n function broken(", 0},
 		{"<?php $a=scandir($p);$alias=&$a;mutate($alias);foreach($a as $entry){}", 0},
 	} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ScandirFailureIterated"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		got := e.Analyze(syntax.Parse("test.php", []byte(tc.src), syntax.Options{}))
 		if len(got) != tc.want {
 			t.Errorf("%s: got %d findings, want %d: %+v", tc.src, len(got), tc.want, got)

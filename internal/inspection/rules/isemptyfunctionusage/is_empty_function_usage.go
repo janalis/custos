@@ -21,13 +21,13 @@ func (isEmptyFunctionUsage) Kinds() []syntax.NodeKind { return []syntax.NodeKind
 
 const isEmptyGenericMsg = "Prefer a type-specific check over empty()."
 
-// emptySubjectTypes returns the normalised type names of the subject (nil
+// emptySubjectTypes returns the normalized type names of the subject (nil
 // when unknown).
 func emptySubjectTypes(ctx *analysis.Context, s syntax.Expr) []string {
 	return emptyTypeNames(ctx.TypeOf(s)) // calls without declared return are typed from their body
 }
 
-// emptyTypeNames normalises the atoms of t (nil when unknown).
+// emptyTypeNames normalizes the atoms of t (nil when unknown).
 func emptyTypeNames(t types.Type) []string {
 	if t.IsUnknown() {
 		return nil

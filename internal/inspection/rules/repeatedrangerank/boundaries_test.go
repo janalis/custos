@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
@@ -75,24 +76,24 @@ func TestRejectedShapes(t *testing.T) {
 		if len(f.Errors) != 0 {
 			t.Fatal(src, f.Errors)
 		}
-		if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	for _, pair := range [][2]string{{"$queries", "$values"}, {"$query", "$count"}, {"$value", "$count"}} {
 		src := strings.ReplaceAll(original, pair[0], pair[1])
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("roles.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("roles.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	for _, capture := range []string{"&$unused", "$out", "$values", "$queries", "$query", "$count", "$value"} {
 		src := strings.Replace(strings.Replace(original, "function ranks", "$fn=function", 1), "){", ")use("+capture+"){", 1) + ";"
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	src := strings.Replace(original, "<?php ", "<?php namespace Other;function array_slice($a,$b,$c){return[];}", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("shadow.php", []byte(src), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("shadow.php", []byte(src), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
@@ -101,7 +102,7 @@ func TestReportedVariants(t *testing.T) {
 	for _, src := range []string{strings.Replace(original, "$out=[];", "/* keep */$out=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;", strings.Replace(original, "<?php ", "<?php declare(strict_types=1);", 1)} {
 		reports(t, src)
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(original), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}

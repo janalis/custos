@@ -6,6 +6,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func assignmentVariant() string {
@@ -14,7 +15,7 @@ func assignmentVariant() string {
 
 func reportAssignment(t testing.TB, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("assignment.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("assignment.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(src, got)
 	}
@@ -27,7 +28,7 @@ func TestAssignmentShapes(t *testing.T) {
 	}
 	for _, change := range [][2]string{{`min($minimum,$values[$end])`, `min($values[$end],$minimum)`}, {`min($minimum,$values[$end])`, `min(other:$minimum,value:$values[$end])`}, {`min($minimum,$values[$end])`, `other($minimum,$values[$end])`}, {`$minimum = min`, `$other = min`}} {
 		bad := strings.Replace(src, change[0], change[1], 1)
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(bad), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(bad), syntax.Options{})); len(got) != 0 {
 			t.Fatal(bad, got)
 		}
 	}
@@ -37,18 +38,18 @@ func TestAssignmentShapes(t *testing.T) {
 	}
 	for _, change := range [][2]string{{`max($maximum,$values[$end])`, `max($values[$end],$maximum)`}, {`max($maximum,$values[$end])`, `max(value:$maximum,values:$values[$end])`}, {`max($maximum,$values[$end])`, `other($maximum,$values[$end])`}, {`max($maximum,$values[$end])`, `max($other,$values[$end])`}, {`max($maximum,$values[$end])`, `max($maximum,$other[$end])`}, {`$maximum = max`, `$other = max`}} {
 		text := strings.Replace(src, change[0], change[1], 1)
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(text), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(text), syntax.Options{})); len(got) != 0 {
 			t.Fatal(text, got)
 		}
 	}
 	shadow := strings.Replace(src, "<?php", "<?php namespace Other;function max($a,$b){return 0;}", 1)
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("shadow.php", []byte(shadow), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("shadow.php", []byte(shadow), syntax.Options{})); len(got) != 0 {
 		t.Fatal(got)
 	}
 }
 
 func BenchmarkAssignmentRangeSum(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(assignmentVariant()), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

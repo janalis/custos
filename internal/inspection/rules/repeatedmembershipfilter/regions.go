@@ -54,16 +54,16 @@ func filterLoopCandidate(ctx *analysis.Context, call *syntax.FuncCall) *syntax.F
 	if !ok || test.Cond != cond || len(test.ElseIfs) != 0 || test.Else != nil {
 		return nil
 	}
-	addition := assignment(sole(test.Body))
-	if addition == nil || variable(addition.Value) != variable(loop.Value) {
+	addition := astquery.PlainAssignStmt(astquery.SoleStatement(test.Body))
+	if addition == nil || astquery.BareVariableName(addition.Value) != astquery.BareVariableName(loop.Value) {
 		return nil
 	}
 	dst, ok := addition.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Dim != nil || variable(dst.Var) == "" {
+	if !ok || dst.Dim != nil || astquery.BareVariableName(dst.Var) == "" {
 		return nil
 	}
-	hay := variable(args[1].Value)
-	if hay == "" || hay == variable(loop.Value) || hay == variable(loop.Key) || hay == variable(loop.Expr) || hay == variable(dst.Var) {
+	hay := astquery.BareVariableName(args[1].Value)
+	if hay == "" || hay == astquery.BareVariableName(loop.Value) || hay == astquery.BareVariableName(loop.Key) || hay == astquery.BareVariableName(loop.Expr) || hay == astquery.BareVariableName(dst.Var) {
 		return nil
 	}
 	if !semanticquery.LoopLocalUnmodifiedExcept(ctx, loop, args[1].Value, nil) {
@@ -101,7 +101,7 @@ func checkArrow(ctx *analysis.Context, filter *syntax.FuncCall) {
 		if fn.ByRef || fn.Body == nil {
 			return
 		}
-		ret, ok := sole(fn.Body).(*syntax.Return)
+		ret, ok := astquery.SoleStatement(fn.Body).(*syntax.Return)
 		if !ok || ret.Expr == nil {
 			return
 		}
@@ -115,7 +115,7 @@ func checkArrow(ctx *analysis.Context, filter *syntax.FuncCall) {
 		return
 	}
 	args := semanticquery.StrictMembershipArguments(ctx, member)
-	if len(args) != 3 || variable(args[1].Value) == "" || !ctx.TypeOf(args[1].Value).IsArrayLike() {
+	if len(args) != 3 || astquery.BareVariableName(args[1].Value) == "" || !ctx.TypeOf(args[1].Value).IsArrayLike() {
 		return
 	}
 	for parent := filter.Parent(); parent != nil && !syntax.IsFuncLike(parent); parent = parent.Parent() {

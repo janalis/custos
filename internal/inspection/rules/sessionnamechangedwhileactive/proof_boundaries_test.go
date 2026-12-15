@@ -3,8 +3,8 @@ package sessionnamechangedwhileactive
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"session_start([\"read_and_close\"=>true]);session_name(\"x\");", 0}, {"session_start($options);session_name(\"x\");", 0}, {"session_start([\"read_and_close\"=>$unknown]);session_name(\"x\");", 0}, {"session_start();if($x){session_name(\"x\");}", 1}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"SessionNameChangedWhileActive"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

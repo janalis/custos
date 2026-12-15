@@ -7,11 +7,12 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function intervals`, `function &intervals`},
 		{`array $values`, `array &$values`},
@@ -109,7 +110,7 @@ func TestLongNames(t *testing.T) {
 	name := "$__custosInterval" + strings.Repeat("_", 1<<17) + "Result"
 	src := strings.ReplaceAll(original, "$result", name)
 	f := syntax.Parse("hostile.php", []byte(src), syntax.Options{})
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	start := testbudget.CPU()
 	got := e.Analyze(f)
 	if len(got) != 1 {

@@ -3,8 +3,8 @@ package libxmlerrorbuffernevercleared
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewCleanupAfterLoop pins which statements may sit between the parse
@@ -54,10 +54,7 @@ func TestReviewCleanupAfterLoop(t *testing.T) {
 
 func reviewCount(t *testing.T, src string) int {
 	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	f := syntax.Parse("review.php", []byte("<?php "+src), syntax.Options{})
 	if len(f.Errors) != 0 {
 		t.Fatalf("bad source: %+v", f.Errors)

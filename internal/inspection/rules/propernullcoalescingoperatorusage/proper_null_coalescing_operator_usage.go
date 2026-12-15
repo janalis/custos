@@ -89,7 +89,7 @@ func (r properNullCoalescingOperatorUsage) Check(ctx *analysis.Context, n syntax
 	ctx.Report(b.Span(), "Operand types of '??' do not match ("+pncoSetString(lt)+" vs "+pncoSetString(rt)+").")
 }
 
-// typeSet returns the normalised types of e without null/static (D3).
+// typeSet returns the normalized types of e without null/static (D3).
 func (properNullCoalescingOperatorUsage) typeSet(ctx *analysis.Context, e syntax.Expr) (map[string]bool, bool) {
 	if v, ok := syntax.UnwrapParens(e).(*syntax.Variable); ok && v.Name == "this" {
 		return nil, false // `$this` is static

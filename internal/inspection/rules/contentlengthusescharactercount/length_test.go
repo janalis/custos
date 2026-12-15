@@ -3,8 +3,8 @@ package contentlengthusescharactercount
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestLengthFixEvaluation(t *testing.T) {
@@ -19,10 +19,7 @@ func TestLengthFixEvaluation(t *testing.T) {
 		{"header('Content-Length: '.mb_strlen($body,&$encoding));", 0, 0},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ContentLengthUsesCharacterCount"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("length.php", []byte("<?php function f($body,$encoding,$args){"+tc.src+"echo $body;}"), syntax.Options{}))
 			if len(got) != tc.want || (len(got) > 0 && len(got[0].Fixes) != tc.fixes) {
 				t.Fatalf("findings %+v, want one with %d fixes", got, tc.fixes)

@@ -35,14 +35,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	loop, ok := fn.Body.Stmts[0].(*syntax.Foreach)
-	if !ok || loop.ByRef || loop.Key != nil || variable(loop.Expr) != input {
+	if !ok || loop.ByRef || loop.Key != nil || astquery.BareVariableName(loop.Expr) != input {
 		return
 	}
-	item := variable(loop.Value)
+	item := astquery.BareVariableName(loop.Value)
 	if item == "" || item == input || item == haystack || syntax.Superglobal(item) {
 		return
 	}
-	test, ok := single(loop.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(loop.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) != 0 {
 		return
 	}
@@ -66,10 +66,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		args[index] = arg.Value
 	}
-	if variable(args[0]) != item || variable(args[1]) != haystack || !truth(ctx, args[2], "true") {
+	if astquery.BareVariableName(args[0]) != item || astquery.BareVariableName(args[1]) != haystack || !truth(ctx, args[2], "true") {
 		return
 	}
-	miss, ok := single(test.Body).(*syntax.Return)
+	miss, ok := astquery.SoleStatement(test.Body).(*syntax.Return)
 	if !ok || !truth(ctx, miss.Expr, "false") {
 		return
 	}
@@ -77,7 +77,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || !truth(ctx, ret.Expr, "true") {
 		return
 	}
-	if astquery.HasComment(ctx.File, fn.Body.Span()) || ticks(ctx.File) {
+	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return
 	}
 	ctx.ReportNode(loop, message)
@@ -87,43 +87,7 @@ func text(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }
 
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func single(s syntax.Stmt) syntax.Stmt {
-	if b, ok := s.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return s
-}
-
 func truth(ctx *analysis.Context, e syntax.Expr, value string) bool {
 	v, ok := e.(*syntax.ConstFetch)
 	return ok && strings.EqualFold(text(ctx, v), value)
-}
-
-type ticksKey struct{}
-
-func ticks(file *syntax.File) bool {
-	return file.Memo(ticksKey{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item != nil && item.Key != nil && strings.EqualFold(string(file.Src[item.Key.Span().Start:item.Key.Span().End]), "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }

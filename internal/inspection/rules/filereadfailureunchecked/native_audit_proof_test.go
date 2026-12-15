@@ -3,8 +3,8 @@ package filereadfailureunchecked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestAuditProofGuards(t *testing.T) {
@@ -17,10 +17,7 @@ func TestAuditProofGuards(t *testing.T) {
 		{"namespace Audit;function file_get_contents($s){return 'ok';}trim(file_get_contents('/tmp/f'));", 0},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FileReadFailureUnchecked"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			got := e.Analyze(syntax.Parse("audit.php", []byte("<?php "+tc.src), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %+v, want %d", got, tc.want)

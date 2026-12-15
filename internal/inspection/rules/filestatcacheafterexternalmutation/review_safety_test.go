@@ -3,9 +3,9 @@ package filestatcacheafterexternalmutation
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // exec and system clear the stat cache themselves from PHP 8.3 on, so the
@@ -26,10 +26,7 @@ func TestReviewVersionThreshold(t *testing.T) {
 		{"default target", 0, `$a=filesize("f");exec("truncate -s 0 f");$b=filesize("f");`, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FileStatCacheAfterExternalMutation"}, PHP: tc.php})
-			if err != nil {
-				t.Fatal(err)
-			}
+			engine := ruletest.Engine(t, New(), tc.php)
 			got := engine.Analyze(syntax.Parse("case.php", []byte("<?php "+tc.source), syntax.Options{}))
 			if len(got) != tc.want {
 				t.Fatalf("got %d want %d: %+v", len(got), tc.want, got)

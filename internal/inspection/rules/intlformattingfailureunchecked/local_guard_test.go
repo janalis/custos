@@ -3,8 +3,8 @@ package intlformattingfailureunchecked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // The flow reads these guards itself, also on a result computed from a
@@ -62,10 +62,7 @@ func run(t *testing.T, cases []guardCase) {
 	t.Helper()
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"IntlFormattingFailureUnchecked"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("guard.php", []byte("<?php function f(NumberFormatter $fm,$b,$x){"+tc.source+"}"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("invalid source: %+v", f.Errors)

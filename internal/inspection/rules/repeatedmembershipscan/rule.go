@@ -3,6 +3,7 @@ package repeatedmembershipscan
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -47,8 +48,8 @@ func candidate(ctx *analysis.Context, n syntax.Node) (*syntax.Foreach, []*syntax
 	if loop == nil || loop.ByRef {
 		return nil, nil
 	}
-	hay := variable(args[1].Value)
-	if hay == "" || hay == variable(loop.Expr) || hay == variable(loop.Value) || hay == variable(loop.Key) {
+	hay := astquery.BareVariableName(args[1].Value)
+	if hay == "" || hay == astquery.BareVariableName(loop.Expr) || hay == astquery.BareVariableName(loop.Value) || hay == astquery.BareVariableName(loop.Key) {
 		return nil, nil
 	}
 	condition := syntax.Node(call)
@@ -56,8 +57,8 @@ func candidate(ctx *analysis.Context, n syntax.Node) (*syntax.Foreach, []*syntax
 		condition = unary
 	}
 	if test, ok := condition.Parent().(*syntax.If); ok && test.Cond == condition {
-		if statement, ok := only(test.Body).(*syntax.ExprStmt); ok {
-			if assignment, ok := statement.Expr.(*syntax.Assign); ok && variable(assignment.Value) == variable(loop.Value) {
+		if statement, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt); ok {
+			if assignment, ok := statement.Expr.(*syntax.Assign); ok && astquery.BareVariableName(assignment.Value) == astquery.BareVariableName(loop.Value) {
 				if destination, ok := assignment.Var.(*syntax.ArrayDimFetch); ok && destination.Dim == nil {
 					return nil, nil
 				}
@@ -82,23 +83,6 @@ func loopOf(n syntax.Node) *syntax.Foreach {
 		}
 	}
 	return nil
-}
-
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func only(body syntax.Stmt) syntax.Stmt {
-	if b, ok := body.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return body
 }
 
 // conditional reports whether n sits on a conditional path of its callable;

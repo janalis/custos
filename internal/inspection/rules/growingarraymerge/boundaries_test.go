@@ -3,15 +3,12 @@ package growingarraymerge
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestUnsupportedAlgorithmShapes(t *testing.T) {
-	engine, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	engine := ruletest.Engine(t, New(), 0)
 	cases := []string{
 		`<?php function f(array $xs) { $out=[]; foreach($xs as $x) { $out=unknown($out,[$x]); } return $out; }`,
 		`<?php function f(array $xs) { $out=[]; foreach($xs as $x) { $out=array_merge($out); } return $out; }`,

@@ -267,7 +267,7 @@ func leavesLoop(st syntax.Stmt, p syntax.Node) bool {
 
 // rebound reports whether the mention v of name sits in a loop that binds
 // name afresh before it (a by-value foreach key or value, or a `for` whose
-// initialisation assigns it), the loop not being one around n: v then reads
+// initialization assigns it), the loop not being one around n: v then reads
 // the new binding, not the value n left.
 func rebound(v *syntax.Variable, name string, n syntax.Node) bool {
 	at := v.Span().Start

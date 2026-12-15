@@ -3,24 +3,15 @@ package redirectcontinuesprotectedexecution
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/stubs"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
-
-func engine(t *testing.T) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"RedirectContinuesProtectedExecution"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 // TestChecks counts the findings on short sources.
 func TestChecks(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		src  string
 		want int
@@ -41,7 +32,7 @@ func TestChecks(t *testing.T) {
 func TestForeignProtectedFunction(t *testing.T) {
 	ix := index.New(stubs.Index())
 	ix.Add(index.Extract(syntax.Parse("external.php", []byte("<?php /** @custos-protected */ function externalProtected(){}"), syntax.Options{})))
-	if got := engine(t).WithIndex(ix).Analyze(syntax.Parse("consumer.php", []byte("<?php externalProtected();"), syntax.Options{})); len(got) != 0 {
+	if got := ruletest.Engine(t, New(), 0).WithIndex(ix).Analyze(syntax.Parse("consumer.php", []byte("<?php externalProtected();"), syntax.Options{})); len(got) != 0 {
 		t.Fatalf("foreign source unavailable: %+v", got)
 	}
 }

@@ -22,28 +22,9 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedStringSliceDrain" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func variable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
 func integer(e syntax.Expr, raw string) bool {
 	lit, ok := e.(*syntax.Literal)
 	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
-func assign(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	a, ok := st.Expr.(*syntax.Assign)
-	if !ok || a.ByRef || a.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return a
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
@@ -63,11 +44,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input := p.Var.Name
-	init := assign(fn.Body.Stmts[0])
+	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if init == nil {
 		return
 	}
-	out := variable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if out == "" || out == input || syntax.Superglobal(out) || out == "this" || !ok || len(empty.Items) != 0 {
 		return
@@ -80,27 +61,27 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || condition.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	if subject, ok := astquery.ComparedTo(condition, emptyString); !ok || variable(subject) != input {
+	if subject, ok := astquery.ComparedTo(condition, emptyString); !ok || astquery.BareVariableName(subject) != input {
 		return
 	}
 	body, ok := loop.Body.(*syntax.Block)
 	if !ok || len(body.Stmts) != 2 {
 		return
 	}
-	appendExpr := assign(body.Stmts[0])
+	appendExpr := astquery.PlainAssignStmt(body.Stmts[0])
 	if appendExpr == nil {
 		return
 	}
 	dst, ok := appendExpr.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || variable(dst.Var) != out {
+	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
 		return
 	}
 	first, ok := appendExpr.Value.(*syntax.ArrayDimFetch)
-	if !ok || first.Curly || variable(first.Var) != input || !integer(first.Dim, "0") {
+	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !integer(first.Dim, "0") {
 		return
 	}
-	drain := assign(body.Stmts[1])
-	if drain == nil || variable(drain.Var) != input {
+	drain := astquery.PlainAssignStmt(body.Stmts[1])
+	if drain == nil || astquery.BareVariableName(drain.Var) != input {
 		return
 	}
 	call, ok := drain.Value.(*syntax.FuncCall)
@@ -119,15 +100,15 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		args = append(args, a.Value)
 	}
-	if variable(args[0]) != input || !integer(args[1], "1") {
+	if astquery.BareVariableName(args[0]) != input || !integer(args[1], "1") {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return
 	}
 	var fixes []diagnostic.Fix
-	if !astquery.HasComment(ctx.File, fn.Body.Span()) && !fileHasTicks(ctx.File) {
+	if !astquery.HasComment(ctx.File, fn.Body.Span()) && !astquery.DeclaresTicks(ctx.File) {
 		replacement := fmt.Sprintf("return $%s === '' ? [] : \\str_split($%s);", input, input)
 		span := syntax.Span{Start: fn.Body.Stmts[0].Span().Start, End: fn.Body.Stmts[2].Span().End}
 		fixes = []diagnostic.Fix{{Title: "Split the string into bytes once", Edits: func() []diagnostic.TextEdit {
@@ -135,25 +116,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}}}
 	}
 	ctx.ReportNode(loop, message, fixes...)
-}
-
-type ticksMemo struct{}
-
-func fileHasTicks(file *syntax.File) bool {
-	return file.Memo(ticksMemo{}, func() any {
-		found := false
-		syntax.Inspect(file, func(n syntax.Node) bool {
-			if d, ok := n.(*syntax.Declare); ok {
-				for _, item := range d.Items {
-					if item.Key != nil && strings.EqualFold(item.Key.Value, "ticks") {
-						found = true
-					}
-				}
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }
 
 // emptyString reports whether e is the literal empty string.

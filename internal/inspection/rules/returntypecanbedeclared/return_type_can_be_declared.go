@@ -44,7 +44,7 @@ var rtdScalarOK = map[string]bool{
 	"self": true, "array": true, "callable": true, "bool": true, "float": true, "int": true, "string": true,
 }
 
-// rtdNormalize implements D7. Type atoms are already normalised by the
+// rtdNormalize implements D7. Type atoms are already normalized by the
 // type model (integer -> int, boolean -> bool, $this -> static).
 func rtdNormalize(a string) string {
 	low := strings.ToLower(a)
@@ -268,7 +268,7 @@ func (r returnTypeCanBeDeclared) Check(ctx *analysis.Context, n syntax.Node) {
 						vars = rtdScanVars(ctx, class, m)
 					}
 					// custos: a value that a reference or a subclass constant
-					// may replace is unknown, whatever its initialiser says.
+					// may replace is unknown, whatever its initializer says.
 					unstable, power := rtdOperandFacts(ctx, class, vars, x.Expr)
 					if t.Has("mixed") || unstable {
 						// custos: `mixed` (Doctrine's getResult()) says no more

@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 // Case is a PHP snippet, without its opening tag, and how many findings
@@ -14,6 +15,17 @@ import (
 type Case struct {
 	Src  string
 	Want int
+}
+
+// Engine returns an engine running rule alone at the given PHP version (the
+// default one when zero); it fails t when the engine cannot be built.
+func Engine(t testing.TB, rule analysis.Rule, version phpversion.Version) *analysis.Engine {
+	t.Helper()
+	e, err := analysis.NewEngine([]analysis.Rule{rule}, analysis.Config{PHP: version, Only: []string{rule.ID()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
 }
 
 // Count analyzes each case with rule alone, at the default PHP version, and

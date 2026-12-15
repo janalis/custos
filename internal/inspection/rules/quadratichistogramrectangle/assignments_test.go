@@ -6,6 +6,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func assignmentVariant(minCall, maxCall bool) string {
@@ -21,7 +22,7 @@ func assignmentVariant(minCall, maxCall bool) string {
 
 func reportsAssignment(t testing.TB, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("assignment.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("assignment.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(src, got)
 	}
@@ -37,20 +38,20 @@ func TestAssignmentShapes(t *testing.T) {
 	src := assignmentVariant(true, true)
 	for _, change := range [][2]string{{`min($minimum,$heights[$j])`, `min($heights[$j],$minimum)`}, {`min($minimum,$heights[$j])`, `min(value:$minimum,values:$heights[$j])`}, {`min($minimum,$heights[$j])`, `other($minimum,$heights[$j])`}, {`min($minimum,$heights[$j])`, `min($other,$heights[$j])`}, {`min($minimum,$heights[$j])`, `min($minimum,$other[$j])`}, {`$minimum = min`, `$other = min`}, {`max($best,$area)`, `max($area,$best)`}, {`max($best,$area)`, `max(value:$best,values:$area)`}, {`max($best,$area)`, `other($best,$area)`}, {`max($best,$area)`, `max($best,$other)`}, {`$best = max`, `$other = max`}} {
 		text := strings.Replace(src, change[0], change[1], 1)
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(text), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("bad.php", []byte(text), syntax.Options{})); len(got) != 0 {
 			t.Fatal(text, got)
 		}
 	}
 	for _, function := range []string{"min", "max"} {
 		text := strings.Replace(src, "<?php", "<?php namespace Other;function "+function+"($a,$b){return 0;}", 1)
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("shadow.php", []byte(text), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("shadow.php", []byte(text), syntax.Options{})); len(got) != 0 {
 			t.Fatal(text, got)
 		}
 	}
 }
 
 func BenchmarkAssignmentHistogram(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(assignmentVariant(true, true)), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

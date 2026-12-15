@@ -6,6 +6,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRejectedShapes(t *testing.T) {
@@ -76,25 +77,25 @@ func TestRejectedShapes(t *testing.T) {
 		if len(f.Errors) != 0 {
 			t.Fatal(src, f.Errors)
 		}
-		if got := engine(t, phpversion.PHP80).Analyze(f); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	for _, pair := range [][2]string{{"$candidate", "$distance"}, {"$best", "$query"}, {"$distance", "$values"}, {"$out", "$_GET"}, {"$best", "$this"}, {"$value", "$query"}} {
 		src := strings.ReplaceAll(original, pair[0], pair[1])
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("roles.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("roles.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	for _, capture := range []string{"&$unused", "$out", "$values", "$queries", "$query", "$best", "$distance", "$value", "$candidate"} {
 		src := strings.Replace(strings.Replace(original, "function nearest", "$fn=function", 1), "){", ")use("+capture+"){", 1) + ";"
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("capture.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
 	for _, prefix := range []string{`<?php namespace Other;function abs($x){return 0;} `, `<?php namespace Other;const PHP_INT_MAX=1; `} {
 		src := strings.Replace(original, "<?php ", prefix, 1)
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("names.php", []byte(src), syntax.Options{})); len(got) != 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("names.php", []byte(src), syntax.Options{})); len(got) != 0 {
 			t.Fatal(src, got)
 		}
 	}
@@ -102,12 +103,12 @@ func TestRejectedShapes(t *testing.T) {
 
 func TestBarriersKeepReporting(t *testing.T) {
 	for _, src := range []string{strings.Replace(original, "$out=[];", "/* keep */$out=[];", 1), strings.Replace(original, "<?php ", "<?php declare(ticks=1);", 1), original + "echo __LINE__;"} {
-		got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
+		got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("guard.php", []byte(src), syntax.Options{}))
 		if len(got) != 1 || len(got[0].Fixes) != 0 {
 			t.Fatal(src, got)
 		}
 	}
-	got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(original), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatal(got)
 	}

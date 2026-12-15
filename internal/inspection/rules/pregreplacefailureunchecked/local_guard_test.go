@@ -3,8 +3,8 @@ package pregreplacefailureunchecked
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // The flow reads these guards itself, also on a result computed from a
@@ -73,10 +73,7 @@ func run(t *testing.T, cases []guardCase) {
 	t.Helper()
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"PregReplaceFailureUnchecked"}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("guard.php", []byte("<?php function f($t,$r,$b,$x){"+tc.source+"}"), syntax.Options{})
 			if len(f.Errors) > 0 {
 				t.Fatalf("invalid source: %+v", f.Errors)
@@ -91,10 +88,7 @@ func run(t *testing.T, cases []guardCase) {
 // A property is not a variable of the flow: the rule's own walk reads the
 // strict tests of an earlier exit that guard a result held in one.
 func TestPropertyGuardWalk(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"PregReplaceFailureUnchecked"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	const produce = "<?php class C{private $n;private $o;function f($t,$r,$b,$x){$this->n=preg_replace($t,$r,$b);"
 	for _, tc := range []guardCase{
 		{"unguarded", "strlen($this->n);", 1},

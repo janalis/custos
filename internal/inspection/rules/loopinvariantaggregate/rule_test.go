@@ -7,6 +7,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const sample = `<?php
@@ -21,10 +22,7 @@ function compute(array $items) {
 
 func TestRule(t *testing.T) {
 	New().(interface{ Semantic() }).Semantic()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP80, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	got := e.Analyze(syntax.ParseBest("sample.php", []byte(sample), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 {
 		t.Fatalf("%+v", got)

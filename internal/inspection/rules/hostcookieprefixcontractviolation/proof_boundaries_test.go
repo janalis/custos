@@ -3,8 +3,8 @@ package hostcookieprefixcontractviolation
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"strlen(\"x\");", 0}, {"setcookie($name,$x,[]);", 0}, {"setcookie(\"ordinary\",$x,[]);", 0}, {"setcookie(\"__Host-token\",$x,$options);", 0}, {"setcookie(\"__Host-token\",$x,[...$options]);", 0}, {"setcookie(\"__Host-token\",$x,[\"secure\"=>true,\"path\"=>$unknown]);", 0}, {"setcookie(\"__Host-token\",$x,0,\"/\",\"\",true);", 0}, {"setcookie(\"__Host-token\",$x);", 1}, {"setcookie(\"__Host-token\",$x,[$unknown=>1]);", 0}, {"setcookie(\"__Host-token\",$x,[\"path\"=>\"/\"]);", 1}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"HostCookiePrefixContractViolation"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

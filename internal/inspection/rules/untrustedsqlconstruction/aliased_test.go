@@ -4,18 +4,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // A variable's reaching assignment proves nothing once the scope can rebind
 // the variable behind it; the flow verdict is then kept.
 func TestReviewAliasedOrigin(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP85, Only: []string{"UntrustedSqlConstruction"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP85)
 	const (
 		origin = "$n = $_GET['a'] + 1; "
 		sink   = "(new PDO('sqlite::memory:'))->query('SELECT ' . $n); "

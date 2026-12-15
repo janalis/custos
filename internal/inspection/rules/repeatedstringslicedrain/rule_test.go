@@ -5,21 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const original = `<?php function bytes(string $remaining){$result=[];while($remaining!==''){$result[]=$remaining[0];$remaining=substr($remaining,1);}return $result;}`
-
-func engine(t testing.TB, version phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}, PHP: version})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 func TestContract(t *testing.T) {
 	r := New()
@@ -30,7 +21,7 @@ func TestContract(t *testing.T) {
 }
 
 func TestByteBehavior(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	got := e.Analyze(syntax.Parse("bytes.php", []byte(original), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 || got[0].Fixes[0].Risky {
 		t.Fatal(got)
@@ -60,7 +51,7 @@ func TestByteBehavior(t *testing.T) {
 }
 
 func BenchmarkByteDrain(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.Parse("bench.php", []byte(original), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {

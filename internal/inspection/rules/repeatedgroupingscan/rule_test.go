@@ -4,23 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 const example = `<?php function grouped(array $keys,array $rows) { $groups=[]; foreach($keys as $key) { foreach($rows as $row) { if($row['kind']===$key) { $groups[$key][]=$row; } } } return $groups; }`
 
-func engine(t testing.TB) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func TestAlgorithm(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	if New().ID() != "RepeatedGroupingScan" || len(New().Kinds()) != 1 {
 		t.Fatal("contract")
 	}
@@ -68,7 +59,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"$groups=[];", "/* retain */ $groups=[];"},
 		{"$key", "$_GET"},
 	}
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	for _, change := range changes {
 		src := strings.ReplaceAll(example, change[0], change[1])
 		f := syntax.ParseBest("a.php", []byte(src), syntax.Options{})
@@ -89,13 +80,13 @@ func TestRejectedShapes(t *testing.T) {
 func TestSingleStatements(t *testing.T) {
 	src := strings.Replace(example, "{ if($row['kind']===$key) { $", "if($row['kind']===$key) { $", 1)
 	src = strings.Replace(src, "; } } } return", "; } } return", 1)
-	if got := engine(t).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), 0).Analyze(syntax.ParseBest("a.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(src)
 	}
 }
 
 func BenchmarkAlgorithm(b *testing.B) {
-	e := engine(b)
+	e := ruletest.Engine(b, New(), 0)
 	f := syntax.ParseBest("a.php", []byte(example), syntax.Options{})
 	b.ReportAllocs()
 	b.ResetTimer()

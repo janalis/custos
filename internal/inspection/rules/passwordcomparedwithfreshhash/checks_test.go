@@ -4,23 +4,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
-
-func engine(t *testing.T) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"PasswordComparedWithFreshHash"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
 
 // TestChecks counts the findings on short sources.
 func TestChecks(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		src  string
 		want int
@@ -42,7 +33,7 @@ func TestChecks(t *testing.T) {
 // many it has and, where there is one, that its single edit inserts needle
 // and leaves code that parses.
 func TestFixes(t *testing.T) {
-	e := engine(t)
+	e := ruletest.Engine(t, New(), 0)
 	for _, tc := range []struct {
 		src, needle string
 		fixes       int
@@ -76,10 +67,7 @@ func TestFixes(t *testing.T) {
 
 // Before PHP 5.5 there is no password_verify() to suggest.
 func TestBeforePasswordAPI(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: phpversion.PHP54, Only: []string{"PasswordComparedWithFreshHash"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), phpversion.PHP54)
 	if got := e.Analyze(syntax.Parse("old.php", []byte("<?php $v=password_hash($p,PASSWORD_DEFAULT)===$saved;"), syntax.Options{})); len(got) != 0 {
 		t.Fatalf("got %+v", got)
 	}

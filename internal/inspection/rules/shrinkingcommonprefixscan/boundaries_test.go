@@ -6,10 +6,11 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRejectedShapes(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, change := range [][2]string{
 		{`function common_prefix`, `function &common_prefix`},
 		{`array $strings`, `array &$strings`},
@@ -85,7 +86,7 @@ func TestRejectedShapes(t *testing.T) {
 
 func TestBareBodies(t *testing.T) {
 	src := `<?php function common_prefix(array $strings){$prefix=$strings[0];foreach($strings as $string)while(strpos($string,$prefix)!==0)$prefix=substr($prefix,0,-1);return $prefix;}`
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("bare.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }
@@ -93,12 +94,12 @@ func TestBareBodies(t *testing.T) {
 func TestBuiltinResolution(t *testing.T) {
 	for _, declaration := range []string{`function strpos($a,$b){return 0;}`, `function substr($a,$b,$c){return $a;}`} {
 		src := `<?php namespace Custom; ` + declaration + strings.TrimPrefix(original, "<?php ")
-		if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("shadow.php", []byte(src), syntax.Options{})); len(got) > 0 {
 			t.Fatal(got)
 		}
 	}
 	src := `<?php namespace Custom; use function strpos as position; use function substr as piece; ` + strings.NewReplacer("strpos(", "position(", "substr(", "piece(").Replace(strings.TrimPrefix(original, "<?php "))
-	if got := engine(t, phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.Parse("alias.php", []byte(src), syntax.Options{})); len(got) != 1 {
 		t.Fatal(got)
 	}
 }

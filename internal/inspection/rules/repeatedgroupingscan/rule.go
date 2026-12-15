@@ -22,23 +22,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(outer, "Group rows once: O(n*m) scanning becomes expected O(n+m+k) with O(m) auxiliary space; preserve repeated requested keys and row order.")
 }
 
-func variable(n syntax.Node) string {
-	if v, ok := n.(*syntax.Variable); ok {
-		return v.Name
-	}
-	return ""
-}
-
-func sole(n syntax.Stmt) syntax.Stmt {
-	if b, ok := n.(*syntax.Block); ok {
-		if len(b.Stmts) != 1 {
-			return nil
-		}
-		return b.Stmts[0]
-	}
-	return n
-}
-
 func recognize(file *syntax.File, fn *syntax.Function) (*syntax.Foreach, bool) {
 	var no *syntax.Foreach
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 2 || len(fn.Body.Stmts) != 3 || astquery.HasComment(file, fn.Body.Span()) {
@@ -76,26 +59,26 @@ func recognize(file *syntax.File, fn *syntax.Function) (*syntax.Foreach, bool) {
 	if !ok || len(empty.Items) != 0 {
 		return no, false
 	}
-	out := variable(assign.Var)
+	out := astquery.BareVariableName(assign.Var)
 	if out == "" {
 		return no, false
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || variable(outer.Expr) != fn.Params[0].Var.Name {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != fn.Params[0].Var.Name {
 		return no, false
 	}
-	inner, ok := sole(outer.Body).(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || variable(inner.Expr) != fn.Params[1].Var.Name {
+	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.Foreach)
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != fn.Params[1].Var.Name {
 		return no, false
 	}
 	seen := map[string]bool{}
-	for _, name := range []string{out, fn.Params[0].Var.Name, fn.Params[1].Var.Name, variable(outer.Value), variable(inner.Value)} {
+	for _, name := range []string{out, fn.Params[0].Var.Name, fn.Params[1].Var.Name, astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)} {
 		if name == "" || seen[name] {
 			return no, false
 		}
 		seen[name] = true
 	}
-	test, ok := sole(inner.Body).(*syntax.If)
+	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)
 	if !ok || test.Else != nil || len(test.ElseIfs) > 0 {
 		return no, false
 	}
@@ -103,23 +86,25 @@ func recognize(file *syntax.File, fn *syntax.Function) (*syntax.Foreach, bool) {
 	if !ok || eq.Op.Kind != syntax.TIsIdentical {
 		return no, false
 	}
-	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool { return variable(second) == variable(outer.Value) })
+	read, _, ok := astquery.Operands(eq, func(_, second syntax.Expr) bool {
+		return astquery.BareVariableName(second) == astquery.BareVariableName(outer.Value)
+	})
 	if !ok {
 		return no, false
 	}
 	fetch, ok := read.(*syntax.ArrayDimFetch)
-	if !ok || variable(fetch.Var) != variable(inner.Value) {
+	if !ok || astquery.BareVariableName(fetch.Var) != astquery.BareVariableName(inner.Value) {
 		return no, false
 	}
 	if field, ok := fetch.Dim.(*syntax.Literal); !ok || field.LitKind != syntax.LitString {
 		return no, false
 	}
-	stmt, ok := sole(test.Body).(*syntax.ExprStmt)
+	stmt, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
 	if !ok {
 		return no, false
 	}
 	appendRow, ok := stmt.Expr.(*syntax.Assign)
-	if !ok || appendRow.ByRef || appendRow.Op.Kind != syntax.TEqual || variable(appendRow.Value) != variable(inner.Value) {
+	if !ok || appendRow.ByRef || appendRow.Op.Kind != syntax.TEqual || astquery.BareVariableName(appendRow.Value) != astquery.BareVariableName(inner.Value) {
 		return no, false
 	}
 	dst, ok := appendRow.Var.(*syntax.ArrayDimFetch)
@@ -127,11 +112,11 @@ func recognize(file *syntax.File, fn *syntax.Function) (*syntax.Foreach, bool) {
 		return no, false
 	}
 	group, ok := dst.Var.(*syntax.ArrayDimFetch)
-	if !ok || variable(group.Var) != out || variable(group.Dim) != variable(outer.Value) {
+	if !ok || astquery.BareVariableName(group.Var) != out || astquery.BareVariableName(group.Dim) != astquery.BareVariableName(outer.Value) {
 		return no, false
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || variable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return no, false
 	}
 	return outer, true

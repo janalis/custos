@@ -7,6 +7,7 @@ import (
 
 	"github.com/janalis/custos/internal/fixing"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestPHPDifferential(t *testing.T) {
@@ -30,7 +31,7 @@ func TestPHPDifferential(t *testing.T) {
 			src = strings.Replace(src, "strlen(", "\\strlen(", 1)
 			src = strings.Replace(src, "<?php", `<?php namespace ByteProof;function strlen($s){throw new \RuntimeException('strlen');}function ord($s){throw new \RuntimeException('ord');}function array_fill($a,$b,$c){throw new \RuntimeException('fill');}`, 1)
 		}
-		fixed := fixing.FixSource(engine(t, phpversion.PHP80), "bytes.php", []byte(src), fixing.Options{AllowRisky: true})
+		fixed := fixing.FixSource(ruletest.Engine(t, New(), phpversion.PHP80), "bytes.php", []byte(src), fixing.Options{AllowRisky: true})
 		if fixed.Applied != 1 {
 			t.Fatal(kind, "missing fix")
 		}

@@ -3,8 +3,8 @@ package jsonforceobjectchangesnestedlists
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // TestReviewSafety pins list-order detection and the scope constructs that
@@ -44,10 +44,7 @@ func TestReviewSafety(t *testing.T) {
 		{"other scope is separate", `function f() { $v = ['a' => [1, 2]]; return json_encode($v, JSON_FORCE_OBJECT); } function g($v) { foreach ($v as &$x) { $x = 1; } }`, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{New().ID()}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			e := ruletest.Engine(t, New(), 0)
 			f := syntax.Parse("review.php", []byte("<?php "+tc.src), syntax.Options{})
 			if len(f.Errors) != 0 {
 				t.Fatalf("bad source: %+v", f.Errors)

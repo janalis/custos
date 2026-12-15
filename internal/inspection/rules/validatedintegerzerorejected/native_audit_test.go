@@ -5,16 +5,13 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/fixing"
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestAuditFixPreservesValidationComment(t *testing.T) {
 	src := []byte("<?php if(! /* zero is accepted */ (filter_var($v,FILTER_VALIDATE_INT))){reject();}")
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ValidatedIntegerZeroRejected"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	got := e.Analyze(syntax.Parse("comment.php", src, syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 1 {
 		t.Fatalf("findings %+v", got)

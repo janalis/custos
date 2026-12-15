@@ -6,27 +6,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/testing/ruletest"
 	"github.com/janalis/custos/internal/testing/testbudget"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 const sample = `<?php function suffix_count(array $strings,array $suffixes){$out=[];foreach($strings as $string){$found=0;foreach($suffixes as $suffix){if(str_ends_with($string,$suffix)){$found++;}}$out[]=$found;}return $out;}`
 
-func engine(t testing.TB, v phpversion.Version) *analysis.Engine {
-	t.Helper()
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{PHP: v, Only: []string{New().ID()}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return e
-}
-
 func detected(t testing.TB, src string) {
 	t.Helper()
-	got := engine(t, phpversion.PHP80).Analyze(syntax.ParseBest("suffix.php", []byte(src), syntax.Options{}))
+	got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(syntax.ParseBest("suffix.php", []byte(src), syntax.Options{}))
 	if len(got) != 1 || len(got[0].Fixes) != 0 {
 		t.Fatalf("%s: %+v", src, got)
 	}
@@ -41,7 +34,7 @@ func TestRuleAndScopes(t *testing.T) {
 	for _, src := range []string{sample, strings.Replace(sample, "function suffix_count", "class Bag {public function suffix_count", 1) + "}", strings.Replace(sample, "function suffix_count", "$suffix_count=function", 1) + ";", strings.Replace(sample, "<?php ", "<?php declare(strict_types=1); ", 1)} {
 		detected(t, src)
 	}
-	if got := engine(t, phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) > 0 {
+	if got := ruletest.Engine(t, New(), phpversion.PHP74).Analyze(syntax.ParseBest("old.php", []byte(sample), syntax.Options{})); len(got) > 0 {
 		t.Fatal("builtin absent before PHP8", got)
 	}
 }
@@ -80,7 +73,7 @@ func TestRejectedShapes(t *testing.T) {
 		{"$out", "$_GET"},
 		{"$found", "$string"},
 	}
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, c := range changes {
 		src := strings.ReplaceAll(sample, c[0], c[1])
 		f := syntax.ParseBest("reject.php", []byte(src), syntax.Options{})
@@ -99,7 +92,7 @@ func TestRejectedShapes(t *testing.T) {
 }
 
 func BenchmarkSuffixSet(b *testing.B) {
-	e := engine(b, phpversion.PHP80)
+	e := ruletest.Engine(b, New(), phpversion.PHP80)
 	f := syntax.ParseBest("bench.php", []byte(sample), syntax.Options{})
 	b.ReportAllocs()
 	for b.Loop() {
@@ -115,14 +108,14 @@ func TestCapturedRolesAndReferencesAreRejected(t *testing.T) {
 		if len(f.Errors) > 0 {
 			t.Fatal(f.Errors)
 		}
-		if got := engine(t, phpversion.PHP80).Analyze(f); len(got) > 0 {
+		if got := ruletest.Engine(t, New(), phpversion.PHP80).Analyze(f); len(got) > 0 {
 			t.Fatalf("captured local changes are observable: %s %v", src, got)
 		}
 	}
 }
 
 func TestHostileNamesAndMemoizedFileBarriers(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	name := "$" + strings.Repeat("__custosStringTrie", 8192) + "Flag"
 	src := strings.ReplaceAll(sample, "$found", name)
 	f := syntax.ParseBest("hostile.php", []byte(src), syntax.Options{})
@@ -152,7 +145,7 @@ func TestHostileNamesAndMemoizedFileBarriers(t *testing.T) {
 }
 
 func TestPrivateBoundaries(t *testing.T) {
-	e := engine(t, phpversion.PHP80)
+	e := ruletest.Engine(t, New(), phpversion.PHP80)
 	for _, c := range [][2]string{{"$out[]=$found;", ""}, {"$found++;}}", "$found++;}echo 1;}"}, {"if(str_ends_with($string,$suffix)){$found++;}", "echo 1;"}, {"$found++;", "echo 1;"}} {
 		s := strings.Replace(sample, c[0], c[1], 1)
 		if got := e.Analyze(syntax.ParseBest("bad.php", []byte(s), syntax.Options{})); len(got) > 0 {
@@ -170,7 +163,7 @@ func TestPrivateBoundaries(t *testing.T) {
 	if n := inspect(&analysis.Context{PHP: phpversion.PHP80, File: f}, f); n != nil {
 		t.Fatal(n)
 	}
-	if trieVariable(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {
+	if astquery.BareVariableName(f.Stmts[0].(*syntax.ExprStmt).Expr) != "" {
 		t.Fatal("literal")
 	}
 }

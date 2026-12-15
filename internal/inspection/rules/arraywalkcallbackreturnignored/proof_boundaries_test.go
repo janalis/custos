@@ -3,8 +3,8 @@ package arraywalkcallbackreturnignored
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestRuleContract(t *testing.T) {
@@ -25,10 +25,7 @@ func TestProofBoundaries(t *testing.T) {
 		src  string
 		want int
 	}{{"array_walk($x,fn($a)=>strtoupper($a));", 0}, {"count([]);", 0}, {"array_walk($x,$unknown);", 0}, {"array_walk($x,function(string $a){return strtoupper($a);});", 1}, {"array_walk($x,function($a){});", 0}, {"array_walk($x,fn($a)=>\"x\");", 1}, {"array_walk($x,fn($a)=>unknown($a));", 0}, {"array_walk($x,fn($a)=>strtoupper(...$args));", 0}, {"array_walk($x,fn($a)=>$a+1);", 0}, {"array_walk($x,fn(string $a)=>trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim(trim($a)))))))))))))))))));", 0}} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"ArrayWalkCallbackReturnIgnored"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		findings := e.Analyze(syntax.Parse("test.php", []byte("<?php "+tc.src), syntax.Options{}))
 		if len(findings) != tc.want {
 			t.Errorf("%s: got %d findings, want %d", tc.src, len(findings), tc.want)

@@ -3,8 +3,8 @@ package filepermissionfailurepassespolicy
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 func TestContracts(t *testing.T) {
@@ -27,10 +27,7 @@ func TestContracts(t *testing.T) {
 		{"<?php \nif ((fileperms($path) & 0002) === 0) { return true; }\n function broken(", 0},
 		{"<?php $r=fileperms($p);$alias=&$r;mutate($alias);if(($r&2)===0){return true;}", 0},
 	} {
-		e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FilePermissionFailurePassesPolicy"}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		e := ruletest.Engine(t, New(), 0)
 		got := e.Analyze(syntax.Parse("test.php", []byte(tc.src), syntax.Options{}))
 		if len(got) != tc.want {
 			t.Errorf("%s: got %d findings, want %d: %+v", tc.src, len(got), tc.want, got)
@@ -39,10 +36,7 @@ func TestContracts(t *testing.T) {
 }
 
 func TestReviewGuards(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FilePermissionFailurePassesPolicy"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	const use = " if (($p & 0222) === 0) { return true; } return false; }"
 	for _, tc := range []struct {
 		name, guard string
@@ -81,10 +75,7 @@ func TestReviewGuards(t *testing.T) {
 // Code the scope evaluates leaves the flow facts incomplete, so only the guard
 // walk can relate a loose or truthiness test to the later mask check.
 func TestGuardsWithoutFlowFacts(t *testing.T) {
-	e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"FilePermissionFailurePassesPolicy"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	e := ruletest.Engine(t, New(), 0)
 	const check = "if (($p & 0222) === 0) { return true; }"
 	for _, tc := range []struct {
 		name, body string

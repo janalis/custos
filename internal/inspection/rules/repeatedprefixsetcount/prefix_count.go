@@ -48,35 +48,35 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		}
 	}
 	input, patterns := params[0].Var.Name, params[1].Var.Name
-	init := trieAssignment(body.Stmts[0])
+	init := astquery.PlainAssignStmt(body.Stmts[0])
 	if init == nil {
 		return nil
 	}
-	out := trieVariable(init.Var)
+	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
 	if out == "" || !ok || len(empty.Items) != 0 {
 		return nil
 	}
 	outer, ok := body.Stmts[1].(*syntax.Foreach)
-	if !ok || outer.ByRef || outer.Key != nil || trieVariable(outer.Expr) != input {
+	if !ok || outer.ByRef || outer.Key != nil || astquery.BareVariableName(outer.Expr) != input {
 		return nil
 	}
-	text := trieVariable(outer.Value)
-	stmts := trieStatements(outer.Body)
+	text := astquery.BareVariableName(outer.Value)
+	stmts := astquery.StatementList(outer.Body)
 	if len(stmts) != 3 {
 		return nil
 	}
-	flagInit := trieAssignment(stmts[0])
+	flagInit := astquery.PlainAssignStmt(stmts[0])
 	if flagInit == nil || !trieInteger(flagInit.Value) {
 		return nil
 	}
-	flag := trieVariable(flagInit.Var)
+	flag := astquery.BareVariableName(flagInit.Var)
 	inner, ok := stmts[1].(*syntax.Foreach)
-	if !ok || inner.ByRef || inner.Key != nil || trieVariable(inner.Expr) != patterns {
+	if !ok || inner.ByRef || inner.Key != nil || astquery.BareVariableName(inner.Expr) != patterns {
 		return nil
 	}
-	pattern := trieVariable(inner.Value)
-	tests := trieStatements(inner.Body)
+	pattern := astquery.BareVariableName(inner.Value)
+	tests := astquery.StatementList(inner.Body)
 	if len(tests) != 1 {
 		return nil
 	}
@@ -91,11 +91,11 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	}
 	for i, name := range []string{text, pattern} {
 		arg, ok := call.Args.Args[i].(*syntax.Arg)
-		if !ok || arg.Name != nil || arg.Unpack || arg.ByRef || trieVariable(arg.Value) != name {
+		if !ok || arg.Name != nil || arg.Unpack || arg.ByRef || astquery.BareVariableName(arg.Value) != name {
 			return nil
 		}
 	}
-	matched := trieStatements(test.Body)
+	matched := astquery.StatementList(test.Body)
 	if len(matched) != 1 {
 		return nil
 	}
@@ -104,19 +104,19 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	inc, ok := stmt.Expr.(*syntax.IncDec)
-	if !ok || inc.Op.Kind != syntax.TInc || trieVariable(inc.Var) != flag {
+	if !ok || inc.Op.Kind != syntax.TInc || astquery.BareVariableName(inc.Var) != flag {
 		return nil
 	}
-	appendResult := trieAssignment(stmts[2])
-	if appendResult == nil || trieVariable(appendResult.Value) != flag {
+	appendResult := astquery.PlainAssignStmt(stmts[2])
+	if appendResult == nil || astquery.BareVariableName(appendResult.Value) != flag {
 		return nil
 	}
 	target, ok := appendResult.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Dim != nil || target.Curly || trieVariable(target.Var) != out {
+	if !ok || target.Dim != nil || target.Curly || astquery.BareVariableName(target.Var) != out {
 		return nil
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)
-	if !ok || trieVariable(ret.Expr) != out {
+	if !ok || astquery.BareVariableName(ret.Expr) != out {
 		return nil
 	}
 	names := []string{input, patterns, out, text, pattern, flag}
@@ -142,32 +142,6 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 
 func trieText(ctx *analysis.Context, n syntax.Node) string {
 	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func trieVariable(e syntax.Expr) string {
-	if v, ok := e.(*syntax.Variable); ok && v.NameExpr == nil {
-		return v.Name
-	}
-	return ""
-}
-
-func trieAssignment(s syntax.Stmt) *syntax.Assign {
-	statement, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	assign, ok := statement.Expr.(*syntax.Assign)
-	if !ok || assign.ByRef || assign.Op.Kind != syntax.TEqual {
-		return nil
-	}
-	return assign
-}
-
-func trieStatements(s syntax.Stmt) []syntax.Stmt {
-	if block, ok := s.(*syntax.Block); ok {
-		return block.Stmts
-	}
-	return []syntax.Stmt{s}
 }
 
 func trieInteger(e syntax.Expr) bool {

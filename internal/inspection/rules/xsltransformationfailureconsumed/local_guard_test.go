@@ -3,8 +3,8 @@ package xsltransformationfailureconsumed
 import (
 	"testing"
 
-	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/testing/ruletest"
 )
 
 // Each guard below is read twice. In a scope the flow follows, its facts
@@ -50,10 +50,7 @@ func TestLocalGuardWalk(t *testing.T) {
 	} {
 		for _, tail := range []string{"", "eval('');"} {
 			t.Run(tc.name+" "+tail, func(t *testing.T) {
-				e, err := analysis.NewEngine([]analysis.Rule{New()}, analysis.Config{Only: []string{"XslTransformationFailureConsumed"}})
-				if err != nil {
-					t.Fatal(err)
-				}
+				e := ruletest.Engine(t, New(), 0)
 				f := syntax.Parse("guard.php", []byte("<?php function f(XSLTProcessor $p,$d,$x,$file){"+tc.source+tail+"}"), syntax.Options{})
 				if len(f.Errors) > 0 {
 					t.Fatalf("invalid source: %+v", f.Errors)
