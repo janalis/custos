@@ -7,21 +7,22 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/project"
 )
 
 func TestGrowingSplitFilterComplexitySelection(t *testing.T) {
 	for _, id := range []string{"GrowingStringSplit", "GrowingCollectionFilter", "LoopInvariantStringSearch"} {
 		rules := []analysis.Rule{complexitySelectionRule(id), complexitySelectionRule("Unrelated")}
-		selected := complexityRules(rules, nil)
+		selected := project.ComplexityRules(rules, nil)
 		if len(selected) != 1 || selected[0].ID() != id {
 			t.Fatalf("missing %s: %+v", id, selected)
 		}
 		enabled := true
-		if got := complexityRules(rules, map[string]analysis.RuleConfig{id: {Enabled: &enabled}}); len(got) != 1 {
+		if got := project.ComplexityRules(rules, map[string]analysis.RuleConfig{id: {Enabled: &enabled}}); len(got) != 1 {
 			t.Fatalf("enabled %s omitted", id)
 		}
 		enabled = false
-		if got := complexityRules(rules, map[string]analysis.RuleConfig{id: {Enabled: &enabled}}); len(got) != 0 {
+		if got := project.ComplexityRules(rules, map[string]analysis.RuleConfig{id: {Enabled: &enabled}}); len(got) != 0 {
 			t.Fatalf("disabled %s selected", id)
 		}
 	}

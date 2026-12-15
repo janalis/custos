@@ -42,6 +42,9 @@ type checkpoint struct {
 	BufferPath string `json:"bufferPath,omitempty"`
 	Complete   bool   `json:"complete"`
 	Stale      bool   `json:"stale"`
+	// Complexity marks a checkpoint analyzed with the Complexity rules only
+	// and callable estimates.
+	Complexity bool `json:"complexity,omitempty"`
 	size       int
 	used       time.Time
 }
@@ -245,7 +248,7 @@ func (s *Server) checkpoint(ctx context.Context, w *workspace, id string) (*chec
 }
 
 func summary(cp *checkpoint) Output {
-	return Output{"checkpointId": cp.ID, "created": cp.Created, "findings": len(cp.Findings), "complete": cp.Complete, "stale": cp.Stale, "buffer": cp.Buffer}
+	return Output{"checkpointId": cp.ID, "created": cp.Created, "findings": len(cp.Findings), "complete": cp.Complete, "stale": cp.Stale, "buffer": cp.Buffer, "complexity": cp.Complexity}
 }
 
 // tally counts findings by severity, and by rule and path for the busiest 20.
@@ -303,15 +306,15 @@ func (s *Server) analyze(ctx context.Context, w *workspace, in Input) (Output, e
 	var snap *project.Snapshot
 	var err error
 	if in.Buffer != nil {
-		snap, err = project.CaptureSnapshot(ctx, w.root, s.rules, in.Paths, w.cache)
+		snap, err = project.CaptureSnapshot(ctx, w.root, s.rules, in.Paths, w.cache, project.WithComplexity(in.Complexity))
 	} else {
-		snap, err = project.BuildSnapshot(ctx, w.root, s.rules, in.Paths, w.cache)
+		snap, err = project.BuildSnapshot(ctx, w.root, s.rules, in.Paths, w.cache, project.WithComplexity(in.Complexity))
 	}
 	if err != nil {
 		return nil, err
 	}
 	now := time.Now()
-	cp := &checkpoint{ID: randomID(), Identity: identity(ctx), Workspace: w.ID, Root: w.Root, Created: now, used: now, Hashes: snap.Hashes, Paths: append([]string{}, in.Paths...), Complete: true}
+	cp := &checkpoint{ID: randomID(), Identity: identity(ctx), Workspace: w.ID, Root: w.Root, Created: now, used: now, Hashes: snap.Hashes, Paths: append([]string{}, in.Paths...), Complete: true, Complexity: in.Complexity}
 	if in.Buffer != nil {
 		cp.Buffer, cp.BufferPath = true, in.Path
 		snap, err = project.OverlaySnapshot(ctx, snap, in.Path, []byte(*in.Buffer))
@@ -345,14 +348,20 @@ func (s *Server) analyze(ctx context.Context, w *workspace, in Input) (Output, e
 }
 
 func collect(cp *checkpoint, snap *project.Snapshot) error {
-	evidenceBytes := 0
+	// Each finding with the trimmed text of its line, for its fingerprint.
+	type found struct {
+		evidence
+		line string
+	}
+	var all []found
+	lines := map[string][]string{}
 	for _, r := range snap.Results {
 		items := diagnostic.Items([]diagnostic.FileResult{r})
 		// Compile errors (`f(a: 1, 2)`) leave the file analyzed in full.
 		if r.Err != nil || slices.ContainsFunc(r.Errors, func(e syntax.Error) bool { return !e.Compile }) {
 			cp.Complete = false
 		}
-		lines := strings.Split(string(r.Src), "\n")
+		lines[r.Path] = strings.Split(string(r.Src), "\n")
 		// The snapshot's baseline matches captured bytes rather than
 		// reopening untrusted paths, and covers every item as the CLI's
 		// filter does, read and parse errors included.
@@ -376,22 +385,41 @@ func collect(cp *checkpoint, snap *project.Snapshot) error {
 				ev.Start = r.Errors[i].Span.Start
 				ev.End = r.Errors[i].Span.End
 			}
-			line := ""
-			if it.Line > 0 && it.Line <= len(lines) {
-				line = strings.TrimSpace(lines[it.Line-1])
-			}
-			key := it.Path + "\x00" + it.Rule + "\x00" + it.Message + "\x00" + line
-			ev.Fingerprint = project.Fingerprint([]byte(key))
-			ev.ID = strconv.Itoa(len(cp.Findings))
-			encoded, _ := json.Marshal(ev)
-			evidenceBytes += len(encoded)
-			if evidenceBytes > 64<<20 || len(cp.Findings) >= 100000 {
-				return errors.New("finding evidence budget exceeded")
-			}
-			cp.Findings = append(cp.Findings, ev)
+			all = append(all, found{ev, sourceLine(lines[r.Path], it.Line)})
 		}
 	}
+	// Estimates are informational: as on the command line, the baseline
+	// does not filter them.
+	estimates, issues := snap.Estimates()
+	if len(issues) > 0 {
+		cp.Complete = false
+	}
+	for _, e := range estimates {
+		all = append(all, found{evidence{Item: e.Item, Start: e.Span.Start, End: e.Span.End}, sourceLine(lines[e.Path], e.Line)})
+	}
+	evidenceBytes := 0
+	for _, f := range all {
+		ev := f.evidence
+		key := ev.Path + "\x00" + ev.Rule + "\x00" + ev.Message + "\x00" + f.line
+		ev.Fingerprint = project.Fingerprint([]byte(key))
+		ev.ID = strconv.Itoa(len(cp.Findings))
+		encoded, _ := json.Marshal(ev)
+		evidenceBytes += len(encoded)
+		if evidenceBytes > 64<<20 || len(cp.Findings) >= 100000 {
+			return errors.New("finding evidence budget exceeded")
+		}
+		cp.Findings = append(cp.Findings, ev)
+	}
 	return nil
+}
+
+// sourceLine is the one-based line n of lines, trimmed; "" when out of range.
+func sourceLine(lines []string, n int) string {
+	line := ""
+	if n > 0 && n <= len(lines) {
+		line = strings.TrimSpace(lines[n-1])
+	}
+	return line
 }
 
 // itemFindings returns the items diagnostic.Items lists for r, in its
@@ -438,7 +466,7 @@ func (s *Server) validate(ctx context.Context, w *workspace, cp *checkpoint, reb
 		}
 		return s.expire(cp, changed)
 	}
-	rebuilt, err := project.CaptureSnapshot(ctx, w.root, s.rules, cp.Paths, w.cache)
+	rebuilt, err := project.CaptureSnapshot(ctx, w.root, s.rules, cp.Paths, w.cache, project.WithComplexity(cp.Complexity))
 	if err == nil && cp.Buffer {
 		err = project.FollowBuffer(ctx, rebuilt, cp.BufferPath)
 	}

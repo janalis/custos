@@ -390,3 +390,28 @@ func TestStartupExpiresForeignStorageFiles(t *testing.T) {
 		}
 	}
 }
+
+// With complexity, custos_analyze checks only the Complexity rules and
+// estimates each callable; a checkpoint rebuilt later keeps the mode, and
+// an unparsable file in the project scope leaves it incomplete.
+func TestAnalyzeComplexity(t *testing.T) {
+	s, ctx, root := fixture(t)
+	writeFile(t, filepath.Join(root, "broken.php"), "<?php function")
+	a := invoke(ctx, t, s, "analyze", Input{Paths: []string{"a.php"}, Complexity: true})
+	if a["complexity"] != true || a["complete"] != false {
+		t.Fatal(a)
+	}
+	cp := a["checkpointId"].(string)
+	// Without the snapshot in memory, the checkpoint is checked against a
+	// new analysis, which must find the same evidence.
+	delete(s.snapshots, cp)
+	findings := invoke(ctx, t, s, "findings", Input{CheckpointID: cp})
+	items := findings["items"].([]any)
+	if findings["total"].(int) != 1 || len(items) != 1 {
+		t.Fatal(findings)
+	}
+	ev := items[0].(Output)["finding"].(evidence)
+	if ev.Rule != "ComplexityEstimate" || !strings.HasPrefix(ev.Message, "sample: time ") || ev.Start >= ev.End {
+		t.Fatalf("%+v", ev)
+	}
+}

@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/meta"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/complexity"
 )
@@ -41,13 +43,30 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 		}
 		loaded = LoadComplexityScope(scope, p.Options.Exclude, sources, unreadable, p.Options.Parse, nil, p.Options.Analysis.PHP)
 	}
+	estimates, issues := complexityEstimates(loaded, results, sources)
+	out := make([]diagnostic.Item, len(estimates))
+	for i, e := range estimates {
+		out[i] = e.Item
+	}
+	return out, issues
+}
+
+// Estimate is one callable's cost report and the span it covers.
+type Estimate struct {
+	diagnostic.Item
+	Span syntax.Span
+}
+
+// complexityEstimates reports the callables of the requested sources, each
+// result marked as incomplete when the scope loaded was.
+func complexityEstimates(loaded *ComplexityScope, results []diagnostic.FileResult, sources map[string][]byte) ([]Estimate, []diagnostic.AnalysisLocation) {
 	var issues []diagnostic.AnalysisLocation
 	if loaded.incomplete {
 		for _, result := range results {
 			issues = append(issues, diagnostic.AnalysisLocation{Path: result.Path, Reason: "complexity-scope", Line: 1, Column: 1, EndLine: 1, EndColumn: 1})
 		}
 	}
-	out := []diagnostic.Item{}
+	out := []Estimate{}
 	lines := map[string]*syntax.LineIndex{}
 	for _, r := range complexity.AnalyzeSnapshot(loaded.files, loaded.snapshot) {
 		if _, requested := sources[r.Path]; !requested {
@@ -75,7 +94,7 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 		if len(r.Unknown) > 0 {
 			msg += "; unknown: " + strings.Join(r.Unknown, ", ")
 		}
-		out = append(out, diagnostic.Item{Path: r.Path, Line: l + 1, Column: c + 1, EndLine: el + 1, EndColumn: ec + 1, Rule: "ComplexityEstimate", Severity: "info", Message: msg})
+		out = append(out, Estimate{Item: diagnostic.Item{Path: r.Path, Line: l + 1, Column: c + 1, EndLine: el + 1, EndColumn: ec + 1, Rule: "ComplexityEstimate", Severity: "info", Message: msg}, Span: r.Span})
 	}
 	return out, issues
 }
@@ -174,3 +193,17 @@ var complexityStatSize = func(path string) int {
 
 // complexityReadSource uses the standard bounded reader; tests simulate read races.
 var complexityReadSource = ReadSource
+
+// ComplexityRules selects the Complexity group of rules, leaving out those
+// config disables explicitly.
+func ComplexityRules(rules []analysis.Rule, config map[string]analysis.RuleConfig) []analysis.Rule {
+	var out []analysis.Rule
+	for _, r := range rules {
+		rc := config[r.ID()]
+		fact, known := meta.Lookup(r.ID())
+		if known && fact.Group == "Complexity" && (rc.Enabled == nil || *rc.Enabled) {
+			out = append(out, r)
+		}
+	}
+	return out
+}

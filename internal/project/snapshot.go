@@ -60,6 +60,13 @@ type Snapshot struct {
 	// Paths are the requested inputs; empty selects the configured paths.
 	Paths    []string
 	Captured time.Time
+	// Complexity selects the Complexity rules and callable estimates (see
+	// WithComplexity).
+	Complexity bool
+
+	// complexityScope is the project view the Complexity rules and
+	// Estimates read, nil when neither does.
+	complexityScope *ComplexityScope
 
 	root          *os.Root
 	cache         *VendorCache
@@ -189,9 +196,21 @@ func ReadConfined(root *os.Root, name string, limit int64) ([]byte, error) {
 // Fingerprint identifies exact bytes; it does not store supplied buffers.
 func Fingerprint(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
 
+// SnapshotOption changes what a snapshot analyzes.
+type SnapshotOption func(*snapshotOptions)
+
+type snapshotOptions struct{ complexity bool }
+
+// WithComplexity, when on, analyzes with the Complexity rules the
+// configuration leaves enabled and no other, and lets Estimates report
+// callable costs, as the command line's --complexity does.
+func WithComplexity(on bool) SnapshotOption {
+	return func(o *snapshotOptions) { o.complexity = on }
+}
+
 // BuildSnapshot constructs cancellable, root-confined project evidence.
-func BuildSnapshot(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache) (*Snapshot, error) {
-	s, err := capture(ctx, root, rules, paths, cache, true)
+func BuildSnapshot(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache, opts ...SnapshotOption) (*Snapshot, error) {
+	s, err := capture(ctx, root, rules, paths, cache, true, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -199,11 +218,15 @@ func BuildSnapshot(ctx context.Context, root *os.Root, rules []analysis.Rule, pa
 }
 
 // CaptureSnapshot captures bounded inputs without parsing or analyzing PHP.
-func CaptureSnapshot(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache) (*Snapshot, error) {
-	return capture(ctx, root, rules, paths, cache, false)
+func CaptureSnapshot(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache, opts ...SnapshotOption) (*Snapshot, error) {
+	return capture(ctx, root, rules, paths, cache, false, opts)
 }
 
-func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache, extractVendor bool) (*Snapshot, error) {
+func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache, extractVendor bool, opts []SnapshotOption) (*Snapshot, error) {
+	var o snapshotOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
 	cfg, err := config.LoadConfined(root, rules...)
 	if err != nil {
 		return nil, err
@@ -215,11 +238,16 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 	}, ".")
 	// Snapshot paths are relative to the root.
 	acfg.Format = cfg.AnalysisFormat(cfg.Root)
-	engine, err := analysis.NewEngine(cfg.Registry(rules), acfg)
+	registry := cfg.Registry(rules)
+	if o.complexity {
+		registry = ComplexityRules(registry, acfg.Rules)
+		acfg.EnableAll = true
+	}
+	engine, err := analysis.NewEngine(registry, acfg)
 	if err != nil {
 		return nil, err
 	}
-	s := &Snapshot{Engine: engine, Index: index.New(stubs.Index()), Sources: map[string][]byte{}, Hashes: map[string]string{}, VendorHashes: map[string]string{}, Config: cfg, Paths: append([]string{}, paths...), Captured: time.Now(), root: root, cache: cache}
+	s := &Snapshot{Engine: engine, Complexity: o.complexity, Index: index.New(stubs.Index()), Sources: map[string][]byte{}, Hashes: map[string]string{}, VendorHashes: map[string]string{}, Config: cfg, Paths: append([]string{}, paths...), Captured: time.Now(), root: root, cache: cache}
 	total := 0
 	var keep func(name string, b []byte) error
 	read := func(name string, limit int64) error {
@@ -580,7 +608,8 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 	s.Index.SetWorld(s.world())
 	s.Index.Freeze()
 	s.Engine = s.Engine.WithIndex(s.Index)
-	if s.Engine.NeedsComplexity() {
+	s.complexityScope = nil
+	if s.Engine.NeedsComplexity() || s.Complexity {
 		// The analyzed files are always in scope; the rest of the captured
 		// project within the budgets of a command-line run.
 		analyzed := make(map[string]bool, len(s.Files))
@@ -595,7 +624,10 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 				others = append(others, name)
 			}
 		}
-		s.Engine = s.Engine.WithComplexity(capturedComplexityScope(s.Sources, requested, others, opt, s.Index, s.Config.PHP).Snapshot())
+		s.complexityScope = capturedComplexityScope(s.Sources, requested, others, opt, s.Index, s.Config.PHP)
+		if s.Engine.NeedsComplexity() {
+			s.Engine = s.Engine.WithComplexity(s.complexityScope.Snapshot())
+		}
 	}
 
 	if s.Engine.NeedsFlow() {
@@ -620,6 +652,23 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 	}
 	s.Results = results
 	return s, nil
+}
+
+// Estimates reports the costs of the callables in the analyzed files of a
+// snapshot taken WithComplexity, after AnalyzeSnapshot, and the files whose
+// estimates an incomplete project scope leaves unknown.
+func (s *Snapshot) Estimates() ([]Estimate, []diagnostic.AnalysisLocation) {
+	if s.complexityScope == nil || !s.Complexity {
+		return nil, nil
+	}
+	sources := map[string][]byte{}
+	patterns := s.Engine.FilePatterns()
+	for _, r := range s.Results {
+		if r.Err == nil && phpSource(r.Path, patterns) {
+			sources[r.Path] = r.Src
+		}
+	}
+	return complexityEstimates(s.complexityScope, s.Results, sources)
 }
 
 // Captured sources receive the same index crash isolation as disk sources.

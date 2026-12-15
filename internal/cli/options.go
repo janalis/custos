@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/meta"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -120,7 +119,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 	}
 	rules := cfg.Registry(rulesWithExtra())
 	if c.complexity {
-		rules = complexityRules(rules, acfg.Rules)
+		rules = project.ComplexityRules(rules, acfg.Rules)
 		acfg.EnableAll = true
 	}
 	if c.rules != nil {
@@ -204,17 +203,4 @@ func (c *common) startCPUProfile() (func(), error) {
 		return nil, err
 	}
 	return func() { pprof.StopCPUProfile(); f.Close() }, nil
-}
-
-// complexityRules selects the Complexity group, respecting explicit disables.
-func complexityRules(rules []analysis.Rule, config map[string]analysis.RuleConfig) []analysis.Rule {
-	var out []analysis.Rule
-	for _, r := range rules {
-		rc := config[r.ID()]
-		fact, known := meta.Lookup(r.ID())
-		if known && fact.Group == "Complexity" && (rc.Enabled == nil || *rc.Enabled) {
-			out = append(out, r)
-		}
-	}
-	return out
 }

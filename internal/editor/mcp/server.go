@@ -218,6 +218,7 @@ type Input struct {
 	Iterative    bool     `json:"iterative,omitempty"`
 	Choices      []Choice `json:"choices,omitempty"`
 	Mode         string   `json:"mode,omitempty"`
+	Complexity   bool     `json:"complexity,omitempty"`
 }
 
 type Output map[string]any
@@ -231,7 +232,7 @@ func (s *Server) Protocol(version string) *sdk.Server {
 		read, destructive bool
 	}{
 		{"workspace", "List authorized workspaces, effective settings and checkpoint summaries.", true, false},
-		{"analyze", "Analyze the configured paths, given relative paths, or a supplied PHP buffer. Returns a checkpointId and finding counts by severity, rule and file.", false, false},
+		{"analyze", "Analyze the configured paths, given relative paths, or a supplied PHP buffer; with complexity, only the Complexity rules, plus a time and space estimate per callable. Returns a checkpointId and finding counts by severity, rule and file.", false, false},
 		{"findings", "Page a checkpoint's findings, filtered by rule, severity and file or directory path. Byte ranges are authoritative; lines and rune columns are one-based.", true, false},
 		{"rules", "Search rule explanations, options, suppressions and fix availability by words or rule ID.", true, false},
 		{"symbols", "Search class, method, function and constant declarations by name; exact and trailing-segment matches rank first, project before vendor.", true, false},

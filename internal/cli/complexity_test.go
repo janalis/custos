@@ -9,6 +9,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/project"
 )
 
 func TestComplexityEstimatesDoNotFailAnalysis(t *testing.T) {
@@ -42,7 +43,7 @@ func TestComplexityEstimatesDoNotFailAnalysis(t *testing.T) {
 func TestComplexityRuleSelection(t *testing.T) {
 	disabled := false
 	rules := []analysis.Rule{complexitySelectionRule("RepeatedMembershipScan"), complexitySelectionRule("GrowingArrayMerge"), complexitySelectionRule("Other")}
-	selected := complexityRules(rules, map[string]analysis.RuleConfig{"GrowingArrayMerge": {Enabled: &disabled}})
+	selected := project.ComplexityRules(rules, map[string]analysis.RuleConfig{"GrowingArrayMerge": {Enabled: &disabled}})
 	if len(selected) != 1 || selected[0].ID() != "RepeatedMembershipScan" {
 		t.Fatalf("selected: %v", selected)
 	}
@@ -56,12 +57,12 @@ func (complexitySelectionRule) Check(*analysis.Context, syntax.Node) {}
 
 func TestAdditionalComplexityRuleSelection(t *testing.T) {
 	for _, id := range []string{"HandWrittenQuadraticSort", "RepeatedPrefixSum", "RepeatedGroupingScan", "RepeatedArrayShiftDrain", "RepeatedCountingScan", "SortUsedForExtremum", "RepeatedDeduplicationScan", "RepeatedArrayUnshift", "RepeatedWindowSum", "RepeatedArraySearch", "RepeatedWindowExtremum", "RepeatedStringPrepend", "RepeatedMembershipFilter", "RepeatedStringSliceDrain", "ByteReverseByPrepending", "RepeatedRangeSum", "RepeatedGroupedSum", "RepeatedByteSearch", "SortUsedForOrderCheck", "SortUsedForTopK", "RepeatedRankScan", "RepeatedRangeExtremum", "RepeatedGroupedExtremum", "RepeatedByteCount", "SortUsedForMultisetComparison", "SortUsedForDuplicateCheck", "SortUsedForMedian", "QuadraticTwoSumSearch", "RepeatedSetContainmentScan", "QuadraticEqualPairCount", "RepeatedWindowDistinctCount", "RepeatedGroupedDistinctCount", "RepeatedIntervalCount", "RepeatedIntervalSum", "RepeatedWindowMedian", "RepeatedRangeDistinctCount", "RepeatedFirstMatchScan", "QuadraticInversionCount", "NestedEqualPairCount", "RepeatedArrayKeyMembership", "ShrinkingCommonPrefixScan", "RepeatedSuffixSearch", "QuadraticModeSelection", "RepeatedValueFrequencyScan", "RepeatedIntervalExistenceScan", "LoopInvariantAggregate", "LoopInvariantArrayKeys", "LoopInvariantStringTransform", "RepeatedPrefixSetScan", "RepeatedSuffixSetScan", "RepeatedIntervalOverlapCount", "RepeatedSubstringSetScan", "RepeatedIntervalContainmentCount", "RepeatedRangeMedian", "QuadraticIncreasingSubsequence", "RepeatedNearestValueScan", "RepeatedRangeValueFrequency", "QuadraticMaximumSubarray", "RepeatedRangeRank", "RepeatedSubstringPalindrome", "QuadraticSubarraySumCount", "RepeatedRectangleSum", "RepeatedSubstringByteFrequency", "QuadraticNextGreaterElement", "QuadraticLongestDistinctSubstring", "SortUsedForByteAnagramCheck", "RepeatedRangeKthSelection", "RepeatedPrefixSetCount", "QuadraticHistogramRectangle", "QuadraticTrappedRainWater", "RepeatedSuffixSetCount", "QuadraticStockProfit", "QuadraticSubarrayMinimumSum", "RepeatedRangeBitwiseOr", "RepeatedRangeBitwiseXor", "QuadraticSubarrayMaximumSum", "RepeatedArrayRotation", "RepeatedRangeBitwiseAnd", "RepeatedRangeProduct", "QuadraticSubarrayRangeSum", "RepeatedRangeSuccessorScan", "QuadraticLongestZeroSumSubarray", "RepeatedSubstringAnagramQueries", "RepeatedRangePredecessorScan", "QuadraticLongestTargetSumSubarray", "RepeatedWindowProduct", "RepeatedWindowBitwiseXor", "QuadraticSubarrayXorCount", "RepeatedRangeBoundedCount", "UnboundedSuffixProcessing", "RepeatedCursorHelperScan", "RepeatedUnicodePrefixScan", "GrowingStateSerialization", "RegexRestartBacktracking", "GeneratedRegexWildcardOverlap", "GrowingCollectionSort", "GrowingStringRescan", "GrowingCollectionProjection"} {
-		selected := complexityRules([]analysis.Rule{complexitySelectionRule(id)}, nil)
+		selected := project.ComplexityRules([]analysis.Rule{complexitySelectionRule(id)}, nil)
 		if len(selected) != 1 {
 			t.Fatalf("missing complexity rule %s", id)
 		}
 		disabled := false
-		if got := complexityRules(selected, map[string]analysis.RuleConfig{id: {Enabled: &disabled}}); len(got) != 0 {
+		if got := project.ComplexityRules(selected, map[string]analysis.RuleConfig{id: {Enabled: &disabled}}); len(got) != 0 {
 			t.Fatalf("disabled rule selected: %s", id)
 		}
 	}

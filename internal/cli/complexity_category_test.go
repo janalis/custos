@@ -9,6 +9,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/meta"
+	"github.com/janalis/custos/internal/project"
 )
 
 // This migration oracle changes only when the approved Complexity catalogue changes.
@@ -34,7 +35,7 @@ func TestComplexityCategoryPreservesPreviousSelection(t *testing.T) {
 		}
 	}
 	got := []string{}
-	for _, rule := range complexityRules(rules, nil) {
+	for _, rule := range project.ComplexityRules(rules, nil) {
 		got = append(got, rule.ID())
 	}
 	sort.Strings(got)
@@ -59,11 +60,11 @@ func TestComplexityCategoryIgnoresDefaultsAndUnrelatedGroups(t *testing.T) {
 	}
 	enabled, disabled := true, false
 	rules := []analysis.Rule{complexitySelectionRule(performance.ID), complexitySelectionRule(complexity.ID), complexitySelectionRule("UnknownCategoryRule")}
-	got := complexityRules(rules, map[string]analysis.RuleConfig{performance.ID: {Enabled: &enabled}})
+	got := project.ComplexityRules(rules, map[string]analysis.RuleConfig{performance.ID: {Enabled: &enabled}})
 	if len(got) != 1 || got[0].ID() != complexity.ID {
 		t.Fatalf("category/default selection: %+v", got)
 	}
-	if got := complexityRules(rules, map[string]analysis.RuleConfig{complexity.ID: {Enabled: &disabled}, performance.ID: {Enabled: &enabled}}); len(got) != 0 {
+	if got := project.ComplexityRules(rules, map[string]analysis.RuleConfig{complexity.ID: {Enabled: &disabled}, performance.ID: {Enabled: &enabled}}); len(got) != 0 {
 		t.Fatalf("explicit disable ignored: %+v", got)
 	}
 }

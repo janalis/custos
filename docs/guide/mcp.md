@@ -111,7 +111,7 @@ certification of a particular agent application's integration.
 | Tool | Use |
 |---|---|
 | `custos_workspace` | Authorized workspaces, effective settings, provenance and checkpoints. |
-| `custos_analyze` | Relative paths or a PHP buffer; returns a checkpoint ID and counts by severity, rule and file. |
+| `custos_analyze` | Relative paths or a PHP buffer, optionally in complexity mode; returns a checkpoint ID and counts by severity, rule and file. |
 | `custos_findings` | Filter by rule, severity and file or directory; page findings, excerpts, byte ranges and fix choices. |
 | `custos_rules` | Rule explanations, options, PHP thresholds and suppressions, searched by words or rule ID. |
 | `custos_symbols` | Project and vendor declarations with PHP-style signatures, filtered by kind and scope. |
@@ -143,6 +143,15 @@ they are skipped, like vendor files too large or impossible to parse, and
 `custos_analyze` lists them under `limitations` because types declared there
 stay unknown. The Composer-installed `janalis/custos` package is left out of
 the index.
+
+With `complexity: true`, `custos_analyze` works like
+[`custos analyse --complexity`](./cli#complexity-analysis): it checks only
+the Complexity rules the configuration leaves enabled, and adds one
+`ComplexityEstimate` finding per function, method, closure or arrow
+function, with its modeled time and auxiliary space. The baseline does not
+hide those estimates, and a project scope too large or impossible to parse
+marks the checkpoint incomplete. Checkpoints, including the one
+`custos_apply_fixes` returns, keep the mode.
 
 A supplied buffer is analyzed instead of the disk file of the same path: its
 declarations replace that file's, and the rest of the semantic context comes

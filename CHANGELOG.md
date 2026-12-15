@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- MCP: `custos_analyze` accepts `complexity: true`, which works like
+  `custos analyse --complexity`: only the Complexity rules, plus a time and
+  space estimate for each callable.
+
 ### Fixed
 
 - The rule reference now lists the exceptions of 25 Complexity rules

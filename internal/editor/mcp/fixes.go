@@ -308,7 +308,7 @@ func (s *Server) apply(ctx context.Context, w *workspace, in Input) (Output, err
 	s.remove(cp.ID)
 	out := Output{"outcomes": outcomes, "partialFailure": partial}
 	if ctx.Err() == nil {
-		next, err := s.analyze(ctx, w, Input{Paths: cp.Paths})
+		next, err := s.analyze(ctx, w, Input{Paths: cp.Paths, Complexity: cp.Complexity})
 		if err == nil {
 			out["analysis"] = next
 		} else {
