@@ -381,6 +381,12 @@ func TestWorkspaceSymbolsVendor(t *testing.T) {
 	if got := s.workspaceSymbols("draft"); len(got) != 0 || s.symbols == first {
 		t.Fatalf("unsaved buffer listed, or list kept: %+v", got)
 	}
+	// A list built from an index no longer in use is not kept.
+	old := s.index
+	s.symbolEntries(index.New(nil))
+	if s.symbols != nil && s.symbols.ix != old {
+		t.Fatal("list of another index kept")
+	}
 	// A new index lets the list of the old one go.
 	if !s.beginIndexing() {
 		t.Fatal("no index wanted")

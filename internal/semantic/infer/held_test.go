@@ -16,16 +16,36 @@ import (
 // a property whose type is known.
 func TestHeldType(t *testing.T) {
 	src := `<?php
+trait T {
+    public int $t;
+    public static string $ts;
+    function tr() { $this->t = 1.5; self::$ts = 1; }
+}
 class C {
     public float $f;
     public $u;
+    private $p = 1;
+    /** @var int */
+    public $d;
     public static ?int $s;
-    function m() {
+    public ?C $c;
+    function m(\ArrayAccess $o, string $str, $x, C&\Countable $both) {
+        $both->f = 2;
         $v = 'a';
         $a = []; $a['k'] = 1;
+        $n['k'] = true;
+        $o['k'] = 1;
+        $str[0] = 5;
         $this->f = 1;
         $this->u = new C();
+        $this->p = new C();
+        $this->d = 'x';
         self::$s = 2;
+        if ($this->c === null) { $this->c = new C(); }
+        $this->{$x} = 1;
+        $x->q = 1;
+        static::${$x} = 1;
+        [$l] = [1];
         return $v;
     }
 }`
@@ -34,12 +54,25 @@ class C {
 	ix.Add(index.Extract(f))
 	env := infer.NewEnv(f, names.New(f), ix, phpversion.PHP84, infer.Options{})
 	for marker, want := range map[string]string{
-		"$v = ":       "string",
-		"$a['k'] = ":  "int",
-		"$this->f = ": "float",
-		"$this->u = ": `\C`,
-		"self::$s = ": "int|null",
-		"$v;":         "string",
+		"$v = ":            "string",
+		"$a['k'] = ":       "int",
+		"$n['k'] = ":       "true",
+		"$o['k'] = ":       "mixed",
+		"$str[0] = ":       "string",
+		"$this->f = ":      "float",
+		"$this->u = ":      `\C`,
+		"$this->p = ":      `\C`,
+		"$this->d = ":      "string",
+		"self::$s = ":      "int|null",
+		"$this->c = new":   `\C|null`,
+		"$this->t = ":      "int",
+		"$this->{$x} = ":   "int",
+		"$x->q = ":         "int",
+		"static::${$x} = ": "int",
+		"$v;":              "string",
+		"self::$ts = ":     "string",
+		"$both->f = ":      "float",
+		"[$l] = ":          "array",
 	} {
 		at := uint32(strings.Index(src, marker))
 		var target syntax.Expr

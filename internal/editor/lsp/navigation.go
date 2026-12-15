@@ -230,7 +230,10 @@ func (s *Server) symbolEntries(ix *index.Index) []symbolEntry {
 		}
 	}
 	s.mu.Lock()
-	s.symbols = &symbolList{ix: ix, revision: revision, entries: entries}
+	// An index replaced meanwhile must not be kept alive by its list.
+	if s.index == ix {
+		s.symbols = &symbolList{ix: ix, revision: revision, entries: entries}
+	}
 	s.mu.Unlock()
 	return entries
 }
