@@ -2,9 +2,9 @@ package lsp
 
 import (
 	"cmp"
+	"container/heap"
 	"net/url"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/janalis/custos/internal/php/syntax"
@@ -123,8 +123,8 @@ func (s *Server) definition(p positionParams) *location {
 		return nil
 	}
 	path, span := declarationAt(c)
-	if path == "" {
-		return nil
+	if !filepath.IsAbs(path) {
+		return nil // none, or an unsaved buffer
 	}
 	text, ok := s.textOf(path)
 	if !ok || int(span.End) > len(text) {
@@ -157,8 +157,13 @@ const (
 )
 
 // maxWorkspaceSymbols bounds a workspace/symbol answer: clients query again
-// as the user types. Tests lower it.
-var maxWorkspaceSymbols = 200
+// as the user types. An empty query, which some clients send once to filter
+// on their side, lists the project's own declarations up to
+// maxProjectSymbols. Tests lower them.
+var (
+	maxWorkspaceSymbols = 200
+	maxProjectSymbols   = 2000
+)
 
 type symbolInformation struct {
 	Name          string   `json:"name"`
@@ -167,31 +172,44 @@ type symbolInformation struct {
 	ContainerName string   `json:"containerName,omitempty"`
 }
 
-// workspaceSymbols lists the declarations of the workspace index matching
-// query (case-insensitively, the best matches first: see
-// project.SymbolRank), at most maxWorkspaceSymbols; none before the index
-// is built.
-func (s *Server) workspaceSymbols(query string) []symbolInformation {
+// symbolEntry is one declaration workspace/symbol can list.
+type symbolEntry struct {
+	name, lower, container, path string
+	kind                         int
+	vendor                       bool
+	span                         syntax.Span
+}
+
+// symbolList is the declarations of one index revision, built once for the
+// queries typed against it.
+type symbolList struct {
+	ix       *index.Index
+	revision uint64
+	entries  []symbolEntry
+}
+
+// symbolEntries lists the declarations of ix, reusing the last list while
+// the index keeps its revision.
+func (s *Server) symbolEntries(ix *index.Index) []symbolEntry {
+	revision := ix.Revision()
 	s.mu.Lock()
-	ix := s.index
+	cached := s.symbols
 	s.mu.Unlock()
-	out := []symbolInformation{}
-	if ix == nil {
-		return out
+	if cached != nil && cached.ix == ix && cached.revision == revision {
+		return cached.entries
 	}
-	query = strings.ToLower(strings.TrimPrefix(query, `\`))
-	type found struct {
-		name, container, path string
-		kind, rank            int
-		span                  syntax.Span
-	}
-	var matches []found
-	add := func(f found) {
-		if f.rank = project.SymbolRank(f.name, query); f.rank >= 0 {
-			matches = append(matches, f)
-		}
+	world := ix.World()
+	var entries []symbolEntry
+	add := func(e symbolEntry) {
+		e.lower = strings.ToLower(e.name)
+		entries = append(entries, e)
 	}
 	for _, fs := range ix.Files() {
+		// Unsaved buffers have no file to point at.
+		if !filepath.IsAbs(fs.Path) {
+			continue
+		}
+		vendor := world.Dependency(fs.Path)
 		for _, c := range fs.Classes {
 			if c.Anonymous {
 				continue
@@ -203,31 +221,103 @@ func (s *Server) workspaceSymbols(query string) []symbolInformation {
 			case syntax.KindEnum:
 				kind = symbolEnum
 			}
-			add(found{name: c.FQN, path: fs.Path, kind: kind, span: c.Span})
+			add(symbolEntry{name: c.FQN, path: fs.Path, kind: kind, vendor: vendor, span: c.Span})
 			for _, m := range c.Methods {
 				// A @method tag declares no span: the class stands for it.
-				add(found{name: c.FQN + "::" + m.Name, container: c.FQN, path: fs.Path, kind: symbolMethod, span: methodSpan(m, c)})
+				add(symbolEntry{name: c.FQN + "::" + m.Name, container: c.FQN, path: fs.Path, kind: symbolMethod, vendor: vendor, span: methodSpan(m, c)})
 			}
 		}
 		for _, f := range fs.Functions {
-			add(found{name: f.FQN, path: fs.Path, kind: symbolFunction, span: f.Span})
+			add(symbolEntry{name: f.FQN, path: fs.Path, kind: symbolFunction, vendor: vendor, span: f.Span})
 		}
 		for _, k := range fs.Constants {
-			add(found{name: k.FQN, path: fs.Path, kind: symbolConstant, span: k.Span})
+			add(symbolEntry{name: k.FQN, path: fs.Path, kind: symbolConstant, vendor: vendor, span: k.Span})
 		}
 	}
-	slices.SortStableFunc(matches, func(a, b found) int {
-		return cmp.Or(cmp.Compare(a.rank, b.rank), strings.Compare(a.name, b.name), strings.Compare(a.path, b.path))
-	})
+	s.mu.Lock()
+	s.symbols = &symbolList{ix: ix, revision: revision, entries: entries}
+	s.mu.Unlock()
+	return entries
+}
+
+// symbolMatch is an entry matching a query, and how well.
+type symbolMatch struct {
+	*symbolEntry
+	rank int
+}
+
+// before orders matches: the best rank first, then the project's own
+// declarations before its dependencies', then by name and file.
+func (m symbolMatch) before(o symbolMatch) bool {
+	if m.rank != o.rank {
+		return m.rank < o.rank
+	}
+	if m.vendor != o.vendor {
+		return !m.vendor
+	}
+	return cmp.Or(strings.Compare(m.name, o.name), strings.Compare(m.path, o.path)) < 0
+}
+
+// worst keeps the n best matches seen, its root the worst of them.
+type worst []symbolMatch
+
+func (h worst) Len() int           { return len(h) }
+func (h worst) Less(i, j int) bool { return h[j].before(h[i]) }
+func (h worst) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *worst) Push(x any)        { *h = append(*h, x.(symbolMatch)) }
+func (h *worst) Pop() any {
+	old := *h
+	x := old[len(old)-1]
+	*h = old[:len(old)-1]
+	return x
+}
+
+// workspaceSymbols lists the declarations of the workspace index matching
+// query (case-insensitively, the best matches first: see
+// project.SymbolRank, the project's own before its dependencies'), at most
+// maxWorkspaceSymbols; an empty query lists the project's own, at most
+// maxProjectSymbols. Nothing before the index is built.
+func (s *Server) workspaceSymbols(query string) []symbolInformation {
+	s.mu.Lock()
+	ix := s.index
+	s.mu.Unlock()
+	out := []symbolInformation{}
+	if ix == nil {
+		return out
+	}
+	query = strings.ToLower(strings.TrimPrefix(query, `\`))
+	limit := maxWorkspaceSymbols
+	if query == "" {
+		limit = maxProjectSymbols
+	}
+	entries := s.symbolEntries(ix)
+	h := make(worst, 0, limit)
+	for i := range entries {
+		e := &entries[i]
+		if query == "" && e.vendor {
+			continue
+		}
+		m := symbolMatch{symbolEntry: e, rank: project.SymbolRank(e.lower, query)}
+		switch {
+		case m.rank < 0:
+		case len(h) < limit:
+			heap.Push(&h, m)
+		case m.before(h[0]):
+			h[0] = m
+			heap.Fix(&h, 0)
+		}
+	}
+	// Drained worst first: the best come last.
+	best := make([]symbolMatch, len(h))
+	for i := len(best) - 1; i >= 0; i-- {
+		best[i] = heap.Pop(&h).(symbolMatch)
+	}
 	type file struct {
 		lines *syntax.LineIndex
 		size  int
 	}
 	files := map[string]file{}
-	for _, m := range matches {
-		if len(out) == maxWorkspaceSymbols {
-			break
-		}
+	for _, m := range best {
 		f, read := files[m.path]
 		if !read {
 			if text, ok := s.textOf(m.path); ok {
@@ -238,12 +328,7 @@ func (s *Server) workspaceSymbols(query string) []symbolInformation {
 		if f.lines == nil || int(m.span.End) > f.size {
 			continue // unreadable, or changed since it was indexed
 		}
-		li := f.lines
-		name := m.name
-		if m.container != "" {
-			name = strings.TrimPrefix(m.name, m.container+"::")
-		}
-		out = append(out, symbolInformation{Name: name, Kind: m.kind, Location: location{URI: pathURI(m.path), Range: toRange(li, m.span)}, ContainerName: m.container})
+		out = append(out, symbolInformation{Name: m.name, Kind: m.kind, Location: location{URI: pathURI(m.path), Range: toRange(f.lines, m.span)}, ContainerName: m.container})
 	}
 	return out
 }

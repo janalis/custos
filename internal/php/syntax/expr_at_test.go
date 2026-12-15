@@ -27,7 +27,7 @@ func TestExprAt(t *testing.T) {
 }
 
 func TestAssignmentOf(t *testing.T) {
-	src := "<?php\n$a = $b;\n"
+	src := "<?php\n$a = $b;\n$o->p = 1;\n"
 	f := Parse("t.php", []byte(src), Options{})
 	a := ExprAt(f, uint32(strings.Index(src, "$a")))
 	b := ExprAt(f, uint32(strings.Index(src, "$b")))
@@ -36,5 +36,9 @@ func TestAssignmentOf(t *testing.T) {
 	}
 	if got := AssignmentOf(f, b); got != nil {
 		t.Fatalf("value: %v", got)
+	}
+	// A property keeps its declared type.
+	if got := AssignmentOf(f, ExprAt(f, uint32(strings.Index(src, "p =")))); got != nil {
+		t.Fatalf("property: %v", got)
 	}
 }

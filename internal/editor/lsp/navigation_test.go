@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/index"
 )
 
 const navigationLib = `<?php
@@ -264,6 +265,9 @@ func TestPathURI(t *testing.T) {
 
 func writeTestFile(t *testing.T, path, text string) {
 	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -293,14 +297,15 @@ func TestWorkspaceSymbols(t *testing.T) {
 		kind, line      int
 	}
 	for query, wants := range map[string][]want{
-		`\App\Repo`: {{"App\\Repo", "", symbolClass, line("class Repo\n")}, {"find", "App\\Repo", symbolMethod, line("public function find")}},
-		"FIND":      {{"find", "App\\Repo", symbolMethod, line("public function find")}},
-		"magic":     {{"magic", "App\\Repo", symbolMethod, line("class Repo\n")}},
-		"helper":    {{"App\\helper", "", symbolFunction, line("function helper")}},
-		"answer":    {{"App\\ANSWER", "", symbolConstant, line("const ANSWER")}},
-		"shape":     {{"App\\Shape", "", symbolInterface, line("interface Shape")}},
-		"suit":      {{"App\\Suit", "", symbolEnum, line("enum Suit")}},
-		"nothing":   nil,
+		`\App\Repo`:  {{"App\\Repo", "", symbolClass, line("class Repo\n")}, {"App\\Repo::find", "App\\Repo", symbolMethod, line("public function find")}},
+		"FIND":       {{"App\\Repo::find", "App\\Repo", symbolMethod, line("public function find")}},
+		"magic":      {{"App\\Repo::magic", "App\\Repo", symbolMethod, line("class Repo\n")}},
+		"repo::find": {{"App\\Repo::find", "App\\Repo", symbolMethod, line("public function find")}},
+		"helper":     {{"App\\helper", "", symbolFunction, line("function helper")}},
+		"answer":     {{"App\\ANSWER", "", symbolConstant, line("const ANSWER")}},
+		"shape":      {{"App\\Shape", "", symbolInterface, line("interface Shape")}},
+		"suit":       {{"App\\Suit", "", symbolEnum, line("enum Suit")}},
+		"nothing":    nil,
 	} {
 		// The best matches first; a class's methods match its name too.
 		got := s.workspaceSymbols(query)
@@ -316,13 +321,16 @@ func TestWorkspaceSymbols(t *testing.T) {
 		}
 	}
 	// Exact names first, and no more than the bound.
-	defer func(max int) { maxWorkspaceSymbols = max }(maxWorkspaceSymbols)
-	maxWorkspaceSymbols = 2
+	defer func(n, p int) { maxWorkspaceSymbols, maxProjectSymbols = n, p }(maxWorkspaceSymbols, maxProjectSymbols)
+	maxWorkspaceSymbols, maxProjectSymbols = 2, 3
 	if got := s.workspaceSymbols("app\\user"); len(got) != 1 || got[0].Name != "App\\User" {
 		t.Fatalf("exact: %+v", got)
 	}
-	if got := s.workspaceSymbols(""); len(got) != 2 {
+	if got := s.workspaceSymbols("a"); len(got) != 2 {
 		t.Fatalf("bound: %+v", got)
+	}
+	if got := s.workspaceSymbols(""); len(got) != 3 {
+		t.Fatalf("empty query bound: %+v", got)
 	}
 	// A file changed or gone since it was indexed lists nothing.
 	writeTestFile(t, lib, "<?php\n")
@@ -334,5 +342,43 @@ func TestWorkspaceSymbols(t *testing.T) {
 	}
 	if got := s.workspaceSymbols("repo"); len(got) != 0 {
 		t.Fatalf("removed: %+v", got)
+	}
+}
+
+func TestWorkspaceSymbolsVendor(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "composer.json"), "{}")
+	writeTestFile(t, filepath.Join(dir, "src", "Shop.php"), "<?php\nnamespace Shop;\nclass Cart { public function get() {} }\n")
+	writeTestFile(t, filepath.Join(dir, "vendor", "acme", "A.php"), "<?php\nnamespace Acme;\nclass Box { public function get() {} }\n")
+	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
+	if !s.beginIndexing() {
+		t.Fatal("no index wanted")
+	}
+	s.buildIndex()
+	// The project's own declarations come first, however they sort.
+	got := s.workspaceSymbols("get")
+	if len(got) != 2 || got[0].Name != "Shop\\Cart::get" || got[1].Name != "Acme\\Box::get" {
+		t.Fatalf("ranked: %+v", got)
+	}
+	defer func(n int) { maxWorkspaceSymbols = n }(maxWorkspaceSymbols)
+	maxWorkspaceSymbols = 1
+	if got := s.workspaceSymbols("get"); len(got) != 1 || got[0].Name != "Shop\\Cart::get" {
+		t.Fatalf("bounded: %+v", got)
+	}
+	// An empty query lists the project's own only.
+	for _, sym := range s.workspaceSymbols("") {
+		if strings.HasPrefix(sym.Name, "Acme") {
+			t.Fatalf("vendor in empty query: %+v", sym)
+		}
+	}
+	// The list is reused while the index keeps its revision, rebuilt after.
+	first := s.symbols
+	s.workspaceSymbols("box")
+	if s.symbols != first {
+		t.Fatal("rebuilt on the same revision")
+	}
+	s.index.Add(&index.FileSymbols{Path: "untitled:Untitled-1", Classes: []*index.Class{{FQN: "Draft"}}})
+	if got := s.workspaceSymbols("draft"); len(got) != 0 || s.symbols == first {
+		t.Fatalf("unsaved buffer listed, or list kept: %+v", got)
 	}
 }

@@ -27,9 +27,11 @@ What it offers:
   class, function, constant, method or class constant under the cursor, in
   the project or its vendor directory. Builtin declarations have none;
 - workspace symbols (`workspace/symbol`): the classes, interfaces, enums,
-  methods, functions and constants of the project and its vendor
-  directory whose name contains the query, exact and short-name matches
-  first, at most 200.
+  methods (named `Class::method`), functions and constants of the project
+  and its vendor directory whose name contains the query, exact and
+  short-name matches first and the project's own before its
+  dependencies', at most 200. An empty query lists the project's own
+  declarations only, at most 2000.
 
 Hover and definition read the workspace index once it is built; before
 that, or when no enabled rule reads it, they know the builtins and the
