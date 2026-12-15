@@ -19,7 +19,8 @@
 //
 // Rules can also be declared as patterns, as in custos.json (Pattern).
 //
-// The API is unstable until custos 1.0: it exposes the engine's own types.
+// The API is unstable until custos 1.0: the syntax tree (package ast)
+// follows the parser.
 package custos
 
 import (
@@ -39,20 +40,12 @@ import (
 
 // The engine's contracts.
 type (
-	// Rule is one inspection. Implementations must be stateless and safe
-	// for concurrent use; per-file state lives in Context.
+	// Rule is one inspection, as NewRule, NewFileRule and Pattern
+	// return them.
 	Rule = analysis.Rule
-	// FileRule is implemented by rules that inspect a file as a whole.
-	FileRule = analysis.FileRule
-	// SemanticRule marks rules that need the project's declarations
-	// (other files, dependencies) indexed before analysis.
-	SemanticRule = analysis.SemanticRule
 	// Described is implemented by rules carrying their own facts, as every
-	// rule outside the built-in catalogue must.
+	// rule outside the built-in catalogue does.
 	Described = analysis.Described
-	// Context gives a rule the file under analysis, name resolution, type
-	// inference and reporting.
-	Context = analysis.Context
 	// Facts are a rule's catalogue facts.
 	Facts = meta.Rule
 	// Description is a rule's documentation.
@@ -99,20 +92,9 @@ type Info struct {
 
 // NewRule returns a rule calling check for each node of the given kinds.
 func NewRule(info Info, kinds []ast.NodeKind, check func(ctx *Context, n ast.Node)) (Rule, error) {
-	if err := pattern.CheckID(info.ID); err != nil {
+	info, err := validInfo(info)
+	if err != nil {
 		return nil, err
-	}
-	switch info.Severity {
-	case "":
-		info.Severity = SeverityWarning
-	case SeverityError, SeverityWarning, SeverityInfo:
-	default:
-		return nil, errors.New("custos: invalid severity " + string(info.Severity))
-	}
-	if info.PHPMin != "" {
-		if _, err := phpversion.Parse(info.PHPMin); err != nil {
-			return nil, err
-		}
 	}
 	if len(kinds) == 0 || check == nil {
 		return nil, errors.New("custos: a rule needs node kinds and a check")
@@ -122,6 +104,39 @@ func NewRule(info Info, kinds []ast.NodeKind, check func(ctx *Context, n ast.Nod
 		return &partialGoRule{r}, nil
 	}
 	return r, nil
+}
+
+// NewFileRule returns a rule calling check once for each file, which
+// ctx.File returns.
+func NewFileRule(info Info, check func(ctx *Context)) (Rule, error) {
+	info, err := validInfo(info)
+	if err != nil {
+		return nil, err
+	}
+	if check == nil {
+		return nil, errors.New("custos: a file rule needs a check")
+	}
+	return &fileGoRule{goRule: &goRule{info: info}, check: check}, nil
+}
+
+// validInfo checks info, with the default severity filled in.
+func validInfo(info Info) (Info, error) {
+	if err := pattern.CheckID(info.ID); err != nil {
+		return info, err
+	}
+	switch info.Severity {
+	case "":
+		info.Severity = SeverityWarning
+	case SeverityError, SeverityWarning, SeverityInfo:
+	default:
+		return info, errors.New("custos: invalid severity " + string(info.Severity))
+	}
+	if info.PHPMin != "" {
+		if _, err := phpversion.Parse(info.PHPMin); err != nil {
+			return info, err
+		}
+	}
+	return info, nil
 }
 
 // MustRule is NewRule for rules declared at startup: it panics on an
@@ -160,9 +175,27 @@ type goRule struct {
 	check func(*Context, ast.Node)
 }
 
-func (r *goRule) ID() string                     { return r.info.ID }
-func (r *goRule) Kinds() []ast.NodeKind          { return r.kinds }
-func (r *goRule) Check(ctx *Context, n ast.Node) { r.check(ctx, n) }
+func (r *goRule) ID() string            { return r.info.ID }
+func (r *goRule) Kinds() []ast.NodeKind { return r.kinds }
+func (r *goRule) Check(ctx *analysis.Context, n ast.Node) {
+	r.check(&Context{c: ctx}, n)
+}
+
+// Semantic has the project's declarations indexed before the rule runs,
+// for TypeOf and the names it resolves.
+func (r *goRule) Semantic() {}
+
+// fileGoRule is a rule written in Go with NewFileRule.
+type fileGoRule struct {
+	*goRule
+	check func(*Context)
+}
+
+// Kinds is none: the engine calls CheckFile instead.
+func (r *fileGoRule) Kinds() []ast.NodeKind { return nil }
+
+// CheckFile runs the check on the file under analysis.
+func (r *fileGoRule) CheckFile(ctx *analysis.Context) { r.check(&Context{c: ctx}) }
 
 // partialGoRule is a goRule with Info.PartialCalls.
 type partialGoRule struct{ *goRule }

@@ -150,6 +150,9 @@ the rules such a program adds. `pkg/` may use the internals it wraps;
 nothing under `internal/` may import `pkg/`. `pkg/custos/ast` holds type
 aliases of the syntax tree, which a test keeps complete
 (`go test ./pkg/custos/ast -update` rewrites them after a syntax change).
+`custos.Context` wraps `analysis.Context` rather than aliasing it: a method
+added to the engine's context is not public until the wrapper forwards it,
+and none returns an internal semantic type.
 
 ### The index world
 

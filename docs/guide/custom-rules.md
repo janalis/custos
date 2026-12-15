@@ -307,12 +307,16 @@ func main() {
 kinds. A call that only builds a closure, a first-class callable or a PHP
 8.6 partial application (`f(...)`, `f(?, 1)`), calls nothing and reaches the
 rule only with `PartialCalls: true` in its `custos.Info`; its arguments may
-then be placeholder nodes. `custos.json` configures such rules like the others, by their ID. The context gives the file's source (`ctx.Text`), resolved names
-(`ctx.GlobalFunctionName`, `ctx.Names()`), inferred types (`ctx.TypeOf`) and
-reporting with quick-fixes (`ctx.ReportNode`). The repository's
-`examples/custom-binary` is a complete program.
+then be placeholder nodes. `custos.json` configures such rules like the others, by their ID, options
+included (`ctx.Bool`, `ctx.Int`, `ctx.String`, `ctx.List`).
+`custos.NewFileRule` calls its check once per file instead. The context
+gives the file (`ctx.File`, `ctx.Text`), resolved names
+(`ctx.GlobalFunctionName`, `ctx.ClassName`), inferred types (`ctx.TypeOf`,
+which reads the project's declarations) and reporting with quick-fixes
+(`ctx.ReportNode`). The repository's `examples/custom-binary` is a complete
+program.
 
 Such a program is not a custos release: it never offers to update itself,
 and its `self-update` command refuses to replace it with the stock binary.
-The Go API exposes the engine's own types and may change between releases
-until custos 1.0.
+The Go API may change between releases until custos 1.0; the syntax tree of
+`pkg/custos/ast` follows the parser.

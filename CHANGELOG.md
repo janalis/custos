@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Go API (breaking): `custos.Context` is now a type of its own, with only
+  the methods documented for rules written in Go; the engine's internals
+  (`Flow`, `Index`, `Types`, `Names`, `ScanFacts`…) are gone. Resolve a
+  class name with `ctx.ClassName`; `ctx.TypeOf` returns a `custos.Type`.
+  `FileRule` and `SemanticRule` are removed: write a whole-file rule with
+  `custos.NewFileRule`. Go rules now read the project's declarations.
+
 ### Added
 
 - MCP: `custos_analyze` accepts `complexity: true`, which works like

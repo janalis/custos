@@ -2,6 +2,7 @@ package custos
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,5 +136,58 @@ func TestPartialCallsOptIn(t *testing.T) {
 	}
 	if _, ok := partial.(analysis.PartialCallRule); !ok || partial.ID() != "Partial" {
 		t.Fatal("PartialCalls opts the rule in")
+	}
+}
+
+// TestContext runs a node rule and a file rule reading everything their
+// context offers.
+func TestContext(t *testing.T) {
+	dir := t.TempDir()
+	src := "<?php\nnamespace App;\nclass User {}\nfunction find(): ?User { return null; }\n$u = find();\nstrlen('x');\nnew User();\n"
+	if err := os.WriteFile(filepath.Join(dir, "a.php"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "custos.json"), []byte(`{"php": "8.3", "rules": {"ProbeFile": {"options": {"on": true, "n": 3, "s": "x", "l": ["a", "b"]}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	probe := MustRule(Info{ID: "Probe"}, []ast.NodeKind{ast.KFuncCall, ast.KNew}, func(ctx *Context, n ast.Node) {
+		switch n := n.(type) {
+		case *ast.FuncCall:
+			ty := ctx.TypeOf(n)
+			ctx.ReportNode(n, fmt.Sprintf("fn=%s global=%q type=%s known=%t nullable=%t user=%t classes=%v", ctx.FunctionName(n), ctx.GlobalFunctionName(n), ty, ty.Known(), ty.Nullable(), ty.Has(`\App\User`), ty.Classes()))
+		case *ast.New:
+			ctx.ReportNode(n, "class="+ctx.ClassName(n.Class.(*ast.Name)))
+		}
+	})
+	probeFile, err := NewFileRule(Info{ID: "ProbeFile"}, func(ctx *Context) {
+		first := ctx.File().Stmts[0].Span()
+		memo := ctx.Memo("k", func() any { return 7 }).(int) + ctx.Memo("k", func() any { return 0 }).(int)
+		ctx.ReportSeverity(first, SeverityInfo, fmt.Sprintf("php=%s bytes=%d test=%t on=%t n=%d s=%s l=%v set=%t unset=%t memo=%d", ctx.PHP(), len(ctx.Source()), ctx.IsTestFile(), ctx.Bool("on"), ctx.Int("n"), ctx.String("s"), ctx.List("l"), ctx.OptionSet("on"), ctx.OptionSet("off"), memo))
+		ctx.Report(first, "first="+ctx.SpanText(first))
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	Run("test", []string{"analyse", "--no-cache", "--rule", "Probe,ProbeFile", "--fail-on=never", "."}, strings.NewReader(""), &out, &errb, probe, probeFile)
+	for _, want := range []string{
+		`fn=find global="" type=\App\User|null known=true nullable=true user=true classes=[\App\User]`,
+		`fn=strlen global="strlen" type=int known=true nullable=false user=false classes=[]`,
+		`class=App\User`,
+		`php=8.3 bytes=` + fmt.Sprint(len(src)) + ` test=false on=true n=3 s=x l=[a b] set=true unset=false memo=14`,
+		`first=namespace App;`,
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %s in:\n%s%s", want, out.String(), errb.String())
+		}
+	}
+	for _, tc := range []struct {
+		info  Info
+		check func(*Context)
+	}{{Info{ID: "lower"}, func(*Context) {}}, {Info{ID: "R"}, nil}} {
+		if _, err := NewFileRule(tc.info, tc.check); err == nil {
+			t.Errorf("%+v: no error", tc.info)
+		}
 	}
 }

@@ -580,7 +580,7 @@ func allowed(from, to string) bool {
 	case from == "pkg/custos/ast":
 		return within("internal/php/syntax")
 	case strings.HasPrefix(from, "pkg/"):
-		return within("internal/cli") || within("internal/inspection/analysis") || within("internal/inspection/meta") || within("internal/inspection/pattern") || within("internal/diagnostic") || within("internal/php") || within("pkg/custos/ast")
+		return within("internal/cli") || within("internal/inspection/analysis") || within("internal/inspection/meta") || within("internal/inspection/pattern") || within("internal/diagnostic") || within("internal/php") || within("internal/semantic/types") || within("pkg/custos/ast")
 	case strings.HasPrefix(from, "internal/php/"):
 		return within("internal/php")
 	case from == "internal/format":
