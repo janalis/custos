@@ -51,6 +51,10 @@ func (p *Project) Complexity(results []diagnostic.FileResult) ([]diagnostic.Item
 	return out, issues
 }
 
+// EstimateRule is the rule ID callable estimates are reported under; no
+// rule of the catalogue has it.
+const EstimateRule = "ComplexityEstimate"
+
 // Estimate is one callable's cost report and the span it covers.
 type Estimate struct {
 	diagnostic.Item
@@ -94,7 +98,7 @@ func complexityEstimates(loaded *ComplexityScope, results []diagnostic.FileResul
 		if len(r.Unknown) > 0 {
 			msg += "; unknown: " + strings.Join(r.Unknown, ", ")
 		}
-		out = append(out, Estimate{Item: diagnostic.Item{Path: r.Path, Line: l + 1, Column: c + 1, EndLine: el + 1, EndColumn: ec + 1, Rule: "ComplexityEstimate", Severity: "info", Message: msg}, Span: r.Span})
+		out = append(out, Estimate{Item: diagnostic.Item{Path: r.Path, Line: l + 1, Column: c + 1, EndLine: el + 1, EndColumn: ec + 1, Rule: EstimateRule, Severity: "info", Message: msg}, Span: r.Span})
 	}
 	return out, issues
 }

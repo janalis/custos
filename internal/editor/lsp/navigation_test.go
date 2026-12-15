@@ -42,6 +42,9 @@ use App\Repo;
 use function App\helper;
 use const App\ANSWER;
 use App\Missing;
+use App\{User as Account};
+use function App\{helper as h};
+use const App\{ANSWER as A};
 
 $repo = new Repo();
 $found = $repo->find(1);
@@ -112,6 +115,9 @@ func TestDefinitionAndHover(t *testing.T) {
 		{"helper;", 0, "function helper"},
 		{"ANSWER;", 0, "const ANSWER"},
 		{"Missing", 0, ""},
+		{"User as", 0, "class User"},
+		{"helper as", 0, "function helper"},
+		{"ANSWER as", 0, "const ANSWER"},
 		{"Repo()", 0, "class Repo"},
 		{"find(1)", 0, "public function find"},
 		{"magic()", 0, "class Repo"},

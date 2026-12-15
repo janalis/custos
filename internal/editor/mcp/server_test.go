@@ -415,6 +415,13 @@ func TestAnalyzeComplexity(t *testing.T) {
 	if ev.Rule != "ComplexityEstimate" || !strings.HasPrefix(ev.Message, "sample: time ") || ev.Start >= ev.End {
 		t.Fatalf("%+v", ev)
 	}
+	// The estimates are selected by their rule ID, as findings are.
+	if byRule := invoke(ctx, t, s, "findings", Input{CheckpointID: cp, Rule: "complexityestimate"}); byRule["total"].(int) != 1 {
+		t.Fatal(byRule)
+	}
+	// Elsewhere the ID names no rule.
+	plain := invoke(ctx, t, s, "analyze", Input{Paths: []string{"a.php"}})["checkpointId"].(string)
+	rejected(ctx, t, s, "findings", Input{CheckpointID: plain, Rule: "ComplexityEstimate"})
 }
 
 // Options a rule does not have are listed with the workspace and the

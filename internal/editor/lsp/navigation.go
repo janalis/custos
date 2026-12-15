@@ -177,16 +177,30 @@ func declarationAt(c cursor) (string, syntax.Span) {
 				return k.File, k.Span
 			}
 		case *syntax.UseItem:
-			// Imported names are fully qualified.
-			fqn := strings.TrimPrefix(p.Name.Value, `\`)
-			if class := c.ix.Class(fqn, php); class != nil {
-				return class.File, class.Span
+			// Imported names are fully qualified, after the prefix of a
+			// group use; the statement or the item says what they import.
+			fqn, kind := strings.TrimPrefix(p.Name.Value, `\`), p.Type
+			if use, ok := nodes[len(nodes)-3].(*syntax.Use); ok {
+				if use.Prefix != nil {
+					fqn = strings.TrimPrefix(use.Prefix.Value, `\`) + `\` + fqn
+				}
+				if kind == syntax.UseNormal {
+					kind = use.Type
+				}
 			}
-			if fn := c.ix.Function(fqn, php); fn != nil {
-				return fn.File, fn.Span
-			}
-			if k := c.ix.Constant(fqn, php); k != nil {
-				return k.File, k.Span
+			switch kind {
+			case syntax.UseFunction:
+				if fn := c.ix.Function(fqn, php); fn != nil {
+					return fn.File, fn.Span
+				}
+			case syntax.UseConst:
+				if k := c.ix.Constant(fqn, php); k != nil {
+					return k.File, k.Span
+				}
+			default:
+				if class := c.ix.Class(fqn, php); class != nil {
+					return class.File, class.Span
+				}
 			}
 		default:
 			if class := c.ix.Class(className(r, nodes, n), php); class != nil {

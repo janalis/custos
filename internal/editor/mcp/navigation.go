@@ -63,6 +63,10 @@ func facts(custom []analysis.Rule) ([]meta.Rule, error) {
 // canonicalRule resolves a rule or legacy ID regardless of case, among the
 // catalogue and the custom rules of checkpoint cp.
 func (s *Server) canonicalRule(w *workspace, cp *checkpoint, id string) (string, error) {
+	// A complexity checkpoint also holds the callable estimates.
+	if cp.Complexity && strings.EqualFold(id, project.EstimateRule) {
+		return project.EstimateRule, nil
+	}
 	rules, err := facts(s.customRules(s.checkpointConfig(w, cp)))
 	if err != nil {
 		return "", err
