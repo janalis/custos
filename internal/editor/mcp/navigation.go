@@ -410,8 +410,13 @@ func (s *Server) typeAt(snap *project.Snapshot, in Input) (Output, error) {
 		return Output{"resolved": false, "reason": "No expression at this position."}, nil
 	}
 	env := infer.NewEnv(file, names.New(file), snap.Index, snap.Config.PHP, snap.Config.Infer())
-	doc := env.TypeOf(expr)
-	native := env.Native().TypeOf(expr)
+	// A variable assigned holds what the assignment yields.
+	typed := expr
+	if a := syntax.AssignmentOf(file, expr); a != nil {
+		typed = a
+	}
+	doc := env.TypeOf(typed)
+	native := env.Native().TypeOf(typed)
 	line, column := syntax.NewLineIndex(src).RuneColumn(expr.Span().Start)
 	return Output{"native": native.String(), "phpDocAware": doc.String(), "resolved": !doc.IsUnknown(), "expression": excerpt(src, expr.Span().Start, expr.Span().End, 0, 120), "start": expr.Span().Start, "end": expr.Span().End, "line": line + 1, "column": column + 1, "limitations": "Static inference; PHPDoc is untrusted, runtime and ambiguous declarations can limit precision.", "syntaxErrors": len(file.Errors)}, nil
 }

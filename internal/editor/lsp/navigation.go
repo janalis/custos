@@ -86,7 +86,12 @@ func (s *Server) hover(p positionParams) *hoverResult {
 		return nil
 	}
 	env := infer.NewEnv(c.file, names.New(c.file), c.ix, c.cfg.PHP, c.cfg.Infer())
-	doc, native := env.TypeOf(expr), env.Native().TypeOf(expr)
+	// A variable assigned holds what the assignment yields.
+	typed := expr
+	if a := syntax.AssignmentOf(c.file, expr); a != nil {
+		typed = a
+	}
+	doc, native := env.TypeOf(typed), env.Native().TypeOf(typed)
 	if doc.IsUnknown() {
 		return nil
 	}

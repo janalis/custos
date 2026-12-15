@@ -166,6 +166,10 @@ func TestDefinitionAndHover(t *testing.T) {
 	if h := s.hover(positionOf(t, uri, navigationMain, "1);", 0, 0)); h == nil || h.Contents.Value != "```php\nint\n```" {
 		t.Fatalf("literal hover: %+v", h)
 	}
+	// The variable an assignment writes has the assigned value's type.
+	if h := s.hover(positionOf(t, uri, navigationMain, "$found", 0, 0)); h == nil || h.Contents.Value != "```php\nnull|object\n```" {
+		t.Fatalf("assigned variable: %+v", h)
+	}
 	for _, marker := range []string{"$unknown", "\n\n"} {
 		if h := s.hover(positionOf(t, uri, navigationMain, marker, 0, 1)); h != nil {
 			t.Errorf("%q: %+v", marker, h)

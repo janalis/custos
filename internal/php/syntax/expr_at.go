@@ -34,3 +34,14 @@ func ExprAt(f *File, offset uint32) Expr {
 	}
 	return expr
 }
+
+// AssignmentOf returns the assignment of f whose target is e, nil when
+// there is none: e there holds the value the assignment yields.
+func AssignmentOf(f *File, e Expr) *Assign {
+	for _, n := range PathAt(f, e.Span().Start) {
+		if a, ok := n.(*Assign); ok && a.Var == e {
+			return a
+		}
+	}
+	return nil
+}

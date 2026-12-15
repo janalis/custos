@@ -25,3 +25,16 @@ func TestExprAt(t *testing.T) {
 		t.Fatalf("path: %v", path)
 	}
 }
+
+func TestAssignmentOf(t *testing.T) {
+	src := "<?php\n$a = $b;\n"
+	f := Parse("t.php", []byte(src), Options{})
+	a := ExprAt(f, uint32(strings.Index(src, "$a")))
+	b := ExprAt(f, uint32(strings.Index(src, "$b")))
+	if got := AssignmentOf(f, a); got == nil || got.Var != a {
+		t.Fatalf("target: %v", got)
+	}
+	if got := AssignmentOf(f, b); got != nil {
+		t.Fatalf("value: %v", got)
+	}
+}
