@@ -28,8 +28,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- MCP: `custos_type` on the variable an assignment writes reports the
-  assigned type instead of nothing.
+- MCP: `custos_type` on the target of an assignment reports the type it
+  holds once written (the assigned value, or a typed property's declared
+  type) instead of the type it held before, often nothing.
 - The rule reference now lists the exceptions of 25 Complexity rules
   (`GrowingStringRescan`, the `Quadratic…` family and others), whose pages
   left that section out.
