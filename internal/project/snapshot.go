@@ -201,9 +201,9 @@ type SnapshotOption func(*snapshotOptions)
 
 type snapshotOptions struct{ complexity bool }
 
-// WithComplexity, when on, analyzes with the Complexity rules the
-// configuration leaves enabled and no other, and lets Estimates report
-// callable costs, as the command line's --complexity does.
+// WithComplexity has a snapshot analyze, when on, with the Complexity
+// rules the configuration leaves enabled and no other, and lets Estimates
+// report callable costs, as the command line's --complexity does.
 func WithComplexity(on bool) SnapshotOption {
 	return func(o *snapshotOptions) { o.complexity = on }
 }

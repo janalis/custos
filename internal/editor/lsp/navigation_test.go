@@ -97,7 +97,11 @@ func TestDefinitionAndHover(t *testing.T) {
 	main := filepath.Join(dir, "main.php")
 	uri := openText(s, main, navigationMain)
 	libLine := func(marker string) int {
-		return strings.Count(navigationLib[:strings.Index(navigationLib, marker)], "\n")
+		before, _, found := strings.Cut(navigationLib, marker)
+		if !found {
+			t.Fatalf("no %q in the library", marker)
+		}
+		return strings.Count(before, "\n")
 	}
 	for _, tc := range []struct {
 		marker string

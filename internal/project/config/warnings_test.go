@@ -12,7 +12,7 @@ import (
 func TestUnknownOptionWarnings(t *testing.T) {
 	dir := t.TempDir()
 	body := `{"rules": {
-		"ForgottenDebugOutput": {"options": {"migratedIntoUserSpace": true, "configuraton": [], "@internal": 1}},
+		"ForgottenDebugOutput": {"options": {"migratedIntoUserSpace": true, "configurations": [], "@internal": 1}},
 		"NestedNotOperators": {"options": {"strict": true}}
 	}}`
 	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(body), 0o644); err != nil {
@@ -23,7 +23,7 @@ func TestUnknownOptionWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	project := []string{
-		`config: rule ForgottenDebugOutput has no option "configuraton"; its options are configuration, migratedIntoUserSpace`,
+		`config: rule ForgottenDebugOutput has no option "configurations"; its options are configuration, migratedIntoUserSpace`,
 		`config: rule NestedNotOperators has no option "strict"; it has no options`,
 	}
 	if !slices.Equal(c.Warnings, project) {
@@ -33,7 +33,7 @@ func TestUnknownOptionWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := append(project, `config: rule StaticClosureCanBeUsed has no option "short"; its options are SUGGEST_FOR_SHORT_FUNCTIONS`)
+	want := append(slices.Clone(project), `config: rule StaticClosureCanBeUsed has no option "short"; its options are SUGGEST_FOR_SHORT_FUNCTIONS`)
 	if !slices.Equal(merged.Warnings, want) {
 		t.Fatalf("merged warnings: %q", merged.Warnings)
 	}
