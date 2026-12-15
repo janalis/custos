@@ -344,7 +344,7 @@ func TestStdio(t *testing.T) {
 	}
 }
 
-func TestCancelledValidationKeepsCheckpoint(t *testing.T) {
+func TestCanceledValidationKeepsCheckpoint(t *testing.T) {
 	s, ctx, root := fixture(t)
 	writeFile(t, filepath.Join(root, "custos.json"), `{"php":"8.2","paths":["./"],"baseline":"./baseline.json"}`)
 	writeFile(t, filepath.Join(root, "baseline.json"), `{"version":1,"entries":[]}`)

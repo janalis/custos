@@ -119,8 +119,10 @@ var ToolFiles = slices.Concat([]string{"pint.json"}, csFixerFiles, magoFiles)
 var DefaultExclude = []string{"vendor", "node_modules", ".git", ".idea", ".custos", "var/cache"}
 
 // Load finds custos.json starting at dir and walking up; composer.json in
-// the same root supplies the PHP version when the config does not.
-func Load(dir string) (*Config, error) {
+// the same root supplies the PHP version when the config does not. extra
+// are rules outside the catalogue that rules entries may configure: those a
+// program embedding custos adds (see cli.RunWith).
+func Load(dir string, extra ...analysis.Rule) (*Config, error) {
 	root, err := findRoot(dir)
 	if err != nil {
 		return nil, err
@@ -133,15 +135,15 @@ func Load(dir string) (*Config, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	return Resolve(root, f)
+	return Resolve(root, f, extra...)
 }
 
-// Resolve turns a File into a Config rooted at root.
-func Resolve(root string, f File) (*Config, error) {
-	return resolve(root, f, func(name string) ([]byte, error) { return safeio.ReadFile(filepath.Join(root, name), MaxFileSize) })
+// Resolve turns a File into a Config rooted at root (extra as for Load).
+func Resolve(root string, f File, extra ...analysis.Rule) (*Config, error) {
+	return resolve(root, f, func(name string) ([]byte, error) { return safeio.ReadFile(filepath.Join(root, name), MaxFileSize) }, extra)
 }
 
-func resolve(root string, f File, read func(string) ([]byte, error)) (*Config, error) {
+func resolve(root string, f File, read func(string) ([]byte, error), extra []analysis.Rule) (*Config, error) {
 	var err error
 	c := &Config{Root: root, Paths: f.Paths, Baseline: f.Baseline, Exclude: append(append([]string{}, DefaultExclude...), f.Exclude...), Rules: map[string]analysis.RuleConfig{}}
 	// The configuration comes with the analyzed code: it must not point
@@ -226,7 +228,7 @@ func resolve(root string, f File, read func(string) ([]byte, error)) (*Config, e
 		return nil, err
 	}
 	for id, rs := range f.Rules {
-		m, ok := analysis.Lookup(append(ExtraRules[:len(ExtraRules):len(ExtraRules)], c.Custom...), id)
+		m, ok := analysis.Lookup(append(extra[:len(extra):len(extra)], c.Custom...), id)
 		if !ok {
 			return nil, fmt.Errorf("config: unknown rule %q", id)
 		}
@@ -303,11 +305,6 @@ func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error 
 	c.CustomRuleFiles = files
 	return nil
 }
-
-// ExtraRules are the rules a program embedding custos adds to the
-// catalogue (see cli.RunWith): rules entries may configure them. The
-// program sets them once, before loading any configuration.
-var ExtraRules []analysis.Rule
 
 // Registry returns the rules to run: base, then the project's custom rules.
 func (c *Config) Registry(base []analysis.Rule) []analysis.Rule {

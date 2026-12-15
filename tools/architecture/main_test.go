@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -40,7 +41,7 @@ import inspection "github.com/janalis/custos/internal/inspection/rules/example"
 func All() []any { return []any{inspection.New()} }
 `,
 		"cmd/custos/main.go": "package main\nimport \"github.com/janalis/custos/internal/cli\"\nfunc main(){cli.Run()}",
-		"specs/Example.md":   "---\nkind: syntax\n---\n# Example\n\n## Options\n\nNone.\n",
+		"specs/Example.md":   "---\nkind: syntax\n---\n# Example\n" + specBody,
 		"internal/inspection/rules/example/testdata/basic.php":                       "<?php\n",
 		"internal/inspection/rules/example/testdata/old.json":                        `{"php": "7.4", "options": {"STRICT": true}}`,
 		"internal/inspection/rules/example/testdata/old.php":                         "<?php\n",
@@ -95,6 +96,9 @@ func TestViolations(t *testing.T) {
 		{"default PHP", "internal/inspection/rules/example/testdata/old.json", `{"php": "8.4", "options": {"STRICT": true}}`, `testdata/old.json: php "8.4" is the default; remove the key`},
 		{"invalid sidecar", "internal/inspection/rules/example/testdata/old.json", `{"php":`, "testdata/old.json: invalid sidecar"},
 		{"empty manifest settings", "internal/inspection/rules/example/testdata/configured/composer.config.json", "{}", "testdata/configured/composer.config.json: empty sidecar"},
+		{"copied helper", "internal/inspection/rules/example/sole.go", "package example\nfunc only(body syntax.Stmt) syntax.Stmt {\n\tif block, ok := body.(*syntax.Block); ok {\n\t\tif len(block.Stmts) != 1 {\n\t\t\treturn nil\n\t\t}\n\t\treturn block.Stmts[0]\n\t}\n\treturn body\n}\n", "sole.go:2: only copies astquery.SoleStatement; call it instead"},
+		{"copied memoized helper", "internal/inspection/rules/example/ticks.go", "package example\nfunc ticks(f *syntax.File) bool {\n\treturn f.Memo(tickMemo{}, func() any {\n\t\tfound := false\n\t\tsyntax.Inspect(f, func(n syntax.Node) bool {\n\t\t\tif d, ok := n.(*syntax.Declare); ok {\n\t\t\t\tfor _, item := range d.Items {\n\t\t\t\t\tif item.Key != nil && strings.EqualFold(item.Key.Value, \"ticks\") {\n\t\t\t\t\t\tfound = true\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t\treturn !found\n\t\t})\n\t\treturn found\n\t}).(bool)\n}\n", "ticks.go:2: ticks copies astquery.DeclaresTicks; call it instead"},
+		{"direct read", "internal/project/read.go", "package project\nimport \"os\"\nfunc f() { os.ReadFile(\"x\"); os.Stat(\"x\") }", "read.go:3: read files through internal/platform/safeio, not os.ReadFile"},
 		{"catalogue expression", "internal/inspection/catalogue/catalogue.go", "package catalogue\nimport \"github.com/janalis/custos/internal/inspection/rules/example\"\nfunc All() []any { f(); example.Other(); factory.New().New(); return nil }", "exactly once"},
 	}
 	for _, tc := range cases {
@@ -386,7 +390,7 @@ func TestSpecKind(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := layout(t)
 			write(t, root, "internal/inspection/rules/example/rule.go", rule+tc.methods)
-			spec := "# Example\n"
+			spec := "# Example\n" + specBody
 			if tc.kind != "" {
 				spec = "---\nkind: " + tc.kind + "\n---\n" + spec
 			}
@@ -399,6 +403,30 @@ func TestSpecKind(t *testing.T) {
 				t.Fatalf("got %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// specBody holds every template section, so a fixture spec reports only
+// what a test changes.
+const specBody = "\n## Summary\n\nS.\n\n## Detection\n\nD.\n\n## Exceptions (no report)\n\nNone.\n\n## Report\n\nR.\n\n## Fix\n\nNone.\n\n## Options\n\nNone.\n\n## PHP versions\n\nAll.\n\n## Examples\n\nE.\n\n## Divergences\n\nNone.\n"
+
+func TestSpecHeadings(t *testing.T) {
+	if got := missingSpecHeadings("# Example\n" + specBody); got != nil {
+		t.Fatalf("complete spec: %v", got)
+	}
+	spec := strings.Replace(specBody, "## Exceptions (no report)", "## Exceptions", 1)
+	spec = strings.Replace(spec, "## Divergences\n", "## Divergences \r\n", 1)
+	if got := strings.Join(missingSpecHeadings(spec), ","); got != "Exceptions (no report)" {
+		t.Fatalf("got %q", got)
+	}
+	root := layout(t)
+	write(t, root, "specs/Example.md", "---\nkind: syntax\n---\n# Example\n")
+	problems, err := check(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(problems, "\n"), `Example: specification section "Summary" missing`) {
+		t.Fatalf("%v", problems)
 	}
 }
 
@@ -457,5 +485,56 @@ func TestReceiver(t *testing.T) {
 		if got := receiver(file.Decls[0].(*ast.FuncDecl)); got != want {
 			t.Errorf("%s: %q", src, got)
 		}
+	}
+}
+
+func TestSharedShapes(t *testing.T) {
+	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 24 {
+		t.Fatalf("%d shapes parsed, %d written", len(copiedShapes), want)
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, "shapes.go", sharedShapes, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, decl := range file.Decls {
+		fn := decl.(*ast.FuncDecl)
+		if got, want := copiedHelper(fset, fn), strings.Replace(fn.Name.Name, "_", ".", 1); got != want {
+			t.Errorf("%s: %q", fn.Name.Name, got)
+		}
+	}
+	method, _ := parser.ParseFile(fset, "m.go", "package m\nfunc (r) only(s syntax.Stmt) syntax.Stmt { return s }\nfunc external(s syntax.Stmt) syntax.Stmt\nfunc kept(s syntax.Stmt) syntax.Stmt { var x = s; for _, y := range []int{} { _ = y }; return x }\n", 0)
+	for _, decl := range method.Decls {
+		if got := copiedHelper(fset, decl.(*ast.FuncDecl)); got != "" {
+			t.Errorf("%s: %q", decl.(*ast.FuncDecl).Name.Name, got)
+		}
+	}
+}
+
+func TestUndocumentedPackages(t *testing.T) {
+	doc := "| Root | Responsibilities |\n|---|---|\n| `internal/php` | `syntax`: parser; `version`. |\n| `internal/php/deep` | Own row. |\n| `internal/semantic` | `wire/wiretest` helps. |\n"
+	packages := map[string]bool{
+		"internal/php":                    true,
+		"internal/php/syntax":             true,
+		"internal/php/deep":               true,
+		"internal/php/deep/more":          true,
+		"internal/php/version/sub":        true,
+		"internal/semantic/wire/wiretest": true,
+		"internal/semantic/hidden":        true,
+		"cmd/custos":                      true,
+	}
+	got := undocumentedPackages(doc, packages)
+	sort.Strings(got)
+	if want := "cmd/custos,internal/php/deep/more,internal/php/version/sub,internal/semantic/hidden"; strings.Join(got, ",") != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	root := layout(t)
+	write(t, root, "docs/contributing/architecture.md", "| `internal/inspection` | `catalogue`, `rules`. |\n")
+	problems, err := check(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(problems, "\n"), "cmd/custos: package missing from the ownership table") {
+		t.Fatalf("%v", problems)
 	}
 }

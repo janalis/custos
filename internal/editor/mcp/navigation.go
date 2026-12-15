@@ -42,7 +42,7 @@ func (s *Server) checkpointConfig(w *workspace, cp *checkpoint) *config.Config {
 	if snap := s.snapshots[cp.ID]; snap != nil {
 		return snap.Config
 	}
-	cfg, _ := config.LoadConfined(w.root)
+	cfg, _ := config.LoadConfined(w.root, s.rules...)
 	return cfg
 }
 
@@ -130,7 +130,7 @@ func settingsView(cfg *config.Config) Output {
 }
 
 func (s *Server) ruleInfo(ctx context.Context, w *workspace, in Input) (Output, error) {
-	cfg, err := config.LoadConfined(w.root)
+	cfg, err := config.LoadConfined(w.root, s.rules...)
 	if err != nil {
 		return nil, err
 	}

@@ -5,12 +5,14 @@ import (
 	"errors"
 	"os"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/platform/safeio"
 )
 
 // LoadConfined loads settings at exactly root, without ancestor discovery or
-// following links outside the root. The caller owns the root handle.
-func LoadConfined(root *os.Root) (*Config, error) {
+// following links outside the root. The caller owns the root handle; extra
+// is as for Load.
+func LoadConfined(root *os.Root, extra ...analysis.Rule) (*Config, error) {
 	read := func(name string) ([]byte, error) { return safeio.ReadRootFile(root, name, MaxFileSize) }
 
 	var settings File
@@ -26,11 +28,12 @@ func LoadConfined(root *os.Root) (*Config, error) {
 	if _, err := read("composer.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	return resolve(root.Name(), settings, read)
+	return resolve(root.Name(), settings, read, extra)
 }
 
-// ResolveCaptured resolves settings from a captured input manifest.
-func ResolveCaptured(root string, sources map[string][]byte) (*Config, error) {
+// ResolveCaptured resolves settings from a captured input manifest (extra
+// as for Load).
+func ResolveCaptured(root string, sources map[string][]byte, extra ...analysis.Rule) (*Config, error) {
 	var settings File
 	if b := sources[FileName]; b != nil {
 		if err := json.Unmarshal(b, &settings); err != nil {
@@ -43,5 +46,5 @@ func ResolveCaptured(root string, sources map[string][]byte) (*Config, error) {
 			return nil, os.ErrNotExist
 		}
 		return b, nil
-	})
+	}, extra)
 }

@@ -620,7 +620,7 @@ func (c *validationContext) Err() error {
 	return c.Context.Err()
 }
 
-func TestCheckpointBudgetsAndCancelledPublication(t *testing.T) {
+func TestCheckpointBudgetsAndCanceledPublication(t *testing.T) {
 	s, ctx, root := fixture(t)
 	a := invoke(ctx, t, s, "analyze", Input{})
 	cp := s.checkpoints[a["checkpointId"].(string)]

@@ -226,7 +226,7 @@ func (l labeledFile) CheckFile(ctx *analysis.Context) {
 	pprof.SetGoroutineLabels(context.Background())
 }
 
-// TestRuleCost analyses CUSTOS_BENCH_FILE repeatedly with every rule
+// TestRuleCost analyzes CUSTOS_BENCH_FILE repeatedly with every rule
 // labeled, for a CPU profile (-cpuprofile) to attribute by rule:
 //
 //	go test -run TestRuleCost -cpuprofile cpu.out ./internal/editor/lsp

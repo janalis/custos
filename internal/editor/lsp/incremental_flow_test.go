@@ -59,7 +59,7 @@ func TestIncrementalFlowRefresh(t *testing.T) {
 	}
 	full := s.flowBuild
 	if edit("<?php function invoke($arg) { system($arg); /* typing */ }") {
-		t.Fatal("an edit changing no contract reanalysed every document")
+		t.Fatal("an edit changing no contract reanalyzed every document")
 	}
 	if s.flowBuild == full || findings() != 1 {
 		t.Fatal("unchanged contract: build not updated or findings lost")

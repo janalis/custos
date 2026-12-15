@@ -19,7 +19,7 @@ func TestVersionFilesListsTheFilesRead(t *testing.T) {
 		}
 		return nil, os.ErrNotExist
 	}
-	c, err := resolve(t.TempDir(), File{}, read)
+	c, err := resolve(t.TempDir(), File{}, read, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

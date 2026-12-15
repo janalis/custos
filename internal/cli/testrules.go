@@ -34,7 +34,7 @@ func cmdTestRules(args []string, stdout, stderr io.Writer) (int, error) {
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
-	cfg, err := config.Load(*configDir)
+	cfg, err := config.Load(*configDir, extra...)
 	if err != nil {
 		return 2, err
 	}

@@ -147,7 +147,7 @@ func loadConfig(configDir string, paths []string, php string) (*config.Config, e
 			}
 		}
 	}
-	cfg, err := config.Load(dir)
+	cfg, err := config.Load(dir, extra...)
 	if err != nil {
 		return nil, err
 	}

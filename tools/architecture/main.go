@@ -88,6 +88,7 @@ func check(root string) ([]string, error) {
 		}
 		users[name][user] = true
 	}
+	packages := map[string]bool{}
 	for _, base := range []string{"internal", "cmd", "pkg"} {
 		if _, err := os.Stat(filepath.Join(root, base)); base == "pkg" && errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -102,6 +103,9 @@ func check(root string) ([]string, error) {
 			rel, _ := filepath.Rel(root, path)
 			rel = filepath.ToSlash(rel)
 			from := filepath.ToSlash(filepath.Dir(rel))
+			if !strings.HasPrefix(from, "internal/inspection/rules/") {
+				packages[from] = true
+			}
 			fset := token.NewFileSet()
 			file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
 			if err != nil {
@@ -158,6 +162,9 @@ func check(root string) ([]string, error) {
 				})
 			}
 			ast.Inspect(file, func(node ast.Node) bool {
+				if sel, ok := node.(*ast.SelectorExpr); ok && directRead(from, imports, sel) {
+					report("%s:%d: read files through internal/platform/safeio, not os.%s", rel, fset.Position(sel.Pos()).Line, sel.Sel.Name)
+				}
 				if sel, ok := node.(*ast.SelectorExpr); ok {
 					if x, ok := sel.X.(*ast.Ident); ok && sharedPackages[strings.TrimPrefix(imports[x.Name], "github.com/janalis/custos/")] {
 						use(strings.TrimPrefix(imports[x.Name], "github.com/janalis/custos/")+"."+sel.Sel.Name, from)
@@ -181,6 +188,9 @@ func check(root string) ([]string, error) {
 					continue
 				}
 				if isRule {
+					if shared := copiedHelper(fset, fn); shared != "" {
+						report("%s:%d: %s copies %s; call it instead", rel, fset.Position(fn.Pos()).Line, fn.Name.Name, shared)
+					}
 					if fn.Name.Name == "init" {
 						report("%s: inspections cannot register through init", rel)
 					}
@@ -266,6 +276,9 @@ func check(root string) ([]string, error) {
 			for _, problem := range specProblems(string(spec), ruleKind(markers[owner+"."+idRecv[owner]])) {
 				report("%s: %s", id, problem)
 			}
+			for _, heading := range missingSpecHeadings(string(spec)) {
+				report("%s: specification section %q missing; use the headings of specs/_TEMPLATE.md", id, heading)
+			}
 		}
 		if m := specMechanics.Find(spec); m != nil {
 			report("%s: specification describes behavior only; move %q to the rule's NOTES.md", id, m)
@@ -319,8 +332,44 @@ func check(root string) ([]string, error) {
 			}
 		}
 	}
+	if doc, err := os.ReadFile(filepath.Join(root, "docs/contributing/architecture.md")); err == nil {
+		for _, pkg := range undocumentedPackages(string(doc), packages) {
+			report("%s: package missing from the ownership table of docs/contributing/architecture.md", pkg)
+		}
+	}
 	sort.Strings(problems)
 	return problems, nil
+}
+
+// undocumentedPackages returns the packages that the ownership table of
+// the architecture document neither lists as a row nor names, in
+// backquotes, in the row of their closest listed ancestor.
+func undocumentedPackages(doc string, packages map[string]bool) []string {
+	rows := map[string]string{}
+	for _, line := range strings.Split(doc, "\n") {
+		if !strings.HasPrefix(line, "| `") {
+			continue
+		}
+		key, text, _ := strings.Cut(line[3:], "`")
+		rows[key] = text
+	}
+	var missing []string
+	for pkg := range packages {
+		if _, ok := rows[pkg]; ok {
+			continue
+		}
+		owner := ""
+		for key := range rows {
+			if strings.HasPrefix(pkg, key+"/") && len(key) > len(owner) {
+				owner = key
+			}
+		}
+		rel := strings.TrimPrefix(pkg, owner+"/")
+		if owner == "" || !strings.Contains(rows[owner], "`"+rel+"`") && !strings.Contains(rows[owner], "`"+rel[strings.LastIndexByte(rel, '/')+1:]+"`") {
+			missing = append(missing, pkg)
+		}
+	}
+	return missing
 }
 
 // checkPackageDoc requires every package comment of a rule package to
@@ -448,6 +497,26 @@ func specProblems(spec, kind string) []string {
 	return problems
 }
 
+// specHeadings are the sections every specification has, spelled as in
+// specs/_TEMPLATE.md: the rule reference renders some of them by title, so
+// a section under another title never reaches the published page.
+var specHeadings = []string{"Summary", "Detection", "Exceptions (no report)", "Report", "Fix", "Options", "PHP versions", "Examples", "Divergences"}
+
+// missingSpecHeadings returns the template headings spec lacks.
+func missingSpecHeadings(spec string) []string {
+	lines := map[string]bool{}
+	for _, line := range strings.Split(spec, "\n") {
+		lines[strings.TrimRight(line, " \t\r")] = true
+	}
+	var missing []string
+	for _, heading := range specHeadings {
+		if !lines["## "+heading] {
+			missing = append(missing, heading)
+		}
+	}
+	return missing
+}
+
 // versionOrdering reports an ordering comparison (<, <=, >, >=) with a
 // constant of the PHP version package: inspections write
 // v.AtLeast(phpversion.PHP80) or v.Below(phpversion.PHP80) instead, one
@@ -552,7 +621,7 @@ func allowed(from, to string) bool {
 	case strings.HasPrefix(from, "internal/platform/"):
 		return within("internal/platform")
 	case from == "internal/editor/lsp":
-		return within("internal/php") || within("internal/format") || within("internal/semantic") || within("internal/diagnostic") || within("internal/fixing") || within("internal/project") || within("internal/inspection/analysis") || within("internal/inspection/catalogue") || within("internal/inspection/meta")
+		return within("internal/platform/safeio") || within("internal/php") || within("internal/format") || within("internal/semantic") || within("internal/diagnostic") || within("internal/fixing") || within("internal/project") || within("internal/inspection/analysis") || within("internal/inspection/catalogue") || within("internal/inspection/meta")
 	case from == "internal/cli":
 		return !within("internal/testing")
 	case strings.HasPrefix(from, "internal/testing/"):
@@ -572,6 +641,21 @@ func analysisLayer(from string) bool {
 		if from == prefix || strings.HasPrefix(from, prefix+"/") {
 			return true
 		}
+	}
+	return false
+}
+
+// directRead reports whether sel opens or reads a file with package os
+// outside the platform and test-support packages: production reads go
+// through safeio, which bounds their size and refuses non-regular files.
+func directRead(from string, imports map[string]string, sel *ast.SelectorExpr) bool {
+	x, ok := sel.X.(*ast.Ident)
+	if !ok || imports[x.Name] != "os" || strings.HasPrefix(from, "internal/platform/") || strings.HasPrefix(from, "internal/testing/") {
+		return false
+	}
+	switch sel.Sel.Name {
+	case "ReadFile", "Open", "OpenFile":
+		return true
 	}
 	return false
 }

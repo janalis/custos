@@ -11,6 +11,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/catalogue"
+	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/baseline"
 	"github.com/janalis/custos/internal/project/config"
@@ -80,7 +81,7 @@ var Version = "dev"
 
 // loadConfig loads custos.json and the editor settings over it.
 func (s *Server) loadConfig() (*config.Config, error) {
-	cfg, err := config.Load(s.root)
+	cfg, err := config.Load(s.root, s.extra...)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +93,7 @@ func (s *Server) loadConfig() (*config.Config, error) {
 		if err := json.Unmarshal(opts, &over); err != nil {
 			return nil, fmt.Errorf("initializationOptions: %w", err)
 		}
-		if cfg, err = config.Overlay(cfg, over); err != nil {
+		if cfg, err = config.Overlay(cfg, over, s.extra...); err != nil {
 			return nil, err
 		}
 	}
@@ -123,10 +124,7 @@ func (s *Server) versionsMoved(cfg *config.Config, changes []fileChange) bool {
 // halfWritten reports whether the JSON file name exists but does not parse
 // (one too large to read, which the configuration skips, aside).
 func halfWritten(name string) bool {
-	if info, err := os.Stat(name); err != nil || info.Size() > config.MaxFileSize {
-		return false
-	}
-	b, err := os.ReadFile(name)
+	b, err := safeio.ReadFile(name, config.MaxFileSize)
 	return err == nil && !json.Valid(b)
 }
 

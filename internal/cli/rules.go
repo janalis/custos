@@ -22,7 +22,7 @@ func cmdRules(args []string, stdout, stderr io.Writer) error {
 	}
 	// The catalogue is listed even when the project's configuration is
 	// broken: valid rule IDs are what fixing it needs.
-	cfg, err := config.Load(".")
+	cfg, err := config.Load(".", extra...)
 	if err != nil {
 		fmt.Fprintf(stderr, "custos: %v (custom rules not listed)\n", err)
 		cfg = &config.Config{}

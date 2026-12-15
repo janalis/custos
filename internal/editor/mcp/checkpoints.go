@@ -278,7 +278,7 @@ func (s *Server) workspaceInfo(ctx context.Context, in Input) (Output, error) {
 		if !allowed(identity(ctx), w.Readers) {
 			continue
 		}
-		cfg, err := config.LoadConfined(w.root)
+		cfg, err := config.LoadConfined(w.root, s.rules...)
 		if err != nil {
 			return nil, err
 		}

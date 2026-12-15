@@ -17,7 +17,7 @@ func cmdExplain(args []string, stdout io.Writer) error {
 	custom := extra
 	if _, ok := analysis.Lookup(custom, args[0]); !ok {
 		// Not a built-in rule: maybe a custom rule of the project here.
-		cfg, err := config.Load(".")
+		cfg, err := config.Load(".", extra...)
 		if err != nil {
 			return err
 		}

@@ -11,8 +11,9 @@ import (
 // Overlay applies settings a client supplies (an editor's) on top of the
 // project configuration base. What to analyze (paths, exclusions, the
 // baseline) and the custom rules stay the project's; a rule entry overrides the project's
-// field by field.
-func Overlay(base *Config, over File) (*Config, error) {
+// field by field. extra is as for Load: the client may configure those
+// rules too.
+func Overlay(base *Config, over File, extra ...analysis.Rule) (*Config, error) {
 	f := File{Flow: &FlowSettings{}, PHP: over.PHP, ComparisonStyle: over.ComparisonStyle, TypeCheck: over.TypeCheck, ShortOpenTag: over.ShortOpenTag, Rules: over.Rules, CustomRules: base.Definitions}
 	if f.PHP == "" {
 		f.PHP = base.PHP.String()
@@ -32,7 +33,7 @@ func Overlay(base *Config, over File) (*Config, error) {
 	if f.ShortOpenTag == nil {
 		f.ShortOpenTag = &base.ShortOpenTag
 	}
-	merged, err := Resolve(base.Root, f)
+	merged, err := Resolve(base.Root, f, extra...)
 	if err != nil {
 		return nil, err
 	}

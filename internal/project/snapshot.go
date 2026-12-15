@@ -204,7 +204,7 @@ func CaptureSnapshot(ctx context.Context, root *os.Root, rules []analysis.Rule, 
 }
 
 func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []string, cache *VendorCache, extractVendor bool) (*Snapshot, error) {
-	cfg, err := config.LoadConfined(root)
+	cfg, err := config.LoadConfined(root, rules...)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +304,7 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 	}
 	s.Hashes[VendorDigest] = hex.EncodeToString(digest.Sum(nil))
 	// Resolve from the captured bytes to avoid configuration races.
-	captured, err := config.ResolveCaptured(root.Name(), s.Sources)
+	captured, err := config.ResolveCaptured(root.Name(), s.Sources, rules...)
 	if err != nil {
 		return nil, err
 	}

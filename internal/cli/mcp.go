@@ -55,7 +55,7 @@ func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Wr
 			provenance = "composer launcher"
 		}
 		if chosen == "" {
-			cfg, err := config.Load(".")
+			cfg, err := config.Load(".", extra...)
 			if err != nil {
 				return err
 			}
