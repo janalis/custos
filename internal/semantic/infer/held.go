@@ -51,10 +51,16 @@ func (e *Env) declaredPropertyType(expr syntax.Expr) types.Type {
 			return types.Unknown
 		}
 		has := func(c string) bool { return e.Index.FindProperty(c, id.Value, e.PHP) != nil }
-		classes := e.memberClasses(e.chainReceiver(n.Var, n.NullSafe), has)
-		// A trait's own property, whatever class it requires.
-		if trait := e.traitThis(n.Var); trait != "" && has(trait) {
-			classes = []string{trait}
+		var classes []string
+		switch trait := e.traitThis(n.Var); {
+		case trait != "" && has(trait):
+			classes = []string{trait} // a trait's own property, whatever class it requires
+		case trait != "" && e.native:
+			// The classes a trait requires are PHPDoc, which PHP never
+			// enforces.
+			return types.Unknown
+		default:
+			classes = e.memberClasses(e.chainReceiver(n.Var, n.NullSafe), has)
 		}
 		for _, cls := range classes {
 			c := strings.TrimPrefix(cls, `\`)
@@ -74,7 +80,12 @@ func (e *Env) declaredPropertyType(expr syntax.Expr) types.Type {
 		if o.p == nil || o.p.Type == "" {
 			return types.Unknown
 		}
-		ts = append(ts, e.propType(o.p, o.cls))
+		t := e.propType(o.p, o.cls)
+		// PHPDoc refining a nullable declaration may leave its null out.
+		if declared := e.parsedType(o.p.Type); declared.IsNullable() && !t.IsNullable() {
+			t = types.Union(t, types.Null)
+		}
+		ts = append(ts, t)
 	}
 	if len(ts) == 0 {
 		return types.Unknown

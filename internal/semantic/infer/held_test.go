@@ -36,11 +36,14 @@ class C {
     public ?C $c;
     /** @var list<C> */
     public array $items;
+    /** @var array<string, int> */
+    public ?array $na;
     function mixed(): mixed { return 1; }
     function m(\ArrayAccess $o, string $str, $x, C&\Countable $both) {
         $both->f = 2;
         $z = null; $z[] = 1;
         $this->items = [];
+        $this->na = null;
         $m = $this->mixed(); $m['k'] = 1;
         $v = 'a';
         $a = []; $a['k'] = 1;
@@ -81,6 +84,7 @@ class C {
 		"$x->q = ":         "int",
 		"static::${$x} = ": "int",
 		"$v;":              "string",
+		"$this->na = ":     "int[]|null",
 		"$z[] = ":          "int",
 		"$m['k'] = ":       "int",
 		"$this->items = ":  `\C[]`,
@@ -103,10 +107,11 @@ class C {
 		if got := env.HeldType(target).String(); got != want {
 			t.Errorf("%s: %s, want %s", marker, got, want)
 		}
-		// The native environment ignores the PHPDoc refining a property.
-		if marker == "$this->items = " {
-			if got := env.Native().HeldType(target).String(); got != "array" {
-				t.Errorf("native %s: %s", marker, got)
+		// The native environment ignores PHPDoc: the refinement of a
+		// property, and the classes a trait requires.
+		if native, ok := map[string]string{"$this->items = ": "array", "$this->n = ": "string"}[marker]; ok {
+			if got := env.Native().HeldType(target).String(); got != native {
+				t.Errorf("native %s: %s, want %s", marker, got, native)
 			}
 		}
 	}
