@@ -1,7 +1,6 @@
 package project
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -132,15 +131,11 @@ func (c *SymbolCache) flowSteps(root string, files []string, srcs [][]byte, opti
 // unchanged; nil when b does not decode, is keyed otherwise or the index
 // changed.
 func (s *flowSteps) decode(b []byte, srcs [][]byte, options flow.Options) (*FlowBuild, bool) {
-	rest, ok := bytes.CutPrefix(b, []byte(flowCacheMagic))
-	if !ok {
+	key, rest, ok := cutField(b, flowCacheMagic)
+	if !ok || string(key) != s.key {
 		return nil, false
 	}
-	size, n := binary.Uvarint(rest)
-	if n <= 0 || size > uint64(len(rest)-n) || string(rest[n:n+int(size)]) != s.key {
-		return nil, false
-	}
-	d, err := flow.NewDecoder(rest[n+int(size):], options)
+	d, err := flow.NewDecoder(rest, options)
 	if err != nil {
 		return nil, false
 	}

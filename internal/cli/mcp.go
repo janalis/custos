@@ -11,12 +11,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
+
 	"github.com/janalis/custos/internal/editor/mcp"
 	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project/config"
 )
 
-func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Writer, extra []analysis.Rule) error {
 	fs := newFlagSet("mcp", stderr)
 	stdio := fs.Bool("stdio", false, "communicate over stdin/stdout (the default)")
 	root := fs.String("root", "", "default workspace root")
@@ -83,7 +85,7 @@ func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Wr
 			options.Hosts = []string{*listen}
 		}
 	}
-	server, err := mcp.New(options, rulesWithExtra())
+	server, err := mcp.New(options, rulesWithExtra(extra))
 	if err != nil {
 		return err
 	}

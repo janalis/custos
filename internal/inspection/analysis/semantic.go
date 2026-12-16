@@ -170,7 +170,7 @@ func (c *Context) Types() *infer.Env {
 // with, for a rule building another environment of the file (another PHP
 // version, say) that must reason the same way.
 func (c *Context) InferOptions() infer.Options {
-	return infer.Options{Assertions: c.engine.cfg.Flow.Assertions}
+	return c.engine.cfg.Flow.Infer()
 }
 
 // TypeOf is shorthand for c.Types().TypeOf(x).

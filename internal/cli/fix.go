@@ -12,8 +12,8 @@ import (
 	"github.com/janalis/custos/internal/project"
 )
 
-func cmdFix(args []string, stdout, stderr io.Writer) (int, error) {
-	c := newCommon("fix", stderr)
+func cmdFix(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
+	c := newCommon("fix", stderr, extra)
 	c.rules = fixableRules
 	c.fs.BoolVar(&c.allowRisky, "allow-risky", false, "apply risky quick-fixes with documented assumptions")
 	dry := c.fs.Bool("dry-run", false, "do not write files")

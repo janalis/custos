@@ -295,3 +295,10 @@ var MirroredComparison = map[TokenKind]TokenKind{
 	TGreater: TLess, TLess: TGreater,
 	TIsGreaterOrEqual: TIsSmallerOrEqual, TIsSmallerOrEqual: TIsGreaterOrEqual,
 }
+
+// NegatedComparison maps an ordering comparison to the one that holds where
+// it fails (`!($x < 1)` reads `$x >= 1`).
+var NegatedComparison = map[TokenKind]TokenKind{
+	TLess: TIsGreaterOrEqual, TIsGreaterOrEqual: TLess,
+	TGreater: TIsSmallerOrEqual, TIsSmallerOrEqual: TGreater,
+}

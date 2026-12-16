@@ -163,14 +163,6 @@ func RunSources(e *analysis.Engine, files []string, srcs [][]byte, opt syntax.Op
 	return runSources(e, files, srcs, nil, opt, false, nil)
 }
 
-// RunReport is RunSources for reporting only: each finding keeps its fix
-// titles (so it still reads as fixable) but not the edit closures, which
-// hold the file's syntax tree and semantic data alive until the end of
-// the run (gigabytes on large legacy trees with many findings).
-func RunReport(e *analysis.Engine, files []string, srcs [][]byte, opt syntax.Options) []diagnostic.FileResult {
-	return runSources(e, files, srcs, nil, opt, true, nil)
-}
-
 // runSources analyzes files from their trees where given (each released
 // once analyzed), else from srcs or disk, taking from found (nil without a
 // findings cache) the results of the files it keeps and keeping the others.

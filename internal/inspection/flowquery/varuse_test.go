@@ -62,9 +62,6 @@ func TestVarAccessesFileScopeAndCount(t *testing.T) {
 	if got := describe(as); got != "w r w" {
 		t.Fatalf("file scope: %q", got)
 	}
-	if r, w := CountVarAccesses(as); r != 1 || w != 2 {
-		t.Fatalf("count = %d reads, %d writes", r, w)
-	}
 	if _, ok := as[0].By.(*syntax.Assign); !ok {
 		t.Fatal("By must point at the assignment")
 	}

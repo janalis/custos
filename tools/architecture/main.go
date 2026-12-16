@@ -342,6 +342,9 @@ func check(root string) ([]string, error) {
 		}
 	}
 	for name, rel := range shared {
+		if len(users[name]) == 0 {
+			report("%s: %s has no user outside tests; delete it", rel, name[strings.LastIndexByte(name, '.')+1:])
+		}
 		if len(users[name]) == 1 {
 			for user := range users[name] {
 				if strings.HasPrefix(user, "internal/inspection/rules/") {
@@ -760,7 +763,9 @@ func allowed(from, to string) bool {
 	case from == "internal/editor/mcp":
 		return within("internal/platform/safeio") || within("internal/format") || within("internal/php") || within("internal/semantic") || within("internal/diagnostic") || within("internal/fixing") || within("internal/project") || within("internal/output/diff") || within("internal/inspection/analysis") || within("internal/inspection/meta")
 	case strings.HasPrefix(from, "internal/project"):
-		return !within("internal/cli") && !within("internal/editor") && !within("internal/output")
+		// Orchestration: never the adapters, the catalogue, the rules or
+		// the test harnesses; the adapters hand it the inspection list.
+		return within("internal/project") || within("internal/php") || within("internal/semantic") || within("internal/diagnostic") || within("internal/fixing") || within("internal/format") || within("internal/platform") || within("internal/inspection/analysis") || within("internal/inspection/meta") || within("internal/inspection/pattern")
 	case strings.HasPrefix(from, "internal/output/"):
 		return within("internal/diagnostic") || within("internal/php") || within("internal/inspection/meta")
 	case strings.HasPrefix(from, "internal/platform/"):

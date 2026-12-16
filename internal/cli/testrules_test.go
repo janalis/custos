@@ -148,9 +148,7 @@ func TestTestRulesEngineError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	extra = []analysis.Rule{twin}
-	defer func() { extra = nil }()
-	if code, err := cmdTestRules(nil, &strings.Builder{}, &strings.Builder{}); code != 2 || err == nil || !strings.Contains(err.Error(), "registered twice") {
+	if code, err := cmdTestRules(nil, &strings.Builder{}, &strings.Builder{}, []analysis.Rule{twin}); code != 2 || err == nil || !strings.Contains(err.Error(), "registered twice") {
 		t.Fatalf("%d %v", code, err)
 	}
 }

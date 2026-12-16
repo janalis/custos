@@ -6,7 +6,14 @@ import (
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 )
+
+// Analyze estimates each declared callable for the latest supported PHP
+// version, as the tests read it.
+func Analyze(files []*syntax.File) []Result {
+	return AnalyzeSnapshot(files, BuildScanSnapshot(files, nil, phpversion.Max))
+}
 
 func TestEstimates(t *testing.T) {
 	cases := []struct {

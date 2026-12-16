@@ -7,13 +7,14 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
-// PossibleValuesComplete is a conservative variant of PossibleValues for
+// CompleteValuesWithReferences is a conservative variant of
+// PossibleValuesWithReferences for
 // consumers that must know *every* value an expression can take (for
 // example to validate a format string). It returns the candidate value
 // expressions of e and whether that set is complete; when complete is
 // false the set must not be relied upon.
 //
-// Candidates are collected as in PossibleValues (parentheses stripped,
+// Candidates are collected as in PossibleValuesWithReferences (parentheses stripped,
 // both ternary branches — the condition for `?:` —, both `??` operands,
 // anything else is a value itself), except that every source the file
 // cannot fully account for makes the result incomplete:
@@ -41,12 +42,9 @@ import (
 //   - global constant declared in this file (`const` / `define()`): its
 //     value; true/false/null are values themselves;
 //   - anything that cannot be resolved this way: incomplete.
-func PossibleValuesComplete(f *syntax.File, e syntax.Expr) (vals []syntax.Expr, complete bool) {
-	return CompleteValuesWithReferences(f, e, nil)
-}
-
-// CompleteValuesWithReferences is PossibleValuesComplete with resolved argument
-// effects. All other resolution and completeness requirements remain lexical.
+//
+// mayWrite resolves argument effects (nil: none known); all other resolution
+// and completeness requirements remain lexical.
 func CompleteValuesWithReferences(f *syntax.File, e syntax.Expr, mayWrite func(*syntax.Arg) bool) (vals []syntax.Expr, complete bool) {
 	pc := &completeValues{ValueWalk: NewValueWalk(f)}
 	pc.ReferenceArgument = mayWrite

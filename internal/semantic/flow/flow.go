@@ -75,12 +75,17 @@ type Call struct {
 
 // Options controls runtime assumptions used for flow proofs.
 type Options struct {
+	// Assertions makes type inference read assertion calls as narrowing
+	// (see Infer).
 	Assertions bool
 	// Vendor, when set, answers contracts no file of a snapshot declares from
 	// dependency files (see Vendor). Snapshots built with different providers
 	// are not compatible.
 	Vendor *Vendor
 }
+
+// Infer returns the type inference options the flow options imply.
+func (o Options) Infer() infer.Options { return infer.Options{Assertions: o.Assertions} }
 
 // Env shares one bounded analysis per variable scope among all inspections.
 type Env struct {
@@ -295,7 +300,7 @@ func New(file *syntax.File, types *infer.Env, snapshot *Snapshot, options Option
 	if snapshot != nil && snapshot.options != options {
 		snapshot = nil
 	}
-	types = types.WithOptions(infer.Options{Assertions: options.Assertions})
+	types = types.WithOptions(options.Infer())
 	return &Env{options: options, file: file, types: types, summaryResolver: summaryResolver{snapshot: snapshot}, scopes: map[syntax.Node]*scopeResult{}}
 }
 

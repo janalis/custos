@@ -755,11 +755,7 @@ func formatConfigChanged(cfg *config.Config, open, held []string, changes []file
 // otherFormatterName reports whether a file named base configures another
 // formatter, whose settings custos imports from the configuration root.
 func otherFormatterName(base string) bool {
-	switch strings.ToLower(base) {
-	case "pint.json", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml":
-		return true
-	}
-	return false
+	return slices.Contains(config.ToolFiles, strings.ToLower(base))
 }
 
 // holdsFormatConfig reports whether an .editorconfig lies below dir where

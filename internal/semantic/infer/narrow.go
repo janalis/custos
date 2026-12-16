@@ -929,7 +929,7 @@ func (e *Env) dimBroken(scope syntax.Node, key string, from uint32, use syntax.N
 	if b := propBase(base); b != "" && e.nonEmptyBroken(scope, b, from, use) {
 		return true
 	}
-	if e.native && superglobals[base] && e.brokenBy(scope, from, use, e.mutations(scope, anyCall)) {
+	if e.native && syntax.Superglobal(base) && e.brokenBy(scope, from, use, e.mutations(scope, anyCall)) {
 		return true // where facts are proofs, any call of the project may write it
 	}
 	if vars := dimVars(path); vars != nil {
@@ -944,12 +944,6 @@ func (e *Env) dimBroken(scope syntax.Node, key string, from uint32, use syntax.N
 		}
 	}
 	return e.brokenBy(scope, from, use, e.mutations(scope, key), e.mutations(scope, dimKey(base, "*")))
-}
-
-// superglobals are the variables every function can write.
-var superglobals = map[string]bool{
-	"GLOBALS": true, "_SERVER": true, "_GET": true, "_POST": true, "_FILES": true,
-	"_COOKIE": true, "_SESSION": true, "_REQUEST": true, "_ENV": true,
 }
 
 // applyKeyCond narrows the array t of variable (or `$this->prop`) name by

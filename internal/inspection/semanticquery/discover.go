@@ -10,7 +10,7 @@ import (
 	"github.com/janalis/custos/internal/semantic/infer"
 )
 
-// DiscoverValues is the index-aware PossibleValues, returning nil when the
+// DiscoverValues is the index-aware flowquery.PossibleValuesWithReferences, returning nil when the
 // result is unknown. See rules/callablemethodvalidity/NOTES.md.
 func DiscoverValues(env *infer.Env, e syntax.Expr) []syntax.Expr {
 	vals, _ := DiscoverValuesKnown(env, e)

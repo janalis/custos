@@ -15,8 +15,8 @@ import (
 	"github.com/janalis/custos/internal/project/baseline"
 )
 
-func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
-	c := newCommon("analyse", stderr)
+func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
+	c := newCommon("analyse", stderr, extra)
 	format := c.fs.String("format", "text", "output format: "+strings.Join(report.Formats, ", "))
 	failOn := c.fs.String("fail-on", "warning", "exit 1 when a finding has at least this severity: info, warning, error, never")
 	stats := c.fs.Bool("stats", false, "print run statistics to stderr (files, rules, PHP version and its source, time, baseline-suppressed count)")
@@ -42,10 +42,9 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 	case *genBaseline != "":
 		// Every finding is recorded: a check that leaves a finding out
 		// because an earlier one is reported must report it too.
-		s.project.Engine = s.project.Engine.WithRecorded(func(string, []byte) func(diagnostic.Finding, []diagnostic.Finding) bool {
+		s.project.WithRecorded(func(string, []byte) func(diagnostic.Finding, []diagnostic.Finding) bool {
 			return func(diagnostic.Finding, []diagnostic.Finding) bool { return true }
-		})
-		s.project.Options.RecordedKey = "every finding"
+		}, "every finding")
 	case *baselinePath != "":
 		load := baseline.Load // an explicit --baseline must exist
 		if fromConfig {
@@ -54,8 +53,7 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer) (int, error) {
 		if b, err = load(*baselinePath); err != nil {
 			return 2, err
 		}
-		s.project.Engine = s.project.Engine.WithRecorded(b.Recorder)
-		s.project.Options.RecordedKey = b.Key()
+		s.project.WithRecorded(b.Recorder, b.Key())
 	}
 	stop, err := c.startProfile()
 	if err != nil {

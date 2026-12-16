@@ -64,7 +64,7 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 		if extra == nil {
 			_ = Serve(context.Background(), sr, sw)
 		} else {
-			_ = ServeWith(context.Background(), sr, sw, extra)
+			_ = ServeWith(context.Background(), sr, sw, "dev", extra)
 		}
 		sw.Close()
 	}()

@@ -20,7 +20,7 @@ func (fixRule) Check(ctx *analysis.Context, n syntax.Node) {
 	}})
 }
 
-// TestRunReportDropsEdits: report mode keeps findings and fix titles but
+// TestRunReportDropsEdits: report mode (runSources with report) keeps findings and fix titles but
 // releases the edit closures; RunSources keeps them for fixing.
 func TestRunReportDropsEdits(t *testing.T) {
 	e, err := analysis.NewEngine([]analysis.Rule{fixRule{}}, analysis.Config{PHP: phpversion.Default, EnableAll: true})
@@ -30,7 +30,7 @@ func TestRunReportDropsEdits(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "a.php")
 	writeFile(t, p, "<?php\n$a = !$b;\n")
 	opt := syntax.Options{Version: phpversion.Default}
-	rep := RunReport(e, []string{p}, nil, opt)
+	rep := runSources(e, []string{p}, nil, nil, opt, true, nil)
 	if f := rep[0].Findings; len(f) != 1 || len(f[0].Fixes) != 1 || f[0].Fixes[0].Title != "drop" || f[0].Fixes[0].Edits != nil {
 		t.Fatalf("report findings: %+v", f)
 	}

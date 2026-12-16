@@ -147,7 +147,7 @@ func (w *ValueWalk) indirectWrite(ix *assignIndex, v *syntax.Variable) bool {
 	return false
 }
 
-// PossibleValues collects the candidate value expressions of e, following
+// PossibleValuesWithReferences collects the candidate value expressions of e, following
 // (recursively, each expression at most once, parentheses stripped):
 // ternary branches, both `??` operands, local variables (parameter default +
 // every plain `=` assignment in the enclosing function-like scope), `$this`
@@ -157,22 +157,10 @@ func (w *ValueWalk) indirectWrite(ix *assignIndex, v *syntax.Variable) bool {
 // value itself. Unresolvable variables/constants yield nothing.
 //
 // A variable that is also incremented/decremented or compound-assigned in
-// its scope (see UnstableVariableIn) makes the whole result unknown:
-// PossibleValues then returns nil. Consumers for which an empty result is
-// not already "no report" must use PossibleValuesKnown.
-func PossibleValues(f *syntax.File, e syntax.Expr) []syntax.Expr {
-	vals, _ := PossibleValuesKnown(f, e)
-	return vals
-}
-
-// PossibleValuesKnown is PossibleValues reporting whether the result is
-// known; when known is false, vals is nil and consumers must stay silent.
-func PossibleValuesKnown(f *syntax.File, e syntax.Expr) (vals []syntax.Expr, known bool) {
-	return PossibleValuesWithReferences(f, e, nil)
-}
-
-// PossibleValuesWithReferences is PossibleValuesKnown with resolved argument
-// effects. mayWrite must return true when the binding or its effects are unknown.
+// its scope (see UnstableVariableIn) makes the whole result unknown: known
+// is false and vals nil then, and consumers must stay silent. mayWrite
+// resolves argument effects: it must return true when the binding or its
+// effects are unknown.
 func PossibleValuesWithReferences(f *syntax.File, e syntax.Expr, mayWrite func(*syntax.Arg) bool) (vals []syntax.Expr, known bool) {
 	pv := &possibleValues{ValueWalk: NewValueWalk(f)}
 	pv.ReferenceArgument = mayWrite
@@ -199,10 +187,10 @@ func (pv *possibleValues) resolveExpr(e syntax.Expr) bool {
 	return true
 }
 
-// PossibleValuesReaching is PossibleValuesKnown where a local variable only
+// PossibleValuesReaching is PossibleValuesWithReferences where a local variable only
 // takes the plain `=` assignments that reach the use (ReachingAssignments),
 // plus its parameter default when the entry value reaches it; anything
-// other than a ternary, `??` or variable is resolved by PossibleValuesKnown.
+// other than a ternary, `??` or variable is resolved by PossibleValuesWithReferences.
 func PossibleValuesReaching(f *syntax.File, e syntax.Expr) (vals []syntax.Expr, known bool) {
 	return ReachingValuesWithReferences(f, e, nil)
 }

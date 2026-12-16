@@ -17,14 +17,9 @@ func FuncNamePart(call *syntax.FuncCall) (name *syntax.Name, part string, ok boo
 	return name, LastNamePart(name.Value), true
 }
 
-// IsFuncNamed reports whether e is a plain function call whose name part
-// equals part exactly (case-sensitive, any namespace qualifier accepted).
-func IsFuncNamed(e syntax.Node, part string) (*syntax.FuncCall, bool) {
-	return funcNamed(e, part, false)
-}
-
-// IsFuncNamedFold is IsFuncNamed with a case-insensitive comparison of the
-// name part, as PHP compares function names. part must be lower-case.
+// IsFuncNamedFold reports whether e is a plain function call whose name
+// part equals part, compared case-insensitively as PHP compares function
+// names (any namespace qualifier accepted). part must be lower-case.
 func IsFuncNamedFold(e syntax.Node, part string) (*syntax.FuncCall, bool) {
 	return funcNamed(e, part, true)
 }

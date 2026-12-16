@@ -456,6 +456,8 @@ func (s *Server) expire(cp *checkpoint, changed []string) error {
 		return nil
 	}
 	cp.Stale = true
+	// Recording the flag is best effort: a checkpoint read back is checked
+	// against its inputs again, which finds it stale all the same.
 	_ = s.persist(cp)
 	delete(s.snapshots, cp.ID)
 	names := strings.ReplaceAll(strings.Join(changed[:min(3, len(changed))], ", "), project.VendorDigest, "vendor files")

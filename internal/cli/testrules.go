@@ -28,7 +28,7 @@ type fixtureSettings struct {
 
 // cmdTestRules runs every rule that has a fixture directory over its
 // marked-up fixtures and compares findings and fixes.
-func cmdTestRules(args []string, stdout, stderr io.Writer) (int, error) {
+func cmdTestRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
 	flags := newFlagSet("test-rules", stderr)
 	configDir := flags.String("config", ".", "directory to look for custos.json from")
 	if err := flags.Parse(args); err != nil {
@@ -56,7 +56,7 @@ func cmdTestRules(args []string, stdout, stderr io.Writer) (int, error) {
 	// The root opened, so the directory is readable; one that fails
 	// meanwhile lists no fixtures, which is reported below.
 	entries, _ := fs.ReadDir(root.FS(), ".")
-	rules := cfg.Registry(rulesWithExtra())
+	rules := cfg.Registry(rulesWithExtra(extra))
 	ran, failed := 0, 0
 	for _, e := range entries {
 		if !e.IsDir() {

@@ -300,15 +300,16 @@ func TestAdapterBoundaries(t *testing.T) {
 			t.Error(pair)
 		}
 	}
-	for _, pair := range [][2]string{{"internal/editor/lsp", "internal/editor/mcp"}, {"internal/editor/lsp", "internal/cli"}, {"internal/cli", "internal/testing/testbudget"}, {"internal/testing/conformance", "internal/editor/lsp"}, {"internal/unlisted", "internal/php/syntax"}, {"internal/inspection/pattern", "internal/project"}, {"internal/project", "pkg/custos"}, {"pkg/custos/ast", "internal/cli"}, {"pkg/custos", "internal/project"}, {"internal/diagnostic/markup", "internal/php/syntax"}, {"internal/format/editorconfig", "internal/php/syntax"}, {"internal/format", "internal/project"}} {
+	for _, pair := range [][2]string{{"internal/editor/lsp", "internal/editor/mcp"}, {"internal/editor/lsp", "internal/cli"}, {"internal/cli", "internal/testing/testbudget"}, {"internal/testing/conformance", "internal/editor/lsp"}, {"internal/unlisted", "internal/php/syntax"}, {"internal/inspection/pattern", "internal/project"}, {"internal/project", "pkg/custos"}, {"internal/project", "internal/inspection/catalogue"}, {"internal/project", "internal/inspection/rules/example"}, {"internal/project/config", "internal/testing/ruletest"}, {"internal/project", "internal/editor/lsp"}, {"pkg/custos/ast", "internal/cli"}, {"pkg/custos", "internal/project"}, {"internal/diagnostic/markup", "internal/php/syntax"}, {"internal/format/editorconfig", "internal/php/syntax"}, {"internal/format", "internal/project"}} {
 		if allowed(pair[0], pair[1]) {
 			t.Error(pair)
 		}
 	}
 }
 
-// An exported semantic query that only one rule uses belongs in that rule;
-// one semanticquery itself uses, or nothing uses yet, stays.
+// An exported semantic query that only one rule uses belongs in that rule,
+// and one nothing uses outside tests is deleted; one semanticquery itself
+// uses stays.
 func TestSingleRuleQueries(t *testing.T) {
 	root := layout(t)
 	write(t, root, "internal/inspection/semanticquery/query.go", `package semanticquery
@@ -334,7 +335,10 @@ func use() { sq.Single(); sq.Inner(); _ = sq.Limit; _ = local.Field }
 			t.Errorf("%s not reported: %v", name, problems)
 		}
 	}
-	if len(problems) != 2 {
+	if !strings.Contains(got, "Unused has no user outside tests") {
+		t.Errorf("Unused not reported: %v", problems)
+	}
+	if len(problems) != 3 {
 		t.Fatalf("%v", problems)
 	}
 }

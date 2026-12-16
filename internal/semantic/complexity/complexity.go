@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 // Dimension describes one independent input size.
@@ -116,13 +115,6 @@ func join(cs []cost) string {
 		terms[i] = strings.TrimSuffix(strings.TrimPrefix(t, "O("), ")")
 	}
 	return "O(" + strings.Join(terms, " + ") + ")"
-}
-
-// Analyze estimates each declared callable for the latest supported PHP version
-// without modifying its syntax tree.
-// Unresolved operations and recursion remain explicit unknowns.
-func Analyze(files []*syntax.File) []Result {
-	return AnalyzeSnapshot(files, BuildScanSnapshot(files, nil, phpversion.Max))
 }
 
 // AnalyzeSnapshot estimates each declared callable against the scan facts

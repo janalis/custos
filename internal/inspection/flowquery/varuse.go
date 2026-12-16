@@ -275,15 +275,3 @@ func (w *varWalker) node(n syntax.Node) {
 	}
 	syntax.Children(n, w.node)
 }
-
-// CountVarAccesses returns the number of reads and writes in accesses.
-func CountVarAccesses(accesses []VarAccess) (reads, writes int) {
-	for _, a := range accesses {
-		if a.Write {
-			writes++
-		} else {
-			reads++
-		}
-	}
-	return reads, writes
-}

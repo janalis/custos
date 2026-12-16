@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"runtime"
+	"sync"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	inspections "github.com/janalis/custos/internal/inspection/catalogue"
@@ -51,19 +52,15 @@ func releaseVersion(version string, embedded bool) string {
 	return version
 }
 
-// extra holds the rules a program embedding custos adds to the catalogue
-// (see RunWith).
-var extra []analysis.Rule
-
-// rulesWithExtra returns the registered rules followed by the extra ones.
-func rulesWithExtra() []analysis.Rule {
+// rulesWithExtra returns the registered rules followed by extra, the rules
+// a program embedding custos adds to the catalogue (see RunWith).
+func rulesWithExtra(extra []analysis.Rule) []analysis.Rule {
 	base := registry()
 	return append(base[:len(base):len(base)], extra...)
 }
 
 // RunWith is Run with rules added to the catalogue, for programs that build
-// their own custos binary with rules written in Go. It is not safe to call
-// concurrently with different rules.
+// their own custos binary with rules written in Go.
 //
 // Such a program is not a custos release: it neither checks for updates
 // nor replaces itself with one (self-update).
@@ -71,12 +68,14 @@ func RunWith(version string, args []string, stdin io.Reader, stdout, stderr io.W
 	return run(version, args, stdin, stdout, stderr, rules, true)
 }
 
+// memProfileOff turns allocation sampling off once per process: unless
+// --memprofile turns it on, it would only cost the deep recursive stacks
+// of the analysis a few percent. The rate is the process's, so runs at
+// once (see RunWith) set it once.
+var memProfileOff sync.Once
+
 func run(version string, args []string, stdin io.Reader, stdout, stderr io.Writer, rules []analysis.Rule, embedded bool) int {
-	extra = rules
-	defer func() { extra = nil }()
-	// Allocation sampling is off unless --memprofile turns it on: it would
-	// only cost the deep recursive stacks of the analysis a few percent.
-	runtime.MemProfileRate = 0
+	memProfileOff.Do(func() { runtime.MemProfileRate = 0 })
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return 2
@@ -87,15 +86,15 @@ func run(version string, args []string, stdin io.Reader, stdout, stderr io.Write
 	case "analyse", "analyze":
 		tuneGC()
 		notice := startUpdateNotice(releaseVersion(version, embedded), stderr)
-		code, err = cmdAnalyse(args[1:], stdout, stderr)
+		code, err = cmdAnalyse(args[1:], stdout, stderr, rules)
 		notice.finish(stderr)
 	case "fix":
 		tuneGC()
 		notice := startUpdateNotice(releaseVersion(version, embedded), stderr)
-		code, err = cmdFix(args[1:], stdout, stderr)
+		code, err = cmdFix(args[1:], stdout, stderr, rules)
 		notice.finish(stderr)
 	case "format":
-		code, err = cmdFormat(args[1:], stdin, stdout, stderr)
+		code, err = cmdFormat(args[1:], stdin, stdout, stderr, rules)
 	case "self-update":
 		if embedded {
 			code, err = 2, errors.New("self-update installs the stock custos release; rebuild this program to update it")
@@ -103,15 +102,15 @@ func run(version string, args []string, stdin io.Reader, stdout, stderr io.Write
 		}
 		code, err = cmdSelfUpdate(version, args[1:], stdout, stderr)
 	case "rules":
-		err = cmdRules(args[1:], stdout, stderr)
+		err = cmdRules(args[1:], stdout, stderr, rules)
 	case "test-rules":
-		code, err = cmdTestRules(args[1:], stdout, stderr)
+		code, err = cmdTestRules(args[1:], stdout, stderr, rules)
 	case "explain":
-		err = cmdExplain(args[1:], stdout)
+		err = cmdExplain(args[1:], stdout, rules)
 	case "mcp":
-		err = cmdMCP(version, args[1:], stdin, stdout, stderr)
+		err = cmdMCP(version, args[1:], stdin, stdout, stderr, rules)
 	case "lsp":
-		err = cmdLSP(version, args[1:], stdin, stdout, stderr)
+		err = cmdLSP(version, args[1:], stdin, stdout, stderr, rules)
 	case "version", "--version":
 		fmt.Fprintln(stdout, "custos", version)
 	case "-h", "--help", "help":

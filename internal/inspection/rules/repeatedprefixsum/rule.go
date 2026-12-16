@@ -41,7 +41,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input := p.Var.Name
-	if superglobal(input) {
+	if syntax.Superglobal(input) {
 		return
 	}
 	init := astquery.PlainAssignStmt(fn.Body.Stmts[0])
@@ -50,7 +50,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if out == "" || out == input || superglobal(out) || !ok || len(empty.Items) != 0 {
+	if out == "" || out == input || syntax.Superglobal(out) || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.For)
@@ -62,7 +62,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	counter := astquery.BareVariableName(start.Var)
-	if counter == "" || counter == input || counter == out || superglobal(counter) {
+	if counter == "" || counter == input || counter == out || syntax.Superglobal(counter) {
 		return
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
@@ -136,12 +136,4 @@ func fix(ctx *analysis.Context, fn *syntax.Function, input string) []diagnostic.
 	return []diagnostic.Fix{{Title: "Maintain a checked running prefix total", Risky: true, Edits: func() []diagnostic.TextEdit {
 		return []diagnostic.TextEdit{{Span: span, NewText: replacement}}
 	}}}
-}
-
-func superglobal(name string) bool {
-	switch name {
-	case "GLOBALS", "_SERVER", "_GET", "_POST", "_FILES", "_COOKIE", "_SESSION", "_REQUEST", "_ENV":
-		return true
-	}
-	return false
 }

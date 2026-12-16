@@ -12,13 +12,13 @@
 //     [CtorAssignsProperty] describe how a variable or property is written;
 //   - variable use: [VarAccesses] lists reads and writes of a variable in one
 //     scope, treating closure imports and arrow functions as captures;
-//   - values: [PossibleValues], [PossibleValuesReaching] and
-//     [PossibleValuesComplete] collect the expressions a value may come from.
+//   - values: [PossibleValuesWithReferences], [PossibleValuesReaching] and
+//     [CompleteValuesWithReferences] collect the expressions a value may come
+//     from.
 //
-// Results are conservative. An empty value set from [PossibleValues] may mean
-// "unknown"; consumers that would report on an empty set use the Known
-// variants, which return known == false when a write cannot be followed, and
-// stay silent then. [PossibleValuesComplete] is for consumers that need every
+// Results are conservative. The Known variants return known == false when a
+// write cannot be followed, and consumers stay silent then.
+// [CompleteValuesWithReferences] is for consumers that need every
 // value: when complete is false the candidates must not be relied upon.
 // Unsupported constructs, unknown argument bindings and exhausted work bounds
 // make a result unknown or incomplete rather than authorize a finding.

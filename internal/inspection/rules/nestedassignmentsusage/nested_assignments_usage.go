@@ -147,11 +147,8 @@ func naSuperglobalElement(e syntax.Expr) bool {
 	if !ok {
 		return false
 	}
-	switch name, _ := astquery.PlainVariableName(d.Var); name {
-	case "_SESSION", "_GET", "_POST", "_COOKIE", "_SERVER", "_ENV", "_FILES", "_REQUEST", "GLOBALS":
-		return true
-	}
-	return false
+	name, _ := astquery.PlainVariableName(d.Var)
+	return syntax.Superglobal(name)
 }
 
 // naSimpleValue implements F1.

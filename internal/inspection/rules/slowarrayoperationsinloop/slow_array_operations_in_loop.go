@@ -552,16 +552,13 @@ func forMeasuredParts(e syntax.Expr, out []syntax.Expr) []syntax.Expr {
 	return out
 }
 
-// forSuperglobals are the variables every scope shares.
-var forSuperglobals = []string{"GLOBALS", "_GET", "_POST", "_COOKIE", "_REQUEST", "_SERVER", "_SESSION", "_ENV", "_FILES"}
-
 // forSharedVariable reports whether code called from the loop f can write
 // the plain variable name: it lives outside the function (top-level code,
 // `global`, `static`, a superglobal) or is bound to a variable of the caller
 // (by-reference parameter or closure capture).
 func forSharedVariable(f *syntax.For, name string) bool {
 	scope := syntax.EnclosingFuncLike(f)
-	if scope == nil || slices.Contains(forSuperglobals, name) {
+	if scope == nil || syntax.Superglobal(name) {
 		return true
 	}
 	shared := false

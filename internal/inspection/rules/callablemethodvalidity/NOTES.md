@@ -3,7 +3,7 @@
 ## Value discovery
 
 The spec's value discovery (D3) is `semanticquery.DiscoverValues`, the
-index-aware variant of `flowquery.PossibleValues`. Several other rules reuse
+index-aware variant of `flowquery.PossibleValuesWithReferences`. Several other rules reuse
 it, so changes there are shared. It collects the candidate value expressions
 of an expression, visiting each once with parentheses stripped:
 

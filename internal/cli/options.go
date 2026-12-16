@@ -32,6 +32,8 @@ type common struct {
 	parseOnce  bool
 	complexity bool
 	allowRisky bool
+	// extra are the rules a program embedding custos adds (see RunWith).
+	extra []analysis.Rule
 	// rules narrows the registered rules (custom ones included) to those
 	// the command may run; nil runs every one.
 	rules func([]analysis.Rule) []analysis.Rule
@@ -53,8 +55,8 @@ func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {
 	return fs
 }
 
-func newCommon(name string, stderr io.Writer) *common {
-	c := &common{fs: newFlagSet(name, stderr)}
+func newCommon(name string, stderr io.Writer, extra []analysis.Rule) *common {
+	c := &common{fs: newFlagSet(name, stderr), extra: extra}
 	c.fs.StringVar(&c.style, "comparison-style", "", "operand order in comparisons: regular or yoda (default: custos.json)")
 	c.fs.StringVar(&c.php, "php", "", "target PHP version (default: custos.json, composer.json, else "+phpversion.Default.String()+")")
 	c.fs.StringVar(&c.configDir, "config", "", "directory to look for custos.json (default: first path)")
@@ -80,7 +82,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 		return nil, err
 	}
 	paths := c.fs.Args()
-	cfg, err := loadConfig(c.configDir, paths, c.php)
+	cfg, err := loadConfig(c.configDir, paths, c.php, c.extra)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +104,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 	acfg.ProjectPath = project.DiskProjectPaths(cfg.Root)
 	if c.only != "" {
 		for _, id := range strings.Split(c.only, ",") {
-			m, ok := analysis.Lookup(cfg.Registry(extra), strings.TrimSpace(id))
+			m, ok := analysis.Lookup(cfg.Registry(c.extra), strings.TrimSpace(id))
 			if !ok {
 				return nil, fmt.Errorf("unknown rule %q", id)
 			}
@@ -120,7 +122,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 	if c.exclude != "" {
 		exclude = append(exclude, strings.Split(c.exclude, ",")...)
 	}
-	rules := cfg.Registry(rulesWithExtra())
+	rules := cfg.Registry(rulesWithExtra(c.extra))
 	if c.complexity {
 		rules = project.ComplexityRules(rules, acfg.Rules)
 		acfg.EnableAll = true
@@ -138,7 +140,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 // loadConfig loads the configuration from configDir, else from the first
 // path (its directory when it names a file), else from the working
 // directory; php, unless empty, overrides the target version.
-func loadConfig(configDir string, paths []string, php string) (*config.Config, error) {
+func loadConfig(configDir string, paths []string, php string, extra []analysis.Rule) (*config.Config, error) {
 	dir := configDir
 	if dir == "" {
 		dir = "."

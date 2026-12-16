@@ -10,7 +10,6 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/flow"
-	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // Options contains resolved configuration; adapters own flags and settings.
@@ -69,6 +68,15 @@ func Open(rules []analysis.Rule, opt Options) (*Project, error) {
 	return &Project{Engine: engine, Files: files, Options: opt}, nil
 }
 
+// WithRecorded makes the project's checks see the findings recorded tells
+// a baseline hides (see analysis.Engine.WithRecorded), and keys the
+// findings cache on key, which names that baseline: both change together,
+// or cached findings computed under another baseline would be reused.
+func (p *Project) WithRecorded(recorded analysis.Recorded, key string) {
+	p.Engine = p.Engine.WithRecorded(recorded)
+	p.Options.RecordedKey = key
+}
+
 // phpSource reports whether a discovered file is analyzed as PHP rather
 // than as a file a rule requested by name (composer.json).
 func phpSource(path string, patterns []string) bool {
@@ -120,7 +128,7 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 			php, at = append(php, f), append(at, i)
 		}
 	}
-	inferOpt := infer.Options{Assertions: p.Options.Analysis.Flow.Assertions}
+	inferOpt := p.Options.Analysis.Flow.Infer()
 	var cache *SymbolCache
 	if p.Options.Cache != "" {
 		cache = OpenSymbolCache(p.Options.Cache, p.Options.Root, p.Options.Parse, inferOpt)

@@ -108,7 +108,7 @@ func uaDeclaresMethod(ctx *analysis.Context, recv syntax.Expr) bool {
 	return false
 }
 
-// uaValues is flowquery.PossibleValues where a local variable that the
+// uaValues is flowquery.PossibleValuesWithReferences where a local variable that the
 // scope also rebinds other than by a plain assignment makes the result
 // unknown (nil).
 func uaValues(ctx *analysis.Context, e syntax.Expr) []syntax.Expr {

@@ -56,7 +56,7 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 			"definitionProvider":              true,
 			"workspaceSymbolProvider":         true,
 		},
-		"serverInfo": map[string]any{"name": "custos", "version": Version},
+		"serverInfo": map[string]any{"name": "custos", "version": s.version},
 	}, nil
 }
 
@@ -93,9 +93,6 @@ func (s *Server) configurationFailed(err error) {
 
 // registry returns the rules served (overridable in tests).
 var registry = catalogue.All
-
-// Version is reported in serverInfo (set by main).
-var Version = "dev"
 
 // loadConfig loads custos.json and the editor settings over it.
 func (s *Server) loadConfig() (*config.Config, error) {
@@ -453,7 +450,13 @@ var watchedNames = watchedBases
 // files the client is asked to report: the format settings, the baseline
 // and the configuration's other inputs.
 func watchedBases(cfg *config.Config, root string) []string {
-	bases := []string{".editorconfig", ".php-cs-fixer.php", ".php-cs-fixer.dist.php", "mago.toml", "mago.dist.toml"}
+	// pint.json is a JSON file, which the client reports anyway.
+	bases := []string{".editorconfig"}
+	for _, name := range config.ToolFiles {
+		if !strings.HasSuffix(name, ".json") {
+			bases = append(bases, name)
+		}
+	}
 	if p := baselinePath(cfg); p != "" {
 		bases = append(bases, filepath.Base(p))
 	}

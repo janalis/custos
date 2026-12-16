@@ -23,7 +23,7 @@ func Extract(file *syntax.File, ix *index.Index, php phpversion.Version, snapsho
 // file: one passed to ExtractWith or ReextractWith for several summaries of
 // the file keeps what it inferred from one to the next.
 func NewTypes(file *syntax.File, ix *index.Index, php phpversion.Version, options Options) *infer.Env {
-	return infer.NewEnv(file, names.New(file), ix, php, infer.Options{Assertions: options.Assertions})
+	return infer.NewEnv(file, names.New(file), ix, php, options.Infer())
 }
 
 // ExtractWith is Extract inferring types with types (see NewTypes), which

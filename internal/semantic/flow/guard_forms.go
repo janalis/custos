@@ -222,12 +222,6 @@ func falsyConstant(x syntax.Expr) bool {
 	return false
 }
 
-// negatedOrder is the ordering comparison that holds where one fails.
-var negatedOrder = map[syntax.TokenKind]syntax.TokenKind{
-	syntax.TGreater: syntax.TIsSmallerOrEqual, syntax.TIsSmallerOrEqual: syntax.TGreater,
-	syntax.TLess: syntax.TIsGreaterOrEqual, syntax.TIsGreaterOrEqual: syntax.TLess,
-}
-
 // nonEmptyText returns the argument of strlen() or mb_strlen() when
 // comparison n, holding as truth says, bounds its length to at least one
 // (`strlen($s) > 0`, `48 > strlen($s)` that does not hold): false reads as
@@ -244,7 +238,7 @@ func (e *Env) nonEmptyText(n *syntax.Binary, truth bool) syntax.Expr {
 		return nil
 	}
 	if !truth {
-		op = negatedOrder[op]
+		op = syntax.NegatedComparison[op]
 	}
 	text, known := literalText(bound)
 	if !known {

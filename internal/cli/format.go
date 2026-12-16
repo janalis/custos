@@ -12,6 +12,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
+
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/output/diff"
@@ -49,7 +51,7 @@ func (s setFlag) Set(arg string) error {
 	return nil
 }
 
-func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
 	o := formatOptions{set: setFlag{}}
 	fs := newFlagSet("format", stderr)
 	fs.BoolVar(&o.check, "check", false, "write nothing; list what would change and exit 1 if a file would change")
@@ -85,7 +87,7 @@ func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, e
 	if o.stdin && o.stdinPath != "" {
 		where = []string{o.stdinPath}
 	}
-	cfg, err := loadConfig(o.configDir, where, o.php)
+	cfg, err := loadConfig(o.configDir, where, o.php, extra)
 	if err != nil {
 		return 2, err
 	}

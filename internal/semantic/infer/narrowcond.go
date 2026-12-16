@@ -504,18 +504,11 @@ var mirrorOrder = map[syntax.TokenKind]syntax.TokenKind{
 	syntax.TIsSmallerOrEqual: syntax.TIsGreaterOrEqual, syntax.TIsGreaterOrEqual: syntax.TIsSmallerOrEqual,
 }
 
-// negatedOrder is the comparison holding where op fails (`!($x < 1)` reads
-// `$x >= 1`).
-var negatedOrder = map[syntax.TokenKind]syntax.TokenKind{
-	syntax.TLess: syntax.TIsGreaterOrEqual, syntax.TIsGreaterOrEqual: syntax.TLess,
-	syntax.TGreater: syntax.TIsSmallerOrEqual, syntax.TIsSmallerOrEqual: syntax.TGreater,
-}
-
 // orderBounds is the interval of values x satisfying `x op v` (op a
 // relational operator) when truthy, its complement otherwise.
 func orderBounds(op syntax.TokenKind, v int64, truthy bool) (lo, hi int64) {
 	if !truthy {
-		op = negatedOrder[op]
+		op = syntax.NegatedComparison[op]
 	}
 	switch op {
 	case syntax.TLess:

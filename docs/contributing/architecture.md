@@ -697,17 +697,23 @@ follow the [naming scheme](./fixtures#files) without sidecars that restate
 the defaults. It also holds each spec's `kind` to the rule's `Semantic()` and `Flow()`
 markers, and inspection code to `AtLeast`/`Below` for PHP version gates.
 PHP, semantic, diagnostic, analysis and fixing packages cannot depend on CLI,
-LSP, reporting, project orchestration or filesystem adapters. The MCP adapter
-may use project operations, fixing, analysis contracts, rule metadata, the
-diff renderer and `safeio`, but not the catalogue or the report formats: the
-CLI hands it the inspection list. Those analysis packages cannot import the
+LSP, reporting, project orchestration or filesystem adapters. Project
+orchestration may use the PHP, semantic, diagnostic, fixing, format and
+platform packages, analysis contracts, rule metadata and custom rules, but
+never an adapter, the catalogue, an inspection or a test harness. The MCP
+adapter may use project operations, fixing, analysis contracts, rule
+metadata, the formatter, the diff renderer, `safeio`, and the PHP and
+semantic packages its type and symbol answers read, but not the catalogue
+or the report formats: the CLI hands it the inspection list. Those analysis packages cannot import the
 standard packages that reach the system (`os`, `os/...`, `syscall`, `net`,
 `net/http`): what a rule needs from outside the source, such as the project
 root of a file (`Context.ProjectPath`), comes from the adapter through the
 analysis configuration. A package missing from the tool's table may import
 nothing internal until it is added there. An exported `astquery`,
 `flowquery` or `semanticquery` declaration that a single inspection uses is
-reported: it belongs in that inspection's package. Test imports may cross boundaries
+reported: it belongs in that inspection's package. One that only tests use
+is reported too: delete it, or move a shorthand the tests read into an
+`export_test.go`. Test imports may cross boundaries
 to exercise complete execution paths.
 
 ## Extending features

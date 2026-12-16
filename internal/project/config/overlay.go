@@ -82,5 +82,5 @@ func (c *Config) Parse() syntax.Options {
 
 // Infer returns the options type inference runs with.
 func (c *Config) Infer() infer.Options {
-	return infer.Options{Assertions: c.Flow.Assertions}
+	return c.Flow.Infer()
 }

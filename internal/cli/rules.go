@@ -10,7 +10,7 @@ import (
 	"github.com/janalis/custos/internal/project/config"
 )
 
-func cmdRules(args []string, stdout, stderr io.Writer) error {
+func cmdRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) error {
 	fs := newFlagSet("rules", stderr)
 	asJSON := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {

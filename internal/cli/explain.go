@@ -10,7 +10,7 @@ import (
 	"github.com/janalis/custos/internal/project/config"
 )
 
-func cmdExplain(args []string, stdout io.Writer) error {
+func cmdExplain(args []string, stdout io.Writer, extra []analysis.Rule) error {
 	if len(args) != 1 {
 		return errors.New("usage: custos explain <rule>")
 	}
