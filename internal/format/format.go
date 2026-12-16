@@ -126,8 +126,7 @@ func sourceOnce(path string, src []byte, opt Options) (Result, bool) {
 	if !e.template {
 		e.layout()
 	}
-	e.trailingCommas()
-	out, changes := e.emit()
+	out, changes := e.output(e.trailingCommas())
 	changes = append(changes, e.longLineReports(out)...)
 	if string(out) == string(src) {
 		return Result{Output: src, Changes: changes}, false

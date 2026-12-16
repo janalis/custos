@@ -565,33 +565,36 @@ func (e *engine) joinedWidth(o, c, skip int, out []byte) int {
 }
 
 // layout wraps long lines and joins fitting lists, rendering the file to
-// measure lines after each round.
+// measure lines after each round. The last rendering is kept: a step that
+// changes anything after it drops it.
 func (e *engine) layout() {
 	if e.s.Wrap == "long" && e.s.LineLength > 0 {
 		for range 8 {
 			e.trailingCommas()
-			out, _ := e.emit()
-			if !e.wrapLong(out) {
+			if !e.wrapLong(e.render()) {
 				break
 			}
+			e.rendered = nil
 			e.signatureBraces()
 			e.indentation()
 		}
 	}
 	if e.s.ParameterAttributeLine && e.parameterAttributes() {
+		e.rendered = nil
 		e.indentation()
 	}
 	if e.s.SingleLineClassDefinition && e.hasClassDefinition() {
-		if out, _ := e.emit(); e.classDefinitions(out) {
+		if e.classDefinitions(e.render()) {
+			e.rendered = nil
 			e.indentation()
 		}
 	}
 	if e.s.JoinFittingLists && e.s.LineLength > 0 {
 		for range 8 { // joining an inner list can make the outer one fit
-			out, _ := e.emit()
-			if !e.joinFitting(out) {
+			if !e.joinFitting(e.render()) {
 				break
 			}
+			e.rendered = nil
 			e.indentation()
 		}
 	}

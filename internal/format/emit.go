@@ -18,6 +18,35 @@ type chunk struct {
 	group   int
 }
 
+// rendering is the output of emit.
+type rendering struct {
+	out     []byte
+	changes []Change
+}
+
+// render emits the file, keeps the result for output and returns the
+// output.
+func (e *engine) render() []byte {
+	out, changes := e.emit()
+	e.rendered = &rendering{out, changes}
+	return out
+}
+
+// output returns the file's output and edits: layout's last rendering when
+// nothing has changed since, changed included, else a new one.
+func (e *engine) output(changed bool) ([]byte, []Change) {
+	if k := e.rendered; k != nil && !changed {
+		if keptCheck != nil {
+			keptCheck(e, k)
+		}
+		return k.out, k.changes
+	}
+	return e.emit()
+}
+
+// keptCheck, set by tests, compares a kept rendering with a new one.
+var keptCheck func(e *engine, k *rendering)
+
 // emit renders the file and the edits it makes.
 func (e *engine) emit() ([]byte, []Change) {
 	var out strings.Builder

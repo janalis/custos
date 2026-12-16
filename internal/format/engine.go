@@ -17,8 +17,9 @@ type engine struct {
 	php phpversion.Version // the configured version, for version-gated rewrites
 	lex phpversion.Version // the version the source parsed with, for lexing text
 
-	srcUnit int // the source's indentation unit, once measured
-	toks    []syntax.Token
+	srcUnit  int        // the source's indentation unit, once measured
+	rendered *rendering // layout's last rendering, while nothing has changed since
+	toks     []syntax.Token
 
 	// Per token (index into toks).
 	role      []role

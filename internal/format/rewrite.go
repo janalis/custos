@@ -264,8 +264,10 @@ func (e *engine) listKind(o int) (string, bool) {
 }
 
 // trailingCommas adds the trailing comma of lists split over several
-// lines and removes it from lists on one line.
-func (e *engine) trailingCommas() {
+// lines and removes it from lists on one line, and reports whether it
+// changed anything.
+func (e *engine) trailingCommas() bool {
+	changed := false
 	for o := range e.sig {
 		if !opener(e.kind(o)) || e.match[o] <= o+1 {
 			continue
@@ -284,15 +286,20 @@ func (e *engine) trailingCommas() {
 		single := !multi && e.oneLine(o, c)
 		switch {
 		case multi && !hasComma && ok && contains(e.s.TrailingComma, kind) && last > o:
-			if e.kind(last) == syntax.TComma || e.frozenUnit(last) || strings.HasSuffix(e.text[last], ",") || e.restoreComma(last, c) {
+			if e.kind(last) == syntax.TComma || e.frozenUnit(last) || strings.HasSuffix(e.text[last], ",") {
 				continue
 			}
-			e.rewrite(last, e.text[last]+",", "trailing_comma")
+			changed = true
+			if !e.restoreComma(last, c) {
+				e.rewrite(last, e.text[last]+",", "trailing_comma")
+			}
 		case single && hasComma && !e.s.SingleLineTrailingComma && e.kind(last-1) != syntax.TComma && last-1 > o:
+			changed = true
 			e.remove(last, "single_line_trailing_comma")
 			e.gaps[last+1].drop = false // the space before the closing bracket follows the spacing rules
 		}
 	}
+	return changed
 }
 
 // restoreComma brings back the comma between last and c that an earlier
