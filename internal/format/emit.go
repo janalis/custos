@@ -39,8 +39,10 @@ func (e *engine) emit() ([]byte, []Change) {
 		changes = append(changes, Change{Rule: c.rule, Start: c.start, End: c.end, New: c.text, Group: c.group})
 	}
 	e.outPos = make([]int, len(e.sig))
+	var buf []chunk // reused: most gaps render as one chunk
 	for k := range e.sig {
-		for _, c := range e.gapChunks(k) {
+		buf = e.gapChunks(buf[:0], k)
+		for _, c := range buf {
 			add(c)
 		}
 		e.outPos[k] = out.Len()
@@ -50,32 +52,30 @@ func (e *engine) emit() ([]byte, []Change) {
 	return []byte(out.String()), changes
 }
 
-// gapChunks renders gap k.
-func (e *engine) gapChunks(k int) []chunk {
+// gapChunks appends the chunks rendering gap k to out.
+func (e *engine) gapChunks(out []chunk, k int) []chunk {
 	g := &e.gaps[k]
-	orig := string(e.src[g.start:g.end])
 	switch {
 	case g.start == g.end && k == 0:
-		return nil
+		return out
 	case e.verbatim(k):
-		return []chunk{{start: g.start, end: g.end, text: orig}}
+		return append(out, chunk{start: g.start, end: g.end, text: string(e.src[g.start:g.end])})
 	case e.final == k:
-		return e.finalChunks(k)
+		return append(out, e.finalChunks(k)...)
 	case e.final >= 0 && k > e.final:
-		return []chunk{{start: g.start, end: g.end, text: "", rule: e.textRule[k-1], group: e.group[k-1]}}
+		return append(out, chunk{start: g.start, end: g.end, text: "", rule: e.textRule[k-1], group: e.group[k-1]})
 	case g.drop:
 		// A dropped gap borders a removed unit, which carries the rule.
 		rule, group := e.textRule[k], e.group[k]
 		if k > 0 && e.deleted[k-1] {
 			rule, group = e.textRule[k-1], e.group[k-1]
 		}
-		return []chunk{{start: g.start, end: g.end, text: "", rule: rule, group: group}}
+		return append(out, chunk{start: g.start, end: g.end, text: "", rule: rule, group: group})
 	}
 	prevNL := k > 0 && endsLine(e.text[k-1])
 	if !g.comment {
-		return []chunk{e.wsChunk(k, g.start, g.end, e.leadBreaks(g), g.rule, prevNL, g.toComment)}
+		return append(out, e.wsChunk(k, g.start, g.end, e.leadBreaks(g), g.rule, prevNL, g.toComment))
 	}
-	var out []chunk
 	for i, p := range g.pieces {
 		if p.comment {
 			if i == 0 && prevNL && e.want[k] != keepLevel {

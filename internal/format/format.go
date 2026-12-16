@@ -311,8 +311,9 @@ func (e *engine) statementAt(off uint32) syntax.Node {
 // significant tokens apart from the rewrites, and no syntax error.
 func (e *engine) verify(out []byte) string {
 	got := significant(out, e.lex)
-	var want []syntax.Token
-	var wantText []string
+	// The source normally has as many tokens as the output.
+	want := make([]syntax.Token, 0, len(got))
+	wantText := make([]string, 0, len(got))
 	var batch strings.Builder
 	flush := func() {
 		if batch.Len() == 0 {

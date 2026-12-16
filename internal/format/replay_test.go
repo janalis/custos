@@ -1,7 +1,9 @@
 package format
 
 import (
+	"math/rand/v2"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -32,5 +34,53 @@ func TestComposeReplays(t *testing.T) {
 	got := apply(src, compose(first, second, out))
 	if string(got) != string(out) {
 		t.Fatalf("compose replays %q, want %q (mid %q)", got, out, mid)
+	}
+}
+
+// randomEdits returns sorted edits of a text of n bytes that never
+// overlap; some insert, some delete and some touch the previous one.
+func randomEdits(r *rand.Rand, n int) []Change {
+	var cs []Change
+	for pos := 0; pos < n; {
+		start := pos + r.IntN(4)
+		if start > n {
+			break
+		}
+		end := min(start+r.IntN(3), n)
+		cs = append(cs, Change{Rule: "r", Start: uint32(start), End: uint32(end), New: strings.Repeat("x", r.IntN(3))})
+		pos = end
+		if start == end {
+			pos++ // one insertion per offset
+		}
+	}
+	return cs
+}
+
+func TestComposeReplaysRandomEdits(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for range 2000 {
+		src := []byte(strings.Repeat("abcdefghij", 1+r.IntN(4)))
+		first := randomEdits(r, len(src))
+		mid := apply(src, first)
+		second := randomEdits(r, len(mid))
+		out := apply(mid, second)
+		if got := apply(src, compose(first, second, out)); string(got) != string(out) {
+			t.Fatalf("compose replays %q, want %q\nfirst %+v\nsecond %+v", got, out, first, second)
+		}
+	}
+}
+
+// BenchmarkCompose composes two passes of many edits, as in a large file
+// both passes change throughout.
+func BenchmarkCompose(b *testing.B) {
+	r := rand.New(rand.NewPCG(1, 2))
+	src := []byte(strings.Repeat("abcdefghij", 20000))
+	first := randomEdits(r, len(src))
+	mid := apply(src, first)
+	second := randomEdits(r, len(mid))
+	out := apply(mid, second)
+	b.ReportAllocs()
+	for b.Loop() {
+		compose(first, second, out)
 	}
 }

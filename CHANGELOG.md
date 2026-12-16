@@ -35,6 +35,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `get_defined_functions()` call.
 - `custos test-rules -h` names the default of `--config`, the current
   directory.
+- `custos format` no longer slows down quadratically on large files it
+  changes in two passes: a generated 680 KB file took 1.2 s, now 0.33 s.
+  Every file also allocates less.
 
 ## [0.3.4] - 2026-12-16
 
