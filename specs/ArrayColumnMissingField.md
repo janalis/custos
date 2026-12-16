@@ -31,7 +31,7 @@ Detect array_column on a literal array of literal rows when at least one row has
 
 ## Fix
 
-No automatic fix: whether to omit, reject, or substitute missing rows is an application decision.
+None: whether to omit, reject, or substitute missing rows is an application decision.
 
 ## Options
 

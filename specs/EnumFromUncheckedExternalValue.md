@@ -33,7 +33,7 @@ Detect a resolved backed enum from call with a request-derived backing value not
 
 ## Fix
 
-No automatic fix: choosing null fallback versus throwing is a caller contract.
+None: choosing null fallback versus throwing is a caller contract.
 
 ## Options
 

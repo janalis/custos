@@ -39,7 +39,7 @@ Detect a closure writing a scalar captured by value when that closure is invoked
 
 ## Fix
 
-No automatic fix: changing capture semantics can affect lifetime and subsequent calls.
+None: changing capture semantics can affect lifetime and subsequent calls.
 
 ## Options
 

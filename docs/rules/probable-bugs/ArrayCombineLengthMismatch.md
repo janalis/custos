@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: missing data cannot be invented.
+None: missing data cannot be invented.
 
 ## PHP versions
 

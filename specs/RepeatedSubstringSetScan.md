@@ -34,7 +34,7 @@ B includes one plus every pattern byte length. T includes one plus every text by
 
 ## Fix
 
-No quick-fix. An Aho–Corasick automaton built once from the patterns, with failure links and a transition per byte, lets each text be scanned in a single left-to-right pass that stops at the first terminal state, for O(B+T) time and memory proportional to the pattern bytes times the byte alphabet. It assumes every entry of both arrays is a string and pays off only when both lists are large enough to amortize construction. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. An Aho–Corasick automaton built once from the patterns, with failure links and a transition per byte, lets each text be scanned in a single left-to-right pass that stops at the first terminal state, for O(B+T) time and memory proportional to the pattern bytes times the byte alphabet. It assumes every entry of both arrays is a string and pays off only when both lists are large enough to amortize construction. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## Options
 
@@ -69,4 +69,4 @@ function substringFlags(array $texts, array $patterns)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

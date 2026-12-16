@@ -48,7 +48,7 @@ Two by-value foreach loops traverse the same collection with distinct key and va
 
 ## Fix
 
-No quick-fix. A single pass can record each value in a seen-set array keyed by the value and return true as soon as a value is already present, for expected O(n) time and O(n) extra memory. Array keys only stand in for strict comparison when every value is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Validating that at runtime and keeping the nested loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. A single pass can record each value in a seen-set array keyed by the value and return true as soon as a value is already present, for expected O(n) time and O(n) extra memory. Array keys only stand in for strict comparison when every value is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Validating that at runtime and keeping the nested loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

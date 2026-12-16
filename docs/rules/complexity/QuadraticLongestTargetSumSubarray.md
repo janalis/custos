@@ -55,7 +55,7 @@ Count resolves to the global builtin with one ordinary positional argument. All 
 
 ## Fix
 
-No quick-fix. A hand-written version walks the list once with a running prefix sum and a hash map from each prefix sum to the earliest position where it appeared, starting with sum zero at position minus one. At each position it looks up the current prefix minus the target, keeps the longest distance found, and records the current prefix only if it is new. That takes expected O(n) time with O(n) extra memory, for integer values whose sums cannot overflow. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loops for other values, would add more code than it removes.
+None. A hand-written version walks the list once with a running prefix sum and a hash map from each prefix sum to the earliest position where it appeared, starting with sum zero at position minus one. At each position it looks up the current prefix minus the target, keeps the longest distance found, and records the current prefix only if it is new. That takes expected O(n) time with O(n) extra memory, for integer values whose sums cannot overflow. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loops for other values, would add more code than it removes.
 
 ## PHP versions
 

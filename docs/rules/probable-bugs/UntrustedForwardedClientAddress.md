@@ -49,7 +49,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: trusted proxy addresses and forwarding-chain policy must be supplied by deployment configuration.
+None: trusted proxy addresses and forwarding-chain policy must be supplied by deployment configuration.
 
 ## PHP versions
 

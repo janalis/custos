@@ -32,7 +32,7 @@ All parameters, output and iteration locals must have distinct ordinary names.
 
 ## Fix
 
-No quick-fix. When both arrays hold only strings without references, index the prefix bytes once in a trie, marking a node terminal where a prefix ends, then walk each text from its first byte until a terminal node or a missing edge. With B the sum of one plus each prefix byte length and T the sum of one plus each text byte count examined, this takes O(B+T) expected time and O(B) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate every entry and keep the original loops as a fallback, adding more code than it removes.
+None. When both arrays hold only strings without references, index the prefix bytes once in a trie, marking a node terminal where a prefix ends, then walk each text from its first byte until a terminal node or a missing edge. With B the sum of one plus each prefix byte length and T the sum of one plus each text byte count examined, this takes O(B+T) expected time and O(B) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate every entry and keep the original loops as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -67,4 +67,4 @@ function prefixFlags(array $texts, array $prefixes)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

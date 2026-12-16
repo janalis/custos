@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 // TestHostileRepository runs analyse and fix on a repository whose files try
@@ -47,7 +49,7 @@ func TestHostileRepository(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(30 * time.Second):
+	case <-time.After(testbudget.Of(30 * time.Second)):
 		t.Fatal("custos hung on a hostile repository")
 	}
 	if b, _ := os.ReadFile(outside); string(b) != victim {

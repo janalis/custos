@@ -32,7 +32,7 @@ Send one consistent Content-Length value.
 
 ## Fix
 
-No automatic fix. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
+None. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
 
 ## Options
 

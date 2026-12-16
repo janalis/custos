@@ -3,7 +3,7 @@ id: LoopInvariantStringReplacement
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # LoopInvariantStringReplacement
@@ -57,4 +57,4 @@ function replaced(array $items)
 
 ## Divergences
 
-Native rule with no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

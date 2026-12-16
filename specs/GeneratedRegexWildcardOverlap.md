@@ -3,7 +3,7 @@ id: GeneratedRegexWildcardOverlap
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # GeneratedRegexWildcardOverlap
@@ -35,7 +35,7 @@ Disabled by default and selected by complexity analysis; ordinary suppression, b
 
 ## Fix
 
-No quick-fix: collapsing wildcards may affect matching or capture semantics.
+None: collapsing wildcards may affect matching or capture semantics.
 
 ## Options
 
@@ -64,4 +64,4 @@ function matchParts($parts, $text)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

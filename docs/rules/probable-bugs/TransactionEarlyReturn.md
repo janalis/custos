@@ -50,7 +50,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: choose commit or rollback explicitly according to the transaction contract.
+None: choose commit or rollback explicitly according to the transaction contract.
 
 ## PHP versions
 

@@ -53,7 +53,7 @@ A wrapper dependency that reads only array values preserves the numeric safety o
 
 ## Fix
 
-No automatic fix: prepared-query rewriting requires preserving all binding and statement semantics.
+None: prepared-query rewriting requires preserving all binding and statement semantics.
 
 ## PHP versions
 

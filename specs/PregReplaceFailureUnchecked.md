@@ -48,7 +48,7 @@ A resolved native string test also excludes null when its outcome cannot hold af
 
 ## Fix
 
-No automatic fix: the correct handling of regex failure is unknown.
+None: the correct handling of regex failure is unknown.
 
 ## Options
 

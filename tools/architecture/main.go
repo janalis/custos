@@ -47,15 +47,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func check(root string) ([]string, error) {
+	fixes, err := loadFixes(root)
+	if err != nil {
+		return nil, err
+	}
 	expected := map[string]bool{}
 	native := map[string]bool{}
+	// optionTypes maps RuleID.OPTION to the option's declared type.
+	optionTypes := map[string]string{}
 	for _, name := range []string{"rules.json", "native-rules.json"} {
 		raw, err := os.ReadFile(filepath.Join(root, "internal/inspection/meta", name))
 		if err != nil {
 			return nil, err
 		}
 		var facts []struct {
-			ID string `json:"id"`
+			ID      string `json:"id"`
+			Options []struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"options"`
 		}
 		if err := json.Unmarshal(raw, &facts); err != nil {
 			return nil, err
@@ -66,6 +76,9 @@ func check(root string) ([]string, error) {
 			}
 			expected[fact.ID] = true
 			native[fact.ID] = name == "native-rules.json"
+			for _, o := range fact.Options {
+				optionTypes[fact.ID+"."+o.Name] = o.Type
+			}
 		}
 	}
 	var problems []string
@@ -276,6 +289,9 @@ func check(root string) ([]string, error) {
 			for _, problem := range specProblems(string(spec), ruleKind(markers[owner+"."+idRecv[owner]])) {
 				report("%s: %s", id, problem)
 			}
+			for _, problem := range specConventions(string(spec), native[id], fixes, id) {
+				report("%s: %s", id, problem)
+			}
 			for _, heading := range missingSpecHeadings(string(spec)) {
 				report("%s: specification section %q missing; use the headings of specs/_TEMPLATE.md", id, heading)
 			}
@@ -289,13 +305,15 @@ func check(root string) ([]string, error) {
 		for _, fixture := range fixtures {
 			name := fixture.Name()
 			if fixture.IsDir() {
+				checkFixed(report, filepath.Join(root, owner, "testdata"), owner, name+"/composer.fixed.json")
 				name += "/composer.config.json"
 			} else if strings.HasSuffix(name, ".php") {
 				hasPHP = true
+				checkFixed(report, filepath.Join(root, owner, "testdata"), owner, name)
 			}
 			checkFixtureName(report, owner, name)
 			if strings.HasSuffix(name, ".json") {
-				checkSidecar(report, filepath.Join(root, owner, "testdata"), owner, name)
+				checkSidecar(report, filepath.Join(root, owner, "testdata"), owner, name, id, optionTypes)
 			}
 		}
 		if err != nil || !hasPHP {
@@ -390,6 +408,30 @@ func checkPackageDoc(report func(string, ...any), id, owner string, native bool,
 	}
 }
 
+// fixtureMarkup is the finding markup of a fixture, which its .fixed file
+// leaves out.
+var fixtureMarkup = regexp.MustCompile(`</?(?:error|warning|weak_warning|info)(?:\s[^>]*)?>|<caret>`)
+
+// checkFixed rejects a .fixed file that only restates its fixture: the same
+// text once markup and whitespace are left out, which is what the fixture
+// test already requires when there is no .fixed file.
+func checkFixed(report func(string, ...any), dir, owner, name string) {
+	if !strings.Contains(name, ".fixed.") {
+		return
+	}
+	fixed, err := os.ReadFile(filepath.Join(dir, name))
+	if err != nil {
+		return // a directory case without one
+	}
+	src, err := os.ReadFile(filepath.Join(dir, strings.Replace(name, ".fixed.", ".", 1)))
+	norm := func(b []byte) string {
+		return strings.Join(strings.Fields(fixtureMarkup.ReplaceAllString(string(b), "")), " ")
+	}
+	if err == nil && norm(src) == norm(fixed) {
+		report("%s/testdata/%s: the fixes leave the fixture unchanged; delete the .fixed file", owner, name)
+	}
+}
+
 // retiredFixtureNames are fixture names replaced by the documented scheme:
 // findings in basic.php, code that must not be reported in
 // false-positives*.php.
@@ -414,7 +456,7 @@ func checkFixtureName(report func(string, ...any), owner, name string) {
 
 // checkSidecar rejects fixture settings that only restate the defaults: an
 // empty sidecar, empty options or the default PHP version.
-func checkSidecar(report func(string, ...any), dir, owner, name string) {
+func checkSidecar(report func(string, ...any), dir, owner, name, id string, optionTypes map[string]string) {
 	raw, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
 		return // a manifest case without settings
@@ -431,6 +473,18 @@ func checkSidecar(report func(string, ...any), dir, owner, name string) {
 		var set map[string]any
 		if json.Unmarshal(options, &set) == nil && len(set) == 0 {
 			report("%s/testdata/%s: empty options; remove the key", owner, name)
+		}
+		for key, value := range set {
+			if _, quoted := value.(string); !quoted {
+				continue
+			}
+			full := key // RuleID.OPTION sets an option of a with rule
+			if !strings.Contains(key, ".") {
+				full = id + "." + key
+			}
+			if t := optionTypes[full]; t == "bool" || t == "int" {
+				report("%s/testdata/%s: option %s is of type %s; write it unquoted, as in custos.json", owner, name, key, t)
+			}
 		}
 	}
 	if php, ok := cfg["php"]; ok {
@@ -503,6 +557,90 @@ func specProblems(spec, kind string) []string {
 // exceptionLabel is the label of a case in a specification's Exceptions
 // section, as specs/_TEMPLATE.md numbers them (E1, E2, …).
 var exceptionLabel = regexp.MustCompile(`\bE\d+[a-z]?\b`)
+
+// nativeOpener starts the Divergences section of every native specification
+// (specs/_TEMPLATE.md).
+const nativeOpener = "Native custos inspection, independently specified; no EA counterpart or EA conformance requirement."
+
+// specNeeds are the values the front matter's needs list may hold
+// (specs/_TEMPLATE.md).
+var specNeeds = map[string]bool{"names": true, "index": true, "hierarchy": true, "types": true, "flow": true, "stubs": true, "composer": true}
+
+var (
+	specNeedsLine = regexp.MustCompile(`(?m)^needs:[ \t]*\[([^\]]*)\]`)
+	specMin53     = regexp.MustCompile(`(?m)^php:.*\bmin:[ \t]*"5\.3"`)
+)
+
+// loadFixes reads which rules offer a quick-fix, as the generated rule
+// descriptions record it from the fixtures (make rules-doc). A tree
+// without them (a test layout) checks no Fix section.
+func loadFixes(root string) (map[string]bool, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "internal/inspection/meta/descriptions.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var descs map[string]struct {
+		Fix bool `json:"fix"`
+	}
+	if err := json.Unmarshal(raw, &descs); err != nil {
+		return nil, fmt.Errorf("descriptions.json: %w", err)
+	}
+	fixes := map[string]bool{}
+	for id, d := range descs {
+		fixes[id] = d.Fix
+	}
+	return fixes, nil
+}
+
+// specConventions returns where spec departs from the conventions of
+// specs/_TEMPLATE.md that the published pages and the tools rely on: the
+// section order, the needs values, the lowest PHP version left implicit, a
+// native rule's Divergences opener, and a Fix section that agrees with the
+// fixtures (fixes nil: not checked).
+func specConventions(spec string, native bool, fixes map[string]bool, id string) []string {
+	var problems []string
+	at := map[string]int{}
+	for i, line := range strings.Split(spec, "\n") {
+		if h, ok := strings.CutPrefix(strings.TrimRight(line, " \t\r"), "## "); ok && at[h] == 0 {
+			at[h] = i + 1
+		}
+	}
+	last := ""
+	for _, h := range specHeadings {
+		if at[h] == 0 {
+			continue
+		}
+		if last != "" && at[h] < at[last] {
+			problems = append(problems, fmt.Sprintf("specification section %q comes before %q; follow the order of specs/_TEMPLATE.md", h, last))
+		}
+		last = h
+	}
+	if m := specNeedsLine.FindStringSubmatch(spec); m != nil {
+		for _, need := range strings.Split(m[1], ",") {
+			if need = strings.TrimSpace(need); need != "" && !specNeeds[need] {
+				problems = append(problems, fmt.Sprintf("specification needs %q; use the values of specs/_TEMPLATE.md", need))
+			}
+		}
+	}
+	if specMin53.MatchString(spec) {
+		problems = append(problems, `specification php.min "5.3" is the lowest supported version; leave it empty`)
+	}
+	if native && !strings.HasPrefix(strings.Join(strings.Fields(specmd.Section(spec, "Divergences")), " "), nativeOpener) {
+		problems = append(problems, "specification Divergences must start with: "+nativeOpener)
+	}
+	if fix, ok := fixes[id]; ok {
+		none := strings.HasPrefix(strings.TrimSpace(specmd.Section(spec, "Fix")), "None")
+		if fix && none {
+			problems = append(problems, "specification Fix says None, but the fixtures show a quick-fix")
+		} else if !fix && !none {
+			problems = append(problems, "specification Fix describes a quick-fix the fixtures never apply; write None.")
+		}
+	}
+	return problems
+}
 
 // specHeadings are the sections every specification has, spelled as in
 // specs/_TEMPLATE.md: the rule reference renders some of them by title, so

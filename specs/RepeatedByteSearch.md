@@ -31,7 +31,7 @@ Here n is the text byte length and m is the needle count. The position table has
 
 ## Fix
 
-No quick-fix. When every needle is a one-byte string held without references, scan the text once to record the first offset of each byte value in a table of at most 256 entries, then look each needle up in that table, keeping offset zero as an integer and returning false for absent bytes. This takes O(n+m) time. The rewrite is left to the developer because a safe automatic version would have to validate every needle and keep the original loop as a fallback, adding more code than it removes.
+None. When every needle is a one-byte string held without references, scan the text once to record the first offset of each byte value in a table of at most 256 entries, then look each needle up in that table, keeping offset zero as an integer and returning false for absent bytes. This takes O(n+m) time. The rewrite is left to the developer because a safe automatic version would have to validate every needle and keep the original loop as a fallback, adding more code than it removes.
 
 ## Options
 

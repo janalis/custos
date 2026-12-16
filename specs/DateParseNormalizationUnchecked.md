@@ -31,7 +31,7 @@ Detect createFromFormat on a literal calendar date whose fields require normaliz
 
 ## Fix
 
-No automatic fix: the application must choose rejection or normalization policy.
+None: the application must choose rejection or normalization policy.
 
 ## Options
 

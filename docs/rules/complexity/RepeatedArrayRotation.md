@@ -48,7 +48,7 @@ All roles use distinct ordinary locals. The builtin call has one ordinary positi
 
 ## Fix
 
-No quick-fix. For a plain list of scalar or null values without references, reduce the step count modulo the list length and merge the slice after that offset with the slice before it into a fresh list, which takes O(n) time and O(n) extra memory instead of one shift per step. The rewrite is left to the developer because a safe automatic version would have to validate the whole input and keep the original loop as a fallback, adding more code than it removes.
+None. For a plain list of scalar or null values without references, reduce the step count modulo the list length and merge the slice after that offset with the slice before it into a fresh list, which takes O(n) time and O(n) extra memory instead of one shift per step. The rewrite is left to the developer because a safe automatic version would have to validate the whole input and keep the original loop as a fallback, adding more code than it removes.
 
 ## PHP versions
 

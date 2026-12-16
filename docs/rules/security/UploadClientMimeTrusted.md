@@ -63,7 +63,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: content types, file size limits and image decoding policy must be selected by the application.
+None: content types, file size limits and image decoding policy must be selected by the application.
 
 ## PHP versions
 

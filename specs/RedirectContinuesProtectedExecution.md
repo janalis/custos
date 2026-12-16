@@ -37,7 +37,7 @@ Detect a conditional unauthorized branch emitting a Location header and falling 
 
 ## Fix
 
-No automatic fix: exit versus return depends on the containing scope and response contract.
+None: exit versus return depends on the containing scope and response contract.
 
 ## Options
 

@@ -46,7 +46,7 @@ Reported:
 
 ## Fix
 
-No automatic fix. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
+None. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
 
 All edits use exact byte ranges, preserve comments and evaluation order, and require syntax supported by the target PHP version. A fix must never add an evaluation or silently change unrelated arguments.
 

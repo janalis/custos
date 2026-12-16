@@ -35,7 +35,7 @@ Set a separate timeout for stream reads. This opt-in rule applies the policy des
 
 ## Fix
 
-No automatic fix. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
+None. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
 
 ## Options
 

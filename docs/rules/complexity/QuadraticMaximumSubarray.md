@@ -55,7 +55,7 @@ All roles use distinct ordinary locals. Count must resolve to the global builtin
 
 ## Fix
 
-No quick-fix. Kadane's algorithm finds the same answer in one pass: keep a current sum that restarts at zero whenever it goes negative, and raise the best sum whenever the current sum exceeds it, for O(n) time and O(1) extra space. It matches the original only for lists of integers small enough that no contiguous sum overflows into a float, and with no reference elements. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Kadane's algorithm finds the same answer in one pass: keep a current sum that restarts at zero whenever it goes negative, and raise the best sum whenever the current sum exceeds it, for O(n) time and O(1) extra space. It matches the original only for lists of integers small enough that no contiguous sum overflows into a float, and with no reference elements. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

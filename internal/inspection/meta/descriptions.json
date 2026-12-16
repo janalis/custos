@@ -705,7 +705,6 @@
     "summary": "Identify discarded imagescale or imagecrop return followed by an image encoder receiving same unchanged source image in straight-line scope. Standalone discard and unknown consumers exclude."
   },
   "GeneratedRegexWildcardOverlap": {
-    "phpMin": "5.3",
     "summary": "Review generated adjacent greedy wildcards before they reach a regex engine."
   },
   "GeneratorCallNeverConsumed": {
@@ -753,64 +752,51 @@
     "fix": true
   },
   "GrowingCollectionAggregate": {
-    "phpMin": "5.3",
     "summary": "Report repeated native aggregation of an integer collection that retains\nloop-carried append growth. The modeled region work follows the sum of the\ncollection sizes visited by the aggregate calls. No whole-function quadratic\nbound or equivalent incremental calculation is assumed.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingCollectionDeduplication": {
-    "phpMin": "5.3",
     "summary": "Report repeated native string deduplication of a collection retaining\nloop-carried append growth. The modeled region counts visited collection\nentries and processed string bytes across calls. Implementation-dependent deduplication overhead and\nunrelated work remain unknown.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingCollectionFilter": {
-    "phpMin": "5.3",
     "summary": "Report default native filtering repeated over a collection retaining loop-carried append growth. The regional work counts visited entries and output entries, without assuming every input is retained.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingCollectionJoin": {
-    "phpMin": "5.3",
     "summary": "Report repeated joining of a native string collection that retains loop-carried\nappend growth. Model entry visits plus bytes read and rendered at the join\nsites, including separator bytes. Output sizes, iteration counts, and whole-function\ncosts remain separate facts.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingCollectionProjection": {
-    "phpMin": "5.3",
     "summary": "Review materializing an entire growing array just to inspect a count or one element."
   },
   "GrowingCollectionSearch": {
-    "phpMin": "5.3",
     "summary": "Report strict native searches repeated over a collection retaining loop-carried\nappend growth. The modeled work counts entries examined and relevant string\ncomparison bytes. Early matches can reduce work; no universal whole-function\nquadratic bound or constant-time replacement is assumed.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingCollectionSetOperation": {
-    "phpMin": "5.3",
     "summary": "Report native set operations repeated over a collection retaining append growth. Regional work counts visited entries and relevant string conversions and comparisons; implementation-specific set-operation overhead remains unknown. A native fast path can bypass traversal, particularly when the second array is empty; work terms describe potential traversal rather than a mandatory full scan.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingCollectionSort": {
-    "phpMin": "5.3",
     "summary": "Report native sorting repeated over a collection that retains loop-carried\nappend growth. Under a unit-cost comparison model the accumulated work follows\nthe sum of `m_i log(max(2, m_i))`, where `m_i` is the retained collection size at each\nsort. This is not a universal whole-function quadratic bound.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingStateSerialization": {
-    "phpMin": "5.3",
     "summary": "Report repeated serialization or hashing when loop-carried state has a proven\nretained growth path. Work follows the sum of state sizes at the processing\nsites. If each iteration adds a bounded amount and processes the retained\naccumulation, that sum can be quadratic in the iteration count. Unknown payload\nsizes, dispatch, and iteration counts remain unknown."
   },
   "GrowingStringReplacement": {
-    "phpMin": "5.3",
     "summary": "Report native replacement repeated over a string retaining nonempty loop-carried growth. Regional work counts examined source bytes and produced output bytes; match distribution affects work.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingStringRescan": {
-    "phpMin": "5.3",
     "summary": "Review repeated searches of a string that retains nonempty appended bytes across loop iterations."
   },
   "GrowingStringSplit": {
-    "phpMin": "5.3",
     "summary": "Report native splitting repeated over a string retaining nonempty loop-carried growth. The regional work counts processed bytes and materialized entries; limits and chunk sizes affect the cost. No universal whole-function quadratic bound is claimed.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "GrowingStringTransform": {
-    "phpMin": "5.3",
     "summary": "Report repeated whole-string transformations of native strings retaining\nloop-carried nonempty append growth. The modeled region counts processed and\nproduced bytes across calls. It does not assert a universal whole-function\nquadratic bound or equivalent incremental transformation.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
@@ -1067,32 +1053,26 @@
     "fix": true
   },
   "LoopInvariantCollectionFilter": {
-    "phpMin": "5.3",
     "summary": "Report direct default native filtering repeated over an unchanged collection of native integers or strings. Reusing the result may avoid repeated entry processing and output construction.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "LoopInvariantCollectionJoin": {
-    "phpMin": "5.3",
     "summary": "Report direct native joining repeated over an unchanged collection of native strings. Reusing the joined result may avoid repeated entry and string-byte processing.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "LoopInvariantStringDigest": {
-    "phpMin": "5.3",
     "summary": "Report repeated direct native digest computation on unchanged native string input inside a loop. Reusing the digest may avoid repeated input processing.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "LoopInvariantStringReplacement": {
-    "phpMin": "5.3",
     "summary": "Report direct native replacement repeated over unchanged native string input. Reusing the result may avoid repeated subject processing and output construction.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "LoopInvariantStringSearch": {
-    "phpMin": "5.3",
     "summary": "Report direct native string searches repeated with unchanged native string inputs in a loop. Reusing a result may avoid repeated scanning; early matches can reduce work.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
   "LoopInvariantStringSplit": {
-    "phpMin": "5.3",
     "summary": "Report repeated native splitting of unchanged native string input inside a\nloop. Reusing a result may avoid repeated input processing and array creation.\nThis diagnostic does not assume the call executes when the loop has no\niterations, and provides no eager-hoisting quick-fix.",
     "options": "None. Disabled by default and included in complexity analysis."
   },
@@ -1668,7 +1648,6 @@
     "summary": "Identify preg_replace with constant pattern and constant replacement referencing a numeric group absent from a fully parsed pattern. Support dollar and backslash forms and escaping; exclude branch-reset or conditional syntax if exact group numbering cannot be proved."
   },
   "RegexRestartBacktracking": {
-    "phpMin": "5.3",
     "summary": "Review an unanchored greedy repetition followed by an overlapping character and a rejecting suffix."
   },
   "RegexUtf8SubjectKnownInvalid": {
@@ -1713,7 +1692,6 @@
     "summary": "Count rows once instead of scanning them for every requested key: O(n*m) repeated counting becomes expected O(n+m) with O(m) auxiliary space."
   },
   "RepeatedCursorHelperScan": {
-    "phpMin": "5.3",
     "summary": "Bound repeated cursor helper scans."
   },
   "RepeatedDeduplicationScan": {
@@ -1864,7 +1842,6 @@
     "summary": "Index suffix bytes once instead of comparing every suffix against every input string."
   },
   "RepeatedUnicodePrefixScan": {
-    "phpMin": "5.3",
     "summary": "Avoid rescanning growing Unicode prefixes."
   },
   "RepeatedValueFrequencyScan": {
@@ -2312,7 +2289,6 @@
     "summary": "Report a call to a function PHP only provides from a later version than the\nproject targets, such as `str_contains()` in a project that supports PHP\n5.6, or that PHP removed before it, such as `each()` in a project on PHP\n8.x. Where the function is missing the call throws an `Error` (a fatal\nerror before PHP 7.0). Change the project's PHP versions, install a\npolyfill or write the code without the function. The rule needs a complete view of the\ncode the project can load, since a polyfill may declare the function, so it\nreports nothing unless every Composer dependency is installed. A polyfill\nComposer does not load (one a bootstrap script includes) counts only when\nit lies in the analyzed paths."
   },
   "UnboundedSuffixProcessing": {
-    "phpMin": "5.3",
     "summary": "Bound input before copying a cursor suffix."
   },
   "UndeclaredDynamicProperty": {

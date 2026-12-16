@@ -225,6 +225,7 @@ func TestNativeCatalogue(t *testing.T) {
 	root := layout(t)
 	write(t, root, "internal/inspection/meta/rules.json", `[]`)
 	write(t, root, "internal/inspection/meta/native-rules.json", `[{"id":"Example"}]`)
+	write(t, root, "specs/Example.md", "---\nkind: syntax\n---\n# Example\n"+strings.Replace(specBody, "## Divergences\n\nNone.", "## Divergences\n\n"+nativeOpener, 1))
 	if problems, err := check(root); err != nil || len(problems) != 1 || !strings.Contains(problems[0], "implements the native Example inspection.") {
 		t.Fatalf("native catalogue without native comment: %v, %v", problems, err)
 	}
@@ -409,6 +410,97 @@ func TestSpecKind(t *testing.T) {
 // specBody holds every template section, so a fixture spec reports only
 // what a test changes.
 const specBody = "\n## Summary\n\nS.\n\n## Detection\n\nD.\n\n## Exceptions (no report)\n\n- E1. None.\n\n## Report\n\nR.\n\n## Fix\n\nNone.\n\n## Options\n\nNone.\n\n## PHP versions\n\nAll.\n\n## Examples\n\nE.\n\n## Divergences\n\nNone.\n"
+
+func TestSpecConventions(t *testing.T) {
+	spec := "---\nkind: syntax\nneeds: [names, flow]\nphp: { min: \"7.4\", max: \"\" }\n---\n# Example\n" + specBody
+	fixed := strings.Replace(spec, "## Fix\n\nNone.", "## Fix\n\nF1. Rewrite.", 1)
+	native := strings.Replace(spec, "## Divergences\n\nNone.", "## Divergences\n\nNative custos inspection, independently specified; no EA\ncounterpart or EA conformance requirement. More.", 1)
+	cases := []struct {
+		name, spec string
+		native     bool
+		fixes      map[string]bool
+		want       string
+	}{
+		{"conforming", spec, false, map[string]bool{"Example": false}, ""},
+		{"fix described", fixed, false, map[string]bool{"Example": true}, ""},
+		{"no descriptions", fixed, false, nil, ""},
+		{"native opener", native, true, nil, ""},
+		{"order", strings.Replace(spec, "## Summary", "## Options\n\nNone.\n\n## Summary", 1), false, nil, `"Options" comes before`},
+		{"needs", strings.Replace(spec, "flow]", "project summaries]", 1), false, nil, `needs "project summaries"`},
+		{"min 5.3", strings.Replace(spec, `"7.4"`, `"5.3"`, 1), false, nil, "lowest supported version"},
+		{"native without opener", spec, true, nil, "Divergences must start with"},
+		{"fix said none", spec, false, map[string]bool{"Example": true}, "fixtures show a quick-fix"},
+		{"fix never applied", fixed, false, map[string]bool{"Example": false}, "never apply"},
+	}
+	for _, tc := range cases {
+		got := strings.Join(specConventions(tc.spec, tc.native, tc.fixes, "Example"), "\n")
+		if tc.want == "" && got != "" || !strings.Contains(got, tc.want) {
+			t.Errorf("%s: %q", tc.name, got)
+		}
+	}
+}
+
+func TestCheckSpecConventions(t *testing.T) {
+	root := layout(t)
+	write(t, root, "specs/Example.md", "---\nkind: syntax\nneeds: [everything]\n---\n# Example\n"+specBody)
+	if problems, err := check(root); err != nil || len(problems) != 1 || !strings.Contains(problems[0], `Example: specification needs "everything"`) {
+		t.Fatalf("%v: %v", problems, err)
+	}
+}
+
+func TestSidecarOptionTypes(t *testing.T) {
+	root := layout(t)
+	write(t, root, "internal/inspection/meta/rules.json", `[{"id":"Example","options":[{"name":"STRICT","type":"bool"},{"name":"NAME","type":"string"}]},{"id":"Other","options":[{"name":"MAX","type":"int"}]}]`)
+	write(t, root, "specs/Other.md", "---\nkind: syntax\n---\n# Other\n"+specBody)
+	write(t, root, "internal/inspection/rules/example/testdata/old.json", `{"options": {"STRICT": "true", "NAME": "x", "Other.MAX": "2", "Other.MISSING": "y"}}`)
+	problems, err := check(root)
+	got := strings.Join(problems, "\n")
+	if err != nil || !strings.Contains(got, "option STRICT is of type bool") || !strings.Contains(got, "option Other.MAX is of type int") || strings.Contains(got, "NAME") || strings.Contains(got, "MISSING") {
+		t.Fatalf("%v: %v", problems, err)
+	}
+}
+
+func TestRedundantFixed(t *testing.T) {
+	root := layout(t)
+	write(t, root, "internal/inspection/rules/example/testdata/same.php", "<?php\n<warning descr=\"m\">$a</warning>;\n")
+	write(t, root, "internal/inspection/rules/example/testdata/same.fixed.php", "<?php\n$a;")
+	write(t, root, "internal/inspection/rules/example/testdata/changed.php", "<?php\n$a;\n")
+	write(t, root, "internal/inspection/rules/example/testdata/changed.fixed.php", "<?php\n$b;\n")
+	write(t, root, "internal/inspection/rules/example/testdata/orphan.fixed.php", "<?php\n")
+	write(t, root, "internal/inspection/rules/example/testdata/manifest/composer.fixed.json", "{}")
+	problems, err := check(root)
+	got := strings.Join(problems, "\n")
+	if err != nil || len(problems) != 2 || !strings.Contains(got, "testdata/same.fixed.php: the fixes leave") || !strings.Contains(got, "manifest/composer.fixed.json: the fixes leave") {
+		t.Fatalf("%v: %v", problems, err)
+	}
+}
+
+func TestLoadFixes(t *testing.T) {
+	root := t.TempDir()
+	if fixes, err := loadFixes(root); fixes != nil || err != nil {
+		t.Fatal(fixes, err)
+	}
+	write(t, root, "internal/inspection/meta/descriptions.json", `{"A": {"fix": true}, "B": {}}`)
+	if fixes, err := loadFixes(root); err != nil || !fixes["A"] || fixes["B"] || len(fixes) != 2 {
+		t.Fatal(fixes, err)
+	}
+	write(t, root, "internal/inspection/meta/descriptions.json", `{`)
+	if _, err := loadFixes(root); err == nil {
+		t.Fatal("malformed descriptions accepted")
+	}
+	if err := os.Remove(filepath.Join(root, "internal/inspection/meta/descriptions.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(root, "internal/inspection/meta/descriptions.json"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadFixes(root); err == nil {
+		t.Fatal("unreadable descriptions accepted")
+	}
+	if _, err := check(root); err == nil {
+		t.Fatal("check ignored unreadable descriptions")
+	}
+}
 
 func TestSpecHeadings(t *testing.T) {
 	if got := missingSpecHeadings("# Example\n" + specBody); got != nil {

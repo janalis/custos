@@ -45,7 +45,7 @@ A named function with two ordinary, nonreference parameters, string text followe
 
 ## Fix
 
-No quick-fix.
+None.
 
 When every needle is a one-byte string and no needle element is a reference, the text can be scanned once to build a table of byte counts, and each needle's count is then a table lookup; the cost drops to the text length plus the needle count, using a table of at most 256 entries. Empty, longer or non-string needles keep the original substring semantics, so a hand-written version must check the needles first and fall back for them. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

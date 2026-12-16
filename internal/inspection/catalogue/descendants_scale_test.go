@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/testing/testbudget"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -56,11 +58,11 @@ func descendantWalkTime(t *testing.T, n int) time.Duration {
 	best := time.Duration(1<<63 - 1)
 	for run := 0; run < 5; run++ {
 		runtime.GC()
-		start := time.Now()
+		start := testbudget.CPU()
 		if len(e.Analyze(bf)) == 0 {
 			t.Fatal("no findings")
 		}
-		best = min(best, time.Since(start))
+		best = min(best, testbudget.CPU()-start)
 	}
 	return best
 }

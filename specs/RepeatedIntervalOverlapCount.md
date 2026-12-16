@@ -33,7 +33,7 @@ Here n counts intervals and q counts queries. Integer comparisons have constant 
 
 ## Fix
 
-No quick-fix. Sorting the interval starts and the interval ends once, then answering each query with two binary searches (starts at most the query end, minus ends strictly before the query start), gives O((n+q) log n) time with linear extra memory and keeps duplicate and touching endpoints exact. It holds when every interval and query is a two-entry list of integers with start not greater than end. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Sorting the interval starts and the interval ends once, then answering each query with two binary searches (starts at most the query end, minus ends strictly before the query start), gives O((n+q) log n) time with linear extra memory and keeps duplicate and touching endpoints exact. It holds when every interval and query is a two-entry list of integers with start not greater than end. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## Options
 
@@ -67,4 +67,4 @@ function overlap_counts(array $intervals, array $queries)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

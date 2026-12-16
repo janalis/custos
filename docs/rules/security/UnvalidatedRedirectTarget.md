@@ -52,7 +52,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: the set of permitted destinations must be supplied by the application.
+None: the set of permitted destinations must be supplied by the application.
 
 ## PHP versions
 

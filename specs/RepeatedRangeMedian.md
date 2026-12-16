@@ -30,7 +30,7 @@ n is input cardinality, q is query count and w is slice cardinality. Select inde
 
 ## Fix
 
-No quick-fix. For integer values and pairs of nonnegative integer offsets and lengths held without references, compress the distinct values into ranks, then build one persistent frequency tree per prefix of the input, copying only the path of each inserted rank. A slice's middle value is found by descending both bounding trees at once and subtracting their counts until the requested rank is reached (floor(w/2)+1 for ascending order, w-floor(w/2) for descending). This takes O(n log n+q log n) time and O(n log n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, bound the tree size and keep the original loop as a fallback, adding more code than it removes.
+None. For integer values and pairs of nonnegative integer offsets and lengths held without references, compress the distinct values into ranks, then build one persistent frequency tree per prefix of the input, copying only the path of each inserted rank. A slice's middle value is found by descending both bounding trees at once and subtracting their counts until the requested rank is reached (floor(w/2)+1 for ascending order, w-floor(w/2) for descending). This takes O(n log n+q log n) time and O(n log n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, bound the tree size and keep the original loop as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -60,4 +60,4 @@ function rangeMedians(array $values, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

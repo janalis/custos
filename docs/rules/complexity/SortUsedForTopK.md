@@ -44,7 +44,7 @@ The requested length has no leading zero, separators or sign and is at most the 
 
 ## Fix
 
-No quick-fix. Keep a heap of at most k values while scanning the input once (a max-heap of the smallest values for sort, a min-heap of the largest for rsort), then sort that heap and return it, for O(n log(k+1)) time and O(k) extra memory. The result only matches the original for integer values without reference elements. Checking those conditions at runtime and keeping the original sort as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Keep a heap of at most k values while scanning the input once (a max-heap of the smallest values for sort, a min-heap of the largest for rsort), then sort that heap and return it, for O(n log(k+1)) time and O(k) extra memory. The result only matches the original for integer values without reference elements. Checking those conditions at runtime and keeping the original sort as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

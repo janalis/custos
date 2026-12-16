@@ -42,7 +42,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: error-handling behavior cannot be invented.
+None: error-handling behavior cannot be invented.
 
 ## PHP versions
 

@@ -44,7 +44,7 @@ Detect request-derived path components reaching file read/write/delete or includ
 
 ## Fix
 
-No automatic fix: canonicalization, existence and symlink races require deliberate caller policy.
+None: canonicalization, existence and symlink races require deliberate caller policy.
 
 ## Options
 

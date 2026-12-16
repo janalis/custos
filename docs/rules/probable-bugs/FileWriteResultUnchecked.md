@@ -44,7 +44,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: handling partial or failed writes requires an application contract.
+None: handling partial or failed writes requires an application contract.
 
 ## PHP versions
 

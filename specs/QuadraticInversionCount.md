@@ -35,7 +35,7 @@ Here n is the input cardinality. Integer comparisons and index arithmetic have c
 
 ## Fix
 
-No quick-fix. Sort a copy of the values to assign each distinct value a rank, then walk the list once with a Fenwick tree of rank frequencies: each element adds the number of earlier elements ranked strictly above it, for O(n log n) time and O(n) extra memory. This matches the original only for integer lists with keys zero through n-1, no reference elements and a total that cannot overflow. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Sort a copy of the values to assign each distinct value a rank, then walk the list once with a Fenwick tree of rank frequencies: each element adds the number of earlier elements ranked strictly above it, for O(n log n) time and O(n) extra memory. This matches the original only for integer lists with keys zero through n-1, no reference elements and a total that cannot overflow. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 

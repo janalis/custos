@@ -123,7 +123,7 @@ Visit every function call.
 
 ## Fix
 
-No automatic fix: adding the strict flag can change the result (see
+None: adding the strict flag can change the result (see
 Divergences).
 
 ## Options

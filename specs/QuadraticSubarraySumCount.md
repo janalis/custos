@@ -32,7 +32,7 @@ All roles use distinct ordinary locals. Count resolves to the global builtin wit
 
 ## Fix
 
-No quick-fix. Keep a running prefix sum and a frequency map of the prefix sums seen so far, starting with zero seen once; for each value, add the count of prefix minus target to the answer before recording the current prefix. That takes expected O(n) time and O(n) extra memory. It matches the original only for lists of integers without reference elements whose sums cannot overflow into floats. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Keep a running prefix sum and a frequency map of the prefix sums seen so far, starting with zero seen once; for each value, add the count of prefix minus target to the answer before recording the current prefix. That takes expected O(n) time and O(n) extra memory. It matches the original only for lists of integers without reference elements whose sums cannot overflow into floats. Checking those conditions at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 
@@ -67,4 +67,4 @@ function countSums(array $values, int $target)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

@@ -99,4 +99,4 @@ function mode(array $values)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

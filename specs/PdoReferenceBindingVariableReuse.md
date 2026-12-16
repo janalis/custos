@@ -31,7 +31,7 @@ Detect two distinct PDO markers bound through bindParam to the same scalar local
 
 ## Fix
 
-No automatic fix: copying values at binding time may not preserve the intended first binding.
+None: copying values at binding time may not preserve the intended first binding.
 
 ## Options
 

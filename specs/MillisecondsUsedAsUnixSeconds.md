@@ -31,7 +31,7 @@ Detect date, gmdate or DateTime setTimestamp consuming a positive literal timest
 
 ## Fix
 
-No automatic fix: rounding negative/fractional timestamps and intended dates require caller policy.
+None: rounding negative/fractional timestamps and intended dates require caller policy.
 
 ## Options
 

@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: the desired grouping representation is unknown.
+None: the desired grouping representation is unknown.
 
 ## PHP versions
 

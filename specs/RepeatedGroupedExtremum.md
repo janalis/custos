@@ -30,7 +30,7 @@ The dimensions n and m count requested keys and rows. Expected hash access assum
 
 ## Fix
 
-No quick-fix.
+None.
 
 When the requested keys are integers or strings and every row is an array with an integer or string group value and an integer amount, one pass over the rows can keep the smallest or largest amount per group in an array keyed by type and value, and a second pass over the requested keys reads each result in expected linear time. A requested group with no matching row must still raise the same error as the original, so a hand-written version has to detect that case and fall back, as it must for other value types and references. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
@@ -66,4 +66,4 @@ function categoryMinimums(array $keys, array $rows)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

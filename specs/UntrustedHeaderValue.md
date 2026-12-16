@@ -81,7 +81,7 @@ uncertain conversions and arithmetic establish no constant result.
 
 ## Fix
 
-No automatic fix: header-specific validation must preserve application meaning.
+None: header-specific validation must preserve application meaning.
 
 Supported finite predicates may discard an entry when every normal return is
 falsy, including different falsy values and implicit null. Apply declared return

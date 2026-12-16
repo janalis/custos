@@ -33,7 +33,7 @@ Detect execute on a resolved PDOStatement whose literal prepared SQL requires ma
 
 ## Fix
 
-No automatic fix: missing parameter values and extra-binding intent cannot be inferred.
+None: missing parameter values and extra-binding intent cannot be inferred.
 
 ## Options
 

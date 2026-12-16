@@ -49,7 +49,7 @@ A function with one ordinary array parameter initializes an integer total to zer
 
 ## Fix
 
-No quick-fix. A single pass can keep a hash map from each value to how often it has appeared so far, adding that prior count to the total before incrementing it; this runs in expected linear time with linear extra memory. It holds for lists of integers or strings, which need a type tag in the key to keep integer and numeric-string values apart, and an overflow check if the total may exceed the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. A single pass can keep a hash map from each value to how often it has appeared so far, adding that prior count to the total before incrementing it; this runs in expected linear time with linear extra memory. It holds for lists of integers or strings, which need a type tag in the key to keep integer and numeric-string values apart, and an overflow check if the total may exceed the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

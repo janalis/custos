@@ -42,7 +42,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: renaming markers requires coordinated binding changes and driver knowledge.
+None: renaming markers requires coordinated binding changes and driver knowledge.
 
 ## PHP versions
 

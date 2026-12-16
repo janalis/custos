@@ -50,7 +50,7 @@ The slice may instead be assigned to a distinct ordinary local immediately befor
 
 ## Fix
 
-No quick-fix. For nonnegative integer values and two-element nonnegative integer queries held without references, build a sparse table whose level k holds the OR of each block of 2^k consecutive values, then answer each nonempty query by OR-ing the two possibly overlapping blocks that cover the clamped range; empty or out-of-range queries yield zero. This takes O(n log n + q) time and O(n log n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, guard the table size and keep the original loops as a fallback, adding more code than it removes.
+None. For nonnegative integer values and two-element nonnegative integer queries held without references, build a sparse table whose level k holds the OR of each block of 2^k consecutive values, then answer each nonempty query by OR-ing the two possibly overlapping blocks that cover the clamped range; empty or out-of-range queries yield zero. This takes O(n log n + q) time and O(n log n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, guard the table size and keep the original loops as a fallback, adding more code than it removes.
 
 ## PHP versions
 

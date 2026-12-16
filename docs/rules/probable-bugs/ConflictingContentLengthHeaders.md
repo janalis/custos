@@ -41,7 +41,7 @@ Reported:
 
 ## Fix
 
-No automatic fix. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
+None. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
 
 ## PHP versions
 

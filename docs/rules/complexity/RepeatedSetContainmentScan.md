@@ -46,7 +46,7 @@ A named function with two ordinary, nonreference array parameters, needles follo
 
 ## Fix
 
-No quick-fix.
+None.
 
 When both arrays hold only integers or strings and no element is a reference, the haystack can be turned into a lookup table once, keeping integers and strings apart so that 1 and '1' stay distinct, and each needle is then checked in constant time; the cost drops to the sum of both lengths at the price of a table as large as the haystack. Other values need the original strict scan, so a hand-written version must validate the inputs first and fall back. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

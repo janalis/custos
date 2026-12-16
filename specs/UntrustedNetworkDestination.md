@@ -45,7 +45,7 @@ Numeric array values retain their network-destination provenance through wrapper
 
 ## Fix
 
-No automatic fix: outbound allowlists, DNS and redirect handling are deployment-specific.
+None: outbound allowlists, DNS and redirect handling are deployment-specific.
 
 ## Options
 

@@ -39,7 +39,7 @@ Detect match over a resolved enum when reachable enum cases are missing and ther
 
 ## Fix
 
-No automatic fix: missing result expressions cannot be invented.
+None: missing result expressions cannot be invented.
 
 ## Options
 

@@ -32,7 +32,7 @@ Detect rowCount on a PDOStatement prepared from a SELECT and used as a total res
 
 ## Fix
 
-No automatic fix: replacing the query changes result shape, cost and transaction consistency.
+None: replacing the query changes result shape, cost and transaction consistency.
 
 ## Options
 

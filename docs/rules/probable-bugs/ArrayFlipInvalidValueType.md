@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: conversion changes key meaning and may collide.
+None: conversion changes key meaning and may collide.
 
 ## PHP versions
 

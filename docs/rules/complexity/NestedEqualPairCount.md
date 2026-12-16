@@ -49,7 +49,7 @@ A function with two ordinary array parameters initializes an integer total to ze
 
 ## Fix
 
-No quick-fix.
+None.
 
 When both arrays hold only integer and string values with no referenced elements, counting how often each right-side value occurs (keyed by type and value, so integers and numeric strings stay distinct) and then summing those counts over the left side gives the same total in expected linear time, at the cost of a frequency table. Other value types, references, and totals that would overflow the integer range still need the nested loops. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

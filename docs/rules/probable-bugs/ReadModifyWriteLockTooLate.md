@@ -47,7 +47,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: the complete locked read-modify-write protocol must handle partial reads/writes and failures.
+None: the complete locked read-modify-write protocol must handle partial reads/writes and failures.
 
 ## PHP versions
 

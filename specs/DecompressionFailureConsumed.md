@@ -47,7 +47,7 @@ A nested encoder proves matching bytes only when its encoding argument is omitte
 
 ## Fix
 
-No automatic fix. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
+None. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
 
 ## Options
 

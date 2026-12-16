@@ -43,7 +43,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: moving configuration across branches may change which session starts inherit it.
+None: moving configuration across branches may change which session starts inherit it.
 
 ## PHP versions
 

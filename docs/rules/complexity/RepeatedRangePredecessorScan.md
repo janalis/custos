@@ -52,7 +52,7 @@ The slice may be assigned to a distinct local adjacent to the best initializer, 
 
 ## Fix
 
-No quick-fix. Answer the queries offline: sort the values and the queries by threshold, insert each value into a maximum segment tree indexed by its original position once its value is at or below the current threshold, then ask the tree for the maximum over the query's clipped position range, for O((n + q) log(n + q)) time and O(n + q) extra memory. This only matches the original for integer values and well-formed integer queries without reference elements. Validating that at runtime, restoring the original query order and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Answer the queries offline: sort the values and the queries by threshold, insert each value into a maximum segment tree indexed by its original position once its value is at or below the current threshold, then ask the tree for the maximum over the query's clipped position range, for O((n + q) log(n + q)) time and O(n + q) extra memory. This only matches the original for integer values and well-formed integer queries without reference elements. Validating that at runtime, restoring the original query order and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

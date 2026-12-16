@@ -34,7 +34,7 @@ Detect an explicit or unpacked argument binding a parameter already certainly bo
 
 ## Fix
 
-No automatic fix: choosing which value to retain is application intent.
+None: choosing which value to retain is application intent.
 
 ## Options
 

@@ -45,7 +45,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: missing parameter values and extra-binding intent cannot be inferred.
+None: missing parameter values and extra-binding intent cannot be inferred.
 
 ## PHP versions
 

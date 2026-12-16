@@ -50,7 +50,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: record, for each distinct value, the sorted list of positions where it occurs, then answer each query by binary-searching the start and end of its clamped range in the needle's list and subtracting. This takes O(n + q*log(n)) time with O(n) extra memory, but it only matches the strict comparison when values and needles are integers or strings kept apart by type, and queries hold non-negative integer offsets and lengths without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: record, for each distinct value, the sorted list of positions where it occurs, then answer each query by binary-searching the start and end of its clamped range in the needle's list and subtracting. This takes O(n + q*log(n)) time with O(n) extra memory, but it only matches the strict comparison when values and needles are integers or strings kept apart by type, and queries hold non-negative integer offsets and lengths without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

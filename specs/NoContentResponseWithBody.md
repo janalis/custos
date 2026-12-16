@@ -39,7 +39,7 @@ Detect nonempty output after response status is proven 204 and before any status
 
 ## Fix
 
-No automatic fix: changing the status or removing the body is an API decision.
+None: changing the status or removing the body is an API decision.
 
 ## Options
 

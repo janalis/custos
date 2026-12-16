@@ -48,7 +48,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: changing the status or removing the body is an API decision.
+None: changing the status or removing the body is an API decision.
 
 ## PHP versions
 

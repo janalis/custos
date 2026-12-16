@@ -34,7 +34,7 @@ Detect a standalone discarded call to a resolved project callable containing yie
 
 ## Fix
 
-No automatic fix: consuming a generator can be unbounded and removing yield changes its interface.
+None: consuming a generator can be unbounded and removing yield changes its interface.
 
 ## Options
 

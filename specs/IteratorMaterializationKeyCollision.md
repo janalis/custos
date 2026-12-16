@@ -31,7 +31,7 @@ Detect iterator_to_array with key preservation enabled/default on a resolved gen
 
 ## Fix
 
-No automatic fix: preserving an associative mapping versus every value is an application decision.
+None: preserving an associative mapping versus every value is an application decision.
 
 ## Options
 

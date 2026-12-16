@@ -42,7 +42,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: enabling return transfer changes output behavior and failure handling remains necessary.
+None: enabling return transfer changes output behavior and failure handling remains necessary.
 
 ## PHP versions
 

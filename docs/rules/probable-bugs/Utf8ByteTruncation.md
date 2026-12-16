@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: byte offsets cannot generally be reinterpreted as character offsets.
+None: byte offsets cannot generally be reinterpreted as character offsets.
 
 ## PHP versions
 

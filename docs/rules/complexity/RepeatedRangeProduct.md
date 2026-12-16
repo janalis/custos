@@ -46,7 +46,7 @@ The query body may contain exactly an assignment of the range slice to a distinc
 
 ## Fix
 
-No quick-fix. For nonnegative integer values and two-element nonnegative integer queries held without references, and when the product of all nonzero values fits the integer range, build cumulative counts of zeros and cumulative products of the nonzero values once. Each query then answers one for an empty range, zero when its range contains a zero, and otherwise the exact quotient of the two bounding prefix products. This takes O(n + q) time and O(n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, guard against overflow and keep the original loop as a fallback, adding more code than it removes.
+None. For nonnegative integer values and two-element nonnegative integer queries held without references, and when the product of all nonzero values fits the integer range, build cumulative counts of zeros and cumulative products of the nonzero values once. Each query then answers one for an empty range, zero when its range contains a zero, and otherwise the exact quotient of the two bounding prefix products. This takes O(n + q) time and O(n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate both arrays, guard against overflow and keep the original loop as a fallback, adding more code than it removes.
 
 ## PHP versions
 

@@ -43,7 +43,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: serializing a name rather than rejecting the value changes the public data contract.
+None: serializing a name rather than rejecting the value changes the public data contract.
 
 ## PHP versions
 

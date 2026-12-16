@@ -51,7 +51,7 @@ Input, prefix and current-string variables are distinct ordinary cells, not supe
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: keep the prefix length, compare each string with the prefix byte by byte up to the shorter of the two lengths, and cut the prefix once at the first difference. This bounds the work by the total input bytes instead of re-searching after every one-byte trim, but it is only equivalent for a plain list of strings without references, since other values are converted by the original calls. Guarding those inputs automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: keep the prefix length, compare each string with the prefix byte by byte up to the shorter of the two lengths, and cut the prefix once at the first difference. This bounds the work by the total input bytes instead of re-searching after every one-byte trim, but it is only equivalent for a plain list of strings without references, since other values are converted by the original calls. Guarding those inputs automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: prefix/suffix intent and repeated-removal behavior are unknown.
+None: prefix/suffix intent and repeated-removal behavior are unknown.
 
 ## PHP versions
 

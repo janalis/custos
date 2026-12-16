@@ -41,7 +41,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: choosing reference capture and state lifetime requires intent.
+None: choosing reference capture and state lifetime requires intent.
 
 ## PHP versions
 

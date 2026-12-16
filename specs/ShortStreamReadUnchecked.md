@@ -39,7 +39,7 @@ A sentinel or length guard applies only to the same reaching value. Reassignment
 
 ## Fix
 
-No automatic fix: EOF, timeouts and retry behavior require explicit handling.
+None: EOF, timeouts and retry behavior require explicit handling.
 
 ## Options
 

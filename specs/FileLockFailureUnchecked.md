@@ -45,7 +45,7 @@ Detect a write following flock requiring an exclusive lock where acquisition suc
 
 ## Fix
 
-No automatic fix: lock failure and retry policies are unknown.
+None: lock failure and retry policies are unknown.
 
 ## Options
 

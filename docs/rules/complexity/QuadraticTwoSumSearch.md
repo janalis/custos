@@ -53,7 +53,7 @@ Input, target, bound and both indexes are distinct ordinary variable cells, not 
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: walk the values once, look up whether the target minus the current value is already in a hash set of earlier values, and only then add the current value. This runs in expected O(n) time with O(n) extra memory, but it is only equivalent when every value is an integer, the input is a plain list without references and the complement cannot overflow. Guarding all of that automatically would add more code than it removes, so the rewrite is left to the developer.
+None. A faster version can be written by hand: walk the values once, look up whether the target minus the current value is already in a hash set of earlier values, and only then add the current value. This runs in expected O(n) time with O(n) extra memory, but it is only equivalent when every value is an integer, the input is a plain list without references and the complement cannot overflow. Guarding all of that automatically would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

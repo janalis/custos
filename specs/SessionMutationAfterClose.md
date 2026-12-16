@@ -32,7 +32,7 @@ Detect a write to $_SESSION after successful session_write_close and before a pr
 
 ## Fix
 
-No automatic fix: moving writes or reopening a session changes locking and failure behavior.
+None: moving writes or reopening a session changes locking and failure behavior.
 
 ## Options
 

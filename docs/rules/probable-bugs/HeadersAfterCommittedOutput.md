@@ -50,7 +50,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: moving headers can change control flow and response semantics.
+None: moving headers can change control flow and response semantics.
 
 ## PHP versions
 

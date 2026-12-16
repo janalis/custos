@@ -31,7 +31,7 @@ Detect modify with literal +1 month or -1 month on a resolved literal date when 
 
 ## Fix
 
-No automatic fix: clamping, rolling and rejecting are distinct month-end policies.
+None: clamping, rolling and rejecting are distinct month-end policies.
 
 ## Options
 

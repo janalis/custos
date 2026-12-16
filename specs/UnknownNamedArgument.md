@@ -42,7 +42,7 @@ Detect a named argument absent from every resolved target parameter list where n
 
 ## Fix
 
-No automatic fix: spelling similarity does not prove the intended parameter.
+None: spelling similarity does not prove the intended parameter.
 
 ## Options
 

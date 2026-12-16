@@ -51,7 +51,7 @@ A named function with ordinary, nonreference array parameters for values and que
 
 ## Fix
 
-No quick-fix.
+None.
 
 When the values are nonnegative integers whose total fits in an integer and each query is a plain pair of integer bounds, the values can be sorted once into a prefix-sum table, and each interval sum is the difference of two prefix sums found by binary search; this costs O((n+q)*log(n)) time and O(n) extra storage. Other inputs, references or possible overflow need the original scan, so a hand-written version must validate first and fall back. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

@@ -33,7 +33,7 @@ Detect a caught exceptional path after an owned PDO transaction begins when the 
 
 ## Fix
 
-No automatic fix: safe rollback must account for begin failure and possible earlier termination.
+None: safe rollback must account for begin failure and possible earlier termination.
 
 ## Options
 

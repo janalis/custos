@@ -50,7 +50,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: changing capture semantics can affect lifetime and subsequent calls.
+None: changing capture semantics can affect lifetime and subsequent calls.
 
 ## PHP versions
 

@@ -31,7 +31,7 @@ Detect trim, ltrim or rtrim using a literal extension-like mask beginning with a
 
 ## Fix
 
-No automatic fix: prefix/suffix intent and repeated-removal behavior are unknown.
+None: prefix/suffix intent and repeated-removal behavior are unknown.
 
 ## Options
 

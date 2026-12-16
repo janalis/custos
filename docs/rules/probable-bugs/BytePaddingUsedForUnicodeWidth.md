@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: display columns, graphemes and code points require different implementations.
+None: display columns, graphemes and code points require different implementations.
 
 ## PHP versions
 

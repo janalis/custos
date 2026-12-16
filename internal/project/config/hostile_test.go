@@ -79,7 +79,7 @@ func TestConfigSpecialFiles(t *testing.T) {
 		if err == nil {
 			t.Fatal("custos.json -> /dev/zero accepted")
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testbudget.Of(5 * time.Second)):
 		t.Fatal("reading custos.json -> /dev/zero did not return")
 	}
 	dir = t.TempDir()

@@ -48,7 +48,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: recreation and materialization have different side effects and memory costs.
+None: recreation and materialization have different side effects and memory costs.
 
 ## PHP versions
 

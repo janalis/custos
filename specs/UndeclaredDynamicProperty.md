@@ -32,7 +32,7 @@ Detect assigning a missing instance property on a resolved PHP 8.2+ class with a
 
 ## Fix
 
-No automatic fix: declaring a property changes visibility, serialization and initialization contracts.
+None: declaring a property changes visibility, serialization and initialization contracts.
 
 ## Options
 

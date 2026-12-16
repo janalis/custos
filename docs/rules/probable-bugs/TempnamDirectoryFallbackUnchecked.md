@@ -52,7 +52,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: fallback rejection and cleanup policy must be supplied explicitly.
+None: fallback rejection and cleanup policy must be supplied explicitly.
 
 ## PHP versions
 

@@ -53,7 +53,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: spelling similarity does not prove the intended parameter.
+None: spelling similarity does not prove the intended parameter.
 
 ## PHP versions
 

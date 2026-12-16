@@ -33,7 +33,7 @@ Detect array_map with N supplied input arrays and a resolved callback requiring 
 
 ## Fix
 
-No automatic fix: an additional input array cannot be invented.
+None: an additional input array cannot be invented.
 
 ## Options
 

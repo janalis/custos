@@ -47,7 +47,7 @@ The loop initializes a distinct counter to zero, increments it by one and contin
 
 ## Fix
 
-No quick-fix. For integer values and a positive width, a hand-written version keeps a queue of candidate positions whose values stay monotonic: positions that left the window are dropped from the front, dominated candidates are dropped from the back before the current position is appended, and the front value is emitted once the first window is complete. Every position enters and leaves the queue once, for amortized O(n) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loop for other values and widths, would add more code than it removes.
+None. For integer values and a positive width, a hand-written version keeps a queue of candidate positions whose values stay monotonic: positions that left the window are dropped from the front, dominated candidates are dropped from the back before the current position is appended, and the front value is emitted once the first window is complete. Every position enters and leaves the queue once, for amortized O(n) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loop for other values and widths, would add more code than it removes.
 
 ## PHP versions
 

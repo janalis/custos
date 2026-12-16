@@ -46,7 +46,7 @@ The window body may contain exactly an assignment of the slice to a distinct loc
 
 ## Fix
 
-No quick-fix. Computing the first window's product once, then for each step dividing out the value that leaves and multiplying in the value that enters, gives linear time; zero values need a separate count of zeros in the window because they cannot be divided out. This is exact only for nonnegative integers whose products stay within the integer range, so the developer must know the inputs. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Computing the first window's product once, then for each step dividing out the value that leaves and multiplying in the value that enters, gives linear time; zero values need a separate count of zeros in the window because they cannot be divided out. This is exact only for nonnegative integers whose products stay within the integer range, so the developer must know the inputs. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

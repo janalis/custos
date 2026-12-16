@@ -44,7 +44,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: recursive cloning and sharing policies are application-specific.
+None: recursive cloning and sharing policies are application-specific.
 
 ## PHP versions
 

@@ -32,7 +32,7 @@ Detect curl_exec result used as a string or JSON document when a locally created
 
 ## Fix
 
-No automatic fix: enabling return transfer changes output behavior and failure handling remains necessary.
+None: enabling return transfer changes output behavior and failure handling remains necessary.
 
 ## Options
 

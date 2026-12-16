@@ -48,7 +48,7 @@ An exact function, method or closure accepts an ordinary array and integer width
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand for integer values: XOR the first window once, then slide it by XORing out the value that leaves and XORing in the value that enters, appending each result. This takes O(n) time instead of re-scanning every window, but it needs plain integer cells without references and a width between two and the input length. Covering every other input safely would add more code than the loop it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand for integer values: XOR the first window once, then slide it by XORing out the value that leaves and XORing in the value that enters, appending each result. This takes O(n) time instead of re-scanning every window, but it needs plain integer cells without references and a width between two and the input length. Covering every other input safely would add more code than the loop it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

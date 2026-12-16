@@ -41,7 +41,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: a replacement size cannot be inferred.
+None: a replacement size cannot be inferred.
 
 ## PHP versions
 

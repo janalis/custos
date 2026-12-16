@@ -43,7 +43,7 @@ A named function with one ordinary, nonreference array parameter has exactly thr
 
 ## Fix
 
-No quick-fix.
+None.
 
 When the input is a zero-based list of plain integers with no referenced elements, a single pass that compares each value with the previous one answers the same question in linear time without copying or sorting. Lists with other keys, non-integer values or references still need the original comparison, so a hand-written version must check those inputs first and fall back. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

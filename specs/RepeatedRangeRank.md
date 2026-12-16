@@ -35,7 +35,7 @@ Here n counts input values and q counts queries. This bound concerns repeated wo
 
 ## Fix
 
-No quick-fix. Answering all queries offline gives O((n+q) log(n+q)) time with linear extra memory: sort the values with their positions and the queries by threshold, mark positions in a Fenwick tree as values fall below the current threshold, and count each slice as the difference of two prefix sums, restoring the original query order at the end. It holds for integer values and integer query triples with nonnegative offsets and lengths, and needs at least as many queries as values to pay off. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Answering all queries offline gives O((n+q) log(n+q)) time with linear extra memory: sort the values with their positions and the queries by threshold, mark positions in a Fenwick tree as values fall below the current threshold, and count each slice as the difference of two prefix sums, restoring the original query order at the end. It holds for integer values and integer query triples with nonnegative offsets and lengths, and needs at least as many queries as values to pay off. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## Options
 
@@ -69,4 +69,4 @@ function range_ranks(array $values, array $queries)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

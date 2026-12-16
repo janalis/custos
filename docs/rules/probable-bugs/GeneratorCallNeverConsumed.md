@@ -46,7 +46,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: consuming a generator can be unbounded and removing yield changes its interface.
+None: consuming a generator can be unbounded and removing yield changes its interface.
 
 ## PHP versions
 

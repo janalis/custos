@@ -33,7 +33,7 @@ Detect reading a resolved typed instance property when every incoming path prove
 
 ## Fix
 
-No automatic fix: an appropriate initial value cannot be inferred.
+None: an appropriate initial value cannot be inferred.
 
 ## Options
 

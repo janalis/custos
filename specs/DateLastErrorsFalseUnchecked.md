@@ -61,7 +61,7 @@ Detect direct array access on getLastErrors result or a proven alias without exc
 
 ## Fix
 
-No automatic fix: substituting a fabricated diagnostics array changes handling policy.
+None: substituting a fabricated diagnostics array changes handling policy.
 
 ## Options
 

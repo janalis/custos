@@ -33,7 +33,7 @@ Detect addition of literal 86400 to a timestamp derived from local midnight in a
 
 ## Fix
 
-No automatic fix: changing representation from elapsed seconds to calendar dates requires intent.
+None: changing representation from elapsed seconds to calendar dates requires intent.
 
 ## Options
 

@@ -36,7 +36,7 @@ Detect assignment to a resolved readonly instance property already initialized o
 
 ## Fix
 
-No automatic fix: removing an assignment may conceal a missing design change.
+None: removing an assignment may conceal a missing design change.
 
 ## Options
 

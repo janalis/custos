@@ -34,7 +34,7 @@ The running minimum update may instead assign resolved global `min(current minim
 
 ## Fix
 
-No quick-fix. A single pass can keep the positions of unresolved bars on a stack of increasing heights; each lower bar pops the taller bars before it and measures their rectangles against the new stack top, and the bars left at the end are measured against the input length. Every bar is pushed and popped once, so the scan takes linear time and linear extra memory. It holds for lists of nonnegative integers whose areas stay within the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. A single pass can keep the positions of unresolved bars on a stack of increasing heights; each lower bar pops the taller bars before it and measures their rectangles against the new stack top, and the bars left at the end are measured against the input length. Every bar is pushed and popped once, so the scan takes linear time and linear extra memory. It holds for lists of nonnegative integers whose areas stay within the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## Options
 
@@ -72,4 +72,4 @@ function histogramArea(array $heights)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

@@ -33,7 +33,7 @@ Detect array_chunk with a size proven an integer less than one.
 
 ## Fix
 
-No automatic fix: a replacement size cannot be inferred.
+None: a replacement size cannot be inferred.
 
 ## Options
 

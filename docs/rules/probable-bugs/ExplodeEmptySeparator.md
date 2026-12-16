@@ -43,7 +43,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: byte splitting, code-point splitting and grapheme splitting are different contracts.
+None: byte splitting, code-point splitting and grapheme splitting are different contracts.
 
 ## PHP versions
 

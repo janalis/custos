@@ -33,7 +33,7 @@ Handle fork failure separately.
 
 ## Fix
 
-No automatic fix. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
+None. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
 
 All edits use exact byte ranges and preserve comments and evaluation order. Offer no fix when its stated prerequisites cannot be proven or the replacement is unsupported by the configured PHP version.
 

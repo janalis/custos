@@ -32,7 +32,7 @@ Count and the sentinel resolve to their global builtin and constant bindings. Al
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand with two monotonic-stack sweeps: one sums, for each value, the number of intervals where it is the maximum times that value, the other does the same for minima, and the result is the first sum minus the second. Each position is pushed and popped once, so this runs in O(n) time with O(n) extra memory, but it only matches the original for a plain list of integers whose products cannot overflow. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand with two monotonic-stack sweeps: one sums, for each value, the number of intervals where it is the maximum times that value, the other does the same for minima, and the result is the first sum minus the second. Each position is pushed and popped once, so this runs in O(n) time with O(n) extra memory, but it only matches the original for a plain list of integers whose products cannot overflow. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -71,6 +71,6 @@ function rangeSum(array $values)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.
 
 Either bound update, independently or together, may use an assignment of resolved global `min(current minimum, current value)` or `max(current maximum, current value)`, respectively. The minimum update must remain before the maximum update, with the stated argument order.

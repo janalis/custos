@@ -51,7 +51,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: safe rollback must account for begin failure and possible earlier termination.
+None: safe rollback must account for begin failure and possible earlier termination.
 
 ## PHP versions
 

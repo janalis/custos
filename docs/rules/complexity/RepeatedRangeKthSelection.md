@@ -46,7 +46,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Fix
 
-No quick-fix.
+None.
 
 When the values are plain integers and the queries are well-formed offset, length and rank triples, the values can be compressed to ranks once and indexed with persistent prefix frequency trees, so each query walks one path of the difference between two prefixes instead of copying and sorting its slice. That costs O(n log n) to build and O(log n) per query, but needs careful bounds on offsets, lengths and ranks and a fallback to the original loop for anything else. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

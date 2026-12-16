@@ -44,7 +44,7 @@ A function with two ordinary array parameters initializes an empty output list, 
 
 ## Fix
 
-No quick-fix. Answer the queries offline in order of their end position: sweep the values once, keep a Fenwick tree that marks only the latest position of each value seen so far, and read each query's count as a prefix-sum difference over its clipped range, for expected O((n+q) log n) time and O(n+q) extra memory. This only matches the original for integer values and well-formed integer offset and length pairs without reference elements. Validating that at runtime, restoring the original query order and keeping the original loop as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Answer the queries offline in order of their end position: sweep the values once, keep a Fenwick tree that marks only the latest position of each value seen so far, and read each query's count as a prefix-sum difference over its clipped range, for expected O((n+q) log n) time and O(n+q) extra memory. This only matches the original for integer values and well-formed integer offset and length pairs without reference elements. Validating that at runtime, restoring the original query order and keeping the original loop as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

@@ -63,7 +63,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: changing mode also requires correctly positioned truncation and failure checks.
+None: changing mode also requires correctly positioned truncation and failure checks.
 
 ## PHP versions
 

@@ -33,7 +33,7 @@ Detect setcookie with literal options selecting SameSite None and secure absent 
 
 ## Fix
 
-No automatic fix: enabling Secure can make a cookie unusable on non-HTTPS deployments; document the HTTPS prerequisite.
+None: enabling Secure can make a cookie unusable on non-HTTPS deployments; document the HTTPS prerequisite.
 
 ## Options
 

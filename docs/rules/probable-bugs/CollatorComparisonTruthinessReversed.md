@@ -44,7 +44,7 @@ This is an opt-in policy. Truthiness, previous-state checks, raw wait-status com
 
 ## Fix
 
-No automatic fix. Neither truthiness nor comparison against true establishes whether equality, ascending order or descending order was intended.
+None. Neither truthiness nor comparison against true establishes whether equality, ascending order or descending order was intended.
 
 ## PHP versions
 

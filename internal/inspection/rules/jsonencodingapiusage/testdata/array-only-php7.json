@@ -1,1 +1,1 @@
-{"php": "7.4", "options": {"HARDEN_DECODING_RESULT_TYPE": "false"}}
+{"php": "7.4", "options": {"HARDEN_DECODING_RESULT_TYPE": false}}

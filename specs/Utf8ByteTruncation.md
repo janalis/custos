@@ -31,7 +31,7 @@ Detect substr on a literal valid UTF-8 string with statically known offsets sele
 
 ## Fix
 
-No automatic fix: byte offsets cannot generally be reinterpreted as character offsets.
+None: byte offsets cannot generally be reinterpreted as character offsets.
 
 ## Options
 

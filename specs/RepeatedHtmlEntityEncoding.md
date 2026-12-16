@@ -32,7 +32,7 @@ Detect htmlspecialchars or htmlentities directly nesting an equivalent encoding 
 
 ## Fix
 
-No automatic fix: repeated encoding can intentionally display entity syntax.
+None: repeated encoding can intentionally display entity syntax.
 
 ## Options
 

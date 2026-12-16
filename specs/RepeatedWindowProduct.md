@@ -32,7 +32,7 @@ The bound describes repeated work; it does not promise a universal speedup.
 
 ## Fix
 
-No quick-fix. Computing the first window's product once, then for each step dividing out the value that leaves and multiplying in the value that enters, gives linear time; zero values need a separate count of zeros in the window because they cannot be divided out. This is exact only for nonnegative integers whose products stay within the integer range, so the developer must know the inputs. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Computing the first window's product once, then for each step dividing out the value that leaves and multiplying in the value that enters, gives linear time; zero values need a separate count of zeros in the window because they cannot be divided out. This is exact only for nonnegative integers whose products stay within the integer range, so the developer must know the inputs. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## Options
 
@@ -60,4 +60,4 @@ function products(array $values, int $width)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

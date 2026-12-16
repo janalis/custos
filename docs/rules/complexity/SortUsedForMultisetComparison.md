@@ -42,7 +42,7 @@ A function with two distinct ordinary array parameters sorts its first parameter
 
 ## Fix
 
-No quick-fix. Comparing lengths first, then counting each value of the first array in a hash map and consuming one count per value of the second, answers the same question in expected linear time with linear extra memory. It holds when both arrays contain only integers, since sorting compares other types with loose rules that a frequency map does not reproduce. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Comparing lengths first, then counting each value of the first array in a hash map and consuming one count per value of the second, answers the same question in expected linear time with linear extra memory. It holds when both arrays contain only integers, since sorting compares other types with loose rules that a frequency map does not reproduce. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

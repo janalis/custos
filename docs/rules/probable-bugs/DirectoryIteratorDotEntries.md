@@ -50,7 +50,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: loop control structure and entry-processing policy require deliberate handling.
+None: loop control structure and entry-processing policy require deliberate handling.
 
 ## PHP versions
 

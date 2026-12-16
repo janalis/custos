@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: rounding negative/fractional timestamps and intended dates require caller policy.
+None: rounding negative/fractional timestamps and intended dates require caller policy.
 
 ## PHP versions
 

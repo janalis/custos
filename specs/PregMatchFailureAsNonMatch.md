@@ -32,7 +32,7 @@ Detect preg_match or preg_match_all tested with boolean negation or a falsy bran
 
 ## Fix
 
-No automatic fix: error-handling behavior cannot be invented.
+None: error-handling behavior cannot be invented.
 
 ## Options
 

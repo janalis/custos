@@ -32,7 +32,7 @@ The bounds describe repeated work; they do not promise a universal speedup.
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: record, for each distinct byte, the ascending positions where it appears in the text, then answer a query by clamping both ranges, returning false when their lengths differ, and otherwise comparing each byte's count in the two ranges with binary searches. This avoids building two byte-count tables per query, but it only matches the original for queries holding non-negative integer starts and lengths without references. Guarding every other input automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: record, for each distinct byte, the ascending positions where it appears in the text, then answer a query by clamping both ranges, returning false when their lengths differ, and otherwise comparing each byte's count in the two ranges with binary searches. This avoids building two byte-count tables per query, but it only matches the original for queries holding non-negative integer starts and lengths without references. Guarding every other input automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -61,4 +61,4 @@ function anagramQueries(string $text, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

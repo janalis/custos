@@ -52,7 +52,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: permitted identifiers and quoting policy must be supplied by the caller.
+None: permitted identifiers and quoting policy must be supplied by the caller.
 
 ## PHP versions
 

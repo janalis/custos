@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: clamping, rolling and rejecting are distinct month-end policies.
+None: clamping, rolling and rejecting are distinct month-end policies.
 
 ## PHP versions
 

@@ -50,7 +50,7 @@ A function with two ordinary array parameters initializes an empty result, loops
 
 ## Fix
 
-No quick-fix. When the requested keys and grouping values are integers or strings and the amounts are nonnegative integers, held without references, scan the rows once to accumulate totals in a hash map keyed by a type-tagged group value (so strict identity is kept), then emit each requested key's total, or zero when it has no rows. This takes expected O(n+m) time and O(m) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate keys, rows and fields, guard against overflow and keep the original loops as a fallback, adding more code than it removes.
+None. When the requested keys and grouping values are integers or strings and the amounts are nonnegative integers, held without references, scan the rows once to accumulate totals in a hash map keyed by a type-tagged group value (so strict identity is kept), then emit each requested key's total, or zero when it has no rows. This takes expected O(n+m) time and O(m) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate keys, rows and fields, guard against overflow and keep the original loops as a fallback, adding more code than it removes.
 
 ## PHP versions
 

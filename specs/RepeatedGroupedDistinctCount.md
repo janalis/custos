@@ -30,7 +30,7 @@ The dimensions n and m count requested keys and rows. Expected hash access assum
 
 ## Fix
 
-No quick-fix. Scan the rows once into nested sets keyed by group and then by value, and assign each requested group the size of its set, or zero when it has none, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every group and value is an integer or a string, and the keys need a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Scan the rows once into nested sets keyed by group and then by value, and assign each requested group the size of its set, or zero when it has none, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every group and value is an integer or a string, and the keys need a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 
@@ -64,4 +64,4 @@ function distinctCodes(array $keys, array $rows)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

@@ -77,30 +77,30 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | Rule | Origin | Severity | Default | Quick-fix | PHP |
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | [ByteReverseByPrepending](./complexity/ByteReverseByPrepending) | native | warning | off | ✓ | any |
-| [GeneratedRegexWildcardOverlap](./complexity/GeneratedRegexWildcardOverlap) | native | warning | off |  | PHP ≥ 5.3 |
+| [GeneratedRegexWildcardOverlap](./complexity/GeneratedRegexWildcardOverlap) | native | warning | off |  | any |
 | [GrowingArrayMerge](./complexity/GrowingArrayMerge) | native | warning | off | ✓ | any |
-| [GrowingCollectionAggregate](./complexity/GrowingCollectionAggregate) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionDeduplication](./complexity/GrowingCollectionDeduplication) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionFilter](./complexity/GrowingCollectionFilter) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionJoin](./complexity/GrowingCollectionJoin) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionProjection](./complexity/GrowingCollectionProjection) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionSearch](./complexity/GrowingCollectionSearch) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionSetOperation](./complexity/GrowingCollectionSetOperation) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingCollectionSort](./complexity/GrowingCollectionSort) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingStateSerialization](./complexity/GrowingStateSerialization) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingStringReplacement](./complexity/GrowingStringReplacement) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingStringRescan](./complexity/GrowingStringRescan) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingStringSplit](./complexity/GrowingStringSplit) | native | warning | off |  | PHP ≥ 5.3 |
-| [GrowingStringTransform](./complexity/GrowingStringTransform) | native | warning | off |  | PHP ≥ 5.3 |
+| [GrowingCollectionAggregate](./complexity/GrowingCollectionAggregate) | native | warning | off |  | any |
+| [GrowingCollectionDeduplication](./complexity/GrowingCollectionDeduplication) | native | warning | off |  | any |
+| [GrowingCollectionFilter](./complexity/GrowingCollectionFilter) | native | warning | off |  | any |
+| [GrowingCollectionJoin](./complexity/GrowingCollectionJoin) | native | warning | off |  | any |
+| [GrowingCollectionProjection](./complexity/GrowingCollectionProjection) | native | warning | off |  | any |
+| [GrowingCollectionSearch](./complexity/GrowingCollectionSearch) | native | warning | off |  | any |
+| [GrowingCollectionSetOperation](./complexity/GrowingCollectionSetOperation) | native | warning | off |  | any |
+| [GrowingCollectionSort](./complexity/GrowingCollectionSort) | native | warning | off |  | any |
+| [GrowingStateSerialization](./complexity/GrowingStateSerialization) | native | warning | off |  | any |
+| [GrowingStringReplacement](./complexity/GrowingStringReplacement) | native | warning | off |  | any |
+| [GrowingStringRescan](./complexity/GrowingStringRescan) | native | warning | off |  | any |
+| [GrowingStringSplit](./complexity/GrowingStringSplit) | native | warning | off |  | any |
+| [GrowingStringTransform](./complexity/GrowingStringTransform) | native | warning | off |  | any |
 | [HandWrittenQuadraticSort](./complexity/HandWrittenQuadraticSort) | native | warning | off | ✓ | any |
 | [LoopInvariantAggregate](./complexity/LoopInvariantAggregate) | native | warning | off | ✓ | any |
 | [LoopInvariantArrayKeys](./complexity/LoopInvariantArrayKeys) | native | warning | off | ✓ | any |
-| [LoopInvariantCollectionFilter](./complexity/LoopInvariantCollectionFilter) | native | warning | off |  | PHP ≥ 5.3 |
-| [LoopInvariantCollectionJoin](./complexity/LoopInvariantCollectionJoin) | native | warning | off |  | PHP ≥ 5.3 |
-| [LoopInvariantStringDigest](./complexity/LoopInvariantStringDigest) | native | warning | off |  | PHP ≥ 5.3 |
-| [LoopInvariantStringReplacement](./complexity/LoopInvariantStringReplacement) | native | warning | off |  | PHP ≥ 5.3 |
-| [LoopInvariantStringSearch](./complexity/LoopInvariantStringSearch) | native | warning | off |  | PHP ≥ 5.3 |
-| [LoopInvariantStringSplit](./complexity/LoopInvariantStringSplit) | native | warning | off |  | PHP ≥ 5.3 |
+| [LoopInvariantCollectionFilter](./complexity/LoopInvariantCollectionFilter) | native | warning | off |  | any |
+| [LoopInvariantCollectionJoin](./complexity/LoopInvariantCollectionJoin) | native | warning | off |  | any |
+| [LoopInvariantStringDigest](./complexity/LoopInvariantStringDigest) | native | warning | off |  | any |
+| [LoopInvariantStringReplacement](./complexity/LoopInvariantStringReplacement) | native | warning | off |  | any |
+| [LoopInvariantStringSearch](./complexity/LoopInvariantStringSearch) | native | warning | off |  | any |
+| [LoopInvariantStringSplit](./complexity/LoopInvariantStringSplit) | native | warning | off |  | any |
 | [LoopInvariantStringTransform](./complexity/LoopInvariantStringTransform) | native | warning | off | ✓ | any |
 | [NestedEqualPairCount](./complexity/NestedEqualPairCount) | native | warning | off |  | any |
 | [NestedLoopJoin](./complexity/NestedLoopJoin) | native | warning | off |  | any |
@@ -123,7 +123,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [QuadraticSubarrayXorCount](./complexity/QuadraticSubarrayXorCount) | native | warning | off |  | PHP ≥ 8.0 |
 | [QuadraticTrappedRainWater](./complexity/QuadraticTrappedRainWater) | native | warning | off |  | PHP ≥ 8.0 |
 | [QuadraticTwoSumSearch](./complexity/QuadraticTwoSumSearch) | native | warning | off |  | any |
-| [RegexRestartBacktracking](./complexity/RegexRestartBacktracking) | native | warning | off |  | PHP ≥ 5.3 |
+| [RegexRestartBacktracking](./complexity/RegexRestartBacktracking) | native | warning | off |  | any |
 | [RepeatedArrayKeyMembership](./complexity/RepeatedArrayKeyMembership) | native | warning | off | ✓ | any |
 | [RepeatedArrayRotation](./complexity/RepeatedArrayRotation) | native | warning | off |  | PHP ≥ 8.0 |
 | [RepeatedArraySearch](./complexity/RepeatedArraySearch) | native | warning | off |  | any |
@@ -132,7 +132,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [RepeatedByteCount](./complexity/RepeatedByteCount) | native | warning | off |  | any |
 | [RepeatedByteSearch](./complexity/RepeatedByteSearch) | native | warning | off |  | any |
 | [RepeatedCountingScan](./complexity/RepeatedCountingScan) | native | warning | off |  | any |
-| [RepeatedCursorHelperScan](./complexity/RepeatedCursorHelperScan) | native | warning | off |  | PHP ≥ 5.3 |
+| [RepeatedCursorHelperScan](./complexity/RepeatedCursorHelperScan) | native | warning | off |  | any |
 | [RepeatedDeduplicationScan](./complexity/RepeatedDeduplicationScan) | native | warning | off | ✓ | any |
 | [RepeatedFirstMatchScan](./complexity/RepeatedFirstMatchScan) | native | warning | off |  | any |
 | [RepeatedGroupedDistinctCount](./complexity/RepeatedGroupedDistinctCount) | native | warning | off |  | any |
@@ -177,7 +177,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [RepeatedSuffixSearch](./complexity/RepeatedSuffixSearch) | native | warning | off | ✓ | any |
 | [RepeatedSuffixSetCount](./complexity/RepeatedSuffixSetCount) | native | warning | off |  | PHP ≥ 8.0 |
 | [RepeatedSuffixSetScan](./complexity/RepeatedSuffixSetScan) | native | warning | off |  | PHP ≥ 8.0 |
-| [RepeatedUnicodePrefixScan](./complexity/RepeatedUnicodePrefixScan) | native | warning | off |  | PHP ≥ 5.3 |
+| [RepeatedUnicodePrefixScan](./complexity/RepeatedUnicodePrefixScan) | native | warning | off |  | any |
 | [RepeatedValueFrequencyScan](./complexity/RepeatedValueFrequencyScan) | native | warning | off |  | any |
 | [RepeatedWindowBitwiseXor](./complexity/RepeatedWindowBitwiseXor) | native | warning | off |  | any |
 | [RepeatedWindowDistinctCount](./complexity/RepeatedWindowDistinctCount) | native | warning | off |  | any |
@@ -193,7 +193,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [SortUsedForMultisetComparison](./complexity/SortUsedForMultisetComparison) | native | warning | off |  | any |
 | [SortUsedForOrderCheck](./complexity/SortUsedForOrderCheck) | native | warning | off |  | any |
 | [SortUsedForTopK](./complexity/SortUsedForTopK) | native | warning | off |  | any |
-| [UnboundedSuffixProcessing](./complexity/UnboundedSuffixProcessing) | native | warning | off |  | PHP ≥ 5.3 |
+| [UnboundedSuffixProcessing](./complexity/UnboundedSuffixProcessing) | native | warning | off |  | any |
 
 ## Confusing constructs
 

@@ -46,7 +46,7 @@ Also recognize a query body containing exactly an ordinary local assignment from
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: record, for each byte value, the ascending positions where it appears in the text, then answer each query by binary-searching the start and end of its clamped range in the needle byte's list and subtracting. This takes O(n + q*log(n)) time with O(n) extra memory, but it only matches the original when every needle is exactly one byte and every query holds non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: record, for each byte value, the ascending positions where it appears in the text, then answer each query by binary-searching the start and end of its clamped range in the needle byte's list and subtracting. This takes O(n + q*log(n)) time with O(n) extra memory, but it only matches the original when every needle is exactly one byte and every query holds non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loop it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

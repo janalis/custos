@@ -30,7 +30,7 @@ The bounds describe repeated work, without promising a universal speedup.
 
 ## Fix
 
-No quick-fix.
+None.
 
 When values are plain integers and every query holds integer offset, length and bounds, the queries can be answered offline: sort the values once, turn each query into two threshold events (count at most the upper bound minus count below the lower bound), and keep positional counts in a Fenwick index while sweeping the thresholds in order. That costs O((n + q) log(n + q)) time and O(n + q) extra memory instead of slicing and scanning per query. Inputs with other value types, malformed queries or referenced cells still need the original loops. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
@@ -66,4 +66,4 @@ function bounded(array $values, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

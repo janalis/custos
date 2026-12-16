@@ -70,11 +70,11 @@ same name.
 
 ## Fix
 
-- **F1** No automatic fix. `get_debug_type()` does not return the same
-  strings as the idiom: `int`/`integer`, `float`/`double`, `bool`/`boolean`,
-  `null`/`NULL`, `resource (stream)`/`resource`, and a shortened name for
-  anonymous classes. Code that compares, stores or displays the result can
-  change behavior, so the rewrite is left to the developer.
+None. `get_debug_type()` does not return the same
+strings as the idiom: `int`/`integer`, `float`/`double`, `bool`/`boolean`,
+`null`/`NULL`, `resource (stream)`/`resource`, and a shortened name for
+anonymous classes. Code that compares, stores or displays the result can
+change behavior, so the rewrite is left to the developer.
 
 ## Options
 
@@ -94,15 +94,15 @@ tests without an explicit level would run below 7.1 and see no report.
 namespace Shop;
 
 function label(object|string $payload, array $rows): array {
-    return [
-        <weak_warning descr="Use 'get_debug_type($rows[0])' instead (scalar type names differ from gettype()).">is_object($rows[0]) ? get_class($rows[0]) : gettype($rows[0])</weak_warning>,
-        'kind: ' . (<weak_warning descr="Use '\get_debug_type($payload)' instead (scalar type names differ from gettype()).">\is_object($payload) ? \get_class($payload) : gettype($payload)</weak_warning>),
-        is_object($payload) ? get_class($payload) : gettype($rows),
-        is_object($payload) ? gettype($payload) : get_class($payload),
-        is_object($payload) ? get_class($payload) : 'scalar',
-        is_object($payload) ?: gettype($payload),
-        (is_object($payload)) ? get_class($payload) : gettype($payload),
-    ];
+  return [
+      <weak_warning descr="Use 'get_debug_type($rows[0])' instead (scalar type names differ from gettype()).">is_object($rows[0]) ? get_class($rows[0]) : gettype($rows[0])</weak_warning>,
+      'kind: ' . (<weak_warning descr="Use '\get_debug_type($payload)' instead (scalar type names differ from gettype()).">\is_object($payload) ? \get_class($payload) : gettype($payload)</weak_warning>),
+      is_object($payload) ? get_class($payload) : gettype($rows),
+      is_object($payload) ? gettype($payload) : get_class($payload),
+      is_object($payload) ? get_class($payload) : 'scalar',
+      is_object($payload) ?: gettype($payload),
+      (is_object($payload)) ? get_class($payload) : gettype($payload),
+  ];
 }
 ```
 
@@ -116,17 +116,17 @@ $t = is_object($v) ? get_class($v) : gettype($v);
 ## Divergences
 
 - custos diverges from upstream on the fix (F1). Upstream replaces the
-  ternary with `get_debug_type()`, but the two produce different strings
-  for integers, floats, booleans, null, resources and anonymous classes
-  (e.g. `integer` becomes `int`), so a later comparison such as
-  `$t === 'integer'` or a stored/logged value changes. custos keeps the
-  report as advice and offers no fix.
+ternary with `get_debug_type()`, but the two produce different strings
+for integers, floats, booleans, null, resources and anonymous classes
+(e.g. `integer` becomes `int`), so a later comparison such as
+`$t === 'integer'` or a stored/logged value changes. custos keeps the
+report as advice and offers no fix.
 - **Function-name case (custos diverges):** upstream matches `is_object`,
-  `get_class` and `gettype` case-sensitively, missing
-  `Is_Object($x) ? GET_CLASS($x) : GetType($x)`. custos matches any case
-  (D2, D4, D5).
+`get_class` and `gettype` case-sensitively, missing
+`Is_Object($x) ? GET_CLASS($x) : GetType($x)`. custos matches any case
+(D2, D4, D5).
 - **Name case (custos diverges).** Upstream compares the expressions
-  textually, so operands that differ only in the case of a function, method
-  or class name (`Stats::$n` vs `stats::$n`), which PHP treats as the same,
-  are not recognized as equivalent. custos folds the case of those names
-  (Detection, "Name case").
+textually, so operands that differ only in the case of a function, method
+or class name (`Stats::$n` vs `stats::$n`), which PHP treats as the same,
+are not recognized as equivalent. custos folds the case of those names
+(Detection, "Name case").

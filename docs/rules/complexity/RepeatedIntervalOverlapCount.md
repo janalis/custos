@@ -53,7 +53,7 @@ The interval loop contains only an if with the exact short-circuit condition int
 
 ## Fix
 
-No quick-fix. Sorting the interval starts and the interval ends once, then answering each query with two binary searches (starts at most the query end, minus ends strictly before the query start), gives O((n+q) log n) time with linear extra memory and keeps duplicate and touching endpoints exact. It holds when every interval and query is a two-entry list of integers with start not greater than end. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Sorting the interval starts and the interval ends once, then answering each query with two binary searches (starts at most the query end, minus ends strictly before the query start), gives O((n+q) log n) time with linear extra memory and keeps duplicate and touching endpoints exact. It holds when every interval and query is a two-entry list of integers with start not greater than end. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

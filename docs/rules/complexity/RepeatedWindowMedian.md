@@ -51,7 +51,7 @@ Every call has exact positional arguments, with no names, references or unpackin
 
 ## Fix
 
-No quick-fix.
+None.
 
 When every value is a plain integer and the width is positive, the values can be sorted once and compressed into ranks; a Fenwick tree of rank counts then tracks the active window, adding the incoming value and removing the expired one, and binary lifting picks the middle occurrence (floor(w/2)+1 ascending, w-floor(w/2) descending) in O(log n) per window. Non-integer values, referenced cells and very small widths are better served by the original code. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

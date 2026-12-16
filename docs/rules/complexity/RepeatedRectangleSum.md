@@ -55,7 +55,7 @@ Exclude references, defaults, variadics, reference returns, superglobals, the re
 
 ## Fix
 
-No quick-fix. For a rectangular list of non-negative integer rows whose total fits an integer, a hand-written version builds a two-dimensional prefix-sum table once, padded with a zero row and column, and answers each in-range query from four table cells. That takes O(r*c+q) time with O(r*c) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the matrix and every query and keep the original loops for the rest, would add more code than it removes.
+None. For a rectangular list of non-negative integer rows whose total fits an integer, a hand-written version builds a two-dimensional prefix-sum table once, padded with a zero row and column, and answers each in-range query from four table cells. That takes O(r*c+q) time with O(r*c) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the matrix and every query and keep the original loops for the rest, would add more code than it removes.
 
 ## PHP versions
 

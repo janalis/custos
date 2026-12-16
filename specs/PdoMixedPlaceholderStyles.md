@@ -31,7 +31,7 @@ Detect PDO prepare with literal SQL containing both named and positional paramet
 
 ## Fix
 
-No automatic fix: renaming markers requires coordinated binding changes and driver knowledge.
+None: renaming markers requires coordinated binding changes and driver knowledge.
 
 ## Options
 

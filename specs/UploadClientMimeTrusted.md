@@ -35,7 +35,7 @@ Detect acceptance of an upload based solely on $_FILES entry type compared to an
 
 ## Fix
 
-No automatic fix: content types, file size limits and image decoding policy must be selected by the application.
+None: content types, file size limits and image decoding policy must be selected by the application.
 
 ## Options
 

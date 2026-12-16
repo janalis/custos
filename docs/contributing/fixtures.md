@@ -35,7 +35,8 @@ Name fixtures by what they hold:
 - `<name>.fixed.php` (optional): the expected result of applying, in one
   pass, the quick-fixes of `<name>.php`, markup removed. Whitespace
   differences are ignored. Without one, applying the fixes must leave the
-  fixture unchanged: a quick-fix is always shown by a `.fixed.php`.
+  fixture unchanged: a quick-fix is always shown by a `.fixed.php`, and
+  `make architecture` rejects one that only restates its fixture.
 - `<name>.json` (optional): settings for that fixture. Leave out keys that
   restate a default (`"options": {}`, the default `php` version), and the
   file when nothing is left.
@@ -88,7 +89,7 @@ function total($a)
 |---|---|
 | `php` | Target PHP version for this fixture (default 8.4). |
 | `comparisonStyle` | `regular` or `yoda`. |
-| `options` | Rule options (bool, number, string or list); a `Rule.OPTION` key sets an option of a `with` rule. |
+| `options` | Rule options (bool, number, string or list), written as in `custos.json`: `make architecture` rejects a quoted bool or int; a `Rule.OPTION` key sets an option of a `with` rule. |
 | `calls` | Rarely needed: list options given as registration calls. |
 | `companions` | Extra project files (relative to the rule directory) to index. |
 | `with` | Other rules enabled in the same run; their findings are marked up too (for rules that leave findings to one another). |

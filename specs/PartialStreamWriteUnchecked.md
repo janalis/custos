@@ -31,7 +31,7 @@ Detect fwrite whose result is ignored or checked only against false when the com
 
 ## Fix
 
-No automatic fix: retry policy, nonblocking readiness and zero-byte writes need caller decisions.
+None: retry policy, nonblocking readiness and zero-byte writes need caller decisions.
 
 ## Options
 

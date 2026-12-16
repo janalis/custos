@@ -35,7 +35,7 @@ Detect explode with a separator statically equal to the empty string.
 
 ## Fix
 
-No automatic fix: byte splitting, code-point splitting and grapheme splitting are different contracts.
+None: byte splitting, code-point splitting and grapheme splitting are different contracts.
 
 ## Options
 

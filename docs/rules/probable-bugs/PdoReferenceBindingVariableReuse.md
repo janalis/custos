@@ -48,7 +48,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: copying values at binding time may not preserve the intended first binding.
+None: copying values at binding time may not preserve the intended first binding.
 
 ## PHP versions
 

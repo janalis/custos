@@ -30,7 +30,7 @@ The dimensions n and m count needles and haystack entries. Hash access uses expe
 
 ## Fix
 
-No quick-fix. When needles and haystack hold only integers and strings, a hand-written version can walk the haystack once and store, for each value, the key of its first occurrence in a hash map, keeping integers and numeric strings apart (for example by prefixing the map key with its type). Each needle then costs one lookup, with false when it is absent: expected O(n+m) time with O(m) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every element and keep the original loop for other values, would add more code than it removes.
+None. When needles and haystack hold only integers and strings, a hand-written version can walk the haystack once and store, for each value, the key of its first occurrence in a hash map, keeping integers and numeric strings apart (for example by prefixing the map key with its type). Each needle then costs one lookup, with false when it is absent: expected O(n+m) time with O(m) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every element and keep the original loop for other values, would add more code than it removes.
 
 ## Options
 
@@ -58,4 +58,4 @@ function firstPositions(array $needles, array $haystack)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

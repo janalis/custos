@@ -6,7 +6,7 @@ title: GeneratedRegexWildcardOverlap
 
 # GeneratedRegexWildcardOverlap
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 5.3" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -50,7 +50,7 @@ The warning identifies potential overlapping wildcard work. It does not prove th
 
 ## Fix
 
-No quick-fix: collapsing wildcards may affect matching or capture semantics.
+None: collapsing wildcards may affect matching or capture semantics.
 
 ## PHP versions
 

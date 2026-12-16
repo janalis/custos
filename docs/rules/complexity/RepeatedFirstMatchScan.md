@@ -50,7 +50,7 @@ A named function with ordinary, nonreference array parameters for requested keys
 
 ## Fix
 
-No quick-fix. One pass over the rows can record, for each group value not yet seen, the first row that carries it; a second pass over the requested keys then reads each match from that index, for expected O(n+m) time and memory proportional to the distinct group values. It holds when keys and group values are integers or strings, kept apart by type in the index so that strict comparison is preserved. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. One pass over the rows can record, for each group value not yet seen, the first row that carries it; a second pass over the requested keys then reads each match from that index, for expected O(n+m) time and memory proportional to the distinct group values. It holds when keys and group values are integers or strings, kept apart by type in the index so that strict comparison is preserved. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

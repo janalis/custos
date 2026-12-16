@@ -62,7 +62,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: lock failure and retry policies are unknown.
+None: lock failure and retry policies are unknown.
 
 ## PHP versions
 

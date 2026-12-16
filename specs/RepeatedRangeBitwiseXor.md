@@ -32,7 +32,7 @@ The bounds describe repeated work; they do not promise a universal speedup.
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: build a prefix table where each entry is the XOR of all earlier values, then answer each query by XORing the two prefix entries that bound its clamped range. This takes O(n + q) time with O(n) extra memory, but it only matches the original for integer values and queries holding non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: build a prefix table where each entry is the XOR of all earlier values, then answer each query by XORing the two prefix entries that bound its clamped range. This takes O(n + q) time with O(n) extra memory, but it only matches the original for integer values and queries holding non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -64,4 +64,4 @@ function rangeMasks(array $values, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

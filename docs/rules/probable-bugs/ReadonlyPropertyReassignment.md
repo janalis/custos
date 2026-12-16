@@ -53,7 +53,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: removing an assignment may conceal a missing design change.
+None: removing an assignment may conceal a missing design change.
 
 ## PHP versions
 

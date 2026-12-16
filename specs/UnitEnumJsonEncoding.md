@@ -31,7 +31,7 @@ Detect json_encode receiving a resolved unit enum value without a JsonSerializab
 
 ## Fix
 
-No automatic fix: serializing a name rather than rejecting the value changes the public data contract.
+None: serializing a name rather than rejecting the value changes the public data contract.
 
 ## Options
 

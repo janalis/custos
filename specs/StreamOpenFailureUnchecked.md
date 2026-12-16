@@ -43,7 +43,7 @@ unchecked result.
 
 ## Fix
 
-No automatic fix: choosing fallback versus failure belongs to the caller.
+None: choosing fallback versus failure belongs to the caller.
 
 ## Options
 

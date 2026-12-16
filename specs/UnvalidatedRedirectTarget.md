@@ -37,7 +37,7 @@ Detect request-derived data reaching a Location header without a proven permitte
 
 ## Fix
 
-No automatic fix: the set of permitted destinations must be supplied by the application.
+None: the set of permitted destinations must be supplied by the application.
 
 ## Options
 

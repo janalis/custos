@@ -42,7 +42,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: moving writes or reopening a session changes locking and failure behavior.
+None: moving writes or reopening a session changes locking and failure behavior.
 
 ## PHP versions
 

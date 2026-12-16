@@ -41,7 +41,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: code-point versus grapheme counting and encoding must be selected explicitly.
+None: code-point versus grapheme counting and encoding must be selected explicitly.
 
 ## PHP versions
 

@@ -42,7 +42,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: changing representation from elapsed seconds to calendar dates requires intent.
+None: changing representation from elapsed seconds to calendar dates requires intent.
 
 ## PHP versions
 

@@ -31,7 +31,7 @@ Detect array_flip of a literal array containing a value proven neither string no
 
 ## Fix
 
-No automatic fix: conversion changes key meaning and may collide.
+None: conversion changes key meaning and may collide.
 
 ## Options
 

@@ -44,7 +44,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: independent tokenizer state requires restructuring.
+None: independent tokenizer state requires restructuring.
 
 ## PHP versions
 

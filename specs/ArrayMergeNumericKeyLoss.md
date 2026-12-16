@@ -33,7 +33,7 @@ Detect array_merge with a literal input whose integer key is renumbered by the m
 
 ## Fix
 
-No automatic fix: array union and replacement have different collision semantics.
+None: array union and replacement have different collision semantics.
 
 ## Options
 

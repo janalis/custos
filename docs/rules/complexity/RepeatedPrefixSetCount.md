@@ -50,7 +50,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Fix
 
-No quick-fix. When every text and prefix is a string, a hand-written version can build a byte trie of the prefixes once, storing at each node how many prefixes end there, with empty prefixes counted at the root. Each text then walks the trie byte by byte, adding the counts of the nodes it visits and stopping at the first missing edge, for expected time linear in the total bytes and O(B) extra memory. It is left to the developer because a safe automatic rewrite, which must validate both arrays and keep the original loops for other values, would add more code than it removes.
+None. When every text and prefix is a string, a hand-written version can build a byte trie of the prefixes once, storing at each node how many prefixes end there, with empty prefixes counted at the root. Each text then walks the trie byte by byte, adding the counts of the nodes it visits and stopping at the first missing edge, for expected time linear in the total bytes and O(B) extra memory. It is left to the developer because a safe automatic rewrite, which must validate both arrays and keep the original loops for other values, would add more code than it removes.
 
 ## PHP versions
 

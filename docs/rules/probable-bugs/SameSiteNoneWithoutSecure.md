@@ -41,7 +41,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: enabling Secure can make a cookie unusable on non-HTTPS deployments; document the HTTPS prerequisite.
+None: enabling Secure can make a cookie unusable on non-HTTPS deployments; document the HTTPS prerequisite.
 
 ## PHP versions
 

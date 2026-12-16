@@ -31,7 +31,7 @@ Detect str_pad with literal non-ASCII valid UTF-8 input under an explicitly enab
 
 ## Fix
 
-No automatic fix: display columns, graphemes and code points require different implementations.
+None: display columns, graphemes and code points require different implementations.
 
 ## Options
 

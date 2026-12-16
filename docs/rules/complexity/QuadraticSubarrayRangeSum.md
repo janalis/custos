@@ -59,7 +59,7 @@ Count and the sentinel resolve to their global builtin and constant bindings. Al
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand with two monotonic-stack sweeps: one sums, for each value, the number of intervals where it is the maximum times that value, the other does the same for minima, and the result is the first sum minus the second. Each position is pushed and popped once, so this runs in O(n) time with O(n) extra memory, but it only matches the original for a plain list of integers whose products cannot overflow. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand with two monotonic-stack sweeps: one sums, for each value, the number of intervals where it is the maximum times that value, the other does the same for minima, and the result is the first sum minus the second. Each position is pushed and popped once, so this runs in O(n) time with O(n) extra memory, but it only matches the original for a plain list of integers whose products cannot overflow. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

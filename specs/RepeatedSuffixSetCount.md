@@ -31,7 +31,7 @@ B counts suffixes plus their total bytes; T counts texts plus bytes examined. Ha
 
 ## Fix
 
-No quick-fix. Insert every suffix into a trie keyed by bytes read from the last byte backwards, storing how many suffixes end at each node (an empty suffix counts at the root). Each text then walks its own bytes from the end, adding the counts of the nodes it visits until an edge is missing, for O(B+T) expected time. This only matches the original when both arrays hold plain strings without reference elements. Validating that at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Insert every suffix into a trie keyed by bytes read from the last byte backwards, storing how many suffixes end at each node (an empty suffix counts at the root). Each text then walks its own bytes from the end, adding the counts of the nodes it visits until an edge is missing, for O(B+T) expected time. This only matches the original when both arrays hold plain strings without reference elements. Validating that at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 
@@ -65,4 +65,4 @@ function suffixCounts(array $texts, array $suffixes)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

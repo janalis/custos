@@ -68,7 +68,7 @@ A temporary array argument cannot rebind variables copied into its entries. An u
 
 ## Fix
 
-No automatic fix: read failure handling belongs to the caller.
+None: read failure handling belongs to the caller.
 
 ## PHP versions
 

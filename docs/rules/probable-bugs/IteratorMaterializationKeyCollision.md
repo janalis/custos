@@ -44,7 +44,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: preserving an associative mapping versus every value is an application decision.
+None: preserving an associative mapping versus every value is an application decision.
 
 ## PHP versions
 

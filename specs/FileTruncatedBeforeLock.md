@@ -34,7 +34,7 @@ Detect fopen in w/w+ variants followed by exclusive flock on the same identity.
 
 ## Fix
 
-No automatic fix: changing mode also requires correctly positioned truncation and failure checks.
+None: changing mode also requires correctly positioned truncation and failure checks.
 
 ## Options
 

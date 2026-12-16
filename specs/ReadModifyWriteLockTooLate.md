@@ -35,7 +35,7 @@ Detect file_get_contents of a path feeding a transformed value into file_put_con
 
 ## Fix
 
-No automatic fix: the complete locked read-modify-write protocol must handle partial reads/writes and failures.
+None: the complete locked read-modify-write protocol must handle partial reads/writes and failures.
 
 ## Options
 

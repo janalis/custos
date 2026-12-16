@@ -38,7 +38,7 @@ Detect canonical-path containment accepted through str_starts_with or equivalent
 
 ## Fix
 
-No automatic fix: root equality and platform/symlink policy must be accounted for explicitly.
+None: root equality and platform/symlink policy must be accounted for explicitly.
 
 ## Options
 

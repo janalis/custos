@@ -56,7 +56,7 @@ The best-profit update may instead assign resolved global `max(current best, cur
 
 ## Fix
 
-No quick-fix. When the prices form a list of plain nonnegative integers without references, a single pass can keep the lowest price seen so far and the best difference between the current price and that minimum, which takes linear time and constant extra memory. That rewrite is left to the developer: a safe automatic version would have to validate the input and keep the original loops as a fallback for every other input, adding more code than it removes.
+None. When the prices form a list of plain nonnegative integers without references, a single pass can keep the lowest price seen so far and the best difference between the current price and that minimum, which takes linear time and constant extra memory. That rewrite is left to the developer: a safe automatic version would have to validate the input and keep the original loops as a fallback for every other input, adding more code than it removes.
 
 ## PHP versions
 

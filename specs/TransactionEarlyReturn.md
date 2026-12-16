@@ -33,7 +33,7 @@ Detect a reachable normal return from a scope owning a successfully begun PDO tr
 
 ## Fix
 
-No automatic fix: choose commit or rollback explicitly according to the transaction contract.
+None: choose commit or rollback explicitly according to the transaction contract.
 
 ## Options
 

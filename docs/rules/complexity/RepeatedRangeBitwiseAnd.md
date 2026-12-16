@@ -50,7 +50,7 @@ The range slice may be assigned to a distinct local immediately before or after 
 
 ## Fix
 
-No quick-fix. For non-negative integer values and queries, a hand-written version can build a sparse table once, where level k stores the AND of every block of 2^k consecutive values, then answer each clamped, non-empty query by combining the two possibly overlapping blocks that cover it; empty ranges keep PHP_INT_MAX. That takes O(n log n + q) time with O(n log n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every value and query and keep the original loop for the rest, would add more code than it removes.
+None. For non-negative integer values and queries, a hand-written version can build a sparse table once, where level k stores the AND of every block of 2^k consecutive values, then answer each clamped, non-empty query by combining the two possibly overlapping blocks that cover it; empty ranges keep PHP_INT_MAX. That takes O(n log n + q) time with O(n log n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every value and query and keep the original loop for the rest, would add more code than it removes.
 
 ## PHP versions
 

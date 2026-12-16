@@ -55,7 +55,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: missing result expressions cannot be invented.
+None: missing result expressions cannot be invented.
 
 ## PHP versions
 

@@ -34,7 +34,7 @@ The running minimum may instead be assigned from resolved global `min(current mi
 
 ## Fix
 
-No quick-fix. For a list of non-negative integers, a hand-written version can give each value the intervals where it is the minimum, using a stack of positions with increasing values: the previous strictly smaller value and the next smaller-or-equal value bound its left and right distances, and the value times both distances is added to the total. Every position is pushed and popped once, for O(n) time with O(n) extra memory, provided the products and the total cannot overflow. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loops for other values, would add more code than it removes.
+None. For a list of non-negative integers, a hand-written version can give each value the intervals where it is the minimum, using a stack of positions with increasing values: the previous strictly smaller value and the next smaller-or-equal value bound its left and right distances, and the value times both distances is added to the total. Every position is pushed and popped once, for O(n) time with O(n) extra memory, provided the products and the total cannot overflow. It is left to the developer because a safe automatic rewrite, which must validate the input and keep the original loops for other values, would add more code than it removes.
 
 ## Options
 
@@ -69,4 +69,4 @@ function minimumSum(array $values)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

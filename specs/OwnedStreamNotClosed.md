@@ -35,7 +35,7 @@ Detect an owned successfully opened stream leaving its local scope without close
 
 ## Fix
 
-No automatic fix: adding finally may alter exception/return interactions and resource ownership.
+None: adding finally may alter exception/return interactions and resource ownership.
 
 ## Options
 

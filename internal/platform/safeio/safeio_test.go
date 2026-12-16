@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 func TestReadLimits(t *testing.T) {
@@ -45,7 +47,7 @@ func TestReadLimits(t *testing.T) {
 				if !errors.Is(err, ErrNotRegular) {
 					t.Fatalf("fifo: %v", err)
 				}
-			case <-time.After(5 * time.Second):
+			case <-time.After(testbudget.Of(5 * time.Second)):
 				t.Fatal("reading a FIFO blocked")
 			}
 		}
@@ -121,7 +123,7 @@ func TestSwappedPath(t *testing.T) {
 		if !errors.Is(err, ErrNotRegular) {
 			t.Fatalf("swapped for a FIFO: %v", err)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testbudget.Of(5 * time.Second)):
 		t.Fatal("opening a swapped-in FIFO blocked")
 	}
 }

@@ -70,7 +70,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: substituting a fabricated diagnostics array changes handling policy.
+None: substituting a fabricated diagnostics array changes handling policy.
 
 ## PHP versions
 

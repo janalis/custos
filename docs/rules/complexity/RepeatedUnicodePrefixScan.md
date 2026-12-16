@@ -6,7 +6,7 @@ title: RepeatedUnicodePrefixScan
 
 # RepeatedUnicodePrefixScan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 5.3" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -44,7 +44,7 @@ Use the captured project revision, including unsaved editor sources. Require res
 
 ## Fix
 
-No quick-fix. Establish a bounded input view or redesign the repeated processing after checking semantics.
+None. Establish a bounded input view or redesign the repeated processing after checking semantics.
 
 ## PHP versions
 

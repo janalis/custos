@@ -34,7 +34,7 @@ Detect starting a second two-argument strtok sequence between an initial sequenc
 
 ## Fix
 
-No automatic fix: independent tokenizer state requires restructuring.
+None: independent tokenizer state requires restructuring.
 
 ## Options
 

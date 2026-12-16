@@ -45,7 +45,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: an appropriate initial value cannot be inferred.
+None: an appropriate initial value cannot be inferred.
 
 ## PHP versions
 

@@ -34,7 +34,7 @@ Detect HTTP_X_FORWARDED_FOR-derived address used in an access-control comparison
 
 ## Fix
 
-No automatic fix: trusted proxy addresses and forwarding-chain policy must be supplied by deployment configuration.
+None: trusted proxy addresses and forwarding-chain policy must be supplied by deployment configuration.
 
 ## Options
 

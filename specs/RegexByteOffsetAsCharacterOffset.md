@@ -31,7 +31,7 @@ Detect a PREG_OFFSET_CAPTURE byte offset flowing into the start argument of mb_s
 
 ## Fix
 
-No automatic fix: the caller must choose character offset conversion or byte slicing.
+None: the caller must choose character offset conversion or byte slicing.
 
 ## Options
 

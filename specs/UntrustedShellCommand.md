@@ -42,7 +42,7 @@ A wrapper dependency that reads only array values preserves the numeric safety o
 
 ## Fix
 
-No automatic fix: executable, option boundaries and allowed arguments require explicit policy.
+None: executable, option boundaries and allowed arguments require explicit policy.
 
 ## Options
 

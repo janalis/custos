@@ -40,7 +40,7 @@ Detect a response-header write (header, setcookie, or http_response_code used as
 
 ## Fix
 
-No automatic fix: moving headers can change control flow and response semantics.
+None: moving headers can change control flow and response semantics.
 
 ## Options
 

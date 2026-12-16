@@ -37,7 +37,7 @@ Detect tempnam result used for sensitive content under an explicitly enabled req
 
 ## Fix
 
-No automatic fix: fallback rejection and cleanup policy must be supplied explicitly.
+None: fallback rejection and cleanup policy must be supplied explicitly.
 
 ## Options
 

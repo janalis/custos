@@ -32,7 +32,7 @@ All roles use distinct ordinary locals. Count and array_fill must resolve to the
 
 ## Fix
 
-No quick-fix. For a list of plain integers without references, keep an array of the smallest tail value for each subsequence length and binary-search the first tail that is not smaller than each new value, replacing it or appending when none is; the number of tails is the answer. This takes O(n log n) time and O(n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate the whole input and keep the original loops as a fallback, adding more code than it removes.
+None. For a list of plain integers without references, keep an array of the smallest tail value for each subsequence length and binary-search the first tail that is not smaller than each new value, replacing it or appending when none is; the number of tails is the answer. This takes O(n log n) time and O(n) extra memory. The rewrite is left to the developer because a safe automatic version would have to validate the whole input and keep the original loops as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -69,4 +69,4 @@ function increasingLength(array $values)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

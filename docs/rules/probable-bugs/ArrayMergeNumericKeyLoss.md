@@ -45,7 +45,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: array union and replacement have different collision semantics.
+None: array union and replacement have different collision semantics.
 
 ## PHP versions
 

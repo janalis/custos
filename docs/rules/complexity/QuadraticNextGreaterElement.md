@@ -56,7 +56,7 @@ All roles use distinct ordinary locals. Count resolves to the global builtin wit
 
 ## Fix
 
-No quick-fix. A hand-written version keeps a stack of positions whose next greater value is still unknown, with their values decreasing from bottom to top. Each new value pops and resolves every position holding a strictly smaller value, then pushes its own position, so every position enters and leaves the stack once: O(n) time with O(n) extra memory. It relies on a list with consecutive integer keys and integer values whose comparisons have no side effects. It is left to the developer because a safe automatic rewrite would add more code than it removes.
+None. A hand-written version keeps a stack of positions whose next greater value is still unknown, with their values decreasing from bottom to top. Each new value pops and resolves every position holding a strictly smaller value, then pushes its own position, so every position enters and leaves the stack once: O(n) time with O(n) extra memory. It relies on a list with consecutive integer keys and integer values whose comparisons have no side effects. It is left to the developer because a safe automatic rewrite would add more code than it removes.
 
 ## PHP versions
 

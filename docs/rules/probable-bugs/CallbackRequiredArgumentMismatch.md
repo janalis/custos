@@ -62,7 +62,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: an additional input array cannot be invented.
+None: an additional input array cannot be invented.
 
 ## PHP versions
 

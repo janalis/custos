@@ -71,7 +71,7 @@ unchecked result.
 
 ## Fix
 
-No automatic fix: failure and an empty match set must remain distinguishable unless caller policy establishes otherwise.
+None: failure and an empty match set must remain distinguishable unless caller policy establishes otherwise.
 
 ## PHP versions
 

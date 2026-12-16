@@ -31,7 +31,7 @@ Detect array_combine when both input arrays have statically known, unequal eleme
 
 ## Fix
 
-No automatic fix: missing data cannot be invented.
+None: missing data cannot be invented.
 
 ## Options
 

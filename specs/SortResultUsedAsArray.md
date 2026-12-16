@@ -31,7 +31,7 @@ Detect the boolean result of sort, rsort, asort, arsort, ksort, krsort, usort, u
 
 ## Fix
 
-No automatic fix: restructuring statements and ownership of the sorted input requires intent.
+None: restructuring statements and ownership of the sorted input requires intent.
 
 ## Options
 

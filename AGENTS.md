@@ -55,15 +55,15 @@ Canonical ownership table: `docs/contributing/architecture.md`.
 
 ```text
 cmd/custos/                         executable entry point
-internal/php/                       syntax, version, phpdoc
-internal/semantic/                  names, types, index, infer, flow, stubs
-internal/inspection/                analysis, meta, catalogue, phpunit, {ast,flow,semantic}query
+internal/php/                       syntax, version, phpdoc, regexcost
+internal/semantic/                  names, types, index, infer, flow, stubs, complexity, wire, readmap
+internal/inspection/                analysis, meta, catalogue, phpunit, pattern, {ast,flow,semantic}query
 internal/inspection/rules/<id>/     rule.go (New), implementation, tests, testdata/, optional NOTES.md
 internal/format/                    formatter: settings registry, presets, gap engine; editorconfig/
 internal/diagnostic/ internal/fixing/  findings and edits; fix application
 internal/project/                   discovery, indexing, analysis, prepared fixes; config, baseline
 internal/output/ internal/cli/ internal/editor/{lsp,mcp}/  adapters
-internal/platform/safeio/ internal/testing/  bounded IO; conformance harness, spec reader, test budgets
+internal/platform/{safeio,selfupdate,sysmem}/ internal/testing/  bounded IO, self-update, memory size; conformance harness, spec reader, test budgets
 pkg/custos/ pkg/custos/ast/         public Go API: rules written in Go, custom binaries (custos.Main)
 examples/custom-binary/             example program using the public API (own module)
 tools/                              generators, architecture, coverage, clean-room checks

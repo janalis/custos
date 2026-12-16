@@ -44,7 +44,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: retry policy, nonblocking readiness and zero-byte writes need caller decisions.
+None: retry policy, nonblocking readiness and zero-byte writes need caller decisions.
 
 ## PHP versions
 

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/janalis/custos/internal/testing/testbudget"
+
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -52,12 +54,12 @@ func propertyLookup(t *testing.T, n int) func() time.Duration {
 			return true
 		})
 		runtime.GC()
-		start := time.Now()
+		start := testbudget.CPU()
 		for _, p := range probes {
 			if vals, ok := PossibleValuesComplete(f, p); !ok || len(vals) != 2 {
 				t.Fatalf("%s: %d values, complete=%v", Text(f, p), len(vals), ok)
 			}
 		}
-		return time.Since(start)
+		return testbudget.CPU() - start
 	}
 }

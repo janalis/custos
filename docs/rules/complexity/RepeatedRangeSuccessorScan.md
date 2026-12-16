@@ -52,7 +52,7 @@ The slice may be assigned to a distinct local adjacent to the best initializer, 
 
 ## Fix
 
-No quick-fix. Answering the queries offline gives O((n+q) log(n+q)) time with linear extra memory: sort the values and the queries by descending value and threshold, activate each value in a minimum segment tree over the original positions once it reaches the current threshold, and read each slice's smallest active value from the tree, restoring the original query order at the end. It holds for integer values and integer query triples with nonnegative offsets and lengths, and needs at least as many queries as values to pay off. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Answering the queries offline gives O((n+q) log(n+q)) time with linear extra memory: sort the values and the queries by descending value and threshold, activate each value in a minimum segment tree over the original positions once it reaches the current threshold, and read each slice's smallest active value from the tree, restoring the original query order at the end. It holds for integer values and integer query triples with nonnegative offsets and lengths, and needs at least as many queries as values to pay off. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

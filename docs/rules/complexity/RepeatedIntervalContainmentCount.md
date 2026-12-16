@@ -53,7 +53,7 @@ The interval loop contains only an if with the exact short-circuit condition int
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand as an offline sweep: sort the intervals and the queries by descending start, add each interval's end to a Fenwick tree over compressed end ranks once its start is reached, count the inserted ends not beyond each query's end, and restore the original query order. This takes O((n+q)*log(n+q)) time with O(n+q) extra memory, but it only matches the original for plain two-element integer pairs with ordered endpoints and no references. Guarding every other input automatically would add far more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand as an offline sweep: sort the intervals and the queries by descending start, add each interval's end to a Fenwick tree over compressed end ranks once its start is reached, count the inserted ends not beyond each query's end, and restore the original query order. This takes O((n+q)*log(n+q)) time with O(n+q) extra memory, but it only matches the original for plain two-element integer pairs with ordered endpoints and no references. Guarding every other input automatically would add far more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

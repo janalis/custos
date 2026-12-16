@@ -50,7 +50,7 @@ A function with two ordinary array parameters initializes an empty result, loops
 
 ## Fix
 
-No quick-fix. Scan the rows once into nested sets keyed by group and then by value, and assign each requested group the size of its set, or zero when it has none, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every group and value is an integer or a string, and the keys need a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Scan the rows once into nested sets keyed by group and then by value, and assign each requested group the size of its set, or zero when it has none, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every group and value is an integer or a string, and the keys need a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

@@ -30,7 +30,7 @@ n is text byte length, q is query count and w is substring byte length. This pre
 
 ## Fix
 
-No quick-fix. For queries holding non-negative integer offsets and lengths, a hand-written version can compute once, for every center of the text, the radius of the longest odd and even byte palindrome around it (Manacher's algorithm, reusing mirrored radii), then answer each clamped query by checking the radius at its middle. That takes O(n+q) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every query and keep the original loop for the rest, would add more code than it removes.
+None. For queries holding non-negative integer offsets and lengths, a hand-written version can compute once, for every center of the text, the radius of the longest odd and even byte palindrome around it (Manacher's algorithm, reusing mirrored radii), then answer each clamped query by checking the radius at its middle. That takes O(n+q) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every query and keep the original loop for the rest, would add more code than it removes.
 
 ## Options
 
@@ -59,4 +59,4 @@ function palindromeRanges(string $text, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

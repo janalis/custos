@@ -49,14 +49,14 @@ argument.
 
 None.
 
+## Options
+
+None.
+
 ## PHP versions
 
 No gating (the one-argument form is removed in PHP 8.0 but still reported
 at any level).
-
-## Options
-
-None.
 
 ## Examples
 

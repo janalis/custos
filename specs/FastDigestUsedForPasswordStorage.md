@@ -32,7 +32,7 @@ Detect a password input positively established by an HTML password-field mapping
 
 ## Fix
 
-No automatic fix: migrating existing credential storage and verification requires compatibility policy.
+None: migrating existing credential storage and verification requires compatibility policy.
 
 ## Options
 

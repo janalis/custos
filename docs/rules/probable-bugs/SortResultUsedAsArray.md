@@ -40,7 +40,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: restructuring statements and ownership of the sorted input requires intent.
+None: restructuring statements and ownership of the sorted input requires intent.
 
 ## PHP versions
 

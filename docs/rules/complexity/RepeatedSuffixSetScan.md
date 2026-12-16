@@ -52,7 +52,7 @@ A function, method or closure with two ordinary array parameters initializes an 
 
 ## Fix
 
-No quick-fix. Building a trie of the suffixes read from their last byte toward the first, then walking each input string backward until a terminal node or a missing edge, answers every lookup in time proportional to the bytes examined instead of once per suffix. The trie needs memory proportional to the total suffix length and assumes every entry of both arrays is a string. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Building a trie of the suffixes read from their last byte toward the first, then walking each input string backward until a terminal node or a missing edge, answers every lookup in time proportional to the bytes examined instead of once per suffix. The trie needs memory proportional to the total suffix length and assumes every entry of both arrays is a string. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

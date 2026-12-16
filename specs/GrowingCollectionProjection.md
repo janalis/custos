@@ -3,7 +3,7 @@ id: GrowingCollectionProjection
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # GrowingCollectionProjection
@@ -34,7 +34,7 @@ Disabled by default and selected by complexity analysis. Ordinary suppressions, 
 
 ## Fix
 
-No quick-fix. Choose an incremental representation after checking keys, ordering and empty-array behavior.
+None. Choose an incremental representation after checking keys, ordering and empty-array behavior.
 
 ## Options
 
@@ -61,4 +61,4 @@ function keyCounts($parts)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

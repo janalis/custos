@@ -28,7 +28,7 @@ Two ordinary array parameters contain values and queries. Initialize an empty ou
 
 ## Fix
 
-No quick-fix. For integer values and two-element integer queries held without references, copy the values into a list and sort it once, then for each query binary-search the first value not below the lower bound and check that it does not exceed the upper bound; reversed intervals answer false. This takes O(n*log(n)+q*log(n)) time and O(n) extra memory, and pays off when there are many queries. The rewrite is left to the developer because a safe automatic version would have to validate both arrays and keep the original loops as a fallback, adding more code than it removes.
+None. For integer values and two-element integer queries held without references, copy the values into a list and sort it once, then for each query binary-search the first value not below the lower bound and check that it does not exceed the upper bound; reversed intervals answer false. This takes O(n*log(n)+q*log(n)) time and O(n) extra memory, and pays off when there are many queries. The rewrite is left to the developer because a safe automatic version would have to validate both arrays and keep the original loops as a fallback, adding more code than it removes.
 
 ## Options
 
@@ -63,4 +63,4 @@ function intervals(array $values, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

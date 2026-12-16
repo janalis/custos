@@ -3,7 +3,7 @@ id: GrowingCollectionSearch
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # GrowingCollectionSearch
@@ -87,4 +87,4 @@ The second example creates fresh state for each search.
 
 ## Divergences
 
-Native rule with no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

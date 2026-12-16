@@ -31,7 +31,7 @@ Detect discarded file_put_contents followed on the same path by a resolved succe
 
 ## Fix
 
-No automatic fix: handling partial or failed writes requires an application contract.
+None: handling partial or failed writes requires an application contract.
 
 ## Options
 

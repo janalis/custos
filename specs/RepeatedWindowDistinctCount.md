@@ -31,7 +31,7 @@ Here n is the input length and w is a positive window width. A rolling version n
 
 ## Fix
 
-No quick-fix. For a positive width and integer values held without references, copy the values into a list, count frequencies in the first window, then slide it: decrement the leaving value (dropping its entry at zero) and increment the entering one, adjusting the distinct count as entries appear and disappear. This takes expected O(n) time with O(n) extra memory for the list. The rewrite is left to the developer because a safe automatic version would have to validate every value and keep the original loop as a fallback, adding more code than it removes.
+None. For a positive width and integer values held without references, copy the values into a list, count frequencies in the first window, then slide it: decrement the leaving value (dropping its entry at zero) and increment the entering one, adjusting the distinct count as entries appear and disappear. This takes expected O(n) time with O(n) extra memory for the list. The rewrite is left to the developer because a safe automatic version would have to validate every value and keep the original loop as a fallback, adding more code than it removes.
 
 ## Options
 

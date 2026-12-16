@@ -33,7 +33,7 @@ Here n is the input cardinality and w is a positive window width. Integer additi
 
 ## Fix
 
-No quick-fix. For a positive width and nonnegative integer values held without references whose total fits the integer range, copy the values into a list, sum the first full window, then slide it by subtracting the value that leaves and adding the value that enters, appending each total. This takes O(n) time and O(n) extra memory for the list. The rewrite is left to the developer because a safe automatic version would have to validate the width and every value and keep the original loop as a fallback, adding more code than it removes.
+None. For a positive width and nonnegative integer values held without references whose total fits the integer range, copy the values into a list, sum the first full window, then slide it by subtracting the value that leaves and adding the value that enters, appending each total. This takes O(n) time and O(n) extra memory for the list. The rewrite is left to the developer because a safe automatic version would have to validate the width and every value and keep the original loop as a fallback, adding more code than it removes.
 
 ## Options
 

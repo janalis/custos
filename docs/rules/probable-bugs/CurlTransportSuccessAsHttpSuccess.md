@@ -47,7 +47,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: accepted HTTP statuses are application-specific.
+None: accepted HTTP statuses are application-specific.
 
 ## PHP versions
 

@@ -45,7 +45,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: choosing which value to retain is application intent.
+None: choosing which value to retain is application intent.
 
 ## PHP versions
 

@@ -32,7 +32,7 @@ Count resolves to the global builtin with one ordinary positional argument. All 
 
 ## Fix
 
-No quick-fix.
+None.
 
 For a zero-based list of nonnegative integers, a stack of positions with decreasing values gives, for each element, how far its ownership as the maximum extends to the left and to the right; adding each value times those two distances yields the same total in linear time with linear extra space. A hand-written version must take that path only for plain integer lists without references whose values are small enough that the products and the total cannot overflow, and keep the original loops otherwise. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
@@ -69,6 +69,6 @@ function maximumSum(array $values)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.
 
 The maximum update may instead assign the resolved global `max` of the current maximum and current value, in that exact argument order.

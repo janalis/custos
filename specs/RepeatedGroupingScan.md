@@ -31,7 +31,7 @@ The symbols n and m describe requested key and row counts; k counts appended out
 
 ## Fix
 
-No quick-fix.
+None.
 
 When the requested keys are integers or strings and every row is an array whose grouping field is an integer or string, one pass over the rows can place them into buckets keyed by type and value, and a second pass over the requested keys can copy each matching bucket into the result. That runs in expected linear time with one extra array of buckets, and it must keep repeated requested keys, row order and strict identity between integers and numeric strings. Other inputs still need the nested scan. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
@@ -65,4 +65,4 @@ function selectedGroups(array $keys, array $rows)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

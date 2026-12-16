@@ -47,7 +47,7 @@ The loop's only statement appends the global minimum or maximum of a global arra
 
 ## Fix
 
-No quick-fix. Building a segment tree, or a sparse table, over the values once lets each query read the minimum or maximum of its clamped range in logarithmic time instead of slicing and scanning it, for O(n + q log n) time with linear extra memory. It holds for integer values and queries made of a nonnegative integer offset and a positive integer length, and pays off when there are at least as many queries as values. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Building a segment tree, or a sparse table, over the values once lets each query read the minimum or maximum of its clamped range in logarithmic time instead of slicing and scanning it, for O(n + q log n) time with linear extra memory. It holds for integer values and queries made of a nonnegative integer offset and a positive integer length, and pays off when there are at least as many queries as values. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

@@ -33,7 +33,7 @@ Here n is input cardinality. Integer comparisons have constant modeled cost. For
 
 ## Fix
 
-No quick-fix. For a nonempty array of integers held without references, a deterministic median-of-medians selection finds the value at the middle rank (rank n-1-floor(n/2) of the ascending order for rsort) in worst-case O(n) time and O(n) extra memory, partitioning around a pivot into lower, equal and upper groups. The rewrite is left to the developer because a safe automatic version would need the whole selection routine plus input validation and the original body as a fallback, adding more code than it removes.
+None. For a nonempty array of integers held without references, a deterministic median-of-medians selection finds the value at the middle rank (rank n-1-floor(n/2) of the ascending order for rsort) in worst-case O(n) time and O(n) extra memory, partitioning around a pivot into lower, equal and upper groups. The rewrite is left to the developer because a safe automatic version would need the whole selection routine plus input validation and the original body as a fallback, adding more code than it removes.
 
 ## Options
 

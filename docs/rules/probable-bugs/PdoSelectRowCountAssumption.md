@@ -44,7 +44,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: replacing the query changes result shape, cost and transaction consistency.
+None: replacing the query changes result shape, cost and transaction consistency.
 
 ## PHP versions
 

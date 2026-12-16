@@ -33,7 +33,7 @@ Detect strlen of a literal non-ASCII valid UTF-8 string under an explicitly enab
 
 ## Fix
 
-No automatic fix: code-point versus grapheme counting and encoding must be selected explicitly.
+None: code-point versus grapheme counting and encoding must be selected explicitly.
 
 ## Options
 

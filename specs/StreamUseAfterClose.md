@@ -75,7 +75,7 @@ establish no such forwarding proof.
 
 ## Fix
 
-No automatic fix: the correct operation order or reopening policy is unknown.
+None: the correct operation order or reopening policy is unknown.
 
 Preserve field aliases when a complete unchanged stream record passes through
 resolved pure wrappers. Do not infer the same identity through mutation,

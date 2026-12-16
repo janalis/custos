@@ -6,7 +6,7 @@ title: GrowingCollectionProjection
 
 # GrowingCollectionProjection
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 5.3" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -47,7 +47,7 @@ Repeated projection work follows the sum of retained array sizes. The diagnostic
 
 ## Fix
 
-No quick-fix. Choose an incremental representation after checking keys, ordering and empty-array behavior.
+None. Choose an incremental representation after checking keys, ordering and empty-array behavior.
 
 ## PHP versions
 

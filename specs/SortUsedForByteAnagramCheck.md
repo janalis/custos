@@ -67,4 +67,4 @@ function byteAnagrams(string $left, string $right)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

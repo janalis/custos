@@ -3,7 +3,7 @@ id: GrowingCollectionDeduplication
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # GrowingCollectionDeduplication
@@ -89,4 +89,4 @@ The second example replaces the accumulator, so retained growth is unproven.
 
 ## Divergences
 
-Native rule with no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

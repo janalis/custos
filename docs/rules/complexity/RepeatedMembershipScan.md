@@ -47,7 +47,7 @@ A strict positional global `in_array` call appears in a by-value `foreach` body.
 
 ## Fix
 
-No quick-fix. Before the loop, build an index array whose keys are the haystack values, then replace each strict in_array call with an isset lookup, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every haystack value and needle is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Checking those types at runtime, building the index lazily and falling back to in_array otherwise would add more code than it removes, so the rewrite is left to the developer.
+None. Before the loop, build an index array whose keys are the haystack values, then replace each strict in_array call with an isset lookup, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every haystack value and needle is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Checking those types at runtime, building the index lazily and falling back to in_array otherwise would add more code than it removes, so the rewrite is left to the developer.
 
 ## PHP versions
 

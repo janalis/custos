@@ -52,7 +52,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: canonicalization, existence and symlink races require deliberate caller policy.
+None: canonicalization, existence and symlink races require deliberate caller policy.
 
 ## PHP versions
 

@@ -3,7 +3,7 @@ id: RegexRestartBacktracking
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # RegexRestartBacktracking
@@ -33,7 +33,7 @@ Disabled by default and selected by complexity analysis; ordinary suppression, b
 
 ## Fix
 
-No quick-fix: changing matching or capture behavior requires review.
+None: changing matching or capture behavior requires review.
 
 ## Options
 
@@ -53,4 +53,4 @@ preg_replace(<warning descr="Review overlapping greedy repetition before a rejec
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

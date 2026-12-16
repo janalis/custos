@@ -30,7 +30,7 @@ The bound describes repeated work; it does not promise a universal speedup.
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand for integer values: XOR the first window once, then slide it by XORing out the value that leaves and XORing in the value that enters, appending each result. This takes O(n) time instead of re-scanning every window, but it needs plain integer cells without references and a width between two and the input length. Covering every other input safely would add more code than the loop it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand for integer values: XOR the first window once, then slide it by XORing out the value that leaves and XORing in the value that enters, appending each result. This takes O(n) time instead of re-scanning every window, but it needs plain integer cells without references and a width between two and the input length. Covering every other input safely would add more code than the loop it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -62,4 +62,4 @@ function windowXors(array $values, int $width)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

@@ -31,7 +31,7 @@ Costs use the iteration count n, searched or inner collection length m, and outp
 
 ## Fix
 
-No quick-fix. When the joined fields hold integers or strings, a hand-written version can first group the inner rows into buckets keyed by their field, keeping integers and numeric strings apart (for example by prefixing the key with its type), then append, for each outer row, every row of its bucket in the original order. That takes expected O(n+m+k) time with O(m) extra memory and keeps every match. It is left to the developer because a safe automatic rewrite, which must validate every row and keep the original loops for other values, would add more code than it removes.
+None. When the joined fields hold integers or strings, a hand-written version can first group the inner rows into buckets keyed by their field, keeping integers and numeric strings apart (for example by prefixing the key with its type), then append, for each outer row, every row of its bucket in the original order. That takes expected O(n+m+k) time with O(m) extra memory and keeps every match. It is left to the developer because a safe automatic rewrite, which must validate every row and keep the original loops for other values, would add more code than it removes.
 
 ## Options
 

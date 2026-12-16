@@ -30,7 +30,7 @@ The dimensions n and m describe requested keys and row count. Hash lookup uses e
 
 ## Fix
 
-No quick-fix. Scan the rows once to build a frequency array keyed by the grouping field, then fill the result by looking up each requested key and defaulting to zero, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every key and field value is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
+None. Scan the rows once to build a frequency array keyed by the grouping field, then fill the result by looking up each requested key and defaulting to zero, for expected O(n+m) time and O(m) extra memory. Array keys only stand in for strict comparison when every key and field value is an integer or a string, and the key needs a type prefix so that 1 and "1" stay distinct. Validating the rows at runtime and keeping the original loops as a fallback would add more code than it removes, so the rewrite is left to the developer.
 
 ## Options
 
@@ -64,4 +64,4 @@ function categoryCounts(array $keys, array $rows)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

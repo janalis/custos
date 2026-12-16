@@ -34,7 +34,7 @@ Detect a resolved Generator identity traversed again after a proven complete ite
 
 ## Fix
 
-No automatic fix: recreation and materialization have different side effects and memory costs.
+None: recreation and materialization have different side effects and memory costs.
 
 ## Options
 

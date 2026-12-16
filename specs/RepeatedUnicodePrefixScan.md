@@ -3,7 +3,7 @@ id: RepeatedUnicodePrefixScan
 group: Complexity
 kind: semantic
 needs: [names]
-php: { min: "5.3", max: "" }
+php: { min: "", max: "" }
 ---
 
 # RepeatedUnicodePrefixScan
@@ -33,7 +33,7 @@ The rule is disabled by default and selected by complexity analysis. Findings us
 
 ## Fix
 
-No quick-fix. Establish a bounded input view or redesign the repeated processing after checking semantics.
+None. Establish a bounded input view or redesign the repeated processing after checking semantics.
 
 ## Options
 
@@ -58,4 +58,4 @@ function countPrefixes($text)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

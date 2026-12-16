@@ -32,7 +32,7 @@ Count and min must resolve to global builtins with ordinary positional arguments
 
 ## Fix
 
-No quick-fix.
+None.
 
 For a zero-based list of nonnegative integers, two indices moving inward from both ends, each remembering the tallest bar seen on its side, compute the same total in one linear pass with constant extra space. The hand-written version should only take that path for plain integer lists without references whose heights are small enough that the running total cannot overflow, and keep the original loop for anything else. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 
@@ -75,4 +75,4 @@ function trappedWater(array $heights)
 
 ## Divergences
 
-Native custos inspection; no EA counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

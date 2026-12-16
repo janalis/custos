@@ -70,7 +70,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: root equality and platform/symlink policy must be accounted for explicitly.
+None: root equality and platform/symlink policy must be accounted for explicitly.
 
 ## PHP versions
 

@@ -6,7 +6,7 @@ title: RegexRestartBacktracking
 
 # RegexRestartBacktracking
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 5.3" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -39,7 +39,7 @@ The warning describes conditional restart and backtracking work on long matching
 
 ## Fix
 
-No quick-fix: changing matching or capture behavior requires review.
+None: changing matching or capture behavior requires review.
 
 ## PHP versions
 

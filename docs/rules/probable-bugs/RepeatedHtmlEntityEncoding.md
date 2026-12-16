@@ -40,7 +40,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: repeated encoding can intentionally display entity syntax.
+None: repeated encoding can intentionally display entity syntax.
 
 ## PHP versions
 

@@ -50,7 +50,7 @@ The query slice may be assigned to a distinct local immediately before the mask 
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: build a prefix table where each entry is the XOR of all earlier values, then answer each query by XORing the two prefix entries that bound its clamped range. This takes O(n + q) time with O(n) extra memory, but it only matches the original for integer values and queries holding non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: build a prefix table where each entry is the XOR of all earlier values, then answer each query by XORing the two prefix entries that bound its clamped range. This takes O(n + q) time with O(n) extra memory, but it only matches the original for integer values and queries holding non-negative integer offsets and lengths, without references. Guarding every other input automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

@@ -35,7 +35,7 @@ Here r and c are matrix dimensions and q is query count. The bound concerns repe
 
 ## Fix
 
-No quick-fix. For a rectangular list of non-negative integer rows whose total fits an integer, a hand-written version builds a two-dimensional prefix-sum table once, padded with a zero row and column, and answers each in-range query from four table cells. That takes O(r*c+q) time with O(r*c) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the matrix and every query and keep the original loops for the rest, would add more code than it removes.
+None. For a rectangular list of non-negative integer rows whose total fits an integer, a hand-written version builds a two-dimensional prefix-sum table once, padded with a zero row and column, and answers each in-range query from four table cells. That takes O(r*c+q) time with O(r*c) extra memory. It is left to the developer because a safe automatic rewrite, which must validate the matrix and every query and keep the original loops for the rest, would add more code than it removes.
 
 ## Options
 
@@ -69,4 +69,4 @@ function rectangle_sums(array $matrix, array $queries)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

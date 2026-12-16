@@ -47,7 +47,7 @@ The loop's only statement appends the global sum of a global array slice. That s
 
 ## Fix
 
-No quick-fix. For non-negative integer values whose total fits an integer, a hand-written version builds the running totals once, starting with zero, and answers each query as the difference between the totals at its end and at its offset, after clamping both to the array size. That takes O(n+q) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every value and query and keep the original loop for the rest, would add more code than it removes.
+None. For non-negative integer values whose total fits an integer, a hand-written version builds the running totals once, starting with zero, and answers each query as the difference between the totals at its end and at its offset, after clamping both to the array size. That takes O(n+q) time with O(n) extra memory. It is left to the developer because a safe automatic rewrite, which must validate every value and query and keep the original loop for the rest, would add more code than it removes.
 
 ## PHP versions
 

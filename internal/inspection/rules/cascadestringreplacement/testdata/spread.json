@@ -1,1 +1,1 @@
-{"php": "7.4", "options": {"USE_SHORT_ARRAYS_SYNTAX": "true"}}
+{"php": "7.4", "options": {"USE_SHORT_ARRAYS_SYNTAX": true}}

@@ -36,7 +36,7 @@ A constructor-promoted parameter is also a property declaration. Accept attribut
 
 ## Fix
 
-No automatic fix. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
+None. Choosing a repair requires runtime information, error-handling policy or a semantic decision.
 
 ## Options
 

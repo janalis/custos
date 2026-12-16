@@ -35,7 +35,7 @@ Here n is the values-array cardinality and q is the query count. Integer compari
 
 ## Fix
 
-No quick-fix.
+None.
 
 When every value is a plain integer, the values can be copied into a list and sorted once; each inclusive interval is then answered by two binary searches, the first position not below the lower endpoint and the first position above the upper endpoint, whose difference is the count. Duplicates and reversed intervals (count zero) must keep their original results, and inputs with non-integer values, malformed queries or referenced cells still need the original scan. This is left to the developer because a safe automatic rewrite would add more code than it removes.
 

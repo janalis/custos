@@ -31,7 +31,7 @@ B is the suffix count plus their total byte length. T is the input count plus th
 
 ## Fix
 
-No quick-fix. Building a trie of the suffixes read from their last byte toward the first, then walking each input string backward until a terminal node or a missing edge, answers every lookup in time proportional to the bytes examined instead of once per suffix. The trie needs memory proportional to the total suffix length and assumes every entry of both arrays is a string. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. Building a trie of the suffixes read from their last byte toward the first, then walking each input string backward until a terminal node or a missing edge, answers every lookup in time proportional to the bytes examined instead of once per suffix. The trie needs memory proportional to the total suffix length and assumes every entry of both arrays is a string. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## Options
 
@@ -66,4 +66,4 @@ function hasAnySuffix(array $strings, array $suffixes)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

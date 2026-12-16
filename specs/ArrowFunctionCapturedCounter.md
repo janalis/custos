@@ -31,7 +31,7 @@ Detect an arrow function updating a captured scalar counter when the same callab
 
 ## Fix
 
-No automatic fix: choosing reference capture and state lifetime requires intent.
+None: choosing reference capture and state lifetime requires intent.
 
 ## Options
 

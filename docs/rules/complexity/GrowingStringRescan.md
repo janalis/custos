@@ -6,7 +6,7 @@ title: GrowingStringRescan
 
 # GrowingStringRescan
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" /> <Badge type="info" text="PHP ≥ 5.3" />
+<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="info" text="off by default" />
 
 Group: [Complexity](/rules/#complexity)
 
@@ -47,7 +47,7 @@ The cost follows the sum of inspected bytes. Early matches and input contents ca
 
 ## Fix
 
-No quick-fix. Incremental searching must preserve match boundaries and return behavior.
+None. Incremental searching must preserve match boundaries and return behavior.
 
 ## PHP versions
 

@@ -45,7 +45,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: migrating existing credential storage and verification requires compatibility policy.
+None: migrating existing credential storage and verification requires compatibility policy.
 
 ## PHP versions
 

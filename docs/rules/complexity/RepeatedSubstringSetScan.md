@@ -55,7 +55,7 @@ All parameters, output and iteration locals must have distinct ordinary names.
 
 ## Fix
 
-No quick-fix. An Aho–Corasick automaton built once from the patterns, with failure links and a transition per byte, lets each text be scanned in a single left-to-right pass that stops at the first terminal state, for O(B+T) time and memory proportional to the pattern bytes times the byte alphabet. It assumes every entry of both arrays is a string and pays off only when both lists are large enough to amortize construction. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. An Aho–Corasick automaton built once from the patterns, with failure links and a transition per byte, lets each text be scanned in a single left-to-right pass that stops at the first terminal state, for O(B+T) time and memory proportional to the pattern bytes times the byte alphabet. It assumes every entry of both arrays is a string and pays off only when both lists are large enough to amortize construction. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

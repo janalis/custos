@@ -34,7 +34,7 @@ Detect session_set_cookie_params after a successfully active session_start with 
 
 ## Fix
 
-No automatic fix: moving configuration across branches may change which session starts inherit it.
+None: moving configuration across branches may change which session starts inherit it.
 
 ## Options
 

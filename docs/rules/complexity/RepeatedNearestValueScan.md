@@ -60,7 +60,7 @@ All algorithm variable roles are distinct ordinary cells (eight in the temporary
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: sort the values once together with their original positions, then for each query binary-search the first value not below it and compare that value with its predecessor, breaking ties by the earlier original position. This takes O((n+q)*log(n)) time with O(n) extra memory, but it only matches the original for integer values and queries small enough that their differences cannot overflow, without references. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: sort the values once together with their original positions, then for each query binary-search the first value not below it and compare that value with its predecessor, breaking ties by the earlier original position. This takes O((n+q)*log(n)) time with O(n) extra memory, but it only matches the original for integer values and queries small enough that their differences cannot overflow, without references. Guarding those inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## PHP versions
 

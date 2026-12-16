@@ -28,7 +28,7 @@ Two ordinary array parameters contain values and queries. Initialize an empty ou
 
 ## Fix
 
-No quick-fix. When the values and queries are integers or strings, a hand-written version can count each value once in a hash map, keeping integers and numeric strings apart (for example by prefixing the key with its type), then look up each query and append its count or zero. That takes expected O(n+q) time with O(n) extra memory instead of O(n*q). It is left to the developer because a safe automatic rewrite, which must validate every element and keep the original loops for other values, would add more code than it removes.
+None. When the values and queries are integers or strings, a hand-written version can count each value once in a hash map, keeping integers and numeric strings apart (for example by prefixing the key with its type), then look up each query and append its count or zero. That takes expected O(n+q) time with O(n) extra memory instead of O(n*q). It is left to the developer because a safe automatic rewrite, which must validate every element and keep the original loops for other values, would add more code than it removes.
 
 ## Options
 
@@ -62,4 +62,4 @@ function ranks(array $values, array $queries)
 
 ## Divergences
 
-Native rule; no upstream counterpart.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

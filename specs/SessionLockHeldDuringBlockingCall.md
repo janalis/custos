@@ -36,7 +36,7 @@ Detect a known blocking sleep/usleep or network operation while an active sessio
 
 ## Fix
 
-No automatic fix: early close may discard later writes or break atomic session behavior.
+None: early close may discard later writes or break atomic session behavior.
 
 ## Options
 

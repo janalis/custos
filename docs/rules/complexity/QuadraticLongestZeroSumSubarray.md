@@ -55,7 +55,7 @@ Count resolves to the global builtin with one ordinary positional argument. All 
 
 ## Fix
 
-No quick-fix. A single pass can map each running prefix sum to the first position where it occurred, starting with prefix zero at position minus one; whenever a prefix repeats, the distance to its first occurrence is a zero-sum interval. This takes expected linear time and linear extra memory. It holds for lists of integers whose prefix sums stay within the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
+None. A single pass can map each running prefix sum to the first position where it occurred, starting with prefix zero at position minus one; whenever a prefix repeats, the distance to its first occurrence is a zero-sum interval. This takes expected linear time and linear extra memory. It holds for lists of integers whose prefix sums stay within the integer range. The rewrite is left to the developer because a safe automatic one, with its input validation and fallback, would add more code than it removes.
 
 ## PHP versions
 

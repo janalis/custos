@@ -31,7 +31,7 @@ Detect array_flip of a literal array with two statically equal string or integer
 
 ## Fix
 
-No automatic fix: the desired grouping representation is unknown.
+None: the desired grouping representation is unknown.
 
 ## Options
 

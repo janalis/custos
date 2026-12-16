@@ -34,7 +34,7 @@ Use a supported compression level. Enabled by default; require positive semantic
 
 ## Fix
 
-No automatic fix. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
+None. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
 
 ## Options
 

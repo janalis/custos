@@ -31,7 +31,7 @@ Detect curl_exec success used as the sole condition for a literal successful ret
 
 ## Fix
 
-No automatic fix: accepted HTTP statuses are application-specific.
+None: accepted HTTP statuses are application-specific.
 
 ## Options
 

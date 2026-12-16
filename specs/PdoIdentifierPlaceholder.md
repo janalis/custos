@@ -32,7 +32,7 @@ Detect PDO prepare with a named or positional parameter marker in a table-name p
 
 ## Fix
 
-No automatic fix: permitted identifiers and quoting policy must be supplied by the caller.
+None: permitted identifiers and quoting policy must be supplied by the caller.
 
 ## Options
 

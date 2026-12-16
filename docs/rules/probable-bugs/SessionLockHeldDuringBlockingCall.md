@@ -47,7 +47,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: early close may discard later writes or break atomic session behavior.
+None: early close may discard later writes or break atomic session behavior.
 
 ## PHP versions
 

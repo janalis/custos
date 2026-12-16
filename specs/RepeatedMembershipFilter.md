@@ -32,7 +32,7 @@ The dimensions n and m count left and right entries. Expected hash access assume
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: before the loop, flip the right-hand array into a lookup table keyed by its values, then test each left value with a key lookup instead of a strict search. This runs in expected O(n+m) time with O(m) extra memory, but it is only equivalent when both sides hold integers or strings, since other values cannot be keys and numeric strings would merge with integers unless the keys are tagged by type. Guarding those cases automatically would add more code than the filter it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: before the loop, flip the right-hand array into a lookup table keyed by its values, then test each left value with a key lookup instead of a strict search. This runs in expected O(n+m) time with O(m) extra memory, but it is only equivalent when both sides hold integers or strings, since other values cannot be keys and numeric strings would merge with integers unless the keys are tagged by type. Guarding those cases automatically would add more code than the filter it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -62,4 +62,4 @@ function matchingValues(array $left, array $right)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.

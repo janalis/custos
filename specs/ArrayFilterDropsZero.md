@@ -31,7 +31,7 @@ Detect builtin array_filter with its callback omitted or explicitly null, when t
 
 ## Fix
 
-Use an explicit predicate preserving valid zero values. No automatic fix: the rejected-value policy is unknown.
+None: the rejected-value policy is unknown. Use an explicit predicate preserving valid zero values.
 
 ## Options
 

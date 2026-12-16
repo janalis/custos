@@ -45,7 +45,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: choosing null fallback versus throwing is a caller contract.
+None: choosing null fallback versus throwing is a caller contract.
 
 ## PHP versions
 

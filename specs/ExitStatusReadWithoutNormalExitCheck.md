@@ -36,7 +36,7 @@ Check normal termination before decoding the exit code.
 
 ## Fix
 
-No automatic fix. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
+None. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
 
 ## Options
 

@@ -33,7 +33,7 @@ Finish the compressed stream before publishing it. This opt-in rule applies the 
 
 ## Fix
 
-No automatic fix. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
+None. The required repair depends on error handling, data selection, lifecycle ordering or application policy.
 
 ## Options
 

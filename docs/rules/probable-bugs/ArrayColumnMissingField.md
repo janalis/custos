@@ -39,7 +39,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: whether to omit, reject, or substitute missing rows is an application decision.
+None: whether to omit, reject, or substitute missing rows is an application decision.
 
 ## PHP versions
 

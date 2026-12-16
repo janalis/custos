@@ -40,7 +40,7 @@ Reported:
 
 ## Fix
 
-No automatic fix: the caller must choose character offset conversion or byte slicing.
+None: the caller must choose character offset conversion or byte slicing.
 
 ## PHP versions
 

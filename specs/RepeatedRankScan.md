@@ -30,7 +30,7 @@ The dimensions n and q count values and queries.
 
 ## Fix
 
-No quick-fix. A faster version can be written by hand: sort a copy of the values once, then find each query's rank with a lower-bound binary search, which counts the strictly smaller values in O(log n). This takes O(n*log(n)+q*log(n)) time with O(n) extra memory, but it only matches the original comparisons when both arrays hold plain integers without references. Guarding other inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
+None. A faster version can be written by hand: sort a copy of the values once, then find each query's rank with a lower-bound binary search, which counts the strictly smaller values in O(log n). This takes O(n*log(n)+q*log(n)) time with O(n) extra memory, but it only matches the original comparisons when both arrays hold plain integers without references. Guarding other inputs automatically would add more code than the loops it replaces, so the rewrite is left to the developer.
 
 ## Options
 
@@ -64,4 +64,4 @@ function ranks(array $values, array $queries)
 
 ## Divergences
 
-Native custos rule; no upstream counterpart or conformance requirement.
+Native custos inspection, independently specified; no EA counterpart or EA conformance requirement.
