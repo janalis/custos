@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +29,28 @@ func TestRunWithConcurrent(t *testing.T) {
 				}
 			})
 		}
+	}
+	wg.Wait()
+}
+
+// Runs that profile at once take turns: each writes its own profiles.
+func TestRunWithConcurrentProfiles(t *testing.T) {
+	dir := writeProject(t)
+	out := t.TempDir()
+	var wg sync.WaitGroup
+	for i := range 4 {
+		wg.Go(func() {
+			cpu, mem := filepath.Join(out, strconv.Itoa(i)+".cpu"), filepath.Join(out, strconv.Itoa(i)+".mem")
+			var stdout, stderr strings.Builder
+			if code := RunWith("test", []string{"analyse", "--no-cache", "--cpuprofile", cpu, "--memprofile", mem, "--rule", "UnnecessarySemicolon", dir}, strings.NewReader(""), &stdout, &stderr, nil); code > 1 {
+				t.Errorf("run %d: exit %d %s", i, code, stderr.String())
+			}
+			for _, p := range []string{cpu, mem} {
+				if st, err := os.Stat(p); err != nil || st.Size() == 0 {
+					t.Errorf("run %d: %s not written: %v", i, p, err)
+				}
+			}
+		})
 	}
 	wg.Wait()
 }

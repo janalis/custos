@@ -18,8 +18,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Editor: a risky quick-fix ends in *(risky)* and is no longer the preferred
   one; the first safe quick-fix is.
 - Go API: `custos.Run` calls with different rules may now run at once; the
-  rules were shared by every call of the process before. Profiling flags
-  stay process-wide, and a `--memprofile` run no longer leaves allocation
+  rules were shared by every call of the process before. Runs that
+  profile take turns, and a `--memprofile` run no longer leaves allocation
   sampling on for later runs.
 - Messages of IncorrectRandomRange, SuspiciousBinaryOperation,
   SuspiciousAssignments, ClassMockingCorrectness, PotentialMalware,

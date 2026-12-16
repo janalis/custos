@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"runtime/pprof"
 	"strings"
+	"sync"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -166,6 +167,23 @@ func loadConfig(configDir string, paths []string, php string, extra []analysis.R
 }
 
 func (c *common) startProfile() (func(), error) {
+	if c.profile == "" && c.memProf == "" {
+		return func() {}, nil
+	}
+	// Profiling is the process's: runs that profile at once take turns.
+	profiling.Lock()
+	stop, err := c.startProfiles()
+	if err != nil {
+		profiling.Unlock()
+		return nil, err
+	}
+	return func() { stop(); profiling.Unlock() }, nil
+}
+
+// profiling serializes the runs that profile (see startProfile).
+var profiling sync.Mutex
+
+func (c *common) startProfiles() (func(), error) {
 	stopCPU, err := c.startCPUProfile()
 	if err != nil {
 		return nil, err
