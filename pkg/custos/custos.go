@@ -155,7 +155,8 @@ func Pattern(d PatternDefinition) (Rule, error) { return pattern.Compile(d) }
 
 // Run runs the custos command line with args (without the program name)
 // and rules added to the built-in ones, and returns its exit status. Calls
-// with different rules may run at once.
+// with different rules may run at once, except with --profile or
+// --memprofile: profiling is process-wide.
 func Run(version string, args []string, stdin io.Reader, stdout, stderr io.Writer, rules ...Rule) int {
 	return cli.RunWith(version, args, stdin, stdout, stderr, rules)
 }

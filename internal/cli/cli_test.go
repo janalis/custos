@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/pprof"
 	"strings"
 	"testing"
@@ -158,6 +159,9 @@ func TestMemProfile(t *testing.T) {
 			if st, err := os.Stat(p); err != nil || st.Size() == 0 {
 				t.Fatalf("%s: %s not written: %v", c, p, err)
 			}
+		}
+		if runtime.MemProfileRate != 0 {
+			t.Fatalf("%s: allocation sampling left on at %d", c, runtime.MemProfileRate)
 		}
 	}
 	// a memory profile that cannot be created stops the CPU profile it

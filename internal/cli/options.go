@@ -189,6 +189,8 @@ func (c *common) startProfile() (func(), error) {
 		runtime.GC()
 		_ = pprof.Lookup("allocs").WriteTo(f, 0)
 		f.Close()
+		// Later runs of the process sample nothing again.
+		runtime.MemProfileRate = 0
 	}, nil
 }
 
