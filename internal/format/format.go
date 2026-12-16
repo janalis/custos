@@ -328,8 +328,12 @@ func (e *engine) verify(out []byte) string {
 		}
 		batch.Reset()
 	}
+	rewritten := false
 	for k := range e.sig {
 		txt := e.text[k]
+		if txt != e.orig(k) {
+			rewritten = true
+		}
 		if txt == "" {
 			continue
 		}
@@ -365,6 +369,11 @@ func (e *engine) verify(out []byte) string {
 		if string(out[t.Start:t.End]) != wantText[i] {
 			return fmt.Sprintf("token %d reads %q instead of %q", i, out[t.Start:t.End], wantText[i])
 		}
+	}
+	if !rewritten {
+		// Every unit reads as written and the tokens match: the parser
+		// reads the source's token stream, so the source's tree again.
+		return ""
 	}
 	f := syntax.Parse("", out, syntax.Options{Version: e.lex, Permissive: true})
 	if len(f.Errors) > 0 {
