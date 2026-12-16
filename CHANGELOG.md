@@ -33,8 +33,6 @@ versions follow [Semantic Versioning](https://semver.org/).
   0.23 s.
 - PotentialMalware checks a scope for dynamic calls once, not once per
   `get_defined_functions()` call.
-- The language server and MCP server forget dependency lookups that found
-  nothing once there are many, instead of keeping each name ever called.
 - `custos test-rules -h` names the default of `--config`, the current
   directory.
 

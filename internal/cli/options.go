@@ -177,7 +177,8 @@ func (c *common) startProfile() (func(), error) {
 		profiling.Unlock()
 		return nil, err
 	}
-	return func() { stop(); profiling.Unlock() }, nil
+	// Once: callers also defer it, so a panic in the run releases the turn.
+	return sync.OnceFunc(func() { stop(); profiling.Unlock() }), nil
 }
 
 // profiling serializes the runs that profile (see startProfile).

@@ -59,6 +59,7 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 	if err != nil {
 		return 2, err
 	}
+	defer stop() // after a panic; the profile ends below otherwise
 	start := time.Now()
 	results := s.project.AnalyzeReport()
 	// Estimates belong to the measured run: profile and time them too.

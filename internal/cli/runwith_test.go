@@ -54,3 +54,25 @@ func TestRunWithConcurrentProfiles(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// A profiled run that panics releases its turn: the next one profiles.
+func TestProfileTurnSurvivesPanic(t *testing.T) {
+	out := t.TempDir()
+	c := &common{profile: filepath.Join(out, "a.cpu")}
+	func() {
+		defer func() { _ = recover() }()
+		stop, err := c.startProfile()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		panic("rule")
+	}()
+	c.profile = filepath.Join(out, "b.cpu")
+	stop, err := c.startProfile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	stop()
+}
