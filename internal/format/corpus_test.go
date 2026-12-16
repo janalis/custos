@@ -67,3 +67,42 @@ func TestCorpus(t *testing.T) {
 		t.Logf("%s: %d files, %d changed, %d unsafe, %d unstable", name, len(files), changed, bad, unstable)
 	}
 }
+
+// BenchmarkCorpus formats every PHP file under $CUSTOS_FORMAT_CORPUS with
+// one preset ($CUSTOS_FORMAT_PRESET, default per) on one goroutine, files
+// read beforehand, so that a profile shows the formatter alone.
+func BenchmarkCorpus(b *testing.B) {
+	root := os.Getenv("CUSTOS_FORMAT_CORPUS")
+	if root == "" {
+		b.Skip("CUSTOS_FORMAT_CORPUS not set")
+	}
+	preset := os.Getenv("CUSTOS_FORMAT_PRESET")
+	if preset == "" {
+		preset = "per"
+	}
+	r, err := Resolve(preset, os.Getenv("CUSTOS_FORMAT_RISKY") != "")
+	if err != nil {
+		b.Fatal(err)
+	}
+	var names []string
+	var srcs [][]byte
+	size := 0
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".php") && !strings.Contains(p, "/vendor/") {
+			src, err := os.ReadFile(p)
+			if err != nil {
+				b.Fatal(err)
+			}
+			names, srcs = append(names, p), append(srcs, src)
+			size += len(src)
+		}
+		return nil
+	})
+	b.ReportAllocs()
+	b.SetBytes(int64(size))
+	for b.Loop() {
+		for i, src := range srcs {
+			Source(names[i], src, Options{Settings: &r.Settings})
+		}
+	}
+}

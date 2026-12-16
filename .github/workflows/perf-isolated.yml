@@ -3,8 +3,9 @@ name: perf-isolated
 # --ref <branch> -f base=<ref>. It times the branch against base, alternating
 # the two binaries, without the cache and with a warm one, checks that every
 # run gives the same output, and uploads CPU and allocation profiles of the
-# branch. A branch meant to change findings passes -f output=own: each binary
-# must then give the same output on every run, not the same as the other.
+# branch: of analyse on each corpus and of the formatter on laravel. A
+# branch meant to change findings passes -f output=own: each binary must
+# then give the same output on every run, not the same as the other.
 # To time a configuration, pass -f config=<custos.json in the repository>:
 # the candidate then analyzes a copy of each corpus holding it (for custom
 # rules: -f config=bench/custom-rules/custos.json -f base=<the same branch>).
@@ -197,7 +198,14 @@ jobs:
             go tool pprof -top -cum -show='^github.com/janalis/custos/' -nodecount=60 bin/custos "$out/$corpus.cpu" > "$out/$corpus-cpu-cum.txt" 2>&1
             go tool pprof -sample_index=alloc_space -top -nodecount=40 bin/custos "$out/$corpus.mem" > "$out/$corpus-alloc-top.txt" 2>&1
           done
+          # The formatter alone, on one goroutine, files read beforehand.
+          CUSTOS_FORMAT_CORPUS="$PWD/.cache/bench/corpora/laravel/src" taskset -c 0-3 go test ./internal/format -run '^$' -bench BenchmarkCorpus -benchtime 5x -benchmem \
+            -o "$RUNNER_TEMP/format.test" -cpuprofile "$out/format.cpu" -memprofile "$out/format.mem" | tee "$out/format-bench.txt"
+          go tool pprof -top -nodecount=40 "$RUNNER_TEMP/format.test" "$out/format.cpu" > "$out/format-cpu-top.txt" 2>&1
+          go tool pprof -top -cum -show='^github.com/janalis/custos/' -nodecount=60 "$RUNNER_TEMP/format.test" "$out/format.cpu" > "$out/format-cpu-cum.txt" 2>&1
+          go tool pprof -sample_index=alloc_space -top -nodecount=40 "$RUNNER_TEMP/format.test" "$out/format.mem" > "$out/format-alloc-top.txt" 2>&1
           head -50 "$out/laravel-cpu-top.txt"
+          head -40 "$out/format-cpu-top.txt"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -78,7 +78,7 @@ Some tests read optional environment variables:
 | `CUSTOS_CORPUS_MAX` | Cap on the files the parser oracle test takes from the corpus. |
 | `CUSTOS_FIXCHECK` | Set by `make fixcheck`; `php` also lints samples with `php -l`. |
 | `CUSTOS_FIXCHECK_PHP`, `CUSTOS_PHP` | Set by `make fixcheck` from `FIXCHECK_PHP` and `PHP_BIN`: the target version and the php binary, which must be of that version when the target is set. Below 8.0 every fix result is linted, not a sample. |
-| `CUSTOS_FORMAT_CORPUS` | A directory of real PHP code for the formatter's corpus test (`go test -run TestCorpus ./internal/format`): every preset must pass the safety check and be idempotent. `CUSTOS_FORMAT_PRESET` limits it to one preset, `CUSTOS_FORMAT_RISKY=1` allows risky settings. |
+| `CUSTOS_FORMAT_CORPUS` | A directory of real PHP code for the formatter's corpus test (`go test -run TestCorpus ./internal/format`): every preset must pass the safety check and be idempotent. `CUSTOS_FORMAT_PRESET` limits it to one preset, `CUSTOS_FORMAT_RISKY=1` allows risky settings. The same variables drive `BenchmarkCorpus`, which formats the directory with one preset (default `per`) on one goroutine, for a profile of the formatter alone. |
 | `CUSTOS_BENCH_FILE` | A PHP file for the parser benchmark on real input. |
 | `CUSTOS_PERF_TRACE` | `1` adds raw timing for each edit, parse/analysis phases, CPU time, GC count and pause deltas to `TestEditLatency`; GC snapshots and trace logging occur outside the measured edit. |
 | `CUSTOS_PERF` | `1` (set by `make bench`) turns logged performance budgets into failures. |
