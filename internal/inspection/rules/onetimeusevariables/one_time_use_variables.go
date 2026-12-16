@@ -113,7 +113,7 @@ func (oneTimeUseVariables) Check(ctx *analysis.Context, n syntax.Node) {
 	// D8: nil scope = file-level code, counted like a function body.
 	reads, writes := 0, 0
 	scope := syntax.EnclosingVariableScopeIn(ctx.File, as)
-	for _, a := range flowquery.VarAccesses(ctx.File, scope, name) {
+	for _, a := range otuAccesses(ctx, scope)[name] {
 		if !otuReachable(ctx.File, a.Var, scope) {
 			continue
 		}
@@ -132,7 +132,7 @@ func (oneTimeUseVariables) Check(ctx *analysis.Context, n syntax.Node) {
 
 	// custos: compact(), $$name, get_defined_vars(), include and eval read
 	// the variable without naming it
-	if otuReadDynamically(ctx.File, scope, as, name) {
+	if otuReadDynamically(ctx, scope, as, name) {
 		return
 	}
 
@@ -203,7 +203,7 @@ func otuBindsByRef(items []*syntax.ArrayItem) bool {
 // construct that may read $name without naming it and that can run once as
 // has bound the variable: it follows the assignment, or shares a loop with
 // it. Nested functions and closures are separate scopes.
-func otuReadDynamically(f *syntax.File, scope syntax.Node, as *syntax.Assign, name string) bool {
+func otuReadDynamically(ctx *analysis.Context, scope syntax.Node, as *syntax.Assign, name string) bool {
 	from := as.Span().End
 	for p := as.Parent(); p != nil && p != scope; p = p.Parent() {
 		switch p.(type) {
@@ -211,30 +211,60 @@ func otuReadDynamically(f *syntax.File, scope syntax.Node, as *syntax.Assign, na
 			from = p.Span().Start
 		}
 	}
-	found := false
-	visit := func(n syntax.Node) bool {
-		if found || syntax.IsFuncLike(n) {
-			return false
+	for _, r := range otuDynamicReaders(ctx, scope) {
+		if r.Span().Start < from {
+			continue
 		}
-		if n.Span().Start < from {
+		if call, ok := r.(*syntax.FuncCall); !ok || otuReadsByName(call, name) {
 			return true
 		}
-		switch x := n.(type) {
-		case *syntax.Variable:
-			found = x.NameExpr != nil
-		case *syntax.Eval, *syntax.Include:
-			found = true
-		case *syntax.FuncCall:
-			found = otuReadsByName(x, name)
+	}
+	return false
+}
+
+// otuScopeKey keys the per-scope answers (nil scope: file level) the rule
+// shares between the statements of a file.
+type otuScopeKey struct {
+	scope syntax.Node
+	what  string
+}
+
+// otuAccesses returns the accesses to each variable of scope, collected by
+// one walk per file and scope instead of one per candidate.
+func otuAccesses(ctx *analysis.Context, scope syntax.Node) map[string][]flowquery.VarAccess {
+	return ctx.Shared(otuScopeKey{scope, "accesses"}, func() any {
+		return flowquery.VarAccessesByName(ctx.File, scope)
+	}).(map[string][]flowquery.VarAccess)
+}
+
+// otuDynamicReaders lists, in source order, the constructs of scope that
+// may read a variable without naming it: variable variables, eval, include
+// and calls (otuReadsByName tells which calls read which name). Nested
+// functions and closures are separate scopes.
+func otuDynamicReaders(ctx *analysis.Context, scope syntax.Node) []syntax.Node {
+	return ctx.Shared(otuScopeKey{scope, "dynamic"}, func() any {
+		var out []syntax.Node
+		visit := func(n syntax.Node) bool {
+			if syntax.IsFuncLike(n) {
+				return false
+			}
+			switch x := n.(type) {
+			case *syntax.Variable:
+				if x.NameExpr != nil {
+					out = append(out, n)
+				}
+			case *syntax.Eval, *syntax.Include, *syntax.FuncCall:
+				out = append(out, n)
+			}
+			return true
 		}
-		return !found
-	}
-	if scope == nil {
-		syntax.InspectFile(f, visit)
-	} else {
-		syntax.Inspect(syntax.FuncLikeBody(scope), visit)
-	}
-	return found
+		if scope == nil {
+			syntax.InspectFile(ctx.File, visit)
+		} else {
+			syntax.Inspect(syntax.FuncLikeBody(scope), visit)
+		}
+		return out
+	}).([]syntax.Node)
 }
 
 // otuReadsByName reports whether call is get_defined_vars(), or a compact()

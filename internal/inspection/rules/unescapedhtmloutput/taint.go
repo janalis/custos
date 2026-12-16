@@ -65,9 +65,22 @@ func tainted(ctx *analysis.Context, expr syntax.Expr, depth int, context flow.Co
 // name, extract(), an assignment through a variable variable or the global
 // symbol table.
 func aliased(ctx *analysis.Context, v *syntax.Variable) bool {
+	// The answer depends only on the scope and the name: a template echoing
+	// one variable many times asks it once, not once per output.
+	scope := syntax.EnclosingVariableScope(v)
+	return ctx.Shared(aliasKey{scope, v.Name}, func() any { return aliasedIn(ctx, scope, v) }).(bool)
+}
+
+// aliasKey identifies an aliased answer: a scope (nil: the file) and a name.
+type aliasKey struct {
+	scope syntax.Node
+	name  string
+}
+
+// aliasedIn is aliased for v in scope.
+func aliasedIn(ctx *analysis.Context, scope syntax.Node, v *syntax.Variable) bool {
 	found := false
 	named := func(e syntax.Expr) bool { return rootVariable(e) == v.Name }
-	scope := syntax.EnclosingVariableScope(v)
 	local := func(n syntax.Node) bool {
 		switch x := n.(type) {
 		case *syntax.Assign:

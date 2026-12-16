@@ -646,33 +646,15 @@ func rtdTraitExposed(class *syntax.ClassLike, m *syntax.Method) bool {
 // from one that does, declares method name itself, or a method named like
 // an alias a `use` block gives to name.
 func rtdTraitUserDeclares(ctx *analysis.Context, trait, name string) bool {
-	ix := ctx.Index()
-	var users []*index.Class
+	users := rtdTraitUsers(ctx, trait)
 	wanted := map[string]bool{name: true}
-	syntax.InspectFile(ctx.File, func(n syntax.Node) bool {
-		cl, ok := n.(*syntax.ClassLike)
-		if !ok {
-			return true
-		}
-		fqn := ctx.Types().ClassFQN(cl)
-		c := ix.Class(fqn, ctx.PHP)
-		if c == nil || strings.ToLower(strings.TrimPrefix(c.FQN, `\`)) == trait {
-			return true
-		}
-		for _, a := range ix.Ancestors(fqn, ctx.PHP) {
-			if strings.ToLower(strings.TrimPrefix(a.FQN, `\`)) != trait {
-				continue
+	for _, c := range users {
+		for _, ad := range c.TraitAdaptations {
+			if ad.Alias != "" && strings.ToLower(ad.Method) == name {
+				wanted[strings.ToLower(ad.Alias)] = true
 			}
-			users = append(users, c)
-			for _, ad := range c.TraitAdaptations {
-				if ad.Alias != "" && strings.ToLower(ad.Method) == name {
-					wanted[strings.ToLower(ad.Alias)] = true
-				}
-			}
-			break
 		}
-		return true
-	})
+	}
 	for _, c := range users {
 		for w := range wanted {
 			if _, ok := c.Methods[w]; ok {
@@ -681,6 +663,38 @@ func rtdTraitUserDeclares(ctx *analysis.Context, trait, name string) bool {
 		}
 	}
 	return false
+}
+
+// rtdTraitUsersKey keys the class-likes of the file using a trait.
+type rtdTraitUsersKey struct{ trait string }
+
+// rtdTraitUsers returns the class-likes of the current file that compose
+// trait (lower-case FQN, no leading backslash) or inherit from one that
+// does, collected once per file and trait instead of once per method.
+func rtdTraitUsers(ctx *analysis.Context, trait string) []*index.Class {
+	return ctx.Shared(rtdTraitUsersKey{trait}, func() any {
+		ix := ctx.Index()
+		var users []*index.Class
+		syntax.InspectFile(ctx.File, func(n syntax.Node) bool {
+			cl, ok := n.(*syntax.ClassLike)
+			if !ok {
+				return true
+			}
+			fqn := ctx.Types().ClassFQN(cl)
+			c := ix.Class(fqn, ctx.PHP)
+			if c == nil || strings.ToLower(strings.TrimPrefix(c.FQN, `\`)) == trait {
+				return true
+			}
+			for _, a := range ix.Ancestors(fqn, ctx.PHP) {
+				if strings.ToLower(strings.TrimPrefix(a.FQN, `\`)) == trait {
+					users = append(users, c)
+					break
+				}
+			}
+			return true
+		})
+		return users
+	}).([]*index.Class)
 }
 
 // Levels of rtdVars.refs.

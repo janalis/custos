@@ -30,7 +30,6 @@ type TRules struct {
 	SoundArithmetic bool
 	cache           map[syntax.Expr]types.Type
 	busy            map[syntax.Expr]bool
-	assigns         map[syntax.Node]map[string][]*syntax.Assign // assignments, by scope
 }
 
 // NewTRules creates a T-rules typer over env.
@@ -709,10 +708,12 @@ func containsPos(n syntax.Node, pos uint32) bool {
 
 // assignments lists the assignments (plain and compound) whose target is the
 // variable `name`, directly in scope (nil scope: the file's top level).
-// The scope is walked once (cached): walking it for every read was
-// quadratic on long bodies.
+// The scope is walked once per file (cached on the syntax root, so every
+// TRules of the file shares it): walking it for every read, or for every
+// TRules a rule creates, was quadratic on long bodies.
 func (r *TRules) assignments(scope syntax.Node, name string) []*syntax.Assign {
-	if byName, ok := r.assigns[scope]; ok {
+	root := r.Env.syntaxRoot()
+	if byName, ok := root.trAssigns[scope]; ok {
 		return byName[name]
 	}
 	byName := map[string][]*syntax.Assign{}
@@ -736,10 +737,10 @@ func (r *TRules) assignments(scope syntax.Node, name string) []*syntax.Assign {
 	} else {
 		visit(scope)
 	}
-	if r.assigns == nil {
-		r.assigns = map[syntax.Node]map[string][]*syntax.Assign{}
+	if root.trAssigns == nil {
+		root.trAssigns = map[syntax.Node]map[string][]*syntax.Assign{}
 	}
-	r.assigns[scope] = byName
+	root.trAssigns[scope] = byName
 	return byName[name]
 }
 

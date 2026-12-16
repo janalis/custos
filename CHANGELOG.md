@@ -24,6 +24,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   SuspiciousReturn and UnsupportedStringOffsetOperations now say what to do,
   for example "Swap the bounds: the minimum is greater than the maximum."
   Baselines that record the old messages need updating.
+- UnescapedHtmlOutput, UnnecessaryCasting, OneTimeUseVariables and
+  ReturnTypeCanBeDeclared no longer slow down quadratically on long
+  templates, functions and traits: generated 4,000-statement files took
+  8.7 s, 12.8 s, 7.3 s and 3.0 s respectively, now 1.9 s, 0.1 s, 0.04 s and
+  0.23 s.
 
 ## [0.3.4] - 2026-12-16
 

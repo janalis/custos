@@ -29,6 +29,10 @@ func (e *Env) gapRoot() *Env {
 	return e
 }
 
+// syntaxRoot is the Env whose caches of syntax-only facts every Env derived
+// from it for the same file shares.
+func (e *Env) syntaxRoot() *Env { return e.gapRoot() }
+
 // noteGap keeps one location per fixed reason: storage is bounded by the three
 // internal identifiers, independent of the number of queries or derived Envs.
 func (e *Env) noteGap(kind inferenceGapKind, span syntax.Span) {

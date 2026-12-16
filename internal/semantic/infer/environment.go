@@ -73,6 +73,11 @@ type Env struct {
 	bodyDepth int
 	decls     map[syntax.Span]syntax.Node
 
+	// trAssigns indexes, by scope then variable name, the assignments the
+	// T-rules read (see TRules.assignments); only the root Env of a file
+	// (syntaxRoot) holds it, since it depends on the syntax alone.
+	trAssigns map[syntax.Node]map[string][]*syntax.Assign
+
 	// Index-time return inference (see AnnotateReturns): the index holds
 	// only this file over the stubs, and deps records the namespaced
 	// function names resolved through the global fallback.
