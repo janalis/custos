@@ -115,14 +115,19 @@ jobs:
               # warm: analyse with the cache, kept per binary (its key covers
               # the binary); run 0 fills it and the medians leave it out. Its
               # output must be the cold analyse output.
-              for mode in ['analyse', 'fix', 'warm']:
+              # format: the formatter's check with the per preset; it
+              # exits 1 when a file would change.
+              for mode in ['analyse', 'fix', 'warm', 'format']:
                   caches = {name: pathlib.Path(os.environ['RUNNER_TEMP']) / f'cache-{name}-{corpus}' for name in binaries}
                   for cache in caches.values():
                       shutil.rmtree(cache, ignore_errors=True)
                   for run in range(10):
                       for name in (['base', 'head'] if run % 2 == 0 else ['head', 'base']):
                           command = 'analyse' if mode == 'warm' else mode
-                          argv = [str(binaries[name]), command] + flags + ([] if mode == 'warm' else ['-no-cache']) + (['-format', 'json', '-fail-on', 'never'] if command == 'analyse' else ['-dry-run']) + ['src']
+                          if mode == 'format':
+                              argv = [str(binaries[name]), 'format', '--check', '--no-cache', '--preset', 'per', 'src']
+                          else:
+                              argv = [str(binaries[name]), command] + flags + ([] if mode == 'warm' else ['-no-cache']) + (['-format', 'json', '-fail-on', 'never'] if command == 'analyse' else ['-dry-run']) + ['src']
                           env = dict(os.environ, CUSTOS_CACHE_DIR=str(caches[name]))
                           os.chdir(dirs[name])
                           with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
@@ -135,7 +140,7 @@ jobs:
                               data = stdout.read()
                               stderr.seek(0)
                               errors = stderr.read()
-                          if code != 0:
+                          if code != 0 and not (mode == 'format' and code == 1):
                               raise RuntimeError(errors.decode())
                           if command == 'analyse':
                               json.loads(data)
