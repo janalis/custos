@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-16
+
 ### Changed
 
 - Go API (breaking): `custos.Context` is now a type of its own, with only
@@ -1830,7 +1832,8 @@ First public release.
   stay inside the project; `custos fix` never writes through symlinks; the
   language server rejects malformed or oversized messages.
 
-[Unreleased]: https://github.com/janalis/custos/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/janalis/custos/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/janalis/custos/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/janalis/custos/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/janalis/custos/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/janalis/custos/compare/v0.3.0...v0.3.1
