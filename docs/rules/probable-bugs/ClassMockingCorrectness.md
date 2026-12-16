@@ -133,7 +133,7 @@ Reported:
 <li>line 77: Abstract class: build the double with getMockForAbstractClass().</li>
 <li>line 79: Trait: build the double with getMockForTrait().</li>
 <li>line 82: This factory expects a trait.</li>
-<li>line 83: This factory expects an abstract class.</li>
+<li>line 83: Pass an abstract class to this factory.</li>
 <li>line 85: Final classes cannot be mocked.</li>
 <li>line 86: Mocked constructor needs arguments; pass them or disable the constructor.</li>
 <li>line 93: Final classes cannot be mocked.</li>

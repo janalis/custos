@@ -30,7 +30,7 @@ func (suspiciousBinaryOperation) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 		if astquery.Equivalent(ctx.File, syntax.UnwrapParens(io.Expr), syntax.UnwrapParens(io.Class)) { // D5
-			ctx.ReportNode(io, "Both operands are the same.")
+			ctx.ReportNode(io, "Check the operands: both are the same.")
 		}
 		return
 	}
@@ -194,7 +194,7 @@ func sboSame(ctx *analysis.Context, b *syntax.Binary) bool {
 	if !astquery.EquivalentFoldNames(ctx.File, syntax.UnwrapParens(b.Left), syntax.UnwrapParens(b.Right)) || sboMayVary(ctx, b.Left) {
 		return false
 	}
-	ctx.ReportNode(b, "Both operands are the same.")
+	ctx.ReportNode(b, "Check the operands: both are the same.")
 	return true
 }
 
@@ -311,7 +311,7 @@ func sboConcatArray(ctx *analysis.Context, b *syntax.Binary) bool {
 	if !l && !r {
 		return false
 	}
-	ctx.Report(b.Op.Span, "Concatenating an array literal makes no sense.")
+	ctx.Report(b.Op.Span, "Do not concatenate an array literal.")
 	return true
 }
 

@@ -9,12 +9,14 @@ What it offers:
 
 - diagnostics as you type, for the open files;
 - quick-fixes (`quickfix` code actions), resolved lazily when the client
-  supports it;
+  supports it. A risky quick-fix, which rests on a documented assumption
+  about the code, ends in *(risky)* and is never the preferred one;
 - *Suppress … for this statement*: inserts `// @custos-ignore <Rule>`
   above the statement. It is only offered when it silences exactly that
   finding;
 - `source.fixAll.custos`: apply every quick-fix in the file, for example on
-  save;
+  save. Like `custos fix`, it leaves risky quick-fixes out unless the
+  `allowRisky` setting is `true`;
 - document and range formatting (`textDocument/formatting`,
   `textDocument/rangeFormatting`), as [`custos format`](./formatting) lays out the
   file;
@@ -72,8 +74,10 @@ Both take the shape of [`custos.json`](./configuration) with these limits:
   values;
 - a `rules` entry overrides the project's entry for that rule field by
   field: `{"severity": "error"}` keeps the project's `enabled` and options;
-- `paths`, `exclude`, `baseline` and the custom rules are ignored: they stay
-  the project's choice.
+- `paths`, `exclude`, `baseline`, `format` and the custom rules are
+  ignored: they stay the project's choice;
+- `allowRisky` (editor only, default `false`): `true` lets fix-all and the
+  fix commands apply risky quick-fixes, like `custos fix --allow-risky`.
 
 When the configuration cannot be loaded as the server starts (an invalid
 `custos.json` or custom rule file, an unsupported setting), the server

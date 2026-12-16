@@ -50,10 +50,10 @@ Reported:
 <li>line 9: String offsets cannot be written as nested arrays (fatal error).</li>
 <li>line 10: String offsets cannot be written as nested arrays (fatal error).</li>
 <li>line 11: String offsets cannot be written as nested arrays (fatal error).</li>
-<li>line 12: Appending with [] is not supported on strings (fatal error).</li>
+<li>line 12: Do not append with [] to a string: it is a fatal error.</li>
 <li>line 13: String offsets cannot be written as nested arrays (fatal error).</li>
 <li>line 14: String offsets cannot be written as nested arrays (fatal error).</li>
-<li>line 16: Appending with [] is not supported on strings (fatal error).</li>
+<li>line 16: Do not append with [] to a string: it is a fatal error.</li>
 </ul>
 
 ## PHP versions

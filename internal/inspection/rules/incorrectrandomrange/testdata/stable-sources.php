@@ -13,10 +13,10 @@ function stableLocals(array $xs, $seed = 20)
         $label .= $x;
     }
     return [
-        <error descr="Minimum is greater than maximum in this random range.">mt_rand($floor, 1)</error>,
-        <error descr="Minimum is greater than maximum in this random range.">mt_rand($copy, 1)</error>,
-        <error descr="Minimum is greater than maximum in this random range.">mt_rand(($seed), 1)</error>,
-        <error descr="Minimum is greater than maximum in this random range.">mt_rand($floor ?? $floor, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand($floor, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand($copy, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand(($seed), 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand($floor ?? $floor, 1)</error>,
     ];
 }
 
@@ -36,11 +36,11 @@ class Wheel
     public function spin($name)
     {
         return [
-            <error descr="Minimum is greater than maximum in this random range.">random_int(1, $this->slots)</error>,
-            <error descr="Minimum is greater than maximum in this random range.">random_int($this->spins, 1)</error>,
-            <error descr="Minimum is greater than maximum in this random range.">random_int(self::$stops, 1)</error>,
-            <error descr="Minimum is greater than maximum in this random range.">random_int(static::$stops, 1)</error>,
-            <error descr="Minimum is greater than maximum in this random range.">random_int($this->last, 1)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int(1, $this->slots)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int($this->spins, 1)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int(self::$stops, 1)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int(static::$stops, 1)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int($this->last, 1)</error>,
             $this->$name,
             self::$$name,
         ];
@@ -53,7 +53,7 @@ final class SealedSampler
 
     public function pick()
     {
-        return <error descr="Minimum is greater than maximum in this random range.">mt_rand(1, static::MAX)</error>;
+        return <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand(1, static::MAX)</error>;
     }
 }
 
@@ -64,7 +64,7 @@ class PinnedSampler
 
     public function pick()
     {
-        return <error descr="Minimum is greater than maximum in this random range.">mt_rand(1, static::MAX)</error>;
+        return <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand(1, static::MAX)</error>;
     }
 }
 
@@ -75,7 +75,7 @@ function anonymousSampler()
 
         public function pick()
         {
-            return <error descr="Minimum is greater than maximum in this random range.">mt_rand(1, static::MAX)</error>;
+            return <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand(1, static::MAX)</error>;
         }
     };
 }

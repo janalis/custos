@@ -59,5 +59,5 @@ function others() {
 
 function access(ArrayAccess $x, int $i) {
     [$a, $b] = $x;
-    <error descr="Destructuring a value that is not an array.">[$c] = $i</error>;
+    <error descr="Destructure only arrays: this value is not one.">[$c] = $i</error>;
 }

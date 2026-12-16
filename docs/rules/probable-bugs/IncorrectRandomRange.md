@@ -53,14 +53,14 @@ function roll($bonus = 10)
 Reported:
 
 <ul>
-<li>line 16: Minimum is greater than maximum in this random range.</li>
-<li>line 18: Minimum is greater than maximum in this random range.</li>
-<li>line 20: Minimum is greater than maximum in this random range.</li>
-<li>line 21: Minimum is greater than maximum in this random range.</li>
-<li>line 22: Minimum is greater than maximum in this random range.</li>
-<li>line 24: Minimum is greater than maximum in this random range.</li>
-<li>line 26: Minimum is greater than maximum in this random range.</li>
-<li>line 27: Minimum is greater than maximum in this random range.</li>
+<li>line 16: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 18: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 20: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 21: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 22: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 24: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 26: Swap the bounds: the minimum is greater than the maximum.</li>
+<li>line 27: Swap the bounds: the minimum is greater than the maximum.</li>
 </ul>
 
 ## PHP versions

@@ -46,6 +46,6 @@ function flow($cond, $list) {
 }
 
 function unpack_all(int $n, array $row, \ArrayObject $obj) {
-    <error descr="Destructuring a value that is not an array.">[$e, $f] = $n</error>;
-    <error descr="Destructuring a value that is not an array.">list($g) = new \DateTime()</error>;
+    <error descr="Destructure only arrays: this value is not one.">[$e, $f] = $n</error>;
+    <error descr="Destructure only arrays: this value is not one.">list($g) = new \DateTime()</error>;
 }

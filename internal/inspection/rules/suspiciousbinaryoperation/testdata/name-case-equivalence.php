@@ -1,8 +1,8 @@
 <?php
 function sameOperands($a) {
-    if (<error descr="Both operands are the same.">strlen($a) === STRLEN($a)</error>) {}
-    if (<error descr="Both operands are the same.">count($a) > COUNT($a)</error>) {}
-    if (<error descr="Both operands are the same.">Box::K == box::K</error>) {}
+    if (<error descr="Check the operands: both are the same.">strlen($a) === STRLEN($a)</error>) {}
+    if (<error descr="Check the operands: both are the same.">count($a) > COUNT($a)</error>) {}
+    if (<error descr="Check the operands: both are the same.">Box::K == box::K</error>) {}
     if ($a->size === $a->Size) {}
 }
 

@@ -9,7 +9,7 @@ import (
 // itself returns or throws.
 type suspiciousReturn struct{}
 
-const suspiciousReturnMsg = "Returning from 'finally' discards the try block's return value or exception."
+const suspiciousReturnMsg = "Do not return from 'finally': it discards the try block's return value or exception."
 
 func (suspiciousReturn) ID() string { return "SuspiciousReturn" }
 func (suspiciousReturn) Kinds() []syntax.NodeKind {

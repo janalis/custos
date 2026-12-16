@@ -29,9 +29,11 @@ type Rule struct {
 	Group            string              `json:"group"`
 	Severity         diagnostic.Severity `json:"severity"`
 	EnabledByDefault bool                `json:"enabledByDefault"`
-	HasFix           bool                `json:"hasFix"`
-	Experimental     bool                `json:"experimental,omitempty"` // disabled upstream; off by default
-	Options          []Option            `json:"options,omitempty"`
+	// HasFix is, for a rule modeled on EA, the upstream catalogue's fact;
+	// whether custos offers a fix is the spec's (Describe(id).Fix).
+	HasFix       bool     `json:"hasFix"`
+	Experimental bool     `json:"experimental,omitempty"` // disabled upstream; off by default
+	Options      []Option `json:"options,omitempty"`
 	// TypeCheck is the group of the typeCheck setting that enables this rule:
 	// "proven" or "documented"; "" for a rule outside it. EnabledByDefault
 	// stays false for such a rule: the level decides (see OnByDefault).

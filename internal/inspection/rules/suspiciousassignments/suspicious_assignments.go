@@ -557,7 +557,7 @@ func saDestructuring(ctx *analysis.Context, a *syntax.Assign) {
 	if !bad || (supporting && onlyMarkers) {
 		return
 	}
-	ctx.ReportNode(a, "Destructuring a value that is not an array.")
+	ctx.ReportNode(a, "Destructure only arrays: this value is not one.")
 }
 
 func saArrayAccess(ctx *analysis.Context, cls string) bool {

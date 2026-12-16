@@ -136,7 +136,7 @@ Dispatch:
     `_set`, `_isset`, `_unset`, `_sleep`, `_wakeup`, `_toString`, `_invoke`,
     `_set_state`, `_clone`, `_debugInfo` (case-insensitive) → report on the
     name identifier
-    (missing underscore), with fix F1. Other single-underscore names
+    (missing underscore), without a fix (see Divergences). Other single-underscore names
     (`_serialize`, `_unserialize`, `_autoload`, `_foo`) are not reported.
 - **D16** Test context (only affects D1): the file path ends with `Test.php`,
   `Spec.php` or `.phpt`, or contains `/Fixtures/`; or the containing class
@@ -188,9 +188,7 @@ Dispatch:
 
 ## Fix
 
-- **F1** (D15 missing underscore only): prepend one `_` to the method name
-  identifier (`_clone` → `__clone`). Nothing else changes.
-- All other reports: no fix.
+None. A missing-underscore report has no fix: see Divergences.
 
 ## Options
 

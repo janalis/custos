@@ -26,7 +26,7 @@ func (classMockingCorrectness) Semantic() {}
 const (
 	mockFinal        = "Final classes cannot be mocked."
 	mockTrait        = "Traits cannot be mocked this way."
-	mockNeedAbstract = "This factory expects an abstract class."
+	mockNeedAbstract = "Pass an abstract class to this factory."
 	mockNeedTrait    = "This factory expects a trait."
 	mockUseAbstract  = "Abstract class: build the double with getMockForAbstractClass()."
 	mockUseTrait     = "Trait: build the double with getMockForTrait()."

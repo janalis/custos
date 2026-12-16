@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -456,6 +457,7 @@ type editRule struct {
 	before        func()
 	crash         bool
 	baselineAware bool
+	risky         bool
 }
 
 func (editRule) ID() string               { return "NestedNotOperators" }
@@ -467,7 +469,7 @@ func (r editRule) Check(ctx *analysis.Context, n syntax.Node) {
 	if r.before != nil {
 		r.before()
 	}
-	ctx.Report(n.Span(), "Replace expression.", diagnostic.Fix{Title: "Replace", Edits: func() []diagnostic.TextEdit {
+	ctx.Report(n.Span(), "Replace expression.", diagnostic.Fix{Title: "Replace", Risky: r.risky, Edits: func() []diagnostic.TextEdit {
 		if r.crash {
 			panic("fix bug")
 		}
@@ -960,6 +962,26 @@ func TestPreparationUsesCapturedBaseline(t *testing.T) {
 			p := invoke(ctx, t, s, "prepare_fixes", in)
 			if len(s.plans[p["planId"].(string)].Changes) == 0 {
 				t.Fatal("baseline-dependent edit lost")
+			}
+		})
+	}
+}
+
+// Risky fixes are listed in riskyFixes, and iterative preparation applies
+// them only with allowRisky.
+func TestRiskyFixesNeedAllowRisky(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		t.Run(fmt.Sprint(allow), func(t *testing.T) {
+			s, ctx, _ := fixture(t)
+			s.rules = []analysis.Rule{editRule{edit: "$token", risky: true}}
+			a := invoke(ctx, t, s, "analyze", Input{})
+			id := a["checkpointId"].(string)
+			if f := s.checkpoints[id].Findings; len(f) == 0 || !slices.Equal(f[0].RiskyFixes, []int{0}) {
+				t.Fatalf("findings: %+v", f)
+			}
+			p := invoke(ctx, t, s, "prepare_fixes", Input{CheckpointID: id, Iterative: true, AllowRisky: allow})
+			if changed := len(s.plans[p["planId"].(string)].Changes) > 0; changed != allow {
+				t.Fatalf("allowRisky %v: changed %v", allow, changed)
 			}
 		})
 	}

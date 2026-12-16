@@ -9,7 +9,8 @@ custos rules [--json]               # list rules
 custos test-rules [dir]             # run custom rules over their fixtures
 custos lsp                          # language server over stdio
 custos mcp [flags]                  # MCP server for AI agents (stdio or HTTP)
-custos self-update [--check]        # update to the latest release
+custos self-update [--check] [--version X.Y.Z]
+                                    # update to the latest release
 custos version
 ```
 
@@ -102,6 +103,7 @@ These apply to both `analyse` and `fix`:
 | `--flow-order` | Summarize cross-file flow in the [order the last run saved](#paths): a scheduling hint for dependency discovery. |
 | `--parse-once` | Parse each analyzed file once and keep its syntax tree until it is analyzed, instead of parsing it again in each phase, and keep the types inferred for a file between its cross-file flow summaries. Compared with a run without it: faster (about 1–12% on large projects, most where flow summaries are redone often) at the cost of memory (about 30–65% more at peak). Findings are the same, except possibly where type inference reaches its recursion limit. `analyse` only: `fix` ignores it. |
 | `--cpuprofile FILE` | Write a Go CPU profile of the analysis to FILE (for `go tool pprof`). Samples taken while a rule runs carry a `rule` label with its ID: `go tool pprof -tags FILE` lists the time per rule. Data rules share, such as inferred types and flow, is charged to the first rule that needs it in each file. |
+| `--complexity` | Opt into the [Complexity rules](#complexity-analysis): report callable costs and algorithm optimization opportunities. |
 | `--memprofile FILE` | Write a Go allocation profile of the analysis to FILE (for `go tool pprof`). |
 
 ## analyse
@@ -180,6 +182,7 @@ proof that the code is correct.
 |---|---|
 | `--dry-run` | Do not write files. |
 | `--diff` | Print a unified diff of the changes. |
+| `--allow-risky` | Also apply risky quick-fixes, which rest on a documented assumption about the code. |
 
 Quick-fixes are applied repeatedly until nothing changes (at most 10 rounds),
 since one fix can reveal another finding. A file that cannot be read or

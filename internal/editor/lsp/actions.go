@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -23,6 +24,27 @@ type actionData struct {
 	All      bool   `json:"all,omitempty"`
 	// Suppress asks for a `// @custos-ignore <Rule>` comment instead of a fixing.
 	Suppress bool `json:"suppress,omitempty"`
+}
+
+// fixTitle is a quick-fix's title, marked when the fix is risky: it rests
+// on documented behavioral assumptions, so it is never preferred either.
+func fixTitle(fx diagnostic.Fix) string {
+	if fx.Risky {
+		return fx.Title + " (risky)"
+	}
+	return fx.Title
+}
+
+// allowRisky reports whether the editor settings (initializationOptions)
+// opt into risky fixes for fix-all, like `custos fix --allow-risky`.
+func (s *Server) allowRisky() bool {
+	s.mu.Lock()
+	opts := s.initOpts
+	s.mu.Unlock()
+	var editor struct {
+		AllowRisky bool `json:"allowRisky"`
+	}
+	return json.Unmarshal(opts, &editor) == nil && editor.AllowRisky
 }
 
 func (s *Server) codeActions(p codeActionParams) []codeAction {
@@ -67,9 +89,10 @@ func (s *Server) codeActions(p codeActionParams) []codeAction {
 			continue
 		}
 		diag := toDiagnostic(lines, f)
+		preferred := slices.IndexFunc(f.Fixes, func(fx diagnostic.Fix) bool { return !fx.Risky })
 		for i, fx := range f.Fixes {
 			data := actionData{URI: p.TextDocument.URI, Version: version, Snapshot: snapshot, Rule: f.Rule, Start: f.Span.Start, End: f.Span.End, Fix: i}
-			a := codeAction{Title: fx.Title, Kind: "quickfix", Diagnostics: []protocolDiagnostic{diag}, IsPreferred: i == 0, Data: mustJSON(data)}
+			a := codeAction{Title: fixTitle(fx), Kind: "quickfix", Diagnostics: []protocolDiagnostic{diag}, IsPreferred: i == preferred, Data: mustJSON(data)}
 			if !s.resolve {
 				// A fix that cannot apply (its edits fail, or it needs a
 				// newer PHP version than the target) is not offered.
@@ -142,7 +165,7 @@ func (s *Server) buildEdit(data actionData) *workspaceEdit {
 		}
 		edits = []diagnostic.TextEdit{edit}
 	} else if data.All {
-		res := fixing.FixSource(e, path, text, fixing.Options{Parse: cfg.Parse()})
+		res := fixing.FixSource(e, path, text, fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky()})
 		if res.Applied == 0 {
 			return nil
 		}
@@ -207,7 +230,7 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 	if e == nil || cfg == nil {
 		return nil, &rpcError{Code: codeRequestFailed, Message: "no configuration loaded"}
 	}
-	opt := fixing.Options{Parse: cfg.Parse()}
+	opt := fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky()}
 	if only != "" {
 		m, ok := analysis.Lookup(cfg.Registry(s.extra), only)
 		if !ok {

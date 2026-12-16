@@ -22,11 +22,15 @@ import (
 
 type evidence struct {
 	diagnostic.Item
-	ID          string   `json:"id"`
-	Start       uint32   `json:"start"`
-	End         uint32   `json:"end"`
-	Fixes       []string `json:"fixes,omitempty"`
-	Fingerprint string   `json:"fingerprint,omitempty"`
+	ID    string   `json:"id"`
+	Start uint32   `json:"start"`
+	End   uint32   `json:"end"`
+	Fixes []string `json:"fixes,omitempty"`
+	// RiskyFixes lists the indexes in Fixes of the risky ones: they rest on
+	// documented behavioral assumptions, and iterative fixing skips them
+	// unless allowRisky is set.
+	RiskyFixes  []int  `json:"riskyFixes,omitempty"`
+	Fingerprint string `json:"fingerprint,omitempty"`
 }
 type checkpoint struct {
 	ID        string            `json:"id"`
@@ -385,8 +389,11 @@ func collect(cp *checkpoint, snap *project.Snapshot) error {
 				fd := r.Findings[i-len(r.Errors)]
 				ev.Start = fd.Span.Start
 				ev.End = fd.Span.End
-				for _, fix := range fd.Fixes {
+				for j, fix := range fd.Fixes {
 					ev.Fixes = append(ev.Fixes, fix.Title)
+					if fix.Risky {
+						ev.RiskyFixes = append(ev.RiskyFixes, j)
+					}
 				}
 			} else if i < len(r.Errors) {
 				ev.Start = r.Errors[i].Span.Start

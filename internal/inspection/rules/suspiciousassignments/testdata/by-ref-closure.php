@@ -9,7 +9,7 @@ function capture(callable $register) {
 
     $plain = null;
     $register(function () use ($plain) {});
-    <error descr="Destructuring a value that is not an array.">[$x] = $plain</error>;
+    <error descr="Destructure only arrays: this value is not one.">[$x] = $plain</error>;
 }
 
 // A parameter a by-reference closure may replace is not proven unread.

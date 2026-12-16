@@ -5,16 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.3.4] - 2026-12-16
+### Added
+
+- Editor: the `allowRisky` setting lets fix-all and the `custos.fixFile` and
+  `custos.fixRule` commands apply risky quick-fixes, like
+  `custos fix --allow-risky`.
+- MCP: each finding lists its risky fixes in `riskyFixes`, and
+  `custos_prepare_fixes` takes `allowRisky` for iterative fixing.
 
 ### Changed
 
-- Go API (breaking): `custos.Context` is now a type of its own, with only
-  the methods documented for rules written in Go; the engine's internals
-  (`Flow`, `Index`, `Types`, `Names`, `ScanFacts`…) are gone. Resolve a
-  class name with `ctx.ClassName`; `ctx.TypeOf` returns a `custos.Type`.
-  `FileRule` and `SemanticRule` are removed: write a whole-file rule with
-  `custos.NewFileRule`. Go rules now read the project's declarations.
+- Editor: a risky quick-fix ends in *(risky)* and is no longer the preferred
+  one; the first safe quick-fix is.
+- Messages of IncorrectRandomRange, SuspiciousBinaryOperation,
+  SuspiciousAssignments, ClassMockingCorrectness, PotentialMalware,
+  SuspiciousReturn and UnsupportedStringOffsetOperations now say what to do,
+  for example "Swap the bounds: the minimum is greater than the maximum."
+  Baselines that record the old messages need updating.
+
+## [0.3.4] - 2026-12-16
 
 ### Added
 
@@ -27,6 +36,15 @@ versions follow [Semantic Versioning](https://semver.org/).
   and its dependencies' declarations.
 - A rule option in `custos.json` or the editor settings that the rule
   does not have now produces a warning instead of being ignored silently.
+
+### Changed
+
+- Go API (breaking): `custos.Context` is now a type of its own, with only
+  the methods documented for rules written in Go; the engine's internals
+  (`Flow`, `Index`, `Types`, `Names`, `ScanFacts`…) are gone. Resolve a
+  class name with `ctx.ClassName`; `ctx.TypeOf` returns a `custos.Type`.
+  `FileRule` and `SemanticRule` are removed: write a whole-file rule with
+  `custos.NewFileRule`. Go rules now read the project's declarations.
 
 ### Fixed
 

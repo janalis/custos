@@ -216,6 +216,7 @@ type Input struct {
 	Scope        string   `json:"scope,omitempty"`
 	Action       string   `json:"action,omitempty"`
 	Iterative    bool     `json:"iterative,omitempty"`
+	AllowRisky   bool     `json:"allowRisky,omitempty"`
 	Choices      []Choice `json:"choices,omitempty"`
 	Mode         string   `json:"mode,omitempty"`
 	Complexity   bool     `json:"complexity,omitempty"`

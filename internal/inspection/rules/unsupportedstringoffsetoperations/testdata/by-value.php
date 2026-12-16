@@ -7,7 +7,7 @@ function describe(string $title, string $suffix) {
     announce($title, $length, $copy);
     shout(loud: $title);
     mystery(label: $title);
-    <error descr="Appending with [] is not supported on strings (fatal error).">$title[]</error> = 'x';
+    <error descr="Do not append with [] to a string: it is a fatal error.">$title[]</error> = 'x';
 }
 
 function announce(string $text, int $level) {

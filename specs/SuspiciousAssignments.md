@@ -240,7 +240,7 @@ Severity: error for all checks.
 | D | the whole assignment expression (target through RHS, no `;`) | `Did you mean '{op}'? Fix the operator or the spacing.` where `{op}` is `+=`, `-=` or `!=` |
 | E conditional | the whole assignment expression (no `;`) | `{target} is overwritten right after the 'if'; an 'else' may be missing.` |
 | E general | the target only | `{target} is overwritten right after being assigned.` |
-| F | the whole destructuring expression (no `;`) | `Destructuring a value that is not an array.` |
+| F | the whole destructuring expression (no `;`) | `Destructure only arrays: this value is not one.` |
 
 `{target}` is the target's source text.
 
@@ -323,8 +323,8 @@ function flow($cond, $list) {
 function unpack_all(int $n, array $row, \ArrayObject $obj) {
     [$a, $b] = $row;
     list($c, $d) = $obj;
-    <error descr="Destructuring a value that is not an array.">[$e, $f] = $n</error>;
-    <error descr="Destructuring a value that is not an array.">list($g) = new \DateTime()</error>;
+    <error descr="Destructure only arrays: this value is not one.">[$e, $f] = $n</error>;
+    <error descr="Destructure only arrays: this value is not one.">list($g) = new \DateTime()</error>;
 }
 
 /** @return int[]|false */
@@ -334,8 +334,8 @@ function failure_markers(array|false $found, ?array $cached, string|false $line,
     [$p, $q] = $found;                   // false ignored next to array
     [$r] = $cached;                      // null ignored next to array
     [$s, $t] = sample_pair();            // int[]|false
-    <error descr="Destructuring a value that is not an array.">[$u] = $line</error>;   // string remains
-    <error descr="Destructuring a value that is not an array.">[$w] = $none</error>;   // only false
+    <error descr="Destructure only arrays: this value is not one.">[$u] = $line</error>;   // string remains
+    <error descr="Destructure only arrays: this value is not one.">[$w] = $none</error>;   // only false
 }
 ```
 

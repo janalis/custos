@@ -6,7 +6,7 @@ function load($path) {
         }
         $data = file($path);
     } finally {
-        <error descr="Returning from 'finally' discards the try block's return value or exception.">return null;</error>
+        <error descr="Do not return from 'finally': it discards the try block's return value or exception.">return null;</error>
     }
 }
 
@@ -16,7 +16,7 @@ function fetch($id) {
     } catch (Exception $e) {
     } finally {
         $cleanup = function () { return true; };
-        <error descr="Returning from 'finally' discards the try block's return value or exception.">return;</error>
+        <error descr="Do not return from 'finally': it discards the try block's return value or exception.">return;</error>
     }
 }
 

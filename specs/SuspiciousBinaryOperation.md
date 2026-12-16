@@ -167,10 +167,10 @@ with a strike-through style, but its severity is still error).
 | D2 | `==` token | `Comparison result is discarded; did you mean '='?` |
 | D3 | `>=` token | `Did you mean '=>' for an array key?` |
 | D4 | whole `!(...)` expression | `Null or false operands make this negated comparison misleading; use '{R}'.` |
-| D5 | whole binary expression | `Both operands are the same.` |
+| D5 | whole binary expression | `Check the operands: both are the same.` |
 | D6 | operator token | `This comparison probably belongs outside the call parentheses.` |
 | D7 | stripped left operand | `'{text}' is never null, so '??' is useless; add parentheses.` |
-| D8 | `.` token | `Concatenating an array literal makes no sense.` |
+| D8 | `.` token | `Do not concatenate an array literal.` |
 | D9 decides | the constant | `This constant decides the whole condition.` |
 | D9 useless | the constant | `This constant has no effect in the condition.` |
 | D10 | as described in D10a–D10d | `Operator precedence is unclear here; add parentheses.` |
@@ -236,8 +236,8 @@ interface Shape {}
 function checks($obj, $p, $q, array $tags, ?int $limit) {
     $t1 = <error descr="A trait is never an instanceof target; this is always false.">$obj instanceof Loggable</error>;
     $t2 = $obj instanceof Shape;
-    $s1 = <error descr="Both operands are the same.">$p->id === ($p->id)</error>;
-    $s2 = <error descr="Both operands are the same.">count($tags) > count($tags)</error>;
+    $s1 = <error descr="Check the operands: both are the same.">$p->id === ($p->id)</error>;
+    $s2 = <error descr="Check the operands: both are the same.">count($tags) > count($tags)</error>;
     $p <error descr="Comparison result is discarded; did you mean '='?">==</error> $q;
     $map = ['enabled' <error descr="Did you mean '=>' for an array key?">>=</error> true, $p >= 'x'];
     $out = [
@@ -245,7 +245,7 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
         (<error descr="'!$q' is never null, so '??' is useless; add parentheses.">!$q</error>) ?? 1,
         $p ?? $q,
     ];
-    $msg = 'tags: ' <error descr="Concatenating an array literal makes no sense.">.</error> ['a'];
+    $msg = 'tags: ' <error descr="Do not concatenate an array literal.">.</error> ['a'];
     $ok = [
         $p and <error descr="This constant decides the whole condition.">FALSE</error>,
         $p || <error descr="This constant decides the whole condition.">true</error>,

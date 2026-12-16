@@ -8,8 +8,8 @@ namespace Dice {
         return [
             mt_rand(6, 1),
             Legacy\rand(6, 1),
-            <error descr="Minimum is greater than maximum in this random range.">\MT_RAND(6, 1)</error>,
-            <error descr="Minimum is greater than maximum in this random range.">Random_Int(6, 1)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">\MT_RAND(6, 1)</error>,
+            <error descr="Swap the bounds: the minimum is greater than the maximum.">Random_Int(6, 1)</error>,
         ];
     }
 }
@@ -19,6 +19,6 @@ namespace Cards {
 
     function draw()
     {
-        return [mt_rand(52, 1), <error descr="Minimum is greater than maximum in this random range.">RAND(52, 1)</error>];
+        return [mt_rand(52, 1), <error descr="Swap the bounds: the minimum is greater than the maximum.">RAND(52, 1)</error>];
     }
 }

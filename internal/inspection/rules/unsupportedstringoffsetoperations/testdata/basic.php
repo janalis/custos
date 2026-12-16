@@ -8,11 +8,11 @@ function mangle(string $text, array $words, $other) {
     <error descr="String offsets cannot be written as nested arrays (fatal error).">$text[3][1]</error> = 'y';
     <error descr="String offsets cannot be written as nested arrays (fatal error).">$text['a']['b']</error> .= 'q';
     [<error descr="String offsets cannot be written as nested arrays (fatal error).">$text[4]['c']</error>, $tail] = $words;
-    <error descr="Appending with [] is not supported on strings (fatal error).">$text[]</error> = 'w';
+    <error descr="Do not append with [] to a string: it is a fatal error.">$text[]</error> = 'w';
     <error descr="String offsets cannot be written as nested arrays (fatal error).">$text[5][]</error> = 'v';
     <error descr="String offsets cannot be written as nested arrays (fatal error).">$words[0][1][2]</error> = 'u';
 
-    <error descr="Appending with [] is not supported on strings (fatal error).">$words[0][]</error> = 't';
+    <error descr="Do not append with [] to a string: it is a fatal error.">$words[0][]</error> = 't';
     $words[] = 'ok';
     $other[0][0] = 1;
     $_SESSION['cart'][] = 'item';

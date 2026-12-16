@@ -18,8 +18,8 @@ class Paths
 
     public function add(string $ns, string $dir): void
     {
-        <error descr="Appending with [] is not supported on strings (fatal error).">$this->paths[$ns][]</error> = $dir;
-        <error descr="Appending with [] is not supported on strings (fatal error).">self::$names[$ns][]</error> = $dir;
+        <error descr="Do not append with [] to a string: it is a fatal error.">$this->paths[$ns][]</error> = $dir;
+        <error descr="Do not append with [] to a string: it is a fatal error.">self::$names[$ns][]</error> = $dir;
         $fn = function () use ($ns) {
             $local = ['a' => 'b'];
             $local['z'][] = $ns;

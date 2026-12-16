@@ -124,10 +124,10 @@ Reported:
 <li>line 41: Did you mean &#39;!=&#39;? Fix the operator or the spacing.</li>
 <li>line 50: $mode is overwritten right after the &#39;if&#39;; an &#39;else&#39; may be missing.</li>
 <li>line 60: $count is overwritten right after being assigned.</li>
-<li>line 74: Destructuring a value that is not an array.</li>
-<li>line 75: Destructuring a value that is not an array.</li>
-<li>line 89: Destructuring a value that is not an array.</li>
-<li>line 90: Destructuring a value that is not an array.</li>
+<li>line 74: Destructure only arrays: this value is not one.</li>
+<li>line 75: Destructure only arrays: this value is not one.</li>
+<li>line 89: Destructure only arrays: this value is not one.</li>
+<li>line 90: Destructure only arrays: this value is not one.</li>
 </ul>
 
 ## PHP versions

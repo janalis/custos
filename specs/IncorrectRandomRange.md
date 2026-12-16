@@ -103,7 +103,7 @@ reported). `T == F` is not reported.
 - Range: the whole call expression, from the function name (including any
   leading `\`) to the closing `)`.
 - Severity: error.
-- Message: `Minimum is greater than maximum in this random range.`
+- Message: `Swap the bounds: the minimum is greater than the maximum.`
 
 ## Fix
 
@@ -129,18 +129,18 @@ function roll($bonus = 10)
 {
     $floor = 100;
     return [
-        <error descr="Minimum is greater than maximum in this random range.">mt_rand(9, 3)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand(9, 3)</error>,
         mt_rand(3, 9),
-        <error descr="Minimum is greater than maximum in this random range.">rand(DICE_FACES, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">rand(DICE_FACES, 1)</error>,
         rand(1, DICE_FACES),
-        <error descr="Minimum is greater than maximum in this random range.">random_int(Lottery::HIGH, Lottery::LOW)</error>,
-        <error descr="Minimum is greater than maximum in this random range.">\random_int($floor, -1)</error>,
-        <error descr="Minimum is greater than maximum in this random range.">random_int($bonus, 0)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int(Lottery::HIGH, Lottery::LOW)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">\random_int($floor, -1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int($bonus, 0)</error>,
         random_int(0, PHP_INT_MAX),
-        <error descr="Minimum is greater than maximum in this random range.">random_int(0, PHP_INT_MIN)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int(0, PHP_INT_MIN)</error>,
         random_int(7, 7),
-        <error descr="Minimum is greater than maximum in this random range.">random_int(0x10, 1)</error>,
-        <error descr="Minimum is greater than maximum in this random range.">mt_rand(2.5, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">random_int(0x10, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">mt_rand(2.5, 1)</error>,
         random_int(5, count([1])),
     ];
 }

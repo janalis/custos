@@ -51,7 +51,7 @@ namespace {
             $this->getMockBuilder(Contract::class);
             $this->getMockForTrait(<error descr="This factory expects a trait.">Blueprint::class</error>);
             $this->getMockForTrait(Mixin::class);
-            $this->getMockForAbstractClass(<error descr="This factory expects an abstract class.">Gateway::class</error>);
+            $this->getMockForAbstractClass(<error descr="Pass an abstract class to this factory.">Gateway::class</error>);
             $this->getMockForAbstractClass(Contract::class);
             $this->getMockClass(<error descr="Final classes cannot be mocked.">Sealed::class</error>);
             $this->getMockBuilder(<error descr="Mocked constructor needs arguments; pass them or disable the constructor.">Gateway::class</error>)->getMock();

@@ -5,8 +5,8 @@ interface Shape {}
 function checks($obj, $p, $q, array $tags, ?int $limit) {
     $t1 = <error descr="A trait is never an instanceof target; this is always false.">$obj instanceof Loggable</error>;
     $t2 = $obj instanceof Shape;
-    $s1 = <error descr="Both operands are the same.">$p->id === ($p->id)</error>;
-    $s2 = <error descr="Both operands are the same.">count($tags) > count($tags)</error>;
+    $s1 = <error descr="Check the operands: both are the same.">$p->id === ($p->id)</error>;
+    $s2 = <error descr="Check the operands: both are the same.">count($tags) > count($tags)</error>;
     $p <error descr="Comparison result is discarded; did you mean '='?">==</error> $q;
     $map = ['enabled' <error descr="Did you mean '=>' for an array key?">>=</error> true, $p >= 'x'];
     $out = [
@@ -14,7 +14,7 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
         (<error descr="'!$q' is never null, so '??' is useless; add parentheses.">!$q</error>) ?? 1,
         $p ?? $q,
     ];
-    $msg = 'tags: ' <error descr="Concatenating an array literal makes no sense.">.</error> ['a'];
+    $msg = 'tags: ' <error descr="Do not concatenate an array literal.">.</error> ['a'];
     $ok = [
         $p and <error descr="This constant decides the whole condition.">FALSE</error>,
         $p || <error descr="This constant decides the whole condition.">true</error>,

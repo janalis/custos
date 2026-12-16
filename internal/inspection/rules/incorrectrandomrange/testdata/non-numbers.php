@@ -8,6 +8,6 @@ function odd($x)
         rand(-$x, 1),
         rand('9', 1),
         rand(PHP_EOL, 1),
-        <error descr="Minimum is greater than maximum in this random range.">rand(E_ALL, 1)</error>,
+        <error descr="Swap the bounds: the minimum is greater than the maximum.">rand(E_ALL, 1)</error>,
     ];
 }

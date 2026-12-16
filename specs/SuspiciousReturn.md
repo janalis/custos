@@ -44,7 +44,7 @@ almost always a bug.
 - Range: the whole `return` statement, from `return` through its terminating
   `;` inclusive.
 - Severity: error.
-- Message: `Returning from 'finally' discards the try block's return value or exception.`
+- Message: `Do not return from 'finally': it discards the try block's return value or exception.`
 
 ## Fix
 
@@ -69,7 +69,7 @@ function load($path) {
         }
         $data = file($path);
     } finally {
-        <error descr="Returning from 'finally' discards the try block's return value or exception.">return null;</error>
+        <error descr="Do not return from 'finally': it discards the try block's return value or exception.">return null;</error>
     }
 }
 
@@ -79,7 +79,7 @@ function fetch($id) {
     } catch (Exception $e) {
     } finally {
         $cleanup = function () { return true; };
-        <error descr="Returning from 'finally' discards the try block's return value or exception.">return;</error>
+        <error descr="Do not return from 'finally': it discards the try block's return value or exception.">return;</error>
     }
 }
 

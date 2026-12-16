@@ -61,8 +61,8 @@ function quiet()
 Reported:
 
 <ul>
-<li>line 11: Returning from &#39;finally&#39; discards the try block&#39;s return value or exception.</li>
-<li>line 25: Returning from &#39;finally&#39; discards the try block&#39;s return value or exception.</li>
+<li>line 11: Do not return from &#39;finally&#39;: it discards the try block&#39;s return value or exception.</li>
+<li>line 25: Do not return from &#39;finally&#39;: it discards the try block&#39;s return value or exception.</li>
 </ul>
 
 ## PHP versions

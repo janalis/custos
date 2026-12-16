@@ -169,8 +169,12 @@ Select findings by their `id` and fixes by their zero-based index:
 }
 ```
 
+A finding's `riskyFixes` lists the indexes of its risky fixes: they rest on
+a documented assumption about the code. Choosing one by index applies it.
+
 Alternatively, set `iterative` to true, optionally restricting `path` or
-`rule`. Pass the returned `planId` to `custos_apply_fixes`. A plan built
+`rule`. Like `custos fix`, iterative fixing leaves risky fixes out unless
+`allowRisky` is true. Pass the returned `planId` to `custos_apply_fixes`. A plan built
 from a supplied buffer can be previewed but never written to disk.
 
 Preview pages show a diff per file and its exact edits, as line replacements

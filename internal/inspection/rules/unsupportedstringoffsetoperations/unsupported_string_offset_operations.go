@@ -83,7 +83,7 @@ func (unsupportedStringOffsetOperations) Check(ctx *analysis.Context, n syntax.N
 		}
 		target, msg = t, "String offsets cannot be written as nested arrays (fatal error)."
 	} else if e.Dim == nil && usoIsWriteTarget(e, false) { // D4
-		target, msg = e, "Appending with [] is not supported on strings (fatal error)."
+		target, msg = e, "Do not append with [] to a string: it is a fatal error."
 	} else {
 		return
 	}

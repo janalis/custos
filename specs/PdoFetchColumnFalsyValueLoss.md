@@ -31,9 +31,7 @@ Detect fetchColumn result used as a truthiness condition that skips successful z
 
 ## Fix
 
-Rewrite a sole assignment condition to strict false comparison while evaluating once, only when the column cannot legitimately contain boolean false.
-
-A fix is offered only when the concrete prerequisites above are proven. Edits use exact source byte ranges, preserve comments and argument evaluation order, and introduce syntax supported by the configured PHP version. Never invent error-handling policy.
+None.
 
 ## Options
 

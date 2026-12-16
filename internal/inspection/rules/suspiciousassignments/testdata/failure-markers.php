@@ -14,7 +14,7 @@ function bool_markers(string $f, bool $flag) {
         return;
     }
     [$from, $to] = $filter;              // custos: true/bool next to array
-    <error descr="Destructuring a value that is not an array.">[$v] = $flag</error>;   // only bool
+    <error descr="Destructure only arrays: this value is not one.">[$v] = $flag</error>;   // only bool
 }
 
 function failure_markers(array|false $found, ?array $cached, string|false $line, false $none,
@@ -24,11 +24,11 @@ function failure_markers(array|false $found, ?array $cached, string|false $line,
     [$s, $t] = sample_pair();            // E8: int[]|false
     [$a, $b] = $both;                    // E8: array|null|false
     [$c] = $obj;                         // E8: ArrayAccess|false
-    <error descr="Destructuring a value that is not an array.">[$u] = $line</error>;   // string remains
-    <error descr="Destructuring a value that is not an array.">[$w] = $none</error>;   // only false
-    <error descr="Destructuring a value that is not an array.">[$x] = $mixedUp</error>;  // string next to array
-    <error descr="Destructuring a value that is not an array.">[$y] = mixed_pair()</error>;  // int remains
-    <error descr="Destructuring a value that is not an array.">list($z) = $text</error>;  // no supporting type
+    <error descr="Destructure only arrays: this value is not one.">[$u] = $line</error>;   // string remains
+    <error descr="Destructure only arrays: this value is not one.">[$w] = $none</error>;   // only false
+    <error descr="Destructure only arrays: this value is not one.">[$x] = $mixedUp</error>;  // string next to array
+    <error descr="Destructure only arrays: this value is not one.">[$y] = mixed_pair()</error>;  // int remains
+    <error descr="Destructure only arrays: this value is not one.">list($z) = $text</error>;  // no supporting type
 }
 
 function colour(string $c) {
