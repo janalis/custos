@@ -63,7 +63,7 @@ an incremental replacement observably different.
 
 ## PHP versions
 
-PHP 5.3 and later.
+Requires PHP 5.3 or later.
 
 ## Options
 

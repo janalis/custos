@@ -2,7 +2,7 @@ package phpdoc
 
 import "testing"
 
-func TestRound19TagsAndExamples(t *testing.T) {
+func TestTagsAndExamples(t *testing.T) {
 	d := Parse("/**\n * <code>\n * @return false\n * </code>\n * ```php\n * @param int $bad\n * ~~~\n * @var bool\n * ```\n * @ReTuRn string\n * @TEMPLATE T\n */")
 	if d.ReturnType() != "string" || d.Has("param") || len(d.All("RETURN")) != 1 || len(d.Templates()) != 1 || len(d.TemplateParams()) != 1 {
 		t.Fatalf("parsed: %+v", d)

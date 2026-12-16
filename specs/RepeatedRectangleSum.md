@@ -43,7 +43,7 @@ None.
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Examples
 

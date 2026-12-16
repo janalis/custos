@@ -54,7 +54,7 @@ None. For non-negative integer values and queries, a hand-written version can bu
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

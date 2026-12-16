@@ -41,7 +41,7 @@ None. Disabled by default and included in complexity analysis.
 
 ## PHP versions
 
-PHP 5.3 and later.
+Requires PHP 5.3 or later.
 
 ## Examples
 

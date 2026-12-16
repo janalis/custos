@@ -60,7 +60,7 @@ None. A hand-written version keeps a stack of positions whose next greater value
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

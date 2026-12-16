@@ -59,7 +59,7 @@ None. Answering all queries offline gives O((n+q) log(n+q)) time with linear ext
 
 ## PHP versions
 
-Diagnostics have no restriction.
+No gating.
 
 ## Configure
 

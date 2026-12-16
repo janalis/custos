@@ -59,7 +59,7 @@ None. A hand-written version walks the list once with a running prefix sum and a
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

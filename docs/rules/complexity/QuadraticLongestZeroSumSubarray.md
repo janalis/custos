@@ -59,7 +59,7 @@ None. A single pass can map each running prefix sum to the first position where 
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

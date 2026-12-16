@@ -61,7 +61,7 @@ None. For a list of non-negative integers, a hand-written version can give each 
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

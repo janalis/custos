@@ -49,7 +49,7 @@ None. For queries holding non-negative integer offsets and lengths, a hand-writt
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

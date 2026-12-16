@@ -251,7 +251,9 @@ custos test-rules path/to/fixtures      # another directory
 
 Runs each rule alone over its fixtures and compares findings and quick-fixes
 with what they expect (see [Testing rules](./custom-rules#testing-rules)).
-`--config` names the directory to look for `custos.json` from.
+`--config` names the directory to look for `custos.json` from; unlike the
+other commands, it defaults to the current directory, since the argument names
+the fixtures, not the project.
 
 ## lsp
 

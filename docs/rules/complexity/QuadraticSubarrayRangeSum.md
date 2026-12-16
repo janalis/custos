@@ -63,7 +63,7 @@ None. A faster version can be written by hand with two monotonic-stack sweeps: o
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

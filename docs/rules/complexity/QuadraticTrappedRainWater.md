@@ -67,7 +67,7 @@ For a zero-based list of nonnegative integers, two indices moving inward from bo
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

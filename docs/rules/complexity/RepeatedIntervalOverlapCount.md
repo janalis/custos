@@ -57,7 +57,7 @@ None. Sorting the interval starts and the interval ends once, then answering eac
 
 ## PHP versions
 
-Diagnostics have no gating.
+No gating.
 
 ## Configure
 

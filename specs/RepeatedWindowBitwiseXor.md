@@ -38,7 +38,7 @@ None.
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction.
+No gating.
 
 ## Examples
 

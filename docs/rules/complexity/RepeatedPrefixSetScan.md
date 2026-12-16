@@ -59,7 +59,7 @@ None. When both arrays hold only strings without references, index the prefix by
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

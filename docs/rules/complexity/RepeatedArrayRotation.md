@@ -52,7 +52,7 @@ None. For a plain list of scalar or null values without references, reduce the s
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

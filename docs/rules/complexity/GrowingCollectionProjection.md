@@ -51,7 +51,7 @@ None. Choose an incremental representation after checking keys, ordering and emp
 
 ## PHP versions
 
-PHP 5.3 and later.
+Requires PHP 5.3 or later.
 
 ## Configure
 

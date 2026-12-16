@@ -59,7 +59,7 @@ None. For a rectangular list of non-negative integer rows whose total fits an in
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

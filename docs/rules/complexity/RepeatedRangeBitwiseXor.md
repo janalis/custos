@@ -54,7 +54,7 @@ None. A faster version can be written by hand: build a prefix table where each e
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction.
+No gating.
 
 ## Configure
 

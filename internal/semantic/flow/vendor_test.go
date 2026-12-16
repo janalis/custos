@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -325,5 +326,48 @@ func TestConsultedKeys(t *testing.T) {
 func TestPendingWithoutProvider(t *testing.T) {
 	if (*Vendor)(nil).Pending() != nil {
 		t.Fatal("no provider has pending answers")
+	}
+}
+
+// Misses are keyed by whatever the code calls: past the bound they are
+// forgotten, while answers naming a dependency file stay.
+func TestVendorBoundsMisses(t *testing.T) {
+	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function a($x) { return $x; }`}
+	_, _, vendor, reads := vendorEnvironment(t, ``, files)
+	if _, ok := vendor.lookup(`lib\a`); !ok {
+		t.Fatal(`lib\a unanswered`)
+	}
+	for i := range maxVendorAnswers {
+		vendor.lookup(`lib\missing` + strconv.Itoa(i))
+	}
+	if n := vendor.answers.Len(); n > maxVendorAnswers {
+		t.Fatalf("answers=%d", n)
+	}
+	if _, ok := vendor.answers.Load(`lib\a`); !ok {
+		t.Fatal("hit forgotten")
+	}
+	if _, ok := vendor.lookup(`lib\a`); !ok || *reads != 1 {
+		t.Fatalf("hit read again: %d", *reads)
+	}
+}
+
+// When answers naming a file fill the bound, every answer is forgotten; the
+// file is not read again.
+func TestVendorBoundsHits(t *testing.T) {
+	files := map[string]string{"vendor/lib/f.php": `namespace Lib; function a($x) { return $x; }`}
+	_, _, vendor, reads := vendorEnvironment(t, ``, files)
+	if _, ok := vendor.lookup(`lib\a`); !ok {
+		t.Fatal(`lib\a unanswered`)
+	}
+	hit, _ := vendor.answers.Load(`lib\a`)
+	for i := range maxVendorAnswers {
+		vendor.answers.Store(`lib\hit`+strconv.Itoa(i), hit)
+	}
+	vendor.lookup(`lib\missing`)
+	if n := vendor.answers.Len(); n != 1 {
+		t.Fatalf("answers=%d", n)
+	}
+	if _, ok := vendor.lookup(`lib\a`); !ok || *reads != 1 {
+		t.Fatalf("file read again: %d", *reads)
 	}
 }

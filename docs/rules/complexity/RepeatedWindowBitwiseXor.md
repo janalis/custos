@@ -52,7 +52,7 @@ None. A faster version can be written by hand for integer values: XOR the first 
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction.
+No gating.
 
 ## Configure
 

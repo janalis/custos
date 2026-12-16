@@ -51,7 +51,7 @@ None. Building a segment tree, or a sparse table, over the values once lets each
 
 ## PHP versions
 
-Diagnostics have no gating.
+No gating.
 
 ## Configure
 

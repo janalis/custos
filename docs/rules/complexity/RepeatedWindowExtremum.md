@@ -51,7 +51,7 @@ None. For integer values and a positive width, a hand-written version keeps a qu
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

@@ -93,7 +93,7 @@ Preserve the original string parameter and callable signature. Fresh local names
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

@@ -59,7 +59,7 @@ None. Kadane's algorithm finds the same answer in one pass: keep a current sum t
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

@@ -50,7 +50,7 @@ None. Computing the first window's product once, then for each step dividing out
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction.
+No gating.
 
 ## Configure
 

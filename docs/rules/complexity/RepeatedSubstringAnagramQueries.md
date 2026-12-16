@@ -51,7 +51,7 @@ None. A faster version can be written by hand: record, for each distinct byte, t
 
 ## PHP versions
 
-Diagnostics have no PHP-version restriction.
+No gating.
 
 ## Configure
 

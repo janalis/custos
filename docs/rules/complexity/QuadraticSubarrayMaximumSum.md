@@ -61,7 +61,7 @@ For a zero-based list of nonnegative integers, a stack of positions with decreas
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

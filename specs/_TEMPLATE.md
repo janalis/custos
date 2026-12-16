@@ -47,7 +47,9 @@ effect described in words (no D/E/F labels):
 
 ## PHP versions
 
-Gating and version-dependent behavior; `No gating.` when there is none.
+Gating and version-dependent behavior; `No gating.` when there is none,
+`Requires PHP X.Y or later.` for a plain minimum (`make architecture` rejects
+their synonyms).
 
 ## Examples
 

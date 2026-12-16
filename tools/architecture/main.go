@@ -110,6 +110,10 @@ func check(root string) ([]string, error) {
 			if walkErr != nil {
 				return walkErr
 			}
+			if !entry.IsDir() && numberedTestFile.MatchString(entry.Name()) {
+				rel, _ := filepath.Rel(root, path)
+				report("%s: name a test file after what it tests, not a number or a work round", filepath.ToSlash(rel))
+			}
 			if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return nil
 			}
@@ -634,6 +638,14 @@ func specConventions(spec string, native bool, fixes map[string]bool, id string)
 	if native && !strings.HasPrefix(strings.Join(strings.Fields(specmd.Section(spec, "Divergences")), " "), nativeOpener) {
 		problems = append(problems, "specification Divergences must start with: "+nativeOpener)
 	}
+	for line := range strings.SplitSeq(specmd.Section(spec, "PHP versions"), "\n") {
+		line = strings.TrimSpace(line)
+		if specNoGating[line] {
+			problems = append(problems, fmt.Sprintf("specification PHP versions says %q; write: No gating.", line))
+		} else if m := specAndLater.FindStringSubmatch(line); m != nil {
+			problems = append(problems, fmt.Sprintf("specification PHP versions says %q; write: Requires PHP %s or later.", line, m[1]))
+		}
+	}
 	if fix, ok := fixes[id]; ok {
 		none := strings.HasPrefix(strings.TrimSpace(specmd.Section(spec, "Fix")), "None")
 		if fix && none {
@@ -644,6 +656,22 @@ func specConventions(spec string, native bool, fixes map[string]bool, id string)
 	}
 	return problems
 }
+
+// numberedTestFile matches test files named after a sequence or a work
+// round (`parser_2_test.go`, `round19_test.go`, `followup2_test.go`).
+var numberedTestFile = regexp.MustCompile(`(_\d+|^round\d+|followup\d+)(_internal)?_test\.go$`)
+
+// specNoGating are the synonyms of the "No gating." line a PHP versions
+// section uses for a rule every supported version runs.
+var specNoGating = map[string]bool{
+	"No version restriction.": true, "Diagnostics have no PHP-version restriction.": true,
+	"Diagnostics have no gating.": true, "Reporting has no version restriction.": true,
+	"Diagnostics have no restriction.": true, "No PHP-version restriction.": true,
+	"No version gating.": true, "No restriction.": true,
+}
+
+// specAndLater is the synonym of the "Requires PHP X.Y or later." line.
+var specAndLater = regexp.MustCompile(`^PHP (\d\.\d+) and later\.$`)
 
 // specHeadings are the sections every specification has, spelled as in
 // specs/_TEMPLATE.md: the rule reference renders some of them by title, so

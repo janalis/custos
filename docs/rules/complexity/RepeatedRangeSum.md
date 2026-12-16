@@ -51,7 +51,7 @@ None. For non-negative integer values whose total fits an integer, a hand-writte
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

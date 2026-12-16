@@ -57,7 +57,7 @@ None. A faster version can be written by hand: walk the values once, look up whe
 
 ## PHP versions
 
-Diagnostics have no gating.
+No gating.
 
 ## Configure
 

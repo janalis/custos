@@ -46,7 +46,7 @@ None. Comparing lengths first, then counting each value of the first array in a 
 
 ## PHP versions
 
-Reporting has no version restriction.
+No gating.
 
 ## Configure
 

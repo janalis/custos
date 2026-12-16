@@ -64,7 +64,7 @@ None. A faster version can be written by hand: sort the values once together wit
 
 ## PHP versions
 
-Diagnostics have no restriction.
+No gating.
 
 ## Configure
 

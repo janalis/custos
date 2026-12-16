@@ -55,7 +55,7 @@ None. A faster version can be written by hand: keep the prefix length, compare e
 
 ## PHP versions
 
-Diagnostics have no gating.
+No gating.
 
 ## Configure
 

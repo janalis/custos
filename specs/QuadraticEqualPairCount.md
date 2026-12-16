@@ -38,7 +38,7 @@ None.
 
 ## PHP versions
 
-Reporting has no version restriction.
+No gating.
 
 ## Examples
 

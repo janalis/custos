@@ -53,7 +53,7 @@ None. A single pass can keep a hash map from each value to how often it has appe
 
 ## PHP versions
 
-Reporting has no version restriction.
+No gating.
 
 ## Configure
 

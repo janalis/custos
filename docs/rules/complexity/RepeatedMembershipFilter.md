@@ -52,7 +52,7 @@ None. A faster version can be written by hand: before the loop, flip the right-h
 
 ## PHP versions
 
-Reporting has no version restriction.
+No gating.
 
 ## Configure
 

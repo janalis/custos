@@ -59,7 +59,7 @@ None. Keep a running prefix sum and a frequency map of the prefix sums seen so f
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

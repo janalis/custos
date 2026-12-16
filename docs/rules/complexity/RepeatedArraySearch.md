@@ -48,7 +48,7 @@ None. When needles and haystack hold only integers and strings, a hand-written v
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

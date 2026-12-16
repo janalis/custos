@@ -43,7 +43,7 @@ None.
 
 ## PHP versions
 
-Diagnostics have no restriction.
+No gating.
 
 ## Examples
 

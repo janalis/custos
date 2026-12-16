@@ -2,7 +2,7 @@ package infer_test
 
 import "testing"
 
-func TestRound19ArithmeticAndWrites(t *testing.T) {
+func TestArithmeticAndWrites(t *testing.T) {
 	check(t, `<?php
 function overwrite(int &$n) { $n = 'changed'; }
 function run(int|float $n, float $f, int $i, bool $b, bool|string $bs, $unknown, array $plain) {
@@ -33,7 +33,7 @@ function run(int|float $n, float $f, int $i, bool $b, bool|string $bs, $unknown,
 	})
 }
 
-func TestRound19TemplateUnionAndCountable(t *testing.T) {
+func TestTemplateUnionAndCountable(t *testing.T) {
 	check(t, `<?php
 class Model {}
 /**
@@ -55,7 +55,7 @@ function run(mixed $value) {
 `, map[string]string{"class": `\Model`, "one": "int", "many": "int", "countable": `\Countable|array`})
 }
 
-func TestRound19NamedMutationArguments(t *testing.T) {
+func TestNamedMutationArguments(t *testing.T) {
 	check(t, `<?php
 class A { function mutate(int &$v) {} }
 class B { function mutate($v) {} }
@@ -72,7 +72,7 @@ function run(A $receiver) {
 `, map[string]string{"namedtype": "string", "sort": "int[]", "scalarsplice": "int[]|string[]", "nullsplice": "int[]", "unshift": "int[]|string[]", "namedpush": "int[]|string[]", "reassigned": "int", "missing": "?unknown"})
 }
 
-func TestRound19IndexedDocTypes(t *testing.T) {
+func TestIndexedDocTypes(t *testing.T) {
 	checkWith(t, map[string]string{"types.php": `<?php namespace External; enum Status {case Active;} class K {const int NUMBER=1;}`}, `<?php
 use External\Status;
 use External\K;
@@ -85,7 +85,7 @@ function run() {
 `, map[string]string{"state": `\External\Status|null`, "number": "int"})
 }
 
-func TestRound19DeferredMethodWrites(t *testing.T) {
+func TestDeferredMethodWrites(t *testing.T) {
 	check(t, `<?php
 class RefService {
  function mutate(int &$value) { $value='changed'; }
@@ -126,7 +126,7 @@ $arrow=fn()=>[$service=new Builder,$value=1,$service->mutate($value),t('arrowWri
 `, map[string]string{"unpacked": "int", "arrowWrite": "?unknown"})
 }
 
-func TestRound19DeferredIndexedContracts(t *testing.T) {
+func TestDeferredIndexedContracts(t *testing.T) {
 	checkWith(t, map[string]string{
 		"types.php": `<?php namespace Model; const PREFIX='active';enum State:string {case Active=PREFIX;} enum Pure {case Active;} class Constants {const int CODE=1;}`,
 		"service.php": `<?php namespace Api;

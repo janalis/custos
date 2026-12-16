@@ -61,7 +61,7 @@ None. For a list of plain integers without references, keep an array of the smal
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

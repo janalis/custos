@@ -64,7 +64,7 @@ None. A single pass can keep the positions of unresolved bars on a stack of incr
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

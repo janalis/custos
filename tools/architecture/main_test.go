@@ -435,6 +435,8 @@ func TestSpecConventions(t *testing.T) {
 		{"native without opener", spec, true, nil, "Divergences must start with"},
 		{"fix said none", spec, false, map[string]bool{"Example": true}, "fixtures show a quick-fix"},
 		{"fix never applied", fixed, false, map[string]bool{"Example": false}, "never apply"},
+		{"no gating synonym", strings.Replace(spec, "## PHP versions\n", "## PHP versions\n\nNo version restriction.\n", 1), false, nil, "write: No gating."},
+		{"and later", strings.Replace(spec, "## PHP versions\n", "## PHP versions\n\nPHP 8.1 and later.\n", 1), false, nil, "write: Requires PHP 8.1 or later."},
 	}
 	for _, tc := range cases {
 		got := strings.Join(specConventions(tc.spec, tc.native, tc.fixes, "Example"), "\n")
@@ -475,6 +477,18 @@ func TestRedundantFixed(t *testing.T) {
 	problems, err := check(root)
 	got := strings.Join(problems, "\n")
 	if err != nil || len(problems) != 2 || !strings.Contains(got, "testdata/same.fixed.php: the fixes leave") || !strings.Contains(got, "manifest/composer.fixed.json: the fixes leave") {
+		t.Fatalf("%v: %v", problems, err)
+	}
+}
+
+func TestNumberedTestFiles(t *testing.T) {
+	root := layout(t)
+	for _, name := range []string{"parser_2_test.go", "round19_test.go", "followup2_internal_test.go", "utf8_test.go", "rfc3986_test.go"} {
+		write(t, root, "internal/inspection/rules/example/"+name, "package example\n")
+	}
+	problems, err := check(root)
+	got := strings.Join(problems, "\n")
+	if err != nil || len(problems) != 3 || strings.Contains(got, "utf8") || strings.Contains(got, "rfc3986") {
 		t.Fatalf("%v: %v", problems, err)
 	}
 }

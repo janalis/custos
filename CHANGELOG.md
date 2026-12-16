@@ -31,6 +31,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   templates, functions and traits: generated 4,000-statement files took
   8.7 s, 12.8 s, 7.3 s and 3.0 s respectively, now 1.9 s, 0.1 s, 0.04 s and
   0.23 s.
+- PotentialMalware checks a scope for dynamic calls once, not once per
+  `get_defined_functions()` call.
+- The language server and MCP server forget dependency lookups that found
+  nothing once there are many, instead of keeping each name ever called.
+- `custos test-rules -h` names the default of `--config`, the current
+  directory.
 
 ## [0.3.4] - 2026-12-16
 

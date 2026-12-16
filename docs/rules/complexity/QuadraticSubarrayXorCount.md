@@ -59,7 +59,7 @@ None. Keep a running prefix XOR and a frequency map of the prefixes seen so far,
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

@@ -57,7 +57,7 @@ None. A faster version can be written by hand as an offline sweep: sort the inte
 
 ## PHP versions
 
-Diagnostics have no gating.
+No gating.
 
 ## Configure
 

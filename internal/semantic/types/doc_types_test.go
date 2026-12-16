@@ -2,7 +2,7 @@ package types
 
 import "testing"
 
-func TestRound19DocTypes(t *testing.T) {
+func TestDocTypes(t *testing.T) {
 	for expr, want := range map[string]string{
 		"Status::Active|null": "mixed|null", "Foo::*": "mixed", "array{a:int}['a']": "int", "array{a:int}['b']": "mixed", "T[K]": "mixed",
 		"key-of<array{a:int,2:string}>": "int|string", "value-of<array{a:int,2:string}>": "int|string", "value-of<array<int,string>>": "string", "key-of<Foo>": "mixed",

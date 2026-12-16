@@ -54,7 +54,7 @@ None. A faster version can be written by hand: sort a copy of the values once, t
 
 ## PHP versions
 
-Reporting has no version restriction.
+No gating.
 
 ## Configure
 

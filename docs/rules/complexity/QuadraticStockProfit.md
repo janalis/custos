@@ -60,7 +60,7 @@ None. When the prices form a list of plain nonnegative integers without referenc
 
 ## PHP versions
 
-PHP 8.0 and later.
+Requires PHP 8.0 or later.
 
 ## Configure
 

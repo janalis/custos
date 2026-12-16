@@ -54,7 +54,7 @@ None. When the values and queries are integers or strings, a hand-written versio
 
 ## PHP versions
 
-No version restriction.
+No gating.
 
 ## Configure
 

@@ -144,6 +144,14 @@ func (o Options) String() string { return "{" + strconv.FormatBool(o.Assertions)
 // keep landing.
 const lookupTries = 3
 
+// maxVendorAnswers bounds the memoized answers. Those naming a dependency
+// file are bounded by its declarations, but misses are keyed by whatever
+// the code calls: a long editor session typing names would keep each one.
+// Past the bound the misses are forgotten, and every answer when that frees
+// less than half: they are asked again when needed, from the summaries
+// each file keeps.
+const maxVendorAnswers = 1 << 16
+
 // lookup answers a folded summary key from the dependency file declaring it.
 func (v *Vendor) lookup(key string) (Summary, bool) {
 	if answer, ok := v.answers.Load(key); ok {
@@ -159,6 +167,12 @@ func (v *Vendor) lookup(key string) (Summary, bool) {
 		// An answer computed across a Drop may rest on what changed: it is
 		// computed again.
 		if drops == v.drops {
+			if v.answers.Len() >= maxVendorAnswers {
+				v.answers.DeleteFunc(func(_ string, a *vendorAnswer) bool { return a.file == nil })
+				if v.answers.Len() >= maxVendorAnswers/2 {
+					v.answers.DeleteFunc(func(string, *vendorAnswer) bool { return true })
+				}
+			}
 			v.answers.Store(key, answer)
 			v.mu.Unlock()
 			return answer.summary, answer.ok
