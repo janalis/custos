@@ -58,3 +58,12 @@ func Describe(rules []Rule, id string) (meta.Description, bool) {
 	}
 	return meta.Description{}, false
 }
+
+// Offered returns m, the facts of one of rules, with HasFix telling
+// whether custos offers a quick-fix for it (its description), rather than
+// whether the upstream catalogue lists one.
+func Offered(rules []Rule, m meta.Rule) meta.Rule {
+	d, _ := Describe(rules, m.ID)
+	m.HasFix = d.Fix
+	return m
+}

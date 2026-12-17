@@ -46,18 +46,22 @@ func (s *Server) checkpointConfig(w *workspace, cp *checkpoint) *config.Config {
 	return cfg
 }
 
-// facts returns the catalogue facts followed by those of custom.
+// facts returns the catalogue facts followed by those of custom, with
+// the quick-fixes custos offers (see analysis.Offered).
 func facts(custom []analysis.Rule) ([]meta.Rule, error) {
 	rules, err := ruleCatalogue()
 	if err != nil {
 		return nil, err
 	}
-	rules = rules[:len(rules):len(rules)]
+	out := make([]meta.Rule, 0, len(rules)+len(custom))
+	for _, m := range rules {
+		out = append(out, analysis.Offered(custom, m))
+	}
 	for _, r := range custom {
 		m, _ := analysis.FactsOf(r)
-		rules = append(rules, *m)
+		out = append(out, analysis.Offered(custom, *m))
 	}
-	return rules, nil
+	return out, nil
 }
 
 // canonicalRule resolves a rule or legacy ID regardless of case, among the

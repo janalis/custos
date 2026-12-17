@@ -19,6 +19,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   `incompleteTotal` counts them.
 - Editor: a quick-fix whose result would parse worse than the buffer is no
   longer offered, as `fix` and MCP already refused it.
+- MCP: `custos_rules` gives `hasFix` as `custos rules --json` does, from
+  the quick-fixes custos offers: six rules claimed one they do not have.
 - A `severity` set for a rule in `custos.json` now applies to all of its
   findings. Rules that report some problems at another severity than their
   default, such as TypeUnsafeComparison, AlterInForeach or

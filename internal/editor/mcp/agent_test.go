@@ -238,6 +238,13 @@ func TestRuleSearchAndSettingsViews(t *testing.T) {
 	if out := invoke(ctx, t, s, "rules", Input{Rule: "UnnecessaryAssertion"}); out["items"].([]any)[0].(Output)["override"] != nil {
 		t.Fatal(out)
 	}
+	// The upstream catalogue lists a fix custos does not offer.
+	if out := invoke(ctx, t, s, "rules", Input{Rule: "TypeUnsafeArraySearch"}); out["items"].([]any)[0].(Output)["rule"].(meta.Rule).HasFix {
+		t.Fatal(out)
+	}
+	if out := invoke(ctx, t, s, "rules", Input{Rule: "NestedNotOperators"}); !out["items"].([]any)[0].(Output)["rule"].(meta.Rule).HasFix {
+		t.Fatal(out)
+	}
 	settings := invoke(ctx, t, s, "workspace", Input{})["items"].([]any)[0].(Output)["settings"].(Output)
 	if settings["php"] != "8.2" || settings["comparisonStyle"] != "yoda" || len(settings["rules"].(Output)) != 1 {
 		t.Fatal(settings)

@@ -45,9 +45,7 @@ func cmdRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) er
 		}
 		var out []row
 		for _, r := range all {
-			d, _ := analysis.Describe(own, r.ID)
-			r.HasFix = d.Fix // what custos offers, not the upstream catalogue
-			out = append(out, row{r, implemented[r.ID]})
+			out = append(out, row{analysis.Offered(own, r), implemented[r.ID]})
 		}
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
