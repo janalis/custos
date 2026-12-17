@@ -453,7 +453,6 @@ func sourceLine(lines []string, n int) string {
 	return line
 }
 
-
 // expire marks a checkpoint stale when inputs changed and names the first ones.
 func (s *Server) expire(cp *checkpoint, changed []string) error {
 	if len(changed) == 0 {
