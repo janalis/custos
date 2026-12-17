@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `custos fix`, the editor's fix-all, `custos.fixFile` and `custos.fixRule`
+  commands, and MCP iterative `custos_prepare_fixes` no longer fix findings
+  the baseline hides. `fix` takes `--baseline FILE` like `analyse`.
+
 ### Fixed
 
 - A `severity` set for a rule in `custos.json` now applies to all of its

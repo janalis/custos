@@ -18,8 +18,12 @@ func cmdFix(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int
 	c.fs.BoolVar(&c.allowRisky, "allow-risky", false, "apply risky quick-fixes with documented assumptions")
 	dry := c.fs.Bool("dry-run", false, "do not write files")
 	showDiff := c.fs.Bool("diff", false, "print a unified diff of the changes")
+	baselinePath := c.fs.String("baseline", "", "leave alone findings recorded in this baseline file (default: custos.json \"baseline\")")
 	s, err := c.prepare(args)
 	if err != nil {
+		return 2, err
+	}
+	if _, err := s.applyBaseline(*baselinePath); err != nil {
 		return 2, err
 	}
 	stop, err := c.startProfile()

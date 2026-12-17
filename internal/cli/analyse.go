@@ -15,6 +15,25 @@ import (
 	"github.com/janalis/custos/internal/project/baseline"
 )
 
+// applyBaseline loads the baseline at path, or else the one custos.json
+// names, and applies it to the project; nil without either. An explicit
+// path must exist.
+func (s *setup) applyBaseline(path string) (*baseline.Baseline, error) {
+	load := baseline.Load
+	if path == "" && s.cfg.Baseline != "" {
+		path, load = filepath.Join(s.cfg.Root, s.cfg.Baseline), baseline.LoadConfigured
+	}
+	if path == "" {
+		return nil, nil
+	}
+	b, err := load(path)
+	if err != nil {
+		return nil, err
+	}
+	s.project.WithBaseline(b)
+	return b, nil
+}
+
 func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
 	c := newCommon("analyse", stderr, extra)
 	format := c.fs.String("format", "text", "output format: "+strings.Join(report.Formats, ", "))
@@ -32,28 +51,15 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 	if !slices.Contains(report.Formats, *format) {
 		return 2, fmt.Errorf("unknown format %q (want one of %s)", *format, strings.Join(report.Formats, ", "))
 	}
-	fromConfig := false
-	if *baselinePath == "" && s.cfg.Baseline != "" {
-		*baselinePath = filepath.Join(s.cfg.Root, s.cfg.Baseline)
-		fromConfig = true
-	}
 	var b *baseline.Baseline
-	switch {
-	case *genBaseline != "":
+	if *genBaseline != "" {
 		// Every finding is recorded: a check that leaves a finding out
 		// because an earlier one is reported must report it too.
 		s.project.WithRecorded(func(string, []byte) func(diagnostic.Finding, []diagnostic.Finding) bool {
 			return func(diagnostic.Finding, []diagnostic.Finding) bool { return true }
 		}, "every finding")
-	case *baselinePath != "":
-		load := baseline.Load // an explicit --baseline must exist
-		if fromConfig {
-			load = baseline.LoadConfigured
-		}
-		if b, err = load(*baselinePath); err != nil {
-			return 2, err
-		}
-		s.project.WithRecorded(b.Recorder, b.Key())
+	} else if b, err = s.applyBaseline(*baselinePath); err != nil {
+		return 2, err
 	}
 	stop, err := c.startProfile()
 	if err != nil {

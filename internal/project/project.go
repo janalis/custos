@@ -9,6 +9,7 @@ import (
 	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/project/baseline"
 	"github.com/janalis/custos/internal/semantic/flow"
 )
 
@@ -53,6 +54,8 @@ type Project struct {
 	// complexityScope is the scope the last analysis published to rules,
 	// reused by Complexity estimates.
 	complexityScope *ComplexityScope
+	// baseline hides findings from PrepareFixes (see WithBaseline).
+	baseline *baseline.Baseline
 }
 
 // Open configures inspections and discovers their requested file patterns.
@@ -77,6 +80,13 @@ func (p *Project) WithRecorded(recorded analysis.Recorded, key string) {
 	p.Options.RecordedKey = key
 }
 
+// WithBaseline applies b to the project: its checks see the findings b
+// hides (see WithRecorded) and PrepareFixes leaves those findings alone.
+func (p *Project) WithBaseline(b *baseline.Baseline) {
+	p.WithRecorded(b.Recorder, b.Key())
+	p.baseline = b
+}
+
 // phpSource reports whether a discovered file is analyzed as PHP rather
 // than as a file a rule requested by name (composer.json).
 func phpSource(path string, patterns []string) bool {
@@ -99,7 +109,7 @@ func (p *Project) AnalyzeReport() []diagnostic.FileResult {
 func (p *Project) PrepareFixes() []PreparedFix {
 	engine, sources, _, _, saved := p.prepare(false, false)
 	defer saved()
-	return prepareFixes(engine, p.Files, sources, p.Options.Parse, p.Options.AllowRiskyFixes)
+	return prepareFixes(engine, p.Files, sources, p.Options.Parse, p.Options.AllowRiskyFixes, p.baseline)
 }
 
 // prepare attaches the project index and flow snapshot the engine needs. It

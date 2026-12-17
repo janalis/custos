@@ -74,7 +74,9 @@ root:
 ```
 
 `analyse` then hides the recorded findings, and so do the
-[language server](./editors#settings) and the [MCP server](./mcp). A baseline named in `custos.json`
+[language server](./editors#settings) and the [MCP server](./mcp). `fix`, the editor's
+fix-all and fix commands, and the MCP server's iterative fixes leave them as
+they are. A baseline named in `custos.json`
 that does not exist yet suppresses nothing. You can also pass
 `--baseline FILE` (relative to the current directory), which must exist.
 `--generate-baseline` writes its file relative to the current directory too.

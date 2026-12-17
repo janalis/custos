@@ -301,3 +301,26 @@ func srcOf(n syntax.Node) string {
 	}
 	return string(n.(*syntax.File).Src)
 }
+
+func TestFixSourceLeavesHiddenFindingsAlone(t *testing.T) {
+	e, err := analysis.NewEngine([]analysis.Rule{fixRule{func(n syntax.Node) []diagnostic.TextEdit {
+		sp := n.Span()
+		return []diagnostic.TextEdit{{Span: syntax.Span{Start: sp.Start, End: sp.Start + 1}}}
+	}}}, analysis.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	hidden := func(src []byte, findings []diagnostic.Finding) []bool {
+		calls++
+		out := make([]bool, len(findings))
+		for i, f := range findings {
+			out[i] = string(src[f.Span.Start:f.Span.End]) == "!$a"
+		}
+		return out
+	}
+	res := FixSource(e, "x.php", []byte("<?php !$a; !$b;"), Options{Hidden: hidden})
+	if string(res.Source) != "<?php !$a; $b;" || res.Applied != 1 || calls != 2 {
+		t.Fatalf("got %q (%d applied, %d calls)", res.Source, res.Applied, calls)
+	}
+}

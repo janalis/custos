@@ -165,7 +165,7 @@ func (s *Server) buildEdit(data actionData) *workspaceEdit {
 		}
 		edits = []diagnostic.TextEdit{edit}
 	} else if data.All {
-		res := fixing.FixSource(e, path, text, fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky()})
+		res := fixing.FixSource(withBaseline(e, bl), path, text, fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)})
 		if res.Applied == 0 {
 			return nil
 		}
@@ -225,12 +225,12 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 		s.mu.Unlock()
 		return nil, &rpcError{Code: codeInvalidParams, Message: "document not open"}
 	}
-	text, lines, version, path, e, cfg, revision := d.text, d.lines, d.version, d.path, s.engine, s.cfg, d.revision
+	text, lines, version, path, e, cfg, revision, bl := d.text, d.lines, d.version, d.path, s.engine, s.cfg, d.revision, s.baseline
 	s.mu.Unlock()
 	if e == nil || cfg == nil {
 		return nil, &rpcError{Code: codeRequestFailed, Message: "no configuration loaded"}
 	}
-	opt := fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky()}
+	opt := fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)}
 	if only != "" {
 		m, ok := analysis.Lookup(cfg.Registry(s.extra), only)
 		if !ok {
@@ -238,14 +238,14 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 		}
 		opt.Filter = func(f diagnostic.Finding) bool { return f.Rule == m.ID }
 	}
-	res := fixing.FixSource(e, path, text, opt)
+	res := fixing.FixSource(withBaseline(e, bl), path, text, opt)
 	if res.Applied == 0 {
 		return nil, nil
 	}
 	edit := docEdit(uri, version, lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(text))}, NewText: string(res.Source)}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.docs[uri] != d || d.version != version || d.revision != revision || s.engine != e {
+	if s.docs[uri] != d || d.version != version || d.revision != revision || s.engine != e || s.baseline != bl {
 		return nil, &rpcError{Code: codeRequestFailed, Message: "analysis changed; rerun the fix command"}
 	}
 	if err := s.c.request("workspace/applyEdit", map[string]any{"label": "custos fix", "edit": edit}); err != nil {

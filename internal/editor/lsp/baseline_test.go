@@ -157,3 +157,34 @@ func TestBaselineShowsRepeatsOfRecordedFindings(t *testing.T) {
 		t.Fatalf("actions: %s", res.Result)
 	}
 }
+
+// TestFixesLeaveBaselinedFindings: fix-all and the fix commands apply no
+// quick-fix to a finding the baseline hides.
+func TestFixesLeaveBaselinedFindings(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		config.FileName: `{"baseline": "bl.json"}`,
+		"bl.json":       `{"version": 1, "entries": [{"path": "a.php", "rule": "UnnecessarySemicolon", "message": "empty statement", "line": ";", "count": 1}]}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cl := startServer(t)
+	cl.initialize(map[string]any{"rootUri": "file://" + dir})
+	uri := "file://" + filepath.Join(dir, "a.php")
+	cl.open(uri, "<?php\n;\n$a = 1;;\n")
+	cl.diagsN(uri, 1)
+	const want = `?php\n;\n$a = 1;\n"`
+	res := actionsUntil(t, cl, map[string]any{"textDocument": map[string]any{"uri": uri}, "range": zeroRange, "context": map[string]any{"only": []string{kindFixAll}}}, func(a []codeAction) bool { return len(a) > 0 })
+	if !strings.Contains(string(res.Result), want) {
+		t.Fatalf("fix-all: %s", res.Result)
+	}
+	for i, cmd := range [][]any{{cmdFixFile, uri}, {cmdFixRule, uri, "UnnecessarySemicolon"}} {
+		raw := json.RawMessage(mustString(60 + i))
+		_ = cl.c.write(&message{ID: &raw, Method: "workspace/executeCommand", Params: mustJSON(map[string]any{"command": cmd[0], "arguments": cmd[1:]})})
+		if m := cl.waitFor("applyEdit", func(m *message) bool { return m.Method == "workspace/applyEdit" }); !strings.Contains(string(m.Params), want) {
+			t.Fatalf("%s: %s", cmd[0], m.Params)
+		}
+	}
+}

@@ -88,7 +88,7 @@ func (s *Server) prepare(ctx context.Context, w *workspace, cp *checkpoint, snap
 	if in.Iterative {
 		filter := func(fd diagnostic.Finding) bool { return rule == "" || fd.Rule == rule }
 		if err := project.Each(ctx, len(names), func(i int) {
-			fixed[i] = fixing.FixSourceContext(ctx, analyzer, names[i], snap.Sources[names[i]], fixing.Options{Parse: parse, Filter: filter, AllowRisky: in.AllowRisky}).Source
+			fixed[i] = fixing.FixSourceContext(ctx, analyzer, names[i], snap.Sources[names[i]], fixing.Options{Parse: parse, Filter: filter, AllowRisky: in.AllowRisky, Hidden: snap.Recorded.Hidden(names[i])}).Source
 		}); err != nil {
 			return nil, err
 		}

@@ -333,6 +333,15 @@ func (b *Baseline) Covered(path string, src []byte, findings []diagnostic.Findin
 	})
 }
 
+// Hidden returns, for the file at path, a fixing.Options.Hidden that
+// leaves alone the findings the baseline covers; nil for a nil baseline.
+func (b *Baseline) Hidden(path string) func(src []byte, findings []diagnostic.Finding) []bool {
+	if b == nil {
+		return nil
+	}
+	return func(src []byte, findings []diagnostic.Finding) []bool { return b.Covered(path, src, findings) }
+}
+
 // Write creates a baseline at path covering items.
 func Write(path string, items []diagnostic.Item) (int, error) {
 	abs, err := filepath.Abs(path)

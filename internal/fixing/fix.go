@@ -63,6 +63,10 @@ type Options struct {
 	Parse      syntax.Options
 	// Filter selects which findings to fix (nil = all fixable findings).
 	Filter func(diagnostic.Finding) bool
+	// Hidden reports which findings of one analysis of src to leave
+	// alone, as a baseline hides them (nil: none). It sees every finding
+	// of each iteration, since a baseline consumes its entries in order.
+	Hidden func(src []byte, findings []diagnostic.Finding) []bool
 	// SinglePass applies the fixes of the first analysis only (IDE
 	// "apply all quick-fixes" semantics, used by conformance tests).
 	SinglePass bool
@@ -98,8 +102,13 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 	for res.Iterations < MaxIterations && ctx.Err() == nil {
 		var edits []diagnostic.TextEdit
 		var groups []fixGroup
-		for _, fd := range e.Analyze(f) {
-			if len(fd.Fixes) == 0 || (!opt.AllowRisky && fd.Fixes[0].Risky) || (opt.Filter != nil && !opt.Filter(fd)) {
+		findings := e.Analyze(f)
+		var hidden []bool
+		if opt.Hidden != nil {
+			hidden = opt.Hidden(res.Source, findings)
+		}
+		for i, fd := range findings {
+			if len(fd.Fixes) == 0 || (!opt.AllowRisky && fd.Fixes[0].Risky) || (opt.Filter != nil && !opt.Filter(fd)) || (hidden != nil && hidden[i]) {
 				continue
 			}
 			key := keyOf(fd, res.Source)

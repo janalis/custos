@@ -183,6 +183,7 @@ proof that the code is correct.
 | `--dry-run` | Do not write files. |
 | `--diff` | Print a unified diff of the changes. |
 | `--allow-risky` | Also apply risky quick-fixes, which rest on a documented assumption about the code. |
+| `--baseline FILE` | Leave alone the findings recorded in FILE, relative to the current directory. The file must exist. Without it, `fix` uses `baseline` from `custos.json`. |
 
 Quick-fixes are applied repeatedly until nothing changes (at most 10 rounds),
 since one fix can reveal another finding. A file that cannot be read or
