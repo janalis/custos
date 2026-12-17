@@ -1,6 +1,8 @@
 package flow
 
 import (
+	"maps"
+
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -164,9 +166,19 @@ func (e *Env) each(n *syntax.Foreach, f *frame, r *scopeResult) {
 	}
 }
 
+// remember records the states before node n: those of f on the first
+// visit, the ones every later visit agrees on after. Consecutive nodes
+// mostly see the same states, so a first visit whose states equal the map
+// stored last shares that map; a shared map is copied before a later
+// visit changes it.
 func remember(r *scopeResult, n syntax.Node, f frame) {
 	key := syntax.Identity(n)
 	if old, ok := r.before[key]; ok {
+		if r.sharedBefore[key] {
+			old = maps.Clone(old)
+			r.before[key] = old
+			delete(r.sharedBefore, key)
+		}
 		for id, s := range old {
 			if common, ok := agree(s, f.states[id]); ok {
 				old[id] = common
@@ -174,19 +186,26 @@ func remember(r *scopeResult, n syntax.Node, f frame) {
 				delete(old, id)
 			}
 		}
-	} else {
-		if !reserve(r, len(f.states)) {
-			return
-		}
-		var m map[uint32]State
-		if len(f.states) > 0 {
-			m = make(map[uint32]State, len(f.states))
-			for id, s := range f.states {
-				m[id] = s
-			}
-		}
-		r.before[key] = m
+		return
 	}
+	if !reserve(r, len(f.states)) {
+		return
+	}
+	if len(f.states) == 0 {
+		r.before[key] = nil
+		return
+	}
+	if last := r.lastBefore; last != nil && maps.Equal(last, f.states) {
+		if r.sharedBefore == nil {
+			r.sharedBefore = map[syntax.NodeIdentity]bool{}
+		}
+		r.sharedBefore[r.lastBeforeNode], r.sharedBefore[key] = true, true
+		r.before[key] = last
+		return
+	}
+	m := maps.Clone(f.states)
+	r.before[key] = m
+	r.lastBefore, r.lastBeforeNode = m, key
 }
 
 // eval evaluates an expression on the frame: it charges the budget, hands the

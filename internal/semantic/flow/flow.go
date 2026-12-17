@@ -200,13 +200,19 @@ type scopeResult struct {
 	values             valueStore
 	// reads names the contracts the result was computed from, with those of
 	// the results and facts it read; nil when Summarize did not compute it.
-	reads     *readSet
-	before    map[syntax.NodeIdentity]map[uint32]State
-	calls     []Call
-	returns   []Value
-	callIndex map[syntax.Node]int
-	complete  bool
-	finished  bool
+	reads  *readSet
+	before map[syntax.NodeIdentity]map[uint32]State
+	// lastBefore is the states map remember stored last, with the node it
+	// stored it for, and sharedBefore the nodes whose before map is shared
+	// with others (see remember).
+	lastBefore     map[uint32]State
+	lastBeforeNode syntax.NodeIdentity
+	sharedBefore   map[syntax.NodeIdentity]bool
+	calls          []Call
+	returns        []Value
+	callIndex      map[syntax.Node]int
+	complete       bool
+	finished       bool
 	// cut is where dynamic code (include, eval) first made the scope
 	// incomplete, when nothing else had before and the control flow is
 	// otherwise complete: what is known of an expression evaluated before
