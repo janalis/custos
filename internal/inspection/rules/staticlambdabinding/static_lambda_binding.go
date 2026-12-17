@@ -3,7 +3,6 @@ package staticlambdabinding
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -48,9 +47,7 @@ func (staticLambdaBinding) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	kw, _ := astquery.NextSignificant(ctx.File, start)
 
-	fix := diagnostic.Fix{Title: "Remove 'static'", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: astquery.WithTrailingWhitespace(ctx.File, syntax.Span{Start: kw.Start, End: kw.End})}}
-	}}
+	fix := astquery.DeleteFix("Remove 'static'", astquery.WithTrailingWhitespace(ctx.File, syntax.Span{Start: kw.Start, End: kw.End}))
 
 	// D3, D4: every matching candidate, in pre-order. Reports are issued
 	// after the walk because F2 depends on the whole body.

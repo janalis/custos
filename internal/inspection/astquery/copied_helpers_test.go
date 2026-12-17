@@ -3,6 +3,8 @@ package astquery
 import (
 	"testing"
 
+	"github.com/janalis/custos/internal/diagnostic"
+
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -162,5 +164,16 @@ func TestEditFix(t *testing.T) {
 	}
 	if replace := ReplaceFix(span, "y"); replace.Title != "Replace with 'y'" || replace.Edits()[0].NewText != "y" {
 		t.Fatalf("%+v", replace)
+	}
+	if risky := RiskyEditFix("T", span, "z"); !risky.Risky || risky.Edits()[0].NewText != "z" || fix.Risky {
+		t.Fatalf("%+v", risky)
+	}
+	if del := DeleteFix("D", span); del.Title != "D" || del.Edits()[0] != (diagnostic.TextEdit{Span: span}) {
+		t.Fatalf("%+v", del)
+	}
+	calls := 0
+	lazy := LazyEditFix("L", span, func() string { calls++; return "w" })
+	if calls != 0 || lazy.Edits()[0].NewText != "w" || calls != 1 {
+		t.Fatalf("text computed %d times", calls)
 	}
 }

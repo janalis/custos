@@ -206,5 +206,5 @@ func optimize(ctx *analysis.Context, scope syntax.Node, body *syntax.Block, inpu
 	return @BEST@;
 }`
 	replacement := strings.NewReplacer("\n\n", "\n\n"+in, "\n", "\n"+in, "\t", step, "@INPUT@", "$"+input, "@BEST@", "$"+best, "@P@", prefix).Replace(template)
-	return diagnostic.Fix{Title: "Find the longest distinct-byte window with last positions", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: body.Span(), NewText: replacement}} }}
+	return astquery.RiskyEditFix("Find the longest distinct-byte window with last positions", body.Span(), replacement)
 }

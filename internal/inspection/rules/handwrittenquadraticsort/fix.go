@@ -40,7 +40,5 @@ func optimize(ctx *analysis.Context, fn *syntax.Function, array string, descendi
 		i1 + "\\" + builtin + "(" + a + ", \\SORT_REGULAR);\n\n" +
 		i1 + "return " + a + ";\n" +
 		in + "}"
-	return diagnostic.Fix{Title: "Use a native integer-list sort (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
+	return astquery.RiskyEditFix("Use a native integer-list sort (eager validation and extra storage)", fn.Body.Span(), replacement)
 }

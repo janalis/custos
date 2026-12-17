@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -44,7 +43,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	text := strings.NewReplacer("\n\n", "\n\n"+in, "\n", "\n"+in, "\t", step, "@VALUES@", "$"+fn.Params[0].Var.Name, "@P@", p).Replace(template)
 	span := syntax.Span{Start: fn.Body.Span().Start + 1, End: fn.Body.Stmts[0].Span().Start}
 
-	ctx.ReportNode(shape.outer, "Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.", diagnostic.Fix{Title: "Select the first mode from frequencies (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }})
+	ctx.ReportNode(shape.outer, "Count candidate frequencies once: O(n*n) strict mode selection can become expected O(n) time with O(n) auxiliary space.", astquery.RiskyEditFix("Select the first mode from frequencies (extra memory and eager validation)", span, text))
 }
 
 type modeScan struct {

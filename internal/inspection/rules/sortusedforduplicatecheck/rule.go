@@ -159,7 +159,5 @@ func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnost
 		in,
 		in, input, input,
 		outer)
-	return diagnostic.Fix{Title: "Compare the count of distinct integer values (eager validation and extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
+	return astquery.RiskyEditFix("Compare the count of distinct integer values (eager validation and extra storage)", fn.Body.Span(), replacement)
 }

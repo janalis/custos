@@ -33,12 +33,9 @@ func (arraySearchUsedAsInArray) Check(ctx *analysis.Context, n syntax.Node) {
 	// D2
 	if astquery.IsLogicalOperand(call) {
 		span := call.Span()
-		ctx.Report(span, arraySearchMsg, diagnostic.Fix{
-			Title: "Use in_array()",
-			Edits: func() []diagnostic.TextEdit {
-				return []diagnostic.TextEdit{{Span: name.Span(), NewText: semanticquery.QualifiedBuiltinFor(ctx, "in_array", call)}}
-			},
-		})
+		ctx.Report(span, arraySearchMsg, astquery.LazyEditFix("Use in_array()", name.Span(), func() string {
+			return semanticquery.QualifiedBuiltinFor(ctx, "in_array", call)
+		}))
 		return
 	}
 	// D3

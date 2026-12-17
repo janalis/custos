@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -46,12 +45,9 @@ func (senselessTernaryOperator) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	repl := ctx.Text(no) // D6
 	span := t.Span()
-	ctx.Report(span, "This ternary always yields '"+repl+"'; use it directly.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: separated(f.Src, span, repl)}}
-		},
-	})
+	ctx.Report(span, "This ternary always yields '"+repl+"'; use it directly.", astquery.LazyEditFix("Replace with '"+repl+"'", span, func() string {
+		return separated(f.Src, span, repl)
+	}))
 }
 
 // pureBuiltins are native functions whose result depends only on their

@@ -4,7 +4,6 @@ package repeateddeduplicationscan
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -48,7 +47,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	`
 	text := strings.NewReplacer("\n\n", "\n\n"+in, "\n", "\n"+in, "\t", step, "@INPUT@", "$"+fn.Params[0].Var.Name, "@P@", p).Replace(template)
 	span := syntax.Span{Start: fn.Body.Span().Start + 1, End: fn.Body.Stmts[0].Span().Start}
-	ctx.ReportNode(loop, message, diagnostic.Fix{Title: "Index seen values (extra memory and eager validation)", Risky: true, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }})
+	ctx.ReportNode(loop, message, astquery.RiskyEditFix("Index seen values (extra memory and eager validation)", span, text))
 }
 
 func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, bool) {

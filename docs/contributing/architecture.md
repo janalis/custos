@@ -224,7 +224,9 @@ other rules once copied (`astquery.StatementCall`, `EndsInRejection`,
 once: `make architecture` reports a rule function that copies one of them,
 whatever its local names. It also rejects a rule slicing a file's `Src`
 (`ctx.File.Src`, `ctx.Src` or a local `f.Src`) over one node's span:
-`ctx.Text(n)` returns that text.
+`ctx.Text(n)` returns that text, and a `diagnostic.Fix` literal of one
+edit: `astquery.EditFix`, `DeleteFix`, `RiskyEditFix` and `LazyEditFix`
+(text computed only when the fix is applied) build those.
 
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include

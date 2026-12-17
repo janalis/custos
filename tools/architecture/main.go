@@ -190,6 +190,9 @@ func check(root string) ([]string, error) {
 				if strings.HasPrefix(from, "internal/inspection/rules/") && spanSourceSlice(node) {
 					report("%s:%d: take a node's source with ctx.Text, not a slice of Src", rel, fset.Position(node.Pos()).Line)
 				}
+				if strings.HasPrefix(from, "internal/inspection/rules/") && oneEditFix(node) {
+					report("%s:%d: build a one-edit fix with astquery.EditFix, DeleteFix, RiskyEditFix or LazyEditFix", rel, fset.Position(node.Pos()).Line)
+				}
 				if strings.HasPrefix(from, "internal/inspection/") && versionOrdering(node, imports) {
 					report("%s:%d: compare PHP versions with AtLeast or Below", rel, fset.Position(node.Pos()).Line)
 				}

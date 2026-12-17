@@ -1,8 +1,8 @@
 package dateusage
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -26,8 +26,5 @@ func (dateUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	del := syntax.Span{Start: call.Args.Args[0].Span().End, End: second.Span().End}
-	ctx.ReportNode(inner, "Remove the time() argument: date() uses the current time by default.", diagnostic.Fix{
-		Title: "Drop the time() argument",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: del}} },
-	})
+	ctx.ReportNode(inner, "Remove the time() argument: date() uses the current time by default.", astquery.DeleteFix("Drop the time() argument", del))
 }

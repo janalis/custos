@@ -3,7 +3,6 @@ package unnecessaryfinalmodifier
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -36,10 +35,5 @@ func (unnecessaryFinalModifier) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	f := ctx.File
-	ctx.ReportNode(m.Name, "Remove 'final': the method cannot be overridden anyway.", diagnostic.Fix{
-		Title: "Remove 'final'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: astquery.WithTrailingWhitespace(f, final)}}
-		},
-	})
+	ctx.ReportNode(m.Name, "Remove 'final': the method cannot be overridden anyway.", astquery.DeleteFix("Remove 'final'", astquery.WithTrailingWhitespace(f, final)))
 }

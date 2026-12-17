@@ -69,12 +69,7 @@ func pifNullableTyped(ctx *analysis.Context, typ syntax.Expr) bool {
 // pifRemoveDefault deletes from after the property name through the end of
 // the default value (F1).
 func pifRemoveDefault(item *syntax.PropertyItem) diagnostic.Fix {
-	return diagnostic.Fix{
-		Title: "Remove the default value",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: syntax.Span{Start: item.Var.Span().End, End: item.Default.Span().End}}}
-		},
-	}
+	return astquery.DeleteFix("Remove the default value", syntax.Span{Start: item.Var.Span().End, End: item.Default.Span().End})
 }
 
 // pifDefaults is Check 1 (D1, D2).

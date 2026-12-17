@@ -3,7 +3,6 @@ package unnecessarysemicolon
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -76,10 +75,5 @@ func isBodyNop(n *syntax.Nop) bool {
 
 func (unnecessarySemicolon) report(ctx *analysis.Context, semi syntax.Span) {
 	f := ctx.File
-	ctx.Report(semi, unnecessarySemicolonMsg, diagnostic.Fix{
-		Title: "Remove the semicolon",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: astquery.WithLeadingWhitespace(f, semi)}}
-		},
-	})
+	ctx.Report(semi, unnecessarySemicolonMsg, astquery.DeleteFix("Remove the semicolon", astquery.WithLeadingWhitespace(f, semi)))
 }

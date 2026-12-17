@@ -799,6 +799,47 @@ func spanSourceSlice(node ast.Node) bool {
 	return low != "" && low == high
 }
 
+// oneEditFix reports whether node writes out a diagnostic.Fix of one text
+// edit, with no field but Title, Risky and Edits, which the astquery
+// EditFix family builds.
+func oneEditFix(node ast.Node) bool {
+	lit, ok := node.(*ast.CompositeLit)
+	if !ok {
+		return false
+	}
+	typ, ok := lit.Type.(*ast.SelectorExpr)
+	if !ok || typ.Sel.Name != "Fix" {
+		return false
+	}
+	if pkg, ok := typ.X.(*ast.Ident); !ok || pkg.Name != "diagnostic" {
+		return false
+	}
+	one := false
+	for _, elt := range lit.Elts {
+		kv, ok := elt.(*ast.KeyValueExpr)
+		if !ok {
+			return false
+		}
+		switch kv.Key.(*ast.Ident).Name {
+		case "Title", "Risky":
+		case "Edits":
+			fn, ok := kv.Value.(*ast.FuncLit)
+			if !ok || len(fn.Body.List) != 1 {
+				return false
+			}
+			ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
+			if !ok || len(ret.Results) != 1 {
+				return false
+			}
+			edits, ok := ret.Results[0].(*ast.CompositeLit)
+			one = ok && len(edits.Elts) == 1
+		default:
+			return false
+		}
+	}
+	return one
+}
+
 // spanBound renders the receiver of `x.Span().field`, "" for anything else.
 func spanBound(e ast.Expr, field string) string {
 	sel, ok := e.(*ast.SelectorExpr)

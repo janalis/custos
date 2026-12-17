@@ -139,9 +139,7 @@ func optimize(ctx *analysis.Context, fn *syntax.Function, haystack, input string
 		in + result + "[] = \\str_ends_with($" + haystack + ", " + value + ");\n" +
 		ind + "}\n\n" +
 		ind + "return " + result + ";"
-	return diagnostic.Fix{Title: "Compare suffixes directly (extra storage)", Risky: true, Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: span, NewText: replacement}}
-	}}
+	return astquery.RiskyEditFix("Compare suffixes directly (extra storage)", span, replacement)
 }
 
 func nativeArgs(ctx *analysis.Context, n syntax.Node, name string, count int) []syntax.Expr {

@@ -3,7 +3,6 @@ package unnecessaryusealias
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -32,8 +31,5 @@ func (unnecessaryUseAlias) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	del := syntax.Span{Start: it.Name.Span().End, End: it.Alias.Span().End}
-	ctx.Report(it.Alias.Span(), "Alias "+it.Alias.Value+" repeats the imported name; remove it.", diagnostic.Fix{
-		Title: "Remove the alias",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: del}} },
-	})
+	ctx.Report(it.Alias.Span(), "Alias "+it.Alias.Value+" repeats the imported name; remove it.", astquery.DeleteFix("Remove the alias", del))
 }
