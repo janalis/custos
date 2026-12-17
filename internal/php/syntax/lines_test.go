@@ -95,11 +95,32 @@ func TestLineIndexLongLines(t *testing.T) {
 		if got, want := l.OffsetUTF16(line, c+5), naiveOffset(b, l, line, c+5); got != want {
 			t.Fatalf("OffsetUTF16(%d,%d) = %d, want %d", line, c+5, got, want)
 		}
+		for _, rc := range []int{wr, wr + 5} {
+			if got, want := l.OffsetRune(line, rc), naiveRuneOffset(b, l, line, rc); got != want {
+				t.Fatalf("OffsetRune(%d,%d) = %d, want %d", line, rc, got, want)
+			}
+		}
+	}
+	if l.OffsetRune(-1, 0) != 0 || l.OffsetRune(len(l.starts), 0) != uint32(len(b)) {
+		t.Fatal("OffsetRune out of range")
 	}
 	// past the end of a long line stops before the terminator
 	if got := l.OffsetUTF16(0, 1<<30); got != l.starts[1]-2 {
 		t.Fatalf("OffsetUTF16 past line end = %d, want %d", got, l.starts[1]-2)
 	}
+}
+
+// naiveRuneOffset is the uncheckpointed OffsetRune.
+func naiveRuneOffset(src []byte, l *LineIndex, line, col int) uint32 {
+	off, end := l.starts[line], l.lineEnd(line)
+	for runes := 0; off < end && runes < col; runes++ {
+		r, size := utf8.DecodeRune(src[off:])
+		if r == '\n' || r == '\r' {
+			break
+		}
+		off += uint32(size)
+	}
+	return off
 }
 
 // naiveOffset is the uncheckpointed OffsetUTF16.

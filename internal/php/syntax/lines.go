@@ -157,6 +157,35 @@ func (l *LineIndex) OffsetUTF16(line, col int) uint32 {
 	return off
 }
 
+// OffsetRune converts a 0-based line and rune column, as RuneColumn
+// counts them, to a byte offset; a column past the line's end gives the
+// end of its text, before the line break.
+func (l *LineIndex) OffsetRune(line, col int) uint32 {
+	if line < 0 {
+		return 0
+	}
+	if line >= len(l.starts) {
+		return uint32(len(l.src))
+	}
+	off, end, runes := l.starts[line], l.lineEnd(line), 0
+	if cps := l.cps[line]; len(cps) > 0 && col > 0 {
+		// last checkpoint not past col (checkpoints precede any line break)
+		i := sort.Search(len(cps), func(i int) bool { return int(cps[i].runes) > col }) - 1
+		if i > 0 {
+			off, runes = cps[i].off, int(cps[i].runes)
+		}
+	}
+	for off < end && runes < col {
+		r, size := utf8.DecodeRune(l.src[off:])
+		if r == '\n' || r == '\r' {
+			break
+		}
+		runes++
+		off += uint32(size)
+	}
+	return off
+}
+
 // Lines returns the number of lines.
 func (l *LineIndex) Lines() int { return len(l.starts) }
 

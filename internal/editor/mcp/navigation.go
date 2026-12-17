@@ -377,12 +377,7 @@ func offsetAt(src []byte, line, column int) (uint32, error) {
 	if line < 1 || line > li.Lines() || column < 1 {
 		return 0, errors.New("line or column outside the file")
 	}
-	offset := int(li.OffsetUTF16(line-1, 0))
-	for ; column > 1 && offset < len(src) && src[offset] != '\n' && src[offset] != '\r'; column-- {
-		_, size := utf8.DecodeRune(src[offset:])
-		offset += size
-	}
-	return uint32(offset), nil
+	return li.OffsetRune(line-1, column-1), nil
 }
 
 func (s *Server) typeAt(snap *project.Snapshot, in Input) (Output, error) {

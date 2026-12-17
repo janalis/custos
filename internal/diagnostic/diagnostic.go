@@ -59,6 +59,8 @@ type Item struct {
 }
 
 // Items flattens results into positioned items (syntax errors use rule "syntax").
+//
+// ItemFindings lists the same entries of one result as findings.
 func Items(results []FileResult) []Item {
 	var out []Item
 	for _, r := range results {
@@ -85,4 +87,18 @@ func Items(results []FileResult) []Item {
 		}
 	}
 	return out
+}
+
+// ItemFindings returns the entries Items lists for r, in its order, as
+// findings a baseline can match: the read error, else the parse errors,
+// then the findings.
+func ItemFindings(r FileResult) []Finding {
+	if r.Err != nil {
+		return []Finding{{Rule: "io", Severity: SeverityError, Message: r.Err.Error()}}
+	}
+	out := make([]Finding, 0, len(r.Errors)+len(r.Findings))
+	for _, e := range r.Errors {
+		out = append(out, Finding{Rule: "syntax", Severity: SeverityError, Message: e.Msg, Span: e.Span})
+	}
+	return append(out, r.Findings...)
 }
