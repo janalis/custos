@@ -6,7 +6,7 @@
     {
       "name": "guzzle",
       "repo": "https://github.com/guzzle/guzzle.git",
-      "tag": "8.7.0",
+      "tag": "8.8.1",
       "paths": [
         "src"
       ]
@@ -22,7 +22,7 @@
     {
       "name": "laravel",
       "repo": "https://github.com/laravel/framework.git",
-      "tag": "v13.46.0",
+      "tag": "v13.48.0",
       "paths": [
         "src"
       ]
@@ -40,12 +40,12 @@
   "packages": {
     "carthage-software/mago": "1.66.3",
     "friendsofphp/php-cs-fixer": "v3.95.33",
-    "laravel/pint": "v1.32.4",
+    "laravel/pint": "v1.33.0",
     "phan/phan": "6.0.11",
     "phpstan/phpstan": "2.4.0",
-    "rector/rector": "2.9.5",
+    "rector/rector": "2.9.6",
     "squizlabs/php_codesniffer": "4.0.4",
-    "vimeo/psalm": "7.39.0"
+    "vimeo/psalm": "7.42.0"
   },
   "tools": [
     {
