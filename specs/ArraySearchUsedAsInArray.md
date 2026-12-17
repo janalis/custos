@@ -72,7 +72,7 @@ E6. Methods and static methods named `array_search`.
 - D3a: range = the whole `===`/`!==` binary expression (left operand start to
   right operand end). Severity: warning. Same message as D2.
 - D3b: range = the `true` constant token. Severity: **error** (fixture markup
-  `<error>`). Message: `array_search() cannot return true; this comparison never changes.`
+  `<error>`). Message: `Compare with false instead: array_search() never returns true, so this comparison never changes.`
 
 ## Fix
 
@@ -118,7 +118,7 @@ function audit(array $roles, $who, $flag) {
 
     $miss = <warning descr="Use 'in_array(...)' to test membership.">array_search($who, $roles) === FALSE</warning>;
     $hit  = <warning descr="Use 'in_array(...)' to test membership.">false !== array_search($who, $roles)</warning>;
-    $odd  = array_search($who, $roles) === <error descr="array_search() cannot return true; this comparison never changes.">true</error>;
+    $odd  = array_search($who, $roles) === <error descr="Compare with false instead: array_search() never returns true, so this comparison never changes.">true</error>;
 
     $key   = array_search($who, $roles) ?: 'none';
     $other = $flag ?? array_search($who, $roles);

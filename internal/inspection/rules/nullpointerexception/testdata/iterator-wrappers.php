@@ -15,14 +15,14 @@ class OnlyFiles extends FilterIterator
 // IteratorIterator may be one.
 function wrapped(IteratorIterator $it)
 {
-    $it->getInnerIterator()<warning descr="Possible null dereference.">-></warning>rewind();
+    $it->getInnerIterator()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>rewind();
 }
 
 function appended(AppendIterator $a)
 {
-    $a->getInnerIterator()<warning descr="Possible null dereference.">-></warning>rewind();
+    $a->getInnerIterator()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>rewind();
     $inner = $a->getInnerIterator();
-    <warning descr="Possible null dereference.">$inner</warning>->rewind();
+    <warning descr="Check for null before dereferencing: this value may be null.">$inner</warning>->rewind();
 }
 
 // A wrapper known from PHPDoc only is trusted as well.

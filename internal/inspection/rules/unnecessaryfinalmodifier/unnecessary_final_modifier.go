@@ -36,7 +36,7 @@ func (unnecessaryFinalModifier) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	f := ctx.File
-	ctx.ReportNode(m.Name, "Redundant final: the method cannot be overridden anyway.", diagnostic.Fix{
+	ctx.ReportNode(m.Name, "Remove 'final': the method cannot be overridden anyway.", diagnostic.Fix{
 		Title: "Remove 'final'",
 		Edits: func() []diagnostic.TextEdit {
 			return []diagnostic.TextEdit{{Span: astquery.WithTrailingWhitespace(f, final)}}

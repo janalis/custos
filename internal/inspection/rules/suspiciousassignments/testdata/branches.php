@@ -17,7 +17,7 @@ function cases($k, $data) {
             list(, $d) = $data;
             [[$e], $f] = $data;
         case 5:
-            list(<error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$b</error>) = $data;
+            list(<error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$b</error>) = $data;
             break;
     }
     done:
@@ -28,7 +28,7 @@ function flows($p, $q, $r) {
     ${$p} = 1;
     $g = fn () => $q;
     function inner($q) { return $q; }
-    <error descr="Parameter is overwritten before its value is used.">$r</error> = 1;
+    <error descr="Read the parameter before overwriting it: its passed value is never used.">$r</error> = 1;
     return $r;
 }
 
@@ -36,9 +36,9 @@ function others() {
     $a = ~$b;
     $c = @$d;
     $x = $y = 1;
-    <error descr="$x is overwritten right after being assigned.">$x</error> = $y = 2;
+    <error descr="Remove the earlier assignment: $x is overwritten right after being assigned.">$x</error> = $y = 2;
     $arr[-1] = 1;
-    <error descr="$arr[-1] is overwritten right after being assigned.">$arr[-1]</error> = 2;
+    <error descr="Remove the earlier assignment: $arr[-1] is overwritten right after being assigned.">$arr[-1]</error> = 2;
     $arr[-'k'] = 1;
     $arr[-'k'] = 2;
     $arr[+1] = 1;

@@ -16,4 +16,4 @@ if (include_once 'c.php' && $x) {
 }
 $found = (bool) include_once $path;
 $also = (boolean) (@include_once $path);
-$num = (int) <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $path</error>;
+$num = (int) <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $path</error>;

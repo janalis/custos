@@ -59,7 +59,7 @@ func (missingOrEmptyGroupStatement) Check(ctx *analysis.Context, n syntax.Node) 
 			return
 		}
 		if len(b.Stmts) == 0 && ctx.Bool("REPORT_EMPTY_BODY") && !skipBranch(ctx.File, n, b) && !conditionActs(n) { // D2, E7, E8
-			ctx.Report(kwSpan, "This construct has an empty body block.")
+			ctx.Report(kwSpan, "Fill or remove this construct: its body block is empty.")
 		}
 		return // E4: alternative syntax never gets D1
 	}

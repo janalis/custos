@@ -69,9 +69,9 @@ Reported:
 
 <ul>
 <li>line 6: Iterate &#39;$amount&#39; by reference and assign to it directly instead of writing through the key.</li>
-<li>line 8: &#39;$amount&#39; is not a reference here; unsetting it is unnecessary.</li>
+<li>line 8: Remove this unset(): &#39;$amount&#39; is not a reference here.</li>
 <li>line 10: Unset &#39;$tag&#39; right after the loop: it is still a reference to the last element.</li>
-<li>line 15: &#39;$p&#39; is not a reference here; unsetting it is unnecessary.</li>
+<li>line 15: Remove this unset(): &#39;$p&#39; is not a reference here.</li>
 </ul>
 
 ## PHP versions

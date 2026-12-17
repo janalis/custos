@@ -108,10 +108,10 @@ Reported:
 <ul>
 <li>line 22: The stub object is returned as-is here; use &#39;-&gt;will(...)&#39;.</li>
 <li>line 23: The stub object is returned as-is here; use &#39;-&gt;will(...)&#39;.</li>
-<li>line 27: Final methods cannot be mocked.</li>
-<li>line 28: The mocked class has no such method.</li>
-<li>line 29: The mocked class has no such method.</li>
-<li>line 34: Final methods cannot be mocked.</li>
+<li>line 27: Do not mock a final method: it cannot be overridden.</li>
+<li>line 28: Mock an existing method: the mocked class has no such method.</li>
+<li>line 29: Mock an existing method: the mocked class has no such method.</li>
+<li>line 34: Do not mock a final method: it cannot be overridden.</li>
 </ul>
 
 ## PHP versions

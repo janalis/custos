@@ -1,4 +1,4 @@
 <?php
 namespace App;
 
-class <warning descr="File name does not match the class name; autoloading may fail.">Pkg_Item</warning> {}
+class <warning descr="Name the file after the class: autoloading may fail otherwise.">Pkg_Item</warning> {}

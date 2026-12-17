@@ -60,12 +60,12 @@ function renderPage(string $file)
 Reported:
 
 <ul>
-<li>line 3: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 4: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 7: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 26: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 31: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
-<li>line 36: Only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 3: Do not use this return value: only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 4: Do not use this return value: only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 7: Do not use this return value: only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 26: Do not use this return value: only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 31: Do not use this return value: only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
+<li>line 36: Do not use this return value: only the first include_once/require_once returns the file&#39;s value; later ones return true.</li>
 </ul>
 
 ## PHP versions

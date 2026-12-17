@@ -28,7 +28,7 @@ func (nullPointerException) ID() string                           { return "Null
 func (nullPointerException) Kinds() []syntax.NodeKind             { return nil }
 func (nullPointerException) Check(*analysis.Context, syntax.Node) {}
 
-const npeMessage = "Possible null dereference."
+const npeMessage = "Check for null before dereferencing: this value may be null."
 
 func (nullPointerException) CheckFile(ctx *analysis.Context) {
 	reported := map[syntax.Span]bool{}

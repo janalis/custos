@@ -12,7 +12,7 @@ namespace Shop\Tests {
     /** A class docblock without a default class. */
     abstract class BranchTest {
         #[Attribute] /** @covers ::nowhere */
-        public function <error descr="The @covers target '::nowhere' cannot be resolved.">testAttributed</error>() {}
+        public function <error descr="Point @covers at an existing target: '::nowhere' cannot be resolved.">testAttributed</error>() {}
 
         /**
          * @param int $x mail me @ home
@@ -36,19 +36,19 @@ namespace Shop\Tests {
         public function testFunctionAsClass() {}
 
         /** @covers \Shop\Mail\Missing */
-        public function <error descr="The @covers target '\Shop\Mail\Missing' cannot be resolved.">testMissingClass</error>() {}
+        public function <error descr="Point @covers at an existing target: '\Shop\Mail\Missing' cannot be resolved.">testMissingClass</error>() {}
 
         /** @dataProvider ::provider */
-        public function <error descr="The @dataProvider target cannot be resolved to a method.">testEmptyClassPart</error>($v) {}
+        public function <error descr="Point @dataProvider at an existing method: the target cannot be resolved.">testEmptyClassPart</error>($v) {}
 
         /** @depends \Shop\Mail\Courier:: */
-        public function <error descr="The @depends target is missing or is not a test.">testEmptyMember</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testEmptyMember</error>() {}
 
         /** @depends \Shop\Mail\Courier::<public> */
-        public function <error descr="The @depends target is missing or is not a test.">testSelector</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testSelector</error>() {}
 
         /** @depends documented */
-        public function <error descr="The @depends target is missing or is not a test.">testDocumented</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testDocumented</error>() {}
 
         /** @dataProvider abstractProvider */
         public function testAbstractProvider($v) {}
@@ -84,10 +84,10 @@ namespace Shop\Tests {
         public function make() {
             return new class {
                 /** @depends helper */
-                public function <error descr="The @depends target is missing or is not a test.">testInAnonymous</error>() {}
+                public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testInAnonymous</error>() {}
 
                 /** @covers ::dispatch */
-                public function <error descr="The @covers target '::dispatch' cannot be resolved.">testCoversInAnonymous</error>() {}
+                public function <error descr="Point @covers at an existing target: '::dispatch' cannot be resolved.">testCoversInAnonymous</error>() {}
             };
         }
     }

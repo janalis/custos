@@ -111,10 +111,10 @@ Visit every class declaration.
   in the parameter (e.g. `Sealed` in `Sealed $s`).
 - Severity: error.
 - Messages:
-  - FINAL: `Final classes cannot be mocked.`
-  - TRAIT: `Traits cannot be mocked this way.`
+  - FINAL: `Do not mock a final class: the double cannot extend it.`
+  - TRAIT: `Build the double with getMockForTrait(): traits cannot be mocked this way.`
   - NEED-ABSTRACT: `Pass an abstract class to this factory.`
-  - NEED-TRAIT: `This factory expects a trait.`
+  - NEED-TRAIT: `Pass a trait to this factory.`
   - USE-ABSTRACT: `Abstract class: build the double with getMockForAbstractClass().`
   - USE-TRAIT: `Trait: build the double with getMockForTrait().`
   - CTOR: `Mocked constructor needs arguments; pass them or disable the constructor.`
@@ -171,21 +171,21 @@ namespace {
     {
         public function testDoubles()
         {
-            $this->createMock(<error descr="Final classes cannot be mocked.">Sealed::class</error>);
-            $this->createMock(<error descr="Traits cannot be mocked this way.">Mixin::class</error>);
+            $this->createMock(<error descr="Do not mock a final class: the double cannot extend it.">Sealed::class</error>);
+            $this->createMock(<error descr="Build the double with getMockForTrait(): traits cannot be mocked this way.">Mixin::class</error>);
             $this->createMock(Contract::class);
-            $this->getMockBuilder(<error descr="Final classes cannot be mocked.">'Sealed'</error>);
-            $this->getMockBuilder(<error descr="Final classes cannot be mocked.">"\\Sealed"</error>);
+            $this->getMockBuilder(<error descr="Do not mock a final class: the double cannot extend it.">'Sealed'</error>);
+            $this->getMockBuilder(<error descr="Do not mock a final class: the double cannot extend it.">"\\Sealed"</error>);
             $this->getMockBuilder('Blueprint');
             $this->getMockBuilder(<error descr="Abstract class: build the double with getMockForAbstractClass().">Blueprint::class</error>);
             $this->getMockBuilder(Blueprint::class)->getMockForAbstractClass();
             $this->getMockBuilder(<error descr="Trait: build the double with getMockForTrait().">Mixin::class</error>);
             $this->getMockBuilder(Mixin::class)->getMockForTrait();
             $this->getMockBuilder(Contract::class);
-            $this->getMockForTrait(<error descr="This factory expects a trait.">Blueprint::class</error>);
+            $this->getMockForTrait(<error descr="Pass a trait to this factory.">Blueprint::class</error>);
             $this->getMockForAbstractClass(<error descr="Pass an abstract class to this factory.">Gateway::class</error>);
             $this->getMockForAbstractClass(Contract::class);
-            $this->getMockClass(<error descr="Final classes cannot be mocked.">Sealed::class</error>);
+            $this->getMockClass(<error descr="Do not mock a final class: the double cannot extend it.">Sealed::class</error>);
             $this->getMockBuilder(<error descr="Mocked constructor needs arguments; pass them or disable the constructor.">Gateway::class</error>)->getMock();
             $this->getMockBuilder(Relaxed::class)->getMock();
             $this->getMockBuilder(Gateway::class)->disableOriginalConstructor()->getMock();
@@ -193,12 +193,12 @@ namespace {
     }
 
     $generator = new PHPUnit_Framework_MockObject_Generator();
-    $generator->getMock(<error descr="Final classes cannot be mocked.">Sealed::class</error>);
+    $generator->getMock(<error descr="Do not mock a final class: the double cannot extend it.">Sealed::class</error>);
     $generator->getMock(ArrayObject::class);
 
     class GatewaySpec extends \PhpSpec\ObjectBehavior
     {
-        function it_charges(<error descr="Final classes cannot be mocked.">Sealed</error> $card, Relaxed $log) {}
+        function it_charges(<error descr="Do not mock a final class: the double cannot extend it.">Sealed</error> $card, Relaxed $log) {}
     }
 }
 ```

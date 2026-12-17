@@ -6,7 +6,7 @@ function legacyIntervals()
     return [
         new DateInterval(<error descr="Weeks and days cannot be combined in a DateInterval specification before PHP 8.0.">'P1W2D'</error>),
         new DateInterval(<error descr="Weeks and days cannot be combined in a DateInterval specification before PHP 8.0.">'P1Y2M3W4DT5H'</error>),
-        new DateInterval(<error descr="Malformed DateInterval specification.">'P2D1W'</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">'P2D1W'</error>),
         new DateInterval($mixed),
         new DateInterval($mixed),
         new DateInterval('P2W'),

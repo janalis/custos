@@ -15,11 +15,11 @@ final class Layout
     public function margin(array $nodes, array $groups, string $id, ?Node $n, Cluster $c, int $i, array $counts): float
     {
         $owner = $nodes[$id] ?? $groups[$id];
-        $owner = <weak_warning descr="Operand types of '??' do not match ([\Node] vs [\Cluster]).">$n ?? $c</weak_warning>;
+        $owner = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Node] vs [\Cluster]).">$n ?? $c</weak_warning>;
         $owner = ($nodes[$id]) ?? $groups[$id];
-        $owner = <weak_warning descr="Operand types of '??' do not match ([\Node] vs [\Cluster]).">$n ?? new Cluster()</weak_warning>;
-        $id2 = <weak_warning descr="Operand types of '??' do not match ([\Node] vs [int]).">$nodes[$id] ?? $i</weak_warning>;
-        $id3 = <weak_warning descr="Operand types of '??' do not match ([\Node] vs [int]).">$nodes[$id] ?? $counts[$id]</weak_warning>;
+        $owner = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Node] vs [\Cluster]).">$n ?? new Cluster()</weak_warning>;
+        $id2 = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Node] vs [int]).">$nodes[$id] ?? $i</weak_warning>;
+        $id3 = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Node] vs [int]).">$nodes[$id] ?? $counts[$id]</weak_warning>;
         return $owner->marginX;
     }
 }

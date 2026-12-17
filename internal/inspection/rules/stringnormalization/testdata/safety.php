@@ -18,8 +18,8 @@ function safety($code, $mode) {
     $r[] = mb_strtolower(mb_strtolower($code, 'ISO-8859-1'));
     $r[] = mb_strtolower(mb_strtolower($code), 'ISO-8859-1');
     $r[] = ucwords(ucwords($code), '-');
-    $r[] = mb_convert_case(<weak_warning descr="The inner 'mb_convert_case(...)' call has no effect here.">mb_convert_case($code, MB_CASE_UPPER)</weak_warning>, MB_CASE_UPPER);
-    $r[] = mb_strtolower(<weak_warning descr="The inner 'mb_strtolower(...)' call has no effect here.">mb_strtolower($code, 'UTF-8')</weak_warning>, 'UTF-8');
+    $r[] = mb_convert_case(<weak_warning descr="Remove the inner 'mb_convert_case(...)' call: it has no effect here.">mb_convert_case($code, MB_CASE_UPPER)</weak_warning>, MB_CASE_UPPER);
+    $r[] = mb_strtolower(<weak_warning descr="Remove the inner 'mb_strtolower(...)' call: it has no effect here.">mb_strtolower($code, 'UTF-8')</weak_warning>, 'UTF-8');
     // octal escapes can spell letters
     $r[] = trim(strtolower($code), "\101");
     $r[] = trim(strtolower($code), "-\\\60");

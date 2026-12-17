@@ -5,5 +5,5 @@ $map = [
 ];
 $other = [
     'b' => $x->Value,
-    <warning descr="Key already used earlier; the earlier entry is overwritten.">'b'</warning> => $x->value,
+    <warning descr="Use a unique key: this one is already used, so the earlier entry is overwritten.">'b'</warning> => $x->value,
 ];

@@ -112,7 +112,7 @@ $fileScope = compute_file_scope();
 function still_local()
 {
     $local = 1;
-    <error descr="$local is overwritten right after being assigned.">$local</error> = compute_local();
+    <error descr="Remove the earlier assignment: $local is overwritten right after being assigned.">$local</error> = compute_local();
     return $local;
 }
 
@@ -120,7 +120,7 @@ function shared_no_call()
 {
     global $flag;
     $flag = 1;
-    <error descr="$flag is overwritten right after being assigned.">$flag</error> = 2;
+    <error descr="Remove the earlier assignment: $flag is overwritten right after being assigned.">$flag</error> = 2;
 }
 
 function not_read_later(bool $c)
@@ -129,6 +129,6 @@ function not_read_later(bool $c)
         $mode = 'a';
         log_line('x');
     }
-    <error descr="$mode is overwritten right after the 'if'; an 'else' may be missing.">$mode = 'b'</error>;
+    <error descr="Check for a missing 'else': $mode is overwritten right after the 'if'.">$mode = 'b'</error>;
     return $mode;
 }

@@ -163,16 +163,16 @@ with a strike-through style, but its severity is still error).
 
 | Check | Range | Message |
 |---|---|---|
-| D1 | whole binary expression | `A trait is never an instanceof target; this is always false.` |
-| D2 | `==` token | `Comparison result is discarded; did you mean '='?` |
+| D1 | whole binary expression | `Check against a class or interface: a trait is never an instanceof target, so this is always false.` |
+| D2 | `==` token | `Assign with '=': this comparison's result is discarded.` |
 | D3 | `>=` token | `Did you mean '=>' for an array key?` |
 | D4 | whole `!(...)` expression | `Null or false operands make this negated comparison misleading; use '{R}'.` |
 | D5 | whole binary expression | `Check the operands: both are the same.` |
-| D6 | operator token | `This comparison probably belongs outside the call parentheses.` |
+| D6 | operator token | `Check the parentheses: this comparison probably belongs outside the call.` |
 | D7 | stripped left operand | `'{text}' is never null, so '??' is useless; add parentheses.` |
 | D8 | `.` token | `Do not concatenate an array literal.` |
-| D9 decides | the constant | `This constant decides the whole condition.` |
-| D9 useless | the constant | `This constant has no effect in the condition.` |
+| D9 decides | the constant | `Simplify the condition: this constant decides all of it.` |
+| D9 useless | the constant | `Remove this constant: it has no effect in the condition.` |
 | D10 | as described in D10a–D10d | `Operator precedence is unclear here; add parentheses.` |
 
 ## Fix
@@ -234,11 +234,11 @@ trait Loggable {}
 interface Shape {}
 
 function checks($obj, $p, $q, array $tags, ?int $limit) {
-    $t1 = <error descr="A trait is never an instanceof target; this is always false.">$obj instanceof Loggable</error>;
+    $t1 = <error descr="Check against a class or interface: a trait is never an instanceof target, so this is always false.">$obj instanceof Loggable</error>;
     $t2 = $obj instanceof Shape;
     $s1 = <error descr="Check the operands: both are the same.">$p->id === ($p->id)</error>;
     $s2 = <error descr="Check the operands: both are the same.">count($tags) > count($tags)</error>;
-    $p <error descr="Comparison result is discarded; did you mean '='?">==</error> $q;
+    $p <error descr="Assign with '=': this comparison's result is discarded.">==</error> $q;
     $map = ['enabled' <error descr="Did you mean '=>' for an array key?">>=</error> true, $p >= 'x'];
     $out = [
         <error descr="'(bool)$p' is never null, so '??' is useless; add parentheses.">(bool)$p</error> ?? 0,
@@ -247,17 +247,17 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
     ];
     $msg = 'tags: ' <error descr="Do not concatenate an array literal.">.</error> ['a'];
     $ok = [
-        $p and <error descr="This constant decides the whole condition.">FALSE</error>,
-        $p || <error descr="This constant decides the whole condition.">true</error>,
-        $p && <error descr="This constant has no effect in the condition.">\true</error>,
-        $p or <error descr="This constant has no effect in the condition.">null</error>,
+        $p and <error descr="Simplify the condition: this constant decides all of it.">FALSE</error>,
+        $p || <error descr="Simplify the condition: this constant decides all of it.">true</error>,
+        $p && <error descr="Remove this constant: it has no effect in the condition.">\true</error>,
+        $p or <error descr="Remove this constant: it has no effect in the condition.">null</error>,
     ];
     if (<error descr="Null or false operands make this negated comparison misleading; use '$limit >= 10'.">!($limit < 10)</error>) {}
 }
 
 class Quota {
     public function fits(string $who): bool {
-        if (strlen($who <error descr="This comparison probably belongs outside the call parentheses.">>=</error> 3)) {}
+        if (strlen($who <error descr="Check the parentheses: this comparison probably belongs outside the call.">>=</error> 3)) {}
         if ($this->allow($who === 'root')) {}
         return true;
     }

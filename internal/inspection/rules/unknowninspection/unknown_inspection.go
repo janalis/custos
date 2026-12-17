@@ -60,8 +60,11 @@ func (unknownInspection) CheckFile(ctx *analysis.Context) {
 			}
 			if unknown := unknownInspectionNames(ctx, value); len(unknown) > 0 {
 				s := t.Start + uint32(tagStart)
-				ctx.Report(syntax.Span{Start: s, End: s + uint32(len(unknownInspectionTag))},
-					"Suppressed inspection not recognized: "+strings.Join(unknown, ", ")+".")
+				msg := "Fix or remove the suppressed name: " + unknown[0] + " is not a known inspection."
+				if len(unknown) > 1 {
+					msg = "Fix or remove the suppressed names: " + strings.Join(unknown, ", ") + " are not known inspections."
+				}
+				ctx.Report(syntax.Span{Start: s, End: s + uint32(len(unknownInspectionTag))}, msg)
 			}
 		}
 	}

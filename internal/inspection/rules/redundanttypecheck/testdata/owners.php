@@ -28,7 +28,7 @@ final class Ticket implements Sold {}
 final class Gift {}
 function chains(Ticket $t, ?Ticket $maybe): void
 {
-    if (<warning descr="Redundant instanceof: another check on the same value already covers this type.">$t instanceof Ticket</warning> || $t instanceof Sold) {
+    if (<warning descr="Remove this instanceof check: another check on the same value already covers this type.">$t instanceof Ticket</warning> || $t instanceof Sold) {
         echo 1;
     }
     if (<warning descr="This check is always true: the value is Ticket.">$t instanceof Ticket</warning> || $t instanceof Gift) {
@@ -51,7 +51,7 @@ function subclassed(MyElement $el): bool
 // unknown class or a class held in a variable leaves the check here.
 function siblings(Ticket $t, $cls): void
 {
-    if (<warning descr="Redundant instanceof: another check on the same value already covers this type.">$t instanceof Sold</warning> && <warning descr="This check is always true: the value is Ticket.">$t instanceof Ticket</warning>) {
+    if (<warning descr="Remove this instanceof check: another check on the same value already covers this type.">$t instanceof Sold</warning> && <warning descr="This check is always true: the value is Ticket.">$t instanceof Ticket</warning>) {
         echo 1;
     }
     if (<warning descr="This check is always true: the value is Ticket.">$t instanceof Ticket</warning> || $t instanceof Missing || $t instanceof $cls) {

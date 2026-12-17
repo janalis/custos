@@ -155,7 +155,7 @@ not `null`):
 - Range: the whole `L ?? R` binary expression.
 - Severity: info (weak warning).
 - Message (Case A): "'{L}' alone is equivalent; drop the '?? null' fallback."
-- Message (Case B): "Operand types of '??' do not match ({left types} vs {right types})."
+- Message (Case B): "Make the operand types of '??' compatible: they do not match ({left types} vs {right types})."
 
 ## Fix
 
@@ -195,7 +195,7 @@ class Garage {
         return [
             <weak_warning descr="'$this->lookup()' alone is equivalent; drop the '?? null' fallback.">$this->lookup() ?? null</weak_warning>,
             <weak_warning descr="'strrev($label)' alone is equivalent; drop the '?? null' fallback.">strrev($label) ?? NULL</weak_warning>,
-            <weak_warning descr="Operand types of '??' do not match ([\Engine] vs [string]).">$this->engine ?? 'none'</weak_warning>,
+            <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Engine] vs [string]).">$this->engine ?? 'none'</weak_warning>,
             $n ?? 'n/a',                    // scalar placeholder
             $this->engine ?? null,
             $label ?? null,

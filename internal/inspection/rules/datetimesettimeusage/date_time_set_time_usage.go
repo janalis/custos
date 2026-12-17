@@ -19,7 +19,7 @@ func (dateTimeSetTimeUsage) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KMethodCall, syntax.KStaticCall, syntax.KFuncCall}
 }
 
-const dateTimeSetTimeMsg = "Microseconds argument requires PHP 7.1+; on this version the call returns false."
+const dateTimeSetTimeMsg = "Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false."
 
 func (dateTimeSetTimeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	if ctx.PHP.AtLeast(phpversion.PHP71) { // E1

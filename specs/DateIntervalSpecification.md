@@ -92,7 +92,7 @@ digit but no unit (`PT5`) is rejected.
   highlighted range is that literal at its own location, not the `new`
   argument.
 - Severity: error.
-- Message: `Malformed DateInterval specification.`
+- Message: `Fix the DateInterval specification: it is malformed.`
 - Message (D7): `Weeks and days cannot be combined in a DateInterval
   specification before PHP 8.0.`
 
@@ -115,15 +115,15 @@ None.
 function intervals($mode)
 {
     $weekly = 'P1W';
-    $broken = <error descr="Malformed DateInterval specification.">'1W'</error>;
+    $broken = <error descr="Fix the DateInterval specification: it is malformed.">'1W'</error>;
 
     return [
-        new DateInterval(<error descr="Malformed DateInterval specification.">'3M'</error>),
-        new DateInterval(<error descr="Malformed DateInterval specification.">'P2D1Y'</error>),
-        new DateInterval(<error descr="Malformed DateInterval specification.">'PT1D'</error>),
-        new DateInterval(<error descr="Malformed DateInterval specification.">"PT"</error>),
-        new DateInterval(<error descr="Malformed DateInterval specification.">'PT10:30:00'</error>),
-        new DateInterval(<error descr="Malformed DateInterval specification.">'p1d'</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">'3M'</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">'P2D1Y'</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">'PT1D'</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">"PT"</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">'PT10:30:00'</error>),
+        new DateInterval(<error descr="Fix the DateInterval specification: it is malformed.">'p1d'</error>),
         new DateInterval($weekly),
         new DateInterval($broken),
         new DateInterval("P{$mode}D"),
@@ -164,7 +164,7 @@ The literal assigned to `$broken` is the one highlighted:
 <?php
 function later()
 {
-    $spec = <error descr="Malformed DateInterval specification.">'10D'</error>;
+    $spec = <error descr="Fix the DateInterval specification: it is malformed.">'10D'</error>;
     return new DateInterval($spec);
 }
 ```

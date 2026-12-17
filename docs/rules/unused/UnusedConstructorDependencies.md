@@ -75,10 +75,10 @@ class Mailer
 Reported:
 
 <ul>
-<li>line 31: Private property is only used in the constructor; likely dead code.</li>
-<li>line 34: Private property is only used in the constructor; likely dead code.</li>
-<li>line 35: Private property is only used in the constructor; likely dead code.</li>
-<li>line 40: Private property is only used in the constructor; likely dead code.</li>
+<li>line 31: Use a local variable instead: this private property is only used in the constructor.</li>
+<li>line 34: Use a local variable instead: this private property is only used in the constructor.</li>
+<li>line 35: Use a local variable instead: this private property is only used in the constructor.</li>
+<li>line 40: Use a local variable instead: this private property is only used in the constructor.</li>
 </ul>
 
 ## PHP versions

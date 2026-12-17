@@ -7,5 +7,5 @@ class DateInterval { public function __construct($s) {} }
 
 function f()
 {
-    return [new DateInterval('bogus'), new Span(<error descr="Malformed DateInterval specification.">'bogus'</error>)];
+    return [new DateInterval('bogus'), new Span(<error descr="Fix the DateInterval specification: it is malformed.">'bogus'</error>)];
 }

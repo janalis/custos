@@ -1,11 +1,11 @@
 <?php
 function loadedValue($value) {
-    <error descr="Parameter is overwritten before its value is used.">$value</error> = load_value();
+    <error descr="Read the parameter before overwriting it: its passed value is never used.">$value</error> = load_value();
     return $value;
 }
 class Loader {
     public function reload($value) {
-        <error descr="Parameter is overwritten before its value is used.">$value</error> = $this->fetch();
+        <error descr="Read the parameter before overwriting it: its passed value is never used.">$value</error> = $this->fetch();
         return $value;
     }
     private function fetch() {
@@ -13,7 +13,7 @@ class Loader {
     }
 }
 function introspectedAfterLoad($value) {
-    <error descr="Parameter is overwritten before its value is used.">$value</error> = load_value();
+    <error descr="Read the parameter before overwriting it: its passed value is never used.">$value</error> = load_value();
     return [$value, get_defined_vars()];
 }
 function loopedLoad($value) {

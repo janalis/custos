@@ -142,20 +142,20 @@ if ((!$x) < $y) {}
 Reported:
 
 <ul>
-<li>line 12: A trait is never an instanceof target; this is always false.</li>
+<li>line 12: Check against a class or interface: a trait is never an instanceof target, so this is always false.</li>
 <li>line 14: Check the operands: both are the same.</li>
 <li>line 15: Check the operands: both are the same.</li>
-<li>line 16: Comparison result is discarded; did you mean &#39;=&#39;?</li>
+<li>line 16: Assign with &#39;=&#39;: this comparison&#39;s result is discarded.</li>
 <li>line 17: Did you mean &#39;=&gt;&#39; for an array key?</li>
 <li>line 19: &#39;(bool)$p&#39; is never null, so &#39;??&#39; is useless; add parentheses.</li>
 <li>line 20: &#39;!$q&#39; is never null, so &#39;??&#39; is useless; add parentheses.</li>
 <li>line 23: Do not concatenate an array literal.</li>
-<li>line 25: This constant decides the whole condition.</li>
-<li>line 26: This constant decides the whole condition.</li>
-<li>line 27: This constant has no effect in the condition.</li>
-<li>line 28: This constant has no effect in the condition.</li>
+<li>line 25: Simplify the condition: this constant decides all of it.</li>
+<li>line 26: Simplify the condition: this constant decides all of it.</li>
+<li>line 27: Remove this constant: it has no effect in the condition.</li>
+<li>line 28: Remove this constant: it has no effect in the condition.</li>
 <li>line 30: Null or false operands make this negated comparison misleading; use &#39;$limit &gt;= 10&#39;.</li>
-<li>line 37: This comparison probably belongs outside the call parentheses.</li>
+<li>line 37: Check the parentheses: this comparison probably belongs outside the call.</li>
 <li>line 49: Operator precedence is unclear here; add parentheses.</li>
 <li>line 50: Operator precedence is unclear here; add parentheses.</li>
 <li>line 51: Operator precedence is unclear here; add parentheses.</li>

@@ -17,7 +17,7 @@ class Plain
     {
         return [
             $this ?? 'x',
-            <weak_warning descr="Operand types of '??' do not match ([callable] vs [string]).">$c ?? 'strlen'</weak_warning>,
+            <weak_warning descr="Make the operand types of '??' compatible: they do not match ([callable] vs [string]).">$c ?? 'strlen'</weak_warning>,
             $c ?? fn() => 1,
             $flag ?? true,
             $flag ?? 0,                     // scalar-only sides (D5a)

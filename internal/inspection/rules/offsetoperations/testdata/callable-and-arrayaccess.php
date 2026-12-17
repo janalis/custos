@@ -18,15 +18,15 @@ final class RowStore implements ArrayAccess {
 function inspectRetrievedValues($unknownCallback, $unknownStore) {
     $measure = measuredLength(...);
     $size = $measure('sample');
-    <error descr="'$size' does not support offset access (types: int).">$size[0]</error>;
+    <error descr="Remove the offset access on '$size': its types (int) do not support it.">$size[0]</error>;
 
     $builtin = strlen(...);
     $builtinSize = $builtin('sample');
-    <error descr="'$builtinSize' does not support offset access (types: int).">$builtinSize[0]</error>;
+    <error descr="Remove the offset access on '$builtinSize': its types (int) do not support it.">$builtinSize[0]</error>;
 
     $counts = new CountStore();
     $count = $counts['total'];
-    <error descr="'$count' does not support offset access (types: int).">$count[0]</error>;
+    <error descr="Remove the offset access on '$count': its types (int) do not support it.">$count[0]</error>;
 
     $rows = new RowStore();
     $row = $rows['first'];

@@ -12,7 +12,7 @@ class Page
 
     public function viaExtract(array $data)
     {
-        $early = compact(<error descr="Variable '$title' may be undefined when compact() runs.">'title'</error>);
+        $early = compact(<error descr="Define '$title' before calling compact(): it may be undefined there.">'title'</error>);
         \extract($data);
         return $early + compact('title', 'body');
     }
@@ -58,19 +58,19 @@ class Page
     public function parseStrWithResult($query)
     {
         \parse_str($query, $out);
-        return compact('out', <error descr="Variable '$title' may be undefined when compact() runs.">'title'</error>);
+        return compact('out', <error descr="Define '$title' before calling compact(): it may be undefined there.">'title'</error>);
     }
 
     public function namespacedParseStr($query)
     {
         parse_str($query);
-        return compact(<error descr="Variable '$title' may be undefined when compact() runs.">'title'</error>);
+        return compact(<error descr="Define '$title' before calling compact(): it may be undefined there.">'title'</error>);
     }
 
     public function staticProperty($name)
     {
         self::$$name = 1;
-        return compact(<error descr="Variable '$title' may be undefined when compact() runs.">'title'</error>);
+        return compact(<error descr="Define '$title' before calling compact(): it may be undefined there.">'title'</error>);
     }
 
     public function nestedScope(array $data)
@@ -78,7 +78,7 @@ class Page
         $load = function () use ($data) {
             extract($data);
         };
-        return compact(<error descr="Variable '$title' may be undefined when compact() runs.">'title'</error>);
+        return compact(<error descr="Define '$title' before calling compact(): it may be undefined there.">'title'</error>);
     }
 
     public function self()
@@ -87,23 +87,23 @@ class Page
             return fn() => compact('this');
         };
         $unbound = static function () {
-            return compact(<error descr="Variable '$this' may be undefined when compact() runs.">'this'</error>);
+            return compact(<error descr="Define '$this' before calling compact(): it may be undefined there.">'this'</error>);
         };
-        $arrow = static fn() => compact(<error descr="Variable '$this' may be undefined when compact() runs.">'this'</error>);
+        $arrow = static fn() => compact(<error descr="Define '$this' before calling compact(): it may be undefined there.">'this'</error>);
         return [compact('this'), $bound, $unbound, $arrow];
     }
 
     public static function make()
     {
-        return compact(<error descr="Variable '$this' may be undefined when compact() runs.">'this'</error>);
+        return compact(<error descr="Define '$this' before calling compact(): it may be undefined there.">'this'</error>);
     }
 }
 
 function plain()
 {
-    return compact(<error descr="Variable '$this' may be undefined when compact() runs.">'this'</error>);
+    return compact(<error descr="Define '$this' before calling compact(): it may be undefined there.">'this'</error>);
 }
 
 $free = function () {
-    return compact(<error descr="Variable '$this' may be undefined when compact() runs.">'this'</error>);
+    return compact(<error descr="Define '$this' before calling compact(): it may be undefined there.">'this'</error>);
 };

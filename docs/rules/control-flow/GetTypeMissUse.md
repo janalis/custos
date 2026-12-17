@@ -71,8 +71,8 @@ Reported:
 <li>line 6: Use &#39;!is_bool($item)&#39; instead.</li>
 <li>line 7: Use &#39;is_null($item)&#39; instead.</li>
 <li>line 8: Use &#39;!is_float($item)&#39; instead.</li>
-<li>line 10: gettype() never returns &#39;int&#39;.</li>
-<li>line 11: gettype() never returns &#39;null&#39;.</li>
+<li>line 10: Compare with a value gettype() can return: it never returns &#39;int&#39;.</li>
+<li>line 11: Compare with a value gettype() can return: it never returns &#39;null&#39;.</li>
 </ul>
 
 ## PHP versions

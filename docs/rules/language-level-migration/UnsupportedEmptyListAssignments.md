@@ -37,8 +37,8 @@ list(, $only) = $queue;
 Reported:
 
 <ul>
-<li>line 3: Empty destructuring pattern: PHP 7+ rejects this with a fatal error.</li>
-<li>line 6: Empty destructuring pattern: PHP 7+ rejects this with a fatal error.</li>
+<li>line 3: Add a target to this destructuring pattern: PHP 7+ rejects an empty one with a fatal error.</li>
+<li>line 6: Add a target to this destructuring pattern: PHP 7+ rejects an empty one with a fatal error.</li>
 </ul>
 
 ## PHP versions

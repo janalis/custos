@@ -15,7 +15,7 @@ namespace Garage {
         Nut::class,
         Fastener::class,
         nut::class,
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">P\Bolt</error>::class,
+        <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">P\Bolt</error>::class,
         Q\Bolt::class,
     ];
 }

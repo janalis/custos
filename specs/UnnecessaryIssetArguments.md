@@ -86,7 +86,7 @@ deeper accesses imply it.
 - Range: the redundant argument expression exactly (e.g. `$m`, `$m['a']`).
 - Severity: info (rendered as an "unused" highlight; fixture markup
   `weak_warning`).
-- Message: `Redundant isset() argument: a deeper array access already covers it.`
+- Message: `Remove this isset() argument: a deeper array access already covers it.`
 
 ## Fix
 
@@ -132,10 +132,10 @@ No gating.
 <?php
 function has_city(array $order, $customer)
 {
-    $a = isset(<weak_warning descr="Redundant isset() argument: a deeper array access already covers it.">$order</weak_warning>, $order['ship']['city']);
-    $b = isset($order['ship']['city'], <weak_warning descr="Redundant isset() argument: a deeper array access already covers it.">$order['ship']</weak_warning>);
+    $a = isset(<weak_warning descr="Remove this isset() argument: a deeper array access already covers it.">$order</weak_warning>, $order['ship']['city']);
+    $b = isset($order['ship']['city'], <weak_warning descr="Remove this isset() argument: a deeper array access already covers it.">$order['ship']</weak_warning>);
     $c = isset(
-        <weak_warning descr="Redundant isset() argument: a deeper array access already covers it.">$customer->tags</weak_warning>,
+        <weak_warning descr="Remove this isset() argument: a deeper array access already covers it.">$customer->tags</weak_warning>,
         $customer->tags[0],
         $customer
     );

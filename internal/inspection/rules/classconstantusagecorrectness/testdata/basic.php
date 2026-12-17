@@ -10,10 +10,10 @@ namespace Storefront {
     use Catalog\Variant as Option;
 
     return [
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">Product</error>::class,
+        <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">Product</error>::class,
         OPTION::class,
         Option::class,
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">Widgets\banner</error>::class,
+        <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">Widgets\banner</error>::class,
         Widgets\Banner::class,
         Unknown\Thing::class,
         missing::class,
@@ -42,8 +42,8 @@ namespace Checkout {
         {
             return [
                 W\Banner::class,
-                <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">W\BANNER</error>::class,
-                <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">\arrayobject</error>::class,
+                <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">W\BANNER</error>::class,
+                <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">\arrayobject</error>::class,
                 \ArrayObject::class,
                 Promo::class,
                 self::class,

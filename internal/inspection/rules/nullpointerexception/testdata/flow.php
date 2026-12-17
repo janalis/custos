@@ -11,7 +11,7 @@ class Item
         if (is_object($a)) {
             $a->value = 1;
         }
-        <warning descr="Possible null dereference.">$a</warning>->value = 2;
+        <warning descr="Check for null before dereferencing: this value may be null.">$a</warning>->value = 2;
 
         if ($b === $known) {
             $b->value = 1;
@@ -28,7 +28,7 @@ class Item
         }
         if (is_object($g)) {
             $g = $this->next();
-            <warning descr="Possible null dereference.">$g</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$g</warning>->value = 1;
         }
     }
 
@@ -43,20 +43,20 @@ class Item
     public function loose(?Item $a, ?Item $b, string $s)
     {
         if ($a == $s) {
-            <warning descr="Possible null dereference.">$a</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$a</warning>->value = 1;
         }
         if (is_object($b) || $s) {
-            <warning descr="Possible null dereference.">$b</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$b</warning>->value = 1;
         }
     }
 
     public function chainCompared(?Item $a, ?Item $b, string $s)
     {
-        if ('v' === <warning descr="Possible null dereference.">$a</warning>->name) {
+        if ('v' === <warning descr="Check for null before dereferencing: this value may be null.">$a</warning>->name) {
             return $a->value;
         }
-        if (<warning descr="Possible null dereference.">$b</warning>->name == $s) {
-            return <warning descr="Possible null dereference.">$b</warning>->value;
+        if (<warning descr="Check for null before dereferencing: this value may be null.">$b</warning>->name == $s) {
+            return <warning descr="Check for null before dereferencing: this value may be null.">$b</warning>->value;
         }
         return 0;
     }

@@ -6,14 +6,14 @@ class Node
     public function take(Node $n) {}
     public function walk(?Node $head, Node $tail = null, ?int $count = null, Node $plain, $loose = null)
     {
-        <warning descr="Possible null dereference.">$head</warning>->value = 1;
-        <warning descr="Possible null dereference.">$head</warning>();
+        <warning descr="Check for null before dereferencing: this value may be null.">$head</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$head</warning>();
         if ($head === null) {
             return;
         }
         $head->value = 2;
 
-        $x = clone <warning descr="Possible null dereference.">$tail</warning>;
+        $x = clone <warning descr="Check for null before dereferencing: this value may be null.">$tail</warning>;
         $this->take($tail); // clone already threw on null
         echo $tail->value ?? 'none';
         if (isset($tail->value['a'])) {}
@@ -27,12 +27,12 @@ class Node
 
     public function chain()
     {
-        $this->next()<warning descr="Possible null dereference.">-></warning>next();
+        $this->next()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>next();
         if ($this->next() != null) {
             $this->next()->next();
         }
         $n = $this->next();
-        <warning descr="Possible null dereference.">$n</warning>->next();
+        <warning descr="Check for null before dereferencing: this value may be null.">$n</warning>->next();
         $n['k']; // the call above already threw on null
         $n = new Node();
         $n->value = 0;
@@ -47,23 +47,23 @@ class Node
         }
 
         $probe = $this->next();
-        <warning descr="Possible null dereference.">$probe</warning>->value = 1;
-        $probe = <warning descr="Possible null dereference.">$probe</warning>->next();
+        <warning descr="Check for null before dereferencing: this value may be null.">$probe</warning>->value = 1;
+        $probe = <warning descr="Check for null before dereferencing: this value may be null.">$probe</warning>->next();
 
         $f = function () {
-            return $this->next()<warning descr="Possible null dereference.">-></warning>next();
+            return $this->next()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>next();
         };
     }
 
     public function refill(Node $left = null, ?Node $right, Node $up = null)
     {
         $left = $left ?: null;
-        <warning descr="Possible null dereference.">$left</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$left</warning>->value = 1;
 
         $right = $right ?? null;
-        <warning descr="Possible null dereference.">$right</warning>->next();
+        <warning descr="Check for null before dereferencing: this value may be null.">$right</warning>->next();
 
-        $up = <warning descr="Possible null dereference.">$up</warning>->next();
+        $up = <warning descr="Check for null before dereferencing: this value may be null.">$up</warning>->next();
     }
 
     /** @param Node[] $list */
@@ -71,7 +71,7 @@ class Node
     {
         foreach ($list as $item) {
             $item = $item->next();
-            <warning descr="Possible null dereference.">$item</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$item</warning>->value = 1;
         }
     }
 
@@ -89,7 +89,7 @@ function visit(?Node $item) {
 }
 
 function deref(Node|null $item) {
-    return <warning descr="Possible null dereference.">$item</warning>->value;
+    return <warning descr="Check for null before dereferencing: this value may be null.">$item</warning>->value;
 }
 
 class Shelf
@@ -99,6 +99,6 @@ class Shelf
     public function find(int $id): ?Shelf { return null; }
     public function first(int $id)
     {
-        return $this->find($id)?->maybe()<warning descr="Possible null dereference.">-></warning>items();
+        return $this->find($id)?->maybe()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>items();
     }
 }

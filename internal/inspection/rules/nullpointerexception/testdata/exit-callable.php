@@ -14,6 +14,6 @@ class ExitGuardNode {
             $node = $this->next();
             (exit(...))(...);
         }
-        <warning descr="Possible null dereference.">$node</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$node</warning>->value = 1;
     }
 }

@@ -16,7 +16,7 @@ namespace {
     function tidy($code) {
         $r = [];
         $r[] = <weak_warning descr="Cut first, then change the case: 'StrToLower(LTrim($code))'.">LTrim(StrToLower($code))</weak_warning>;
-        $r[] = strtolower(<weak_warning descr="The inner 'STRTOLOWER(...)' call has no effect here.">STRTOLOWER($code)</weak_warning>);
+        $r[] = strtolower(<weak_warning descr="Remove the inner 'STRTOLOWER(...)' call: it has no effect here.">STRTOLOWER($code)</weak_warning>);
         return $r;
     }
 }

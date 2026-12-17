@@ -18,12 +18,12 @@ abstract class InternalTypeTest
         $this->assertInternalType('no-such-type', $this->count());
         $this->assertInternalType($name, $this->count());
         $this->assertInternalType('int', $this->items());
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('object', $this->cart())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('integer', $this->count())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('numeric', $this->count())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('array', $this->items())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('iterable', $this->items())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType("double", $this->ratio())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('scalar', $this->ratio())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('object', $this->cart())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('integer', $this->count())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('numeric', $this->count())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('array', $this->items())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('iterable', $this->items())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType("double", $this->ratio())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('scalar', $this->ratio())</weak_warning>;
     }
 }

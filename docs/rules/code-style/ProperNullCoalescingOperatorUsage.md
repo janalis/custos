@@ -124,7 +124,7 @@ Reported:
 <ul>
 <li>line 32: &#39;$this-&gt;lookup()&#39; alone is equivalent; drop the &#39;?? null&#39; fallback.</li>
 <li>line 33: &#39;strrev($label)&#39; alone is equivalent; drop the &#39;?? null&#39; fallback.</li>
-<li>line 34: Operand types of &#39;??&#39; do not match ([\Engine] vs [string]).</li>
+<li>line 34: Make the operand types of &#39;??&#39; compatible: they do not match ([\Engine] vs [string]).</li>
 </ul>
 
 ## PHP versions

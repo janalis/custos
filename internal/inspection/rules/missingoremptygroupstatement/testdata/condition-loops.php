@@ -6,8 +6,8 @@ function flush_all($items, $q)
     do {} while (++$items < 10);
     while (Pool::drain()) {}
     while (new Pool() && $items--) {}
-    <weak_warning descr="This construct has an empty body block.">while</weak_warning> ($items) {}
-    <weak_warning descr="This construct has an empty body block.">while</weak_warning> (function () { return next(); }) {}
-    <weak_warning descr="This construct has an empty body block.">do</weak_warning> {} while ($items > 0);
-    <weak_warning descr="This construct has an empty body block.">for</weak_warning> (; next($items);) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">while</weak_warning> ($items) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">while</weak_warning> (function () { return next(); }) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">do</weak_warning> {} while ($items > 0);
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">for</weak_warning> (; next($items);) {}
 }

@@ -19,7 +19,7 @@ func (unusedConstructorDependencies) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KClassLike}
 }
 
-const unusedCtorDepMsg = "Private property is only used in the constructor; likely dead code."
+const unusedCtorDepMsg = "Use a local variable instead: this private property is only used in the constructor."
 
 func (unusedConstructorDependencies) Check(ctx *analysis.Context, n syntax.Node) {
 	cl := n.(*syntax.ClassLike)

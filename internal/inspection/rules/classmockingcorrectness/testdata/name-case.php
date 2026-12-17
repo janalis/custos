@@ -18,9 +18,9 @@ namespace {
     {
         public function testCase()
         {
-            $this->CreateMock(<error descr="Final classes cannot be mocked.">Vault::class</error>);
-            $this->CREATEMOCK(<error descr="Traits cannot be mocked this way.">Audited::class</error>);
-            $this->getmockfortrait(<error descr="This factory expects a trait.">Ledger::class</error>);
+            $this->CreateMock(<error descr="Do not mock a final class: the double cannot extend it.">Vault::class</error>);
+            $this->CREATEMOCK(<error descr="Build the double with getMockForTrait(): traits cannot be mocked this way.">Audited::class</error>);
+            $this->getmockfortrait(<error descr="Pass a trait to this factory.">Ledger::class</error>);
             $this->GetMockBuilder(<error descr="Mocked constructor needs arguments; pass them or disable the constructor.">Ledger::class</error>)->GETMOCK();
             $this->createmock(Ledger::class);
         }

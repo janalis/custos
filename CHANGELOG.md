@@ -10,6 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `custos fix`, the editor's fix-all, `custos.fixFile` and `custos.fixRule`
   commands, and MCP iterative `custos_prepare_fixes` no longer fix findings
   the baseline hides. `fix` takes `--baseline FILE` like `analyse`.
+- The messages of 38 more rules now say what to do first, then why, for
+  example NullPointerException's "Check for null before dereferencing: this
+  value may be null." Baselines that record the old messages need updating.
 
 ### Fixed
 

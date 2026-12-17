@@ -122,7 +122,7 @@ func (issetArgumentExistence) candidate(ctx *analysis.Context, e syntax.Expr) {
 			}
 		}
 	}
-	ctx.ReportSeverity(v.Span(), diagnostic.SeverityError, "Variable '$"+name+"' is not defined in this scope.")
+	ctx.ReportSeverity(v.Span(), diagnostic.SeverityError, "Define '$"+name+"' before checking it: it is not defined in this scope.")
 }
 
 func isAncestor(anc, n syntax.Node) bool {

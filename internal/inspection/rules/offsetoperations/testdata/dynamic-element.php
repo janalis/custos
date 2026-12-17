@@ -8,7 +8,7 @@ function totals(bool $byItem, string $key, int $value): array
         $days[($key)]['total'] += $value;
     } else {
         $days['total'] += $value;
-        <error descr="'$days['total']' does not support offset access (types: int).">$days['total']['x']</error>;
+        <error descr="Remove the offset access on '$days['total']': its types (int) do not support it.">$days['total']['x']</error>;
     }
     return $days;
 }
@@ -16,5 +16,5 @@ function totals(bool $byItem, string $key, int $value): array
 function flags(string $key): void
 {
     $marks = ['a' => 1, 'b' => 2];
-    <error descr="'$marks[$key]' does not support offset access (types: int).">$marks[$key]['x']</error>;
+    <error descr="Remove the offset access on '$marks[$key]': its types (int) do not support it.">$marks[$key]['x']</error>;
 }

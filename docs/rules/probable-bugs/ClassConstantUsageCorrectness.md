@@ -82,10 +82,10 @@ namespace Checkout {
 Reported:
 
 <ul>
-<li>line 17: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 20: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 49: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
-<li>line 50: Letter case of the class name differs from its declaration; ::class will return the wrong string.</li>
+<li>line 17: Write the class name as declared: its letter case differs, so ::class returns the wrong string.</li>
+<li>line 20: Write the class name as declared: its letter case differs, so ::class returns the wrong string.</li>
+<li>line 49: Write the class name as declared: its letter case differs, so ::class returns the wrong string.</li>
+<li>line 50: Write the class name as declared: its letter case differs, so ::class returns the wrong string.</li>
 </ul>
 
 ## PHP versions

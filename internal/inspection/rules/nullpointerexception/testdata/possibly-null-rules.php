@@ -11,7 +11,7 @@ class Node
     {
         <warning descr="Check this value for null before the access: it is Node|null.">$head</warning>->value = 1;
         $this->take(<warning descr="Check this value for null before passing it to $n of Node::take(): it is Node|null.">$tail</warning>);
-        $x = clone <warning descr="Possible null dereference.">$copy</warning>;
+        $x = clone <warning descr="Check for null before dereferencing: this value may be null.">$copy</warning>;
         <warning descr="Check this value for null before the access: it is Node|null.">$this->next()</warning>->next();
     }
 
@@ -32,8 +32,8 @@ class Node
 
     public function chain()
     {
-        $this->documented()<warning descr="Possible null dereference.">-></warning>next();
+        $this->documented()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>next();
         $d = $this->documented();
-        $this->take(<warning descr="Possible null dereference.">$d</warning>);
+        $this->take(<warning descr="Check for null before dereferencing: this value may be null.">$d</warning>);
     }
 }

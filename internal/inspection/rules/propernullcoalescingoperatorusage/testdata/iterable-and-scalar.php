@@ -34,10 +34,10 @@ namespace App {
             return [
                 $this->cap ?? 'none',
                 $attrs, $rows, $shown, $label, $nodes,
-                <weak_warning descr="Operand types of '??' do not match ([\App\Engine] vs [string]).">$engine ?? 'none'</weak_warning>,
-                <weak_warning descr="Operand types of '??' do not match ([\App\Engine] vs [array]).">$engine ?? []</weak_warning>,
-                <weak_warning descr="Operand types of '??' do not match ([\App\Engine, int] vs [string]).">$mixed ?? 'none'</weak_warning>,
-                <weak_warning descr="Operand types of '??' do not match ([float] vs [array]).">$ratio ?? []</weak_warning>,
+                <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\App\Engine] vs [string]).">$engine ?? 'none'</weak_warning>,
+                <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\App\Engine] vs [array]).">$engine ?? []</weak_warning>,
+                <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\App\Engine, int] vs [string]).">$mixed ?? 'none'</weak_warning>,
+                <weak_warning descr="Make the operand types of '??' compatible: they do not match ([float] vs [array]).">$ratio ?? []</weak_warning>,
             ];
         }
     }

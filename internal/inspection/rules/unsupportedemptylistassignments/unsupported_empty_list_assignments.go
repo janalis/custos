@@ -39,5 +39,5 @@ func (unsupportedEmptyListAssignments) Check(ctx *analysis.Context, n syntax.Nod
 	default:
 		return
 	}
-	ctx.Report(span, "Empty destructuring pattern: PHP 7+ rejects this with a fatal error.") // D3
+	ctx.Report(span, "Add a target to this destructuring pattern: PHP 7+ rejects an empty one with a fatal error.") // D3
 }

@@ -82,5 +82,5 @@ func (dynamicCallsToScopeIntrospection) Check(ctx *analysis.Context, n syntax.No
 	if !scopeSensitive[strings.ToLower(val)] {
 		return
 	}
-	ctx.ReportNode(target, "'"+val+"' reads the caller scope and cannot be invoked indirectly since PHP 7.1.")
+	ctx.ReportNode(target, "Call '"+val+"' directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.")
 }

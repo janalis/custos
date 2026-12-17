@@ -19,10 +19,10 @@ function more($a, $x, ?bool $flag, Box $box, array $arr, int $n) {
     $obj = new ArrayObject($x == 1);
     if (unknown_fn($x == 1)) {}
     if (strlen($x, $x == 1)) {}
-    if (doc_param($x <error descr="This comparison probably belongs outside the call parentheses.">==</error> 1)) {}
+    if (doc_param($x <error descr="Check the parentheses: this comparison probably belongs outside the call.">==</error> 1)) {}
     if (strlen($x == 'a')) {}
-    if ($box->count($n <error descr="This comparison probably belongs outside the call parentheses.">===</error> 2)) {}
-    if (doc_return($x <error descr="This comparison probably belongs outside the call parentheses.">==</error> 1)) {}
+    if ($box->count($n <error descr="Check the parentheses: this comparison probably belongs outside the call.">===</error> 2)) {}
+    if (doc_return($x <error descr="Check the parentheses: this comparison probably belongs outside the call.">==</error> 1)) {}
     $neg = -$x ?? 1;
     $c = $a && PHP_EOL;
 }

@@ -24,10 +24,10 @@ func (classMockingCorrectness) Kinds() []syntax.NodeKind {
 func (classMockingCorrectness) Semantic() {}
 
 const (
-	mockFinal        = "Final classes cannot be mocked."
-	mockTrait        = "Traits cannot be mocked this way."
+	mockFinal        = "Do not mock a final class: the double cannot extend it."
+	mockTrait        = "Build the double with getMockForTrait(): traits cannot be mocked this way."
 	mockNeedAbstract = "Pass an abstract class to this factory."
-	mockNeedTrait    = "This factory expects a trait."
+	mockNeedTrait    = "Pass a trait to this factory."
 	mockUseAbstract  = "Abstract class: build the double with getMockForAbstractClass()."
 	mockUseTrait     = "Trait: build the double with getMockForTrait()."
 	mockCtor         = "Mocked constructor needs arguments; pass them or disable the constructor."

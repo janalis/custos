@@ -71,7 +71,7 @@ the declarations in it.
 - Range: the class name identifier of the declaration (just `N`, not the
   `class` keyword or the body).
 - Severity: warning.
-- Message: `File name does not match the class name; autoloading may fail.`
+- Message: `Name the file after the class: autoloading may fail otherwise.`
 
 ## Fix
 
@@ -93,7 +93,7 @@ A class `Invoice` declared in `invoice.php`: the file name differs in case.
 
 ```php
 <?php
-class <warning descr="File name does not match the class name; autoloading may fail.">Invoice</warning>
+class <warning descr="Name the file after the class: autoloading may fail otherwise.">Invoice</warning>
 {
 }
 ```
@@ -125,7 +125,7 @@ abstract class Accounts_Books_Ledger
 
 ```php
 <?php
-trait <warning descr="File name does not match the class name; autoloading may fail.">Accounts_Books_Ledger</warning>
+trait <warning descr="Name the file after the class: autoloading may fail otherwise.">Accounts_Books_Ledger</warning>
 {
 }
 ```

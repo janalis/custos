@@ -19,7 +19,7 @@ func TestCustomRuleKnown(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := e.Analyze(syntax.Parse("a.php", []byte("<?php\n/** @noinspection PhpNoDump PhpOther */\nf();"), syntax.Options{}))
-	if len(got) != 1 || got[0].Message != "Suppressed inspection not recognized: PhpOther." {
+	if len(got) != 1 || got[0].Message != "Fix or remove the suppressed name: PhpOther is not a known inspection." {
 		t.Fatalf("got %+v", got)
 	}
 }

@@ -10,7 +10,7 @@ import (
 // operands are the same expression.
 type suspiciousFunctionCalls struct{}
 
-const suspiciousFunctionCallsMsg = "Both compared strings are the same expression; one of them is probably wrong."
+const suspiciousFunctionCallsMsg = "Fix one of the compared strings: both are the same expression."
 
 func (suspiciousFunctionCalls) ID() string { return "SuspiciousFunctionCalls" }
 func (suspiciousFunctionCalls) Kinds() []syntax.NodeKind {

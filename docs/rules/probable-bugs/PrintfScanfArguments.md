@@ -62,13 +62,13 @@ class Report
 Reported:
 
 <ul>
-<li>line 12: This call needs 3 argument(s) in total.</li>
-<li>line 13: This call needs 4 argument(s) in total.</li>
-<li>line 14: This call needs 3 argument(s) in total.</li>
-<li>line 15: This call needs 2 argument(s) in total.</li>
-<li>line 16: Malformed format string.</li>
-<li>line 17: This call needs 4 argument(s) in total.</li>
-<li>line 21: This call needs 3 argument(s) in total.</li>
+<li>line 12: Pass 3 argument(s) in total: the format string requires that many.</li>
+<li>line 13: Pass 4 argument(s) in total: the format string requires that many.</li>
+<li>line 14: Pass 3 argument(s) in total: the format string requires that many.</li>
+<li>line 15: Pass 2 argument(s) in total: the format string requires that many.</li>
+<li>line 16: Fix the format string: it is malformed.</li>
+<li>line 17: Pass 4 argument(s) in total: the format string requires that many.</li>
+<li>line 21: Pass 3 argument(s) in total: the format string requires that many.</li>
 </ul>
 
 ## PHP versions

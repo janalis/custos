@@ -39,6 +39,6 @@ function either($v, $c)
 
 function invalid($v, $c)
 {
-    $t = $c ? <error descr="gettype() never returns 'int'.">'int'</error> : make();
+    $t = $c ? <error descr="Compare with a value gettype() can return: it never returns 'int'.">'int'</error> : make();
     return gettype($v) === $t;
 }

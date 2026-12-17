@@ -19,10 +19,10 @@ namespace {
          * Rolls back.
          * @covers Book::rollback
          */
-        public function <error descr="The @covers target 'Book::rollback' cannot be resolved.">testRollback</error>() {}
+        public function <error descr="Point @covers at an existing target: 'Book::rollback' cannot be resolved.">testRollback</error>() {}
 
         /** @covers \Shop\Billing\Journal */
-        public function <error descr="The @covers target '\Shop\Billing\Journal' cannot be resolved.">testJournal</error>() {}
+        public function <error descr="Point @covers at an existing target: '\Shop\Billing\Journal' cannot be resolved.">testJournal</error>() {}
 
         /** @covers ::strlen */
         public function testMeasures() {}
@@ -46,10 +46,10 @@ namespace {
         public function testAfterBalance() {}
 
         /** @depends helper */
-        public function <error descr="The @depends target is missing or is not a test.">testNeedsHelper</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testNeedsHelper</error>() {}
 
         /** @depends \LedgerTest::vanished */
-        public function <error descr="The @depends target is missing or is not a test.">testNeedsVanished</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testNeedsVanished</error>() {}
 
         /** @dataProvider amounts */
         public function testAmounts($v) {}
@@ -61,7 +61,7 @@ namespace {
         public function testNoAmounts($v) {}
 
         /** @dataProvider phantom */
-        public function <error descr="The @dataProvider target cannot be resolved to a method.">testPhantom</error>($v) {}
+        public function <error descr="Point @dataProvider at an existing method: the target cannot be resolved.">testPhantom</error>($v) {}
 
         public function helper() {}
         public static function amounts() { return ['ten' => [10], 'zero' => [0]]; }

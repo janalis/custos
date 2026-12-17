@@ -79,7 +79,7 @@ spellings are not equivalent (`'x'` vs `"x"`, `1` vs `1.0`, `0x1` vs `1`).
   "unused" in editors; this is presentation only).
 - Messages:
   - D2a: `Same key and value already present; remove this entry.`
-  - D2b: `Key already used earlier; the earlier entry is overwritten.`
+  - D2b: `Use a unique key: this one is already used, so the earlier entry is overwritten.`
 
 ## Fix
 
@@ -104,10 +104,10 @@ $settings = [
     'retries' => 3,
     <warning descr="Same key and value already present; remove this entry.">"retries" => 3</warning>,
     'hosts' => ['db1'],
-    <warning descr="Key already used earlier; the earlier entry is overwritten.">'hosts'</warning> => ['db1'],
+    <warning descr="Use a unique key: this one is already used, so the earlier entry is overwritten.">'hosts'</warning> => ['db1'],
     'timeout' => 10,
-    <warning descr="Key already used earlier; the earlier entry is overwritten.">'timeout'</warning> => 20,
-    <warning descr="Key already used earlier; the earlier entry is overwritten.">'timeout'</warning> => 10,
+    <warning descr="Use a unique key: this one is already used, so the earlier entry is overwritten.">'timeout'</warning> => 20,
+    <warning descr="Use a unique key: this one is already used, so the earlier entry is overwritten.">'timeout'</warning> => 10,
     'label' => $prefix . 'x',
     <warning descr="Same key and value already present; remove this entry.">'label' => $prefix.'x'</warning>,
     "slot-$n" => 1,

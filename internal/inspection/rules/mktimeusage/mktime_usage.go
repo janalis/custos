@@ -40,6 +40,6 @@ func (mktimeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 			last = a
 		}
-		ctx.Report(last.Value.Span(), "The is_dst argument is deprecated and was removed in PHP 7.0.")
+		ctx.Report(last.Value.Span(), "Remove the is_dst argument: it is deprecated and was removed in PHP 7.0.")
 	}
 }

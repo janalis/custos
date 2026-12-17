@@ -13,7 +13,7 @@ function byReference($source, &$target, &...$rest)
 function neverDefined(array $rows)
 {
     foreach ($rows as $row) {
-        if (isset(<error descr="Variable '$passed' is not defined in this scope.">$passed</error>)) {
+        if (isset(<error descr="Define '$passed' before checking it: it is not defined in this scope.">$passed</error>)) {
             echo 1;
         }
         byValue($passed);
@@ -23,20 +23,20 @@ function neverDefined(array $rows)
         echo strlen($passed), new \stdClass;
     }
     foreach ($rows as $row) {
-        if (isset(<error descr="Variable '$object' is not defined in this scope.">$object</error>)) {
+        if (isset(<error descr="Define '$object' before checking it: it is not defined in this scope.">$object</error>)) {
             echo 1;
         }
         $object->id = $row;
     }
     foreach ($rows as $row) {
-        if (isset(<error descr="Variable '$gone' is not defined in this scope.">$gone</error>)) {
+        if (isset(<error descr="Define '$gone' before checking it: it is not defined in this scope.">$gone</error>)) {
             echo 1;
         }
         unset($gone);
         $rows[$gone] = [$gone];
     }
     foreach ($rows as $row) {
-        if (isset(<error descr="Variable '$inner' is not defined in this scope.">$inner</error>)) {
+        if (isset(<error descr="Define '$inner' before checking it: it is not defined in this scope.">$inner</error>)) {
             echo 1;
         }
         $set = function () use ($row) {

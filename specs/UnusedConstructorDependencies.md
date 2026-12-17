@@ -95,7 +95,7 @@ Visit every class's own constructor.
 - Range: the assigned property access expression (`$this->p`), from `$this`
   through the property name; not the whole assignment.
 - Severity: info (fixture markup `weak_warning`).
-- Message: `Private property is only used in the constructor; likely dead code.`
+- Message: `Use a local variable instead: this private property is only used in the constructor.`
 
 ## Fix
 
@@ -138,16 +138,16 @@ class Mailer
     public function __construct($transport, $logger, $label, $clock, $limit, $handler)
     {
         $this->transport = $transport;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->logger</weak_warning> = $logger;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->logger</weak_warning> = $logger;
         $this->logger->info('ready');
         $this->label = $label;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->retries</weak_warning> = 3;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->retries</weak_warning> = $this->retries + 1;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->retries</weak_warning> = 3;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->retries</weak_warning> = $this->retries + 1;
         $register = function () { $this->hook = true; };
         $this->onError = fn($e) => $this->handler->handle($e);
         $this->handler = $handler;
         $this->clock = $clock;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->limit</weak_warning> = $limit;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->limit</weak_warning> = $limit;
         $this->debug = false;
     }
 

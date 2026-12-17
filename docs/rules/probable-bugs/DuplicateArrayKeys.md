@@ -43,9 +43,9 @@ Reported:
 <ul>
 <li>line 5: Same key and value already present; remove this entry.</li>
 <li>line 7: Same key and value already present; remove this entry.</li>
-<li>line 9: Key already used earlier; the earlier entry is overwritten.</li>
-<li>line 11: Key already used earlier; the earlier entry is overwritten.</li>
-<li>line 12: Key already used earlier; the earlier entry is overwritten.</li>
+<li>line 9: Use a unique key: this one is already used, so the earlier entry is overwritten.</li>
+<li>line 11: Use a unique key: this one is already used, so the earlier entry is overwritten.</li>
+<li>line 12: Use a unique key: this one is already used, so the earlier entry is overwritten.</li>
 <li>line 14: Same key and value already present; remove this entry.</li>
 </ul>
 

@@ -11,6 +11,6 @@ function fromFlag(bool $long): \DateInterval {
     return new \DateInterval($spec);
 }
 function onlyLiteral(): \DateInterval {
-    $spec = <error descr="Malformed DateInterval specification.">'P1X'</error>;
+    $spec = <error descr="Fix the DateInterval specification: it is malformed.">'P1X'</error>;
     return new \DateInterval($spec);
 }

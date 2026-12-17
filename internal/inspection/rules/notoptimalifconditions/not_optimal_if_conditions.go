@@ -21,7 +21,7 @@ const (
 	notOptimalAndMsg        = "Use '&&' instead of 'and'."
 	notOptimalOrMsg         = "Use '||' instead of 'or'."
 	notOptimalEqualityMsg   = "Equality check on a value also tested with instanceof; verify the logic."
-	notOptimalInstanceofMsg = "Redundant instanceof: another check on the same value already covers this type."
+	notOptimalInstanceofMsg = "Remove this instanceof check: another check on the same value already covers this type."
 )
 
 func (notOptimalIfConditions) ID() string               { return "NotOptimalIfConditions" }

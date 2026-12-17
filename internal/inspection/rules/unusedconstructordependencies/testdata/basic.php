@@ -22,14 +22,14 @@ class Mailer
     public function __construct($transport, $logger, $label, $clock, $limit)
     {
         $this->transport = $transport;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->logger</weak_warning> = $logger;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->logger</weak_warning> = $logger;
         $this->logger->info('ready');
         $this->label = $label;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->retries</weak_warning> = 3;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->retries</weak_warning> = $this->retries + 1;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->retries</weak_warning> = 3;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->retries</weak_warning> = $this->retries + 1;
         $register = function () { $this->hook = true; };
         $this->clock = $clock;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->limit</weak_warning> = $limit;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->limit</weak_warning> = $limit;
         $this->debug = false;
     }
 

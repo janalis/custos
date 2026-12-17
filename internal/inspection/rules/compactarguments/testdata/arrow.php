@@ -1,8 +1,8 @@
 <?php
 function totals(array $rows, $tax) {
     $total = array_sum($rows);
-    $make = fn($extra) => compact('total', 'tax', 'extra', <error descr="Variable '$later' may be undefined when compact() runs.">'later'</error>);
-    $nested = fn() => fn() => compact('rows', <error descr="Variable '$nope' may be undefined when compact() runs.">'nope'</error>);
+    $make = fn($extra) => compact('total', 'tax', 'extra', <error descr="Define '$later' before calling compact(): it may be undefined there.">'later'</error>);
+    $nested = fn() => fn() => compact('rows', <error descr="Define '$nope' before calling compact(): it may be undefined there.">'nope'</error>);
     $later = 1;
     return [$make, $nested];
 }

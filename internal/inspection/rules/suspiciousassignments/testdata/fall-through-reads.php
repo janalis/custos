@@ -19,7 +19,7 @@ function runSteps(int $from): int {
             report($errors);
         case 4:
             $errors = checkFourth();
-            <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$note</error> = 'four';
+            <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$note</error> = 'four';
             [$errors, $extra] = pair();
             return count($errors) + $extra;
     }
@@ -34,6 +34,6 @@ function legacyAll(string $a, $b = null): array {
     return \func_get_args();
 }
 function nestedOnly(string $a, $b = null) {
-    <error descr="Parameter is overwritten before its value is used.">$b</error> = 'x';
+    <error descr="Read the parameter before overwriting it: its passed value is never used.">$b</error> = 'x';
     return static function () use ($b) { return \func_get_args(); };
 }

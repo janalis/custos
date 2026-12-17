@@ -138,10 +138,10 @@ invalid.
 
 - Invalid format: range = the format argument expression `A` as written in
   the call (the literal, or the variable/constant/property expression that
-  resolved to it). Severity: error. Message: `Malformed format string.`
+  resolved to it). Severity: error. Message: `Fix the format string: it is malformed.`
 - Argument count: range = the function **name token only** (e.g. `sprintf`),
   not the parentheses or arguments. Severity: error. Message:
-  `This call needs {expected} argument(s) in total.`
+  `Pass {expected} argument(s) in total: the format string requires that many.`
 
 ## Fix
 
@@ -170,16 +170,16 @@ class Report
     public function render($fh, $name, $total, $raw)
     {
         $fmt = '%%%s=%x';
-        echo <error descr="This call needs 3 argument(s) in total.">sprintf</error>($fmt, $name);
-        <error descr="This call needs 4 argument(s) in total.">fprintf</error>($fh, self::ROW, $name, $total, $raw);
-        echo <error descr="This call needs 3 argument(s) in total.">sprintf</error>(self::$line, $name);
-        echo <error descr="This call needs 2 argument(s) in total.">sprintf</error>($this->head);
-        echo sprintf(<error descr="Malformed format string.">'50 %, total %s'</error>, $name);
-        <error descr="This call needs 4 argument(s) in total.">sscanf</error>($raw, '%d-%d', $a);
+        echo <error descr="Pass 3 argument(s) in total: the format string requires that many.">sprintf</error>($fmt, $name);
+        <error descr="Pass 4 argument(s) in total: the format string requires that many.">fprintf</error>($fh, self::ROW, $name, $total, $raw);
+        echo <error descr="Pass 3 argument(s) in total: the format string requires that many.">sprintf</error>(self::$line, $name);
+        echo <error descr="Pass 2 argument(s) in total: the format string requires that many.">sprintf</error>($this->head);
+        echo sprintf(<error descr="Fix the format string: it is malformed.">'50 %, total %s'</error>, $name);
+        <error descr="Pass 4 argument(s) in total: the format string requires that many.">sscanf</error>($raw, '%d-%d', $a);
 
         echo sprintf('%05.2f %s', $total, $name);
         echo sprintf("%2\$'#8s %1\$s", $name, $total);
-        echo <error descr="This call needs 3 argument(s) in total.">sprintf</error>('%2$s %1$s', $name);
+        echo <error descr="Pass 3 argument(s) in total: the format string requires that many.">sprintf</error>('%2$s %1$s', $name);
         [$x, $y] = sscanf($raw, '%d-%d');
         $parts = fscanf($fh, '%s %s');
         store(sscanf($raw, '%s'));

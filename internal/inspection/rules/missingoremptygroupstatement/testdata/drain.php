@@ -7,9 +7,9 @@ function drain(Iterator $chunks, iterable $items, array $rows, \ArrayObject $bag
     foreach ($bag as $b) {}
     foreach (gen() as $v) {
     }
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($rows as $row) {}
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($unknown as $u) {}
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ([new ArrayIterator([])] as $it) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($rows as $row) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($unknown as $u) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ([new ArrayIterator([])] as $it) {}
 }
 
 function gen(): Generator { yield 1; }

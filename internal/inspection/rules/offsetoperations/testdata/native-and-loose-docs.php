@@ -23,7 +23,7 @@ function useQuery(): void
 
 function nativeScalar(int|array $v): void
 {
-    echo <error descr="'$v' does not support offset access (types: array|int).">$v['k']</error>;
+    echo <error descr="Remove the offset access on '$v': its types (array|int) do not support it.">$v['k']</error>;
 }
 
 /**
@@ -31,7 +31,7 @@ function nativeScalar(int|array $v): void
  */
 function wrongDoc($o): void
 {
-    echo <error descr="'$o' does not support offset access (types: \stdClass).">$o['k']</error>;
+    echo <error descr="Remove the offset access on '$o': its types (\stdClass) do not support it.">$o['k']</error>;
 }
 
 function moreNative(Dom\TokenList $tokens, Dom\DtdNamedNodeMap $entities, PDORow $row)

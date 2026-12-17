@@ -313,7 +313,7 @@ walk for this name, *skip* goes to the next usage:
   variable); strategy B — the `->` operator token between the nullable call
   and the next method name.
 - Severity: warning.
-- Message: `Possible null dereference.`
+- Message: `Check for null before dereferencing: this value may be null.`
 
 ## Fix
 
@@ -339,14 +339,14 @@ class Node
     public function take(Node $n) {}
     public function walk(?Node $head, Node $tail = null, ?int $count = null, Node $plain, $loose = null)
     {
-        <warning descr="Possible null dereference.">$head</warning>->value = 1;
-        <warning descr="Possible null dereference.">$head</warning>();
+        <warning descr="Check for null before dereferencing: this value may be null.">$head</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$head</warning>();
         if ($head === null) {
             return;
         }
         $head->value = 2;
 
-        $x = clone <warning descr="Possible null dereference.">$tail</warning>;
+        $x = clone <warning descr="Check for null before dereferencing: this value may be null.">$tail</warning>;
         $this->take($tail);
         echo $tail->value ?? 'none';
         if (isset($tail->value['a'])) {}
@@ -360,12 +360,12 @@ class Node
 
     public function chain()
     {
-        $this->next()<warning descr="Possible null dereference.">-></warning>next();
+        $this->next()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>next();
         if ($this->next() != null) {
             $this->next()->next();
         }
         $n = $this->next();
-        <warning descr="Possible null dereference.">$n</warning>->next();
+        <warning descr="Check for null before dereferencing: this value may be null.">$n</warning>->next();
         $n['k'];
         $n = new Node();
         $n->value = 0;
@@ -380,19 +380,19 @@ class Node
         }
 
         $probe = $this->next();
-        <warning descr="Possible null dereference.">$probe</warning>->value = 1;
-        $probe = <warning descr="Possible null dereference.">$probe</warning>->next();
+        <warning descr="Check for null before dereferencing: this value may be null.">$probe</warning>->value = 1;
+        $probe = <warning descr="Check for null before dereferencing: this value may be null.">$probe</warning>->next();
     }
 
     public function refill(Node $left = null, ?Node $right, Node $up = null)
     {
         $left = $left ?: null;
-        <warning descr="Possible null dereference.">$left</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$left</warning>->value = 1;
 
         $right = $right ?? null;
-        <warning descr="Possible null dereference.">$right</warning>->next();
+        <warning descr="Check for null before dereferencing: this value may be null.">$right</warning>->next();
 
-        $up = <warning descr="Possible null dereference.">$up</warning>->next();
+        $up = <warning descr="Check for null before dereferencing: this value may be null.">$up</warning>->next();
     }
 
     /** @param Node[] $list */
@@ -400,7 +400,7 @@ class Node
     {
         foreach ($list as $item) {
             $item = $item->next();      // declaring statement of local $item: right side exempt
-            <warning descr="Possible null dereference.">$item</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$item</warning>->value = 1;
         }
     }
 

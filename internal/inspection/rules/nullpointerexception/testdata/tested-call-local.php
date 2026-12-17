@@ -35,10 +35,10 @@ function testedElsewhere(Shelf $s, Shelf $t): void
         $t->tidy();
     }
     $top = $s->top();
-    <warning descr="Possible null dereference.">$top</warning>->tidy();
+    <warning descr="Check for null before dereferencing: this value may be null.">$top</warning>->tidy();
     $local = $s->top();
     if (null !== $s->top()) {
-        <warning descr="Possible null dereference.">$local</warning>->tidy();
+        <warning descr="Check for null before dereferencing: this value may be null.">$local</warning>->tidy();
     }
     $plain = $s;
     $plain->tidy();

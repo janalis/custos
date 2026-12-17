@@ -82,7 +82,7 @@ function passedByValue(int $n)
         return $n * 2;
     };
     echo abs($n), valueHelper($n), $copy, $twice();
-    return <error descr="'$n' does not support offset access (types: int).">$n[0]</error>;
+    return <error descr="Remove the offset access on '$n': its types (int) do not support it.">$n[0]</error>;
 }
 
 function unresolvedArgument(int $n)
@@ -94,12 +94,12 @@ function unresolvedArgument(int $n)
 function namedByValue(int $n)
 {
     preg_match(pattern: '/x/', subject: $n);
-    return <error descr="'$n' does not support offset access (types: int).">$n[0]</error>;
+    return <error descr="Remove the offset access on '$n': its types (int) do not support it.">$n[0]</error>;
 }
 
 function notAVariable(array $rows)
 {
-    return <error descr="'count($rows)' does not support offset access (types: int).">count($rows)[0]</error>;
+    return <error descr="Remove the offset access on 'count($rows)': its types (int) do not support it.">count($rows)[0]</error>;
 }
 
 function namedReferenceAfterRead(float $number)

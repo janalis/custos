@@ -65,7 +65,7 @@ modified earlier — the `unset()` is still reported.
   reported separately.
 - Severity: info (rendered as an "unused" highlight; fixture markup
   `weak_warning`).
-- Message: `Unsetting a parameter only drops the local variable; this unset() is pointless.`
+- Message: `Remove this unset(): unsetting a parameter only drops the local variable.`
 
 ## Fix
 
@@ -92,9 +92,9 @@ function consume(array &$queue, $item, ...$rest)
     unset($queue['head']);
     unset($seen, $registry);
     unset($item);
-    unset($seen, <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">$rest</weak_warning>);
+    unset($seen, <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">$rest</weak_warning>);
     unset(
-        <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">$queue</weak_warning>,
+        <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">$queue</weak_warning>,
         $item
     );
 
@@ -115,7 +115,7 @@ class Pool
     public function release($handle)
     {
         $handle = null;
-        <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($handle);</weak_warning>
+        <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($handle);</weak_warning>
     }
 }
 ```

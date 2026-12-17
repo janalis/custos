@@ -30,5 +30,5 @@ function build(Factory $f, ?Repository $repo, ?Factory $other)
     $all = $other?->all() ?? [];
     // iterable includes array
     foreach ($f->rows() ?? [] as $row) {}
-    $bad = <weak_warning descr="Operand types of '??' do not match ([\Repository] vs [array]).">$repo ?? []</weak_warning>;
+    $bad = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Repository] vs [array]).">$repo ?? []</weak_warning>;
 }

@@ -53,7 +53,7 @@ Only active when the configured target PHP version is **below 7.1**
   of `date_time_set()` — whatever expression it is (literal, `null`,
   variable, …).
 - Severity: error.
-- Message: `Microseconds argument requires PHP 7.1+; on this version the call returns false.`
+- Message: `Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.`
 
 ## Fix
 
@@ -81,12 +81,12 @@ class Clock extends DateTime {}
 
 function rewind_clock(DateTime $d, Clock $c, DateTimeImmutable $i, $usec)
 {
-    $d->setTime(8, 30, 0, <error descr="Microseconds argument requires PHP 7.1+; on this version the call returns false.">$usec</error>);
-    $c->setTime(8, 30, 0, <error descr="Microseconds argument requires PHP 7.1+; on this version the call returns false.">250</error>);
+    $d->setTime(8, 30, 0, <error descr="Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.">$usec</error>);
+    $c->setTime(8, 30, 0, <error descr="Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.">250</error>);
     $d->setTime(8, 30, 0);
     $i->setTime(8, 30, 0, 250);
-    date_time_set($d, 8, 30, 0, <error descr="Microseconds argument requires PHP 7.1+; on this version the call returns false.">0</error>);
-    \date_time_set($d, 8, 30, 0, <error descr="Microseconds argument requires PHP 7.1+; on this version the call returns false.">null</error>);
+    date_time_set($d, 8, 30, 0, <error descr="Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.">0</error>);
+    \date_time_set($d, 8, 30, 0, <error descr="Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.">null</error>);
     date_time_set($d, 8, 30, 0);
 }
 ```

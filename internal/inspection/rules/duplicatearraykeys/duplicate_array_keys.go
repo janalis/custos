@@ -15,7 +15,7 @@ type duplicateArrayKeys struct{}
 
 const (
 	duplicateArrayPairMsg = "Same key and value already present; remove this entry."
-	duplicateArrayKeyMsg  = "Key already used earlier; the earlier entry is overwritten."
+	duplicateArrayKeyMsg  = "Use a unique key: this one is already used, so the earlier entry is overwritten."
 )
 
 func (duplicateArrayKeys) ID() string               { return "DuplicateArrayKeys" }

@@ -80,7 +80,7 @@ to the `if`.
   be reported.
 - Severity: info (weak warning).
 - Message (D1): "Use a braced block for the body of this construct."
-- Message (D2): "This construct has an empty body block."
+- Message (D2): "Fill or remove this construct: its body block is empty."
 
 ## Fix
 
@@ -169,11 +169,11 @@ With `REPORT_EMPTY_BODY` = true (default):
 
 ```php
 <?php
-<weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($queue as $job) {
+<weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($queue as $job) {
     // nothing yet
 }
-<weak_warning descr="This construct has an empty body block.">while</weak_warning> ($polling) {}
-if ($ready) { start(); } <weak_warning descr="This construct has an empty body block.">else</weak_warning> { }
+<weak_warning descr="Fill or remove this construct: its body block is empty.">while</weak_warning> ($polling) {}
+if ($ready) { start(); } <weak_warning descr="Fill or remove this construct: its body block is empty.">else</weak_warning> { }
 if ($ready) { ; }            // not empty: contains an empty statement
 ```
 

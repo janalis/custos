@@ -11,11 +11,11 @@ class Dispatcher
     {
         $this->handler = $handler;
         $this->onError = fn($e) => $this->handler->handle($e);
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->hook</weak_warning> = false;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->hook</weak_warning> = false;
         $register = function () { $this->hook = true; };
         $this->counter = 0;
         $tick = function () { $this->counter++; };
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->plain</weak_warning> = $plain;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->plain</weak_warning> = $plain;
     }
 }
 
@@ -52,7 +52,7 @@ class Snapshot
 
     public function __construct($name)
     {
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->name</weak_warning> = $name;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->name</weak_warning> = $name;
         $this->state = get_object_vars($this);
     }
 }

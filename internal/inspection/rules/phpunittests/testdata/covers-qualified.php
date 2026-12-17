@@ -18,6 +18,6 @@ namespace Shop\Tests\Mail {
         public function testDispatches() {}
 
         /** @covers Mail\Missing::dispatch */
-        public function <error descr="The @covers target 'Mail\Missing::dispatch' cannot be resolved.">testMissing</error>() {}
+        public function <error descr="Point @covers at an existing target: 'Mail\Missing::dispatch' cannot be resolved.">testMissing</error>() {}
     }
 }

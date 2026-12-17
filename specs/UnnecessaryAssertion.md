@@ -190,7 +190,7 @@ parentheses stripped first):
   - ANY: the `expects` argument expression exactly (e.g. `$this->any()`).
 - Severity: info (weak warning) for both.
 - Messages (our wording):
-  - TYPED: `The declared return type already guarantees this; the assertion can go.`
+  - TYPED: `Remove this assertion: the declared return type already guarantees it.`
   - ANY: `expects(any()) verifies nothing; drop the expects() call.`
 
 ## Fix
@@ -257,11 +257,11 @@ abstract class CartTest
 
     public function testTyped(bool $flag)
     {
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertNull($this->flush())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">self::assertEmpty($this->flush())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, $this->cart())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('object', $this->cart())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInternalType('object', $this->cart())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertNull($this->flush())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">self::assertEmpty($this->flush())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, $this->cart())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('object', $this->cart())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInternalType('object', $this->cart())</weak_warning>;
         $this->assertInternalType('array', $this->cart());
         $this->assertInstanceOf(\ArrayObject::class, $this->cart());
         $this->assertInstanceOf(Cart::class, $this->maybeCart());
@@ -269,7 +269,7 @@ abstract class CartTest
         $this->assertNull($this->anything());
 
         $made = $this->cart();
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, $made)</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, $made)</weak_warning>;
 
         $either = $flag ? $this->cart() : $this->flush();
         $this->assertNull($either);

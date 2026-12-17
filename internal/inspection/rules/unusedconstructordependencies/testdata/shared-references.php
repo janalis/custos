@@ -10,7 +10,7 @@ class Collector
     {
         // Holding references makes clones share $data and $count.
         $this->roots = [&$this->data, &$this->count];
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->copies</weak_warning> = [$seed, 'key' => $this->count];
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->copies</weak_warning> = [$seed, 'key' => $this->count];
     }
 
     public function add($item): void

@@ -62,9 +62,9 @@ function has_city(array $order, $customer)
 Reported:
 
 <ul>
-<li>line 5: Redundant isset() argument: a deeper array access already covers it.</li>
-<li>line 6: Redundant isset() argument: a deeper array access already covers it.</li>
-<li>line 8: Redundant isset() argument: a deeper array access already covers it.</li>
+<li>line 5: Remove this isset() argument: a deeper array access already covers it.</li>
+<li>line 6: Remove this isset() argument: a deeper array access already covers it.</li>
+<li>line 8: Remove this isset() argument: a deeper array access already covers it.</li>
 </ul>
 
 ## PHP versions

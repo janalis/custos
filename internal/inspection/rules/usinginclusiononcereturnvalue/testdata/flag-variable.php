@@ -34,7 +34,7 @@ function loadFlagInCondition(string $file)
 
 function loadConfig(string $file)
 {
-    $config = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">require_once $file</error>;
+    $config = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">require_once $file</error>;
     if (!$config) {
         return [];
     }
@@ -43,22 +43,22 @@ function loadConfig(string $file)
 
 function loadAppended(string $file)
 {
-    $all = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $all = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     $all[] = 'x';
     $all .= 'y';
 }
 
 function loadAssignedUse(string $file)
 {
-    echo $v = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    echo $v = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     $w = &$v;
-    $$file = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
-    $x .= <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
-    $y = &<error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
-    $o->p = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $$file = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $x .= <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $y = &<error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $o->p = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
 }
 
-$app = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">require_once __DIR__ . '/bootstrap/app.php'</error>;
+$app = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">require_once __DIR__ . '/bootstrap/app.php'</error>;
 $app->run();
 $loaded = include_once 'helpers.php';
 if (!$loaded) {
@@ -69,18 +69,18 @@ if (!$loaded) {
 function loadGlobal(string $file)
 {
     global $config;
-    $config = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $config = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
 }
 
 function loadStatic(string $file)
 {
     static $cache;
-    $cache = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $cache = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
 }
 
 function loadInto(string $file, &$out)
 {
-    $out = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $out = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
 }
 
 function loadIntoCopy(string $file, &$out, $copy)
@@ -90,19 +90,19 @@ function loadIntoCopy(string $file, &$out, $copy)
 
 function loadCompact(string $file)
 {
-    $x = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $x = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     return compact('x');
 }
 
 function loadDefinedVars(string $file)
 {
-    $x = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $x = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     return \get_defined_vars();
 }
 
 function loadVariableVariable(string $file, string $name)
 {
-    $x = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $x = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     if ($x) {
         return $$name;
     }
@@ -110,13 +110,13 @@ function loadVariableVariable(string $file, string $name)
 
 function loadEval(string $file, string $code)
 {
-    $x = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $x = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     eval($code);
 }
 
 function loadForTemplate(string $file)
 {
-    $data = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $data = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     include 'template.php';
 }
 
@@ -133,7 +133,7 @@ function loadWithFallback(string $a, string $b)
 }
 
 $byRef = function (string $file) use ($plain, &$shared) {
-    $shared = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $shared = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
 };
 $byValue = function (string $file) use (&$shared, $plain) {
     $plain = include_once $file;

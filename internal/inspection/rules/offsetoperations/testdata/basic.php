@@ -14,8 +14,8 @@ function demo(array $rows, int $limit) {
     $title[] = 'x';
 
     $count = 10;
-    <error descr="'$count' does not support offset access (types: int).">$count[2]</error> = 1;
-    <error descr="'$limit' does not support offset access (types: int).">$limit[0]</error>;
+    <error descr="Remove the offset access on '$count': its types (int) do not support it.">$count[2]</error> = 1;
+    <error descr="Remove the offset access on '$limit': its types (int) do not support it.">$limit[0]</error>;
 
     $reg = new Registry();
     echo $reg['db'];
@@ -25,5 +25,5 @@ function demo(array $rows, int $limit) {
     $dyn[<error descr="Index of type \ArrayObject does not fit the accepted string|int.">new ArrayObject()</error>] = 1;
 
     $plain = new DateTime();
-    <error descr="'$plain' does not support offset access (types: \DateTime).">$plain[]</error> = 1;
+    <error descr="Remove the offset access on '$plain': its types (\DateTime) do not support it.">$plain[]</error> = 1;
 }

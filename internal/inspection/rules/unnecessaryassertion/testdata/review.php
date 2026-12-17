@@ -70,12 +70,12 @@ abstract class DepotTest
     {
         // `self` is the declaring class, `static` the receiver's.
         $this->assertInstanceOf(Leaf::class, $leaf->root());
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Node::class, $leaf->root())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Leaf::class, $leaf->same())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Chain::class, $chain->next())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Node::class, $leaf->root())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Leaf::class, $leaf->same())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Chain::class, $chain->next())</weak_warning>;
         // In a trait, `self` is the class importing it.
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Builder::class, $builder->tap())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Builder::class, $sub->tap())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Builder::class, $builder->tap())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Builder::class, $sub->tap())</weak_warning>;
         $this->assertInstanceOf(SubBuilder::class, $sub->tap());
         $this->assertInstanceOf(Fluent::class, $builder->tap());
         // Reached without an importing class, `self` stays unresolved.
@@ -148,7 +148,7 @@ abstract class DepotTest
         fill($r);
         $s = $q;
         $t = $r;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Crate::class, $s)</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Crate::class, $s)</weak_warning>;
         $this->assertInstanceOf(Crate::class, $t);
         $u = nothing();
         $u .= 'x';
@@ -169,11 +169,11 @@ abstract class DepotTest
         new Holder($a);
         new Bare($a);
         $this->assertNotNull($a);
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Crate::class, $a)</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Crate::class, $a)</weak_warning>;
         $b = nothing();
         $rows[$b] = 1;
         $other = &$rows;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertNull($b)</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertNull($b)</weak_warning>;
     }
 
     public function testMatchers(?Request $maybe)

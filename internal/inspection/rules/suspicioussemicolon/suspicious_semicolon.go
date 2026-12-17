@@ -9,7 +9,7 @@ import (
 // if/elseif/else clause or a loop.
 type suspiciousSemicolon struct{}
 
-const suspiciousSemicolonMsg = "This ';' is the entire body of the statement; probably unintended."
+const suspiciousSemicolonMsg = "Remove this ';': it is the entire body of the statement."
 
 func (suspiciousSemicolon) ID() string { return "SuspiciousSemicolon" }
 func (suspiciousSemicolon) Kinds() []syntax.NodeKind {

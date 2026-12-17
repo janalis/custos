@@ -19,6 +19,6 @@ class RegistryTest extends \PHPUnit\Framework\TestCase
             ->addMethods(['findOneByNom'])
             ->getMock();
         $registry->method('findOneByNom')->willReturn(null);
-        $registry->method(<error descr="The mocked class has no such method.">'findAll'</error>)->willReturn(null);
+        $registry->method(<error descr="Mock an existing method: the mocked class has no such method.">'findAll'</error>)->willReturn(null);
     }
 }

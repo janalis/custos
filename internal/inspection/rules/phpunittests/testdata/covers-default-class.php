@@ -21,11 +21,11 @@ namespace Shop\Tests {
         public function testFallsBackToFunctions() {}
 
         /** @covers ::recall */
-        public function <error descr="The @covers target '::recall' cannot be resolved.">testRecalls</error>() {}
+        public function <error descr="Point @covers at an existing target: '::recall' cannot be resolved.">testRecalls</error>() {}
     }
 
     class PlainTest {
         /** @covers ::dispatch */
-        public function <error descr="The @covers target '::dispatch' cannot be resolved.">testNoDefaultClass</error>() {}
+        public function <error descr="Point @covers at an existing target: '::dispatch' cannot be resolved.">testNoDefaultClass</error>() {}
     }
 }

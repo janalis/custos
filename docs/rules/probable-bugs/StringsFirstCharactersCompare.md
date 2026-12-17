@@ -59,10 +59,10 @@ function route(string $uri)
 Reported:
 
 <ul>
-<li>line 5: Length 4 does not match the 5-character literal.</li>
-<li>line 6: Length 9 does not match the 6-character literal.</li>
-<li>line 7: Length 6 does not match the 5-character literal.</li>
-<li>line 8: Length -1 does not match the 4-character literal.</li>
+<li>line 5: Use length 5: 4 does not match the 5-character literal.</li>
+<li>line 6: Use length 6: 9 does not match the 6-character literal.</li>
+<li>line 7: Use length 5: 6 does not match the 5-character literal.</li>
+<li>line 8: Use length 4: -1 does not match the 4-character literal.</li>
 </ul>
 
 ## PHP versions

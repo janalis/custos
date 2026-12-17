@@ -28,7 +28,7 @@ class Dispatcher
 
     public function plain($tmp): void
     {
-        <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($tmp);</weak_warning>
+        <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($tmp);</weak_warning>
         $f = function () { include 'x.php'; };
     }
 }
@@ -62,6 +62,6 @@ function exposedEarly($value, $path)
 // A static property fetched by a computed name does not read local variables.
 function staticByName($value, $name)
 {
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($value);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($value);</weak_warning>
     return Registry::$$name;
 }

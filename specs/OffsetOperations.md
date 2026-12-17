@@ -136,7 +136,7 @@ a container `C`):
   - D7: the index expression `I` only, without the brackets.
 - Severity: error.
 - Messages:
-  - D6: `'{C}' does not support offset access (types: {S}).` — `{C}` is the
+  - D6: `Remove the offset access on '{C}': its types ({S}) do not support it.` — `{C}` is the
     container source text.
   - D7: `Index of type {types} does not fit the accepted {allowed}.`
 
@@ -173,7 +173,7 @@ function demo(array $rows, int $limit) {
     $title[] = 'x';
 
     $count = 10;
-    <error descr="'$count' does not support offset access (types: int).">$count[2]</error> = 1;
+    <error descr="Remove the offset access on '$count': its types (int) do not support it.">$count[2]</error> = 1;
 
     $reg = new Registry();
     echo $reg['db'];
@@ -183,7 +183,7 @@ function demo(array $rows, int $limit) {
     $dyn[<error descr="Index of type \ArrayObject does not fit the accepted string|int.">new ArrayObject()</error>] = 1;
 
     $plain = new DateTime();
-    <error descr="'$plain' does not support offset access (types: \DateTime).">$plain[]</error> = 1;
+    <error descr="Remove the offset access on '$plain': its types (\DateTime) do not support it.">$plain[]</error> = 1;
 
     foreach ($rows as $k => $v) {
         echo $k[0];

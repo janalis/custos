@@ -75,9 +75,9 @@ $top = $undefinedAtTop ?? 1;
 Reported:
 
 <ul>
-<li>line 7: Variable &#39;$sum&#39; is not defined in this scope.</li>
-<li>line 8: Variable &#39;$cache&#39; is not defined in this scope.</li>
-<li>line 9: Variable &#39;$nil&#39; is not defined in this scope.</li>
+<li>line 7: Define &#39;$sum&#39; before checking it: it is not defined in this scope.</li>
+<li>line 8: Define &#39;$cache&#39; before checking it: it is not defined in this scope.</li>
+<li>line 9: Define &#39;$nil&#39; before checking it: it is not defined in this scope.</li>
 </ul>
 
 ## PHP versions

@@ -178,7 +178,7 @@ func (alterInForeach) checkUnset(ctx *analysis.Context, f *syntax.Foreach, name 
 			if boundByReference(syntax.EnclosingVariableScopeIn(ctx.File, f), name, u) {
 				return // E6: the unset releases a reference made elsewhere
 			}
-			ctx.ReportSeverity(v.Span(), diagnostic.SeverityInfo, "'$"+name+"' is not a reference here; unsetting it is unnecessary.")
+			ctx.ReportSeverity(v.Span(), diagnostic.SeverityInfo, "Remove this unset(): '$"+name+"' is not a reference here.")
 		}
 	}
 }

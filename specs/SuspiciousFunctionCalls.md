@@ -50,7 +50,7 @@ should have been a different variable.
 - Range: the whole call, from the start of the name (including any namespace
   qualifier) to the closing `)`.
 - Severity: error.
-- Message: `Both compared strings are the same expression; one of them is probably wrong.`
+- Message: `Fix one of the compared strings: both are the same expression.`
 
 ## Fix
 
@@ -69,9 +69,9 @@ No gating.
 ```php
 <?php
 function verify(string $token, string $expected, array $row) {
-    $a = <error descr="Both compared strings are the same expression; one of them is probably wrong.">hash_equals($token, $token)</error>;
-    $b = <error descr="Both compared strings are the same expression; one of them is probably wrong.">\strcasecmp($row['name'], $row[ 'name' ])</error>;
-    $c = <error descr="Both compared strings are the same expression; one of them is probably wrong.">substr_compare($token, $token, 0, 4)</error>;
+    $a = <error descr="Fix one of the compared strings: both are the same expression.">hash_equals($token, $token)</error>;
+    $b = <error descr="Fix one of the compared strings: both are the same expression.">\strcasecmp($row['name'], $row[ 'name' ])</error>;
+    $c = <error descr="Fix one of the compared strings: both are the same expression.">substr_compare($token, $token, 0, 4)</error>;
     $d = strncmp($token, $expected, 4);
     $e = strnatcmp($token, ($token));
     return [$a, $b, $c, $d, $e];

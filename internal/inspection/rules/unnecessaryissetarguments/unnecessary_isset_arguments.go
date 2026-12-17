@@ -80,7 +80,7 @@ func anyEffect(args []syntax.Expr) bool {
 func reportIssetArg(ctx *analysis.Context, m syntax.Expr, last bool) {
 	f := ctx.File
 	span := m.Span()
-	ctx.Report(span, "Redundant isset() argument: a deeper array access already covers it.", diagnostic.Fix{
+	ctx.Report(span, "Remove this isset() argument: a deeper array access already covers it.", diagnostic.Fix{
 		Title: "Remove the argument",
 		Edits: func() []diagnostic.TextEdit {
 			// isset() arguments are always comma-separated (the parser

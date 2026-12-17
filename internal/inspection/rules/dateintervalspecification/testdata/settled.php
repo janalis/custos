@@ -5,7 +5,7 @@ function collect(...$all) { return $all; }
 
 // Reads that cannot rewrite the variable keep the report.
 function byValue() {
-    $s = <error descr="Malformed DateInterval specification.">'1W'</error>;
+    $s = <error descr="Fix the DateInterval specification: it is malformed.">'1W'</error>;
     logSpec($s);
     logSpec(extra: $s, spec: 'a');
     logSpec('a', 'b', $s);
@@ -26,13 +26,13 @@ function unresolvedWriter() {
     return new DateInterval($s);
 }
 function throughCopies($flag) {
-    $base = <error descr="Malformed DateInterval specification.">'2 days'</error>;
+    $base = <error descr="Fix the DateInterval specification: it is malformed.">'2 days'</error>;
     $mid = $flag ? $base : ($base);
     $s = $mid ?: $base;
     $s = $s ?? $mid;
     return new DateInterval($s);
 }
 function chained() {
-    $a = $b = <error descr="Malformed DateInterval specification.">'P1'</error>;
+    $a = $b = <error descr="Fix the DateInterval specification: it is malformed.">'P1'</error>;
     return new DateInterval($a);
 }

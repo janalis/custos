@@ -358,7 +358,7 @@ Messages (our wording):
 - D1: `Cheaper check placed after a costlier one; evaluate it first.`
 - D2: `Use '&&' instead of 'and'.` / `Use '||' instead of 'or'.`
 - D3: `Equality check on a value also tested with instanceof; verify the logic.`
-- D4: `Redundant instanceof: another check on the same value already covers this type.`
+- D4: `Remove this instanceof check: another check on the same value already covers this type.`
 
 ## Fix
 
@@ -442,8 +442,8 @@ if ($node instanceof Leaf || $node === null) {}
 interface Shape {}
 class Circle implements Shape {}
 class Ring extends Circle {}
-if ($s instanceof Shape || <warning descr="Redundant instanceof: another check on the same value already covers this type.">$s instanceof Ring</warning>) {}
-if ($s instanceof Circle && <warning descr="Redundant instanceof: another check on the same value already covers this type.">$s instanceof Shape</warning>) {}
+if ($s instanceof Shape || <warning descr="Remove this instanceof check: another check on the same value already covers this type.">$s instanceof Ring</warning>) {}
+if ($s instanceof Circle && <warning descr="Remove this instanceof check: another check on the same value already covers this type.">$s instanceof Shape</warning>) {}
 if ($s instanceof Circle || $t instanceof Shape) {}
 ```
 

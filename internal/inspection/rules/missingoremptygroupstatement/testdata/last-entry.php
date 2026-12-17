@@ -16,16 +16,16 @@ function referenced(array $keys, $redis)
 
 function referencedUnused(array $keys, array $other, array $more)
 {
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($keys as &$key) {}
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($more as $plain) {}
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($other['k'] as &$entry) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($keys as &$key) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($more as $plain) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($other['k'] as &$entry) {}
     return [$more, $other];
 }
 
 function unused(array $items)
 {
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($items as $key => $item) {}
-    <weak_warning descr="This construct has an empty body block.">foreach</weak_warning> ($items as $other) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($items as $key => $item) {}
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">foreach</weak_warning> ($items as $other) {}
     echo $items;
 }
 

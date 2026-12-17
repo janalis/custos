@@ -228,7 +228,7 @@ func (offsetOperations) Check(ctx *analysis.Context, n syntax.Node) {
 		if offsetDynamicElement(access.Var) && (offsetHas(s, "array") || offsetHas(s, "string")) { // E10
 			return
 		}
-		ctx.ReportNode(access, "'"+ctx.Text(access.Var)+"' does not support offset access (types: "+strings.Join(s, "|")+").")
+		ctx.ReportNode(access, "Remove the offset access on '"+ctx.Text(access.Var)+"': its types ("+strings.Join(s, "|")+") do not support it.")
 		return
 	}
 

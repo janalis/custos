@@ -45,13 +45,13 @@ function intervals($mode)
 Reported:
 
 <ul>
-<li>line 6: Malformed DateInterval specification.</li>
-<li>line 9: Malformed DateInterval specification.</li>
-<li>line 10: Malformed DateInterval specification.</li>
-<li>line 11: Malformed DateInterval specification.</li>
-<li>line 12: Malformed DateInterval specification.</li>
-<li>line 13: Malformed DateInterval specification.</li>
-<li>line 14: Malformed DateInterval specification.</li>
+<li>line 6: Fix the DateInterval specification: it is malformed.</li>
+<li>line 9: Fix the DateInterval specification: it is malformed.</li>
+<li>line 10: Fix the DateInterval specification: it is malformed.</li>
+<li>line 11: Fix the DateInterval specification: it is malformed.</li>
+<li>line 12: Fix the DateInterval specification: it is malformed.</li>
+<li>line 13: Fix the DateInterval specification: it is malformed.</li>
+<li>line 14: Fix the DateInterval specification: it is malformed.</li>
 </ul>
 
 ## PHP versions

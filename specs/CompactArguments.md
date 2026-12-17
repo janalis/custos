@@ -86,7 +86,7 @@ Visit every function call.
 - Range: the string literal argument (including its quotes) of the last
   occurrence of the name.
 - Severity: error.
-- Message: `Variable '${name}' may be undefined when compact() runs.` where
+- Message: `Define '${name}' before calling compact(): it may be undefined there.` where
   `{name}` is the raw literal content (so `'$total'` yields `'$$total'`).
 
 ## Fix
@@ -113,8 +113,8 @@ function summary($net, $tax)
         "tax",
         'gross',
         'discount',
-        <error descr="Variable '$discount' may be undefined when compact() runs.">'discount'</error>,
-        <error descr="Variable '$$gross' may be undefined when compact() runs.">'$gross'</error>,
+        <error descr="Define '$discount' before calling compact(): it may be undefined there.">'discount'</error>,
+        <error descr="Define '$$gross' before calling compact(): it may be undefined there.">'$gross'</error>,
         "{$gross}",
         $net
     );
@@ -122,7 +122,7 @@ function summary($net, $tax)
 
 function lateAssignment($unit)
 {
-    $payload = compact('unit', <error descr="Variable '$count' may be undefined when compact() runs.">'count'</error>);
+    $payload = compact('unit', <error descr="Define '$count' before calling compact(): it may be undefined there.">'count'</error>);
     $count = 3;
     return $payload;
 }
@@ -133,7 +133,7 @@ class Report
     {
         $title = 'Q3';
         $render = function () use ($title) {
-            return compact('title', <error descr="Variable '$footer' may be undefined when compact() runs.">'footer'</error>);
+            return compact('title', <error descr="Define '$footer' before calling compact(): it may be undefined there.">'footer'</error>);
         };
         return compact('title', 'render');
     }
@@ -141,7 +141,7 @@ class Report
 
 function render(array $data)
 {
-    $early = compact(<error descr="Variable '$title' may be undefined when compact() runs.">'title'</error>);
+    $early = compact(<error descr="Define '$title' before calling compact(): it may be undefined there.">'title'</error>);
     extract($data);
     return $early + compact('title', 'body');
 }
@@ -155,7 +155,7 @@ class Page
 
     public static function exportStatic()
     {
-        return compact(<error descr="Variable '$this' may be undefined when compact() runs.">'this'</error>);
+        return compact(<error descr="Define '$this' before calling compact(): it may be undefined there.">'this'</error>);
     }
 }
 

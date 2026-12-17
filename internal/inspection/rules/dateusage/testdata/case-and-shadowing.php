@@ -8,5 +8,5 @@ namespace App {
 }
 
 namespace {
-    echo Date('Y', <weak_warning descr="Redundant time() argument: date() uses the current time by default.">TIME()</weak_warning>);
+    echo Date('Y', <weak_warning descr="Remove the time() argument: date() uses the current time by default.">TIME()</weak_warning>);
 }

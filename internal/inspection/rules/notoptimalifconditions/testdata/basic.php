@@ -29,7 +29,7 @@ if ($node instanceof Leaf || $node === null) {}
 interface Shape {}
 class Circle implements Shape {}
 class Ring extends Circle {}
-if ($s instanceof Shape || <warning descr="Redundant instanceof: another check on the same value already covers this type.">$s instanceof Ring</warning>) {}
-if ($s instanceof Circle && <warning descr="Redundant instanceof: another check on the same value already covers this type.">$s instanceof Shape</warning>) {}
-if (<warning descr="Redundant instanceof: another check on the same value already covers this type.">$s instanceof Shape</warning> && $s instanceof Ring) {}
+if ($s instanceof Shape || <warning descr="Remove this instanceof check: another check on the same value already covers this type.">$s instanceof Ring</warning>) {}
+if ($s instanceof Circle && <warning descr="Remove this instanceof check: another check on the same value already covers this type.">$s instanceof Shape</warning>) {}
+if (<warning descr="Remove this instanceof check: another check on the same value already covers this type.">$s instanceof Shape</warning> && $s instanceof Ring) {}
 if ($s instanceof Circle || $t instanceof Shape) {}

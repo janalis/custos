@@ -86,7 +86,7 @@ Reported:
 <li>line 12: Use &#39;in_array(...)&#39; to test membership.</li>
 <li>line 14: Use &#39;in_array(...)&#39; to test membership.</li>
 <li>line 15: Use &#39;in_array(...)&#39; to test membership.</li>
-<li>line 16: array_search() cannot return true; this comparison never changes.</li>
+<li>line 16: Compare with false instead: array_search() never returns true, so this comparison never changes.</li>
 </ul>
 
 ## PHP versions

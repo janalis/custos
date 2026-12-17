@@ -115,15 +115,15 @@ function failure_markers(array|false $found, ?array $cached, string|false $line,
 Reported:
 
 <ul>
-<li>line 9: This write overwrites a value set in a previous case; a &#39;break&#39; may be missing.</li>
-<li>line 14: This write overwrites a value set in a previous case; a &#39;break&#39; may be missing.</li>
-<li>line 26: The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.</li>
-<li>line 27: The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.</li>
-<li>line 34: Parameter is overwritten before its value is used.</li>
+<li>line 9: Check for a missing &#39;break&#39;: this write overwrites a value set in a previous case.</li>
+<li>line 14: Check for a missing &#39;break&#39;: this write overwrites a value set in a previous case.</li>
+<li>line 26: Check the right-hand side: it repeats the compound assignment&#39;s target, likely a merge mistake.</li>
+<li>line 27: Check the right-hand side: it repeats the compound assignment&#39;s target, likely a merge mistake.</li>
+<li>line 34: Read the parameter before overwriting it: its passed value is never used.</li>
 <li>line 40: Did you mean &#39;-=&#39;? Fix the operator or the spacing.</li>
 <li>line 41: Did you mean &#39;!=&#39;? Fix the operator or the spacing.</li>
-<li>line 50: $mode is overwritten right after the &#39;if&#39;; an &#39;else&#39; may be missing.</li>
-<li>line 60: $count is overwritten right after being assigned.</li>
+<li>line 50: Check for a missing &#39;else&#39;: $mode is overwritten right after the &#39;if&#39;.</li>
+<li>line 60: Remove the earlier assignment: $count is overwritten right after being assigned.</li>
 <li>line 74: Destructure only arrays: this value is not one.</li>
 <li>line 75: Destructure only arrays: this value is not one.</li>
 <li>line 89: Destructure only arrays: this value is not one.</li>

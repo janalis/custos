@@ -42,10 +42,10 @@ function rewind_clock(DateTime $d, Clock $c, DateTimeImmutable $i, $usec)
 Reported:
 
 <ul>
-<li>line 9: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
-<li>line 10: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
-<li>line 13: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
-<li>line 14: Microseconds argument requires PHP 7.1+; on this version the call returns false.</li>
+<li>line 9: Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.</li>
+<li>line 10: Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.</li>
+<li>line 13: Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.</li>
+<li>line 14: Remove the microseconds argument: it requires PHP 7.1+, and on this version the call returns false.</li>
 </ul>
 
 ## PHP versions

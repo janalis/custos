@@ -66,8 +66,8 @@ Reported:
 <li>line 9: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
 <li>line 10: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
 <li>line 11: Call time() instead; mktime()/gmmktime() without arguments is deprecated.</li>
-<li>line 12: The is_dst argument is deprecated and was removed in PHP 7.0.</li>
-<li>line 13: The is_dst argument is deprecated and was removed in PHP 7.0.</li>
+<li>line 12: Remove the is_dst argument: it is deprecated and was removed in PHP 7.0.</li>
+<li>line 13: Remove the is_dst argument: it is deprecated and was removed in PHP 7.0.</li>
 </ul>
 
 ## PHP versions

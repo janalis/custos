@@ -113,10 +113,10 @@ class Gauge
 Reported:
 
 <ul>
-<li>line 9: Redundant final: the method cannot be overridden anyway.</li>
-<li>line 13: Redundant final: the method cannot be overridden anyway.</li>
-<li>line 24: Redundant final: the method cannot be overridden anyway.</li>
-<li>line 28: Redundant final: the method cannot be overridden anyway.</li>
+<li>line 9: Remove &#39;final&#39;: the method cannot be overridden anyway.</li>
+<li>line 13: Remove &#39;final&#39;: the method cannot be overridden anyway.</li>
+<li>line 24: Remove &#39;final&#39;: the method cannot be overridden anyway.</li>
+<li>line 28: Remove &#39;final&#39;: the method cannot be overridden anyway.</li>
 </ul>
 
 ## PHP versions

@@ -86,7 +86,7 @@ func (r properNullCoalescingOperatorUsage) Check(ctx *analysis.Context, n syntax
 		pncoCallableValue(ctx, b.Left, rt) || pncoCallableValue(ctx, b.Right, lt) || pncoLookups(b, lt, rt) {
 		return
 	}
-	ctx.Report(b.Span(), "Operand types of '??' do not match ("+pncoSetString(lt)+" vs "+pncoSetString(rt)+").")
+	ctx.Report(b.Span(), "Make the operand types of '??' compatible: they do not match ("+pncoSetString(lt)+" vs "+pncoSetString(rt)+").")
 }
 
 // typeSet returns the normalized types of e without null/static (D3).

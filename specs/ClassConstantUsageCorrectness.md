@@ -118,7 +118,7 @@ Consequences worth testing:
 - Range: the class name part `X` only (e.g. `Sub\cart` in `Sub\cart::class`,
   `\stdclass` including the leading backslash), not `::class`.
 - Severity: error.
-- Message: `Letter case of the class name differs from its declaration; ::class will return the wrong string.`
+- Message: `Write the class name as declared: its letter case differs, so ::class returns the wrong string.`
 
 ## Fix
 
@@ -147,10 +147,10 @@ namespace Storefront {
     use Catalog\Variant as Option;
 
     return [
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">Product</error>::class,
+        <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">Product</error>::class,
         OPTION::class,
         Option::class,
-        <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">Widgets\banner</error>::class,
+        <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">Widgets\banner</error>::class,
         Widgets\Banner::class,
     ];
 }
@@ -177,8 +177,8 @@ namespace Checkout {
         {
             return [
                 W\Banner::class,
-                <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">W\BANNER</error>::class,
-                <error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">\arrayobject</error>::class,
+                <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">W\BANNER</error>::class,
+                <error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">\arrayobject</error>::class,
                 \ArrayObject::class,
                 Promo::class,
                 self::class,
@@ -198,7 +198,7 @@ use ArrayObject as Bag;
 
 Bag::class;
 ArrayObject::class;
-<error descr="Letter case of the class name differs from its declaration; ::class will return the wrong string.">arrayObject</error>::class;
+<error descr="Write the class name as declared: its letter case differs, so ::class returns the wrong string.">arrayObject</error>::class;
 ```
 
 (Not reported: the plain import is spelled as declared, so `ArrayObject`

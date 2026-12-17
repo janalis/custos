@@ -1,5 +1,5 @@
 <?php
-class <warning descr="File name does not match the class name; autoloading may fail.">Widget</warning>
+class <warning descr="Name the file after the class: autoloading may fail otherwise.">Widget</warning>
 {
 }
 

@@ -16,7 +16,7 @@ type arraySearchUsedAsInArray struct{}
 
 const (
 	arraySearchMsg     = "Use 'in_array(...)' to test membership."
-	arraySearchTrueMsg = "array_search() cannot return true; this comparison never changes."
+	arraySearchTrueMsg = "Compare with false instead: array_search() never returns true, so this comparison never changes."
 )
 
 func (arraySearchUsedAsInArray) ID() string { return "ArraySearchUsedAsInArray" }

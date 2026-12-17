@@ -37,9 +37,9 @@ function audit()
 Reported:
 
 <ul>
-<li>line 5: Suppressed inspection not recognized: PhpLegacyCheckInspector.</li>
-<li>line 6: Suppressed inspection not recognized: TypoNameInspection.</li>
-<li>line 7: Suppressed inspection not recognized: PhpGoneAway.</li>
+<li>line 5: Fix or remove the suppressed name: PhpLegacyCheckInspector is not a known inspection.</li>
+<li>line 6: Fix or remove the suppressed name: TypoNameInspection is not a known inspection.</li>
+<li>line 7: Fix or remove the suppressed name: PhpGoneAway is not a known inspection.</li>
 </ul>
 
 ## PHP versions

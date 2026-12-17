@@ -72,7 +72,7 @@ class Other
 {
     private $a;
 
-    public function __construct($a) { <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->a</weak_warning> = $a; }
+    public function __construct($a) { <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->a</weak_warning> = $a; }
 
     public function read($o, $k) { return [$o->$k, get_object_vars($o), (array) $o, (int) $this]; }
 }

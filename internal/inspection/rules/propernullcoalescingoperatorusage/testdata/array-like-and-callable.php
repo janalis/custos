@@ -26,9 +26,9 @@ final class Stage
     {
         $keep = $keep ?? 'is_string';
         $shape = $shape ?? [$this, 'same'];
-        $late = <weak_warning descr="Operand types of '??' do not match ([callable] vs [string]).">$late ?? 'strtoupper'</weak_warning>;
+        $late = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([callable] vs [string]).">$late ?? 'strtoupper'</weak_warning>;
         $named = $name ?? $shape;
-        $bad = <weak_warning descr="Operand types of '??' do not match ([callable] vs [int]).">$last ?? 0</weak_warning>;
+        $bad = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([callable] vs [int]).">$last ?? 0</weak_warning>;
         return [array_map($shape, array_filter($rows, $keep)), $late, $named, $bad];
     }
 
@@ -40,8 +40,8 @@ final class Stage
         $store = $bag ?? [];
         $other = $registry ?? [];
         $back = $plain[0] ?? $registry;
-        $bad = <weak_warning descr="Operand types of '??' do not match ([\Shop\Flow\Basket] vs [string]).">$basket ?? ''</weak_warning>;
-        $mixed = <weak_warning descr="Operand types of '??' do not match ([\Countable] vs [\Shop\Flow\Registry]).">$any ?? new Registry()</weak_warning>;
+        $bad = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Shop\Flow\Basket] vs [string]).">$basket ?? ''</weak_warning>;
+        $mixed = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Countable] vs [\Shop\Flow\Registry]).">$any ?? new Registry()</weak_warning>;
         return [$size, $store['k'] ?? null, $other, $back, $bad, $mixed];
     }
 
@@ -49,8 +49,8 @@ final class Stage
     {
         $shown = 'Hi ' . ($label ?? '');
         $kept = $text ?? $label;
-        $bad = <weak_warning descr="Operand types of '??' do not match ([\Shop\Flow\Title] vs [string]).">$title ?? 'untitled'</weak_warning>;
-        $list = <weak_warning descr="Operand types of '??' do not match ([\Stringable] vs [array]).">$label ?? []</weak_warning>;
+        $bad = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Shop\Flow\Title] vs [string]).">$title ?? 'untitled'</weak_warning>;
+        $list = <weak_warning descr="Make the operand types of '??' compatible: they do not match ([\Stringable] vs [array]).">$label ?? []</weak_warning>;
         return [$shown, $kept, $bad, $list];
     }
 }

@@ -17,18 +17,18 @@ function render(array $e, string $g): array
         $e[] = $g;
     }
 
-    <weak_warning descr="This construct has an empty body block.">if</weak_warning> ($g === 'x') {
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">if</weak_warning> ($g === 'x') {
     } else {
         $e[] = 1;
     }
 
     if ($g === 'y') {
         $e[] = 2;
-    } <weak_warning descr="This construct has an empty body block.">elseif</weak_warning> ($g === 'z') {
+    } <weak_warning descr="Fill or remove this construct: its body block is empty.">elseif</weak_warning> ($g === 'z') {
         // last of the chain: nothing follows
     }
 
-    <weak_warning descr="This construct has an empty body block.">if</weak_warning> ($g === 'w') {
+    <weak_warning descr="Fill or remove this construct: its body block is empty.">if</weak_warning> ($g === 'w') {
         // alone
     }
 

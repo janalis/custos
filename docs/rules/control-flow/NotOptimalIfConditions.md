@@ -117,8 +117,8 @@ Reported:
 <li>line 59: Use &#39;&amp;&amp;&#39; instead of &#39;and&#39;.</li>
 <li>line 60: Use &#39;||&#39; instead of &#39;or&#39;.</li>
 <li>line 64: Equality check on a value also tested with instanceof; verify the logic.</li>
-<li>line 77: Redundant instanceof: another check on the same value already covers this type.</li>
-<li>line 78: Redundant instanceof: another check on the same value already covers this type.</li>
+<li>line 77: Remove this instanceof check: another check on the same value already covers this type.</li>
+<li>line 78: Remove this instanceof check: another check on the same value already covers this type.</li>
 </ul>
 
 ## PHP versions

@@ -20,7 +20,7 @@ function unordered(?float $ratio, ?array $left, array $right, ?int $count, float
 }
 
 function tooShort(string $name, int $min, $strict) {
-    if (!strlen($name <error descr="This comparison probably belongs outside the call parentheses.">>=</error> 2)) {}
-    if (!(strlen($name <error descr="This comparison probably belongs outside the call parentheses.">>=</error> 2))) {}
-    if (strlen($name <error descr="This comparison probably belongs outside the call parentheses.">>=</error> $min = 3) && $strict) {}
+    if (!strlen($name <error descr="Check the parentheses: this comparison probably belongs outside the call.">>=</error> 2)) {}
+    if (!(strlen($name <error descr="Check the parentheses: this comparison probably belongs outside the call.">>=</error> 2))) {}
+    if (strlen($name <error descr="Check the parentheses: this comparison probably belongs outside the call.">>=</error> $min = 3) && $strict) {}
 }

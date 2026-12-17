@@ -80,10 +80,10 @@ Reported:
 
 <ul>
 <li>line 22: Index of type array does not fit the accepted string|int.</li>
-<li>line 26: &#39;$count&#39; does not support offset access (types: int).</li>
+<li>line 26: Remove the offset access on &#39;$count&#39;: its types (int) do not support it.</li>
 <li>line 30: Index of type int does not fit the accepted string.</li>
 <li>line 33: Index of type \ArrayObject does not fit the accepted string|int.</li>
-<li>line 36: &#39;$plain&#39; does not support offset access (types: \DateTime).</li>
+<li>line 36: Remove the offset access on &#39;$plain&#39;: its types (\DateTime) do not support it.</li>
 </ul>
 
 ## PHP versions

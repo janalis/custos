@@ -14,7 +14,7 @@ function markers(int $id, $s) {
     $byFlag = [false => 'no', true => 'yes'];
     echo $byFlag[$id > 0];
     $count = 3;
-    echo <error descr="'$count' does not support offset access (types: int).">$count[0]</error>;
+    echo <error descr="Remove the offset access on '$count': its types (int) do not support it.">$count[0]</error>;
 }
 
 function defaults($tables = false) {

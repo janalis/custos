@@ -61,7 +61,7 @@ func (printfScanfArguments) Check(ctx *analysis.Context, n syntax.Node) {
 		malformed, expected = bad, exp
 	}
 	if malformed {
-		ctx.ReportNode(a, "Malformed format string.")
+		ctx.ReportNode(a, "Fix the format string: it is malformed.")
 		return
 	}
 	// D7
@@ -77,7 +77,7 @@ func (printfScanfArguments) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	// D7c (compound-assigned format variable) is subsumed by D2: value
 	// discovery yields no complete value set for such a variable.
-	ctx.ReportNode(call.Name, "This call needs "+strconv.Itoa(expected)+" argument(s) in total.")
+	ctx.ReportNode(call.Name, "Pass "+strconv.Itoa(expected)+" argument(s) in total: the format string requires that many.")
 }
 
 // printfVerdict applies D3–D6 to one candidate literal: whether the format

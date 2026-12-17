@@ -4,7 +4,7 @@ function anonymousNullableMember() {
     $item = new class {
         public function node(): ?SemanticNode { return null; }
     };
-    $item->node()<warning descr="Possible null dereference.">-></warning>ping();
+    $item->node()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>ping();
 }
 /**
  * @param SemanticNode $node

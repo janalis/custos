@@ -25,7 +25,7 @@ func (unnecessaryAssertion) Kinds() []syntax.NodeKind {
 }
 
 const (
-	uaTypedMsg = "The declared return type already guarantees this; the assertion can go."
+	uaTypedMsg = "Remove this assertion: the declared return type already guarantees it."
 	uaAnyMsg   = "expects(any()) verifies nothing; drop the expects() call."
 )
 

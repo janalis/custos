@@ -22,6 +22,6 @@ final class Result
         // Holding the statement delays its destructor.
         $this->statementReference = $statementReference;
         $this->prepared = $prepared;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->plain</weak_warning> = $plain;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->plain</weak_warning> = $plain;
     }
 }

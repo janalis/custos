@@ -129,12 +129,12 @@ abstract class CartTest
 Reported:
 
 <ul>
-<li>line 21: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 22: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 23: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 24: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 25: The declared return type already guarantees this; the assertion can go.</li>
-<li>line 33: The declared return type already guarantees this; the assertion can go.</li>
+<li>line 21: Remove this assertion: the declared return type already guarantees it.</li>
+<li>line 22: Remove this assertion: the declared return type already guarantees it.</li>
+<li>line 23: Remove this assertion: the declared return type already guarantees it.</li>
+<li>line 24: Remove this assertion: the declared return type already guarantees it.</li>
+<li>line 25: Remove this assertion: the declared return type already guarantees it.</li>
+<li>line 33: Remove this assertion: the declared return type already guarantees it.</li>
 <li>line 42: expects(any()) verifies nothing; drop the expects() call.</li>
 <li>line 44: expects(any()) verifies nothing; drop the expects() call.</li>
 </ul>

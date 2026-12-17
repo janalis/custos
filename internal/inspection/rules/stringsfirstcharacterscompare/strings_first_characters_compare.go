@@ -53,7 +53,7 @@ func (stringsFirstCharactersCompare) Check(ctx *analysis.Context, n syntax.Node)
 	}
 	span := vals[2].Span()
 	want := strconv.Itoa(l)
-	ctx.Report(span, "Length "+lenText+" does not match the "+want+"-character literal.", diagnostic.Fix{
+	ctx.Report(span, "Use length "+want+": "+lenText+" does not match the "+want+"-character literal.", diagnostic.Fix{
 		Title: "Use the literal's length",
 		Edits: func() []diagnostic.TextEdit {
 			return []diagnostic.TextEdit{{Span: span, NewText: want}}

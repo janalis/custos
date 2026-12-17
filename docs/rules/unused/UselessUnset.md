@@ -59,9 +59,9 @@ class Pool
 Reported:
 
 <ul>
-<li>line 11: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
-<li>line 13: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
-<li>line 34: Unsetting a parameter only drops the local variable; this unset() is pointless.</li>
+<li>line 11: Remove this unset(): unsetting a parameter only drops the local variable.</li>
+<li>line 13: Remove this unset(): unsetting a parameter only drops the local variable.</li>
+<li>line 34: Remove this unset(): unsetting a parameter only drops the local variable.</li>
 </ul>
 
 ## PHP versions

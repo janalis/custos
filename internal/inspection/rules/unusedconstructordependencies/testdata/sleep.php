@@ -10,7 +10,7 @@ class Connection
     {
         $this->dsn = $dsn;
         $this->user = $user;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->handle</weak_warning> = null;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->handle</weak_warning> = null;
     }
 
     public function __sleep()
@@ -40,7 +40,7 @@ class Labelled
 {
     private $label;
 
-    public function __construct($label) { <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->label</weak_warning> = $label; }
+    public function __construct($label) { <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->label</weak_warning> = $label; }
 
     public function names() { return ['label']; }
 }

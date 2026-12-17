@@ -24,14 +24,14 @@ abstract class CartTest
     public function testWithExpectation()
     {
         $this->expectNotToPerformAssertions();
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
     }
 
     public function testWithMock()
     {
         $double = $this->createMock(Cart::class);
         $double->expects($this->once())->method('total');
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
     }
 
     // A check in a branch, loop or operand without the assertion may not run.
@@ -62,8 +62,8 @@ abstract class CartTest
 
     public function testRedundantBesideCheck($ok)
     {
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
-        <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
+        <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
         $this->assertTrue($ok);
     }
 
@@ -71,9 +71,9 @@ abstract class CartTest
     {
         if ($ok) {
             $this->assertTrue($ok);
-            <weak_warning descr="The declared return type already guarantees this; the assertion can go.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
+            <weak_warning descr="Remove this assertion: the declared return type already guarantees it.">$this->assertInstanceOf(Cart::class, made())</weak_warning>;
         }
     }
 }
 
-<weak_warning descr="The declared return type already guarantees this; the assertion can go.">CartTest::assertInstanceOf(Cart::class, made())</weak_warning>;
+<weak_warning descr="Remove this assertion: the declared return type already guarantees it.">CartTest::assertInstanceOf(Cart::class, made())</weak_warning>;

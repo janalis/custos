@@ -82,7 +82,7 @@ func (compactArguments) Check(ctx *analysis.Context, n syntax.Node) {
 
 	for _, c := range cands { // D6
 		if !known[c.name] {
-			ctx.Report(c.span, "Variable '$"+c.name+"' may be undefined when compact() runs.")
+			ctx.Report(c.span, "Define '$"+c.name+"' before calling compact(): it may be undefined there.")
 		}
 	}
 }

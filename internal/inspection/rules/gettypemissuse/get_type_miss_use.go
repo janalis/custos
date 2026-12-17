@@ -64,7 +64,7 @@ func (getTypeMissUse) Check(ctx *analysis.Context, n syntax.Node) {
 		if t == "unknown type" || t == "resource (closed)" {
 			return
 		}
-		ctx.ReportSeverity(lit.Span(), diagnostic.SeverityError, "gettype() never returns '"+t+"'.")
+		ctx.ReportSeverity(lit.Span(), diagnostic.SeverityError, "Compare with a value gettype() can return: it never returns '"+t+"'.")
 		return
 	}
 	if lit != other && !gettypeOnlyValue(ctx, other) {

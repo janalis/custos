@@ -23,6 +23,6 @@ class GatewayTest extends \PHPUnit\Framework\TestCase
         $gw->method('ping')->willReturn(false);
 
         $sealed = $this->getMockBuilder(Sealed::class)->getMock();
-        $sealed->method(<error descr="The mocked class has no such method.">'send'</error>)->willReturn(true);
+        $sealed->method(<error descr="Mock an existing method: the mocked class has no such method.">'send'</error>)->willReturn(true);
     }
 }

@@ -472,10 +472,10 @@ integer/float literal, optionally with a unary minus.
     that forms the receiver of `will` is included). The trailing `;` is not.
   - D29: the inner call only, e.g. `$this->exactly(1)`.
 - Messages (our wording):
-  - D5: `The @dataProvider target cannot be resolved to a method.`
+  - D5: `Point @dataProvider at an existing method: the target cannot be resolved.`
   - D6: `Give the provider's datasets string keys.`
-  - D7/D8: `The @depends target is missing or is not a test.`
-  - D9/D10: `The @covers target '{T}' cannot be resolved.`
+  - D7/D8: `Point @depends at an existing test: the target is missing or is not a test.`
+  - D9/D10: `Point @covers at an existing target: '{T}' cannot be resolved.`
   - D11: `Remove '@test': the method name already marks it as a test.`
   - D15–D16, D18–D28: `Use '{assertion}()' instead.` (for D20 below 8.0:
     `Use '{assertion}('{type}', …)' instead.`)
@@ -619,10 +619,10 @@ namespace {
          * Rolls back.
          * @covers Book::rollback
          */
-        public function <error descr="The @covers target 'Book::rollback' cannot be resolved.">testRollback</error>() {}
+        public function <error descr="Point @covers at an existing target: 'Book::rollback' cannot be resolved.">testRollback</error>() {}
 
         /** @covers \Shop\Billing\Journal */
-        public function <error descr="The @covers target '\Shop\Billing\Journal' cannot be resolved.">testJournal</error>() {}
+        public function <error descr="Point @covers at an existing target: '\Shop\Billing\Journal' cannot be resolved.">testJournal</error>() {}
 
         /** @covers ::strlen */
         public function testMeasures() {}
@@ -646,10 +646,10 @@ namespace {
         public function testAfterBalance() {}
 
         /** @depends helper */
-        public function <error descr="The @depends target is missing or is not a test.">testNeedsHelper</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testNeedsHelper</error>() {}
 
         /** @depends \LedgerTest::vanished */
-        public function <error descr="The @depends target is missing or is not a test.">testNeedsVanished</error>() {}
+        public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">testNeedsVanished</error>() {}
 
         /** @dataProvider amounts */
         public function testAmounts($v) {}
@@ -661,7 +661,7 @@ namespace {
         public function testNoAmounts($v) {}
 
         /** @dataProvider phantom */
-        public function <error descr="The @dataProvider target cannot be resolved to a method.">testPhantom</error>($v) {}
+        public function <error descr="Point @dataProvider at an existing method: the target cannot be resolved.">testPhantom</error>($v) {}
 
         public function helper() {}
         public static function amounts() { return ['ten' => [10], 'zero' => [0]]; }

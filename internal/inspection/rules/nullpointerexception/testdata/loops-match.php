@@ -14,7 +14,7 @@ class Link
             $t += $b->value;
         }
         // The body may leave $c null before the loop expression runs.
-        for (; $c; $c = <warning descr="Possible null dereference.">$c</warning>->next()) {
+        for (; $c; $c = <warning descr="Check for null before dereferencing: this value may be null.">$c</warning>->next()) {
             if ($t > 3) {
                 $c = $this->next();
                 continue;
@@ -23,21 +23,21 @@ class Link
         // Reassigned in the body before the read.
         for (; $d; ) {
             $d = $this->next();
-            $t += <warning descr="Possible null dereference.">$d</warning>->value;
+            $t += <warning descr="Check for null before dereferencing: this value may be null.">$d</warning>->value;
         }
         // An earlier loop expression assigns it.
-        for (; $e; $e = $this->next(), $t += <warning descr="Possible null dereference.">$e</warning>->value) {
+        for (; $e; $e = $this->next(), $t += <warning descr="Check for null before dereferencing: this value may be null.">$e</warning>->value) {
         }
         // No condition, or one that proves nothing.
         for (;;) {
-            $t += <warning descr="Possible null dereference.">$f</warning>->value;
+            $t += <warning descr="Check for null before dereferencing: this value may be null.">$f</warning>->value;
             break;
         }
         for (; $t < 9; $t++) {
-            $t += <warning descr="Possible null dereference.">$g</warning>->value;
+            $t += <warning descr="Check for null before dereferencing: this value may be null.">$g</warning>->value;
         }
         // The initialiser runs before the condition.
-        for ($t = <warning descr="Possible null dereference.">$h</warning>->value; $h; ) {
+        for ($t = <warning descr="Check for null before dereferencing: this value may be null.">$h</warning>->value; $h; ) {
             break;
         }
         // Reassigned then re-checked through continue.
@@ -64,16 +64,16 @@ class Link
         };
         $r += match ($c) {
             $known => 1,
-            default => <warning descr="Possible null dereference.">$c</warning>->value,
+            default => <warning descr="Check for null before dereferencing: this value may be null.">$c</warning>->value,
         };
         $r += match ($d) {
-            $known, null => <warning descr="Possible null dereference.">$d</warning>->value,
+            $known, null => <warning descr="Check for null before dereferencing: this value may be null.">$d</warning>->value,
             $loose => $d->value,
             default => 2,
         };
         $r += match ($e) {
             null => 0,
-            default => [$e = $this->next(), <warning descr="Possible null dereference.">$e</warning>->value][1],
+            default => [$e = $this->next(), <warning descr="Check for null before dereferencing: this value may be null.">$e</warning>->value][1],
         };
         return $r;
     }

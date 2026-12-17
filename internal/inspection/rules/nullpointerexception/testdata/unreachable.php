@@ -22,8 +22,8 @@ class Dispatcher
                 break;
             case 'y':
                 $c = $r->find(3);
-                <warning descr="Possible null dereference.">$c</warning>->open();
-                $r->find(4)<warning descr="Possible null dereference.">-></warning>open();
+                <warning descr="Check for null before dereferencing: this value may be null.">$c</warning>->open();
+                $r->find(4)<warning descr="Check for null before dereferencing: this value may be null.">-></warning>open();
                 break;
         }
     }

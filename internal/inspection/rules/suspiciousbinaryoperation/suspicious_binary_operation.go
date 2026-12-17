@@ -67,7 +67,7 @@ func sboTrait(ctx *analysis.Context, io *syntax.Instanceof) bool {
 	if c == nil || c.Kind != syntax.KindTrait {
 		return false
 	}
-	ctx.ReportNode(io, "A trait is never an instanceof target; this is always false.")
+	ctx.ReportNode(io, "Check against a class or interface: a trait is never an instanceof target, so this is always false.")
 	return true
 }
 
@@ -79,7 +79,7 @@ func sboStatement(ctx *analysis.Context, b *syntax.Binary) bool {
 	if _, ok := b.Parent().(*syntax.ExprStmt); !ok {
 		return false
 	}
-	ctx.Report(b.Op.Span, "Comparison result is discarded; did you mean '='?")
+	ctx.Report(b.Op.Span, "Assign with '=': this comparison's result is discarded.")
 	return true
 }
 
@@ -250,7 +250,7 @@ func sboMisplaced(ctx *analysis.Context, b *syntax.Binary) bool {
 		}
 	}
 	op := ctx.SpanText(b.Op.Span)
-	ctx.Report(b.Op.Span, "This comparison probably belongs outside the call parentheses.",
+	ctx.Report(b.Op.Span, "Check the parentheses: this comparison probably belongs outside the call.",
 		diagnostic.Fix{Title: "Move the comparison outside the call", Edits: func() []diagnostic.TextEdit {
 			cs, bs := call.Span(), b.Span()
 			inner := ctx.SpanText(syntax.Span{Start: cs.Start, End: bs.Start}) + ctx.Text(b.Left) +
@@ -344,9 +344,9 @@ func sboConstants(ctx *analysis.Context, b *syntax.Binary) bool {
 			continue
 		}
 		if decides {
-			ctx.ReportNode(op, "This constant decides the whole condition.")
+			ctx.ReportNode(op, "Simplify the condition: this constant decides all of it.")
 		} else {
-			ctx.ReportNode(op, "This constant has no effect in the condition.")
+			ctx.ReportNode(op, "Remove this constant: it has no effect in the condition.")
 		}
 		return true
 	}

@@ -63,7 +63,7 @@ which is a success test (E3): only the outer inclusion can be reported.
   (the operand may span lines and contain other inclusions). Surrounding
   parentheses and the `;` are not included.
 - Severity: error.
-- Message: `Only the first include_once/require_once returns the file's value; later ones return true.`
+- Message: `Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.`
 
 ## Fix
 
@@ -82,11 +82,11 @@ No gating.
 
 ```php
 <?php
-$routes = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">require_once __DIR__ . '/routes.php'</error>;
-$ok = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $first ||
+$routes = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">require_once __DIR__ . '/routes.php'</error>;
+$ok = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $first ||
     include_once $second</error>;
 while (include_once($plugin)) {
-    register((<error descr="Only the first include_once/require_once returns the file's value; later ones return true.">require_once $plugin</error>));
+    register((<error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">require_once $plugin</error>));
 }
 require_once __DIR__ . '/bootstrap.php';
 include_once('helpers.php');
@@ -104,17 +104,17 @@ function loadTranslations(string $file)
 function loadSettings(string $file)
 {
     global $settings;
-    $settings = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $settings = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
 }
 
 function loadSettingsInto(string $file, array &$settings)
 {
-    $settings = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">require_once $file</error>;
+    $settings = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">require_once $file</error>;
 }
 
 function renderPage(string $file)
 {
-    $page = <error descr="Only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
+    $page = <error descr="Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true.">include_once $file</error>;
     include __DIR__ . '/layout.php';
 }
 ```

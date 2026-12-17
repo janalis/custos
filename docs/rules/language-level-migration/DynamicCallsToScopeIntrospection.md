@@ -45,10 +45,10 @@ $top();
 Reported:
 
 <ul>
-<li>line 5: &#39;func_get_args&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
-<li>line 7: &#39;extract&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
-<li>line 8: &#39;compact&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
-<li>line 11: &#39;mb_parse_str&#39; reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 5: Call &#39;func_get_args&#39; directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 7: Call &#39;extract&#39; directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 8: Call &#39;compact&#39; directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
+<li>line 11: Call &#39;mb_parse_str&#39; directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.</li>
 </ul>
 
 ## PHP versions

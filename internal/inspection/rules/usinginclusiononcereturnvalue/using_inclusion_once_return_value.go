@@ -13,7 +13,7 @@ import (
 // result is used as a value.
 type usingInclusionOnceReturnValue struct{}
 
-const usingInclusionOnceReturnValueMsg = "Only the first include_once/require_once returns the file's value; later ones return true."
+const usingInclusionOnceReturnValueMsg = "Do not use this return value: only the first include_once/require_once returns the file's value; later ones return true."
 
 func (usingInclusionOnceReturnValue) ID() string { return "UsingInclusionOnceReturnValue" }
 func (usingInclusionOnceReturnValue) Kinds() []syntax.NodeKind {

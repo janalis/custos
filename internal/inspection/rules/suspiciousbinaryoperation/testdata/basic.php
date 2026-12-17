@@ -3,11 +3,11 @@ trait Loggable {}
 interface Shape {}
 
 function checks($obj, $p, $q, array $tags, ?int $limit) {
-    $t1 = <error descr="A trait is never an instanceof target; this is always false.">$obj instanceof Loggable</error>;
+    $t1 = <error descr="Check against a class or interface: a trait is never an instanceof target, so this is always false.">$obj instanceof Loggable</error>;
     $t2 = $obj instanceof Shape;
     $s1 = <error descr="Check the operands: both are the same.">$p->id === ($p->id)</error>;
     $s2 = <error descr="Check the operands: both are the same.">count($tags) > count($tags)</error>;
-    $p <error descr="Comparison result is discarded; did you mean '='?">==</error> $q;
+    $p <error descr="Assign with '=': this comparison's result is discarded.">==</error> $q;
     $map = ['enabled' <error descr="Did you mean '=>' for an array key?">>=</error> true, $p >= 'x'];
     $out = [
         <error descr="'(bool)$p' is never null, so '??' is useless; add parentheses.">(bool)$p</error> ?? 0,
@@ -16,17 +16,17 @@ function checks($obj, $p, $q, array $tags, ?int $limit) {
     ];
     $msg = 'tags: ' <error descr="Do not concatenate an array literal.">.</error> ['a'];
     $ok = [
-        $p and <error descr="This constant decides the whole condition.">FALSE</error>,
-        $p || <error descr="This constant decides the whole condition.">true</error>,
-        $p && <error descr="This constant has no effect in the condition.">\true</error>,
-        $p or <error descr="This constant has no effect in the condition.">null</error>,
+        $p and <error descr="Simplify the condition: this constant decides all of it.">FALSE</error>,
+        $p || <error descr="Simplify the condition: this constant decides all of it.">true</error>,
+        $p && <error descr="Remove this constant: it has no effect in the condition.">\true</error>,
+        $p or <error descr="Remove this constant: it has no effect in the condition.">null</error>,
     ];
     if (<error descr="Null or false operands make this negated comparison misleading; use '$limit >= 10'.">!($limit < 10)</error>) {}
 }
 
 class Quota {
     public function fits(string $who): bool {
-        if (strlen($who <error descr="This comparison probably belongs outside the call parentheses.">>=</error> 3)) {}
+        if (strlen($who <error descr="Check the parentheses: this comparison probably belongs outside the call.">>=</error> 3)) {}
         if ($this->allow($who === 'root')) {}
         return true;
     }

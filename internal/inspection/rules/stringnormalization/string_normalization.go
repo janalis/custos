@@ -114,7 +114,7 @@ func (stringNormalization) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	is := inner.Span()
 	repl := ctx.Text(subject)
-	ctx.Report(is, "The inner '"+written+"(...)' call has no effect here.", diagnostic.Fix{
+	ctx.Report(is, "Remove the inner '"+written+"(...)' call: it has no effect here.", diagnostic.Fix{
 		Title: "Remove the inner call",
 		Edits: func() []diagnostic.TextEdit {
 			return []diagnostic.TextEdit{{Span: is, NewText: repl}}

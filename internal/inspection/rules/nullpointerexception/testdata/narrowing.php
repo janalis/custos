@@ -24,7 +24,7 @@ class Cell
     {
         $a = Box::draw($on, tint: $tint);
         $c = Box::draw($on, unknown: $tint);
-        $b = Box::paint($on, tint: <warning descr="Possible null dereference.">$tint</warning>);
+        $b = Box::paint($on, tint: <warning descr="Check for null before dereferencing: this value may be null.">$tint</warning>);
         return $a . $b . $c;
     }
 
@@ -40,7 +40,7 @@ class Cell
         if (null === $b?->arrangement()) {
             echo 'no exit';
         }
-        <warning descr="Possible null dereference.">$b</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$b</warning>->value = 1;
 
         if (null === $c?->arrangement()) {
             $c = $this->next();
@@ -52,7 +52,7 @@ class Cell
             return;
         }
         $d = $this->next();
-        <warning descr="Possible null dereference.">$d</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$d</warning>->value = 1;
 
         foreach ([1, 2] as $i) {
             if (null === $e?->arrangement()) {
@@ -82,7 +82,7 @@ class Cell
                     $w = $this->next();
                     continue;
                 }
-                <warning descr="Possible null dereference.">$w</warning>->value = 1;
+                <warning descr="Check for null before dereferencing: this value may be null.">$w</warning>->value = 1;
             }
         }
     }
@@ -95,7 +95,7 @@ class Cell
                 $n = $this->next();
             };
             $f();
-            <warning descr="Possible null dereference.">$n</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$n</warning>->value = 1;
         }
     }
 
@@ -107,11 +107,11 @@ class Cell
             default => null,
         };
         $y = match (true) {
-            null !== $other?->background(), $k > 1 => <warning descr="Possible null dereference.">$other</warning>->value,
+            null !== $other?->background(), $k > 1 => <warning descr="Check for null before dereferencing: this value may be null.">$other</warning>->value,
             default => null,
         };
         $z = match ($k) {
-            1 => <warning descr="Possible null dereference.">$third</warning>->value,
+            1 => <warning descr="Check for null before dereferencing: this value may be null.">$third</warning>->value,
             default => null,
         };
         return [$x, $y, $z];
@@ -148,7 +148,7 @@ class Cell
                     $q = $this->next();
                     break;
             }
-            <warning descr="Possible null dereference.">$q</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$q</warning>->value = 1;
         }
 
         $r = $start->previous;
@@ -165,7 +165,7 @@ class Cell
         $u = $start->previous;
         while (null !== $u) {
             $u = $this->next();
-            <warning descr="Possible null dereference.">$u</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$u</warning>->value = 1;
             return;
         }
 
@@ -198,7 +198,7 @@ class Cell
             if ($k > 1) {
                 $s = $this->next();
             }
-            <warning descr="Possible null dereference.">$s</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$s</warning>->value = 1;
         }
     }
 }

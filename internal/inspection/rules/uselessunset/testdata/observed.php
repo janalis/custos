@@ -27,7 +27,7 @@ function merge(array $config, array $overrides)
 // Still pointless: only overwritten afterwards, or never touched again.
 function overwritten($a, $b)
 {
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($a);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($a);</weak_warning>
     $a = $b;
     return $a;
 }
@@ -35,7 +35,7 @@ function overwritten($a, $b)
 function looped(array $rows, $tmp)
 {
     foreach ($rows as $r) {
-        <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($tmp);</weak_warning>
+        <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($tmp);</weak_warning>
         echo $r;
     }
 }

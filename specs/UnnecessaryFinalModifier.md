@@ -40,7 +40,7 @@ Visit every method declaration in a class-like body.
 
 - Range: the method name identifier.
 - Severity: info.
-- Message: `Redundant final: the method cannot be overridden anyway.`
+- Message: `Remove 'final': the method cannot be overridden anyway.`
 
 ## Fix
 
@@ -66,15 +66,15 @@ and expects no report).
 class Engine
 {
     final protected function start() {}
-    final private function <weak_warning descr="Redundant final: the method cannot be overridden anyway.">ignite</weak_warning>() {}
-    private static final function <weak_warning descr="Redundant final: the method cannot be overridden anyway.">spark</weak_warning>() {}
+    final private function <weak_warning descr="Remove 'final': the method cannot be overridden anyway.">ignite</weak_warning>() {}
+    private static final function <weak_warning descr="Remove 'final': the method cannot be overridden anyway.">spark</weak_warning>() {}
     final private function __clone() {}
 }
 
 final class Turbine
 {
-    final public function <weak_warning descr="Redundant final: the method cannot be overridden anyway.">spin</weak_warning>() {}
-    final protected function <weak_warning descr="Redundant final: the method cannot be overridden anyway.">__wakeup</weak_warning>() {}
+    final public function <weak_warning descr="Remove 'final': the method cannot be overridden anyway.">spin</weak_warning>() {}
+    final protected function <weak_warning descr="Remove 'final': the method cannot be overridden anyway.">__wakeup</weak_warning>() {}
     public function idle() {}
 }
 

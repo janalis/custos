@@ -8,5 +8,5 @@ function scoped(array $files) {
     foreach ($files as $file) {
         echo $file;
     }
-    unset(<weak_warning descr="'$file' is not a reference here; unsetting it is unnecessary.">$file</weak_warning>);
+    unset(<weak_warning descr="Remove this unset(): '$file' is not a reference here.">$file</weak_warning>);
 }

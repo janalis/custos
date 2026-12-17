@@ -16,7 +16,7 @@ func (uselessUnset) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 
-const uselessUnsetMsg = "Unsetting a parameter only drops the local variable; this unset() is pointless."
+const uselessUnsetMsg = "Remove this unset(): unsetting a parameter only drops the local variable."
 
 func (uselessUnset) Check(ctx *analysis.Context, n syntax.Node) {
 	params := syntax.FuncLikeParams(n)

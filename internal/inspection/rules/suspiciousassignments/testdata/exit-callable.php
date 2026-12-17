@@ -5,7 +5,7 @@ function exitCallableSwitch($kind) {
             $value = 'first';
             exit(...);
         case 2:
-            <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$value</error> = 'second';
+            <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$value</error> = 'second';
             break;
     }
     return $value;
@@ -16,7 +16,7 @@ function dieCallableSwitch($kind) {
             $value = 'first';
             die(...);
         case 2:
-            <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$value</error> = 'second';
+            <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$value</error> = 'second';
             break;
     }
     return $value;

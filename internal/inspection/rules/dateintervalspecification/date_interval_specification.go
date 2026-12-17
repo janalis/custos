@@ -47,7 +47,7 @@ func (dateIntervalSpecification) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	msg := "Malformed DateInterval specification."
+	msg := "Fix the DateInterval specification: it is malformed."
 	if validDateIntervalSpec(content) { // D5
 		if ctx.PHP.AtLeast(phpversion.PHP80) || !weeksWithDays(content) { // D7
 			return

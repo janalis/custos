@@ -22,13 +22,13 @@ class Store
         unset($o['h']);
         fill($o['i']);
 
-        echo <warning descr="Possible null dereference.">$p</warning>['k'];
+        echo <warning descr="Check for null before dereferencing: this value may be null.">$p</warning>['k'];
         $p['k'] = 1;
 
-        $x = <warning descr="Possible null dereference.">$q</warning>['k'] + 1;
+        $x = <warning descr="Check for null before dereferencing: this value may be null.">$q</warning>['k'] + 1;
 
-        <warning descr="Possible null dereference.">$r</warning>->count();
+        <warning descr="Check for null before dereferencing: this value may be null.">$r</warning>->count();
 
-        unknown_fn(<warning descr="Possible null dereference.">$s</warning>['k']);
+        unknown_fn(<warning descr="Check for null before dereferencing: this value may be null.">$s</warning>['k']);
     }
 }

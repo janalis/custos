@@ -36,7 +36,7 @@ function ret(array $list) {
 
 function unsets(array $list) {
     foreach ($list as $k => $item) {}
-    unset(<weak_warning descr="'$item' is not a reference here; unsetting it is unnecessary.">$item</weak_warning>, $k);
+    unset(<weak_warning descr="Remove this unset(): '$item' is not a reference here.">$item</weak_warning>, $k);
 
     foreach ($list as $one) {}
     /** doc */
@@ -52,7 +52,7 @@ function unsets(array $list) {
         foreach ($list as $inner) {}
         echo 1;
     }
-    unset(<weak_warning descr="'$inner' is not a reference here; unsetting it is unnecessary.">$inner</weak_warning>, <weak_warning descr="'$inner' is not a reference here; unsetting it is unnecessary.">$inner</weak_warning>);
+    unset(<weak_warning descr="Remove this unset(): '$inner' is not a reference here.">$inner</weak_warning>, <weak_warning descr="Remove this unset(): '$inner' is not a reference here.">$inner</weak_warning>);
 
     foreach ($list as $k => $q) {
         $list[$k] = $q;

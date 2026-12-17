@@ -45,13 +45,13 @@ function poll($queue, $ready, $late)
 Reported:
 
 <ul>
-<li>line 5: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 6: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 7: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 12: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 13: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 15: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
-<li>line 16: This &#39;;&#39; is the entire body of the statement; probably unintended.</li>
+<li>line 5: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
+<li>line 6: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
+<li>line 7: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
+<li>line 12: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
+<li>line 13: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
+<li>line 15: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
+<li>line 16: Remove this &#39;;&#39;: it is the entire body of the statement.</li>
 </ul>
 
 ## PHP versions

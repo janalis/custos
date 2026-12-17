@@ -83,12 +83,12 @@ $top = compact('nothing');
 Reported:
 
 <ul>
-<li>line 12: Variable &#39;$discount&#39; may be undefined when compact() runs.</li>
-<li>line 13: Variable &#39;$$gross&#39; may be undefined when compact() runs.</li>
-<li>line 21: Variable &#39;$count&#39; may be undefined when compact() runs.</li>
-<li>line 33: Variable &#39;$footer&#39; may be undefined when compact() runs.</li>
-<li>line 42: Variable &#39;$title&#39; may be undefined when compact() runs.</li>
-<li>line 57: Variable &#39;$this&#39; may be undefined when compact() runs.</li>
+<li>line 12: Define &#39;$discount&#39; before calling compact(): it may be undefined there.</li>
+<li>line 13: Define &#39;$$gross&#39; before calling compact(): it may be undefined there.</li>
+<li>line 21: Define &#39;$count&#39; before calling compact(): it may be undefined there.</li>
+<li>line 33: Define &#39;$footer&#39; before calling compact(): it may be undefined there.</li>
+<li>line 42: Define &#39;$title&#39; before calling compact(): it may be undefined there.</li>
+<li>line 57: Define &#39;$this&#39; before calling compact(): it may be undefined there.</li>
 </ul>
 
 ## PHP versions

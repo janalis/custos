@@ -12,7 +12,7 @@ import (
 // named after the file (PSR-0/PSR-4 autoloading would not find it).
 type autoloadingIssues struct{}
 
-const autoloadingIssuesMsg = "File name does not match the class name; autoloading may fail."
+const autoloadingIssuesMsg = "Name the file after the class: autoloading may fail otherwise."
 
 var timestampedMigration = regexp.MustCompile(`^\d{4}_\d{2}_\d{2}_\d{6}_.+\.php$`)
 

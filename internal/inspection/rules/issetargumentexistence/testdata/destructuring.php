@@ -9,7 +9,7 @@ function lazy(array $parts): string
         if (!isset($nested)) {
             list(, list($nested)) = [1, [2]];
         }
-        if (!isset(<error descr="Variable '$other' is not defined in this scope.">$other</error>)) {
+        if (!isset(<error descr="Define '$other' before checking it: it is not defined in this scope.">$other</error>)) {
             [$a, ($b)] = [1, 2];
         }
         $out .= $ts . $tz . $nested . $p;

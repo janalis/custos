@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	putProviderMsg = "The @dataProvider target cannot be resolved to a method."
+	putProviderMsg = "Point @dataProvider at an existing method: the target cannot be resolved."
 	putNamedMsg    = "Give the provider's datasets string keys."
-	putDependsMsg  = "The @depends target is missing or is not a test."
+	putDependsMsg  = "Point @depends at an existing test: the target is missing or is not a test."
 	putTestMsg     = "Remove '@test': the method name already marks it as a test."
 )
 
@@ -162,7 +162,7 @@ func putCheckTags(ctx *analysis.Context, m *syntax.Method) {
 				continue
 			}
 			if !putCoversResolves(ctx, ref, at) { // D9, D10
-				ctx.ReportSeverity(m.Name.Span(), diagnostic.SeverityError, "The @covers target '"+t.Value+"' cannot be resolved.")
+				ctx.ReportSeverity(m.Name.Span(), diagnostic.SeverityError, "Point @covers at an existing target: '"+t.Value+"' cannot be resolved.")
 			}
 		}
 	}
@@ -368,7 +368,7 @@ func putReportTest(ctx *analysis.Context, tok syntax.Token, t phpunit.Metadata) 
 
 func putCheckCoversAttribute(ctx *analysis.Context, owner *syntax.Identifier, metadata phpunit.Metadata) {
 	if ctx.Index().Class(strings.TrimPrefix(metadata.Value, `\`), ctx.PHP) == nil {
-		ctx.ReportSeverity(owner.Span(), diagnostic.SeverityError, "The @covers target '"+metadata.Value+"' cannot be resolved.")
+		ctx.ReportSeverity(owner.Span(), diagnostic.SeverityError, "Point @covers at an existing target: '"+metadata.Value+"' cannot be resolved.")
 	}
 }
 

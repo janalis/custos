@@ -26,7 +26,7 @@ func (dateUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	del := syntax.Span{Start: call.Args.Args[0].Span().End, End: second.Span().End}
-	ctx.ReportNode(inner, "Redundant time() argument: date() uses the current time by default.", diagnostic.Fix{
+	ctx.ReportNode(inner, "Remove the time() argument: date() uses the current time by default.", diagnostic.Fix{
 		Title: "Drop the time() argument",
 		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: del}} },
 	})

@@ -14,7 +14,7 @@ class Person
     {
         $this->first = $first;
         $this->last = $last;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->unused</weak_warning> = $first;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->unused</weak_warning> = $first;
     }
 }
 
@@ -29,7 +29,7 @@ class Promoted
         public string $label { get => $this->prefix . $this->label; },
     ) {
         $this->prefix = $prefix;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->suffix</weak_warning> = $prefix;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->suffix</weak_warning> = $prefix;
     }
 }
 
@@ -79,7 +79,7 @@ abstract class Shape
 
     abstract public int $area { get; }
 
-    public function __construct($sides) { <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->sides</weak_warning> = $sides; }
+    public function __construct($sides) { <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->sides</weak_warning> = $sides; }
 }
 
 // Assigning a hooked property runs its set hook: not a plain dead store.
@@ -92,6 +92,6 @@ class Audited
     public function __construct($name)
     {
         $this->name = $name;
-        <weak_warning descr="Private property is only used in the constructor; likely dead code.">$this->plain</weak_warning> = $name;
+        <weak_warning descr="Use a local variable instead: this private property is only used in the constructor.">$this->plain</weak_warning> = $name;
     }
 }

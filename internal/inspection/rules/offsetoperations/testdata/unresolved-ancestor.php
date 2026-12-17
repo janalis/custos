@@ -10,6 +10,6 @@ class Plain {}
 function first(Folders $f, Plain $p)
 {
     $a = $f[0]; // the missing ancestor may implement ArrayAccess
-    $b = <error descr="'$p' does not support offset access (types: \Lib\Plain).">$p[0]</error>;
+    $b = <error descr="Remove the offset access on '$p': its types (\Lib\Plain) do not support it.">$p[0]</error>;
     return [$a, $b];
 }

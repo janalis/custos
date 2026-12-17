@@ -15,7 +15,7 @@ class Registry
 
 function viaInterface(Container $c, BaseBag $b, Plain $p)
 {
-    return [$c['config'], $b['x'], <error descr="'$p' does not support offset access (types: \Plain).">$p['y']</error>];
+    return [$c['config'], $b['x'], <error descr="Remove the offset access on '$p': its types (\Plain) do not support it.">$p['y']</error>];
 }
 
 /** @return mixed|Plain|null */
@@ -37,8 +37,8 @@ function quiet()
     $b = isset($c[2]['x']);
     $d = empty($c[3]);
     $e = isset($c[4]->p);
-    $g = isset($a[<error descr="'$c' does not support offset access (types: array|int).">$c[7]</error>]);
-    $h = isset($a->{<error descr="'$c' does not support offset access (types: array|int).">$c[8]</error>});
-    $f = $a ?? <error descr="'$c' does not support offset access (types: array|int).">$c[5]</error>;
-    return [$a, $b, $d, $e, $f, $g, $h, <error descr="'$c' does not support offset access (types: array|int).">$c[6]</error>];
+    $g = isset($a[<error descr="Remove the offset access on '$c': its types (array|int) do not support it.">$c[7]</error>]);
+    $h = isset($a->{<error descr="Remove the offset access on '$c': its types (array|int) do not support it.">$c[8]</error>});
+    $f = $a ?? <error descr="Remove the offset access on '$c': its types (array|int) do not support it.">$c[5]</error>;
+    return [$a, $b, $d, $e, $f, $g, $h, <error descr="Remove the offset access on '$c': its types (array|int) do not support it.">$c[6]</error>];
 }

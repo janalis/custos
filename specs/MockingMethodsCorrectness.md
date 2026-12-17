@@ -142,8 +142,8 @@ the function, e.g. `$double = $this->getMockBuilder(K::class)->getMock();`.
   - MISSING and FINAL: **error** (forced, regardless of the rule default).
 - Messages (our wording):
   - WILL: `The stub object is returned as-is here; use '->will(...)'.`
-  - MISSING: `The mocked class has no such method.`
-  - FINAL: `Final methods cannot be mocked.`
+  - MISSING: `Mock an existing method: the mocked class has no such method.`
+  - FINAL: `Do not mock a final method: it cannot be overridden.`
 
 ## Fix
 
@@ -186,14 +186,14 @@ class LedgerTest
         $stub->method('balance')->will($this->returnValue(42));
         $stub->method('balance')->willReturn(42);
 
-        $stub->method(<error descr="Final methods cannot be mocked.">'seal'</error>)->willReturn(true);
-        $stub->method(<error descr="The mocked class has no such method.">'refund'</error>)->willReturn(0);
-        $stub->expects($this->once())->method(<error descr="The mocked class has no such method.">"refund"</error>);
+        $stub->method(<error descr="Do not mock a final method: it cannot be overridden.">'seal'</error>)->willReturn(true);
+        $stub->method(<error descr="Mock an existing method: the mocked class has no such method.">'refund'</error>)->willReturn(0);
+        $stub->expects($this->once())->method(<error descr="Mock an existing method: the mocked class has no such method.">"refund"</error>);
         $stub->method('virtualTotal')->willReturn(7);
         $stub->method('BALANCE')->willReturn(1);
         $stub->method($dynamic)->willReturn(1);
 
-        $this->getMockBuilder(Ledger::class)->getMock()->method(<error descr="Final methods cannot be mocked.">'seal'</error>);
+        $this->getMockBuilder(Ledger::class)->getMock()->method(<error descr="Do not mock a final method: it cannot be overridden.">'seal'</error>);
         $this->createMock(Ledger::class)->method('refund');
     }
 }

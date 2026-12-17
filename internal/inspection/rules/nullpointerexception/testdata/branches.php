@@ -13,7 +13,7 @@ class Leaf
 
     public function arrows()
     {
-        return fn (?Leaf $n) => $this->next()<warning descr="Possible null dereference.">-></warning>next();
+        return fn (?Leaf $n) => $this->next()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>next();
     }
 
     public function tests($m, $x)
@@ -47,12 +47,12 @@ class Leaf
         $a->value = 1;
         $v = !is_object($b) ? 0 : $b->value;
         $w = is_null(($c)) ?: $c->value;
-        if (isset(<warning descr="Possible null dereference.">$d</warning>['k'])) {
+        if (isset(<warning descr="Check for null before dereferencing: this value may be null.">$d</warning>['k'])) {
             $d->value = 1;
         }
         if ($x) {
         } else {
-            <warning descr="Possible null dereference.">$d</warning>->value = 2;
+            <warning descr="Check for null before dereferencing: this value may be null.">$d</warning>->value = 2;
         }
     }
 
@@ -63,16 +63,16 @@ class Leaf
         }
         /** plain comment */
         $o = $this->next();
-        <warning descr="Possible null dereference.">$o</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$o</warning>->value = 1;
         /** @var $q Leaf */
         $q = $this->next();
         $q->value = 1;
         /** @var $other Leaf */
         $r = $this->next();
-        <warning descr="Possible null dereference.">$r</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$r</warning>->value = 1;
         /** @var Leaf $other */
         $s = $this->next();
-        <warning descr="Possible null dereference.">$s</warning>->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$s</warning>->value = 1;
         $cb = function () use ($n) { return $n->value; };
         $this->$m($n);
         unknown_fn($n);
@@ -89,7 +89,7 @@ class Leaf
     public function chains(?Leaf $a, ?Leaf $b)
     {
         echo $a->p->value ?? 0;
-        <warning descr="Possible null dereference.">$b</warning>->p->value = 1;
+        <warning descr="Check for null before dereferencing: this value may be null.">$b</warning>->p->value = 1;
     }
 
     public function guards(?Leaf $a, ?Leaf $b, ?Leaf $c, ?Leaf $d, ?Leaf $e, ?Leaf $f, ?Leaf $g, ?Leaf $h, $x, $y)
@@ -127,27 +127,27 @@ class Leaf
     public function unproven(?Leaf $a, ?Leaf $b, ?Leaf $c, ?Leaf $d, ?Leaf $e, ?Leaf $f, ?Leaf $g, $x, $y, $u)
     {
         if (f() !== null) {
-            <warning descr="Possible null dereference.">$a</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$a</warning>->value = 1;
         }
         if (count($x)) {
-            <warning descr="Possible null dereference.">$b</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$b</warning>->value = 1;
         }
         if (null !== $c?->p) {
             $c->value = 1;
         }
         if ($x === $y) {
-            <warning descr="Possible null dereference.">$d</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$d</warning>->value = 1;
         }
         if ($e?->p === $u) {
-            <warning descr="Possible null dereference.">$e</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$e</warning>->value = 1;
         }
         if (true) {
-            <warning descr="Possible null dereference.">$f</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$f</warning>->value = 1;
         }
         if (is_object($g)) {
             foreach ($x as $g) {
             }
-            <warning descr="Possible null dereference.">$g</warning>->value = 1;
+            <warning descr="Check for null before dereferencing: this value may be null.">$g</warning>->value = 1;
         }
     }
 }

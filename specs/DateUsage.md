@@ -43,7 +43,7 @@ Visit every function call (not method or static calls).
   name (including a leading `\` if written) to its closing `)`.
 - Severity: info (rendered as an "unused" highlight; fixture markup
   `weak_warning`).
-- Message: `Redundant time() argument: date() uses the current time by default.`
+- Message: `Remove the time() argument: date() uses the current time by default.`
 
 ## Fix
 
@@ -68,8 +68,8 @@ No gating.
 <?php
 function stamp($pattern, Clock $clock)
 {
-    echo date('D, d M', <weak_warning descr="Redundant time() argument: date() uses the current time by default.">time()</weak_warning>);
-    echo \date($pattern, <weak_warning descr="Redundant time() argument: date() uses the current time by default.">\time()</weak_warning>);
+    echo date('D, d M', <weak_warning descr="Remove the time() argument: date() uses the current time by default.">time()</weak_warning>);
+    echo \date($pattern, <weak_warning descr="Remove the time() argument: date() uses the current time by default.">\time()</weak_warning>);
     echo date('H:i', time(42));
     echo date('H:i', $clock->time());
     echo date('H:i', Clock::time());

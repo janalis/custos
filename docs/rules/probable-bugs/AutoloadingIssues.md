@@ -33,7 +33,7 @@ class Invoice
 Reported:
 
 <ul>
-<li>line 3: File name does not match the class name; autoloading may fail.</li>
+<li>line 3: Name the file after the class: autoloading may fail otherwise.</li>
 </ul>
 
 ## PHP versions

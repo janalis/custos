@@ -34,9 +34,9 @@ function verify(string $token, string $expected, array $row)
 Reported:
 
 <ul>
-<li>line 5: Both compared strings are the same expression; one of them is probably wrong.</li>
-<li>line 6: Both compared strings are the same expression; one of them is probably wrong.</li>
-<li>line 7: Both compared strings are the same expression; one of them is probably wrong.</li>
+<li>line 5: Fix one of the compared strings: both are the same expression.</li>
+<li>line 6: Fix one of the compared strings: both are the same expression.</li>
+<li>line 7: Fix one of the compared strings: both are the same expression.</li>
 </ul>
 
 ## PHP versions

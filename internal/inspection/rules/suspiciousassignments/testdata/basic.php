@@ -4,12 +4,12 @@ function classify($kind) {
         case 'x':
             $label = 'ex';
         case 'y':
-            <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$label</error> = 'why';
+            <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$label</error> = 'why';
             break;
         case 'p':
             $pair = 1;
         case 'q':
-            [<error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$pair</error>, $rest] = [2, 3];
+            [<error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$pair</error>, $rest] = [2, 3];
             return $pair;
         case 'r':
         case 's':
@@ -20,12 +20,12 @@ function classify($kind) {
     }
 }
 
-<error descr="The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.">$total -= $total - 1</error>;
-<error descr="The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.">$path .= $path . '/'</error>;
+<error descr="Check the right-hand side: it repeats the compound assignment's target, likely a merge mistake.">$total -= $total - 1</error>;
+<error descr="Check the right-hand side: it repeats the compound assignment's target, likely a merge mistake.">$path .= $path . '/'</error>;
 
 function normalize($name, $size, &$out) {
     $name = strtolower($name);
-    <error descr="Parameter is overwritten before its value is used.">$size</error> = strlen($name);
+    <error descr="Read the parameter before overwriting it: its passed value is never used.">$size</error> = strlen($name);
     $out = [];
     return [$name, $size];
 }
@@ -35,13 +35,13 @@ function normalize($name, $size, &$out) {
 
 function flow($cond, $list) {
     if ($cond) { $mode = 'a'; }
-    <error descr="$mode is overwritten right after the 'if'; an 'else' may be missing.">$mode = 'b'</error>;
+    <error descr="Check for a missing 'else': $mode is overwritten right after the 'if'.">$mode = 'b'</error>;
 
     $count = 0;
-    <error descr="$count is overwritten right after being assigned.">$count</error> = count($list);
+    <error descr="Remove the earlier assignment: $count is overwritten right after being assigned.">$count</error> = count($list);
 
     $map['a'][1] = 1;
-    <error descr="$map['a'][1] is overwritten right after being assigned.">$map['a'][1]</error> = 2;
+    <error descr="Remove the earlier assignment: $map['a'][1] is overwritten right after being assigned.">$map['a'][1]</error> = 2;
     return [$mode, $count, $map];
 }
 

@@ -1,4 +1,4 @@
 <?php
-class <warning descr="File name does not match the class name; autoloading may fail.">Receipt</warning>
+class <warning descr="Name the file after the class: autoloading may fail otherwise.">Receipt</warning>
 {
 }

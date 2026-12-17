@@ -12,7 +12,7 @@ class LeafNode extends TreeNode {}
 
 function readNode() {
     $node = LeafNode::NODE;
-    return <warning descr="Possible null dereference.">$node</warning>->label();
+    return <warning descr="Check for null before dereferencing: this value may be null.">$node</warning>->label();
 }
 
 function readCheckedNode() {

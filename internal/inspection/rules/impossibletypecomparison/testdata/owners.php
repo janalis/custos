@@ -5,8 +5,8 @@ function owners(array $roles, string $who, $parser, string $data, Collator $c): 
 {
     $found = array_search($who, $roles, true);
     return [
-        array_search($who, $roles, true) === <error descr="array_search() cannot return true; this comparison never changes.">true</error>,
-        <error descr="array_search() cannot return true; this comparison never changes.">true</error> !== array_search($who, $roles, true),
+        array_search($who, $roles, true) === <error descr="Compare with false instead: array_search() never returns true, so this comparison never changes.">true</error>,
+        <error descr="Compare with false instead: array_search() never returns true, so this comparison never changes.">true</error> !== array_search($who, $roles, true),
         <error descr="This comparison is always true: false|int|string and true share no value.">$found !== true</error>,
         <warning descr="Compare XML parsing failure with integer zero.">xml_parse($parser, $data) === false</warning>,
         <warning descr="Compare collation results explicitly.">$c->compare('a', 'b') === true</warning>,

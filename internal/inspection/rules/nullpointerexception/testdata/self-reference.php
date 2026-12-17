@@ -24,6 +24,6 @@ class Finder
     {
         [$node] = $pairs;
         $node = $this->find($node->kids(), $id);
-        return <warning descr="Possible null dereference.">$node</warning>->children;
+        return <warning descr="Check for null before dereferencing: this value may be null.">$node</warning>->children;
     }
 }

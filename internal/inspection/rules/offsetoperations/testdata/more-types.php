@@ -13,7 +13,7 @@ class ObjMap {
  * @param null|object $no
  */
 function more(bool $flag, Closure $fn, callable $cb, $af, $ca, $no, KeyMap $map) {
-    echo <error descr="'$flag' does not support offset access (types: bool).">$flag[0]</error>;
+    echo <error descr="Remove the offset access on '$flag': its types (bool) do not support it.">$flag[0]</error>;
     echo $fn[0];
     echo $cb[0];
     echo $af[0];

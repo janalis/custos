@@ -15,6 +15,6 @@ class Factory
     public function use(): void
     {
         $this->make()->open();
-        $this->maybe()<warning descr="Possible null dereference.">-></warning>open();
+        $this->maybe()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>open();
     }
 }

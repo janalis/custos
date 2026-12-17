@@ -28,14 +28,14 @@ function dispatch($row, $items, $flag)
 
     foreach ($items as $item) {
         if ($item) {
-            array_walk($item, <warning descr="'compact' reads the caller scope and cannot be invoked indirectly since PHP 7.1.">$next</warning>);
+            array_walk($item, <warning descr="Call 'compact' directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.">$next</warning>);
         }
         $next = 'compact';
     }
 
     $now = 'trim';
     $now = 'func_num_args';
-    return <warning descr="'func_num_args' reads the caller scope and cannot be invoked indirectly since PHP 7.1.">$now</warning>();
+    return <warning descr="Call 'func_num_args' directly: it reads the caller scope and cannot be invoked indirectly since PHP 7.1.">$now</warning>();
     $now = 'extract';
 }
 

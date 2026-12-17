@@ -77,7 +77,9 @@ corrected or deleted.
 - Range: the `@noinspection` tag text itself (13 characters, from `@` to the
   final `n`).
 - Severity: info.
-- Message: `Suppressed inspection not recognized: {names}.` where `{names}` is
+- Message: `Fix or remove the suppressed name: {name} is not a known
+  inspection.` for one unknown candidate; with several, `Fix or remove the
+  suppressed names: {names} are not known inspections.` where `{names}` is
   the list of unknown candidates joined by `, ` in source order, each listed once.
 - One report per tag, even if several names are unknown.
 
@@ -98,9 +100,9 @@ No gating.
 ```php
 <?php
 function audit() {
-    /** <weak_warning descr="Suppressed inspection not recognized: PhpLegacyCheckInspector.">@noinspection</weak_warning> PhpLegacyCheckInspector */
-    /* <weak_warning descr="Suppressed inspection not recognized: TypoNameInspection.">@noinspection</weak_warning> TypoNameInspection */
-    /** <weak_warning descr="Suppressed inspection not recognized: PhpGoneAway.">@noinspection</weak_warning> PhpUnused, PhpGoneAway -- kept for BC */
+    /** <weak_warning descr="Fix or remove the suppressed name: PhpLegacyCheckInspector is not a known inspection.">@noinspection</weak_warning> PhpLegacyCheckInspector */
+    /* <weak_warning descr="Fix or remove the suppressed name: TypoNameInspection is not a known inspection.">@noinspection</weak_warning> TypoNameInspection */
+    /** <weak_warning descr="Fix or remove the suppressed name: PhpGoneAway is not a known inspection.">@noinspection</weak_warning> PhpUnused, PhpGoneAway -- kept for BC */
 
     /** @noinspection PhpUndefinedMethodInspection */
     /** @noinspection UnnecessarySemicolonInspection */

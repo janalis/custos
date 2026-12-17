@@ -88,7 +88,7 @@ func saTerminates(s syntax.Stmt, withGoto bool) bool {
 	return false
 }
 
-const saSwitchMsg = "This write overwrites a value set in a previous case; a 'break' may be missing."
+const saSwitchMsg = "Check for a missing 'break': this write overwrites a value set in a previous case."
 
 func saSwitch(ctx *analysis.Context, sw *syntax.Switch) {
 	var written []syntax.Node
@@ -224,7 +224,7 @@ func saCompound(ctx *analysis.Context, a *syntax.Assign) {
 	if !ok || b.Op.Kind != op || !astquery.EquivalentFoldNames(ctx.File, b.Left, a.Var) {
 		return
 	}
-	ctx.ReportNode(a, "The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.")
+	ctx.ReportNode(a, "Check the right-hand side: it repeats the compound assignment's target, likely a merge mistake.")
 }
 
 func saParams(ctx *analysis.Context, fn syntax.Node) {
@@ -282,7 +282,7 @@ func saParams(ctx *analysis.Context, fn syntax.Node) {
 		})
 		read, known := ctx.Flow().ParameterRead(fn, parameter)
 		if count == 1 && known && !read {
-			ctx.ReportNode(first, "Parameter is overwritten before its value is used.")
+			ctx.ReportNode(first, "Read the parameter before overwriting it: its passed value is never used.")
 		}
 	}
 }
@@ -427,7 +427,7 @@ func saOverwrite(ctx *analysis.Context, a *syntax.Assign) {
 		if saMagicWrite(ctx, t) {
 			return
 		}
-		ctx.ReportNode(a, target+" is overwritten right after the 'if'; an 'else' may be missing.")
+		ctx.ReportNode(a, "Check for a missing 'else': "+target+" is overwritten right after the 'if'.")
 		return
 	}
 	pa := saStmtAssign(prev) // D17
@@ -457,7 +457,7 @@ func saOverwrite(ctx *analysis.Context, a *syntax.Assign) {
 	if saMagicWrite(ctx, t) {
 		return
 	}
-	ctx.ReportNode(t, target+" is overwritten right after being assigned.")
+	ctx.ReportNode(t, "Remove the earlier assignment: "+target+" is overwritten right after being assigned.")
 }
 
 // saMagicWrite reports whether writing t runs project code, so that no

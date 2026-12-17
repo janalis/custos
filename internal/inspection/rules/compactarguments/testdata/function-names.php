@@ -10,7 +10,7 @@ namespace Views {
 
     function builtin($title)
     {
-        return \Compact('title', <error descr="Variable '$subtitle' may be undefined when compact() runs.">'subtitle'</error>);
+        return \Compact('title', <error descr="Define '$subtitle' before calling compact(): it may be undefined there.">'subtitle'</error>);
     }
 }
 
@@ -31,6 +31,6 @@ namespace Pages {
 namespace {
     function upper($rows)
     {
-        return COMPACT('rows', <error descr="Variable '$total' may be undefined when compact() runs.">'total'</error>);
+        return COMPACT('rows', <error descr="Define '$total' before calling compact(): it may be undefined there.">'total'</error>);
     }
 }

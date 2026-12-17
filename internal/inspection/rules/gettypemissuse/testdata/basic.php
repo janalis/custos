@@ -5,8 +5,8 @@ function kinds($item, $mode = 'array') {
     $c = <warning descr="Use 'is_null($item)' instead.">gettype($item) == 'NULL'</warning>;
     $d = <warning descr="Use '!is_float($item)' instead.">gettype($item) != 'double'</warning>;
     $e = gettype($item) === $mode; // callers may pass another type
-    $f = gettype($item) === <error descr="gettype() never returns 'int'.">'int'</error>;
-    $g = gettype($item) === <error descr="gettype() never returns 'null'.">'null'</error>;
+    $f = gettype($item) === <error descr="Compare with a value gettype() can return: it never returns 'int'.">'int'</error>;
+    $g = gettype($item) === <error descr="Compare with a value gettype() can return: it never returns 'null'.">'null'</error>;
 
     $h = gettype($item) === 'unknown type';
     $i = gettype($item) !== 'resource (closed)';

@@ -35,14 +35,14 @@ final class Notice
     public function known(bool $verbose, string $field): string
     {
         // Every format known and they agree: reported.
-        $h = <error descr="This call needs 3 argument(s) in total.">sprintf</error>($verbose ? 'Field %s: %s' : '%s => %s', $field);
+        $h = <error descr="Pass 3 argument(s) in total: the format string requires that many.">sprintf</error>($verbose ? 'Field %s: %s' : '%s => %s', $field);
         $fmt = self::SHORT;
         if ($verbose) {
             $fmt = 'Absent: %s.';
         }
-        $i = <error descr="This call needs 2 argument(s) in total.">sprintf</error>($fmt, $field, $verbose);
-        $j = <error descr="This call needs 3 argument(s) in total.">sprintf</error>($this->template, $field);
-        $k = sprintf(<error descr="Malformed format string.">$verbose ? '100% %s' : '50% %s'</error>, $field);
+        $i = <error descr="Pass 2 argument(s) in total: the format string requires that many.">sprintf</error>($fmt, $field, $verbose);
+        $j = <error descr="Pass 3 argument(s) in total: the format string requires that many.">sprintf</error>($this->template, $field);
+        $k = sprintf(<error descr="Fix the format string: it is malformed.">$verbose ? '100% %s' : '50% %s'</error>, $field);
         return $h . $i . $j . $k;
     }
 }

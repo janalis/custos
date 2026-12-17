@@ -297,13 +297,13 @@ namespace {
 Reported:
 
 <ul>
-<li>line 31: The @covers target &#39;Book::rollback&#39; cannot be resolved.</li>
-<li>line 36: The @covers target &#39;\Shop\Billing\Journal&#39; cannot be resolved.</li>
+<li>line 31: Point @covers at an existing target: &#39;Book::rollback&#39; cannot be resolved.</li>
+<li>line 36: Point @covers at an existing target: &#39;\Shop\Billing\Journal&#39; cannot be resolved.</li>
 <li>line 60: Remove &#39;@test&#39;: the method name already marks it as a test.</li>
-<li>line 76: The @depends target is missing or is not a test.</li>
-<li>line 81: The @depends target is missing or is not a test.</li>
+<li>line 76: Point @depends at an existing test: the target is missing or is not a test.</li>
+<li>line 81: Point @depends at an existing test: the target is missing or is not a test.</li>
 <li>line 91: Give the provider&#39;s datasets string keys.</li>
-<li>line 101: The @dataProvider target cannot be resolved to a method.</li>
+<li>line 101: Point @dataProvider at an existing method: the target cannot be resolved.</li>
 </ul>
 
 ## PHP versions

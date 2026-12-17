@@ -18,7 +18,7 @@ final class Journal implements ArrayAccess
         $this->phase = 'begin';
         $this->phase = 'end';
         $this->title = 'draft';
-        <error descr="$this->title is overwritten right after being assigned.">$this->title</error> = 'final';
+        <error descr="Remove the earlier assignment: $this->title is overwritten right after being assigned.">$this->title</error> = 'final';
         if ($late) {
             $this->delay = 1;
         }
@@ -32,7 +32,7 @@ final class Journal implements ArrayAccess
                 $this->marker = 's';
                 $this['slot'] = 's';
                 [$this->marker, $rest] = ['t', 'u'];
-                <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$this->title</error> = 's';
+                <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$this->title</error> = 's';
                 break;
         }
     }
@@ -52,13 +52,13 @@ function plain_containers(): array
 {
     $bag = new ArrayObject();
     $bag['size'] = 1;
-    <error descr="$bag['size'] is overwritten right after being assigned.">$bag['size']</error> = 2;
+    <error descr="Remove the earlier assignment: $bag['size'] is overwritten right after being assigned.">$bag['size']</error> = 2;
     $box = new stdClass();
     $box->size = 1;
-    <error descr="$box->size is overwritten right after being assigned.">$box->size</error> = 2;
+    <error descr="Remove the earlier assignment: $box->size is overwritten right after being assigned.">$box->size</error> = 2;
     $name = 'size';
     $box->$name = 3;
-    <error descr="$box->$name is overwritten right after being assigned.">$box->$name</error> = 4;
+    <error descr="Remove the earlier assignment: $box->$name is overwritten right after being assigned.">$box->$name</error> = 4;
     return [$bag, $box];
 }
 
@@ -70,7 +70,7 @@ final class Shift
     {
         $name = strtoupper('fallback');
         $rank = 0;
-        <error descr="Parameter is overwritten before its value is used.">$spare</error> = 'unused';
+        <error descr="Read the parameter before overwriting it: its passed value is never used.">$spare</error> = 'unused';
         $this->tags = [$name, $rank, $spare, ...$tags];
     }
 }
@@ -91,13 +91,13 @@ final class Panel
                 $this->render();
             case 'body':
                 $this->mode = 'body';
-                <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$label</error> = 'body';
+                <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$label</error> = 'body';
                 $this->render();
                 break;
             case 'plain':
                 $this->mode = 'plain';
             case 'bare':
-                <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$this->mode</error> = 'bare';
+                <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$this->mode</error> = 'bare';
                 break;
             case 'late':
                 $this->mode = 'late';

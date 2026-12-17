@@ -53,11 +53,11 @@ function captured($count)
 // Nothing touches the name afterwards, or only detaches it again.
 function untouched(array &$queue, &$again, &$g, &$s)
 {
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($queue);</weak_warning>
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($again);</weak_warning>
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($g);</weak_warning>
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($s);</weak_warning>
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($again);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($queue);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($again);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($g);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($s);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($again);</weak_warning>
     global $g;
     static $s;
 }
@@ -69,6 +69,6 @@ function unrelated($p, array $rows)
     $f = fn ($x) => $x;
     foreach ($rows as &$r) {
     }
-    <weak_warning descr="Unsetting a parameter only drops the local variable; this unset() is pointless.">unset($p);</weak_warning>
+    <weak_warning descr="Remove this unset(): unsetting a parameter only drops the local variable.">unset($p);</weak_warning>
     $p = $a;
 }

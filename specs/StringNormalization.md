@@ -154,7 +154,7 @@ report on the `trim(...)` call and a pattern B report on the inner
 - Pattern B
   - Range: the whole inner call `I` (name through its closing `)`); the outer
     call is not highlighted.
-  - Message: `The inner '{name}(...)' call has no effect here.` with `I`'s
+  - Message: `Remove the inner '{name}(...)' call: it has no effect here.` with `I`'s
     name.
 - Severity: info (weak warning) for both.
 
@@ -202,10 +202,10 @@ function tidy($code, $mask, $o) {
     $r[] = rtrim($o->strtoupper($code));
     $r[] = strtoupper(rtrim($code));
 
-    $r[] = mb_strtoupper(<weak_warning descr="The inner 'mb_strtoupper(...)' call has no effect here.">mb_strtoupper($code)</weak_warning>);
-    $r[] = lcfirst(<weak_warning descr="The inner 'lcfirst(...)' call has no effect here.">lcfirst($code)</weak_warning>);
-    $r[] = strtoupper(<weak_warning descr="The inner 'ucfirst(...)' call has no effect here.">ucfirst($code)</weak_warning>);
-    $r[] = mb_strtolower(<weak_warning descr="The inner 'ucwords(...)' call has no effect here.">ucwords($code)</weak_warning>);
+    $r[] = mb_strtoupper(<weak_warning descr="Remove the inner 'mb_strtoupper(...)' call: it has no effect here.">mb_strtoupper($code)</weak_warning>);
+    $r[] = lcfirst(<weak_warning descr="Remove the inner 'lcfirst(...)' call: it has no effect here.">lcfirst($code)</weak_warning>);
+    $r[] = strtoupper(<weak_warning descr="Remove the inner 'ucfirst(...)' call: it has no effect here.">ucfirst($code)</weak_warning>);
+    $r[] = mb_strtolower(<weak_warning descr="Remove the inner 'ucwords(...)' call: it has no effect here.">ucwords($code)</weak_warning>);
     $r[] = ucfirst(lcfirst($code));
 
     $r[] = ucwords(strtolower($code));

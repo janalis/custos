@@ -174,5 +174,5 @@ func (classConstantUsageCorrectness) Check(ctx *analysis.Context, n syntax.Node)
 			return
 		}
 	}
-	ctx.ReportNode(x, "Letter case of the class name differs from its declaration; ::class will return the wrong string.")
+	ctx.ReportNode(x, "Write the class name as declared: its letter case differs, so ::class returns the wrong string.")
 }

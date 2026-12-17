@@ -23,8 +23,8 @@ func (mockingMethodsCorrectness) Kinds() []syntax.NodeKind {
 
 const (
 	mmcWillMsg    = "The stub object is returned as-is here; use '->will(...)'."
-	mmcMissingMsg = "The mocked class has no such method."
-	mmcFinalMsg   = "Final methods cannot be mocked."
+	mmcMissingMsg = "Mock an existing method: the mocked class has no such method."
+	mmcFinalMsg   = "Do not mock a final method: it cannot be overridden."
 )
 
 func (mockingMethodsCorrectness) Check(ctx *analysis.Context, n syntax.Node) {

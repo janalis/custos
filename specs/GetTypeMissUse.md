@@ -96,7 +96,7 @@ Possibilities are resolved recursively with these same rules.
     value resolution it is the literal at its own location (e.g. inside an
     assignment or a constant declaration), possibly elsewhere in the file.
   - Severity: **error**, regardless of the rule's configured severity.
-  - Message (our wording): `gettype() never returns '{T}'.`
+  - Message (our wording): `Compare with a value gettype() can return: it never returns '{T}'.`
 
 ## Fix
 
@@ -135,8 +135,8 @@ function kinds($item, $mode = 'array') {
     $c = <warning descr="Use 'is_null($item)' instead.">gettype($item) == 'NULL'</warning>;
     $d = <warning descr="Use '!is_float($item)' instead.">gettype($item) != 'double'</warning>;
     $e = gettype($item) === $mode;   // callers may pass another type name
-    $f = gettype($item) === <error descr="gettype() never returns 'int'.">'int'</error>;
-    $g = gettype($item) === <error descr="gettype() never returns 'null'.">'null'</error>;
+    $f = gettype($item) === <error descr="Compare with a value gettype() can return: it never returns 'int'.">'int'</error>;
+    $g = gettype($item) === <error descr="Compare with a value gettype() can return: it never returns 'null'.">'null'</error>;
 
     $h = gettype($item) === 'unknown type';
     $i = gettype($item) !== 'resource (closed)';

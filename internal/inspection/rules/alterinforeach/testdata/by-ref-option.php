@@ -3,14 +3,14 @@ function adjust(array $prices, array $tags) {
     foreach ($prices as $sku => $amount) {
         <weak_warning descr="Iterate '$amount' by reference and assign to it directly instead of writing through the key.">$prices[$sku]</weak_warning> = $amount * 2;
     }
-    unset($sku, <weak_warning descr="'$amount' is not a reference here; unsetting it is unnecessary.">$amount</weak_warning>);
+    unset($sku, <weak_warning descr="Remove this unset(): '$amount' is not a reference here.">$amount</weak_warning>);
 
     foreach ($tags as &<warning descr="Unset '$tag' right after the loop: it is still a reference to the last element.">$tag</warning>) {
         foreach ($prices as $p) {
             echo $tag, $p;
         }
     }
-    unset(<weak_warning descr="'$p' is not a reference here; unsetting it is unnecessary.">$p</weak_warning>);
+    unset(<weak_warning descr="Remove this unset(): '$p' is not a reference here.">$p</weak_warning>);
 
     foreach ($tags as &$t) { $t = trim($t); }
     /** trimmed */

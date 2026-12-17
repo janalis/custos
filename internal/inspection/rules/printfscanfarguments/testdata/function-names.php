@@ -7,8 +7,8 @@ namespace Shop\Billing {
         // user function declared in this namespace: not the builtin
         echo sprintf('%s-%s-%s', $id);
         // fully qualified builtin, written in mixed case
-        echo <error descr="This call needs 3 argument(s) in total.">\SPrintf</error>('%s/%s', $id);
-        echo \Printf(<error descr="Malformed format string.">'100 %, done %s'</error>, $total);
+        echo <error descr="Pass 3 argument(s) in total: the format string requires that many.">\SPrintf</error>('%s/%s', $id);
+        echo \Printf(<error descr="Fix the format string: it is malformed.">'100 %, done %s'</error>, $total);
     }
 }
 
@@ -25,8 +25,8 @@ namespace Shop\Mail {
 namespace {
     function receipt($fh, $line, $amount)
     {
-        <error descr="This call needs 4 argument(s) in total.">FPrintF</error>($fh, '%s: %d', $line, $amount, 'extra');
-        <error descr="This call needs 4 argument(s) in total.">SScanf</error>($line, '%d %d', $first);
+        <error descr="Pass 4 argument(s) in total: the format string requires that many.">FPrintF</error>($fh, '%s: %d', $line, $amount, 'extra');
+        <error descr="Pass 4 argument(s) in total: the format string requires that many.">SScanf</error>($line, '%d %d', $first);
         [$a, $b] = SSCANF($line, '%d %d');
         echo Vendor\sprintf('%s %s', $line);
     }

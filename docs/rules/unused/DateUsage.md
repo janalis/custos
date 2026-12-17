@@ -53,8 +53,8 @@ function stamp($pattern, Clock $clock)
 Reported:
 
 <ul>
-<li>line 5: Redundant time() argument: date() uses the current time by default.</li>
-<li>line 6: Redundant time() argument: date() uses the current time by default.</li>
+<li>line 5: Remove the time() argument: date() uses the current time by default.</li>
+<li>line 6: Remove the time() argument: date() uses the current time by default.</li>
 </ul>
 
 ## PHP versions

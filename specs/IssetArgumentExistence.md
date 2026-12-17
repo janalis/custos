@@ -123,7 +123,7 @@ only the first is the first mention, so only it is reported).
 - Range: the candidate variable node `V` (from `$` to the end of its name).
 - Severity: **error** (fixtures tag it `error`, although the catalogue default
   is warning — upstream forces error-style highlighting).
-- Message: `Variable '${name}' is not defined in this scope.`
+- Message: `Define '${name}' before checking it: it is not defined in this scope.`
 
 ## Fix
 
@@ -148,9 +148,9 @@ class Billing
 {
     public function total($items)
     {
-        $sum = <error descr="Variable '$sum' is not defined in this scope.">$sum</error> ?? 0;
-        $hit = isset(<error descr="Variable '$cache' is not defined in this scope.">$cache</error>, $items);
-        $nil = empty(<error descr="Variable '$nil' is not defined in this scope.">$nil</error>);
+        $sum = <error descr="Define '$sum' before checking it: it is not defined in this scope.">$sum</error> ?? 0;
+        $hit = isset(<error descr="Define '$cache' before checking it: it is not defined in this scope.">$cache</error>, $items);
+        $nil = empty(<error descr="Define '$nil' before checking it: it is not defined in this scope.">$nil</error>);
         $cb  = function ($rate) use ($items) {
             return [$rate ?? 1, isset($items), $_POST ?? null, isset($this)];
         };

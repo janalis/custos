@@ -11,13 +11,13 @@ final class SafeBranch {
 function branchLabels(?SafeBranch $root) {
     $root?->next()->next()->label();
     $root?->next()->next()->next()->label();
-    $root?->next()->maybe()<warning descr="Possible null dereference.">-></warning>label();
-    $root?->next()->documented()<warning descr="Possible null dereference.">-></warning>label();
-    $root?->next()->inferred()<warning descr="Possible null dereference.">-></warning>label();
+    $root?->next()->maybe()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>label();
+    $root?->next()->documented()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>label();
+    $root?->next()->inferred()<warning descr="Check for null before dereferencing: this value may be null.">-></warning>label();
     null?->next()->next()->label();
 
     $saved = $root?->next()->next();
-    <warning descr="Possible null dereference.">$saved</warning>->label();
+    <warning descr="Check for null before dereferencing: this value may be null.">$saved</warning>->label();
 }
 
 // A nullsafe read equal to a value that is never null proves the base is not
@@ -38,7 +38,7 @@ final class MergePane {
         $this->accept($row->region);
         $other = $this->rows[$i + 1] ?? null;
         if ($other?->region === null) {
-            <warning descr="Possible null dereference.">$other</warning>->kind;
+            <warning descr="Check for null before dereferencing: this value may be null.">$other</warning>->kind;
         }
     }
     private function accept(?int $region): void {}

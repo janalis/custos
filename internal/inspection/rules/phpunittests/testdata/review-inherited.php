@@ -23,7 +23,7 @@ class InheritedTest extends BaseTestCase
     public function testD($r) {}
 
     /** @dataProvider \Vendor\Kit\Rows::all */
-    public function <error descr="The @dataProvider target cannot be resolved to a method.">testE</error>($r) {}
+    public function <error descr="Point @dataProvider at an existing method: the target cannot be resolved.">testE</error>($r) {}
 
     // Nor is the class a @covers names (E9d).
     /** @covers \Vendor\Kit\Thing::run */

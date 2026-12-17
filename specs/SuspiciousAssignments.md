@@ -234,12 +234,12 @@ Severity: error for all checks.
 
 | Check | Range | Message |
 |---|---|---|
-| A | the overwritten target (variable, property, array access, or list element) | `This write overwrites a value set in a previous case; a 'break' may be missing.` |
-| B | the whole compound assignment expression (target through RHS, no `;`) | `The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.` |
-| C | the target variable of the overwriting assignment | `Parameter is overwritten before its value is used.` |
+| A | the overwritten target (variable, property, array access, or list element) | `Check for a missing 'break': this write overwrites a value set in a previous case.` |
+| B | the whole compound assignment expression (target through RHS, no `;`) | `Check the right-hand side: it repeats the compound assignment's target, likely a merge mistake.` |
+| C | the target variable of the overwriting assignment | `Read the parameter before overwriting it: its passed value is never used.` |
 | D | the whole assignment expression (target through RHS, no `;`) | `Did you mean '{op}'? Fix the operator or the spacing.` where `{op}` is `+=`, `-=` or `!=` |
-| E conditional | the whole assignment expression (no `;`) | `{target} is overwritten right after the 'if'; an 'else' may be missing.` |
-| E general | the target only | `{target} is overwritten right after being assigned.` |
+| E conditional | the whole assignment expression (no `;`) | `Check for a missing 'else': {target} is overwritten right after the 'if'.` |
+| E general | the target only | `Remove the earlier assignment: {target} is overwritten right after being assigned.` |
 | F | the whole destructuring expression (no `;`) | `Destructure only arrays: this value is not one.` |
 
 `{target}` is the target's source text.
@@ -270,12 +270,12 @@ function classify($kind) {
         case 'x':
             $label = 'ex';
         case 'y':
-            <error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$label</error> = 'why';
+            <error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$label</error> = 'why';
             break;
         case 'p':
             $pair = 1;
         case 'q':
-            [<error descr="This write overwrites a value set in a previous case; a 'break' may be missing.">$pair</error>, $rest] = [2, 3];
+            [<error descr="Check for a missing 'break': this write overwrites a value set in a previous case.">$pair</error>, $rest] = [2, 3];
             return $pair;
         case 'r':
         case 's':
@@ -286,14 +286,14 @@ function classify($kind) {
     }
 }
 
-<error descr="The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.">$total -= $total - 1</error>;
-<error descr="The target is repeated on the right-hand side of the compound assignment; likely a merge mistake.">$path .= $path . '/'</error>;
+<error descr="Check the right-hand side: it repeats the compound assignment's target, likely a merge mistake.">$total -= $total - 1</error>;
+<error descr="Check the right-hand side: it repeats the compound assignment's target, likely a merge mistake.">$path .= $path . '/'</error>;
 $path .= $path . '/' . 'x';
 $total *= ($total * 3);
 
 function normalize($name, $size, &$out) {
     $name = strtolower($name);
-    <error descr="Parameter is overwritten before its value is used.">$size</error> = strlen($name);
+    <error descr="Read the parameter before overwriting it: its passed value is never used.">$size</error> = strlen($name);
     $out = [];
     return [$name, $size];
 }
@@ -305,13 +305,13 @@ $other=+$step;
 
 function flow($cond, $list) {
     if ($cond) { $mode = 'a'; }
-    <error descr="$mode is overwritten right after the 'if'; an 'else' may be missing.">$mode = 'b'</error>;
+    <error descr="Check for a missing 'else': $mode is overwritten right after the 'if'.">$mode = 'b'</error>;
 
     if ($cond) { $cfg["k"] = 1; return; }
     $cfg["k"] = 2;
 
     $count = 0;
-    <error descr="$count is overwritten right after being assigned.">$count</error> = count($list);
+    <error descr="Remove the earlier assignment: $count is overwritten right after being assigned.">$count</error> = count($list);
 
     $list[] = 1;
     $list[] = 2;

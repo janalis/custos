@@ -14,7 +14,7 @@ namespace Drupal\Tests\embed\Kernel {
         /**
          * @covers ::__construct
          */
-        public function <error descr="The @covers target '::__construct' cannot be resolved.">testConstruct</error>() {}
+        public function <error descr="Point @covers at an existing target: '::__construct' cannot be resolved.">testConstruct</error>() {}
     }
 
     final class LocalTest
@@ -22,6 +22,6 @@ namespace Drupal\Tests\embed\Kernel {
         /**
          * @covers \Drupal\filter\Plugin\Filter\FilterAlign
          */
-        public function <error descr="The @covers target '\Drupal\filter\Plugin\Filter\FilterAlign' cannot be resolved.">testAlign</error>() {}
+        public function <error descr="Point @covers at an existing target: '\Drupal\filter\Plugin\Filter\FilterAlign' cannot be resolved.">testAlign</error>() {}
     }
 }

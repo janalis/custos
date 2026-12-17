@@ -42,7 +42,7 @@ reported by this rule.
 - Range: the `list` keyword (4 characters) or the single `[` character that
   opens the pattern.
 - Severity: error.
-- Message: `Empty destructuring pattern: PHP 7+ rejects this with a fatal error.`
+- Message: `Add a target to this destructuring pattern: PHP 7+ rejects an empty one with a fatal error.`
 
 ## Fix
 
@@ -61,10 +61,10 @@ upstream fixture runs at 7.0.
 
 ```php
 <?php
-foreach ($queue as <error descr="Empty destructuring pattern: PHP 7+ rejects this with a fatal error.">list</error>(, , )) {
+foreach ($queue as <error descr="Add a target to this destructuring pattern: PHP 7+ rejects an empty one with a fatal error.">list</error>(, , )) {
     tick();
 }
-foreach ($queue as <error descr="Empty destructuring pattern: PHP 7+ rejects this with a fatal error.">[</error>]) {
+foreach ($queue as <error descr="Add a target to this destructuring pattern: PHP 7+ rejects an empty one with a fatal error.">[</error>]) {
     tick();
 }
 foreach ($queue as list(, $second)) {

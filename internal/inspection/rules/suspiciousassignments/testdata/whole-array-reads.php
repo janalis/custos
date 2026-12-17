@@ -15,7 +15,7 @@ function register_versions(array $package, array $version, Loader $loader): arra
         $opts['a']['b'] = 1;
         $loader->load($opts['b']);
     }
-    <error descr="$opts['a']['b'] is overwritten right after the 'if'; an 'else' may be missing.">$opts['a']['b'] = 2</error>;
+    <error descr="Check for a missing 'else': $opts['a']['b'] is overwritten right after the 'if'.">$opts['a']['b'] = 2</error>;
 
     return [$package, $opts];
 }

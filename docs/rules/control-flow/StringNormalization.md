@@ -99,10 +99,10 @@ Reported:
 <li>line 6: Cut first, then change the case: &#39;strtoupper(ltrim($code))&#39;.</li>
 <li>line 7: Cut first, then change the case (check multibyte input by hand).</li>
 <li>line 8: Cut first, then change the case: &#39;mb_convert_case(rtrim($code, &#39;-&#39;), MB_CASE_TITLE)&#39;.</li>
-<li>line 19: The inner &#39;mb_strtoupper(...)&#39; call has no effect here.</li>
-<li>line 20: The inner &#39;lcfirst(...)&#39; call has no effect here.</li>
-<li>line 21: The inner &#39;ucfirst(...)&#39; call has no effect here.</li>
-<li>line 22: The inner &#39;ucwords(...)&#39; call has no effect here.</li>
+<li>line 19: Remove the inner &#39;mb_strtoupper(...)&#39; call: it has no effect here.</li>
+<li>line 20: Remove the inner &#39;lcfirst(...)&#39; call: it has no effect here.</li>
+<li>line 21: Remove the inner &#39;ucfirst(...)&#39; call: it has no effect here.</li>
+<li>line 22: Remove the inner &#39;ucwords(...)&#39; call: it has no effect here.</li>
 </ul>
 
 ## PHP versions

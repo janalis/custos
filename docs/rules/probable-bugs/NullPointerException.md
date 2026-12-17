@@ -124,17 +124,17 @@ function visit(?Node $item)
 Reported:
 
 <ul>
-<li>line 18: Possible null dereference.</li>
-<li>line 19: Possible null dereference.</li>
-<li>line 25: Possible null dereference.</li>
-<li>line 39: Possible null dereference.</li>
-<li>line 44: Possible null dereference.</li>
-<li>line 59: Possible null dereference.</li>
-<li>line 60: Possible null dereference.</li>
-<li>line 66: Possible null dereference.</li>
-<li>line 69: Possible null dereference.</li>
-<li>line 71: Possible null dereference.</li>
-<li>line 79: Possible null dereference.</li>
+<li>line 18: Check for null before dereferencing: this value may be null.</li>
+<li>line 19: Check for null before dereferencing: this value may be null.</li>
+<li>line 25: Check for null before dereferencing: this value may be null.</li>
+<li>line 39: Check for null before dereferencing: this value may be null.</li>
+<li>line 44: Check for null before dereferencing: this value may be null.</li>
+<li>line 59: Check for null before dereferencing: this value may be null.</li>
+<li>line 60: Check for null before dereferencing: this value may be null.</li>
+<li>line 66: Check for null before dereferencing: this value may be null.</li>
+<li>line 69: Check for null before dereferencing: this value may be null.</li>
+<li>line 71: Check for null before dereferencing: this value may be null.</li>
+<li>line 79: Check for null before dereferencing: this value may be null.</li>
 </ul>
 
 ## PHP versions

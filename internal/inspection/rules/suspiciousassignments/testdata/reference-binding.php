@@ -9,7 +9,7 @@ function build(array &$byKey, ?string $key, array $data): array
     if ($key === 'x') {
         $copy = $data;
     }
-    <error descr="$copy is overwritten right after the 'if'; an 'else' may be missing.">$copy = []</error>;
+    <error descr="Check for a missing 'else': $copy is overwritten right after the 'if'.">$copy = []</error>;
 
     return [$output, $copy];
 }

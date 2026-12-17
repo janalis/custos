@@ -21,7 +21,7 @@ class Cache {
             // A void call evaluates to null.
             $channel->ack($tag) ?? true,
             $channel->ack($tag) ?? 'done',
-            <weak_warning descr="Operand types of '??' do not match ([array] vs [string]).">$channel->stats() ?? 'none'</weak_warning>,
+            <weak_warning descr="Make the operand types of '??' compatible: they do not match ([array] vs [string]).">$channel->stats() ?? 'none'</weak_warning>,
         ];
     }
 }

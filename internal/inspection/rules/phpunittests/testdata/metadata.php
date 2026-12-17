@@ -18,19 +18,19 @@ class MetadataTest {
     /** @depends shallowClone produces */
     public function shallow() {}
     #[Rows('')]
-    public function <error descr="The @dataProvider target cannot be resolved to a method.">emptyProvider</error>() {}
+    public function <error descr="Point @dataProvider at an existing method: the target cannot be resolved.">emptyProvider</error>() {}
     #[Depends('not-a-method')]
-    public function <error descr="The @depends target is missing or is not a test.">invalidDependency</error>() {}
+    public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">invalidDependency</error>() {}
     #[Rows('missing')]
-    public function <error descr="The @dataProvider target cannot be resolved to a method.">missingProvider</error>() {}
+    public function <error descr="Point @dataProvider at an existing method: the target cannot be resolved.">missingProvider</error>() {}
     #[Depends('missing')]
-    public function <error descr="The @depends target is missing or is not a test.">missingDependency</error>() {}
+    public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">missingDependency</error>() {}
     #[Depends('rows')]
-    public function <error descr="The @depends target is missing or is not a test.">notTest</error>() {}
+    public function <error descr="Point @depends at an existing test: the target is missing or is not a test.">notTest</error>() {}
     #[CoversClass(className: 'Demo\Covered')]
     public function coveredString() {}
     #[CoversClass('UnknownCovered')]
-    public function <error descr="The @covers target '\UnknownCovered' cannot be resolved.">missingCovered</error>() {}
+    public function <error descr="Point @covers at an existing target: '\UnknownCovered' cannot be resolved.">missingCovered</error>() {}
     #[Rows($dynamic)]
     #[Depends(methodName: $dynamic)]
     #[Rows('rows', methodName: 'missing')]
@@ -51,7 +51,7 @@ class MetadataTest {
     public function testAlreadyNamed() {}
 }
 #[CoversClass(UnknownCovered::class)]
-class <error descr="The @covers target '\Demo\UnknownCovered' cannot be resolved.">MissingClassTarget</error> {}
+class <error descr="Point @covers at an existing target: '\Demo\UnknownCovered' cannot be resolved.">MissingClassTarget</error> {}
 
 class UnindexedParentTest extends ExternalParent {
     #[Rows('possiblyInherited')]

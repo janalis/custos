@@ -30,6 +30,6 @@ class Factory
 
     public function plain(?callable $h = null)
     {
-        return <weak_warning descr="Operand types of '??' do not match ([callable] vs [\Shop\Hooks\Plain]).">$h ?? new Plain()</weak_warning>;
+        return <weak_warning descr="Make the operand types of '??' compatible: they do not match ([callable] vs [\Shop\Hooks\Plain]).">$h ?? new Plain()</weak_warning>;
     }
 }
