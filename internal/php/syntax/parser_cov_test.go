@@ -1,6 +1,7 @@
 package syntax
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/testing/phpcache"
 )
 
 // phpLint reports whether the given PHP version accepts src (php -l with
@@ -25,12 +27,34 @@ func phpLint(t *testing.T, v phpversion.Version, src string) (valid, ok bool) {
 	if phpBinaryVersion(bin) != v.String() {
 		return false, false // another version than the one asked for
 	}
-	p := filepath.Join(t.TempDir(), "x.php")
-	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	err := exec.Command(bin, "-n", "-l", p).Run()
-	return err == nil, true
+	out := phpcache.Do(bin, []string{"-n -l", src}, func() []byte {
+		p := filepath.Join(t.TempDir(), "x.php")
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if exec.Command(bin, "-n", "-l", p).Run() != nil {
+			return []byte("invalid")
+		}
+		return []byte("valid")
+	})
+	return string(out) == "valid", true
+}
+
+// phpTokenParse reports whether token_get_all with TOKEN_PARSE accepts
+// src under the PHP binary php (with its php.ini: some distributions load
+// tokenizer as an extension), with the output of a rejection.
+func phpTokenParse(php, src string) (valid bool, out []byte) {
+	res := phpcache.Do(php, []string{"token_get_all TOKEN_PARSE", src}, func() []byte {
+		cmd := exec.Command(php, "-r", `try { token_get_all(stream_get_contents(STDIN), TOKEN_PARSE); } catch (ParseError $e) { exit(1); }`)
+		cmd.Stdin = strings.NewReader(src)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			return append([]byte("invalid\n"), out...)
+		}
+		return []byte("valid\n")
+	})
+	status, out, _ := bytes.Cut(res, []byte("\n"))
+	return string(status) == "valid", out
 }
 
 var phpVersions sync.Map // binary path -> "major.minor"

@@ -33,7 +33,7 @@ summarize the same responsibilities.
 | `internal/platform/safeio` | Bounded filesystem primitives. |
 | `internal/platform/selfupdate` | Release lookup, install-method detection, the saved update check and checksum-verified replacement of a release binary. |
 | `internal/platform/sysmem` | Memory available to the process: physical memory, capped on Linux by the cgroup memory limit. |
-| `internal/testing` | `conformance`: fixture and conformance harness; `specmd`: spec reader; `testbudget`: load-scaled test budgets; `ruletest`: one-rule engines and snippet checks for rule tests. |
+| `internal/testing` | `conformance`: fixture and conformance harness; `specmd`: spec reader; `testbudget`: load-scaled test budgets; `ruletest`: one-rule engines and snippet checks for rule tests; `phpcache`: results of real PHP runs on test inputs, kept between runs in `.cache/`. |
 | `cmd/custos` | The executable: passes process arguments and streams to the CLI. |
 | `pkg/custos` | Public Go API for programs that build their own binary with extra rules; `ast` aliases the syntax tree. |
 | `tools` | Generators, architecture enforcement, coverage and clean-room checks. |

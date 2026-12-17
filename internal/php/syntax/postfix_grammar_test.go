@@ -88,10 +88,7 @@ func TestPostfixReceiverGrammar(t *testing.T) {
 				}
 				if php != "" {
 					// Keep php.ini: some distributions load tokenizer as an extension.
-					cmd := exec.Command(php, "-r", `try { token_get_all(stream_get_contents(STDIN), TOKEN_PARSE); } catch (ParseError $e) { exit(1); }`)
-					cmd.Stdin = strings.NewReader(src)
-					out, err := cmd.CombinedOutput()
-					if valid := err == nil; valid != receiver.valid {
+					if valid, out := phpTokenParse(php, src); valid != receiver.valid {
 						t.Fatalf("PHP TOKEN_PARSE valid = %v, want %v: %s", valid, receiver.valid, out)
 					}
 				}

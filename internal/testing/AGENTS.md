@@ -16,3 +16,8 @@ cases for rule tests; use it rather than a local engine helper.
 
 `testbudget.Of(d)` scales timing limits with machine load; hard performance
 budgets belong in `make bench`.
+
+`phpcache.Do` keeps the result of running a PHP binary on a test input in
+`.cache/php-results`, keyed by the binary's exact version and the input:
+tests that check behavior against real PHP go through it instead of
+starting a process per case on every run.
