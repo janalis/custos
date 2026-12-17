@@ -35,7 +35,7 @@ func (uselessReturn) checkTrailing(ctx *analysis.Context, ret *syntax.Return) {
 	if syntax.FuncLikeBody(b.Parent()) != b || len(b.Stmts) == 0 || b.Stmts[len(b.Stmts)-1] != syntax.Stmt(ret) {
 		return
 	}
-	ctx.ReportSeverity(ret.Span(), diagnostic.SeverityInfo, "Redundant 'return;' at the end of the body; remove it.")
+	ctx.Report(ret.Span(), "Redundant 'return;' at the end of the body; remove it.")
 }
 
 // checkAssign implements D3–D5.

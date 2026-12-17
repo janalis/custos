@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A `severity` set for a rule in `custos.json` now applies to all of its
+  findings. Rules that report some problems at another severity than their
+  default, such as TypeUnsafeComparison, AlterInForeach or
+  NotOptimalIfConditions, kept that severity before.
+
 ## [0.3.5] - 2026-12-17
 
 ### Added

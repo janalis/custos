@@ -20,10 +20,13 @@ type activeRule struct {
 	rule     Rule
 	meta     *meta.Rule
 	severity diagnostic.Severity
-	options  map[string]any
-	explicit map[string]bool // options set by the configuration (not defaults)
-	file     bool            // a FileRule: its one check covers the file
-	partial  bool            // a PartialCallRule: it also checks partial applications
+	// severitySet: the configuration set the severity, which then
+	// overrides the one a rule passes to ReportSeverity.
+	severitySet bool
+	options     map[string]any
+	explicit    map[string]bool // options set by the configuration (not defaults)
+	file        bool            // a FileRule: its one check covers the file
+	partial     bool            // a PartialCallRule: it also checks partial applications
 }
 
 // Engine is a configured set of rules. It is safe for concurrent use.
@@ -115,7 +118,7 @@ func NewEngine(registered []Rule, cfg Config) (*Engine, error) {
 		ar := activeRule{rule: r, meta: m, severity: m.Severity, options: map[string]any{}}
 		_, ar.partial = r.(PartialCallRule)
 		if rc.Severity != "" {
-			ar.severity = rc.Severity
+			ar.severity, ar.severitySet = rc.Severity, true
 		}
 		for _, o := range m.Options {
 			ar.options[o.Name] = o.Default

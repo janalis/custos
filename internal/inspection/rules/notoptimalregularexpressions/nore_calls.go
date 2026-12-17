@@ -28,7 +28,7 @@ func (c *noreCase) checkCall() {
 	argc := len(call.Args.Args)
 
 	if c.fn == "preg_quote" && argc == 1 { // D20
-		ctx.ReportSeverity(call.Span(), diagnostic.SeverityWarning, "Pass the delimiter to preg_quote() so it is escaped as well.")
+		ctx.Report(call.Span(), "Pass the delimiter to preg_quote() so it is escaped as well.")
 	}
 	if c.fn == "preg_match_all" && argc == 2 && astquery.IsLogicalOperand(call) { // D21
 		ctx.ReportSeverity(call.Name.Span(), diagnostic.SeverityInfo, "Use preg_match() when only testing for a match.")
@@ -42,7 +42,7 @@ func (c *noreCase) checkCall() {
 			if strings.IndexByte(c.mods, 'i') >= 0 {
 				msg = "The case conversion is redundant: the pattern is already case-insensitive."
 			}
-			ctx.ReportSeverity(inner.Span(), diagnostic.SeverityWarning, msg)
+			ctx.Report(inner.Span(), msg)
 		}
 	}
 }
@@ -291,7 +291,7 @@ func noreReplace(ctx *analysis.Context, span syntax.Span, repl string) {
 // noreReplaceText reports repl and fixes with text (repl, parenthesised
 // where the context binds tighter than the replacement).
 func noreReplaceText(ctx *analysis.Context, span syntax.Span, repl, text string) {
-	ctx.ReportSeverity(span, diagnostic.SeverityWarning, "Replace with '"+repl+"'.", diagnostic.Fix{
+	ctx.Report(span, "Replace with '"+repl+"'.", diagnostic.Fix{
 		Title: "Replace with '" + repl + "'",
 		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
 	})

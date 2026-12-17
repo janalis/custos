@@ -102,7 +102,7 @@ func (traitsPropertiesConflicts) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 			ctx.ReportSeverity(v.Span(), diagnostic.SeverityInfo, msg(cl.Name.Value, t, v.Name))
 		case tpcDiffers:
-			ctx.ReportSeverity(v.Span(), diagnostic.SeverityError, msg(cl.Name.Value, t, v.Name))
+			ctx.Report(v.Span(), msg(cl.Name.Value, t, v.Name))
 		}
 	}
 	classReadonly := cl.Modifiers.Has(syntax.TReadonly)

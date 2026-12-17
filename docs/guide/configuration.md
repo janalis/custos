@@ -47,7 +47,8 @@ Each `rules` entry accepts:
 - `enabled`: `true` or `false`. It overrides the rule's default; the
   [rule reference](/rules/) shows which rules are on by default.
 - `severity`: `"error"`, `"warning"` or `"info"`, replacing the rule's default
-  severity.
+  severity for every finding of the rule, including rules that report some
+  problems at another severity than their default.
 - `options`: the rule's options. Each rule page lists them with their
   defaults, as does `custos explain <rule>`.
 

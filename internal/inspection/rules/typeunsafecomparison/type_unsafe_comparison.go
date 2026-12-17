@@ -76,11 +76,11 @@ func (typeUnsafeComparison) Check(ctx *analysis.Context, n syntax.Node) {
 				return
 			}
 			if !tucStrictSafe(ctx, other, val) {
-				ctx.ReportSeverity(span, diagnostic.SeverityWarning, "Use '"+strict+"' here if the other operand is never a bool, a number or a Stringable object; the string is not numeric.")
+				ctx.Report(span, "Use '"+strict+"' here if the other operand is never a bool, a number or a Stringable object; the string is not numeric.")
 				return
 			}
 			op := b.Op.Span
-			ctx.ReportSeverity(span, diagnostic.SeverityWarning, "Use '"+strict+"' here; the string is not numeric, so strict comparison is safe.", diagnostic.Fix{
+			ctx.Report(span, "Use '"+strict+"' here; the string is not numeric, so strict comparison is safe.", diagnostic.Fix{
 				Title: "Use " + strict,
 				Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: op, NewText: strict}} },
 			})

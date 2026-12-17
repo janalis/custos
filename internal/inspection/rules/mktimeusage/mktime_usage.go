@@ -27,7 +27,7 @@ func (mktimeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	case 0: // D4
 		span := call.Span()
 		repl := semanticquery.QualifiedBuiltin(ctx, "time", call.Span().Start) + "()" // a namespaced time() would capture a bare call
-		ctx.ReportSeverity(span, diagnostic.SeverityWarning, "Call time() instead; mktime()/gmmktime() without arguments is deprecated.", diagnostic.Fix{
+		ctx.Report(span, "Call time() instead; mktime()/gmmktime() without arguments is deprecated.", diagnostic.Fix{
 			Title: "Replace with '" + repl + "'",
 			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
 		})
@@ -40,6 +40,6 @@ func (mktimeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 			last = a
 		}
-		ctx.ReportSeverity(last.Value.Span(), diagnostic.SeverityWarning, "The is_dst argument is deprecated and was removed in PHP 7.0.")
+		ctx.Report(last.Value.Span(), "The is_dst argument is deprecated and was removed in PHP 7.0.")
 	}
 }

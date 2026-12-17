@@ -116,8 +116,12 @@ func (c *Context) ReportNode(n syntax.Node, msg string, fixes ...diagnostic.Fix)
 }
 
 // ReportSeverity records a finding with an explicit severity (for rules that
-// report several problem classes).
+// report several problem classes). A severity the configuration sets for
+// the rule takes precedence over sev.
 func (c *Context) ReportSeverity(span syntax.Span, sev diagnostic.Severity, msg string, fixes ...diagnostic.Fix) {
+	if c.cur.severitySet {
+		sev = c.cur.severity
+	}
 	if len(c.findings) >= MaxFindingsPerFile {
 		c.truncated = true
 		return

@@ -3,7 +3,6 @@ package disconnectedforeachinstruction
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -122,11 +121,11 @@ func (disconnectedForeachInstruction) Check(ctx *analysis.Context, n syntax.Node
 		switch dfiClassify(ctx, s) {
 		case dfiOther:
 			if dfiDisconnected(s) && !dfiPerIteration(ctx, s) {
-				ctx.ReportSeverity(dfiRange(ctx, s), diagnostic.SeverityInfo, disconnectedMsg)
+				ctx.Report(dfiRange(ctx, s), disconnectedMsg)
 			}
 		case dfiNew, dfiDomCreate:
 			if suggestClone {
-				ctx.ReportSeverity(s.Span(), diagnostic.SeverityInfo, disconnectedClone)
+				ctx.Report(s.Span(), disconnectedClone)
 			}
 		}
 	}

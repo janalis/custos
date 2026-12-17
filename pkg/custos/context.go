@@ -36,7 +36,7 @@ func (c *Context) ReportNode(n ast.Node, msg string, fixes ...Fix) {
 }
 
 // ReportSeverity reports a finding over span at severity rather than the
-// rule's.
+// rule's; a severity custos.json sets for the rule still takes precedence.
 func (c *Context) ReportSeverity(span ast.Span, severity Severity, msg string, fixes ...Fix) {
 	c.c.ReportSeverity(span, severity, msg, fixes...)
 }
