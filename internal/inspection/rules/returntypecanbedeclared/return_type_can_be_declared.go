@@ -577,9 +577,7 @@ func rtdOverridden(ctx *analysis.Context, class *syntax.ClassLike, m *syntax.Met
 	if class.ClassKind == syntax.KindTrait {
 		return rtdTraitUserDeclares(ctx, self, name)
 	}
-	below := ctx.Memo("descendant-methods\x00"+self, func() any {
-		return semanticquery.DescendantMethods(ix, fqn, ctx.PHP)
-	}).(semanticquery.MethodOverrides)
+	below := semanticquery.DescendantMethodsOf(ctx, fqn)
 	return below.MayOverride(name)
 }
 
@@ -597,9 +595,7 @@ func rtdHierarchyReturnsValue(ctx *analysis.Context, class *syntax.ClassLike, m 
 			related = append(related, am)
 		}
 	}
-	below := ctx.Memo("descendant-methods\x00"+self, func() any {
-		return semanticquery.DescendantMethods(ctx.Index(), fqn, ctx.PHP)
-	}).(semanticquery.MethodOverrides)
+	below := semanticquery.DescendantMethodsOf(ctx, fqn)
 	related = append(related, below.Declared(name)...)
 	for _, am := range related {
 		if am.ReturnsValue { // `return x;` is not allowed in a void method
@@ -620,10 +616,7 @@ func rtdHierarchyReturnsValue(ctx *analysis.Context, class *syntax.ClassLike, m 
 // null, which a type without null on m would reject.
 func rtdDescendantReturnsNull(ctx *analysis.Context, class *syntax.ClassLike, m *syntax.Method) bool {
 	fqn := ctx.Types().ClassFQN(class)
-	self := strings.ToLower(strings.TrimPrefix(fqn, `\`))
-	below := ctx.Memo("descendant-methods\x00"+self, func() any {
-		return semanticquery.DescendantMethods(ctx.Index(), fqn, ctx.PHP)
-	}).(semanticquery.MethodOverrides)
+	below := semanticquery.DescendantMethodsOf(ctx, fqn)
 	for _, am := range below.Declared(strings.ToLower(m.Name.Value)) {
 		for _, r := range []string{am.Return, am.DocReturn, am.Inferred} {
 			if r != "" && types.FromDoc(r, nil).Has("null") {

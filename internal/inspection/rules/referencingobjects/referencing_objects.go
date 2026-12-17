@@ -224,9 +224,7 @@ func roInHierarchy(ctx *analysis.Context, m *syntax.Method) bool {
 			}
 		}
 	}
-	below := ctx.Memo("descendant-methods\x00"+strings.ToLower(fqn), func() any {
-		return semanticquery.DescendantMethods(ix, fqn, ctx.PHP)
-	}).(semanticquery.MethodOverrides)
+	below := semanticquery.DescendantMethodsOf(ctx, fqn)
 	return below.MayOverride(lname)
 }
 

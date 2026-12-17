@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/analysis"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/index"
@@ -35,6 +37,16 @@ func DescendantMethods(ix *index.Index, fqn string, ver phpversion.Version) Meth
 	key := descendantMethodsKey{fqn: strings.ToLower(strings.TrimPrefix(fqn, `\`)), ver: ver}
 	return ix.Memo(key, func() any { return descendantMethods(ix, fqn, ver, 65536) }).(MethodOverrides)
 }
+
+// DescendantMethodsOf is DescendantMethods on the analyzed file's index and
+// PHP version, kept for every rule of this analysis of the file: an editor
+// index is not frozen, so DescendantMethods computes again on each call.
+func DescendantMethodsOf(ctx *analysis.Context, fqn string) MethodOverrides {
+	key := sharedDescendantsKey{strings.ToLower(strings.TrimPrefix(fqn, `\`))}
+	return ctx.Shared(key, func() any { return DescendantMethods(ctx.Index(), fqn, ctx.PHP) }).(MethodOverrides)
+}
+
+type sharedDescendantsKey struct{ fqn string }
 
 // descendantMethodsKey keys DescendantMethods in the index memo: the
 // enumeration only depends on the declarations of the index.

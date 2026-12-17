@@ -135,9 +135,7 @@ func overridable(ctx *analysis.Context, fqn, name string) bool {
 			return true
 		}
 	}
-	below := ctx.Memo("descendant-methods\x00"+strings.ToLower(fqn), func() any {
-		return semanticquery.DescendantMethods(ix, fqn, ctx.PHP)
-	}).(semanticquery.MethodOverrides)
+	below := semanticquery.DescendantMethodsOf(ctx, fqn)
 	return below.MayOverride(name)
 }
 
