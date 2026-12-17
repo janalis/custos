@@ -134,8 +134,8 @@ Output formats:
 
 ## Tool findings
 
-Three findings come from custos itself rather than from a rule, always at
-`error` severity:
+Three findings come from custos itself rather than from a rule, at `error`
+severity:
 
 | Rule | Meaning |
 |---|---|
@@ -145,6 +145,8 @@ Three findings come from custos itself rather than from a rule, always at
 
 They count for `--fail-on` like any other error, so a syntax error fails the
 default run, and they are never recorded in a [baseline](./suppressing#baseline).
+One `internal` finding is a `warning` instead: a file with more than 10,000
+findings reports 10,000 of them and says so.
 
 ## Analysis status
 
