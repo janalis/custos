@@ -10,7 +10,7 @@ STUBS_REPO ?= https://github.com/JetBrains/phpstorm-stubs
 FIXCHECK ?= 1
 FIXCHECK_TIMEOUT ?= 30m
 
-.PHONY: doc-examples architecture deprecations examples coverage fixcheck mutations formatcheck corpus-baseline corpus-diff typecov stubs build test vet fmt fmt-check lint bench compare compare-doc fuzz extract rules-doc fixtures conformance cleanroom verify clean clean-cache docs docs-dev
+.PHONY: doc-examples architecture deprecations examples coverage fixcheck mutations formatcheck corpus-baseline corpus-diff typecov stubs build test vet fmt fmt-check lint bench compare compare-doc fuzz extract rules-doc fixtures conformance cleanroom skipped-tests verify clean clean-cache docs docs-dev
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
@@ -200,7 +200,13 @@ examples:
 doc-examples:
 	$(GO) run ./tools/docphp
 
-verify: architecture lint test examples fixtures coverage cleanroom doc-examples
+# coverage runs the whole suite (test and fixtures included) but for
+# COVER_SKIP; skipped-tests runs those, which need the EA checkout or a
+# corpus and skip without one.
+verify: architecture lint examples coverage skipped-tests cleanroom doc-examples
+
+skipped-tests:
+	$(GO) test ./internal/testing/conformance ./internal/inspection/catalogue -run '^($(COVER_SKIP))$$'
 
 # Coverage gates (the EA run and local corpora do not count):
 # - every statement of internal/inspection/rules is covered by own fixtures and the rule

@@ -91,7 +91,7 @@ make docs / docs-dev # build / serve the docs site (Node 20+, docs/package.json)
 make coverage       # 100% gates: internal/inspection/rules from own fixtures + rule and catalogue tests; cmd/ + internal/ + tools/ from the whole suite
 make architecture   # package boundaries, complete inspection catalogue, rule package comments, fixture names
 make examples       # build the example programs using the public Go API (pkg/custos)
-make verify         # definition of done: architecture + lint + test + examples + fixtures + coverage + cleanroom + doc-examples
+make verify         # definition of done: architecture + lint + examples + coverage (whole suite, fixtures included) + skipped-tests + cleanroom + doc-examples
 make doc-examples   # handwritten PHP examples in the docs follow the Symfony presentation style
 make stubs          # rebuild embedded PHP stubs index
 make deprecations   # regenerate DeprecatedFeature's table (DEPRECATION_PHP="8.0=/path/php ..."; one binary per release)

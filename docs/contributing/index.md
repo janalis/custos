@@ -39,7 +39,7 @@ code compiles.
 | Target | What it does |
 |---|---|
 | `make examples` | Vet and build the example programs that use the public Go API (`examples/`, their own modules). |
-| `make verify` | **Definition of done**, run by CI: `architecture`, `lint`, `test`, `examples`, `fixtures`, `coverage`, `cleanroom` and `doc-examples`. |
+| `make verify` | **Definition of done**, run by CI: `architecture`, `lint`, `examples`, `coverage` (which runs the whole suite, own fixtures included), `skipped-tests` (the EA and corpus tests coverage leaves out; they skip without a checkout or corpus), `cleanroom` and `doc-examples`. |
 | `make doc-examples` | Check handwritten PHP examples against the Symfony presentation style. |
 | `make architecture` | Check production dependencies, inspection catalogue completeness, rule package comments and fixture names. |
 | `make build` | Build `bin/custos`. |
