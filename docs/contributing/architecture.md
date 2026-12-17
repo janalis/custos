@@ -212,13 +212,19 @@ inspection needs it, then choose its owner by behavior:
 The written shapes the algorithm rules match (`astquery.BareVariableName`,
 `StatementList`, `SoleStatement`, `PlainAssign`, `PlainAssignStmt`,
 `FunctionParts`, `IntLiteral`, `OrdinaryLocalName`, `LiteralIndex`,
-`VariableIndex`, `CountingLoop`, `InclusiveWidth`, `EnclosingForeach`,
-`InsideConditional`, `DeclaresTicks`, `ObservableSource`, and
-`semanticquery.GlobalCallArgs`, `WrittenConst`, `ArrayInputCallable`,
-`RewritableRoles`) are shared once: `make architecture` reports a rule
-function that copies one of them, whatever its local names. It also rejects
-a rule slicing `File.Src` over a node's span: `ctx.Text(n)` returns that
-text.
+`VariableIndex`, `CountingLoop`, `CountingLoopAfter`, `CountingHeader`,
+`NextIndex`, `InclusiveWidth`, `EnclosingForeach`, `InsideConditional`,
+`DeclaresTicks`, `ObservableSource`, and `semanticquery.GlobalCallArgs`,
+`WrittenConst`, `ArrayInputCallable`, `RewritableRoles`), and the helpers
+other rules once copied (`astquery.StatementCall`, `EndsInRejection`,
+`EditFix`, `ShortCircuitOperator`, `IsVariableNamed`, `DimFetchBase`,
+`NameByte`, `IdentifierValue`, and `semanticquery.NativeByteLength`,
+`NativeNumber`, `ParseStrPairs`, `PriorRegexMatch`, `RequestKey`,
+`ArgAtBindsByRef`, `FiberStartedBefore`, `SameLocalObject`) are shared
+once: `make architecture` reports a rule function that copies one of them,
+whatever its local names. It also rejects a rule slicing a file's `Src`
+(`ctx.File.Src`, `ctx.Src` or a local `f.Src`) over one node's span:
+`ctx.Text(n)` returns that text.
 
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include

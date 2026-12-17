@@ -3,6 +3,8 @@ package missingissetimplementation
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -150,7 +152,7 @@ func misDynamicWrite(ctx *analysis.Context, name string, indirect bool) bool {
 					misNoteWrite(ctx, names, x.Key, false)
 					misNoteWrite(ctx, names, x.Value, false)
 				case *syntax.Arg:
-					if _, ok := misElementBase(x.Value).(*syntax.PropertyFetch); ok && misArgByRef(ctx, x) {
+					if _, ok := astquery.DimFetchBase(x.Value).(*syntax.PropertyFetch); ok && misArgByRef(ctx, x) {
 						misNoteWrite(ctx, names, x.Value, true)
 					}
 				}
@@ -166,25 +168,13 @@ func misDynamicWrite(ctx *analysis.Context, name string, indirect bool) bool {
 // an element access or a reference; "$" cannot start a static property name.
 const misIndirect = "$"
 
-// misElementBase strips element accesses: writing `$o->name[] = 1` or
-// `$o->name['k'] = 1` creates the property too.
-func misElementBase(e syntax.Expr) syntax.Expr {
-	for {
-		d, ok := e.(*syntax.ArrayDimFetch)
-		if !ok {
-			return e
-		}
-		e = d.Var
-	}
-}
-
 // misNoteWrite records the properties a write target creates: the fetch
 // itself, the fetch under element accesses, or the slots of a destructuring
 // pattern. "" stands for a computed property name. indirect marks a write
 // through a reference; a write under an element access is indirect too.
 func misNoteWrite(ctx *analysis.Context, names map[string]bool, target syntax.Expr, indirect bool) {
 	var items []*syntax.ArrayItem
-	base := misElementBase(target)
+	base := astquery.DimFetchBase(target)
 	prefix := ""
 	if indirect || base != target {
 		prefix = misIndirect

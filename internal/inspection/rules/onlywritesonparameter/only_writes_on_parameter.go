@@ -264,11 +264,6 @@ func owpInArrow(v, scope syntax.Node) bool {
 	return false
 }
 
-func owpIsVar(e syntax.Expr, name string) bool {
-	v, ok := e.(*syntax.Variable)
-	return ok && v.NameExpr == nil && v.Name == name
-}
-
 func owpDirectStmt(n syntax.Node) bool {
 	_, ok := n.Parent().(*syntax.ExprStmt)
 	return ok
@@ -349,7 +344,7 @@ func (s *owpScope) analyse(name string, dropWrites func(targets []syntax.Node) b
 			reads += 2
 		case *syntax.Assign:
 			if p.Op.Kind != syntax.TEqual {
-				if owpIsVar(p.Var, name) && p.Var == syntax.Expr(x) { // A4
+				if astquery.IsVariableNamed(p.Var, name) && p.Var == syntax.Expr(x) { // A4
 					writes++
 					if ref {
 						reads++
@@ -365,7 +360,7 @@ func (s *owpScope) analyse(name string, dropWrites func(targets []syntax.Node) b
 				break
 			}
 			// A5
-			if owpIsVar(p.Var, name) {
+			if astquery.IsVariableNamed(p.Var, name) {
 				writes++
 				if ref {
 					reads++
@@ -653,7 +648,7 @@ func (s *owpScope) holdsObject(name string) bool {
 		case *syntax.Function, *syntax.Method, *syntax.Closure, *syntax.ArrowFunction, *syntax.ClassLike:
 			return false
 		case *syntax.Assign:
-			if a.Op.Kind == syntax.TEqual && owpIsVar(a.Var, name) && owpObjectType(s.ctx.TypeOf(a.Value)) {
+			if a.Op.Kind == syntax.TEqual && astquery.IsVariableNamed(a.Var, name) && owpObjectType(s.ctx.TypeOf(a.Value)) {
 				found = true
 			}
 		}

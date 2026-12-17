@@ -4,6 +4,8 @@ package filestatcacheafterexternalmutation
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -39,7 +41,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if len(prior) < 2 {
 		return
 	}
-	mutate, ok := statementCall(prior[len(prior)-1])
+	mutate, ok := astquery.StatementCall(prior[len(prior)-1])
 	if !ok || !semanticquery.NativeBuiltin(ctx, mutate, "exec") && !semanticquery.NativeBuiltin(ctx, mutate, "system") {
 		return
 	}
@@ -47,7 +49,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !known || !mutates(command, path) {
 		return
 	}
-	before, ok := statementCall(prior[len(prior)-2])
+	before, ok := astquery.StatementCall(prior[len(prior)-2])
 	if !ok || !semanticquery.NativeBuiltin(ctx, before, name) {
 		return
 	}
@@ -55,19 +57,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if known && beforePath == path {
 		ctx.ReportNode(c, message)
 	}
-}
-
-func statementCall(st syntax.Stmt) (*syntax.FuncCall, bool) {
-	e, ok := st.(*syntax.ExprStmt)
-	if !ok {
-		return nil, false
-	}
-	value := e.Expr
-	if a, ok := value.(*syntax.Assign); ok && !a.ByRef && a.Op.Kind == syntax.TEqual {
-		value = a.Value
-	}
-	call, ok := value.(*syntax.FuncCall)
-	return call, ok
 }
 
 func mutates(command, path string) bool {

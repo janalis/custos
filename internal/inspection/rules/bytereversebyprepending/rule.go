@@ -81,8 +81,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || concat.Op.Kind != syntax.TDot || astquery.BareVariableName(concat.Right) != output {
 		return
 	}
-	byte, ok := concat.Left.(*syntax.ArrayDimFetch)
-	if !ok || byte.Curly || astquery.BareVariableName(byte.Var) != input || astquery.BareVariableName(byte.Dim) != index {
+	if !astquery.VariableIndex(concat.Left, input, index) {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)

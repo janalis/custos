@@ -88,11 +88,11 @@ func (uselessReturn) checkAssign(ctx *analysis.Context, ret *syntax.Return) {
 				}
 			}
 		case *syntax.Foreach: // D5e
-			observable = s.ByRef && isVar(s.Value, name)
+			observable = s.ByRef && astquery.IsVariableNamed(s.Value, name)
 		case *syntax.Assign: // D5e
-			observable = s.ByRef && (isVar(s.Var, name) || isVar(s.Value, name))
+			observable = s.ByRef && (astquery.IsVariableNamed(s.Var, name) || astquery.IsVariableNamed(s.Value, name))
 		case *syntax.ArrayItem: // D5e
-			observable = s.ByRef && isVar(s.Value, name)
+			observable = s.ByRef && astquery.IsVariableNamed(s.Value, name)
 		}
 		return !observable
 	})
@@ -119,12 +119,6 @@ func (uselessReturn) checkAssign(ctx *analysis.Context, ret *syntax.Return) {
 			return []diagnostic.TextEdit{{Span: span, NewText: text}}
 		},
 	})
-}
-
-// isVar reports whether e is the plain variable `$name`.
-func isVar(e syntax.Expr, name string) bool {
-	v, ok := e.(*syntax.Variable)
-	return ok && v.NameExpr == nil && v.Name == name
 }
 
 func byRefUse(c *syntax.Closure, name string) bool {

@@ -31,30 +31,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	password := semanticquery.CallArgument(call.Args, 0, "password")
-	size, known := length(ctx, password)
+	size, known := semanticquery.NativeByteLength(ctx, password)
 	if known && size > 72 {
 		ctx.ReportNode(password, message)
 	}
-}
-
-func length(ctx *analysis.Context, e syntax.Expr) (int64, bool) {
-	if s, ok := semanticquery.NativeString(ctx, e); ok {
-		return int64(len(s)), true
-	}
-	call, ok := semanticquery.NativeValue(ctx, e).(*syntax.FuncCall)
-	if !ok {
-		return 0, false
-	}
-	switch semanticquery.NativeBuiltinName(ctx, call) {
-	case "random_bytes":
-		n, ok := semanticquery.NativeInt(ctx, semanticquery.CallArgument(call.Args, 0, "length"))
-		return n, ok && n > 0
-	case "str_repeat":
-		s, ok := semanticquery.NativeString(ctx, semanticquery.CallArgument(call.Args, 0, "string"))
-		n, known := semanticquery.NativeInt(ctx, semanticquery.CallArgument(call.Args, 1, "times"))
-		if ok && known && n >= 0 && n <= 1048576 {
-			return int64(len(s)) * n, true
-		}
-	}
-	return 0, false
 }

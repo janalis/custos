@@ -3,6 +3,7 @@ package processpipesdrainedsequentially
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -36,7 +37,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if len(prior) < 2 {
 		return
 	}
-	read, ok := callStatement(prior[len(prior)-1])
+	read, ok := astquery.StatementCall(prior[len(prior)-1])
 	if !ok || !semanticquery.NativeBuiltin(ctx, read, "stream_get_contents") {
 		return
 	}
@@ -49,7 +50,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !known || index != 1 || !ok || base.Name != array.Name {
 		return
 	}
-	open, ok := callStatement(prior[len(prior)-2])
+	open, ok := astquery.StatementCall(prior[len(prior)-2])
 	if !ok || !semanticquery.NativeBuiltin(ctx, open, "proc_open") {
 		return
 	}
@@ -73,17 +74,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	ctx.ReportNode(c, message)
-}
-
-func callStatement(st syntax.Stmt) (*syntax.FuncCall, bool) {
-	statement, ok := st.(*syntax.ExprStmt)
-	if !ok {
-		return nil, false
-	}
-	expr := statement.Expr
-	if a, ok := expr.(*syntax.Assign); ok && !a.ByRef && a.Op.Kind == syntax.TEqual {
-		expr = a.Value
-	}
-	call, ok := expr.(*syntax.FuncCall)
-	return call, ok
 }

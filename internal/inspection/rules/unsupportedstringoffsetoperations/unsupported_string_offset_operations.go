@@ -3,6 +3,8 @@ package unsupportedstringoffsetoperations
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -66,7 +68,7 @@ func (unsupportedStringOffsetOperations) Check(ctx *analysis.Context, n syntax.N
 	default:
 		return
 	}
-	root := usoRoot(c) // D2
+	root := astquery.DimFetchBase(c) // D2
 	rootVar, _ := root.(*syntax.Variable)
 	if rootVar != nil && rootVar.NameExpr == nil && (syntax.Superglobal(rootVar.Name) || rootVar.Name == "HTTP_RAW_POST_DATA") {
 		return
@@ -103,17 +105,6 @@ func (unsupportedStringOffsetOperations) Check(ctx *analysis.Context, n syntax.N
 	ctx.ReportNode(target, msg)
 }
 
-// usoRoot descends through nested array-access bases to the accessed root.
-func usoRoot(e syntax.Expr) syntax.Expr {
-	for {
-		d, ok := e.(*syntax.ArrayDimFetch)
-		if !ok {
-			return e
-		}
-		e = d.Var
-	}
-}
-
 // usoReferenced reports whether $name (or one of its offsets) is bound to a
 // reference somewhere in fn: a reference assignment, a by-reference array
 // item, or an argument of a by-reference parameter such as
@@ -121,7 +112,7 @@ func usoRoot(e syntax.Expr) syntax.Expr {
 // with an array, so the declared type no longer proves anything.
 func usoReferenced(ctx *analysis.Context, fn syntax.Node, name string) bool {
 	is := func(e syntax.Expr) bool {
-		v, ok := usoRoot(e).(*syntax.Variable)
+		v, ok := astquery.DimFetchBase(e).(*syntax.Variable)
 		return ok && v.NameExpr == nil && v.Name == name
 	}
 	found := false

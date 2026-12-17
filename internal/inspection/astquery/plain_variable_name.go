@@ -27,3 +27,11 @@ func VariableName(e syntax.Node) string {
 func OrdinaryLocalName(name string) bool {
 	return name != "" && name != "this" && !syntax.Superglobal(name)
 }
+
+// IsVariableNamed reports whether e is a variable written `$name`, without
+// looking through parentheses. Unlike BareVariableName(e) == name, an empty
+// name only matches a variable the parser recovered without a name.
+func IsVariableNamed(e syntax.Node, name string) bool {
+	v, ok := e.(*syntax.Variable)
+	return ok && v.NameExpr == nil && v.Name == name
+}

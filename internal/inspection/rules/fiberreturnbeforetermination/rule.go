@@ -32,7 +32,7 @@ func check(ctx *analysis.Context, n syntax.Node, message string) {
 	}
 	c := n.(*syntax.MethodCall)
 	construct := semanticquery.FiberConstruction(ctx, c, "getReturn")
-	if construct == nil || !fiberStarted(ctx, c) {
+	if construct == nil || !semanticquery.FiberStartedBefore(ctx, c) {
 		return
 	}
 	params, body := semanticquery.NativeCallback(ctx, semanticquery.CallArgument(construct.Args, 0, "callback"))
@@ -100,10 +100,6 @@ func fiberUntouched(ctx *analysis.Context, c *syntax.MethodCall, construct *synt
 		syntax.Children(scope, func(child syntax.Node) { syntax.Inspect(child, visit) })
 	}
 	return untouched
-}
-
-func fiberStarted(ctx *analysis.Context, c *syntax.MethodCall) bool {
-	return len(semanticquery.EarlierMethodCalls(ctx, c, c.Var, "Fiber", "start")) > 0
 }
 
 func suspends(ctx *analysis.Context, body syntax.Node) bool {

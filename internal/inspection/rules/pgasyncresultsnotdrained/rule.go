@@ -35,7 +35,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			continue
 		}
 		send, ok := syntax.UnwrapParens(branch.Cond).(*syntax.FuncCall)
-		if !ok || !semanticquery.NativeBuiltin(ctx, send, "pg_send_query") || !same(ctx, connection, semanticquery.CallArgument(send.Args, 0, "connection")) {
+		if !ok || !semanticquery.NativeBuiltin(ctx, send, "pg_send_query") || !semanticquery.SameLocalObject(ctx, connection, semanticquery.CallArgument(send.Args, 0, "connection")) {
 			continue
 		}
 		sql, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(send.Args, 1, "query"))
@@ -59,7 +59,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 				return
 			}
 			call, ok := st.Expr.(*syntax.FuncCall)
-			if !ok || !semanticquery.NativeBuiltin(ctx, call, "pg_get_result") || !same(ctx, connection, semanticquery.CallArgument(call.Args, 0, "connection")) {
+			if !ok || !semanticquery.NativeBuiltin(ctx, call, "pg_get_result") || !semanticquery.SameLocalObject(ctx, connection, semanticquery.CallArgument(call.Args, 0, "connection")) {
 				return
 			}
 			count--
@@ -69,10 +69,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		return
 	}
-}
-
-func same(ctx *analysis.Context, a, b syntax.Expr) bool {
-	return semanticquery.SameLocalObject(ctx, a, b)
 }
 
 func statementCount(sql string) int {

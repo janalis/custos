@@ -94,30 +94,61 @@ func VariableIndex(e syntax.Expr, name, index string) bool {
 // start stands for the integer literal `0`, any other value for the simple
 // variable of that name.
 func CountingLoop(loop *syntax.For, limit, start string) string {
-	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
+	return countingLoop(loop, limit, func(init syntax.Expr) bool {
+		if start == "" {
+			return IntLiteral(init, "0")
+		}
+		return BareVariableName(init) == start
+	})
+}
+
+// CountingLoopAfter returns the index variable of a loop written
+// `for ($j = $outer + 1; $j < $limit; $j++)`, "" for any other header. An
+// empty outer stands for the start `$j = 0`.
+func CountingLoopAfter(loop *syntax.For, limit, outer string) string {
+	return countingLoop(loop, limit, func(init syntax.Expr) bool {
+		if outer == "" {
+			return IntLiteral(init, "0")
+		}
+		return NextIndex(init, outer)
+	})
+}
+
+// countingLoop returns the index of a one-variable counting loop up to
+// $limit whose initial value start accepts.
+func countingLoop(loop *syntax.For, limit string, start func(syntax.Expr) bool) string {
+	if len(loop.Init) != 1 {
 		return ""
 	}
 	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
-		return ""
-	}
-	if start == "" {
-		if !IntLiteral(init.Value, "0") {
-			return ""
-		}
-	} else if BareVariableName(init.Value) != start {
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !start(init.Value) {
 		return ""
 	}
 	index := BareVariableName(init.Var)
-	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TLess || BareVariableName(cond.Left) != index || BareVariableName(cond.Right) != limit {
-		return ""
-	}
-	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || BareVariableName(step.Var) != index {
+	if !CountingHeader(loop, index, limit) {
 		return ""
 	}
 	return index
+}
+
+// CountingHeader reports whether the condition and step of loop are exactly
+// `$index < $bound` and `$index++`, whatever its initialization.
+func CountingHeader(loop *syntax.For, index, bound string) bool {
+	if len(loop.Cond) != 1 || len(loop.Loop) != 1 {
+		return false
+	}
+	condition, ok := loop.Cond[0].(*syntax.Binary)
+	if !ok || condition.Op.Kind != syntax.TLess || BareVariableName(condition.Left) != index || BareVariableName(condition.Right) != bound {
+		return false
+	}
+	step, ok := loop.Loop[0].(*syntax.IncDec)
+	return ok && step.Op.Kind == syntax.TInc && BareVariableName(step.Var) == index
+}
+
+// NextIndex reports whether e is `$start + 1`.
+func NextIndex(e syntax.Expr, start string) bool {
+	sum, ok := e.(*syntax.Binary)
+	return ok && sum.Op.Kind == syntax.TPlus && BareVariableName(sum.Left) == start && IntLiteral(sum.Right, "1")
 }
 
 // InclusiveWidth reports whether e is `$last - $first + 1`, the length of the

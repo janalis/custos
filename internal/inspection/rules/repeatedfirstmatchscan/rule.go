@@ -93,8 +93,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if assign == nil || astquery.BareVariableName(assign.Value) != row {
 		return
 	}
-	target, ok := assign.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || astquery.BareVariableName(target.Var) != output || astquery.BareVariableName(target.Dim) != key {
+	if !astquery.VariableIndex(assign.Var, output, key) {
 		return
 	}
 	stop, ok := body.Stmts[1].(*syntax.Break)

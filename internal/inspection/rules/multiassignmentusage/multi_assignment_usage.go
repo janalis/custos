@@ -220,7 +220,7 @@ func usedElsewhere(ctx *analysis.Context, fe *syntax.Foreach, v *syntax.Variable
 		case *syntax.Foreach:
 			// Another loop over the same name assigns it before its body
 			// runs: only its subject can see the earlier value.
-			if n != fe && !n.Span().Contains(fe.Span()) && (isVar(n.Value, v.Name) || isVar(n.Key, v.Name)) {
+			if n != fe && !n.Span().Contains(fe.Span()) && (astquery.IsVariableNamed(n.Value, v.Name) || astquery.IsVariableNamed(n.Key, v.Name)) {
 				syntax.Inspect(n.Expr, visit)
 				return false
 			}
@@ -251,11 +251,6 @@ func usedElsewhere(ctx *analysis.Context, fe *syntax.Foreach, v *syntax.Variable
 		syntax.InspectFile(ctx.File, visit)
 	}
 	return found
-}
-
-func isVar(e syntax.Expr, name string) bool {
-	v, ok := e.(*syntax.Variable)
-	return ok && v.NameExpr == nil && v.Name == name
 }
 
 // outlivesScope reports a declaration that keeps the variable observable

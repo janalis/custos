@@ -19,25 +19,6 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "QuadraticInversionCount" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func stmtAssignment(s syntax.Stmt) *syntax.Assign {
-	st, ok := s.(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	return astquery.PlainAssign(st.Expr)
-}
-
-func header(loop *syntax.For, index, bound string) bool {
-	if len(loop.Cond) != 1 || len(loop.Loop) != 1 {
-		return false
-	}
-	condition, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || condition.Op.Kind != syntax.TLess || astquery.BareVariableName(condition.Left) != index || astquery.BareVariableName(condition.Right) != bound {
-		return false
-	}
-	step, ok := loop.Loop[0].(*syntax.IncDec)
-	return ok && step.Op.Kind == syntax.TInc && astquery.BareVariableName(step.Var) == index
-}
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
@@ -53,7 +34,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	input := p.Var.Name
-	zero := stmtAssignment(fn.Body.Stmts[0])
+	zero := astquery.PlainAssignStmt(fn.Body.Stmts[0])
 	if zero == nil || !astquery.IntLiteral(zero.Value, "0") {
 		return
 	}
@@ -61,7 +42,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !astquery.OrdinaryLocalName(total) || total == input {
 		return
 	}
-	size := stmtAssignment(fn.Body.Stmts[1])
+	size := astquery.PlainAssignStmt(fn.Body.Stmts[1])
 	if size == nil {
 		return
 	}
@@ -90,7 +71,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	i := astquery.BareVariableName(outerStart.Var)
-	if !astquery.OrdinaryLocalName(i) || i == input || i == total || i == bound || !header(outer, i, bound) {
+	if !astquery.OrdinaryLocalName(i) || i == input || i == total || i == bound || !astquery.CountingHeader(outer, i, bound) {
 		return
 	}
 	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.For)
@@ -102,7 +83,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	j := astquery.BareVariableName(innerStart.Var)
-	if !astquery.OrdinaryLocalName(j) || j == input || j == total || j == bound || j == i || !header(inner, j, bound) {
+	if !astquery.OrdinaryLocalName(j) || j == input || j == total || j == bound || j == i || !astquery.CountingHeader(inner, j, bound) {
 		return
 	}
 	next, ok := innerStart.Value.(*syntax.Binary)

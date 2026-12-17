@@ -3,7 +3,6 @@ package parsedqueryvaluedecodedtwice
 
 import (
 	"net/url"
-	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -32,7 +31,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !known {
 		return
 	}
-	pairs, known := queryPairs(text)
+	pairs, known := semanticquery.ParseStrPairs(text)
 	if !known {
 		return
 	}
@@ -96,28 +95,4 @@ func querySource(ctx *analysis.Context, at syntax.Node, input syntax.Expr) (stri
 	}
 	text, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(parse.Args, 0, "string"))
 	return text, key, known && len(text) <= 32768
-}
-
-func queryPairs(text string) (map[string]string, bool) {
-	pairs := map[string]string{}
-	for _, part := range strings.Split(text, "&") {
-		pieces := strings.SplitN(part, "=", 2)
-		if len(pieces) != 2 {
-			return nil, false
-		}
-		key, err := url.QueryUnescape(pieces[0])
-		if err != nil || strings.ContainsAny(key, "[]\x00") || strings.TrimLeft(key, " \t\r\n") != key {
-			return nil, false
-		}
-		normalized := strings.NewReplacer(".", "_", " ", "_").Replace(key)
-		if _, duplicate := pairs[normalized]; duplicate {
-			return nil, false
-		}
-		value, err := url.QueryUnescape(pieces[1])
-		if err != nil {
-			return nil, false
-		}
-		pairs[normalized] = value
-	}
-	return pairs, true
 }

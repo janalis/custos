@@ -366,3 +366,53 @@ func KnownByteLength(ctx *analysis.Context, e syntax.Expr) (int64, bool) {
 	}
 	return 0, false
 }
+
+// NativeByteLength returns the byte length of the string e holds: a known
+// string, `random_bytes(n)` with n > 0, or `str_repeat` of a known string a
+// known number of times (at most 1048576).
+func NativeByteLength(ctx *analysis.Context, e syntax.Expr) (int64, bool) {
+	if s, ok := NativeString(ctx, e); ok {
+		return int64(len(s)), true
+	}
+	call, ok := NativeValue(ctx, e).(*syntax.FuncCall)
+	if !ok {
+		return 0, false
+	}
+	switch NativeBuiltinName(ctx, call) {
+	case "random_bytes":
+		n, ok := NativeInt(ctx, CallArgument(call.Args, 0, "length"))
+		return n, ok && n > 0
+	case "str_repeat":
+		s, ok := NativeString(ctx, CallArgument(call.Args, 0, "string"))
+		n, known := NativeInt(ctx, CallArgument(call.Args, 1, "times"))
+		if ok && known && n >= 0 && n <= 1048576 {
+			return int64(len(s)) * n, true
+		}
+	}
+	return 0, false
+}
+
+// NativeNumber returns the number e holds: a known integer, or a float
+// literal, optionally signed by a unary `-` or `+`.
+func NativeNumber(ctx *analysis.Context, e syntax.Expr) (float64, bool) {
+	if n, ok := NativeInt(ctx, e); ok {
+		return float64(n), true
+	}
+	value := NativeValue(ctx, e)
+	sign := 1.0
+	if u, ok := value.(*syntax.Unary); ok {
+		if u.Op.Kind != syntax.TMinus && u.Op.Kind != syntax.TPlus {
+			return 0, false
+		}
+		if u.Op.Kind == syntax.TMinus {
+			sign = -1
+		}
+		value = syntax.UnwrapParens(u.Expr)
+	}
+	lit, ok := value.(*syntax.Literal)
+	if !ok || lit.LitKind != syntax.LitFloat {
+		return 0, false
+	}
+	n, err := strconv.ParseFloat(strings.ReplaceAll(lit.Raw, "_", ""), 64)
+	return sign * n, err == nil
+}

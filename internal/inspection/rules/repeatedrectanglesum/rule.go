@@ -109,8 +109,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || cell.Curly || astquery.BareVariableName(cell.Dim) != col {
 		return
 	}
-	matrixRow, ok := cell.Var.(*syntax.ArrayDimFetch)
-	if !ok || matrixRow.Curly || astquery.BareVariableName(matrixRow.Var) != matrix || astquery.BareVariableName(matrixRow.Dim) != row {
+	if !astquery.VariableIndex(cell.Var, matrix, row) {
 		return
 	}
 	appendValue := astquery.PlainAssignStmt(queryBody.Stmts[2])

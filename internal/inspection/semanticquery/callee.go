@@ -177,3 +177,29 @@ func magicCall(env *infer.Env, cls, name string) *index.Method {
 	}
 	return &index.Method{Name: name, Params: []index.Param{{Name: "arguments", Variadic: true}}}
 }
+
+// ArgAtBindsByRef reports whether the i-th written argument of list binds
+// to a by-reference parameter of the callee resolved for the call holding
+// list. A named argument matches its parameter case-insensitively; a
+// positional one takes the parameter at index i, or the last parameter when
+// that one is variadic. Unlike ArgBindsByRef, unpacked arguments earlier in
+// the list do not shift i.
+func ArgAtBindsByRef(ctx *analysis.Context, list *syntax.ArgList, i int) bool {
+	callee, _ := ResolveCallee(ctx, list.Parent())
+	params := callee.Params
+	if name := list.Args[i].(*syntax.Arg).Name; name != nil {
+		for _, p := range params {
+			if p.ByRef && strings.EqualFold(strings.TrimPrefix(p.Name, "$"), name.Value) {
+				return true
+			}
+		}
+		return false
+	}
+	if i >= len(params) {
+		i = len(params) - 1
+		if i < 0 || !params[i].Variadic {
+			return false
+		}
+	}
+	return params[i].ByRef
+}

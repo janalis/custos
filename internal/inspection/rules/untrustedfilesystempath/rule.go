@@ -77,7 +77,7 @@ func rebindable(ctx *analysis.Context, v *syntax.Variable, origin syntax.Expr) b
 			found = found || hit(x.Key) || hit(x.Value)
 		case *syntax.ArgList:
 			for i, a := range x.Args {
-				if arg, ok := a.(*syntax.Arg); ok && hit(arg.Value) && (arg.ByRef || bindsByRef(ctx, x, i)) {
+				if arg, ok := a.(*syntax.Arg); ok && hit(arg.Value) && (arg.ByRef || semanticquery.ArgAtBindsByRef(ctx, x, i)) {
 					found = true
 				}
 			}
@@ -124,28 +124,6 @@ func writes(e syntax.Expr, name string) bool {
 		}
 	}
 	return false
-}
-
-// bindsByRef reports whether argument i of list binds to a by-reference
-// parameter of a resolved callee (named, positional or variadic tail).
-func bindsByRef(ctx *analysis.Context, list *syntax.ArgList, i int) bool {
-	callee, _ := semanticquery.ResolveCallee(ctx, list.Parent())
-	params := callee.Params
-	if name := list.Args[i].(*syntax.Arg).Name; name != nil {
-		for _, p := range params {
-			if p.ByRef && strings.EqualFold(strings.TrimPrefix(p.Name, "$"), name.Value) {
-				return true
-			}
-		}
-		return false
-	}
-	if i >= len(params) {
-		i = len(params) - 1
-		if i < 0 || !params[i].Variadic {
-			return false
-		}
-	}
-	return params[i].ByRef
 }
 
 // contained looks for a prefix test on the same canonical value whose result

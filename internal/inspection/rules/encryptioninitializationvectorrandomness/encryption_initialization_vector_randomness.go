@@ -229,7 +229,7 @@ func ivAssigns(s syntax.Stmt, name string) bool {
 	}
 	for _, st := range list {
 		if es, ok := st.(*syntax.ExprStmt); ok {
-			if a, ok := syntax.UnwrapParens(es.Expr).(*syntax.Assign); ok && a.Op.Kind == syntax.TEqual && ivIsVar(a.Var, name) {
+			if a, ok := syntax.UnwrapParens(es.Expr).(*syntax.Assign); ok && a.Op.Kind == syntax.TEqual && astquery.IsVariableNamed(syntax.UnwrapParens(a.Var), name) {
 				return true
 			}
 		}
@@ -259,22 +259,16 @@ func ivGuards(ctx *analysis.Context, cond syntax.Expr, name string, val syntax.E
 			return false
 		}
 		l, r := syntax.UnwrapParens(c.Left), syntax.UnwrapParens(c.Right)
-		return null && (ivIsVar(l, name) && syntax.IsNullConst(r) || syntax.IsNullConst(l) && ivIsVar(r, name))
+		return null && (astquery.IsVariableNamed(syntax.UnwrapParens(l), name) && syntax.IsNullConst(r) || syntax.IsNullConst(l) && astquery.IsVariableNamed(syntax.UnwrapParens(r), name))
 	case *syntax.FuncCall:
 		return null && ctx.GlobalFunctionName(c) == "is_null" &&
-			ivIsVar(semanticquery.CallArgument(c.Args, 0, "value"), name)
+			astquery.IsVariableNamed(syntax.UnwrapParens(semanticquery.CallArgument(c.Args, 0, "value")), name)
 	case *syntax.Unary:
-		return c.Op.Kind == syntax.TExclaim && ivIsVar(c.Expr, name) && (null || ivEmptyString(val))
+		return c.Op.Kind == syntax.TExclaim && astquery.IsVariableNamed(syntax.UnwrapParens(c.Expr), name) && (null || ivEmptyString(val))
 	case *syntax.Empty:
-		return ivIsVar(c.Expr, name) && (null || ivEmptyString(val))
+		return astquery.IsVariableNamed(syntax.UnwrapParens(c.Expr), name) && (null || ivEmptyString(val))
 	}
 	return false
-}
-
-// ivIsVar reports whether e is the plain variable $name.
-func ivIsVar(e syntax.Expr, name string) bool {
-	v, ok := syntax.UnwrapParens(e).(*syntax.Variable)
-	return ok && v.NameExpr == nil && v.Name == name
 }
 
 // ivSecureWrapper reports whether v is a call to a function/method declared

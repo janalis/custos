@@ -108,8 +108,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 		}
 		args[i] = arg
 	}
-	strict, ok := args[2].Value.(*syntax.ConstFetch)
-	if !ok || !strings.EqualFold(ctx.Text(strict), "true") || astquery.BareVariableName(args[0].Value) != astquery.BareVariableName(loop.Value) || astquery.BareVariableName(args[1].Value) != output {
+	if !semanticquery.WrittenConst(ctx, args[2].Value, "true") || astquery.BareVariableName(args[0].Value) != astquery.BareVariableName(loop.Value) || astquery.BareVariableName(args[1].Value) != output {
 		return nil, false
 	}
 	append := astquery.PlainAssignStmt(astquery.SoleStatement(test.Body))

@@ -39,3 +39,13 @@ func LogicalOperand(e syntax.Node, withBinary bool) bool {
 		return false
 	}
 }
+
+// ShortCircuitOperator reports whether kind is a binary operator that may
+// skip its right operand: `&&`, `||`, `and`, `or` and `??`.
+func ShortCircuitOperator(kind syntax.TokenKind) bool {
+	switch kind {
+	case syntax.TBooleanAnd, syntax.TBooleanOr, syntax.TAnd, syntax.TOr, syntax.TCoalesce:
+		return true
+	}
+	return false
+}

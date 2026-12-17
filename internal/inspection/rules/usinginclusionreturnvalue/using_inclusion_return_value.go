@@ -2,6 +2,7 @@ package usinginclusionreturnvalue
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -31,7 +32,7 @@ func (usingInclusionReturnValue) Check(ctx *analysis.Context, n syntax.Node) {
 		if r, ok := parent.(*syntax.Return); ok && !guarded && syntax.EnclosingVariableScopeIn(ctx.File, r) == nil { // E3
 			return
 		}
-		if b, ok := parent.(*syntax.Binary); ok && b.Right == cur && guardOp(b.Op.Kind) {
+		if b, ok := parent.(*syntax.Binary); ok && b.Right == cur && astquery.ShortCircuitOperator(b.Op.Kind) {
 			cur, guarded = b, true
 			continue
 		}
@@ -41,14 +42,4 @@ func (usingInclusionReturnValue) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(n, usingInclusionReturnValueMsg)
-}
-
-// guardOp reports the operators whose right operand only runs depending on
-// the left one: `class_exists($c, false) || require $file;`.
-func guardOp(k syntax.TokenKind) bool {
-	switch k {
-	case syntax.TBooleanAnd, syntax.TBooleanOr, syntax.TAnd, syntax.TOr, syntax.TCoalesce:
-		return true
-	}
-	return false
 }

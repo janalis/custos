@@ -24,7 +24,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	key := semanticquery.CallArgument(call.Args, 2, "passphrase")
-	field, ok := request(ctx, key)
+	field, ok := semanticquery.RequestKey(ctx, key)
 	if !ok {
 		return
 	}
@@ -34,25 +34,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-}
-
-func request(ctx *analysis.Context, e syntax.Expr) (string, bool) {
-	x, ok := semanticquery.NativeValue(ctx, e).(*syntax.ArrayDimFetch)
-	if !ok {
-		return "", false
-	}
-	v, ok := x.Var.(*syntax.Variable)
-	if !ok {
-		return "", false
-	}
-	switch v.Name {
-	case "_GET", "_POST", "_REQUEST", "_COOKIE", "_SERVER":
-	default:
-		return "", false
-	}
-	if !semanticquery.NativeRequestUnwritten(ctx, x) {
-		return "", false
-	}
-	key, known := semanticquery.NativeString(ctx, x.Dim)
-	return key, known
 }

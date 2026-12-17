@@ -223,7 +223,7 @@ func jsonObjectAsArray(ctx *analysis.Context, e syntax.Expr) int {
 			return jsonFlagAbsent
 		}
 	case *syntax.Literal:
-		if x.LitKind == syntax.LitInt && x.Raw == "0" {
+		if astquery.IntLiteral(x, "0") {
 			return jsonFlagAbsent
 		}
 	}
@@ -546,7 +546,7 @@ func jsonFlagsWithout(ctx *analysis.Context, e syntax.Expr, name string) bool {
 		c := semanticquery.GlobalConstName(ctx, x)
 		return strings.HasPrefix(c, "JSON_") && c != name
 	case *syntax.Literal:
-		return x.LitKind == syntax.LitInt && x.Raw == "0"
+		return astquery.IntLiteral(x, "0")
 	}
 	return false
 }

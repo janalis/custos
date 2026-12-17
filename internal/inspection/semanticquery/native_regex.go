@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -134,4 +135,27 @@ func NativeFlagContains(ctx *analysis.Context, e syntax.Expr, name string) (bool
 		return value&bit != 0, true
 	}
 	return false, false
+}
+
+// PriorRegexMatch returns the call to the native regex function name (such
+// as `preg_match`) that the statement right before at makes, when its
+// `matches` argument is the simple variable named like variable.
+func PriorRegexMatch(ctx *analysis.Context, at syntax.Node, variable *syntax.Variable, name string) *syntax.FuncCall {
+	prior := flowquery.NativePriorStatements(ctx.File, at)
+	if len(prior) == 0 {
+		return nil
+	}
+	st, ok := prior[len(prior)-1].(*syntax.ExprStmt)
+	if !ok {
+		return nil
+	}
+	c, ok := st.Expr.(*syntax.FuncCall)
+	if !ok || !NativeBuiltin(ctx, c, name) {
+		return nil
+	}
+	output, ok := CallArgument(c.Args, 2, "matches").(*syntax.Variable)
+	if !ok || output.Name != variable.Name {
+		return nil
+	}
+	return c
 }

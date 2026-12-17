@@ -54,3 +54,40 @@ func BlockStmts(body syntax.Stmt) ([]syntax.Stmt, bool) {
 	}
 	return b.Stmts, true
 }
+
+// StatementCall returns the function call that the expression statement st
+// makes, either alone (`f();`) or as the value of a plain assignment by
+// value (`$x = f();`).
+func StatementCall(st syntax.Stmt) (*syntax.FuncCall, bool) {
+	statement, ok := st.(*syntax.ExprStmt)
+	if !ok {
+		return nil, false
+	}
+	value := statement.Expr
+	if a := PlainAssign(value); a != nil {
+		value = a.Value
+	}
+	call, ok := value.(*syntax.FuncCall)
+	return call, ok
+}
+
+// EndsInRejection reports whether the block body ends with `return;`,
+// `return false;` (any written spelling of the constant) or a `throw`
+// statement.
+func EndsInRejection(body syntax.Stmt) bool {
+	statements, ok := BlockStmts(body)
+	if !ok || len(statements) == 0 {
+		return false
+	}
+	last := statements[len(statements)-1]
+	if ret, ok := last.(*syntax.Return); ok {
+		v, known := BoolConst(ret.Expr)
+		return ret.Expr == nil || (known && !v)
+	}
+	s, ok := last.(*syntax.ExprStmt)
+	if !ok {
+		return false
+	}
+	_, ok = s.Expr.(*syntax.Throw)
+	return ok
+}

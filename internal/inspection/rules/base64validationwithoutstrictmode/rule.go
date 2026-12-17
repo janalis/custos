@@ -42,25 +42,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	if rejecting(branch.Body) {
+	if astquery.EndsInRejection(branch.Body) {
 		ctx.ReportNode(call, message)
 	}
-}
-
-func rejecting(body syntax.Stmt) bool {
-	statements, ok := astquery.BlockStmts(body)
-	if !ok || len(statements) == 0 {
-		return false
-	}
-	last := statements[len(statements)-1]
-	if ret, ok := last.(*syntax.Return); ok {
-		v, known := astquery.BoolConst(ret.Expr)
-		return ret.Expr == nil || (known && !v)
-	}
-	s, ok := last.(*syntax.ExprStmt)
-	if !ok {
-		return false
-	}
-	_, ok = s.Expr.(*syntax.Throw)
-	return ok
 }

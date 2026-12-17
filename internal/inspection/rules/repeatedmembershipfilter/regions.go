@@ -33,11 +33,8 @@ func filterLoopCandidate(ctx *analysis.Context, call *syntax.FuncCall) *syntax.F
 	if loop == nil || loop.ByRef {
 		return nil
 	}
-	for p := loop.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		switch p.(type) {
-		case *syntax.If, *syntax.ElseIf, *syntax.Else, *syntax.Case:
-			return nil
-		}
+	if astquery.InsideConditional(loop) {
+		return nil
 	}
 
 	// The original canonical function dispatch owns its existing finding.

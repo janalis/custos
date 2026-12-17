@@ -67,7 +67,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if !ok {
 		return nil
 	}
-	i := loopIndex(outer, size, "")
+	i := astquery.CountingLoopAfter(outer, size, "")
 	if i == "" {
 		return nil
 	}
@@ -84,7 +84,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if !ok {
 		return nil
 	}
-	j := loopIndex(inner, size, i)
+	j := astquery.CountingLoopAfter(inner, size, i)
 	if j == "" {
 		return nil
 	}
@@ -138,36 +138,4 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	return outer
-}
-
-func loopIndex(loop *syntax.For, limit, start string) string {
-	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
-		return ""
-	}
-	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
-		return ""
-	}
-	if start == "" {
-		if !astquery.IntLiteral(init.Value, "0") {
-			return ""
-		}
-	} else if !nextIndex(init.Value, start) {
-		return ""
-	}
-	index := astquery.BareVariableName(init.Var)
-	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TLess || astquery.BareVariableName(cond.Left) != index || astquery.BareVariableName(cond.Right) != limit {
-		return ""
-	}
-	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
-		return ""
-	}
-	return index
-}
-
-func nextIndex(e syntax.Expr, start string) bool {
-	sum, ok := e.(*syntax.Binary)
-	return ok && sum.Op.Kind == syntax.TPlus && astquery.BareVariableName(sum.Left) == start && astquery.IntLiteral(sum.Right, "1")
 }

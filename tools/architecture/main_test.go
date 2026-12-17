@@ -615,7 +615,7 @@ func TestReceiver(t *testing.T) {
 }
 
 func TestSharedShapes(t *testing.T) {
-	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 42 {
+	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 63 {
 		t.Fatalf("%d shapes parsed, %d written", len(copiedShapes), want)
 	}
 	fset := token.NewFileSet()
@@ -678,7 +678,12 @@ func TestSpanSourceSlice(t *testing.T) {
 		`ctx.File.Src[n.Span(1).Start:n.Span(1).End]`:             false,
 		`ctx.File.Src[f().Start:f().End]`:                         false,
 		`ctx.File.Src[n.Bounds().Start:n.Bounds().End]`:           false,
-		`file.Src[n.Span().Start:n.Span().End]`:                   false,
+		`file.Src[n.Span().Start:n.Span().End]`:                   true,
+		`f.Src[p.Cond.Span().Start:p.Cond.Span().End]`:            true,
+		`ctx.Src[n.Span().Start:n.Span().End]`:                    true,
+		`f.Src[ns.Span().Start:c.Span().End]`:                     false,
+		`c.ctx.Src[n.Span().Start:n.Span().End]`:                  false,
+		`files[0].Src[n.Span().Start:n.Span().End]`:               false,
 		`ctx.File.Text[n.Span().Start:n.Span().End]`:              false,
 		`src[n.Span().Start:n.Span().End]`:                        false,
 		`n.Span()`:                                                false,

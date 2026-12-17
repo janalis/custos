@@ -111,3 +111,24 @@ func IsLogicalOperand(n syntax.Node) bool {
 	}
 	return false
 }
+
+// DimFetchBase descends through nested array accesses (`$a[1][2]`) to the
+// expression they index, e itself when it is not an array access.
+func DimFetchBase(e syntax.Expr) syntax.Expr {
+	for {
+		d, ok := e.(*syntax.ArrayDimFetch)
+		if !ok {
+			return e
+		}
+		e = d.Var
+	}
+}
+
+// IdentifierValue returns the written name of a member identifier, "" for
+// a dynamic member name such as `$o->$name` or `$o->{'x'}`.
+func IdentifierValue(e syntax.Expr) string {
+	if id, ok := e.(*syntax.Identifier); ok {
+		return id.Value
+	}
+	return ""
+}

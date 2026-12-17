@@ -5,6 +5,8 @@ package domshallowimportdropsdescendants
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -45,15 +47,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			suffix = ", deep: true"
 		}
 		span := syntax.Span{Start: a.Span().End, End: a.Span().End}
-		fixes = append(fixes, edit(span, suffix))
+		fixes = append(fixes, astquery.EditFix(message, span, suffix))
 	} else if deep != nil {
 		if constant, ok := deep.(*syntax.ConstFetch); ok && strings.EqualFold(constant.Name.Value, "false") {
-			fixes = append(fixes, edit(deep.Span(), "true"))
+			fixes = append(fixes, astquery.EditFix(message, deep.Span(), "true"))
 		}
 	}
 	ctx.ReportNode(c, message, fixes...)
-}
-
-func edit(span syntax.Span, text string) diagnostic.Fix {
-	return diagnostic.Fix{Title: message, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }}
 }

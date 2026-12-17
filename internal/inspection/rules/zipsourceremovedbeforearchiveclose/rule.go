@@ -4,6 +4,8 @@ package zipsourceremovedbeforearchiveclose
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -125,7 +127,7 @@ func runsBefore(earlier, at syntax.Node) bool {
 				return false
 			}
 		case *syntax.Binary:
-			if node == parent.Right && shortCircuit(parent.Op.Kind) {
+			if node == parent.Right && astquery.ShortCircuitOperator(parent.Op.Kind) {
 				return false
 			}
 		case *syntax.Assign:
@@ -162,12 +164,4 @@ func runsBefore(earlier, at syntax.Node) bool {
 			return true
 		}
 	}
-}
-
-func shortCircuit(kind syntax.TokenKind) bool {
-	switch kind {
-	case syntax.TBooleanAnd, syntax.TBooleanOr, syntax.TAnd, syntax.TOr, syntax.TCoalesce:
-		return true
-	}
-	return false
 }

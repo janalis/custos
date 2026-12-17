@@ -29,7 +29,7 @@ func check(ctx *analysis.Context, n syntax.Node, message string) {
 	c := n.(*syntax.MethodCall)
 	construct := semanticquery.FiberConstruction(ctx, c, "resume")
 	receiver, local := syntax.UnwrapParens(c.Var).(*syntax.Variable)
-	if construct == nil || !local || !fiberResumeStarted(ctx, c) || fiberResumeRebound(ctx, c, receiver.Name, construct) {
+	if construct == nil || !local || !semanticquery.FiberStartedBefore(ctx, c) || fiberResumeRebound(ctx, c, receiver.Name, construct) {
 		return
 	}
 	params, body := semanticquery.NativeCallback(ctx, semanticquery.CallArgument(construct.Args, 0, "callback"))
@@ -47,11 +47,6 @@ func check(ctx *analysis.Context, n syntax.Node, message string) {
 	if semanticquery.IsLiteral(value) {
 		ctx.ReportNode(c, message)
 	}
-}
-
-// fiberResumeStarted requires an executed start() before the resume.
-func fiberResumeStarted(ctx *analysis.Context, resume *syntax.MethodCall) bool {
-	return len(semanticquery.EarlierMethodCalls(ctx, resume, resume.Var, "Fiber", "start")) > 0
 }
 
 // fiberResumeRebound reports whether the receiver may hold another fiber than

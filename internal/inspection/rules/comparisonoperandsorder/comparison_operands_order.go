@@ -50,10 +50,10 @@ func (comparisonOperandsOrder) Check(ctx *analysis.Context, n syntax.Node) {
 	lt, rt := cooOperandText(ctx, b.Left), cooOperandText(ctx, b.Right)
 	// F4: keep the moved operands apart from a word glued to the comparison.
 	src := ctx.File.Src
-	if ls.Start > 0 && cooWordByte(src[ls.Start-1]) && (cooWordByte(rt[0]) || rt[0] == '\\') {
+	if ls.Start > 0 && astquery.NameByte(src[ls.Start-1]) && (astquery.NameByte(rt[0]) || rt[0] == '\\') {
 		rt = " " + rt
 	}
-	if int(rs.End) < len(src) && cooWordByte(src[rs.End]) && cooWordByte(lt[len(lt)-1]) {
+	if int(rs.End) < len(src) && astquery.NameByte(src[rs.End]) && astquery.NameByte(lt[len(lt)-1]) {
 		lt += " "
 	}
 	ctx.Report(span, msg, diagnostic.Fix{
@@ -109,11 +109,6 @@ func cooHasHeredoc(n syntax.Node) bool {
 		return !found
 	})
 	return found
-}
-
-// cooWordByte reports whether c can be part of an identifier or number.
-func cooWordByte(c byte) bool {
-	return c == '_' || c >= 0x80 || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
 // cooOperandText is the operand's text for the other side: an operand

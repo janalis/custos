@@ -48,11 +48,6 @@ func counter(loop *syntax.For, bound string) (string, syntax.Expr) {
 	return name, init.Value
 }
 
-func cell(n syntax.Node, input, index string) bool {
-	c, ok := n.(*syntax.ArrayDimFetch)
-	return ok && !c.Curly && astquery.BareVariableName(c.Var) == input && astquery.BareVariableName(c.Dim) == index
-}
-
 func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.For, bool) {
 	if fn.ByRef || fn.Body == nil || len(fn.Params) != 1 || len(fn.Body.Stmts) != 4 || astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return nil, false
@@ -117,7 +112,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.For, bool) {
 		return nil, false
 	}
 	if _, _, ok := astquery.Operands(eq, func(first, second syntax.Expr) bool {
-		return cell(first, p.Var.Name, i) && cell(second, p.Var.Name, j)
+		return astquery.VariableIndex(first, p.Var.Name, i) && astquery.VariableIndex(second, p.Var.Name, j)
 	}); !ok {
 		return nil, false
 	}

@@ -427,14 +427,6 @@ var npeAssertNames = map[string]bool{
 	"assertnotnull": true, "assertinstanceof": true, "notnull": true, "isinstanceof": true, "isinstanceofany": true,
 }
 
-// npeMemberName returns the exact (case-preserved) member name of a call.
-func npeMemberName(n syntax.Expr) string {
-	if id, ok := n.(*syntax.Identifier); ok {
-		return id.Value
-	}
-	return ""
-}
-
 // npeArgCall returns the call having v directly as an argument value, its
 // positional index and, for a named argument, the parameter name.
 func npeArgCall(v syntax.Expr) (call syntax.Node, idx int, name string) {
@@ -488,9 +480,9 @@ func (u *npeUnit) evaluate(v *syntax.Variable, name string, decl *syntax.Assign)
 				return false, true
 			}
 		case *syntax.MethodCall: // ->, ?->
-			nm = npeMemberName(c.Name)
+			nm = astquery.IdentifierValue(c.Name)
 		case *syntax.StaticCall: // ::
-			nm = npeMemberName(c.Name)
+			nm = astquery.IdentifierValue(c.Name)
 		case *syntax.FuncCall:
 			if n, ok := c.Name.(*syntax.Name); ok && u.ctx.IsGlobalFunctionCall(c, "is_null") &&
 				strings.EqualFold(astquery.LastNamePart(n.Value), "is_null") {
@@ -572,9 +564,9 @@ func npeChainedNotNull(call syntax.Node) bool {
 		object := false // cur is the object of its parent call
 		switch mc := cur.Parent().(type) {
 		case *syntax.MethodCall:
-			object, nm = mc.Var == cur, npeMemberName(mc.Name)
+			object, nm = mc.Var == cur, astquery.IdentifierValue(mc.Name)
 		case *syntax.StaticCall:
-			object, nm = mc.Class == cur, npeMemberName(mc.Name)
+			object, nm = mc.Class == cur, astquery.IdentifierValue(mc.Name)
 		}
 		if !object {
 			return false

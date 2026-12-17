@@ -43,7 +43,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	property, ok := parent.Name.(*syntax.Identifier)
-	if !ok || property.Value != "parentNode" || (!same(ctx, parent.Var, child) && !sameItemCall(ctx, parent.Var, child, item)) {
+	if !ok || property.Value != "parentNode" || (!semanticquery.SameLocalObject(ctx, parent.Var, child) && !sameItemCall(ctx, parent.Var, child, item)) {
 		return
 	}
 	for p := c.Parent(); p != nil && !syntax.IsVariableScope(p); p = p.Parent() {
@@ -71,7 +71,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 		field, ok := length.Name.(*syntax.Identifier)
-		if !ok || field.Value != "length" || !same(ctx, length.Var, item.Var) {
+		if !ok || field.Value != "length" || !semanticquery.SameLocalObject(ctx, length.Var, item.Var) {
 			return
 		}
 		inc, ok := loop.Loop[0].(*syntax.IncDec)
@@ -127,8 +127,4 @@ func compensated(rest []syntax.Stmt, index string) bool {
 		})
 	}
 	return found
-}
-
-func same(ctx *analysis.Context, a, b syntax.Expr) bool {
-	return semanticquery.SameLocalObject(ctx, a, b)
 }

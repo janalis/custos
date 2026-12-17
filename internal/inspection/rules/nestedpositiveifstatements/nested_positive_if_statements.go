@@ -48,11 +48,11 @@ func (nestedPositiveIfStatements) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(kwSpan, nestedPositiveIfMsg, diagnostic.Fix{
 			Title: "Merge into the parent if",
 			Edits: func() []diagnostic.TextEdit {
-				pc := string(f.Src[p.Cond.Span().Start:p.Cond.Span().End])
+				pc := ctx.Text(p.Cond)
 				if npiWrapParent(p.Cond) {
 					pc = "(" + pc + ")"
 				}
-				cc := string(f.Src[c.Cond.Span().Start:c.Cond.Span().End])
+				cc := ctx.Text(c.Cond)
 				if npiWrapChild(c.Cond) {
 					cc = "(" + cc + ")"
 				}

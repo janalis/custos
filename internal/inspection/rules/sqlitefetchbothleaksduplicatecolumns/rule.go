@@ -48,15 +48,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	var fixes []diagnostic.Fix
 	if mode == nil && len(q.Args.Args) == 0 {
 		s := syntax.Span{Start: q.Args.Span().End - 1, End: q.Args.Span().End - 1}
-		fixes = append(fixes, edit(s, semanticquery.QualifiedGlobalConst(ctx, "SQLITE3_ASSOC", q.Span().Start)))
+		fixes = append(fixes, astquery.EditFix(message, s, semanticquery.QualifiedGlobalConst(ctx, "SQLITE3_ASSOC", q.Span().Start)))
 	} else if cf, ok := mode.(*syntax.ConstFetch); ok {
-		fixes = append(fixes, edit(cf.Span(), semanticquery.QualifiedGlobalConst(ctx, "SQLITE3_ASSOC", cf.Span().Start)))
+		fixes = append(fixes, astquery.EditFix(message, cf.Span(), semanticquery.QualifiedGlobalConst(ctx, "SQLITE3_ASSOC", cf.Span().Start)))
 	}
 	ctx.ReportNode(q, message, fixes...)
-}
-
-func edit(span syntax.Span, text string) diagnostic.Fix {
-	return diagnostic.Fix{Title: message, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }}
 }
 
 // jsonOnly proves that the fetched row reaches nothing but json_encode.

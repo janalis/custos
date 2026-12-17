@@ -36,7 +36,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 
-	if rejecting(branch.Body) && !payloadCompared(ctx, branch, call) {
+	if astquery.EndsInRejection(branch.Body) && !payloadCompared(ctx, branch, call) {
 		ctx.ReportNode(call, message)
 	}
 }
@@ -88,22 +88,4 @@ func payloadMarker(ctx *analysis.Context, name string, payload, marker syntax.Ex
 	}
 	truth, known := astquery.BoolConst(semanticquery.CallArgument(c.Args, 0, "value"))
 	return known && !truth
-}
-
-func rejecting(body syntax.Stmt) bool {
-	statements, ok := astquery.BlockStmts(body)
-	if !ok || len(statements) == 0 {
-		return false
-	}
-	last := statements[len(statements)-1]
-	if ret, ok := last.(*syntax.Return); ok {
-		v, known := astquery.BoolConst(ret.Expr)
-		return ret.Expr == nil || (known && !v)
-	}
-	s, ok := last.(*syntax.ExprStmt)
-	if !ok {
-		return false
-	}
-	_, ok = s.Expr.(*syntax.Throw)
-	return ok
 }

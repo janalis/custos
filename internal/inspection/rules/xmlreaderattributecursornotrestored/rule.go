@@ -49,7 +49,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			if !ok || (!semanticquery.NativeMethod(ctx, move, "XMLReader", "moveToAttribute") && !semanticquery.NativeMethod(ctx, move, "XMLReader", "moveToFirstAttribute")) {
 				continue
 			}
-			if !same(ctx, move.Var, property.Var) {
+			if !semanticquery.SameLocalObject(ctx, move.Var, property.Var) {
 				continue
 			}
 			if !cursorMayBeRestored(ctx, b, property.Var, move) {
@@ -58,10 +58,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 	}
-}
-
-func same(ctx *analysis.Context, a, b syntax.Expr) bool {
-	return semanticquery.SameLocalObject(ctx, a, b)
 }
 
 // cursorMayBeRestored includes conditional moves and incomplete histories.

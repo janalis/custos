@@ -515,3 +515,9 @@ func SameLocalObject(ctx *analysis.Context, a, b syntax.Expr) bool {
 	}
 	return false
 }
+
+// FiberStartedBefore reports whether an earlier `start()` call on the same
+// Fiber object as the receiver of c is known to run before c.
+func FiberStartedBefore(ctx *analysis.Context, c *syntax.MethodCall) bool {
+	return len(EarlierMethodCalls(ctx, c, c.Var, "Fiber", "start")) > 0
+}

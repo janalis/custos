@@ -184,10 +184,10 @@ func (isEmptyFunctionUsage) suggest(ctx *analysis.Context, e *syntax.Empty, inv 
 		repl = "(" + repl + ")"
 	}
 	span := target.Span()
-	if span.Start > 0 && isEmptyWordByte(ctx.Src[span.Start-1]) && (isEmptyWordByte(repl[0]) || repl[0] == '\\') {
+	if span.Start > 0 && astquery.NameByte(ctx.Src[span.Start-1]) && (astquery.NameByte(repl[0]) || repl[0] == '\\') {
 		repl = " " + repl // `return!empty(f())` must not become `returnf() ...`
 	}
-	if int(span.End) < len(ctx.Src) && isEmptyWordByte(ctx.Src[span.End]) && isEmptyWordByte(repl[len(repl)-1]) {
+	if int(span.End) < len(ctx.Src) && astquery.NameByte(ctx.Src[span.End]) && astquery.NameByte(repl[len(repl)-1]) {
 		repl += " " // nor `empty($x)and $y` become `$x === nulland $y`
 	}
 	// custos: the rewrite is only offered when native declarations alone
@@ -288,11 +288,6 @@ func isEmptyAssignedBefore(stmts []syntax.Stmt, name string) bool {
 func isEmptyVarNamed(e syntax.Node, name string) bool {
 	v, ok := e.(*syntax.Variable)
 	return ok && v.Name == name
-}
-
-// isEmptyWordByte reports whether c can be part of a PHP identifier.
-func isEmptyWordByte(c byte) bool {
-	return c == '_' || c >= 0x80 || c >= '0' && c <= '9' || c|0x20 >= 'a' && c|0x20 <= 'z'
 }
 
 // isEmptySubjectAliased reports whether a variable subject takes part in a

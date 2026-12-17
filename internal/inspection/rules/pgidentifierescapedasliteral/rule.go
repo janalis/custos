@@ -61,7 +61,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		name, ok := c.Name.(*syntax.Name)
 		if ok {
 			replacement := semanticquery.QualifiedBuiltinFor(ctx, "pg_escape_identifier", c)
-			fixes = append(fixes, edit(name.Span(), replacement))
+			fixes = append(fixes, astquery.EditFix(message, name.Span(), replacement))
 		}
 	}
 	ctx.ReportNode(c, message, fixes...)
@@ -227,8 +227,4 @@ func safeUses(ctx *analysis.Context, c *syntax.FuncCall) bool {
 		syntax.InspectFile(ctx.File, visit)
 	}
 	return safe
-}
-
-func edit(span syntax.Span, text string) diagnostic.Fix {
-	return diagnostic.Fix{Title: message, Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} }}
 }

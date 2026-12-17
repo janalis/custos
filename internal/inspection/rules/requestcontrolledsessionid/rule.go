@@ -23,28 +23,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	value := semanticquery.CallArgument(call.Args, 0, "id")
-	if _, ok := request(ctx, value); ok {
+	if _, ok := semanticquery.RequestKey(ctx, value); ok {
 		ctx.ReportNode(call, message)
 	}
-}
-
-func request(ctx *analysis.Context, e syntax.Expr) (string, bool) {
-	x, ok := semanticquery.NativeValue(ctx, e).(*syntax.ArrayDimFetch)
-	if !ok {
-		return "", false
-	}
-	v, ok := x.Var.(*syntax.Variable)
-	if !ok {
-		return "", false
-	}
-	switch v.Name {
-	case "_GET", "_POST", "_REQUEST", "_COOKIE", "_SERVER":
-	default:
-		return "", false
-	}
-	if !semanticquery.NativeRequestUnwritten(ctx, x) {
-		return "", false
-	}
-	key, known := semanticquery.NativeString(ctx, x.Dim)
-	return key, known
 }

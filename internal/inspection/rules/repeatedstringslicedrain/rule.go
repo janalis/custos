@@ -71,8 +71,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
 		return
 	}
-	first, ok := appendExpr.Value.(*syntax.ArrayDimFetch)
-	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !astquery.IntLiteral(first.Dim, "0") {
+	if !astquery.LiteralIndex(appendExpr.Value, input, "0") {
 		return
 	}
 	drain := astquery.PlainAssignStmt(body.Stmts[1])

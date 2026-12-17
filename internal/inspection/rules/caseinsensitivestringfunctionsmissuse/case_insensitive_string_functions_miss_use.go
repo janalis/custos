@@ -109,7 +109,7 @@ func localLiteral(ctx *analysis.Context, v *syntax.Variable) *syntax.Literal {
 	if lit == nil {
 		return nil
 	}
-	if a, ok := lit.Parent().(*syntax.Assign); !ok || !isLocal(a.Var, v.Name) {
+	if a, ok := lit.Parent().(*syntax.Assign); !ok || !astquery.IsVariableNamed(syntax.UnwrapParens(a.Var), v.Name) {
 		return nil
 	}
 	// A complete value set implies a function scope with a body.
@@ -117,11 +117,6 @@ func localLiteral(ctx *analysis.Context, v *syntax.Variable) *syntax.Literal {
 		return nil
 	}
 	return lit
-}
-
-func isLocal(e syntax.Expr, name string) bool {
-	v, ok := syntax.UnwrapParens(e).(*syntax.Variable)
-	return ok && v.NameExpr == nil && v.Name == name
 }
 
 // scopeWriters are the builtins that create or overwrite variables of the
@@ -143,7 +138,7 @@ func stableLocal(ctx *analysis.Context, body syntax.Node, name string) bool {
 		case *syntax.Eval, *syntax.Include:
 			unstable = true
 		case *syntax.Yield:
-			unstable = unstable || isLocal(x.Value, name) // a by-reference generator hands out the variable
+			unstable = unstable || astquery.IsVariableNamed(syntax.UnwrapParens(x.Value), name) // a by-reference generator hands out the variable
 		case *syntax.FuncCall:
 			unstable = unstable || scopeWriters[ctx.GlobalFunctionName(x)]
 		}

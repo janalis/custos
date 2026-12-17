@@ -169,12 +169,12 @@ func roCallParams(ctx *analysis.Context, call syntax.Node) ([]index.Param, bool)
 		return nil, false
 	case *syntax.MethodCall:
 		cls = ctx.TypeOf(c.Var).Classes()
-		name = roIdent(c.Name)
+		name = astquery.IdentifierValue(c.Name)
 	case *syntax.StaticCall:
 		if fqn := ctx.Types().ClassRef(c.Class); fqn != "" {
 			cls = []string{fqn}
 		}
-		name = roIdent(c.Name)
+		name = astquery.IdentifierValue(c.Name)
 	case *syntax.New:
 		if fqn := ctx.Types().ClassRef(c.Class); fqn != "" {
 			cls = []string{fqn}
@@ -189,13 +189,6 @@ func roCallParams(ctx *analysis.Context, call syntax.Node) ([]index.Param, bool)
 		return nil, false
 	}
 	return m.Params, true
-}
-
-func roIdent(e syntax.Expr) string {
-	if id, ok := e.(*syntax.Identifier); ok {
-		return id.Value
-	}
-	return ""
 }
 
 // roInHierarchy implements D6: the method overrides a method of an ancestor

@@ -67,7 +67,7 @@ func (classReImplementsParentInterface) Check(ctx *analysis.Context, n syntax.No
 		ctx.ReportNode(entry, msgs[i], diagnostic.Fix{
 			Title: "Remove the redundant interface",
 			Edits: func() []diagnostic.TextEdit {
-				if imp, ok := criImportEdit(f, cl, entry); ok { // F5
+				if imp, ok := criImportEdit(ctx, cl, entry); ok { // F5
 					return []diagnostic.TextEdit{imp, edit}
 				}
 				return []diagnostic.TextEdit{edit}
@@ -130,14 +130,15 @@ func criRemoveEdit(f *syntax.File, ext *syntax.Name, list []*syntax.Name, redund
 // import names only it and the alias appears nowhere else in the file
 // (F5): in the class's namespace, the import, the entry and nothing else
 // mention it.
-func criImportEdit(f *syntax.File, cl *syntax.ClassLike, entry *syntax.Name) (diagnostic.TextEdit, bool) {
+func criImportEdit(ctx *analysis.Context, cl *syntax.ClassLike, entry *syntax.Name) (diagnostic.TextEdit, bool) {
+	f := ctx.File
 	alias := entry.Value
 	if strings.ContainsRune(alias, '\\') {
 		return diagnostic.TextEdit{}, false
 	}
-	stmts, scope := f.Stmts, f.Src
+	stmts, scope := f.Stmts, string(f.Src)
 	if ns, ok := cl.Parent().(*syntax.Namespace); ok { // an import only reaches its namespace
-		stmts, scope = ns.Stmts, f.Src[ns.Span().Start:ns.Span().End]
+		stmts, scope = ns.Stmts, ctx.Text(ns)
 	}
 	var use *syntax.Use
 	for _, st := range stmts {
@@ -174,8 +175,8 @@ func criImportEdit(f *syntax.File, cl *syntax.ClassLike, entry *syntax.Name) (di
 
 // criMentions counts the case-insensitive whole-word occurrences of name in
 // src, comments and strings included.
-func criMentions(src []byte, name string) int {
-	low, key := strings.ToLower(string(src)), strings.ToLower(name)
+func criMentions(src, name string) int {
+	low, key := strings.ToLower(src), strings.ToLower(name)
 	n := 0
 	for i := 0; ; {
 		j := strings.Index(low[i:], key)

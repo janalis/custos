@@ -8,7 +8,6 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
-	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -44,7 +43,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !known || second < 0 {
 		return
 	}
-	c := priorRegex(ctx, outer, variable, "preg_match_all")
+	c := semanticquery.PriorRegexMatch(ctx, outer, variable, "preg_match_all")
 	if c == nil {
 		return
 	}
@@ -154,26 +153,6 @@ var (
 func versionDependentBrace(rest string) bool {
 	group := looseBrace.FindString(rest)
 	return group != "" && !strictBrace.MatchString(group)
-}
-
-func priorRegex(ctx *analysis.Context, at syntax.Node, variable *syntax.Variable, name string) *syntax.FuncCall {
-	prior := flowquery.NativePriorStatements(ctx.File, at)
-	if len(prior) == 0 {
-		return nil
-	}
-	st, ok := prior[len(prior)-1].(*syntax.ExprStmt)
-	if !ok {
-		return nil
-	}
-	c, ok := st.Expr.(*syntax.FuncCall)
-	if !ok || !semanticquery.NativeBuiltin(ctx, c, name) {
-		return nil
-	}
-	output, ok := semanticquery.CallArgument(c.Args, 2, "matches").(*syntax.Variable)
-	if !ok || output.Name != variable.Name {
-		return nil
-	}
-	return c
 }
 
 func guarded(at syntax.Node) bool {

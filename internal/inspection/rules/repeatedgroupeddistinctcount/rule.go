@@ -151,8 +151,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (groupedDistinct, boo
 		}
 		args[i] = arg
 	}
-	strict, ok := args[2].Value.(*syntax.ConstFetch)
-	if !ok || !strings.EqualFold(string(file.Src[strict.Span().Start:strict.Span().End]), "true") || astquery.BareVariableName(args[1].Value) != counter {
+	if !semanticquery.WrittenConst(ctx, args[2].Value, "true") || astquery.BareVariableName(args[1].Value) != counter {
 		return no, false
 	}
 	valueFetch, ok := args[0].Value.(*syntax.ArrayDimFetch)

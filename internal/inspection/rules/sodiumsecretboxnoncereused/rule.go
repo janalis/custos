@@ -3,8 +3,6 @@
 package sodiumsecretboxnoncereused
 
 import (
-	"strings"
-
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -81,7 +79,7 @@ func rebound(ctx *analysis.Context, c *syntax.FuncCall) bool {
 			}
 		case *syntax.ArgList:
 			for i, a := range x.Args {
-				if arg, ok := a.(*syntax.Arg); ok && targets(arg.Value, names) && (arg.ByRef || bindsByRef(ctx, x, i)) {
+				if arg, ok := a.(*syntax.Arg); ok && targets(arg.Value, names) && (arg.ByRef || semanticquery.ArgAtBindsByRef(ctx, x, i)) {
 					write(x.Span().End)
 				}
 			}
@@ -139,28 +137,6 @@ func targets(e syntax.Expr, names [2]string) bool {
 		}
 	}
 	return false
-}
-
-// bindsByRef reports whether argument i of list binds to a by-reference
-// parameter of a resolved callee (named, positional or variadic tail).
-func bindsByRef(ctx *analysis.Context, list *syntax.ArgList, i int) bool {
-	callee, _ := semanticquery.ResolveCallee(ctx, list.Parent())
-	params := callee.Params
-	if name := list.Args[i].(*syntax.Arg).Name; name != nil {
-		for _, p := range params {
-			if p.ByRef && strings.EqualFold(strings.TrimPrefix(p.Name, "$"), name.Value) {
-				return true
-			}
-		}
-		return false
-	}
-	if i >= len(params) {
-		i = len(params) - 1
-		if i < 0 || !params[i].Variadic {
-			return false
-		}
-	}
-	return params[i].ByRef
 }
 
 func check(ctx *analysis.Context, n syntax.Node, message string) {

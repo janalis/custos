@@ -2,9 +2,6 @@
 package inversetriginvalidrealdomain
 
 import (
-	"strconv"
-	"strings"
-
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -32,33 +29,10 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	arg := semanticquery.CallArgument(c.Args, 0, "num")
-	value, known := number(ctx, arg)
+	value, known := semanticquery.NativeNumber(ctx, arg)
 	if known && (value < -1 || value > 1) && !steppedBeforeCall(ctx.File, c, arg) {
 		ctx.ReportNode(c, message)
 	}
-}
-
-func number(ctx *analysis.Context, e syntax.Expr) (float64, bool) {
-	if n, ok := semanticquery.NativeInt(ctx, e); ok {
-		return float64(n), true
-	}
-	value := semanticquery.NativeValue(ctx, e)
-	sign := 1.0
-	if u, ok := value.(*syntax.Unary); ok {
-		if u.Op.Kind != syntax.TMinus && u.Op.Kind != syntax.TPlus {
-			return 0, false
-		}
-		if u.Op.Kind == syntax.TMinus {
-			sign = -1
-		}
-		value = syntax.UnwrapParens(u.Expr)
-	}
-	lit, ok := value.(*syntax.Literal)
-	if !ok || lit.LitKind != syntax.LitFloat {
-		return 0, false
-	}
-	n, err := strconv.ParseFloat(strings.ReplaceAll(lit.Raw, "_", ""), 64)
-	return sign * n, err == nil
 }
 
 // steppedBeforeCall reports whether a variable argument may have been changed
