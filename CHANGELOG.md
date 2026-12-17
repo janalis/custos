@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- UnsafeIssetOverArray's quick-fix no longer wraps the null comparison in
+  parentheses under `&`, `|` or `^`, which bind more loosely than `!==`.
 - `custos fix`, the editor's fix-all, `custos.fixFile` and `custos.fixRule`
   commands, and MCP iterative `custos_prepare_fixes` no longer fix findings
   the baseline hides. `fix` takes `--baseline FILE` like `analyse`.

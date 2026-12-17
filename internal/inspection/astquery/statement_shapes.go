@@ -49,12 +49,7 @@ func ArgumentNodes(list *syntax.ArgList) []syntax.Expr {
 func NeedsParensAsComparison(n syntax.Node) bool {
 	switch p := n.Parent().(type) {
 	case *syntax.Binary:
-		switch p.Op.Kind {
-		case syntax.TBooleanAnd, syntax.TBooleanOr, syntax.TAnd, syntax.TOr, syntax.TXor,
-			syntax.TCoalesce, syntax.TAmpersand, syntax.TBar, syntax.TCaret:
-			return false
-		}
-		return true
+		return OperandNeedsParens(syntax.TIsEqual, p.Op.Kind)
 	case *syntax.Unary, *syntax.Instanceof:
 		return true
 	}

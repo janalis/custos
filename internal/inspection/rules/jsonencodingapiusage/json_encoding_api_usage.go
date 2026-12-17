@@ -131,7 +131,7 @@ func (jsonEncodingAPIUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	if hasFlags && flags.Name != nil { // F4: add the constant to the named flags
 		val := flags.Value
 		old := ctx.Text(val)
-		if jsonNeedsParens(val) {
+		if astquery.NeedsParensAsOperandOf(val, syntax.TBar) {
 			old = "(" + old + ")"
 		}
 		ctx.Report(span, jsonThrowMsg, diagnostic.Fix{Title: "Add JSON_THROW_ON_ERROR", Edits: func() []diagnostic.TextEdit {
@@ -149,7 +149,7 @@ func (jsonEncodingAPIUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	newFlags := throwConst
 	if hasFlags {
 		old := text(flags)
-		if jsonNeedsParens(flags.Value) {
+		if astquery.NeedsParensAsOperandOf(flags.Value, syntax.TBar) {
 			old = "(" + old + ")"
 		}
 		newFlags += " | " + old
@@ -228,25 +228,6 @@ func jsonObjectAsArray(ctx *analysis.Context, e syntax.Expr) int {
 		}
 	}
 	return jsonFlagUnknown
-}
-
-// jsonNeedsParens reports whether flags must be parenthesised as the right
-// operand of `JSON_THROW_ON_ERROR | …`: operators binding more loosely
-// than `|` (logical, `??`), ternaries, assignments and the keyword
-// expressions. Bitwise, comparison and arithmetic operands keep their value.
-func jsonNeedsParens(e syntax.Expr) bool {
-	switch x := e.(type) {
-	case *syntax.Binary:
-		switch x.Op.Kind {
-		case syntax.TOr, syntax.TXor, syntax.TAnd, syntax.TCoalesce, syntax.TBooleanOr, syntax.TBooleanAnd:
-			return true
-		}
-		return false
-	case *syntax.Ternary, *syntax.Assign, *syntax.Print, *syntax.Yield,
-		*syntax.YieldFrom, *syntax.Include, *syntax.Throw, *syntax.ArrowFunction:
-		return true
-	}
-	return false
 }
 
 // jsonHasNamedArg reports whether the call passes any argument by name.

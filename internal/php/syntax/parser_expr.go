@@ -29,50 +29,59 @@ const (
 
 // binPrec returns the precedence of a binary operator token.
 func (p *parser) binPrec(k TokenKind) (prec int, right, ok bool) {
-	switch k {
+	prec = Precedence(k, p.ver)
+	return prec, k == TCoalesce || k == TPow, prec > 0
+}
+
+// Precedence returns how tightly the binary operator op binds in PHP
+// version ver (higher binds tighter; `?` stands for the ternary), 0 for a
+// token that is no binary operator. Only `.` depends on the version: it
+// binds as `+` and `-` do before PHP 8.0, and looser since.
+func Precedence(op TokenKind, ver phpversion.Version) int {
+	switch op {
 	case TOr:
-		return precLowest, false, true
+		return precLowest
 	case TXor:
-		return precXor, false, true
+		return precXor
 	case TAnd:
-		return precAnd, false, true
+		return precAnd
 	case TQuestion:
-		return precTernary, false, true
+		return precTernary
 	case TCoalesce:
-		return precCoalesce, true, true
+		return precCoalesce
 	case TBooleanOr:
-		return precBoolOr, false, true
+		return precBoolOr
 	case TBooleanAnd:
-		return precBoolAnd, false, true
+		return precBoolAnd
 	case TBar:
-		return precBitOr, false, true
+		return precBitOr
 	case TCaret:
-		return precBitXor, false, true
+		return precBitXor
 	case TAmpersand:
-		return precBitAnd, false, true
+		return precBitAnd
 	case TIsEqual, TIsNotEqual, TIsIdentical, TIsNotIdentical, TSpaceship:
-		return precEquality, false, true
+		return precEquality
 	case TLess, TIsSmallerOrEqual, TGreater, TIsGreaterOrEqual:
-		return precCompare, false, true
+		return precCompare
 	case TPipe:
-		return precPipe, false, true
+		return precPipe
 	case TDot:
-		if p.ver.Below(phpversion.PHP80) {
-			return precAdditive, false, true
+		if ver.Below(phpversion.PHP80) {
+			return precAdditive
 		}
-		return precConcat, false, true
+		return precConcat
 	case TSl, TSr:
-		return precShift, false, true
+		return precShift
 	case TPlus, TMinus:
-		return precAdditive, false, true
+		return precAdditive
 	case TMul, TDiv, TMod:
-		return precMul, false, true
+		return precMul
 	case TInstanceof:
-		return precInstanceof, false, true
+		return precInstanceof
 	case TPow:
-		return precPow, true, true
+		return precPow
 	}
-	return 0, false, false
+	return 0
 }
 
 func (p *parser) parseExpr(min int) Expr {

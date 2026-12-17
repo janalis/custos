@@ -83,7 +83,7 @@ func (unSafeIsSetOverArray) Check(ctx *analysis.Context, n syntax.Node) {
 			Title: "Compare with null",
 			Edits: func() []diagnostic.TextEdit {
 				text := r
-				if issetNeedsParens(subject) {
+				if astquery.NeedsParensAsComparison(subject) {
 					text = "(" + r + ")"
 				}
 				return []diagnostic.TextEdit{{Span: subject.Span(), NewText: text}}
@@ -122,24 +122,6 @@ func issetInFinally(n syntax.Node) bool {
 		if _, ok := p.(*syntax.Finally); ok {
 			return true
 		}
-	}
-	return false
-}
-
-// issetNeedsParens reports whether the comparison replacing subject must be
-// parenthesised: its parent operator binds tighter than a comparison (unary
-// operators and casts, instanceof, arithmetic, concatenation, ...) or is a
-// non-associative comparison itself.
-func issetNeedsParens(subject syntax.Node) bool {
-	switch p := subject.Parent().(type) {
-	case *syntax.Unary, *syntax.Instanceof:
-		return true
-	case *syntax.Binary:
-		switch p.Op.Kind {
-		case syntax.TBooleanAnd, syntax.TBooleanOr, syntax.TAnd, syntax.TOr, syntax.TXor, syntax.TCoalesce:
-			return false
-		}
-		return true
 	}
 	return false
 }
