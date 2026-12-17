@@ -206,7 +206,7 @@ doc-examples:
 verify: architecture lint examples coverage skipped-tests cleanroom doc-examples
 
 skipped-tests:
-	$(GO) test ./internal/testing/conformance ./internal/inspection/catalogue -run '^($(COVER_SKIP))$$'
+	$(GO) test ./internal/testing/conformance ./internal/inspection/catalogue -run '$(COVER_SKIP)'
 
 # Coverage gates (the EA run and local corpora do not count):
 # - every statement of internal/inspection/rules is covered by own fixtures and the rule
