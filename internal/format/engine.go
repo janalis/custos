@@ -304,6 +304,7 @@ func (e *engine) setNL(k, n int, rule string) {
 	if g.comment && n == 0 {
 		return
 	}
+	e.rendered = nil // the kept rendering no longer holds
 	g.nl, g.rule = n, rule
 	if !g.comment {
 		g.sp = -1
@@ -327,6 +328,7 @@ func (e *engine) setTail(k, n int, rule string) {
 	if last := g.pieces[len(g.pieces)-1]; last.comment {
 		return
 	}
+	e.rendered = nil // the kept rendering no longer holds
 	g.tailSet, g.tailRule = n, rule
 }
 
@@ -336,6 +338,7 @@ func (e *engine) setSpace(k, n int, rule string) {
 	if g.frozen || g.comment {
 		return
 	}
+	e.rendered = nil // the kept rendering no longer holds
 	g.nl, g.sp, g.rule = 0, n, rule
 }
 

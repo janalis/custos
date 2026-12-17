@@ -24,6 +24,7 @@ func (e *engine) rewrite(k int, text, rule string) {
 	if e.frozenUnit(k) || e.deleted[k] || text == e.text[k] {
 		return
 	}
+	e.rendered = nil // the kept rendering no longer holds
 	e.text[k], e.textRule[k] = text, rule
 	if e.curGroup != 0 {
 		e.group[k] = e.curGroup
@@ -35,6 +36,7 @@ func (e *engine) remove(k int, rule string) {
 	if e.frozenUnit(k) {
 		return
 	}
+	e.rendered = nil // the kept rendering no longer holds
 	e.text[k], e.textRule[k], e.deleted[k] = "", rule, true
 	if e.curGroup != 0 {
 		e.group[k] = e.curGroup
@@ -309,6 +311,7 @@ func (e *engine) restoreComma(last, c int) bool {
 	for k := last + 1; k < c; k++ {
 		if e.deleted[k] && e.kind(k) == syntax.TComma && e.textRule[k] == "single_line_trailing_comma" {
 			// The removal already kept the gap after the comma.
+			e.rendered = nil
 			e.text[k], e.textRule[k], e.deleted[k], e.group[k] = ",", "", false, 0
 			return true
 		}
