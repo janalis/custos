@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/ruletest"
 )
@@ -41,11 +43,11 @@ func checkPHPBehavior(t *testing.T, php, src string) {
 		"array(1,2,3),array(3,&$cell,2)", "array(1,2),array(5,4,PHP_INT_MAX,-1)",
 	} {
 		invocation := "class ComplexityObserved { public $id; function __construct($id) {$this->id=$id;} function __destruct() {echo 'drop'.$this->id;} };error_reporting(0);$cell=1;echo serialize(ordered(" + args + "));"
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation)
 		if err != nil {
 			t.Fatalf("original %s: %v %s", args, err, before)
 		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(out, "<?php ")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-r", strings.TrimPrefix(out, "<?php ")+invocation)
 		if err != nil {
 			t.Fatalf("fixed %s: %v %s", args, err, after)
 		}

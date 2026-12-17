@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -28,11 +30,11 @@ func TestPHPBytes(t *testing.T) {
 		out := src[:ed.Span.Start] + ed.NewText + src[ed.Span.End:]
 		invocation := `$cases=array('', 'a', 'abba', 'abc', "a\0b", "\xFF\xFE\x80\xC0", "é日本語", "\r\n\t");$all='';for($byte=0;$byte<256;$byte++){$value=\chr($byte);$cases[]=$value;$all.=$value;}$cases[]=$all;$cases[]=$all.$all;
  foreach($cases as $input){$original=$input;$positional=backwards($input);$named=backwards(bytes:$input);echo \bin2hex($positional).':'.\bin2hex($named).':'.($input===$original?'same':'changed')."\n";}`
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(err, string(before))
 		}
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(err, string(after))
 		}

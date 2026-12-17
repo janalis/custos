@@ -20,4 +20,8 @@ budgets belong in `make bench`.
 `phpcache.Do` keeps the result of running a PHP binary on a test input in
 `.cache/php-results`, keyed by the binary's exact version and the input:
 tests that check behavior against real PHP go through it instead of
-starting a process per case on every run.
+starting a process per case on every run. `phpcache.Run` is
+`exec.Command(php, args...).CombinedOutput()` for scripts whose output
+depends only on PHP and the arguments (seed `mt_rand`; no time): it keeps
+successful runs, keyed also by `php.ini` and the loaded extensions unless
+`-n` is given.

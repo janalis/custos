@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -36,11 +38,11 @@ func TestPHPReferenceTemporarySemantics(t *testing.T) {
 	for _, consumer := range []string{`reset(CALL)`, `saveArray(CALL)`} {
 		prefix := `$data=[1,2];$cache=null;set_error_handler(function($severity,$message){echo 'notice;';return true;});function saveArray(&$value){$GLOBALS['retained']=&$value;}try{`
 		suffix := `;echo 'ok';}catch(Throwable $error){echo get_class($error);}`
-		original, err := exec.Command(php, "-n", "-r", prefix+strings.ReplaceAll(consumer, "CALL", `array_keys($data)`)+suffix).CombinedOutput()
+		original, err := phpcache.Run(php, "-n", "-r", prefix+strings.ReplaceAll(consumer, "CALL", `array_keys($data)`)+suffix)
 		if err != nil || string(original) != "notice;ok" {
 			t.Fatalf("original %s: %v %s", consumer, err, original)
 		}
-		cached, err := exec.Command(php, "-n", "-r", prefix+strings.ReplaceAll(consumer, "CALL", `($cache??=array_keys($data))`)+suffix).CombinedOutput()
+		cached, err := phpcache.Run(php, "-n", "-r", prefix+strings.ReplaceAll(consumer, "CALL", `($cache??=array_keys($data))`)+suffix)
 		if err != nil || string(cached) != "Error" {
 			t.Fatalf("cached %s: %v %s", consumer, err, cached)
 		}
@@ -62,7 +64,7 @@ func TestInvariantKeyMutationDuringAssignment(t *testing.T) {
 	if err != nil {
 		t.Skip("php unavailable")
 	}
-	output, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+`echo json_encode(keyRhs([1,2,3]));`).CombinedOutput()
+	output, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+`echo json_encode(keyRhs([1,2,3]));`)
 	if err != nil || string(output) != `[[0],[0,1],[0,1,2]]` {
 		t.Fatalf("%v %s", err, output)
 	}
@@ -83,7 +85,7 @@ func TestInvariantKeyMutationAcrossCycle(t *testing.T) {
 	if err != nil {
 		t.Skip("php unavailable")
 	}
-	output, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+`echo json_encode(keyCycle([1,2,3]));`).CombinedOutput()
+	output, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+`echo json_encode(keyCycle([1,2,3]));`)
 	if err != nil || string(output) != `[[0],[0,1],[0,1]]` {
 		t.Fatalf("%v %s", err, output)
 	}
@@ -115,12 +117,12 @@ func TestInvariantLineConstantBarrier(t *testing.T) {
 		if err != nil {
 			t.Skip("php unavailable")
 		}
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php"))
 		if err != nil {
 			t.Fatalf("%v %s", err, before)
 		}
 		unsafe := strings.ReplaceAll(string(allowed.Source), "__FILE__", "__LINE__")
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(unsafe, "<?php")).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(unsafe, "<?php"))
 		if err != nil || string(before) == string(after) {
 			t.Fatalf("line change unobserved: %v %s -> %s", err, before, after)
 		}

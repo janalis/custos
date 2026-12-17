@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -47,11 +49,11 @@ func TestPHPSuffixes(t *testing.T) {
 		for _, setup := range setups {
 			invocation += setup + ` try{$result=suffixes($text,$needles);$pointer=array(\current($result),\key($result));$result[]=99;}catch(\Throwable $error){$result=\get_class($error).':'.$error->getMessage();$pointer=null;}echo \serialize(array($result,$text,$needles,isset($external)?$external:null,$warnings,\current($needles),\key($needles),$pointer));$warnings=array();`
 		}
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(err, string(before))
 		}
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(err, string(after))
 		}

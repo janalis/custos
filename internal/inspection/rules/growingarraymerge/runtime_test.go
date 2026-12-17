@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/ruletest"
 )
@@ -26,11 +28,11 @@ func TestPHPBehavior(t *testing.T) {
 	out := src[:edit.Span.Start] + edit.NewText + src[edit.Span.End:]
 	for _, args := range []string{"array()", "array(1,2,3)", "array(\"one\"=>1,\"two\"=>2)", "array(null,true,false,1.5)", "array(array(1),array(2))"} {
 		invocation := ";error_reporting(0);echo serialize(collect(" + args + "));"
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation)
 		if err != nil {
 			t.Fatalf("original %s: %v %s", args, err, before)
 		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(out, "<?php ")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-r", strings.TrimPrefix(out, "<?php ")+invocation)
 		if err != nil {
 			t.Fatalf("fixed %s: %v %s", args, err, after)
 		}

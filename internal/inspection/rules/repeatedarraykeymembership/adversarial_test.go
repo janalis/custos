@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -25,11 +27,11 @@ func TestNoncanonicalNumericStringKeys(t *testing.T) {
 	edit := got[0].Fixes[0].Edits()[0]
 	fixed := sample[:edit.Span.Start] + edit.NewText + sample[edit.Span.End:]
 	invocation := `function rawKeys(){${"1"}=42;${"0"}=43;${"-1"}=44;${"01"}=45;return get_defined_vars();}$map=rawKeys();$map[1]='canonical';echo serialize(keyMembership(array('1',1,'0',0,'-1',-1,'01'),$map));`
-	before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(sample, "<?php")+invocation).CombinedOutput()
+	before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(sample, "<?php")+invocation)
 	if err != nil {
 		t.Fatal(err, string(before))
 	}
-	after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(fixed, "<?php")+invocation).CombinedOutput()
+	after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(fixed, "<?php")+invocation)
 	if err != nil {
 		t.Fatal(err, string(after))
 	}

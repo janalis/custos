@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -81,7 +83,7 @@ func TestDifferential(t *testing.T) {
 	}
 	fixed := rewritten(t, sample)
 	program := strings.TrimPrefix(strings.Replace(sample, "function anagrams", "function before", 1), "<?php ") + strings.TrimPrefix(strings.Replace(fixed, "function anagrams", "function after", 1), "<?php ") + `$cases=[['',''],['','x'],['ab','ba'],['aab','abb'],['01','10'],["a\0b","b\0a"],["é漢","漢é"]];$all='';for($i=0;$i<256;$i++)$all.=chr($i);$cases[]=[$all,strrev($all)];mt_srand(213);for($i=0;$i<5000;$i++){$a='';$b='';for($j=0,$n=mt_rand(0,64);$j<$n;$j++){$a.=chr(mt_rand(0,255));$b.=chr(mt_rand(0,255));}$cases[]=[$a,$i%2?strrev($a):$b];}foreach($cases as $case){if(before($case[0],$case[1])!==after($case[0],$case[1]))throw new Exception('mismatch');}echo 'ok';`
-	out, err := exec.Command(php, "-n", "-r", program).CombinedOutput()
+	out, err := phpcache.Run(php, "-n", "-r", program)
 	if err != nil || string(out) != "ok" {
 		t.Fatal(err, string(out))
 	}

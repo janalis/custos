@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -39,11 +41,11 @@ func TestByteBehavior(t *testing.T) {
 	for _, input := range []string{`''`, `'a'`, `'abc'`, `"a\0b"`, `"\x00\xff\xfe\x80\x7f"`, `"é漢🙂"`, `implode('',array_map('chr',range(0,255)))`, `str_repeat('abcdef',128)`, `'0'`, `-123`, `1.25`, `true`, `false`, `null`, `array(1)`, `new stdClass`, `new StringInput`, `new ThrowingInput`} {
 		prefix := `function invoke($x){return bytes($x);} `
 		invocation := `;class StringInput{function __toString(){echo 'convert';return "a\0é";}} class ThrowingInput{function __toString(){throw new RuntimeException('conversion');}} set_error_handler(function($n,$m){echo $n.':'.$m;return true;});$input=` + input + `;try{$result=invoke($input);echo serialize($result);}catch(\Throwable $e){echo get_class($e).':'.$e->getMessage();}`
-		before, err := exec.Command(php, "-r", prefix+strings.TrimPrefix(original, "<?php ")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-r", prefix+strings.TrimPrefix(original, "<?php ")+invocation)
 		if err != nil {
 			t.Fatalf("original %s: %v %s", input, err, before)
 		}
-		after, err := exec.Command(php, "-r", prefix+strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-r", prefix+strings.TrimPrefix(fixed, "<?php ")+invocation)
 		if err != nil || string(before) != string(after) {
 			t.Fatalf("%s: before %q after %q err %v", input, before, after, err)
 		}

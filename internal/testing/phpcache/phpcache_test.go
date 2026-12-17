@@ -62,3 +62,38 @@ func TestCacheIn(t *testing.T) {
 		t.Fatalf("no module: %q", got)
 	}
 }
+
+func TestRun(t *testing.T) {
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Skip("no php binary")
+	}
+	defer func(d string) { dir = d }(dir)
+	dir = filepath.Join(t.TempDir(), "results")
+	kept := func() int {
+		entries, _ := os.ReadDir(dir)
+		return len(entries)
+	}
+	for range 2 {
+		if out, err := Run(php, "-n", "-r", "echo 1;"); err != nil || string(out) != "1" {
+			t.Fatalf("run: %q %v", out, err)
+		}
+	}
+	if kept() != 1 {
+		t.Fatalf("%d results kept, want 1", kept())
+	}
+	// php.ini decides too without -n: kept apart.
+	for range 2 {
+		if out, err := Run(php, "-r", "echo 1;"); err != nil || string(out) != "1" || kept() != 2 {
+			t.Fatalf("run without -n: %q %v, %d kept", out, err, kept())
+		}
+	}
+	// A failing run is not kept.
+	if _, err := Run(php, "-n", "-r", "echo 2; exit(3);"); err == nil || kept() != 2 {
+		t.Fatalf("failure: %v, %d kept", err, kept())
+	}
+	// A binary that does not run: an error, nothing kept.
+	if _, err := Run(filepath.Join(t.TempDir(), "none"), "-r", "1;"); err == nil || kept() != 2 {
+		t.Fatalf("missing binary: %v, %d kept", err, kept())
+	}
+}

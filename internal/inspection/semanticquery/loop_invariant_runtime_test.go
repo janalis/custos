@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -43,11 +45,11 @@ func TestLoopInvariantPHP(t *testing.T) {
 				t.Fatalf("no fix: %s", src)
 			}
 			invoke := `foreach([[],[0],[1,2,3,4]] as $items){$text="a\x00\xffb";echo serialize(runInvariant($items,$text));echo serialize([$items,$text]);}`
-			before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invoke).CombinedOutput()
+			before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invoke)
 			if err != nil {
 				t.Fatalf("%v %s", err, before)
 			}
-			after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(string(fixed.Source), "<?php")+invoke).CombinedOutput()
+			after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(string(fixed.Source), "<?php")+invoke)
 			if err != nil || string(before) != string(after) {
 				t.Fatalf("%s\n%v\nbefore %s\nafter %s", fixed.Source, err, before, after)
 			}
@@ -67,11 +69,11 @@ func TestInvariantExistingKeysPHP(t *testing.T) {
 		t.Fatalf("%+v", out)
 	}
 	suffix := `foreach([[],[1],[1,2,3]] as $input){echo serialize(runInvariant($input));}`
-	before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+suffix).CombinedOutput()
+	before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+suffix)
 	if err != nil {
 		t.Fatalf("%v %s", err, before)
 	}
-	after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(string(out.Source), "<?php")+suffix).CombinedOutput()
+	after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(string(out.Source), "<?php")+suffix)
 	if err != nil || string(before) != string(after) {
 		t.Fatalf("%v before%s after%s", err, before, after)
 	}

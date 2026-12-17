@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -28,11 +30,11 @@ func TestPHPBehavior(t *testing.T) {
 		`$external=3;$input=array(&$external,1,2);`, `$external=2;$input=array(1,&$external,3);`, `$external=2;$input=array(&$external,1,&$external);`, `$handle=fopen('php://memory','r+');$input=array(1,$handle,2);`,
 	} {
 		invocation := `class DrainObserved {public $id;function __construct($id){$this->id=$id;}function __destruct(){echo 'drop'.$this->id;}} error_reporting(0);` + setup + ` $result=drain($input);$pointer=array(current($result),key($result),current($input),key($input));$result[]=99;$refs=array();foreach($result as $key=>$value){$refs[]=\ReflectionReference::fromArrayElement($result,$key)!==null;}echo serialize(array($result,$input,isset($external)?$external:null,$refs,$pointer));`
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(sample, "<?php")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(sample, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(setup, err, string(before))
 		}
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(setup, err, string(after))
 		}

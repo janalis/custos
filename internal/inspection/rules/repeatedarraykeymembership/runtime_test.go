@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -52,11 +54,11 @@ func TestPHPKeyTypes(t *testing.T) {
 			invocation += setup + `$result=keyMembership(map:$map,needles:$needles);$pointer=array(\current($result),\key($result),\current($needles),\key($needles),\current($map),\key($map));$result[]=99;$needles[]=99;$map['tail']=99;echo \serialize(array($result,$needles,$map,isset($external)?$external:null,$warnings,$pointer));$warnings=array();`
 		}
 		invocation += `echo \serialize(keyMembership(array('a'),array('a'=>new KeyValueObserved('T1'),'b'=>new KeyValueObserved('T2'))));echo \serialize(keyMembership(array(new KeyValueObserved('T3'),new KeyValueObserved('T4')),array('a'=>null)));`
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(err, string(before))
 		}
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(err, string(after))
 		}

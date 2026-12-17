@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/ruletest"
 )
@@ -37,11 +39,11 @@ func TestOptimization(t *testing.T) {
 	}
 	for _, input := range []string{`array()`, `array(1)`, `array(0,0,3)`, `array(1,2,3)`, `array('x'=>1,7=>2,'q'=>4)`, `array(-1,2,3)`, `array(1.25,2.5)`, `array(1,'2',3)`, `array(1,true,null)`, `array(PHP_INT_MAX,0)`, `array(PHP_INT_MAX-1,1,0)`, `array(&$cell,2,0)`, `array(PHP_INT_MAX,1)`, `array(PHP_INT_MAX,-1,2)`, `array('x',array(1))`, `array(1,NAN,2)`, `array(1,INF)`, `array(1,new D,2)`, `array(new D)`} {
 		code := `;class D{function __destruct(){echo 'd';}}error_reporting(0);$cell=1;echo serialize(totals(` + input + `)), 'e';`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(original, "<?php ")+code).CombinedOutput()
+		before, err := phpcache.Run(php, "-r", strings.TrimPrefix(original, "<?php ")+code)
 		if err != nil {
 			t.Fatalf("original %s: %v %s", input, err, before)
 		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+code).CombinedOutput()
+		after, err := phpcache.Run(php, "-r", strings.TrimPrefix(fixed, "<?php ")+code)
 		if err != nil || string(before) != string(after) {
 			t.Fatalf("%s: before %s after %s err %v", input, before, after, err)
 		}

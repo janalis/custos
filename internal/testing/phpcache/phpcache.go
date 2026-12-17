@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sync"
 )
 
@@ -56,25 +57,72 @@ func cacheIn(start string) string {
 // computed it; compute must depend on nothing else. Nothing is kept when
 // the binary does not run or the cache cannot be written.
 func Do(bin string, parts []string, compute func() []byte) []byte {
-	v := Version(bin)
-	if v == "" || dir == "" {
-		return compute()
-	}
-	h := sha256.New()
-	for _, p := range append([]string{v}, parts...) {
-		h.Write([]byte(p))
-		h.Write([]byte{0})
-	}
-	path := filepath.Join(dir, hex.EncodeToString(h.Sum(nil)))
-	if out, err := os.ReadFile(path); err == nil {
+	path := entry(Version(bin), parts)
+	if out, err := os.ReadFile(path); path != "" && err == nil {
 		return out
 	}
 	out := compute()
-	// Written whole then renamed, so a parallel reader never sees a part.
+	store(path, out)
+	return out
+}
+
+// Run is exec.Command(bin, args...).CombinedOutput() for a PHP script
+// whose output depends only on the binary, its configuration and args (a
+// seeded mt_rand is fine; time and unseeded randomness are not). A run
+// that succeeds is kept; one that fails runs again next time.
+func Run(bin string, args ...string) ([]byte, error) {
+	setup := Version(bin)
+	if setup != "" && !slices.Contains(args, "-n") {
+		// Without -n, php.ini and the extensions it loads decide too.
+		setup += "\x00" + config(bin)
+	}
+	path := entry(setup, args)
+	if out, err := os.ReadFile(path); path != "" && err == nil {
+		return out, nil
+	}
+	out, err := exec.Command(bin, args...).CombinedOutput()
+	if err == nil {
+		store(path, out)
+	}
+	return out, err
+}
+
+// config names the configuration files PHP reads at bin and the
+// extensions they load.
+func config(bin string) string {
+	if v, ok := configs.Load(bin); ok {
+		return v.(string)
+	}
+	out, _ := exec.Command(bin, "-r", `echo php_ini_loaded_file(), "|", php_ini_scanned_files(), "|", implode(",", get_loaded_extensions());`).Output()
+	configs.Store(bin, string(out))
+	return string(out)
+}
+
+var configs sync.Map // binary path -> config
+
+// entry is the cache file of parts under setup, "" when nothing is kept:
+// the binary does not run or there is no cache directory.
+func entry(setup string, parts []string) string {
+	if setup == "" || dir == "" {
+		return ""
+	}
+	h := sha256.New()
+	for _, p := range append([]string{setup}, parts...) {
+		h.Write([]byte(p))
+		h.Write([]byte{0})
+	}
+	return filepath.Join(dir, hex.EncodeToString(h.Sum(nil)))
+}
+
+// store keeps out at path, written whole then renamed so that a parallel
+// reader never sees a part.
+func store(path string, out []byte) {
+	if path == "" {
+		return
+	}
 	_ = os.MkdirAll(dir, 0o755)
 	tmp := path + ".tmp-" + rand.Text()
 	if os.WriteFile(tmp, out, 0o644) == nil {
 		_ = os.Rename(tmp, path)
 	}
-	return out
 }

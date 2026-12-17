@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -134,11 +136,11 @@ func TestPHPBehavior(t *testing.T) {
 		`$values=array('a'=>2,7=>1);$queries=array('z'=>2,8=>1,9=>3);next($values);next($queries);`,
 	} {
 		invoke := `class Observed {function __destruct(){echo 'destroy';}} error_reporting(0); ` + setup + `$out=mode($values);echo serialize(array($out,$values,$queries));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke).CombinedOutput()
+		before, err := phpcache.Run(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke)
 		if err != nil {
 			t.Fatalf("original %s: %s %v", setup, before, err)
 		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke).CombinedOutput()
+		after, err := phpcache.Run(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke)
 		if err != nil {
 			t.Fatalf("fixed %s: %s %v", setup, after, err)
 		}
@@ -147,7 +149,7 @@ func TestPHPBehavior(t *testing.T) {
 		}
 	}
 	program := strings.TrimPrefix(strings.Replace(example, "function mode(", "function beforeRank(", 1), "<?php ") + strings.TrimPrefix(strings.Replace(fixed, "function mode(", "function afterRank(", 1), "<?php ") + `mt_srand(174);for($n=0;$n<30;$n++){for($q=0;$q<40;$q++){$values=array();$queries=array();for($i=0;$i<$n;$i++){$values[]=mt_rand(-8,8);}for($i=0;$i<$q;$i++){$queries[]=mt_rand(-9,9);}if(beforeRank($values)!==afterRank($values)){exit(1);}}}echo 'ok';`
-	out, err := exec.Command(php, "-r", program).CombinedOutput()
+	out, err := phpcache.Run(php, "-r", program)
 	if err != nil || string(out) != "ok" {
 		t.Fatalf("random ranks %v %s", err, out)
 	}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -35,11 +37,11 @@ func TestPHPBehavior(t *testing.T) {
  class StringFailure {function __toString(){echo 'castFail';throw new \RuntimeException('conversion');}function __destruct(){echo 'dropFail';}}
  class StringMutator {public $cell;function __construct(&$cell){$this->cell=&$cell;}function __toString(){$this->cell='changed';return 'mutated';}}
  $warnings=array();set_error_handler(function($severity,$message)use(&$warnings){$warnings[]=$message;return true;});` + setup + ` try{$result=base64_encode(joined($input));}catch(\Throwable $error){$result=get_class($error).':'.$error->getMessage();}echo serialize(array($result,$input,isset($external)?$external:null,$warnings,current($input),key($input)));`
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(sample, "<?php")+invocation).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(sample, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(setup, err, string(before))
 		}
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(out, "<?php")+invocation)
 		if err != nil {
 			t.Fatal(setup, err, string(after))
 		}

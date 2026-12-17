@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/testing/ruletest"
 )
@@ -36,11 +38,11 @@ func TestRegionsAndLiveOut(t *testing.T) {
 		}
 		for _, args := range []string{`array()`, `array(-1,-2)`, `array(1,2,3)`, `array(2=>1,7=>2)`} {
 			tail := "echo serialize(" + invoke + "(" + args + "));"
-			before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php ")+tail).CombinedOutput()
+			before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php ")+tail)
 			if err != nil {
 				t.Fatalf("before %v %s", err, before)
 			}
-			after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(fixed, "<?php ")+tail).CombinedOutput()
+			after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(fixed, "<?php ")+tail)
 			if err != nil || string(before) != string(after) {
 				t.Fatalf("before %s after %s %v", before, after, err)
 			}

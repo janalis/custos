@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -121,11 +123,11 @@ func TestPHPBehavior(t *testing.T) {
 		`$values=array(PHP_INT_MIN,PHP_INT_MAX,0,-1,PHP_INT_MIN);`,
 	} {
 		invoke := `class Observed {function __destruct(){echo 'destroy';}} ` + setup + `$out=uniqueValues($values);echo serialize(array($out,key($out),current($out)));`
-		before, err := exec.Command(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke).CombinedOutput()
+		before, err := phpcache.Run(php, "-r", strings.TrimPrefix(example, "<?php ")+invoke)
 		if err != nil {
 			t.Fatalf("original %s: %s %v", setup, before, err)
 		}
-		after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke).CombinedOutput()
+		after, err := phpcache.Run(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invoke)
 		if err != nil {
 			t.Fatalf("fixed %s: %s %v", setup, after, err)
 		}

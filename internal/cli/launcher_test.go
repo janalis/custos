@@ -26,8 +26,8 @@ func TestComposerMCPWorkspace(t *testing.T) {
 		symlink, global   bool
 	}{{"standard", "vendor", "vendor/bin", false, false}, {"custom", "deps/packages", "tools/bin", false, false}, {"symlink", "vendor", "vendor/bin", true, false}, {"global", "vendor", "vendor/bin", false, true}} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			root, err = filepath.EvalSymlinks(root)
+			t.Parallel()
+			root, err := filepath.EvalSymlinks(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -44,11 +46,11 @@ func TestAlgorithmBehavior(t *testing.T) {
 		}
 		for _, input := range []string{`array()`, `array(1)`, `array(3,-2,5,0)`, `array(1,1,1)`, `array('a'=>3,8=>-2,4=>7)`, `array(PHP_INT_MAX,PHP_INT_MIN,0)`, `array('1','2','3')`, `array(1,'2',3)`, `array(1.2,2.3,0.5)`, `array(null,true,false)`, `array(NAN,INF,1)`, `array(array(1),array(2))`, `array(new Observed(1),new Observed(2))`, `array(&$cell,2,5)`, `array(5,&$cell,4)`, `array(&$cell)`} {
 			invocation := `;class Observed {public $id;function __construct($id){$this->id=$id;}function __destruct(){echo 'drop'.$this->id;}} set_error_handler(function($n,$m){echo $n.':'.$m;return true;});$cell=3;$input=` + input + `;$result=extremum($input);echo serialize(array($result,$input,$cell));`
-			before, err := exec.Command(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation).CombinedOutput()
+			before, err := phpcache.Run(php, "-r", strings.TrimPrefix(src, "<?php ")+invocation)
 			if err != nil {
 				t.Fatalf("original %s %s: %v %s", operation, input, err, before)
 			}
-			after, err := exec.Command(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation).CombinedOutput()
+			after, err := phpcache.Run(php, "-r", strings.TrimPrefix(fixed, "<?php ")+invocation)
 			if err != nil || string(before) != string(after) {
 				t.Fatalf("%s %s: before %s after %s err %v", operation, input, before, after, err)
 			}

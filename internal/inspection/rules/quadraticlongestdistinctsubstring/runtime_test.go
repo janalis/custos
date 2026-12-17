@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/janalis/custos/internal/testing/phpcache"
+
 	"github.com/janalis/custos/internal/fixing"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/testing/ruletest"
@@ -37,11 +39,11 @@ func TestPHPDifferential(t *testing.T) {
 		}
 		invoke := `$cases=['','a','aaaa','abcabcbb','bbbbb','pwwkew','abba','0123456789012',"a\0b\0c","\xff\xc3\xa9\x80\xc3\xa9"];$all='';for($byte=0;$byte<256;$byte++){$all.=chr($byte);}$cases[]=$all;$cases[]=$all.$all;mt_srand(1824);for($case=0;$case<1800;$case++){$text='';for($i=0;$i<$case%85;$i++){$text.=chr(mt_rand(0,$case%2?255:4));}$cases[]=$text;}foreach($cases as $text){echo serialize(CALL);echo serialize($text);}`
 		invoke = strings.ReplaceAll(invoke, "CALL", call)
-		before, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invoke).CombinedOutput()
+		before, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(src, "<?php")+invoke)
 		if err != nil {
 			t.Fatalf("%s: %v %s", kind, err, before)
 		}
-		after, err := exec.Command(php, "-n", "-r", strings.TrimPrefix(string(fixed.Source), "<?php")+invoke).CombinedOutput()
+		after, err := phpcache.Run(php, "-n", "-r", strings.TrimPrefix(string(fixed.Source), "<?php")+invoke)
 		if err != nil || string(before) != string(after) {
 			t.Fatalf("%s: %v before%s after%s", kind, err, before, after)
 		}
