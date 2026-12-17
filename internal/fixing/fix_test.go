@@ -324,3 +324,23 @@ func TestFixSourceLeavesHiddenFindingsAlone(t *testing.T) {
 		t.Fatalf("got %q (%d applied, %d calls)", res.Source, res.Applied, calls)
 	}
 }
+
+func TestCheckOutput(t *testing.T) {
+	opt := syntax.Options{Version: phpversion.PHP74}
+	cases := []struct {
+		before, after string
+		want          error
+	}{
+		{"<?php $a;", "<?php $b;", nil},
+		{"<?php f(a: 1, 2);", "<?php f(a: 1, 2); $b;", nil}, // a compile error it had
+		{"<?php $a;", "<?php function (", ErrUnparsable},
+		{"<?php $a;", "<?php $a?->b;", ErrTooNew},
+		{"<?php $a; ?>x", "<?php $a; ?>y", ErrChangesOutput},
+	}
+	for _, c := range cases {
+		after := syntax.ParseBest("x.php", []byte(c.after), opt)
+		if err := CheckOutput("x.php", []byte(c.before), after, opt); err != c.want {
+			t.Errorf("%q → %q: %v, want %v", c.before, c.after, err, c.want)
+		}
+	}
+}

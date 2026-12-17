@@ -17,6 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   the analysis incomplete (dynamic code, unresolved dispatch and the other
   reasons of the JSON report); `incomplete` lists the places and
   `incompleteTotal` counts them.
+- Editor: a quick-fix whose result would parse worse than the buffer is no
+  longer offered, as `fix` and MCP already refused it.
 - A `severity` set for a rule in `custos.json` now applies to all of its
   findings. Rules that report some problems at another severity than their
   default, such as TypeUnsafeComparison, AlterInForeach or

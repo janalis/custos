@@ -119,15 +119,13 @@ func (s *Server) prepare(ctx context.Context, w *workspace, cp *checkpoint, snap
 		// An oversized output parses to an error too.
 		tree := syntax.ParseBest(name, out, parse)
 		// Compile errors the source already had (`f(a: 1, 2)`) leave the
-		// tree whole; the fix must add no error.
-		if tree.Recovered() || len(tree.Errors) > 0 && tree.ParsesWorse(syntax.ParseBest(name, src, parse)) {
-			return nil, errors.New("fix output is not parsable")
+		// tree whole; the fix must add no error, and a plan never leaves
+		// a file the parser had to recover.
+		if tree.Recovered() {
+			return nil, fixing.ErrUnparsable
 		}
-		if !fixing.WithinVersion(name, src, tree, parse) {
-			return nil, errors.New("fix output needs a newer PHP version than the project targets")
-		}
-		if !fixing.KeepsOutput(name, src, tree, parse) {
-			return nil, errors.New("fix output changes the text the file prints")
+		if err := fixing.CheckOutput(name, src, tree, parse); err != nil {
+			return nil, err
 		}
 		perm := os.FileMode(0o600)
 		if !cp.Buffer {

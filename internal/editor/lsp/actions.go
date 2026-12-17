@@ -140,7 +140,7 @@ func (s *Server) resolveAction(a codeAction) (any, *rpcError) {
 	}
 	a.Edit = s.buildEdit(data)
 	if a.Edit == nil {
-		return nil, &rpcError{Code: codeRequestFailed, Message: "fix no longer applies: the document changed, or the fix needs a newer PHP version than the project targets"}
+		return nil, &rpcError{Code: codeRequestFailed, Message: "fix no longer applies: the document changed, or the result would not parse, need a newer PHP version than the project targets or change the text the file prints"}
 	}
 	return a, nil
 }
@@ -181,7 +181,7 @@ func (s *Server) buildEdit(data actionData) *workspaceEdit {
 			return nil
 		}
 		out, _ := fixing.Apply(text, edits)
-		if tree := syntax.ParseBest(path, out, cfg.Parse()); !fixing.WithinVersion(path, text, tree, cfg.Parse()) || !fixing.KeepsOutput(path, text, tree, cfg.Parse()) {
+		if fixing.CheckOutput(path, text, syntax.ParseBest(path, out, cfg.Parse()), cfg.Parse()) != nil {
 			return nil
 		}
 	}

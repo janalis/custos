@@ -4,6 +4,7 @@ package fixing
 import (
 	"bytes"
 	"context"
+	"errors"
 	"slices"
 	"sort"
 	"strings"
@@ -238,6 +239,29 @@ func tooNewFor(target phpversion.Version, after *syntax.File, had func() phpvers
 	}
 	need, _ := syntax.RequiredVersion(after)
 	return need > target && need > had()
+}
+
+// Errors of CheckOutput.
+var (
+	ErrUnparsable    = errors.New("fix output is not parsable")
+	ErrTooNew        = errors.New("fix output needs a newer PHP version than the project targets")
+	ErrChangesOutput = errors.New("fix output changes the text the file prints")
+)
+
+// CheckOutput checks after, the parsed result of applying chosen fixes to
+// before, as FixSource checks each iteration: it must parse no worse than
+// before (compile errors before had may stay), need no newer PHP version
+// (see WithinVersion) and print the same inline text (see KeepsOutput).
+func CheckOutput(path string, before []byte, after *syntax.File, opt syntax.Options) error {
+	switch {
+	case len(after.Errors) > 0 && after.ParsesWorse(syntax.ParseBest(path, before, opt)):
+		return ErrUnparsable
+	case !WithinVersion(path, before, after, opt):
+		return ErrTooNew
+	case !KeepsOutput(path, before, after, opt):
+		return ErrChangesOutput
+	}
+	return nil
 }
 
 // KeepsOutput reports whether after, the parsed result of fixing before,
