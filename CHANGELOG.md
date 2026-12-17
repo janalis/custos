@@ -38,6 +38,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `custos format` no longer slows down quadratically on large files it
   changes in two passes: a generated 680 KB file took 1.2 s, now 0.33 s.
   Every file also allocates less.
+- `custos format` builds each file's output once when wrapping long lines
+  changes nothing, not twice: about 8% less CPU on laravel and 5% on
+  composer.
 
 ## [0.3.4] - 2026-12-16
 
