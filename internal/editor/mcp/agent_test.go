@@ -246,7 +246,7 @@ func TestRuleSearchAndSettingsViews(t *testing.T) {
 		t.Fatal(out)
 	}
 	settings := invoke(ctx, t, s, "workspace", Input{})["items"].([]any)[0].(Output)["settings"].(Output)
-	if settings["php"] != "8.2" || settings["comparisonStyle"] != "yoda" || len(settings["rules"].(Output)) != 1 || settings["typeCheck"] != "proven" || settings["flow"].(Output)["order"] != false || settings["formatPreset"] != "auto" {
+	if settings["php"] != "8.2" || settings["comparisonStyle"] != "yoda" || len(settings["rules"].(Output)) != 1 || settings["typeCheck"] != "proven" || settings["flow"].(Output)["order"] != false || settings["formatPreset"] != "per" || settings["formatPresetSource"] != "default" {
 		t.Fatal(settings)
 	}
 	view := overrideView(analysis.RuleConfig{Options: map[string]any{"@derived": 1, "CHOSEN": true}})

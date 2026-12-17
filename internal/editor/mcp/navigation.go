@@ -135,13 +135,18 @@ func settingsView(cfg *config.Config) Output {
 		}
 	}
 	typeCheck := [...]string{analysis.TypeCheckOff: "off", analysis.TypeCheckProven: "proven", analysis.TypeCheckDocumented: "documented"}[cfg.TypeCheck]
+	// The preset custos_format starts from, and what chose it: "auto"
+	// reads the workspace's other tools' configuration.
+	preset, presetSource := cfg.Format.Preset, ""
+	if r, err := formatResolver(cfg); err == nil {
+		preset, presetSource = r.Preset()
+	}
 	return Output{
 		"root": cfg.Root, "php": cfg.PHP.String(), "phpSource": cfg.PHPSource, "comparisonStyle": style, "shortOpenTag": cfg.ShortOpenTag,
 		"paths": cfg.Paths, "exclude": cfg.Exclude, "baseline": cfg.Baseline, "rules": rules,
 		// Settings that change which rules run or what they prove.
 		"typeCheck": typeCheck, "flow": Output{"assertions": cfg.Flow.Assertions, "order": cfg.FlowOrder},
-		// The configured preset; "auto" picks one from the project's other tools.
-		"formatPreset": cfg.Format.Preset,
+		"formatPreset": preset, "formatPresetSource": presetSource,
 	}
 }
 

@@ -30,7 +30,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   up a rule named `--help`. `custos fix -h` says what `--complexity` and
   `--parse-once` do for `fix`.
 - MCP: `custos_workspace` settings include `typeCheck`, the `flow`
-  settings and the format preset, which change what is reported.
+  settings and the format preset (the one `auto` picks, and what picked it),
+  which change what is reported.
 - A `severity` set for a rule in `custos.json` now applies to all of its
   findings. Rules that report some problems at another severity than their
   default, such as TypeUnsafeComparison, AlterInForeach or

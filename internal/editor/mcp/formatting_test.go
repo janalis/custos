@@ -177,6 +177,11 @@ func TestFormatResolverFailure(t *testing.T) {
 	defer func() { formatResolver = saved }()
 	formatResolver = func(*config.Config) (*config.FormatResolver, error) { return nil, errors.New("no settings") }
 	rejected(ctx, t, s, "format", Input{})
+	// The workspace view still shows the configured preset.
+	cfg := &config.Config{Format: config.FormatConfig{Preset: "auto"}}
+	if view := settingsView(cfg); view["formatPreset"] != "auto" || view["formatPresetSource"] != "" {
+		t.Fatal(view)
+	}
 }
 
 func TestFormatCanceled(t *testing.T) {

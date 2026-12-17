@@ -110,7 +110,7 @@ certification of a particular agent application's integration.
 
 | Tool | Use |
 |---|---|
-| `custos_workspace` | Authorized workspaces, effective settings (PHP version and its source, `typeCheck`, flow settings, format preset, rule overrides), provenance and checkpoints. |
+| `custos_workspace` | Authorized workspaces, effective settings (PHP version and its source, `typeCheck`, flow settings, the format preset `auto` resolves to and its source, rule overrides), provenance and checkpoints. |
 | `custos_analyze` | Relative paths or a PHP buffer, optionally in complexity mode; returns a checkpoint ID and counts by severity, rule and file. |
 | `custos_findings` | Filter by rule, severity and file or directory; page findings, excerpts, byte ranges and fix choices. |
 | `custos_rules` | Rule explanations, options, PHP thresholds and suppressions, searched by words or rule ID. |
