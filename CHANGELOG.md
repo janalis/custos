@@ -26,6 +26,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `custos explain --help` prints its usage and exits 0 instead of looking
   up a rule named `--help`. `custos fix -h` says what `--complexity` and
   `--parse-once` do for `fix`.
+- MCP: `custos_workspace` settings include `typeCheck`, the `flow`
+  settings and the format preset, which change what is reported.
 - A `severity` set for a rule in `custos.json` now applies to all of its
   findings. Rules that report some problems at another severity than their
   default, such as TypeUnsafeComparison, AlterInForeach or

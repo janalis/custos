@@ -134,7 +134,15 @@ func settingsView(cfg *config.Config) Output {
 			rules[id] = view
 		}
 	}
-	return Output{"root": cfg.Root, "php": cfg.PHP.String(), "phpSource": cfg.PHPSource, "comparisonStyle": style, "shortOpenTag": cfg.ShortOpenTag, "paths": cfg.Paths, "exclude": cfg.Exclude, "baseline": cfg.Baseline, "rules": rules}
+	typeCheck := [...]string{analysis.TypeCheckOff: "off", analysis.TypeCheckProven: "proven", analysis.TypeCheckDocumented: "documented"}[cfg.TypeCheck]
+	return Output{
+		"root": cfg.Root, "php": cfg.PHP.String(), "phpSource": cfg.PHPSource, "comparisonStyle": style, "shortOpenTag": cfg.ShortOpenTag,
+		"paths": cfg.Paths, "exclude": cfg.Exclude, "baseline": cfg.Baseline, "rules": rules,
+		// Settings that change which rules run or what they prove.
+		"typeCheck": typeCheck, "flow": Output{"assertions": cfg.Flow.Assertions, "order": cfg.FlowOrder},
+		// The configured preset; "auto" picks one from the project's other tools.
+		"formatPreset": cfg.Format.Preset,
+	}
 }
 
 func (s *Server) ruleInfo(ctx context.Context, w *workspace, in Input) (Output, error) {
