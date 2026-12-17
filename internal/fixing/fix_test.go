@@ -326,6 +326,30 @@ func TestFixSourceLeavesHiddenFindingsAlone(t *testing.T) {
 	}
 }
 
+// A baseline entry matches its line's text: once a fix of another finding
+// changes the line, the next analysis no longer hides the entry's finding,
+// which must stay unfixed all the same.
+func TestFixSourceKeepsFindingsHiddenAfterTheirLineChanges(t *testing.T) {
+	e, err := analysis.NewEngine([]analysis.Rule{fixRule{func(n syntax.Node) []diagnostic.TextEdit {
+		sp := n.Span()
+		return []diagnostic.TextEdit{{Span: syntax.Span{Start: sp.Start, End: sp.Start + 1}}}
+	}}}, analysis.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hidden := func(src []byte, findings []diagnostic.Finding) []bool {
+		out := make([]bool, len(findings))
+		for i, f := range findings {
+			out[i] = string(src) == "<?php !$a; !$b;" && string(src[f.Span.Start:f.Span.End]) == "!$a"
+		}
+		return out
+	}
+	res := FixSource(e, "x.php", []byte("<?php !$a; !$b;"), Options{Hidden: hidden})
+	if string(res.Source) != "<?php !$a; $b;" || res.Applied != 1 {
+		t.Fatalf("got %q (%d applied)", res.Source, res.Applied)
+	}
+}
+
 func TestCheckOutput(t *testing.T) {
 	opt := syntax.Options{Version: phpversion.PHP74}
 	cases := []struct {

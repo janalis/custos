@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -100,6 +101,10 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 	// Fixes left out for needing a newer PHP version, so that the fixes
 	// they overlapped get their turn.
 	tooNew := map[fixKey]bool{}
+	// Fixes of findings the baseline hid in the first analysis, counted:
+	// a baseline entry matches its line's text, which fixing another
+	// finding on that line changes, so later analyses would show them.
+	var wasHidden map[fixKey]int
 	for res.Iterations < MaxIterations && ctx.Err() == nil {
 		var edits []diagnostic.TextEdit
 		var groups []fixGroup
@@ -108,12 +113,27 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 		if opt.Hidden != nil {
 			hidden = opt.Hidden(res.Source, findings)
 		}
+		first := wasHidden == nil
+		if first {
+			wasHidden = map[fixKey]int{}
+		}
+		left := maps.Clone(wasHidden)
 		for i, fd := range findings {
-			if len(fd.Fixes) == 0 || (!opt.AllowRisky && fd.Fixes[0].Risky) || (opt.Filter != nil && !opt.Filter(fd)) || (hidden != nil && hidden[i]) {
+			if len(fd.Fixes) == 0 {
 				continue
 			}
 			key := keyOf(fd, res.Source)
-			if tooNew[key] {
+			if hidden != nil && hidden[i] {
+				if first {
+					wasHidden[key]++
+				}
+				continue
+			}
+			if left[key] > 0 {
+				left[key]--
+				continue
+			}
+			if (!opt.AllowRisky && fd.Fixes[0].Risky) || (opt.Filter != nil && !opt.Filter(fd)) || tooNew[key] {
 				continue
 			}
 			// All edits of one fix must apply together: group them by
