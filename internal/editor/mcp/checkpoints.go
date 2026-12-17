@@ -45,7 +45,12 @@ type checkpoint struct {
 	// BufferPath is the path of the buffer analyzed.
 	BufferPath string `json:"bufferPath,omitempty"`
 	Complete   bool   `json:"complete"`
-	Stale      bool   `json:"stale"`
+	// Incomplete lists the first maxIncomplete places where a check
+	// could not complete its proof, as the CLI's JSON report does, and
+	// IncompleteTotal counts them all.
+	Incomplete      []diagnostic.AnalysisLocation `json:"incomplete,omitempty"`
+	IncompleteTotal int                           `json:"incompleteTotal,omitempty"`
+	Stale           bool                          `json:"stale"`
 	// Complexity marks a checkpoint analyzed with the Complexity rules only
 	// and callable estimates.
 	Complexity bool `json:"complexity,omitempty"`
@@ -252,8 +257,16 @@ func (s *Server) checkpoint(ctx context.Context, w *workspace, id string) (*chec
 }
 
 func summary(cp *checkpoint) Output {
-	return Output{"checkpointId": cp.ID, "created": cp.Created, "findings": len(cp.Findings), "complete": cp.Complete, "stale": cp.Stale, "buffer": cp.Buffer, "complexity": cp.Complexity}
+	out := Output{"checkpointId": cp.ID, "created": cp.Created, "findings": len(cp.Findings), "complete": cp.Complete, "stale": cp.Stale, "buffer": cp.Buffer, "complexity": cp.Complexity}
+	if cp.IncompleteTotal > 0 {
+		out["incomplete"], out["incompleteTotal"] = cp.Incomplete, cp.IncompleteTotal
+	}
+	return out
 }
+
+// maxIncomplete bounds the incomplete places a checkpoint keeps (a
+// variable for tests).
+var maxIncomplete = 20
 
 // tally counts findings by severity, and by rule and path for the busiest 20.
 func tally(findings []evidence) Output {
@@ -405,8 +418,12 @@ func collect(cp *checkpoint, snap *project.Snapshot) error {
 	// Estimates are informational: as on the command line, the baseline
 	// does not filter them.
 	estimates, issues := snap.Estimates()
-	if len(issues) > 0 {
+	status := diagnostic.Status(snap.Results)
+	status.Add(issues)
+	if !status.Complete {
 		cp.Complete = false
+		cp.IncompleteTotal = len(status.Issues)
+		cp.Incomplete = status.Issues[:min(len(status.Issues), maxIncomplete)]
 	}
 	for _, e := range estimates {
 		all = append(all, found{evidence{Item: e.Item, Start: e.Span.Start, End: e.Span.End}, sourceLine(lines[e.Path], e.Line)})

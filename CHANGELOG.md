@@ -13,6 +13,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- MCP: a checkpoint is no longer `complete` where `custos analyse` reports
+  the analysis incomplete (dynamic code, unresolved dispatch and the other
+  reasons of the JSON report); `incomplete` lists the places and
+  `incompleteTotal` counts them.
 - A `severity` set for a rule in `custos.json` now applies to all of its
   findings. Rules that report some problems at another severity than their
   default, such as TypeUnsafeComparison, AlterInForeach or

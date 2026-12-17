@@ -144,6 +144,13 @@ they are skipped, like vendor files too large or impossible to parse, and
 stay unknown. The Composer-installed `janalis/custos` package is left out of
 the index.
 
+A checkpoint is `complete: false` when a file could not be read or parsed,
+or where a check could not finish its proof, as in the
+[analysis status](./cli#analysis-status) of `custos analyse`. Its
+`incomplete` list gives the first 20 such places, with their reason, and
+`incompleteTotal` counts them all. No finding there does not mean no
+problem.
+
 With `complexity: true`, `custos_analyze` works like
 [`custos analyse --complexity`](./cli#complexity-analysis): it checks only
 the Complexity rules the configuration leaves enabled, and adds one

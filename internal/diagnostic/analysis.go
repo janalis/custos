@@ -55,3 +55,19 @@ func Status(results []FileResult) AnalysisStatus {
 	status.Complete = len(status.Issues) == 0
 	return status
 }
+
+// Add appends the issues whose file and reason the status did not list
+// before the call (rules and callable estimates may both report an
+// incomplete scope: it is listed once), and updates Complete.
+func (s *AnalysisStatus) Add(issues []AnalysisLocation) {
+	listed := map[[2]string]bool{}
+	for _, issue := range s.Issues {
+		listed[[2]string{issue.Path, issue.Reason}] = true
+	}
+	for _, issue := range issues {
+		if !listed[[2]string{issue.Path, issue.Reason}] {
+			s.Issues = append(s.Issues, issue)
+		}
+	}
+	s.Complete = len(s.Issues) == 0
+}
