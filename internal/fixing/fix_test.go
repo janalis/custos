@@ -2,6 +2,7 @@ package fixing
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -339,7 +340,7 @@ func TestCheckOutput(t *testing.T) {
 	}
 	for _, c := range cases {
 		after := syntax.ParseBest("x.php", []byte(c.after), opt)
-		if err := CheckOutput("x.php", []byte(c.before), after, opt); err != c.want {
+		if err := CheckOutput("x.php", []byte(c.before), after, opt); !errors.Is(err, c.want) {
 			t.Errorf("%q → %q: %v, want %v", c.before, c.after, err, c.want)
 		}
 	}
