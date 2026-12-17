@@ -6,7 +6,9 @@
 package testbudget
 
 import (
+	"math/rand/v2"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 )
@@ -15,13 +17,21 @@ import (
 // machine; budgets passed to Of are expressed for that speed.
 const reference = 4 * time.Millisecond
 
+// chaseReference is the same for calibrateMemory's workload.
+const chaseReference = 6 * time.Millisecond
+
 // Of returns d scaled by how much slower than the reference the machine is
 // right now (never less than d itself), by raceFactor in a race-detector
-// build, and by coverFactor in a coverage build. It calibrates on every call (about 10 ms), so call
+// build, and by coverFactor in a coverage build. It calibrates on every call (about 30 ms), so call
 // it right after the timed work: the load then is the load the work ran
 // under, not that of a quieter moment earlier in the run.
+//
+// The machine's speed is the slower of two workloads: arithmetic, and
+// reading memory out of cache. A machine can be fast at one and slow at
+// the other, and the measured work, walking syntax trees, needs both.
 func Of(d time.Duration) time.Duration {
-	return time.Duration(float64(d) * scale(calibrate(), reference) * raceFactor * coverFactor(testing.CoverMode()))
+	f := max(scale(calibrate(), reference), scale(calibrateMemory(), chaseReference))
+	return time.Duration(float64(d) * f * raceFactor * coverFactor(testing.CoverMode()))
 }
 
 // coverFactor scales budgets when tests record coverage (mode is not
@@ -55,6 +65,41 @@ func calibrate() time.Duration {
 			x ^= x << 17
 		}
 		runtime.KeepAlive(x) // keep the loop from being optimized away
+		if d := time.Since(start); d < best {
+			best = d
+		}
+	}
+	return best
+}
+
+// chain is one random cycle through 8 MB, more than most caches nearest
+// the core hold: following it reads memory in an order no prefetcher
+// predicts.
+var chain = sync.OnceValue(func() []uint32 {
+	next := make([]uint32, 1<<21)
+	for i := range next {
+		next[i] = uint32(i)
+	}
+	r := rand.New(rand.NewPCG(1, 2))
+	for i := len(next) - 1; i > 0; i-- { // Sattolo's shuffle: a single cycle
+		j := r.IntN(i)
+		next[i], next[j] = next[j], next[i]
+	}
+	return next
+})
+
+// calibrateMemory times following chain for a fixed number of steps
+// (best of three runs).
+func calibrateMemory() time.Duration {
+	next := chain()
+	best := time.Duration(1<<63 - 1)
+	for r := 0; r < 3; r++ {
+		start := time.Now()
+		p := uint32(0)
+		for range 1 << 18 {
+			p = next[p]
+		}
+		runtime.KeepAlive(p)
 		if d := time.Since(start); d < best {
 			best = d
 		}
