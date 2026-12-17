@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -157,9 +159,7 @@ func (securityAdvisories) CheckFile(ctx *analysis.Context) {
 }
 
 func advisoriesFix(at uint32, text string) diagnostic.Fix {
-	return diagnostic.Fix{Title: "Add the advisory package to require-dev", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: syntax.Span{Start: at, End: at}, NewText: text}}
-	}}
+	return astquery.EditFix("Add the advisory package to require-dev", syntax.Span{Start: at, End: at}, text)
 }
 
 type jsonKind uint8

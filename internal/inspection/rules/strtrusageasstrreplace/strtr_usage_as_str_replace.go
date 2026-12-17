@@ -4,7 +4,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -45,12 +44,7 @@ func (strTrUsageAsStrReplace) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, "Use '"+repl+"' instead.")
 		return
 	}
-	ctx.Report(span, "Use '"+repl+"' instead.", diagnostic.Fix{
-		Title: "Use 'str_replace'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, "Use '"+repl+"' instead.", astquery.EditFix("Use 'str_replace'", span, repl))
 }
 
 // strtrSingleLiteral resolves e to a single string literal: e itself, or the

@@ -3,7 +3,6 @@ package unnecessarycasting
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -155,10 +154,7 @@ func (unnecessaryCasting) report(ctx *analysis.Context, u *syntax.Unary, msg str
 			del, sep = castStatementLine(ctx.File.Src, st.Span()), ""
 		}
 	}
-	ctx.Report(u.Op.Span, msg, diagnostic.Fix{
-		Title: "Remove the cast",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: del, NewText: sep}} },
-	})
+	ctx.Report(u.Op.Span, msg, astquery.EditFix("Remove the cast", del, sep))
 }
 
 // castTrailingComment reports whether a comment follows off on its line.

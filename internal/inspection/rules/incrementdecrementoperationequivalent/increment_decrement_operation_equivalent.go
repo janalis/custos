@@ -3,7 +3,6 @@ package incrementdecrementoperationequivalent
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -179,8 +178,5 @@ func (incrementDecrementOperationEquivalent) Check(ctx *analysis.Context, n synt
 	if repl[0] == op[0] && ctx.File.Src[span.Start-1] == op[0] {
 		text = " " + repl
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Use the " + op + " operator",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
-	})
+	ctx.Report(span, msg, astquery.EditFix("Use the "+op+" operator", span, text))
 }

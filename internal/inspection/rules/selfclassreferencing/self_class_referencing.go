@@ -174,8 +174,5 @@ func selfRefPosition(n *syntax.Name) bool {
 }
 
 func selfRefFix(title string, span syntax.Span, text string) diagnostic.Fix {
-	return diagnostic.Fix{
-		Title: title,
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
-	}
+	return astquery.EditFix(title, span, text)
 }

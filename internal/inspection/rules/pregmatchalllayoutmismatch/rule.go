@@ -3,7 +3,6 @@ package pregmatchalllayoutmismatch
 
 import (
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -58,7 +57,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if mode != 1 && mode != 2 {
 		return
 	}
-	matches, captures, known := literalMatches(ctx, c)
+	matches, captures, known := semanticquery.LiteralRegexMatches(ctx, c, computeMatches)
 	if !known {
 		return
 	}
@@ -69,20 +68,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if first >= rows || second >= columns {
 		ctx.ReportNode(outer, message)
 	}
-}
-
-type regexFacts struct {
-	matches  [][]int
-	captures int
-	known    bool
-}
-
-func literalMatches(ctx *analysis.Context, c *syntax.FuncCall) ([][]int, int, bool) {
-	facts := ctx.Memo("regex:"+strconv.FormatUint(uint64(c.Span().Start), 10), func() any {
-		matches, captures, known := computeMatches(ctx, c)
-		return regexFacts{matches, captures, known}
-	}).(regexFacts)
-	return facts.matches, facts.captures, facts.known
 }
 
 func computeMatches(ctx *analysis.Context, c *syntax.FuncCall) ([][]int, int, bool) {

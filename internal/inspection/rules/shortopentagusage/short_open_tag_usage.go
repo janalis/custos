@@ -1,8 +1,8 @@
 package shortopentagusage
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -28,9 +28,6 @@ func (shortOpenTagUsage) CheckFile(ctx *analysis.Context) {
 			}
 		}
 		span := syntax.Span{Start: t.Start, End: t.End}
-		ctx.Report(span, shortOpenTagUsageMsg, diagnostic.Fix{
-			Title: "Use '<?php'",
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: "<?php"}} },
-		})
+		ctx.Report(span, shortOpenTagUsageMsg, astquery.EditFix("Use '<?php'", span, "<?php"))
 	}
 }

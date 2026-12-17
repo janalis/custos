@@ -2,7 +2,6 @@
 package filteredlistjsonshape
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -63,9 +62,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	scope := syntax.EnclosingVariableScopeIn(ctx.File, call)
 	if broken && !reboundOutOfBand(ctx.File, scope, source, map[string]bool{}) && !astquery.CallsExtract(ctx.File, scope) {
-		ctx.ReportNode(call, message, diagnostic.Fix{Title: "Reindex the filtered list", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: inner.Span(), NewText: "\\array_values(" + ctx.Text(inner) + ")"}}
-		}})
+		ctx.ReportNode(call, message, astquery.EditFix("Reindex the filtered list", inner.Span(), "\\array_values("+ctx.Text(inner)+")"))
 	}
 }
 

@@ -4,6 +4,8 @@ package arraymapmissingcallbackreturn
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -63,9 +65,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	var fixes []diagnostic.Fix
 	if len(cl.Body.Stmts) == 1 && cl.ReturnType == nil {
 		if st, ok := cl.Body.Stmts[0].(*syntax.ExprStmt); ok {
-			fixes = append(fixes, diagnostic.Fix{Title: "Return the mapped value", Edits: func() []diagnostic.TextEdit {
-				return []diagnostic.TextEdit{{Span: syntax.Span{Start: st.Span().Start, End: st.Span().Start}, NewText: "return "}}
-			}})
+			fixes = append(fixes, astquery.EditFix("Return the mapped value", syntax.Span{Start: st.Span().Start, End: st.Span().Start}, "return "))
 		}
 	}
 	ctx.ReportNode(call, message, fixes...)

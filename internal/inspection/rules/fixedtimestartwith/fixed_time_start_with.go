@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -53,10 +52,7 @@ func (fixedTimeStartWith) Check(ctx *analysis.Context, n syntax.Node) {
 	// F1: byte length of the decoded needle (see spec Divergences).
 	repl := fn + "(" + ctx.Text(args[0]) + ", " + ctx.Text(args[1]) + ", " + strconv.Itoa(len(needle)) + ")"
 	span := call.Span()
-	ctx.Report(span, "Use '"+repl+"' for a length-independent prefix check.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, "Use '"+repl+"' for a length-independent prefix check.", astquery.ReplaceFix(span, repl))
 }
 
 // lowerHexEscapes rewrites the escape introducer `\X` as `\x` in a quoted

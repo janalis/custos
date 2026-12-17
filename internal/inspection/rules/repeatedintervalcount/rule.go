@@ -100,8 +100,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if appendExpr == nil || astquery.BareVariableName(appendExpr.Value) != counter {
 		return
 	}
-	dst, ok := appendExpr.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != out {
+	if !astquery.AppendTarget(appendExpr.Var, out) {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)

@@ -47,12 +47,7 @@ func (mockingMethodsCorrectness) Check(ctx *analysis.Context, n syntax.Node) {
 	if c.Name == "willReturn" {
 		if _, ok := phpunit.PuMethodCallNamed(args[0], "returnCallback", "returnValue"); ok { // D1, D2
 			id := c.Ident
-			ctx.ReportNode(id, mmcWillMsg, diagnostic.Fix{
-				Title: "Use ->will()",
-				Edits: func() []diagnostic.TextEdit {
-					return []diagnostic.TextEdit{{Span: id.Span(), NewText: "will"}}
-				},
-			})
+			ctx.ReportNode(id, mmcWillMsg, astquery.EditFix("Use ->will()", id.Span(), "will"))
 		}
 		return
 	}

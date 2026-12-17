@@ -3,7 +3,6 @@ package aliasfunctionsusage
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -109,12 +108,7 @@ func (aliasFunctionsUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		canonical = semanticquery.QualifiedBuiltin(ctx, canonical, call.Span().Start)
 		message = "Use '" + canonical + "(...)' instead of the alias '" + part + "(...)'."
 	}
-	ctx.Report(span, message, diagnostic.Fix{
-		Title: "Use '" + canonical + "(...)'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: canonical}}
-		},
-	})
+	ctx.Report(span, message, astquery.EditFix("Use '"+canonical+"(...)'", span, canonical))
 }
 
 // aliasRemoved lists table A aliases PHP dropped while the stubs still

@@ -3,7 +3,6 @@ package referencingobjects
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -74,10 +73,7 @@ func (referencingObjects) checkParam(ctx *analysis.Context, p *syntax.Param) {
 			gap.End = t.Start
 		}
 	}
-	ctx.Report(span, "Objects are handed over by handle already; drop the '&' before '$"+p.Var.Name+"'.", diagnostic.Fix{
-		Title: "Remove the '&'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: gap, NewText: " "}} },
-	})
+	ctx.Report(span, "Objects are handed over by handle already; drop the '&' before '$"+p.Var.Name+"'.", astquery.EditFix("Remove the '&'", gap, " "))
 }
 
 var scalarTypeNames = map[string]bool{
@@ -315,8 +311,5 @@ func (referencingObjects) checkNew(ctx *analysis.Context, nw *syntax.New) {
 		return
 	}
 	gap := syntax.Span{Start: a.Op.Span.Start, End: nw.Span().Start}
-	ctx.ReportNode(nw, "Objects are handed over by handle already; assign the new instance without '&'.", diagnostic.Fix{
-		Title: "Remove the '&'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: gap, NewText: "= "}} },
-	})
+	ctx.ReportNode(nw, "Objects are handed over by handle already; assign the new instance without '&'.", astquery.EditFix("Remove the '&'", gap, "= "))
 }

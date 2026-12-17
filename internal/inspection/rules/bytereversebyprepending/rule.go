@@ -100,7 +100,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 
 func optimize(fn *syntax.Function, input string) diagnostic.Fix {
 	replacement := "{\n    return \\strrev($" + input + ");\n}"
-	return diagnostic.Fix{Title: "Reverse the bytes directly", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: fn.Body.Span(), NewText: replacement}}
-	}}
+	return astquery.EditFix("Reverse the bytes directly", fn.Body.Span(), replacement)
 }

@@ -4,7 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -47,10 +48,7 @@ func (r properNullCoalescingOperatorUsage) Check(ctx *analysis.Context, n syntax
 			}
 			left := ctx.Text(b.Left)
 			span := b.Span()
-			ctx.Report(span, "'"+left+"' alone is equivalent; drop the '?? null' fallback.", diagnostic.Fix{
-				Title: "Drop the '?? null' fallback",
-				Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: left}} },
-			})
+			ctx.Report(span, "'"+left+"' alone is equivalent; drop the '?? null' fallback.", astquery.EditFix("Drop the '?? null' fallback", span, left))
 		}
 		return
 	}

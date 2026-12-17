@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -98,10 +97,7 @@ func (subStrShortHandUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		repl += ", null, " + ctx.Text(args[3])
 	}
 	list := syntax.Span{Start: first.Start, End: last.End}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Remove the length",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: list, NewText: repl}} },
-	})
+	ctx.Report(span, msg, astquery.EditFix("Remove the length", list, repl))
 }
 
 // otherEncodings are lower-case prefixes of the mbstring encoding names (and

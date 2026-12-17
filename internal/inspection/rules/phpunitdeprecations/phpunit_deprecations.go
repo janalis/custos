@@ -4,7 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/phpunit"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -69,12 +70,7 @@ func (phpUnitDeprecations) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 		span := id.Span()
-		ctx.Report(span, name+"() was deprecated by PHPUnit 9.1; call "+repl+"() instead.", diagnostic.Fix{
-			Title: "Rename to " + repl + "()",
-			Edits: func() []diagnostic.TextEdit {
-				return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-			},
-		})
+		ctx.Report(span, name+"() was deprecated by PHPUnit 9.1; call "+repl+"() instead.", astquery.EditFix("Rename to "+repl+"()", span, repl))
 	}
 }
 

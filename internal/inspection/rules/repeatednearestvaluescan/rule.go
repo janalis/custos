@@ -124,8 +124,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if appendValue == nil || astquery.BareVariableName(appendValue.Value) != best {
 		return
 	}
-	destination, ok := appendValue.Var.(*syntax.ArrayDimFetch)
-	if !ok || destination.Curly || destination.Dim != nil || astquery.BareVariableName(destination.Var) != out {
+	if !astquery.AppendTarget(appendValue.Var, out) {
 		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)

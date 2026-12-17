@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -200,10 +199,7 @@ func (isEmptyFunctionUsage) suggest(ctx *analysis.Context, e *syntax.Empty, inv 
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Use a type-specific check",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, msg, astquery.EditFix("Use a type-specific check", span, repl))
 }
 
 // isEmptySubjectAssigned reports whether a variable subject is certainly

@@ -132,10 +132,7 @@ type csrCtx struct {
 func (c *csrCtx) reportSimplified(f csrCall, simplified syntax.Expr, nestedFix *diagnostic.Fix) {
 	span := f.args[0].Span()
 	text := c.ctx.Text(simplified)
-	fx := diagnostic.Fix{
-		Title: "Pass the single string",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
-	}
+	fx := astquery.EditFix("Pass the single string", span, text)
 	if nestedFix != nil {
 		fx = *nestedFix
 	} else if astquery.DropsComment(c.ctx.File, span, text) {

@@ -3,7 +3,6 @@ package returntypecanbedeclared
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -467,12 +466,7 @@ func (r returnTypeCanBeDeclared) Check(ctx *analysis.Context, n syntax.Node) {
 	if int(pos) < len(ctx.Src) && ctx.Src[pos] == '{' {
 		text += " "
 	}
-	ctx.Report(span, "Declare ': "+suggestion+"' as the return type.", diagnostic.Fix{
-		Title: "Declare the return type",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: syntax.Span{Start: pos, End: pos}, NewText: text}}
-		},
-	})
+	ctx.Report(span, "Declare ': "+suggestion+"' as the return type.", astquery.EditFix("Declare the return type", syntax.Span{Start: pos, End: pos}, text))
 }
 
 // compact implements compact(t).

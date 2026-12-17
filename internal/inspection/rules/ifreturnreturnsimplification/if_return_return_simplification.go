@@ -3,7 +3,6 @@ package ifreturnreturnsimplification
 import (
 	"bytes"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -103,12 +102,7 @@ func (ifReturnReturnSimplification) Check(ctx *analysis.Context, n syntax.Node) 
 		ctx.Report(kw, "Return the condition directly: '"+repl+"'.")
 		return
 	}
-	ctx.Report(kw, "Return the condition directly: '"+repl+"'.", diagnostic.Fix{
-		Title: "Return the condition",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl + end}}
-		},
-	})
+	ctx.Report(kw, "Return the condition directly: '"+repl+"'.", astquery.EditFix("Return the condition", span, repl+end))
 }
 
 // closeTagStart returns the offset of the `?>` that terminates the statement

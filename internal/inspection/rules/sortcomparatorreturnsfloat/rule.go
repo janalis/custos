@@ -4,6 +4,7 @@ package sortcomparatorreturnsfloat
 import (
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -43,7 +44,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	// for its arithmetic result, so only an inline comparator is rewritten.
 	if len(values) == 1 && ctx.PHP.AtLeast(phpversion.PHP70) && inlineCallback(callback) {
 		b := syntax.UnwrapParens(values[0]).(*syntax.Binary)
-		fixes = append(fixes, diagnostic.Fix{Title: "Compare without float truncation", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: b.Op.Span, NewText: "<=>"}} }})
+		fixes = append(fixes, astquery.EditFix("Compare without float truncation", b.Op.Span, "<=>"))
 	}
 	ctx.ReportNode(call, message, fixes...)
 }

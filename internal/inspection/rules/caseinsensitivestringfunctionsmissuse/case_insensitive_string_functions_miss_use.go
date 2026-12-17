@@ -58,10 +58,7 @@ func (caseInsensitiveStringFunctionsMissUse) Check(ctx *analysis.Context, n synt
 	if q, _, _ := astquery.CallName(call); q == "" { // a namespaced or imported counterpart would capture a bare call
 		newName = semanticquery.QualifiedBuiltin(ctx, counterpart, call.Span().Start)
 	}
-	ctx.ReportSeverity(call.Span(), diagnostic.SeverityInfo, "Needle has no letters; use '"+counterpart+"(...)' instead.", diagnostic.Fix{
-		Title: "Use " + counterpart + "()",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: newName}} },
-	})
+	ctx.ReportSeverity(call.Span(), diagnostic.SeverityInfo, "Needle has no letters; use '"+counterpart+"(...)' instead.", astquery.EditFix("Use "+counterpart+"()", span, newName))
 }
 
 // needleLiteral returns the string literal the needle is proven to be (D3):

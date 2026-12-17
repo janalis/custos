@@ -1,7 +1,6 @@
 package substrusedasarrayaccess
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -66,10 +65,7 @@ func (subStrUsedAsArrayAccess) Check(ctx *analysis.Context, n syntax.Node) {
 	if arg, ok := call.Parent().(*syntax.Arg); ok && !arg.Unpack { // F1: an argument needs no parentheses
 		repl = access + " ?? ''"
 	}
-	ctx.Report(span, "Use '"+repl+"' (string offset access) instead.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, "Use '"+repl+"' (string offset access) instead.", astquery.ReplaceFix(span, repl))
 }
 
 // sharedOffset reports whether the offset is a variable whose assigned value

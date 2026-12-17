@@ -112,12 +112,7 @@ func (r nonSecureUniqidUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	// A namespaced or imported uniqid() would capture a bare call in the closure.
 	closure := strings.Replace(uniqidClosure, "uniqid(", semanticquery.QualifiedBuiltin(ctx, "uniqid", span.Start)+"(", 1)
-	ctx.Report(span, uniqidMsg, diagnostic.Fix{
-		Title: "Use a uniqid() closure with more_entropy",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: closure}}
-		},
-	})
+	ctx.Report(span, uniqidMsg, astquery.EditFix("Use a uniqid() closure with more_entropy", span, closure))
 }
 
 // forwardedList inspects the argument array of call_user_func_array: entropy
@@ -183,12 +178,7 @@ func (nonSecureUniqidUsage) direct(ctx *analysis.Context, call *syntax.FuncCall)
 				text = ", more_entropy: true"
 			}
 		}
-		fixes = append(fixes, diagnostic.Fix{
-			Title: "Pass more_entropy = true",
-			Edits: func() []diagnostic.TextEdit {
-				return []diagnostic.TextEdit{{Span: syntax.Span{Start: at, End: at}, NewText: text}}
-			},
-		})
+		fixes = append(fixes, astquery.EditFix("Pass more_entropy = true", syntax.Span{Start: at, End: at}, text))
 	}
 	ctx.ReportNode(call, uniqidMsg, fixes...)
 }

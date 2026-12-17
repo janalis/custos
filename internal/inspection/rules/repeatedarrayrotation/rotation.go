@@ -75,8 +75,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	if appendFirst == nil || astquery.BareVariableName(appendFirst.Value) != first {
 		return nil
 	}
-	dst, ok := appendFirst.Var.(*syntax.ArrayDimFetch)
-	if !ok || dst.Curly || dst.Dim != nil || astquery.BareVariableName(dst.Var) != input {
+	if !astquery.AppendTarget(appendFirst.Var, input) {
 		return nil
 	}
 	ret, ok := body.Stmts[1].(*syntax.Return)

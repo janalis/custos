@@ -3,7 +3,6 @@ package implodeargumentsorder
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -42,12 +41,7 @@ func (implodeArgumentsOrder) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	repl := name.Value + "(" + ctx.Text(second.Value) + ", " + ctx.Text(first.Value) + ")"
-	ctx.Report(span, message, diagnostic.Fix{
-		Title: "Swap the arguments",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, message, astquery.EditFix("Swap the arguments", span, repl))
 }
 
 // hasHeredoc reports whether e contains a heredoc or nowdoc. Before PHP 7.3

@@ -139,6 +139,30 @@ func TestLiteralIndex(t *testing.T) {
 	}
 }
 
+func TestAppendTarget(t *testing.T) {
+	f := parseShapes(t, `<?php $q[] = 1; $r[] = 1; $q[0] = 1; $$q[] = 1; $q = 1;`)
+	var got []bool
+	syntax.InspectFile(f, func(n syntax.Node) bool {
+		if a, ok := n.(*syntax.Assign); ok {
+			got = append(got, AppendTarget(a.Var, "q"))
+		}
+		return true
+	})
+	want := []bool{true, false, false, false, false}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	curly := &syntax.ArrayDimFetch{Var: &syntax.Variable{Name: "q"}, Curly: true}
+	if AppendTarget(curly, "q") {
+		t.Fatal("curly fetch")
+	}
+}
+
 func TestIntLiteral(t *testing.T) {
 	f := parseShapes(t, `<?php f(0, 1, 0x0, 0.0, (0), -0, '0', $zero);`)
 	var got []bool

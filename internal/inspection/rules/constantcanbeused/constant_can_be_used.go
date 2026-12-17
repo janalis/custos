@@ -3,7 +3,6 @@ package constantcanbeused
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -61,10 +60,7 @@ func (constantCanBeUsed) checkCall(ctx *analysis.Context, call *syntax.FuncCall)
 		if c != "__CLASS__" {
 			c = semanticquery.QualifiedGlobalConst(ctx, c, span.Start) // a namespaced constant would capture a bare name
 		}
-		ctx.Report(span, "Use the "+c+" constant instead of this call.", diagnostic.Fix{
-			Title: "Replace with " + c,
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: c}} },
-		})
+		ctx.Report(span, "Use the "+c+" constant instead of this call.", astquery.EditFix("Replace with "+c, span, c))
 		return
 	}
 	if name != "version_compare" {
@@ -120,10 +116,7 @@ func (constantCanBeUsed) checkCall(ctx *analysis.Context, call *syntax.FuncCall)
 	if bindsTighterThanComparison(call) { // spec Divergences
 		repl = "(" + expr + ")"
 	}
-	ctx.Report(span, "Replace with '"+expr+"'.", diagnostic.Fix{
-		Title: "Replace with '" + expr + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, "Replace with '"+expr+"'.", astquery.EditFix("Replace with '"+expr+"'", span, repl))
 }
 
 // bindsTighterThanComparison reports whether the call is the operand of an

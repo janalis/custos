@@ -3,7 +3,8 @@ package unnecessarydoublequotes
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -39,10 +40,5 @@ func (unNecessaryDoubleQuotes) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	span := n.Span()
-	ctx.Report(span, unNecessaryDoubleQuotesMsg, diagnostic.Fix{
-		Title: "Use single quotes",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: prefix + "'" + content + "'"}}
-		},
-	})
+	ctx.Report(span, unNecessaryDoubleQuotesMsg, astquery.EditFix("Use single quotes", span, prefix+"'"+content+"'"))
 }

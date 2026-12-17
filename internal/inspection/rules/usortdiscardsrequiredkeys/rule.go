@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -126,8 +125,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	if lost {
 		name := call.Name.(*syntax.Name)
-		ctx.ReportNode(call, message, diagnostic.Fix{Title: "Preserve array keys", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: name.Span(), NewText: "\\uasort"}}
-		}})
+		ctx.ReportNode(call, message, astquery.EditFix("Preserve array keys", name.Span(), "\\uasort"))
 	}
 }

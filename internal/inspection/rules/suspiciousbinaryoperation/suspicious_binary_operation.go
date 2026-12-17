@@ -153,9 +153,7 @@ func sboNegated(ctx *analysis.Context, b *syntax.Binary) bool {
 	if astquery.NeedsParensAsComparison(not) || sboOpenEnded(b.Right) {
 		text = "(" + r + ")"
 	}
-	ctx.ReportNode(not, msg, diagnostic.Fix{Title: "Use '" + r + "'", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: not.Span(), NewText: text}}
-	}})
+	ctx.ReportNode(not, msg, astquery.EditFix("Use '"+r+"'", not.Span(), text))
 	return true
 }
 
@@ -359,9 +357,7 @@ func sboPrecedence(ctx *analysis.Context, b *syntax.Binary) bool {
 		return false
 	}
 	wrap := func(n syntax.Node) diagnostic.Fix {
-		return diagnostic.Fix{Title: "Add parentheses", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: n.Span(), NewText: "(" + ctx.Text(n) + ")"}}
-		}}
+		return astquery.EditFix("Add parentheses", n.Span(), "("+ctx.Text(n)+")")
 	}
 	k := b.Op.Kind
 	if sboIsWordLogical(k) { // D10a, keyword forms (custos diverges)
@@ -409,9 +405,7 @@ func sboPrecedence(ctx *analysis.Context, b *syntax.Binary) bool {
 	if !ok || not.Op.Kind != syntax.TExclaim || not.Expr == nil {
 		return false
 	}
-	ctx.ReportNode(b, sboPrecedenceMsg, diagnostic.Fix{Title: "Add parentheses", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: not.Span(), NewText: "(!" + ctx.SpanText(syntax.Span{Start: not.Expr.Span().Start, End: not.Span().End}) + ")"}}
-	}})
+	ctx.ReportNode(b, sboPrecedenceMsg, astquery.EditFix("Add parentheses", not.Span(), "(!"+ctx.SpanText(syntax.Span{Start: not.Expr.Span().Start, End: not.Span().End})+")"))
 	return true
 }
 

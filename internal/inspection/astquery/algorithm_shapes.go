@@ -72,6 +72,13 @@ func FunctionParts(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 	return nil, nil, true
 }
 
+// AppendTarget reports whether e is `$name[]` written plainly: a bracket
+// fetch without key on the simple variable name.
+func AppendTarget(e syntax.Expr, name string) bool {
+	fetch, ok := e.(*syntax.ArrayDimFetch)
+	return ok && !fetch.Curly && fetch.Dim == nil && BareVariableName(fetch.Var) == name
+}
+
 // LiteralIndex reports whether e is `$name[raw]`: a bracket fetch on the
 // simple variable name with the integer literal written as raw.
 func LiteralIndex(e syntax.Expr, name, raw string) bool {

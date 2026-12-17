@@ -3,7 +3,8 @@ package datetimeconstantsusage
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -32,10 +33,7 @@ func (dateTimeConstantsUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		if !strings.HasPrefix(x.Name.Value, `\`) {
 			repl = semanticquery.QualifiedGlobalConst(ctx, "DATE_ATOM", span.Start) // F1: a namespaced DATE_ATOM would capture a bare name
 		}
-		ctx.ReportNode(x, "DATE_ISO8601 is not ISO-8601 compliant; use DATE_ATOM.", diagnostic.Fix{
-			Title: "Use DATE_ATOM",
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-		})
+		ctx.ReportNode(x, "DATE_ISO8601 is not ISO-8601 compliant; use DATE_ATOM.", astquery.EditFix("Use DATE_ATOM", span, repl))
 	case *syntax.ClassConstFetch: // D2
 		id, ok := x.Name.(*syntax.Identifier)
 		if !ok || id.Value != "ISO8601" {
@@ -60,10 +58,7 @@ func (dateTimeConstantsUsage) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		}
 		span := id.Span()
-		ctx.ReportNode(x, msg, diagnostic.Fix{
-			Title: "Use ATOM",
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: "ATOM"}} },
-		})
+		ctx.ReportNode(x, msg, astquery.EditFix("Use ATOM", span, "ATOM"))
 	}
 }
 

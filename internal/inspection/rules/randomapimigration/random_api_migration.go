@@ -3,7 +3,6 @@ package randomapimigration
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -68,10 +67,7 @@ func (randomAPIMigration) Check(ctx *analysis.Context, n syntax.Node) {
 	if !strings.Contains(nameNode.Value, `\`) { // a namespaced or imported function would capture a bare call
 		repl = semanticquery.QualifiedBuiltin(ctx, suggested, call.Span().Start)
 	}
-	ctx.Report(call.Span(), msg, diagnostic.Fix{
-		Title: "Use " + suggested + "()",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(call.Span(), msg, astquery.EditFix("Use "+suggested+"()", span, repl))
 }
 
 // seeded reports whether the file seeds the generator with a value

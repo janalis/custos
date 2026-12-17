@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -46,10 +45,7 @@ func (variableFunctionsUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	span := call.Span()
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, msg, astquery.ReplaceFix(span, repl))
 }
 
 // vfuArrayValues returns the element values of an array literal; ok is false

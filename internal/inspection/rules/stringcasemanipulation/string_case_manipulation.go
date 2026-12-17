@@ -3,7 +3,6 @@ package stringcasemanipulation
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -93,12 +92,7 @@ func (stringCaseManipulation) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Use '" + variant + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, msg, astquery.EditFix("Use '"+variant+"'", span, repl))
 }
 
 // caseSearchEquivalent reports whether the case-insensitive search finds

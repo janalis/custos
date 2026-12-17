@@ -178,9 +178,7 @@ locate:
 		if inverted {
 			msg, repl = andMsg, andForm
 		}
-		ctx.ReportNode(target, msg, diagnostic.Fix{Title: "Re-check with is_dir()", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: target.Span(), NewText: repl}}
-		}})
+		ctx.ReportNode(target, msg, astquery.EditFix("Re-check with is_dir()", target.Span(), repl))
 	case *syntax.Binary: // D6
 		if syntax.ExitInvocation(c.Right) || neverReturns(ctx, c.Right) { // E2
 			return
@@ -217,9 +215,7 @@ locate:
 		// The operator is kept as written: `$x = A or mkdir($d)` binds
 		// differently from `||`.
 		repl := ctx.Text(c.Left) + " " + ctx.SpanText(c.Op.Span) + " " + form
-		ctx.ReportNode(target, msg, diagnostic.Fix{Title: "Re-check with is_dir()", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: c.Span(), NewText: repl}}
-		}})
+		ctx.ReportNode(target, msg, astquery.EditFix("Re-check with is_dir()", c.Span(), repl))
 	}
 }
 

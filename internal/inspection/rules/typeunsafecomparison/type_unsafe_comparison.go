@@ -80,10 +80,7 @@ func (typeUnsafeComparison) Check(ctx *analysis.Context, n syntax.Node) {
 				return
 			}
 			op := b.Op.Span
-			ctx.Report(span, "Use '"+strict+"' here; the string is not numeric, so strict comparison is safe.", diagnostic.Fix{
-				Title: "Use " + strict,
-				Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: op, NewText: strict}} },
-			})
+			ctx.Report(span, "Use '"+strict+"' here; the string is not numeric, so strict comparison is safe.", astquery.EditFix("Use "+strict, op, strict))
 			return
 		}
 	}

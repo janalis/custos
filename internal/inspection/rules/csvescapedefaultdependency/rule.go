@@ -5,7 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -80,7 +81,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			text = ", " + text
 		}
 	}
-	fix := diagnostic.Fix{Title: "Pass the CSV escape explicitly", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: point, NewText: text}} }}
+	fix := astquery.EditFix("Pass the CSV escape explicitly", point, text)
 	ctx.ReportNode(n, message, fix)
 }
 

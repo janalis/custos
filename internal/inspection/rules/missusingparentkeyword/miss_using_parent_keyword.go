@@ -3,7 +3,8 @@ package missusingparentkeyword
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/index"
@@ -68,10 +69,7 @@ func (missUsingParentKeyword) Check(ctx *analysis.Context, n syntax.Node) {
 		repl = "self::" + id.Value + "(" + args + ")"
 	}
 	span := call.Span()
-	ctx.Report(span, "Call it as '"+repl+"' instead of through 'parent::'.", diagnostic.Fix{
-		Title: "Drop parent::",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, "Call it as '"+repl+"' instead of through 'parent::'.", astquery.EditFix("Drop parent::", span, repl))
 }
 
 // mupkDeclaresMethod reports whether the class declares a method named name

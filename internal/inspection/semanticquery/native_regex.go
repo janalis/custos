@@ -1,12 +1,31 @@
 package semanticquery
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
+
+// regexMatches is what LiteralRegexMatches caches for one call.
+type regexMatches struct {
+	matches  [][]int
+	captures int
+	known    bool
+}
+
+// LiteralRegexMatches returns compute(ctx, c), the match offsets, capture
+// count and known flag a rule derives from a regex call with literal
+// arguments, computed once per rule and call.
+func LiteralRegexMatches(ctx *analysis.Context, c *syntax.FuncCall, compute func(*analysis.Context, *syntax.FuncCall) ([][]int, int, bool)) ([][]int, int, bool) {
+	facts := ctx.Memo("regex:"+strconv.FormatUint(uint64(c.Span().Start), 10), func() any {
+		matches, captures, known := compute(ctx, c)
+		return regexMatches{matches, captures, known}
+	}).(regexMatches)
+	return facts.matches, facts.captures, facts.known
+}
 
 // NativeRegexCaptures counts ordinary and named groups in a conservative
 // literal PCRE subset. Unsupported control constructs remain unknown.

@@ -4,7 +4,6 @@ package streamoutputreturnusedascontent
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -57,8 +56,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.ReportNode(c, message)
 		return
 	}
-	fix := diagnostic.Fix{Title: "Output the stream directly", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: span, NewText: ""}}
-	}}
+	fix := astquery.EditFix("Output the stream directly", span, "")
 	ctx.ReportNode(stmt, message, fix)
 }

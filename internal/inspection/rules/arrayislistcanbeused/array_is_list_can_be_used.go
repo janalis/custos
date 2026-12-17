@@ -1,7 +1,6 @@
 package arrayislistcanbeused
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -80,12 +79,7 @@ func (arrayIsListCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	span := bin.Span()
-	ctx.Report(span, "Replace with '"+msg+"'.", diagnostic.Fix{
-		Title: "Replace with '" + msg + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, "Replace with '"+msg+"'.", astquery.EditFix("Replace with '"+msg+"'", span, repl))
 }
 
 // isZeroToCountMinusOne reports whether e is `range(0, count(arg) - 1)`.

@@ -133,8 +133,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (frequencyScan, bool) {
 	if !ok || outputAssign.ByRef || outputAssign.Op.Kind != syntax.TEqual || astquery.BareVariableName(outputAssign.Value) != counter {
 		return no, false
 	}
-	target, ok := outputAssign.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || target.Dim != nil || astquery.BareVariableName(target.Var) != out {
+	if !astquery.AppendTarget(outputAssign.Var, out) {
 		return no, false
 	}
 

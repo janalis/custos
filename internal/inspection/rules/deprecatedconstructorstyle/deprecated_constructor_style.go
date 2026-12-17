@@ -3,7 +3,6 @@ package deprecatedconstructorstyle
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -47,8 +46,5 @@ func (deprecatedConstructorStyle) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Rename to __construct",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: "__construct"}} },
-	})
+	ctx.Report(span, msg, astquery.EditFix("Rename to __construct", span, "__construct"))
 }

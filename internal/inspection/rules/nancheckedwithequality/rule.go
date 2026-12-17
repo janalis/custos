@@ -4,6 +4,8 @@ package nancheckedwithequality
 import (
 	"strings"
 
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -40,7 +42,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		if b.Op.Kind == syntax.TIsNotEqual || b.Op.Kind == syntax.TIsNotIdentical {
 			text = "!" + text
 		}
-		fixes = append(fixes, diagnostic.Fix{Title: "Check for NaN", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: b.Span(), NewText: text}} }})
+		fixes = append(fixes, astquery.EditFix("Check for NaN", b.Span(), text))
 	}
 	ctx.ReportNode(b, message, fixes...)
 }

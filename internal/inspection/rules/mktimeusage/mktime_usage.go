@@ -1,7 +1,6 @@
 package mktimeusage
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -27,10 +26,7 @@ func (mktimeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	case 0: // D4
 		span := call.Span()
 		repl := semanticquery.QualifiedBuiltin(ctx, "time", call.Span().Start) + "()" // a namespaced time() would capture a bare call
-		ctx.Report(span, "Call time() instead; mktime()/gmmktime() without arguments is deprecated.", diagnostic.Fix{
-			Title: "Replace with '" + repl + "'",
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-		})
+		ctx.Report(span, "Call time() instead; mktime()/gmmktime() without arguments is deprecated.", astquery.ReplaceFix(span, repl))
 	case 7: // D5
 		var last *syntax.Arg
 		for _, node := range call.Args.Args {

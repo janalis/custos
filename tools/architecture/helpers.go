@@ -198,6 +198,11 @@ func astquery_LiteralIndex(e syntax.Expr, query, raw string) bool {
 	return ok && index.LitKind == syntax.LitInt && index.Raw == raw
 }
 
+func astquery_AppendTarget(e syntax.Expr, name string) bool {
+	fetch, ok := e.(*syntax.ArrayDimFetch)
+	return ok && !fetch.Curly && fetch.Dim == nil && astquery.BareVariableName(fetch.Var) == name
+}
+
 func astquery_FunctionParts(n syntax.Node) (*syntax.Block, []*syntax.Param, bool) {
 	switch fn := n.(type) {
 	case *syntax.Function:

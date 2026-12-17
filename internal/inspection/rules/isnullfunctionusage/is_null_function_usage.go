@@ -3,7 +3,6 @@ package isnullfunctionusage
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -83,12 +82,7 @@ func (isNullFunctionUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	if int(span.End) < len(ctx.Src) && astquery.NameByte(ctx.Src[span.End]) && astquery.NameByte(repl[len(repl)-1]) {
 		repl += " "
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: title,
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, msg, astquery.EditFix(title, span, repl))
 }
 
 // inBoolConst reports whether e is the constant true/false (any case,

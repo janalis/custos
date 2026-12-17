@@ -2,7 +2,6 @@
 package arrayreducemissinginitialvalue
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -63,7 +62,5 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			text = ", initial: []"
 		}
 	}
-	ctx.ReportNode(call, message, diagnostic.Fix{Title: "Initialize the accumulator as an array", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: syntax.Span{Start: end, End: end}, NewText: text}}
-	}})
+	ctx.ReportNode(call, message, astquery.EditFix("Initialize the accumulator as an array", syntax.Span{Start: end, End: end}, text))
 }

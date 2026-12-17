@@ -3,7 +3,6 @@ package staticclosurecanbeused
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -68,12 +67,7 @@ func (staticClosureCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Declare static",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: syntax.Span{Start: span.Start, End: span.Start}, NewText: "static "}}
-		},
-	})
+	ctx.Report(span, msg, astquery.EditFix("Declare static", syntax.Span{Start: span.Start, End: span.Start}, "static "))
 }
 
 // closureNeedsThis searches region deeply for `$this` (D4), code loaded

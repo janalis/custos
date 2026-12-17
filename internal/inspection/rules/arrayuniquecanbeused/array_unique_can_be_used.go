@@ -3,7 +3,6 @@ package arrayuniquecanbeused
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -60,12 +59,7 @@ func (arrayUniqueCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	span := outer.Span()
-	ctx.Report(span, "Use '"+repl+"' instead (array_unique() is fast since PHP 7.2).", diagnostic.Fix{
-		Title: "Use array_unique()",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: fixed}}
-		},
-	})
+	ctx.Report(span, "Use '"+repl+"' instead (array_unique() is fast since PHP 7.2).", astquery.EditFix("Use array_unique()", span, fixed))
 }
 
 // The key form also needs to preserve PHP's numeric-string key coercion.

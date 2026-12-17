@@ -1,7 +1,6 @@
 package strstrusedasstrpos
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -88,10 +87,7 @@ func (strStrUsedAsStrPos) Check(ctx *analysis.Context, n syntax.Node) {
 	if parens {
 		text = "(" + repl + ")"
 	}
-	ctx.Report(span, "Use '"+repl+"' instead; it avoids building a substring.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
-	})
+	ctx.Report(span, "Use '"+repl+"' instead; it avoids building a substring.", astquery.EditFix("Replace with '"+repl+"'", span, text))
 }
 
 func isEqualityOp(k syntax.TokenKind) bool {

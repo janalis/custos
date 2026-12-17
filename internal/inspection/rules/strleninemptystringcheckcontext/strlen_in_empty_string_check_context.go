@@ -1,7 +1,6 @@
 package strleninemptystringcheckcontext
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -61,12 +60,7 @@ func (strlenInEmptyStringCheckContext) Check(ctx *analysis.Context, n syntax.Nod
 	if astquery.NeedsParensAsComparison(target) {
 		text = "(" + repl + ")"
 	}
-	ctx.ReportNode(target, "Compare with an empty string instead: '"+repl+"'.", diagnostic.Fix{
-		Title: "Compare with an empty string",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: target.Span(), NewText: text}}
-		},
-	})
+	ctx.ReportNode(target, "Compare with an empty string instead: '"+repl+"'.", astquery.EditFix("Compare with an empty string", target.Span(), text))
 }
 
 // strlenTarget applies D3–D7 and returns the node to replace and whether

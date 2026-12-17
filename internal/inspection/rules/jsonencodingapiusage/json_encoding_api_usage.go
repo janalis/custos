@@ -80,15 +80,11 @@ func (jsonEncodingAPIUsage) Check(ctx *analysis.Context, n syntax.Node) {
 				// F1c: no fix when the flags may hold JSON_OBJECT_AS_ARRAY,
 				// which an explicit boolean would override.
 				if at := call.Args.Args[len(call.Args.Args)-1].Span().End; arrayFlag == jsonFlagAbsent {
-					fixes = append(fixes, diagnostic.Fix{Title: "Pass the result type", Edits: func() []diagnostic.TextEdit {
-						return []diagnostic.TextEdit{{Span: syntax.Span{Start: at, End: at}, NewText: ", associative: " + b}}
-					}})
+					fixes = append(fixes, astquery.EditFix("Pass the result type", syntax.Span{Start: at, End: at}, ", associative: "+b))
 				}
 			} else if first, ok := call.Args.Args[0].(*syntax.Arg); ok && first.Value != nil {
 				newText := qual + name + "(" + text(first) + ", " + b + ")"
-				fixes = append(fixes, diagnostic.Fix{Title: "Pass the result type", Edits: func() []diagnostic.TextEdit {
-					return []diagnostic.TextEdit{{Span: span, NewText: newText}}
-				}})
+				fixes = append(fixes, astquery.EditFix("Pass the result type", span, newText))
 			}
 			ctx.Report(span, jsonTypeMsg, fixes...)
 		}
@@ -134,16 +130,12 @@ func (jsonEncodingAPIUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		if astquery.NeedsParensAsOperandOf(val, syntax.TBar) {
 			old = "(" + old + ")"
 		}
-		ctx.Report(span, jsonThrowMsg, diagnostic.Fix{Title: "Add JSON_THROW_ON_ERROR", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: val.Span(), NewText: throwConst + " | " + old}}
-		}})
+		ctx.Report(span, jsonThrowMsg, astquery.EditFix("Add JSON_THROW_ON_ERROR", val.Span(), throwConst+" | "+old))
 		return
 	}
 	if jsonHasNamedArg(call) { // F5: append a named flags argument
 		at := call.Args.Args[len(call.Args.Args)-1].Span().End
-		ctx.Report(span, jsonThrowMsg, diagnostic.Fix{Title: "Add JSON_THROW_ON_ERROR", Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: syntax.Span{Start: at, End: at}, NewText: ", flags: " + throwConst}}
-		}})
+		ctx.Report(span, jsonThrowMsg, astquery.EditFix("Add JSON_THROW_ON_ERROR", syntax.Span{Start: at, End: at}, ", flags: "+throwConst))
 		return
 	}
 	newFlags := throwConst
@@ -174,9 +166,7 @@ func (jsonEncodingAPIUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		newText += ")"
 	}
-	ctx.Report(span, jsonThrowMsg, diagnostic.Fix{Title: "Add JSON_THROW_ON_ERROR", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: span, NewText: newText}}
-	}})
+	ctx.Report(span, jsonThrowMsg, astquery.EditFix("Add JSON_THROW_ON_ERROR", span, newText))
 }
 
 // State of JSON_OBJECT_AS_ARRAY in a flags expression.

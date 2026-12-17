@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -93,12 +92,7 @@ func (cascadingDirnameCalls) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := semanticquery.QualifiedBuiltin(ctx, "dirname", top.Span().Start) + "("
 	repl := fn + ctx.Text(path) + ", " + strings.Join(append([]string{strconv.Itoa(count)}, exprs...), " + ") + ")" // D7
 	span := top.Span()
-	ctx.Report(span, "Collapse the nested dirname() calls into '"+repl+"'.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, "Collapse the nested dirname() calls into '"+repl+"'.", astquery.ReplaceFix(span, repl))
 }
 
 // parseLevel parses a signed 32-bit decimal integer. A literal with a

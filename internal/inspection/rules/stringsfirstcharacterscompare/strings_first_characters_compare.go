@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -53,12 +52,7 @@ func (stringsFirstCharactersCompare) Check(ctx *analysis.Context, n syntax.Node)
 	}
 	span := vals[2].Span()
 	want := strconv.Itoa(l)
-	ctx.Report(span, "Use length "+want+": "+lenText+" does not match the "+want+"-character literal.", diagnostic.Fix{
-		Title: "Use the literal's length",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: want}}
-		},
-	})
+	ctx.Report(span, "Use length "+want+": "+lenText+" does not match the "+want+"-character literal.", astquery.EditFix("Use the literal's length", span, want))
 }
 
 // parsePHPInt32 parses an integer literal as PHP reads it (decimal, octal,

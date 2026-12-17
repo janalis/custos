@@ -3,7 +3,6 @@ package poweroperatorcanbeused
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -52,12 +51,7 @@ func (powerOperatorCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.ReportNode(call, msg)
 		return
 	}
-	ctx.ReportNode(call, msg, diagnostic.Fix{ // D4
-		Title: "Use the ** operator",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: cs, NewText: r}}
-		},
-	})
+	ctx.ReportNode(call, msg, astquery.EditFix("Use the ** operator", cs, r)) // D4
 }
 
 // powNeedsOuterParens reports whether the whole `b ** e` must be wrapped

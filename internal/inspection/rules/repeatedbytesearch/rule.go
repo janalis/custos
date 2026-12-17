@@ -59,8 +59,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if append == nil {
 		return
 	}
-	target, ok := append.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || target.Dim != nil || astquery.BareVariableName(target.Var) != output {
+	if !astquery.AppendTarget(append.Var, output) {
 		return
 	}
 	call, ok := append.Value.(*syntax.FuncCall)

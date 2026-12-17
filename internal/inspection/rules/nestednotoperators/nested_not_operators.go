@@ -1,7 +1,6 @@
 package nestednotoperators
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -52,10 +51,5 @@ func (nestedNotOperators) Check(ctx *analysis.Context, n syntax.Node) {
 		repl = "(bool)" + subject
 	}
 	span := outer.Span()
-	ctx.Report(span, "Simplify the stacked negations to '"+repl+"'.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, "Simplify the stacked negations to '"+repl+"'.", astquery.ReplaceFix(span, repl))
 }

@@ -65,8 +65,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if append == nil {
 		return
 	}
-	target, ok := append.Var.(*syntax.ArrayDimFetch)
-	if !ok || target.Curly || target.Dim != nil || astquery.BareVariableName(target.Var) != output {
+	if !astquery.AppendTarget(append.Var, output) {
 		return
 	}
 	membership, ok := append.Value.(*syntax.FuncCall)
@@ -102,5 +101,5 @@ func optimize(call *syntax.FuncCall, needle, mapName, original, indent string) d
 	replacement := "\\is_int(" + value + ") || \\is_string(" + value + ") && \\array_key_first([" + value + " => true]) === " + value +
 		"\n" + indent + "? \\array_key_exists(" + value + ", $" + mapName + ")" +
 		"\n" + indent + ": " + original
-	return diagnostic.Fix{Title: "Look up eligible native array keys directly", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: call.Span(), NewText: replacement}} }}
+	return astquery.EditFix("Look up eligible native array keys directly", call.Span(), replacement)
 }

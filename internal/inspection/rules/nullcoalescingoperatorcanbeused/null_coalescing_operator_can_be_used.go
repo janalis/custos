@@ -3,7 +3,6 @@ package nullcoalescingoperatorcanbeused
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -277,10 +276,7 @@ func ncoReport(ctx *analysis.Context, at syntax.Span, shown string, safe bool, s
 		ctx.Report(at, msg)
 		return
 	}
-	ctx.Report(at, msg, diagnostic.Fix{
-		Title: "Use '??'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
-	})
+	ctx.Report(at, msg, astquery.EditFix("Use '??'", span, text))
 }
 
 // ncoSingle returns the only statement of a braced, non-alternative block.

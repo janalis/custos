@@ -3,7 +3,6 @@ package switchcontinuationinloop
 import (
 	"strconv"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -57,12 +56,7 @@ func (switchContinuationInLoop) Check(ctx *analysis.Context, n syntax.Node) {
 			// terminator (`;` or a closing tag) and comments stay as written.
 			level := " " + strconv.Itoa(switches+1)
 			at := span.Start + uint32(len("continue"))
-			ctx.Report(span, switchContinuationInLoopMsg, diagnostic.Fix{
-				Title: "Use 'continue" + level + "'",
-				Edits: func() []diagnostic.TextEdit {
-					return []diagnostic.TextEdit{{Span: syntax.Span{Start: at, End: at}, NewText: level}}
-				},
-			})
+			ctx.Report(span, switchContinuationInLoopMsg, astquery.EditFix("Use 'continue"+level+"'", syntax.Span{Start: at, End: at}, level))
 			return
 		}
 	}

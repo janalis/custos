@@ -3,7 +3,6 @@ package strtotimeusage
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -36,20 +35,14 @@ func (strtotimeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 		repl := strtotimeTimeCall(ctx, call)
-		ctx.Report(span, "Call time() instead of parsing 'now'.", diagnostic.Fix{
-			Title: "Replace with 'time()'",
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-		})
+		ctx.Report(span, "Call time() instead of parsing 'now'.", astquery.EditFix("Replace with 'time()'", span, repl))
 	case 2: // D3
 		inner, _ := semanticquery.GlobalCall(ctx, args[1].Value, "time")
 		if inner == nil || !semanticquery.ResolvesToGlobalFunction(ctx.Names(), ctx.Index(), ctx.PHP, inner, "time") {
 			return
 		}
 		repl := ctx.Text(call.Name) + "(" + ctx.Text(args[0].Value) + ")" // F2: callee kept as written
-		ctx.Report(span, "The base timestamp already defaults to the current time; drop the time() argument.", diagnostic.Fix{
-			Title: "Drop the time() argument",
-			Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-		})
+		ctx.Report(span, "The base timestamp already defaults to the current time; drop the time() argument.", astquery.EditFix("Drop the time() argument", span, repl))
 	}
 }
 

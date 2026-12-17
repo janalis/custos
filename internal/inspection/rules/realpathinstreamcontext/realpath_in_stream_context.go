@@ -3,7 +3,6 @@ package realpathinstreamcontext
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -52,10 +51,7 @@ func (realpathInStreamContext) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Drop realpath()",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: r}} },
-	})
+	ctx.Report(span, msg, astquery.EditFix("Drop realpath()", span, r))
 }
 
 // realpathTestContext implements D2: test files and test classes. Unlike

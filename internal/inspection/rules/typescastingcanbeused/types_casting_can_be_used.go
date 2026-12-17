@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -141,12 +140,7 @@ func (typesCastingCanBeUsed) checkToString(ctx *analysis.Context, m *syntax.Meth
 }
 
 func reportCast(ctx *analysis.Context, span syntax.Span, r, tail string) {
-	ctx.Report(span, "Use '"+r+"'"+tail, diagnostic.Fix{
-		Title: "Use a type cast",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: r}}
-		},
-	})
+	ctx.Report(span, "Use '"+r+"'"+tail, astquery.EditFix("Use a type cast", span, r))
 }
 
 // castOperand renders e as the operand of a cast.

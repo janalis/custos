@@ -4,7 +4,8 @@ package opensslverifytruthyresult
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/inspection/astquery"
+
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -54,7 +55,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if negated {
 		text = ctx.Text(call) + " !== 1"
 	}
-	fix := diagnostic.Fix{Title: "Require successful signature verification", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: fixNode.Span(), NewText: text}} }}
+	fix := astquery.EditFix("Require successful signature verification", fixNode.Span(), text)
 	if strings.Contains(ctx.Text(fixNode), "/*") || strings.Contains(ctx.Text(fixNode), "//") || strings.Contains(ctx.Text(fixNode), "#") {
 		ctx.ReportNode(call, message)
 		return

@@ -291,10 +291,7 @@ func noreReplace(ctx *analysis.Context, span syntax.Span, repl string) {
 // noreReplaceText reports repl and fixes with text (repl, parenthesised
 // where the context binds tighter than the replacement).
 func noreReplaceText(ctx *analysis.Context, span syntax.Span, repl, text string) {
-	ctx.Report(span, "Replace with '"+repl+"'.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: text}} },
-	})
+	ctx.Report(span, "Replace with '"+repl+"'.", astquery.EditFix("Replace with '"+repl+"'", span, text))
 }
 
 // noreSite returns the node a D22 boolean test replaces for a preg_match()

@@ -1,7 +1,6 @@
 package directoryconstantcanbeused
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -36,8 +35,5 @@ func (directoryConstantCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	span := call.Span()
-	ctx.Report(span, "Replace dirname(__FILE__) with __DIR__.", diagnostic.Fix{
-		Title: "Replace with __DIR__",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: "__DIR__"}} },
-	})
+	ctx.Report(span, "Replace dirname(__FILE__) with __DIR__.", astquery.EditFix("Replace with __DIR__", span, "__DIR__"))
 }

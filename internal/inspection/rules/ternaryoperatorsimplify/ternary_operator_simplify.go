@@ -1,7 +1,6 @@
 package ternaryoperatorsimplify
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -72,12 +71,7 @@ func (ternaryOperatorSimplify) Check(ctx *analysis.Context, n syntax.Node) {
 		return // E1
 	}
 	span := t.Span()
-	ctx.Report(span, "Replace the ternary with '"+repl+"'.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, "Replace the ternary with '"+repl+"'.", astquery.ReplaceFix(span, repl))
 }
 
 func otherBinaryRepl(text string, inverted bool) string {

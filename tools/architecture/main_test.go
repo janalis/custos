@@ -615,7 +615,7 @@ func TestReceiver(t *testing.T) {
 }
 
 func TestSharedShapes(t *testing.T) {
-	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 63 {
+	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 64 {
 		t.Fatalf("%d shapes parsed, %d written", len(copiedShapes), want)
 	}
 	fset := token.NewFileSet()

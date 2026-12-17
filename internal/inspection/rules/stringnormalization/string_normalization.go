@@ -4,7 +4,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -86,12 +85,7 @@ func (stringNormalization) Check(ctx *analysis.Context, n syntax.Node) {
 		os, is, ss := outer.Span(), inner.Span(), subject.Span()
 		swappedOuter := string(src[os.Start:is.Start]) + ctx.Text(subject) + string(src[is.End:os.End])
 		repl := string(src[is.Start:ss.Start]) + swappedOuter + string(src[ss.End:is.End])
-		ctx.Report(os, "Cut first, then change the case: '"+repl+"'.", diagnostic.Fix{
-			Title: "Swap the calls",
-			Edits: func() []diagnostic.TextEdit {
-				return []diagnostic.TextEdit{{Span: os, NewText: repl}}
-			},
-		})
+		ctx.Report(os, "Cut first, then change the case: '"+repl+"'.", astquery.EditFix("Swap the calls", os, repl))
 		return
 	}
 
@@ -114,12 +108,7 @@ func (stringNormalization) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	is := inner.Span()
 	repl := ctx.Text(subject)
-	ctx.Report(is, "Remove the inner '"+written+"(...)' call: it has no effect here.", diagnostic.Fix{
-		Title: "Remove the inner call",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: is, NewText: repl}}
-		},
-	})
+	ctx.Report(is, "Remove the inner '"+written+"(...)' call: it has no effect here.", astquery.EditFix("Remove the inner call", is, repl))
 }
 
 // keepsPositions reports whether an mb_convert_case call converts every

@@ -3,7 +3,6 @@ package opassignshortsyntax
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -92,10 +91,7 @@ func (opAssignShortSyntax) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Use the compound assignment",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, msg, astquery.EditFix("Use the compound assignment", span, repl))
 }
 
 // opAssignFixable reports whether the compound form provably computes the

@@ -1,7 +1,6 @@
 package elvisoperatorcanbeused
 
 import (
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -32,8 +31,5 @@ func (elvisOperatorCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	repl := ctx.Text(t.Cond) + " ?: " + ctx.Text(t.Else) // D4
-	ctx.Report(span, "Use the short ternary: '"+repl+"'.", diagnostic.Fix{
-		Title: "Replace with '" + repl + "'",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: span, NewText: repl}} },
-	})
+	ctx.Report(span, "Use the short ternary: '"+repl+"'.", astquery.ReplaceFix(span, repl))
 }

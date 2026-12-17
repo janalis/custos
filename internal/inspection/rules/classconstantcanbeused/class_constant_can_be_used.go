@@ -147,12 +147,7 @@ func (st *cccState) checkCall(call *syntax.FuncCall) {
 		return
 	}
 	span := call.Span()
-	st.ctx.Report(span, "Use "+repl+"::class instead.", diagnostic.Fix{
-		Title: "Use " + repl + "::class",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl + "::class"}}
-		},
-	})
+	st.ctx.Report(span, "Use "+repl+"::class instead.", astquery.EditFix("Use "+repl+"::class", span, repl+"::class"))
 }
 
 // isClassNameChar mirrors the accepted character set (D6).

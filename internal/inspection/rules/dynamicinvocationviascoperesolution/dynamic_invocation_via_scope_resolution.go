@@ -103,10 +103,7 @@ func (dynamicInvocationViaScopeResolution) Check(ctx *analysis.Context, n syntax
 		ctx.Report(call.Span(), instanceMsg)
 		return
 	}
-	ctx.Report(call.Span(), instanceMsg, diagnostic.Fix{
-		Title: "Use ->",
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: colonsSpan, NewText: "->"}} },
-	})
+	ctx.Report(call.Span(), instanceMsg, astquery.EditFix("Use ->", colonsSpan, "->"))
 }
 
 // boundCallSafe reports whether a statically bound call (`self::m()`,

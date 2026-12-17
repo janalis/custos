@@ -59,10 +59,7 @@ func (fopenBinaryUnsafeUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	litSpan := lit.Span()
 	repl := "'" + fopenFixMode(m) + "'"
-	ctx.ReportSeverity(mode.Span(), sev, msg, diagnostic.Fix{
-		Title: "Use mode " + repl,
-		Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: litSpan, NewText: repl}} },
-	})
+	ctx.ReportSeverity(mode.Span(), sev, msg, astquery.EditFix("Use mode "+repl, litSpan, repl))
 }
 
 // fopenModeArgument returns the expression bound to fopen()'s `mode`

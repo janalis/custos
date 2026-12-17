@@ -4,7 +4,6 @@ package readdirfalsyfilenameloss
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -45,9 +44,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if truthy {
 		op = " !== false"
 	}
-	fix := diagnostic.Fix{Title: "Compare the entry with false", Edits: func() []diagnostic.TextEdit {
-		return []diagnostic.TextEdit{{Span: use.Span(), NewText: "(" + ctx.Text(entry) + ")" + op}}
-	}}
+	fix := astquery.EditFix("Compare the entry with false", use.Span(), "("+ctx.Text(entry)+")"+op)
 	ctx.ReportNode(use, message, fix)
 }
 

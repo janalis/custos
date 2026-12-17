@@ -3,7 +3,6 @@ package substrusedasstrpos
 import (
 	"strconv"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
@@ -105,12 +104,7 @@ func (subStrUsedAsStrPos) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, diagnostic.Fix{
-		Title: "Use '" + fn + "'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: span, NewText: repl}}
-		},
-	})
+	ctx.Report(span, msg, astquery.EditFix("Use '"+fn+"'", span, repl))
 }
 
 // fixPreservesResult reports whether the position search answers exactly

@@ -3,7 +3,6 @@ package unqualifiedreference
 import (
 	"strings"
 
-	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -104,12 +103,7 @@ func (r unqualifiedReference) Check(ctx *analysis.Context, n syntax.Node) {
 
 func uqReport(ctx *analysis.Context, span syntax.Span, name *syntax.Name, shown string) {
 	at := name.Span().Start
-	ctx.Report(span, "Write '\\"+shown+"' to allow compile-time binding.", diagnostic.Fix{
-		Title: "Qualify with '\\'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: syntax.Span{Start: at, End: at}, NewText: `\`}}
-		},
-	})
+	ctx.Report(span, "Write '\\"+shown+"' to allow compile-time binding.", astquery.EditFix("Qualify with '\\'", syntax.Span{Start: at, End: at}, `\`))
 }
 
 // uqEligible implements D3, D4 and D6.
@@ -185,12 +179,7 @@ func (unqualifiedReference) callback(ctx *analysis.Context, call *syntax.FuncCal
 	}
 	// A callback string is always resolved as a global name at run time:
 	// the backslash only makes that visible.
-	ctx.Report(span, "Write '\\"+content+"' to show that the callback names a global function.", diagnostic.Fix{
-		Title: "Qualify with '\\'",
-		Edits: func() []diagnostic.TextEdit {
-			return []diagnostic.TextEdit{{Span: syntax.Span{Start: open, End: open}, NewText: ins}}
-		},
-	})
+	ctx.Report(span, "Write '\\"+content+"' to show that the callback names a global function.", astquery.EditFix("Qualify with '\\'", syntax.Span{Start: open, End: open}, ins))
 }
 
 // uqArgument returns the value bound to the parameter at pos, named param:
