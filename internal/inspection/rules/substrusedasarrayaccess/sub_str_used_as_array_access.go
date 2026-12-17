@@ -28,7 +28,7 @@ func (subStrUsedAsArrayAccess) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || len(args) != 3 { // D2
 		return
 	}
-	if lit, ok := args[2].(*syntax.Literal); !ok || lit.LitKind != syntax.LitInt || lit.Raw != "1" { // D3
+	if !astquery.IntLiteral(args[2], "1") { // D3
 		return
 	}
 	switch args[0].(type) { // D4

@@ -18,7 +18,7 @@ func (rule) ID() string  { return "QuadraticDuplicateSearch" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KForeach} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	outer := n.(*syntax.Foreach)
-	if conditional(outer) {
+	if astquery.InsideConditional(outer) {
 		return
 	}
 	if outer.ByRef {
@@ -57,7 +57,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ret, ok := astquery.SoleStatement(test.Body).(*syntax.Return)
-	if !ok || ret.Expr == nil || !strings.EqualFold(string(ctx.File.Src[ret.Expr.Span().Start:ret.Expr.Span().End]), "true") {
+	if !ok || ret.Expr == nil || !strings.EqualFold(ctx.Text(ret.Expr), "true") {
 		return
 	}
 	ctx.ReportNode(outer, "Track previously seen values: O(n²) duplicate searching can become expected O(n) with O(n) extra space for indexable scalar values.")
@@ -70,16 +70,4 @@ func compares(cmp *syntax.Binary, a, b string) bool {
 		return astquery.BareVariableName(first) == a && astquery.BareVariableName(second) == b
 	})
 	return ok
-}
-
-// conditional reports whether n sits on a conditional path of its callable;
-// such loops are not reported.
-func conditional(n syntax.Node) bool {
-	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		switch p.(type) {
-		case *syntax.If, *syntax.ElseIf, *syntax.Else, *syntax.Case:
-			return true
-		}
-	}
-	return false
 }

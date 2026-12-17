@@ -17,15 +17,13 @@ type rule struct{}
 func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedIntervalCount" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
-func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 2 || fn.Body == nil || len(fn.Body.Stmts) != 3 {
 		return
 	}
 	for _, p := range fn.Params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || badName(p.Var.Name) {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 			return
 		}
 		typ, ok := p.Type.(*syntax.Name)
@@ -43,7 +41,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if badName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
 		return
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
@@ -51,7 +49,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	query := astquery.BareVariableName(outer.Value)
-	if badName(query) || query == values || query == queries || query == out {
+	if !astquery.OrdinaryLocalName(query) || query == values || query == queries || query == out {
 		return
 	}
 	body, ok := outer.Body.(*syntax.Block)
@@ -63,8 +61,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	counter := astquery.BareVariableName(zero.Var)
-	literal, ok := zero.Value.(*syntax.Literal)
-	if badName(counter) || counter == values || counter == queries || counter == query || counter == out || !ok || literal.LitKind != syntax.LitInt || literal.Raw != "0" {
+	if !astquery.OrdinaryLocalName(counter) || counter == values || counter == queries || counter == query || counter == out || !astquery.IntLiteral(zero.Value, "0") {
 		return
 	}
 	inner, ok := body.Stmts[1].(*syntax.Foreach)
@@ -72,7 +69,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	value := astquery.BareVariableName(inner.Value)
-	if badName(value) || value == values || value == queries || value == out || value == query || value == counter {
+	if !astquery.OrdinaryLocalName(value) || value == values || value == queries || value == out || value == query || value == counter {
 		return
 	}
 	test, ok := astquery.SoleStatement(inner.Body).(*syntax.If)

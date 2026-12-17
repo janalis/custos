@@ -26,7 +26,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	p := fn.Params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(text(ctx, p.Type), "array") {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 		return
 	}
 	input := p.Var.Name
@@ -70,8 +70,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(call, message)
-}
-
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }

@@ -58,8 +58,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || astquery.BareVariableName(dim.Var) != p.Var.Name {
 		return
 	}
-	zero, ok := dim.Dim.(*syntax.Literal)
-	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
+	if !astquery.IntLiteral(dim.Dim, "0") {
 		return
 	}
 	operation := "min"

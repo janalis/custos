@@ -25,7 +25,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	p := fn.Params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Var.Name == "" || syntax.Superglobal(p.Var.Name) || p.Var.Name == "this" {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 		return
 	}
 	typ, ok := p.Type.(*syntax.Name)
@@ -65,8 +65,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if len(division) != 2 {
 		return
 	}
-	two, ok := division[1].(*syntax.Literal)
-	if !ok || two.LitKind != syntax.LitInt || two.Raw != "2" {
+	if !astquery.IntLiteral(division[1], "2") {
 		return
 	}
 	count := semanticquery.GlobalCallArgs(ctx, division[0], "count", 1)

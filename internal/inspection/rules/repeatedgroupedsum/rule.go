@@ -82,8 +82,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (groupedSum, bool) {
 		return no, false
 	}
 	counter := astquery.BareVariableName(countAssign.Var)
-	zero, ok := countAssign.Value.(*syntax.Literal)
-	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
+	if !astquery.IntLiteral(countAssign.Value, "0") {
 		return no, false
 	}
 	inner, ok := outerBody.Stmts[1].(*syntax.Foreach)

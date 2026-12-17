@@ -45,7 +45,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		if i == 1 {
 			want = "int"
 		}
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(source(ctx, p.Type), want) {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), want) {
 			return nil
 		}
 	}
@@ -85,7 +85,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	}
 	names := map[string]bool{}
 	for _, name := range []string{input, steps, index, first} {
-		if name == "" || name == "this" || syntax.Superglobal(name) || names[name] {
+		if !astquery.OrdinaryLocalName(name) || names[name] {
 			return nil
 		}
 		names[name] = true
@@ -101,15 +101,6 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	return loop
-}
-
-func source(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func integer(e syntax.Expr, raw string) bool {
-	literal, ok := e.(*syntax.Literal)
-	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
 }
 
 func loopIndex(loop *syntax.For, limit string) string {
@@ -129,8 +120,8 @@ func loopIndex(loop *syntax.For, limit string) string {
 	if !ok || astquery.BareVariableName(step.Var) != index {
 		return ""
 	}
-	ascending := integer(init.Value, "0") && cond.Op.Kind == syntax.TLess && astquery.BareVariableName(cond.Right) == limit && step.Op.Kind == syntax.TInc
-	descending := astquery.BareVariableName(init.Value) == limit && cond.Op.Kind == syntax.TGreater && integer(cond.Right, "0") && step.Op.Kind == syntax.TDec
+	ascending := astquery.IntLiteral(init.Value, "0") && cond.Op.Kind == syntax.TLess && astquery.BareVariableName(cond.Right) == limit && step.Op.Kind == syntax.TInc
+	descending := astquery.BareVariableName(init.Value) == limit && cond.Op.Kind == syntax.TGreater && astquery.IntLiteral(cond.Right, "0") && step.Op.Kind == syntax.TDec
 	if !ascending && !descending {
 		return ""
 	}

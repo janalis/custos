@@ -26,7 +26,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	for _, p := range fn.Params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(text(ctx, p.Type), "array") {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 			return
 		}
 	}
@@ -66,28 +66,19 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		args[index] = arg.Value
 	}
-	if astquery.BareVariableName(args[0]) != item || astquery.BareVariableName(args[1]) != haystack || !truth(ctx, args[2], "true") {
+	if astquery.BareVariableName(args[0]) != item || astquery.BareVariableName(args[1]) != haystack || !semanticquery.WrittenConst(ctx, args[2], "true") {
 		return
 	}
 	miss, ok := astquery.SoleStatement(test.Body).(*syntax.Return)
-	if !ok || !truth(ctx, miss.Expr, "false") {
+	if !ok || !semanticquery.WrittenConst(ctx, miss.Expr, "false") {
 		return
 	}
 	ret, ok := fn.Body.Stmts[1].(*syntax.Return)
-	if !ok || !truth(ctx, ret.Expr, "true") {
+	if !ok || !semanticquery.WrittenConst(ctx, ret.Expr, "true") {
 		return
 	}
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
 		return
 	}
 	ctx.ReportNode(loop, message)
-}
-
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func truth(ctx *analysis.Context, e syntax.Expr, value string) bool {
-	v, ok := e.(*syntax.ConstFetch)
-	return ok && strings.EqualFold(text(ctx, v), value)
 }

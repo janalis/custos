@@ -87,8 +87,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 	if !ok || assign.ByRef || assign.Op.Kind != syntax.TEqual {
 		return no, false
 	}
-	zeroMax, ok := assign.Value.(*syntax.Literal)
-	if !ok || zeroMax.LitKind != syntax.LitInt || zeroMax.Raw != "0" {
+	if !astquery.IntLiteral(assign.Value, "0") {
 		return no, false
 	}
 	maximum := astquery.BareVariableName(assign.Var)
@@ -122,8 +121,7 @@ func recognize(file *syntax.File, fn *syntax.Function) (modeScan, bool) {
 		return no, false
 	}
 	counter := astquery.BareVariableName(countAssign.Var)
-	zero, ok := countAssign.Value.(*syntax.Literal)
-	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
+	if !astquery.IntLiteral(countAssign.Value, "0") {
 		return no, false
 	}
 	inner, ok := outerBody.Stmts[1].(*syntax.Foreach)

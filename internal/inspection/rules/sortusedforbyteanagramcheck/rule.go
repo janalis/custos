@@ -80,7 +80,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	names := []string{left, right, astquery.BareVariableName(a.Var), astquery.BareVariableName(b.Var)}
 	seen := map[string]bool{}
 	for _, name := range names {
-		if name == "" || name == "this" || syntax.Superglobal(name) || seen[name] {
+		if !astquery.OrdinaryLocalName(name) || seen[name] {
 			return
 		}
 		seen[name] = true

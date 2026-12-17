@@ -27,3 +27,11 @@ func TestVariableName(t *testing.T) {
 		t.Error("a node that is no expression has no variable name")
 	}
 }
+
+func TestOrdinaryLocalName(t *testing.T) {
+	for name, want := range map[string]bool{"item": true, "GLOBALS_": true, "": false, "this": false, "_GET": false, "GLOBALS": false} {
+		if got := OrdinaryLocalName(name); got != want {
+			t.Errorf("%q: got %v, want %v", name, got, want)
+		}
+	}
+}

@@ -19,16 +19,9 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "ShrinkingCommonPrefixScan" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
-
-func integer(e syntax.Expr, raw string) bool {
-	lit, ok := e.(*syntax.Literal)
-	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
 func minusOne(e syntax.Expr) bool {
 	unary, ok := e.(*syntax.Unary)
-	return ok && unary.Op.Kind == syntax.TMinus && integer(unary.Expr, "1")
+	return ok && unary.Op.Kind == syntax.TMinus && astquery.IntLiteral(unary.Expr, "1")
 }
 
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
@@ -37,7 +30,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	p := fn.Params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || badName(p.Var.Name) {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 		return
 	}
 	typ, ok := p.Type.(*syntax.Name)
@@ -50,11 +43,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	prefix := astquery.BareVariableName(init.Var)
-	if badName(prefix) || prefix == input {
+	if !astquery.OrdinaryLocalName(prefix) || prefix == input {
 		return
 	}
 	first, ok := init.Value.(*syntax.ArrayDimFetch)
-	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !integer(first.Dim, "0") {
+	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !astquery.IntLiteral(first.Dim, "0") {
 		return
 	}
 	outer, ok := fn.Body.Stmts[1].(*syntax.Foreach)
@@ -62,7 +55,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	current := astquery.BareVariableName(outer.Value)
-	if badName(current) || current == input || current == prefix {
+	if !astquery.OrdinaryLocalName(current) || current == input || current == prefix {
 		return
 	}
 	loop, ok := astquery.SoleStatement(outer.Body).(*syntax.While)
@@ -73,7 +66,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || condition.Op.Kind != syntax.TIsNotIdentical {
 		return
 	}
-	position, ok := astquery.ComparedTo(condition, func(e syntax.Expr) bool { return integer(e, "0") })
+	position, ok := astquery.ComparedTo(condition, func(e syntax.Expr) bool { return astquery.IntLiteral(e, "0") })
 	if !ok {
 		return
 	}
@@ -86,7 +79,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	slice := semanticquery.GlobalCallArgs(ctx, trim.Value, "substr", 3)
-	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != prefix || !integer(slice[1], "0") || !minusOne(slice[2]) {
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != prefix || !astquery.IntLiteral(slice[1], "0") || !minusOne(slice[2]) {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)

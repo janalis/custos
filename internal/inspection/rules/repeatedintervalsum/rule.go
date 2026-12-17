@@ -24,7 +24,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	for _, p := range fn.Params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(text(ctx, p.Type), "array") {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 			return
 		}
 	}
@@ -51,7 +51,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	initSum := astquery.PlainAssignStmt(body.Stmts[0])
-	if initSum == nil || !integer(initSum.Value, "0") {
+	if initSum == nil || !astquery.IntLiteral(initSum.Value, "0") {
 		return
 	}
 	sum := astquery.BareVariableName(initSum.Var)
@@ -86,11 +86,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	lower, ok := condition.Left.(*syntax.Binary)
-	if !ok || lower.Op.Kind != syntax.TIsGreaterOrEqual || astquery.BareVariableName(lower.Left) != value || !field(lower.Right, query, "0") {
+	if !ok || lower.Op.Kind != syntax.TIsGreaterOrEqual || astquery.BareVariableName(lower.Left) != value || !astquery.LiteralIndex(lower.Right, query, "0") {
 		return
 	}
 	upper, ok := condition.Right.(*syntax.Binary)
-	if !ok || upper.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(upper.Left) != value || !field(upper.Right, query, "1") {
+	if !ok || upper.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(upper.Left) != value || !astquery.LiteralIndex(upper.Right, query, "1") {
 		return
 	}
 	statement, ok := astquery.SoleStatement(test.Body).(*syntax.ExprStmt)
@@ -117,18 +117,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(outer, message)
-}
-
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func integer(e syntax.Expr, value string) bool {
-	v, ok := e.(*syntax.Literal)
-	return ok && v.LitKind == syntax.LitInt && v.Raw == value
-}
-
-func field(e syntax.Expr, query, key string) bool {
-	f, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !f.Curly && astquery.BareVariableName(f.Var) == query && integer(f.Dim, key)
 }

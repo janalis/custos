@@ -47,8 +47,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
 		return nil, false
 	}
-	zero, ok := init.Value.(*syntax.Literal)
-	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
+	if !astquery.IntLiteral(init.Value, "0") {
 		return nil, false
 	}
 	total := astquery.BareVariableName(init.Var)
@@ -62,7 +61,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.Foreach, boo
 	}
 	names := map[string]bool{}
 	for _, name := range []string{total, fn.Params[0].Var.Name, fn.Params[1].Var.Name, astquery.BareVariableName(outer.Value), astquery.BareVariableName(inner.Value)} {
-		if name == "" || names[name] || syntax.Superglobal(name) || name == "this" {
+		if !astquery.OrdinaryLocalName(name) || names[name] {
 			return nil, false
 		}
 		names[name] = true

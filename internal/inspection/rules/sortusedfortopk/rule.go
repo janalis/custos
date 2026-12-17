@@ -76,8 +76,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input {
 		return
 	}
-	zero, ok := slice[1].(*syntax.Literal)
-	if !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
+	if !astquery.IntLiteral(slice[1], "0") {
 		return
 	}
 	if _, ok := positiveCount(slice[2]); !ok {

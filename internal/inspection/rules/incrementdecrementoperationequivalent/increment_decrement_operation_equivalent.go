@@ -24,11 +24,6 @@ func (incrementDecrementOperationEquivalent) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KAssign}
 }
 
-func incDecIsOne(e syntax.Expr) bool {
-	l, ok := e.(*syntax.Literal)
-	return ok && l.LitKind == syntax.LitInt && l.Raw == "1"
-}
-
 // incDecValueDiscarded reports whether the value of assignment a is thrown
 // away: it is a whole expression statement or an init/step expression of a
 // `for` header. Only there do the prefix and postfix forms agree.
@@ -97,11 +92,11 @@ func (incrementDecrementOperationEquivalent) Check(ctx *analysis.Context, n synt
 	op := ""
 	switch a.Op.Kind {
 	case syntax.TPlusEqual: // D1
-		if incDecIsOne(a.Value) {
+		if astquery.IntLiteral(a.Value, "1") {
 			op = "++"
 		}
 	case syntax.TMinusEqual: // D2
-		if incDecIsOne(a.Value) {
+		if astquery.IntLiteral(a.Value, "1") {
 			op = "--"
 		}
 	case syntax.TEqual:
@@ -116,12 +111,12 @@ func (incrementDecrementOperationEquivalent) Check(ctx *analysis.Context, n synt
 		}
 		switch b.Op.Kind {
 		case syntax.TPlus: // D3
-			if (incDecIsOne(b.Left) && astquery.EquivalentFoldNames(ctx.File, b.Right, a.Var)) ||
-				(incDecIsOne(b.Right) && astquery.EquivalentFoldNames(ctx.File, b.Left, a.Var)) {
+			if (astquery.IntLiteral(b.Left, "1") && astquery.EquivalentFoldNames(ctx.File, b.Right, a.Var)) ||
+				(astquery.IntLiteral(b.Right, "1") && astquery.EquivalentFoldNames(ctx.File, b.Left, a.Var)) {
 				op = "++"
 			}
 		case syntax.TMinus: // D4
-			if incDecIsOne(b.Right) && astquery.EquivalentFoldNames(ctx.File, b.Left, a.Var) {
+			if astquery.IntLiteral(b.Right, "1") && astquery.EquivalentFoldNames(ctx.File, b.Left, a.Var) {
 				op = "--"
 			}
 		}
@@ -134,7 +129,7 @@ func (incrementDecrementOperationEquivalent) Check(ctx *analysis.Context, n synt
 	operand := a.Var
 	if b, ok := a.Value.(*syntax.Binary); ok && a.Op.Kind == syntax.TEqual {
 		operand = b.Left
-		if incDecIsOne(b.Left) && b.Op.Kind == syntax.TPlus {
+		if astquery.IntLiteral(b.Left, "1") && b.Op.Kind == syntax.TPlus {
 			operand = b.Right
 		}
 	}

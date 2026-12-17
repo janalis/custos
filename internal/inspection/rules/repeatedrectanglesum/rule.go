@@ -20,26 +20,17 @@ func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 
-func queryIndex(e syntax.Expr, name, raw string) bool {
-	d, ok := e.(*syntax.ArrayDimFetch)
-	if !ok || d.Curly || astquery.BareVariableName(d.Var) != name {
-		return false
-	}
-	i, ok := d.Dim.(*syntax.Literal)
-	return ok && i.LitKind == syntax.LitInt && i.Raw == raw
-}
-
 func loopIndex(loop *syntax.For, query, start, end string) string {
 	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
 		return ""
 	}
 	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !queryIndex(init.Value, query, start) {
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !astquery.LiteralIndex(init.Value, query, start) {
 		return ""
 	}
 	index := astquery.BareVariableName(init.Var)
 	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(cond.Left) != index || !queryIndex(cond.Right, query, end) {
+	if !ok || cond.Op.Kind != syntax.TIsSmallerOrEqual || astquery.BareVariableName(cond.Left) != index || !astquery.LiteralIndex(cond.Right, query, end) {
 		return ""
 	}
 	step, ok := loop.Loop[0].(*syntax.IncDec)
@@ -86,8 +77,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if zero == nil {
 		return
 	}
-	literal, ok := zero.Value.(*syntax.Literal)
-	if !ok || literal.LitKind != syntax.LitInt || literal.Raw != "0" {
+	if !astquery.IntLiteral(zero.Value, "0") {
 		return
 	}
 	sum := astquery.BareVariableName(zero.Var)
@@ -137,7 +127,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	roles := map[string]bool{}
 	for _, name := range []string{matrix, queries, out, query, sum, row, col} {
-		if name == "" || name == "this" || syntax.Superglobal(name) || roles[name] {
+		if !astquery.OrdinaryLocalName(name) || roles[name] {
 			return
 		}
 		roles[name] = true

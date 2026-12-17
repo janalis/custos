@@ -22,11 +22,6 @@ func (rule) Kinds() []syntax.NodeKind {
 }
 func (rule) Semantic() {}
 
-func literal(e syntax.Expr, raw string) bool {
-	v, ok := e.(*syntax.Literal)
-	return ok && v.LitKind == syntax.LitInt && v.Raw == raw
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	body, params, byRef := astquery.FunctionParts(n)
 	if byRef || len(params) != 2 || body == nil || len(body.Stmts) != 3 {
@@ -50,7 +45,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	width := widthParam.Var.Name
 	input := p.Var.Name
-	if input == "" || width == "" || input == "this" || width == "this" || superglobal(input) || superglobal(width) || width == input {
+	if !astquery.OrdinaryLocalName(input) || !astquery.OrdinaryLocalName(width) || width == input {
 		return
 	}
 	init := astquery.PlainAssignStmt(body.Stmts[0])
@@ -59,7 +54,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if out == "" || out == "this" || out == input || out == width || superglobal(out) || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == input || out == width || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := body.Stmts[1].(*syntax.For)
@@ -67,11 +62,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	start, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || start.ByRef || start.Op.Kind != syntax.TEqual || !literal(start.Value, "0") {
+	if !ok || start.ByRef || start.Op.Kind != syntax.TEqual || !astquery.IntLiteral(start.Value, "0") {
 		return
 	}
 	counter := astquery.BareVariableName(start.Var)
-	if counter == "" || counter == "this" || counter == input || counter == out || counter == width || superglobal(counter) {
+	if !astquery.OrdinaryLocalName(counter) || counter == input || counter == out || counter == width {
 		return
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
@@ -95,11 +90,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	zero := astquery.PlainAssignStmt(window.Stmts[0])
-	if zero == nil || !literal(zero.Value, "0") {
+	if zero == nil || !astquery.IntLiteral(zero.Value, "0") {
 		return
 	}
 	mask := astquery.BareVariableName(zero.Var)
-	if mask == "" || mask == "this" || superglobal(mask) || mask == input || mask == width || mask == out || mask == counter {
+	if !astquery.OrdinaryLocalName(mask) || mask == input || mask == width || mask == out || mask == counter {
 		return
 	}
 	inner, ok := window.Stmts[1].(*syntax.Foreach)
@@ -111,7 +106,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	value := astquery.BareVariableName(inner.Value)
-	if value == "" || value == "this" || superglobal(value) || value == input || value == width || value == out || value == counter || value == mask {
+	if !astquery.OrdinaryLocalName(value) || value == input || value == width || value == out || value == counter || value == mask {
 		return
 	}
 	statement, ok := astquery.SoleStatement(inner.Body).(*syntax.ExprStmt)
@@ -148,5 +143,3 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	ctx.ReportNode(loop, message)
 }
-
-func superglobal(name string) bool { return syntax.Superglobal(name) }

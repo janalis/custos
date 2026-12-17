@@ -98,6 +98,8 @@ func TestViolations(t *testing.T) {
 		{"empty manifest settings", "internal/inspection/rules/example/testdata/configured/composer.config.json", "{}", "testdata/configured/composer.config.json: empty sidecar"},
 		{"copied helper", "internal/inspection/rules/example/sole.go", "package example\nfunc only(body syntax.Stmt) syntax.Stmt {\n\tif block, ok := body.(*syntax.Block); ok {\n\t\tif len(block.Stmts) != 1 {\n\t\t\treturn nil\n\t\t}\n\t\treturn block.Stmts[0]\n\t}\n\treturn body\n}\n", "sole.go:2: only copies astquery.SoleStatement; call it instead"},
 		{"copied memoized helper", "internal/inspection/rules/example/ticks.go", "package example\nfunc ticks(f *syntax.File) bool {\n\treturn f.Memo(tickMemo{}, func() any {\n\t\tfound := false\n\t\tsyntax.Inspect(f, func(n syntax.Node) bool {\n\t\t\tif d, ok := n.(*syntax.Declare); ok {\n\t\t\t\tfor _, item := range d.Items {\n\t\t\t\t\tif item.Key != nil && strings.EqualFold(item.Key.Value, \"ticks\") {\n\t\t\t\t\t\tfound = true\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t\treturn !found\n\t\t})\n\t\treturn found\n\t}).(bool)\n}\n", "ticks.go:2: ticks copies astquery.DeclaresTicks; call it instead"},
+		{"span source slice", "internal/inspection/rules/example/text.go", "package example\nfunc f(ctx *analysis.Context, n syntax.Node) string {\n\treturn string(ctx.File.Src[n.Span().Start:n.Span().End])\n}\n", "text.go:3: take a node's source with ctx.Text"},
+		{"copied literal check", "internal/inspection/rules/example/zero.go", "package example\nfunc zero(e syntax.Expr, raw string) bool {\n\tlit, ok := e.(*syntax.Literal)\n\treturn ok && lit.LitKind == syntax.LitInt && lit.Raw == raw\n}\n", "zero.go:2: zero copies astquery.IntLiteral; call it instead"},
 		{"direct read", "internal/project/read.go", "package project\nimport \"os\"\nfunc f() { os.ReadFile(\"x\"); os.Stat(\"x\") }", "read.go:3: read files through internal/platform/safeio, not os.ReadFile"},
 		{"catalogue expression", "internal/inspection/catalogue/catalogue.go", "package catalogue\nimport \"github.com/janalis/custos/internal/inspection/rules/example\"\nfunc All() []any { f(); example.Other(); factory.New().New(); return nil }", "exactly once"},
 	}
@@ -613,7 +615,7 @@ func TestReceiver(t *testing.T) {
 }
 
 func TestSharedShapes(t *testing.T) {
-	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 24 {
+	if want := strings.Count(sharedShapes, "\nfunc "); len(copiedShapes) == 0 || want != 42 {
 		t.Fatalf("%d shapes parsed, %d written", len(copiedShapes), want)
 	}
 	fset := token.NewFileSet()
@@ -660,5 +662,34 @@ func TestUndocumentedPackages(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(problems, "\n"), "cmd/custos: package missing from the ownership table") {
 		t.Fatalf("%v", problems)
+	}
+}
+
+func TestSpanSourceSlice(t *testing.T) {
+	cases := map[string]bool{
+		`ctx.File.Src[n.Span().Start:n.Span().End]`:               true,
+		`c.ctx.File.Src[n.Value.Span().Start:n.Value.Span().End]`: true,
+		`ctx.File.Src[a.Span().Start:b.Span().End]`:               false,
+		`ctx.File.Src[n.Span().Start:n.Span().End:n.Span().End]`:  false,
+		`ctx.File.Src[n.Span().Start:call.Span().Start]`:          false,
+		`ctx.File.Src[n.Span().Start:]`:                           false,
+		`ctx.File.Src[start:n.Span().End]`:                        false,
+		`ctx.File.Src[n.Start:n.End]`:                             false,
+		`ctx.File.Src[n.Span(1).Start:n.Span(1).End]`:             false,
+		`ctx.File.Src[f().Start:f().End]`:                         false,
+		`ctx.File.Src[n.Bounds().Start:n.Bounds().End]`:           false,
+		`file.Src[n.Span().Start:n.Span().End]`:                   false,
+		`ctx.File.Text[n.Span().Start:n.Span().End]`:              false,
+		`src[n.Span().Start:n.Span().End]`:                        false,
+		`n.Span()`:                                                false,
+	}
+	for src, want := range cases {
+		e, err := parser.ParseExpr(src)
+		if err != nil {
+			t.Fatal(src, err)
+		}
+		if got := spanSourceSlice(e); got != want {
+			t.Errorf("%s: got %v", src, got)
+		}
 	}
 }

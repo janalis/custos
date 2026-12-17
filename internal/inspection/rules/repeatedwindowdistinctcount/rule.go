@@ -30,7 +30,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	if !strings.EqualFold(text(ctx, fn.Params[0].Type), "array") || !strings.EqualFold(text(ctx, fn.Params[1].Type), "int") {
+	if !strings.EqualFold(ctx.Text(fn.Params[0].Type), "array") || !strings.EqualFold(ctx.Text(fn.Params[1].Type), "int") {
 		return
 	}
 	input, width := fn.Params[0].Var.Name, fn.Params[1].Var.Name
@@ -52,8 +52,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	index := astquery.BareVariableName(start.Var)
-	zero, ok := start.Value.(*syntax.Literal)
-	if index == "" || !ok || zero.LitKind != syntax.LitInt || zero.Raw != "0" {
+	if index == "" || !astquery.IntLiteral(start.Value, "0") {
 		return
 	}
 	names := []string{input, width, output, index}
@@ -111,8 +110,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(loop, message)
-}
-
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }

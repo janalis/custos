@@ -22,14 +22,13 @@ func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
 
-func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	body, params, byRef := astquery.FunctionParts(n)
 	if byRef || len(params) != 2 || body == nil || len(body.Stmts) != 3 {
 		return
 	}
 	for _, p := range params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || badName(p.Var.Name) {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 			return
 		}
 		typ, ok := p.Type.(*syntax.Name)
@@ -47,7 +46,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if badName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
 		return
 	}
 	outer, ok := body.Stmts[1].(*syntax.Foreach)
@@ -55,7 +54,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	query := astquery.BareVariableName(outer.Value)
-	if badName(query) || query == values || query == queries || query == out {
+	if !astquery.OrdinaryLocalName(query) || query == values || query == queries || query == out {
 		return
 	}
 	materialized := ""
@@ -67,7 +66,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 		materialized = astquery.BareVariableName(local.Var)
-		if badName(materialized) || materialized == values || materialized == queries || materialized == out || materialized == query {
+		if !astquery.OrdinaryLocalName(materialized) || materialized == values || materialized == queries || materialized == out || materialized == query {
 			return
 		}
 		sliceExpr = local.Value

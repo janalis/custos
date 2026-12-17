@@ -41,8 +41,8 @@ func candidate(ctx *analysis.Context, n syntax.Node) (*syntax.Foreach, []*syntax
 	if len(args) != 3 {
 		return nil, nil
 	}
-	loop := loopOf(call)
-	if loop != nil && conditional(loop) {
+	loop := astquery.EnclosingForeach(call)
+	if loop != nil && astquery.InsideConditional(loop) {
 		return nil, nil
 	}
 	if loop == nil || loop.ByRef {
@@ -74,25 +74,4 @@ func candidate(ctx *analysis.Context, n syntax.Node) (*syntax.Foreach, []*syntax
 		return nil, nil
 	}
 	return loop, args
-}
-
-func loopOf(n syntax.Node) *syntax.Foreach {
-	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		if l, ok := p.(*syntax.Foreach); ok {
-			return l
-		}
-	}
-	return nil
-}
-
-// conditional reports whether n sits on a conditional path of its callable;
-// such loops are not reported.
-func conditional(n syntax.Node) bool {
-	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		switch p.(type) {
-		case *syntax.If, *syntax.ElseIf, *syntax.Else, *syntax.Case:
-			return true
-		}
-	}
-	return false
 }

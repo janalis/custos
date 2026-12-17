@@ -138,7 +138,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		names = append(names, candidate)
 	}
 	for _, name := range names {
-		if name == "" || name == "this" || syntax.Superglobal(name) || roles[name] {
+		if !astquery.OrdinaryLocalName(name) || roles[name] {
 			return
 		}
 		roles[name] = true

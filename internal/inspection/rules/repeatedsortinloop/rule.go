@@ -30,7 +30,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	loop := loopOf(call)
+	loop := astquery.EnclosingForeach(call)
 	if loop == nil || loop.ByRef {
 		return
 	}
@@ -45,13 +45,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(call, "Sort the unchanged array once: O(n*m*log(m)) repeated sorting can become O(n+m*log(m)); preserve the empty-loop behavior.", indexedFix(ctx, loop, args[0].Value, call)...)
-}
-
-func loopOf(n syntax.Node) *syntax.Foreach {
-	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		if l, ok := p.(*syntax.Foreach); ok {
-			return l
-		}
-	}
-	return nil
 }

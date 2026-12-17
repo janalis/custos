@@ -19,20 +19,13 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedWindowMedian" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
-
-func integer(e syntax.Expr, raw string) bool {
-	lit, ok := e.(*syntax.Literal)
-	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 2 || fn.Body == nil || len(fn.Body.Stmts) != 3 {
 		return
 	}
 	for i, p := range fn.Params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || badName(p.Var.Name) {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 			return
 		}
 		typ, ok := p.Type.(*syntax.Name)
@@ -54,7 +47,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if badName(out) || out == input || out == width || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == input || out == width || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.For)
@@ -62,11 +55,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	start := astquery.PlainAssign(loop.Init[0])
-	if start == nil || !integer(start.Value, "0") {
+	if start == nil || !astquery.IntLiteral(start.Value, "0") {
 		return
 	}
 	index := astquery.BareVariableName(start.Var)
-	if badName(index) || index == input || index == width || index == out {
+	if !astquery.OrdinaryLocalName(index) || index == input || index == width || index == out {
 		return
 	}
 	condition, ok := loop.Cond[0].(*syntax.Binary)
@@ -94,7 +87,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	window := astquery.BareVariableName(fresh.Var)
-	if badName(window) || window == input || window == width || window == index || window == out {
+	if !astquery.OrdinaryLocalName(window) || window == input || window == width || window == index || window == out {
 		return
 	}
 	slice := semanticquery.GlobalCallArgs(ctx, fresh.Value, "array_slice", 3)
@@ -134,7 +127,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	division := semanticquery.GlobalCallArgs(ctx, middle.Dim, "intdiv", 2)
-	if len(division) != 2 || !integer(division[1], "2") {
+	if len(division) != 2 || !astquery.IntLiteral(division[1], "2") {
 		return
 	}
 	windowCount := semanticquery.GlobalCallArgs(ctx, division[0], "count", 1)

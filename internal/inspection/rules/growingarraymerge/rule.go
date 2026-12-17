@@ -39,7 +39,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if target == "" || astquery.BareVariableName(args[0].Value) != target {
 		return
 	}
-	loop := loopOf(call)
+	loop := astquery.EnclosingForeach(call)
 	if loop == nil || loop.ByRef || astquery.BareVariableName(loop.Value) == target || astquery.BareVariableName(loop.Key) == target || astquery.BareVariableName(loop.Expr) == target {
 		return
 	}
@@ -95,17 +95,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if retains {
 		return
 	}
-	value := string(ctx.File.Src[item.Value.Span().Start:item.Value.Span().End])
+	value := ctx.Text(item.Value)
 	replacement := "$" + target + "[] = " + value
 	fixes := []diagnostic.Fix{{Title: "Append the element directly", Edits: func() []diagnostic.TextEdit { return []diagnostic.TextEdit{{Span: a.Span(), NewText: replacement}} }}}
 	ctx.ReportNode(call, "Append the element directly: O(n²) accumulator copying becomes expected O(n) time with O(1) auxiliary space.", fixes...)
-}
-
-func loopOf(n syntax.Node) *syntax.Foreach {
-	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		if l, ok := p.(*syntax.Foreach); ok {
-			return l
-		}
-	}
-	return nil
 }

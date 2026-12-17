@@ -28,7 +28,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	p := fn.Params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(text(ctx, p.Type), "array") {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 		return
 	}
 	array := p.Var.Name
@@ -113,21 +113,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(outer, message, fixes...)
 }
 
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func integer(e syntax.Expr, value string) bool {
-	v, ok := e.(*syntax.Literal)
-	return ok && v.LitKind == syntax.LitInt && v.Raw == value
-}
-
 func counter(loop *syntax.For) (string, syntax.Expr) {
 	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
 		return "", nil
 	}
 	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !integer(init.Value, "0") {
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !astquery.IntLiteral(init.Value, "0") {
 		return "", nil
 	}
 	name := astquery.BareVariableName(init.Var)
@@ -144,7 +135,7 @@ func counter(loop *syntax.For) (string, syntax.Expr) {
 
 func minusOne(e syntax.Expr, count, outer string) bool {
 	b, ok := e.(*syntax.Binary)
-	if !ok || b.Op.Kind != syntax.TMinus || !integer(b.Right, "1") {
+	if !ok || b.Op.Kind != syntax.TMinus || !astquery.IntLiteral(b.Right, "1") {
 		return false
 	}
 	if outer == "" {
@@ -163,5 +154,5 @@ func cell(e syntax.Expr, array, counter string, next bool) bool {
 		return astquery.BareVariableName(c.Dim) == counter
 	}
 	b, ok := c.Dim.(*syntax.Binary)
-	return ok && b.Op.Kind == syntax.TPlus && astquery.BareVariableName(b.Left) == counter && integer(b.Right, "1")
+	return ok && b.Op.Kind == syntax.TPlus && astquery.BareVariableName(b.Left) == counter && astquery.IntLiteral(b.Right, "1")
 }

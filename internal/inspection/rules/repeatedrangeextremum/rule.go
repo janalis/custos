@@ -19,15 +19,13 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedRangeExtremum" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func badName(name string) bool        { return name == "" || name == "this" || syntax.Superglobal(name) }
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 2 || fn.Body == nil || len(fn.Body.Stmts) != 3 {
 		return
 	}
 	for _, p := range fn.Params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || badName(p.Var.Name) {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 			return
 		}
 		typ, ok := p.Type.(*syntax.Name)
@@ -45,7 +43,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if badName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == values || out == queries || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.Foreach)
@@ -53,7 +51,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	query := astquery.BareVariableName(loop.Value)
-	if badName(query) || query == values || query == queries || query == out {
+	if !astquery.OrdinaryLocalName(query) || query == values || query == queries || query == out {
 		return
 	}
 	statement := loop.Body

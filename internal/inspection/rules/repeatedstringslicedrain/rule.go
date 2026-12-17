@@ -22,11 +22,6 @@ func New() analysis.Rule              { return rule{} }
 func (rule) ID() string               { return "RepeatedStringSliceDrain" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
-func integer(e syntax.Expr, raw string) bool {
-	lit, ok := e.(*syntax.Literal)
-	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if ctx.PHP.Below(phpversion.PHP80) {
 		return
@@ -50,7 +45,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if out == "" || out == input || syntax.Superglobal(out) || out == "this" || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == input || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := fn.Body.Stmts[1].(*syntax.While)
@@ -77,7 +72,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	first, ok := appendExpr.Value.(*syntax.ArrayDimFetch)
-	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !integer(first.Dim, "0") {
+	if !ok || first.Curly || astquery.BareVariableName(first.Var) != input || !astquery.IntLiteral(first.Dim, "0") {
 		return
 	}
 	drain := astquery.PlainAssignStmt(body.Stmts[1])
@@ -100,7 +95,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		args = append(args, a.Value)
 	}
-	if astquery.BareVariableName(args[0]) != input || !integer(args[1], "1") {
+	if astquery.BareVariableName(args[0]) != input || !astquery.IntLiteral(args[1], "1") {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)

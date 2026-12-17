@@ -3,7 +3,17 @@ package astquery
 import (
 	"strconv"
 	"strings"
+
+	"github.com/janalis/custos/internal/php/syntax"
 )
+
+// IntLiteral reports whether e is an integer literal written exactly as raw
+// (`0`, `1`, …), without looking through parentheses: `0x0`, `0.0`, `(0)`
+// and `-1` do not match their decimal spelling.
+func IntLiteral(e syntax.Expr, raw string) bool {
+	literal, ok := e.(*syntax.Literal)
+	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
+}
 
 // ParseIntLiteral parses the source text of a PHP integer literal the way
 // PHP does: decimal, octal with a leading `0` or `0o`/`0O`, hexadecimal

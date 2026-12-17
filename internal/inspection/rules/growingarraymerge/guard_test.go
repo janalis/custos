@@ -24,10 +24,3 @@ func TestFixRequiresRecognizedResults(t *testing.T) {
 		}
 	}
 }
-
-func TestOutsideLoop(t *testing.T) {
-	f := syntax.ParseBest("shape.php", []byte("<?php array_merge([],[]);"), syntax.Options{})
-	if loopOf(f.Stmts[0]) != nil {
-		t.Fatal("loop outside scope")
-	}
-}

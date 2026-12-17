@@ -314,7 +314,255 @@ func astquery_ObservableSource(file *syntax.File) bool {
 		return found
 	}).(bool)
 }
+func astquery_IntLiteral(e syntax.Expr, raw string) bool {
+	v, ok := e.(*syntax.Literal)
+	return ok && v.LitKind == syntax.LitInt && v.Raw == raw
+}
+
+func astquery_IntLiteral(n syntax.Node, raw string) bool {
+	v, ok := n.(*syntax.Literal)
+	return ok && v.LitKind == syntax.LitInt && v.Raw == raw
+}
+
+func astquery_OrdinaryLocalName(name string) bool {
+	return name == "" || name == "this" || syntax.Superglobal(name)
+}
+
+func astquery_OrdinaryLocalName(name string) bool {
+	return name != "" && name != "this" && !syntax.Superglobal(name)
+}
+
+func astquery_LiteralIndex(e syntax.Expr, name, raw string) bool {
+	d, ok := e.(*syntax.ArrayDimFetch)
+	if !ok || d.Curly || astquery.BareVariableName(d.Var) != name {
+		return false
+	}
+	i, ok := d.Dim.(*syntax.Literal)
+	return ok && i.LitKind == syntax.LitInt && i.Raw == raw
+}
+
+func astquery_LiteralIndex(e syntax.Expr, name, raw string) bool {
+	fetch, ok := e.(*syntax.ArrayDimFetch)
+	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && integer(fetch.Dim, raw)
+}
+
+func astquery_LiteralIndex(e syntax.Expr, name, raw string) bool {
+	fetch, ok := e.(*syntax.ArrayDimFetch)
+	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.IntLiteral(fetch.Dim, raw)
+}
+
+func astquery_VariableIndex(e syntax.Expr, name, index string) bool {
+	fetch, ok := e.(*syntax.ArrayDimFetch)
+	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.BareVariableName(fetch.Dim) == index
+}
+
+func astquery_CountingLoop(loop *syntax.For, limit, start string) string {
+	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
+		return ""
+	}
+	init, ok := loop.Init[0].(*syntax.Assign)
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
+		return ""
+	}
+	if start == "" {
+		if !integer(init.Value, "0") {
+			return ""
+		}
+	} else if astquery.BareVariableName(init.Value) != start {
+		return ""
+	}
+	index := astquery.BareVariableName(init.Var)
+	cond, ok := loop.Cond[0].(*syntax.Binary)
+	if !ok || cond.Op.Kind != syntax.TLess || astquery.BareVariableName(cond.Left) != index || astquery.BareVariableName(cond.Right) != limit {
+		return ""
+	}
+	step, ok := loop.Loop[0].(*syntax.IncDec)
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
+		return ""
+	}
+	return index
+}
+
+func astquery_CountingLoop(loop *syntax.For, limit, start string) string {
+	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
+		return ""
+	}
+	init, ok := loop.Init[0].(*syntax.Assign)
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
+		return ""
+	}
+	if start == "" {
+		if !astquery.IntLiteral(init.Value, "0") {
+			return ""
+		}
+	} else if astquery.BareVariableName(init.Value) != start {
+		return ""
+	}
+	index := astquery.BareVariableName(init.Var)
+	cond, ok := loop.Cond[0].(*syntax.Binary)
+	if !ok || cond.Op.Kind != syntax.TLess || astquery.BareVariableName(cond.Left) != index || astquery.BareVariableName(cond.Right) != limit {
+		return ""
+	}
+	step, ok := loop.Loop[0].(*syntax.IncDec)
+	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
+		return ""
+	}
+	return index
+}
+
+func astquery_InclusiveWidth(e syntax.Expr, last, first string) bool {
+	sum, ok := e.(*syntax.Binary)
+	if !ok || sum.Op.Kind != syntax.TPlus || !integer(sum.Right, "1") {
+		return false
+	}
+	difference, ok := sum.Left.(*syntax.Binary)
+	return ok && difference.Op.Kind == syntax.TMinus && astquery.BareVariableName(difference.Left) == last && astquery.BareVariableName(difference.Right) == first
+}
+
+func astquery_InclusiveWidth(e syntax.Expr, last, first string) bool {
+	sum, ok := e.(*syntax.Binary)
+	if !ok || sum.Op.Kind != syntax.TPlus || !astquery.IntLiteral(sum.Right, "1") {
+		return false
+	}
+	difference, ok := sum.Left.(*syntax.Binary)
+	return ok && difference.Op.Kind == syntax.TMinus && astquery.BareVariableName(difference.Left) == last && astquery.BareVariableName(difference.Right) == first
+}
+
+func astquery_EnclosingForeach(n syntax.Node) *syntax.Foreach {
+	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
+		if loop, ok := p.(*syntax.Foreach); ok {
+			return loop
+		}
+	}
+	return nil
+}
+
+func astquery_InsideConditional(n syntax.Node) bool {
+	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
+		switch p.(type) {
+		case *syntax.If, *syntax.ElseIf, *syntax.Else, *syntax.Case:
+			return true
+		}
+	}
+	return false
+}
+
+func semanticquery_WrittenConst(ctx *analysis.Context, e syntax.Expr, name string) bool {
+	constant, ok := e.(*syntax.ConstFetch)
+	return ok && strings.EqualFold(ctx.Text(constant), name)
+}
+
+func semanticquery_ArrayInputCallable(ctx *analysis.Context, n syntax.Node) (*syntax.Block, *syntax.Param) {
+	if !ctx.PHP.AtLeast(phpversion.PHP80) {
+		return nil, nil
+	}
+	switch fn := n.(type) {
+	case *syntax.Function:
+		if fn.ByRef {
+			return nil, nil
+		}
+	case *syntax.Method:
+		if fn.ByRef {
+			return nil, nil
+		}
+	case *syntax.Closure:
+		if fn.ByRef {
+			return nil, nil
+		}
+		for _, capture := range fn.Uses {
+			if capture.ByRef {
+				return nil, nil
+			}
+		}
+	default:
+		return nil, nil
+	}
+	body := syntax.FuncLikeBody(n)
+	params := syntax.FuncLikeParams(n)
+	if body == nil || len(body.Stmts) != 4 || len(params) != 1 {
+		return nil, nil
+	}
+	p := params[0]
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
+		return nil, nil
+	}
+	return body, p
+}
+
+func semanticquery_RewritableRoles(ctx *analysis.Context, n syntax.Node, body *syntax.Block, loop *syntax.For, p *syntax.Param, roles []string) bool {
+	names := map[string]bool{}
+	for _, name := range roles {
+		if name == "" || name == "this" || syntax.Superglobal(name) || names[name] {
+			return false
+		}
+		names[name] = true
+	}
+	if closure, ok := n.(*syntax.Closure); ok {
+		for _, capture := range closure.Uses {
+			if capture.Var != nil && names[capture.Var.Name] {
+				return false
+			}
+		}
+	}
+	return semanticquery.LoopLocalUnmodifiedExcept(ctx, loop, p.Var, nil) && !astquery.HasComment(ctx.File, body.Span())
+}
+
+func semanticquery_RewritableRoles(ctx *analysis.Context, n syntax.Node, body *syntax.Block, loop *syntax.For, p *syntax.Param, roles []string) bool {
+	names := map[string]bool{}
+	for _, name := range roles {
+		if !astquery.OrdinaryLocalName(name) || names[name] {
+			return false
+		}
+		names[name] = true
+	}
+	if closure, ok := n.(*syntax.Closure); ok {
+		for _, capture := range closure.Uses {
+			if capture.Var != nil && names[capture.Var.Name] {
+				return false
+			}
+		}
+	}
+	return semanticquery.LoopLocalUnmodifiedExcept(ctx, loop, p.Var, nil) && !astquery.HasComment(ctx.File, body.Span())
+}
 `
+
+// spanSourceSlice reports whether node slices a file's source over one
+// node's span, `….File.Src[n.Span().Start:n.Span().End]`, which
+// analysis.Context.Text already returns (safely, and "" for a nil node).
+func spanSourceSlice(node ast.Node) bool {
+	slice, ok := node.(*ast.SliceExpr)
+	if !ok || slice.Slice3 {
+		return false
+	}
+	src, ok := slice.X.(*ast.SelectorExpr)
+	if !ok || src.Sel.Name != "Src" {
+		return false
+	}
+	if file, ok := src.X.(*ast.SelectorExpr); !ok || file.Sel.Name != "File" {
+		return false
+	}
+	low, high := spanBound(slice.Low, "Start"), spanBound(slice.High, "End")
+	return low != "" && low == high
+}
+
+// spanBound renders the receiver of `x.Span().field`, "" for anything else.
+func spanBound(e ast.Expr, field string) string {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != field {
+		return ""
+	}
+	call, ok := sel.X.(*ast.CallExpr)
+	if !ok || len(call.Args) != 0 {
+		return ""
+	}
+	span, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || span.Sel.Name != "Span" {
+		return ""
+	}
+	var out bytes.Buffer
+	_ = printer.Fprint(&out, token.NewFileSet(), span.X)
+	return out.String()
+}
 
 // copiedShapes maps the canonical form of each shared shape to the helper
 // to call instead.

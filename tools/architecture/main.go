@@ -187,6 +187,9 @@ func check(root string) ([]string, error) {
 						use(strings.TrimPrefix(imports[x.Name], "github.com/janalis/custos/")+"."+sel.Sel.Name, from)
 					}
 				}
+				if strings.HasPrefix(from, "internal/inspection/rules/") && spanSourceSlice(node) {
+					report("%s:%d: take a node's source with ctx.Text, not a slice of File.Src", rel, fset.Position(node.Pos()).Line)
+				}
 				if strings.HasPrefix(from, "internal/inspection/") && versionOrdering(node, imports) {
 					report("%s:%d: compare PHP versions with AtLeast or Below", rel, fset.Position(node.Pos()).Line)
 				}

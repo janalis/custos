@@ -33,7 +33,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	if !strings.EqualFold(text(ctx, fn.Params[0].Type), "string") || !strings.EqualFold(text(ctx, fn.Params[1].Type), "array") {
+	if !strings.EqualFold(ctx.Text(fn.Params[0].Type), "string") || !strings.EqualFold(ctx.Text(fn.Params[1].Type), "array") {
 		return
 	}
 	haystack := fn.Params[0].Var.Name
@@ -98,10 +98,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		fixes = []diagnostic.Fix{optimize(ctx, fn, haystack, input)}
 	}
 	ctx.ReportNode(loop, message, fixes...)
-}
-
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, haystack, input string) diagnostic.Fix {

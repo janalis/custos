@@ -16,7 +16,7 @@ func (rule) ID() string  { return "NestedLoopJoin" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KForeach} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	outer := n.(*syntax.Foreach)
-	if conditional(outer) {
+	if astquery.InsideConditional(outer) {
 		return
 	}
 	if outer.ByRef {
@@ -104,16 +104,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 func field(e syntax.Expr, name string) bool {
 	d, ok := e.(*syntax.ArrayDimFetch)
 	return ok && astquery.BareVariableName(d.Var) == name
-}
-
-// Conditional fallback paths retain the original algorithm for unsupported
-// values; they do not establish an indexable optimization opportunity.
-func conditional(n syntax.Node) bool {
-	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
-		switch p.(type) {
-		case *syntax.If, *syntax.ElseIf, *syntax.Else, *syntax.Case:
-			return true
-		}
-	}
-	return false
 }

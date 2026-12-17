@@ -40,7 +40,7 @@ func (subStrUsedAsStrPos) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || len(args) < 3 || len(args) > 4 { // D2
 		return
 	}
-	if lit, ok := args[1].(*syntax.Literal); !ok || lit.LitKind != syntax.LitInt || lit.Raw != "0" { // D3
+	if !astquery.IntLiteral(args[1], "0") { // D3
 		return
 	}
 	// D5

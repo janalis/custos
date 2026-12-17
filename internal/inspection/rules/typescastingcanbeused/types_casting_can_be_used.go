@@ -90,7 +90,7 @@ func (typesCastingCanBeUsed) checkCall(ctx *analysis.Context, call *syntax.FuncC
 	switch len(args) { // D2
 	case 1:
 	case 2:
-		if lit, ok := args[1].(*syntax.Literal); name != "intval" || !ok || lit.LitKind != syntax.LitInt || lit.Raw != "10" {
+		if name != "intval" || !astquery.IntLiteral(args[1], "10") {
 			return
 		}
 	default:

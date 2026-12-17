@@ -43,7 +43,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 		return nil, nil
 	}
 	p := params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(source(ctx, p.Type), "string") {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "string") {
 		return nil, nil
 	}
 	input := p.Var.Name
@@ -57,7 +57,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 		return nil, nil
 	}
 	bestInit := astquery.PlainAssignStmt(body.Stmts[1])
-	if bestInit == nil || !integer(bestInit.Value, "0") {
+	if bestInit == nil || !astquery.IntLiteral(bestInit.Value, "0") {
 		return nil, nil
 	}
 	best := astquery.BareVariableName(bestInit.Var)
@@ -65,7 +65,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 	if !ok {
 		return nil, nil
 	}
-	i := loopIndex(outer, size, "")
+	i := astquery.CountingLoop(outer, size, "")
 	if i == "" {
 		return nil, nil
 	}
@@ -86,7 +86,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 	if !ok {
 		return nil, nil
 	}
-	j := loopIndex(inner, size, i)
+	j := astquery.CountingLoop(inner, size, i)
 	if j == "" {
 		return nil, nil
 	}
@@ -115,11 +115,11 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 		return nil, nil
 	}
 	better, ok := choose.Cond.(*syntax.Binary)
-	if !ok || better.Op.Kind != syntax.TGreater || !windowLength(better.Left, j, i) || astquery.BareVariableName(better.Right) != best {
+	if !ok || better.Op.Kind != syntax.TGreater || !astquery.InclusiveWidth(better.Left, j, i) || astquery.BareVariableName(better.Right) != best {
 		return nil, nil
 	}
 	update := astquery.PlainAssignStmt(astquery.SoleStatement(choose.Body))
-	if update == nil || astquery.BareVariableName(update.Var) != best || !windowLength(update.Value, j, i) {
+	if update == nil || astquery.BareVariableName(update.Var) != best || !astquery.InclusiveWidth(update.Value, j, i) {
 		return nil, nil
 	}
 	ret, ok := body.Stmts[3].(*syntax.Return)
@@ -128,7 +128,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 	}
 	names := map[string]bool{}
 	for _, name := range []string{input, size, best, seen, i, j} {
-		if name == "" || name == "this" || syntax.Superglobal(name) || names[name] {
+		if !astquery.OrdinaryLocalName(name) || names[name] {
 			return nil, nil
 		}
 		names[name] = true
@@ -148,62 +148,12 @@ func inspect(ctx *analysis.Context, n syntax.Node) (syntax.Node, []diagnostic.Fi
 
 func seenByte(e syntax.Expr, seen, input, index string) bool {
 	fetch, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == seen && at(fetch.Dim, input, index)
+	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == seen && astquery.VariableIndex(fetch.Dim, input, index)
 }
 
 func trueConst(e syntax.Expr) bool {
 	constant, ok := e.(*syntax.ConstFetch)
 	return ok && strings.EqualFold(constant.Name.Value, "true")
-}
-
-func windowLength(e syntax.Expr, j, i string) bool {
-	sum, ok := e.(*syntax.Binary)
-	if !ok || sum.Op.Kind != syntax.TPlus || !integer(sum.Right, "1") {
-		return false
-	}
-	difference, ok := sum.Left.(*syntax.Binary)
-	return ok && difference.Op.Kind == syntax.TMinus && astquery.BareVariableName(difference.Left) == j && astquery.BareVariableName(difference.Right) == i
-}
-
-func source(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func integer(e syntax.Expr, raw string) bool {
-	literal, ok := e.(*syntax.Literal)
-	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
-}
-
-func at(e syntax.Expr, name, index string) bool {
-	fetch, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.BareVariableName(fetch.Dim) == index
-}
-
-func loopIndex(loop *syntax.For, limit, start string) string {
-	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
-		return ""
-	}
-	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
-		return ""
-	}
-	if start == "" {
-		if !integer(init.Value, "0") {
-			return ""
-		}
-	} else if astquery.BareVariableName(init.Value) != start {
-		return ""
-	}
-	index := astquery.BareVariableName(init.Var)
-	cond, ok := loop.Cond[0].(*syntax.Binary)
-	if !ok || cond.Op.Kind != syntax.TLess || astquery.BareVariableName(cond.Left) != index || astquery.BareVariableName(cond.Right) != limit {
-		return ""
-	}
-	step, ok := loop.Loop[0].(*syntax.IncDec)
-	if !ok || step.Op.Kind != syntax.TInc || astquery.BareVariableName(step.Var) != index {
-		return ""
-	}
-	return index
 }
 
 type namesKey struct{ scope syntax.Node }

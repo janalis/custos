@@ -28,11 +28,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(loop, message)
 }
 
-func integer(n syntax.Node, raw string) bool {
-	v, ok := n.(*syntax.Literal)
-	return ok && v.LitKind == syntax.LitInt && v.Raw == raw
-}
-
 func counter(loop *syntax.For, bound string) (string, syntax.Expr) {
 	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
 		return "", nil
@@ -71,7 +66,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.For, bool) {
 		return nil, false
 	}
 	total := astquery.PlainAssignStmt(fn.Body.Stmts[0])
-	if total == nil || !integer(total.Value, "0") {
+	if total == nil || !astquery.IntLiteral(total.Value, "0") {
 		return nil, false
 	}
 	size := astquery.PlainAssignStmt(fn.Body.Stmts[1])
@@ -91,7 +86,7 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.For, bool) {
 		return nil, false
 	}
 	i, start := counter(outer, astquery.BareVariableName(size.Var))
-	if i == "" || !integer(start, "0") {
+	if i == "" || !astquery.IntLiteral(start, "0") {
 		return nil, false
 	}
 	inner, ok := astquery.SoleStatement(outer.Body).(*syntax.For)
@@ -103,12 +98,12 @@ func recognize(ctx *analysis.Context, fn *syntax.Function) (*syntax.For, bool) {
 		return nil, false
 	}
 	plus, ok := start.(*syntax.Binary)
-	if !ok || plus.Op.Kind != syntax.TPlus || astquery.BareVariableName(plus.Left) != i || !integer(plus.Right, "1") {
+	if !ok || plus.Op.Kind != syntax.TPlus || astquery.BareVariableName(plus.Left) != i || !astquery.IntLiteral(plus.Right, "1") {
 		return nil, false
 	}
 	names := map[string]bool{}
 	for _, name := range []string{p.Var.Name, astquery.BareVariableName(total.Var), astquery.BareVariableName(size.Var), i, j} {
-		if name == "" || names[name] || syntax.Superglobal(name) || name == "this" {
+		if !astquery.OrdinaryLocalName(name) || names[name] {
 			return nil, false
 		}
 		names[name] = true

@@ -11,7 +11,7 @@ import (
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, array string, descending bool) diagnostic.Fix {
 	prefix := "__custosBubble"
-	for strings.Contains(text(ctx, fn), "$"+prefix) {
+	for strings.Contains(ctx.Text(fn), "$"+prefix) {
 		prefix += "_"
 	}
 	p, a := "$"+prefix, "$"+array

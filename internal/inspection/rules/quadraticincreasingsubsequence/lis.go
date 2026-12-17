@@ -41,7 +41,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	param := params[0]
-	if param.ByRef || param.Variadic || param.Default != nil || param.Var == nil || param.Type == nil || !strings.EqualFold(source(ctx, param.Type), "array") {
+	if param.ByRef || param.Variadic || param.Default != nil || param.Var == nil || param.Type == nil || !strings.EqualFold(ctx.Text(param.Type), "array") {
 		return nil
 	}
 	input := param.Var.Name
@@ -60,11 +60,11 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	}
 	lengths := astquery.BareVariableName(lengthsInit.Var)
 	fill := semanticquery.GlobalCallArgs(ctx, lengthsInit.Value, "array_fill", 3)
-	if fill == nil || !integer(fill[0], "0") || astquery.BareVariableName(fill[1]) != size || !integer(fill[2], "1") {
+	if fill == nil || !astquery.IntLiteral(fill[0], "0") || astquery.BareVariableName(fill[1]) != size || !astquery.IntLiteral(fill[2], "1") {
 		return nil
 	}
 	bestInit := astquery.PlainAssignStmt(body.Stmts[2])
-	if bestInit == nil || !integer(bestInit.Value, "0") {
+	if bestInit == nil || !astquery.IntLiteral(bestInit.Value, "0") {
 		return nil
 	}
 	best := astquery.BareVariableName(bestInit.Var)
@@ -98,15 +98,15 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	}
 	if both.Op.Kind == syntax.TBooleanAnd {
 		increasing, ok := both.Left.(*syntax.Binary)
-		if !ok || increasing.Op.Kind != syntax.TLess || !at(increasing.Left, input, j) || !at(increasing.Right, input, i) {
+		if !ok || increasing.Op.Kind != syntax.TLess || !astquery.VariableIndex(increasing.Left, input, j) || !astquery.VariableIndex(increasing.Right, input, i) {
 			return nil
 		}
 		longer, ok := both.Right.(*syntax.Binary)
-		if !ok || longer.Op.Kind != syntax.TGreater || !plusOne(longer.Left, lengths, j) || !at(longer.Right, lengths, i) {
+		if !ok || longer.Op.Kind != syntax.TGreater || !plusOne(longer.Left, lengths, j) || !astquery.VariableIndex(longer.Right, lengths, i) {
 			return nil
 		}
 		update := astquery.PlainAssignStmt(astquery.SoleStatement(guard.Body))
-		if update == nil || !at(update.Var, lengths, i) || !plusOne(update.Value, lengths, j) {
+		if update == nil || !astquery.VariableIndex(update.Var, lengths, i) || !plusOne(update.Value, lengths, j) {
 			return nil
 		}
 		selectBest, ok := outerBody[1].(*syntax.If)
@@ -114,11 +114,11 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 			return nil
 		}
 		better, ok := selectBest.Cond.(*syntax.Binary)
-		if !ok || better.Op.Kind != syntax.TGreater || !at(better.Left, lengths, i) || astquery.BareVariableName(better.Right) != best {
+		if !ok || better.Op.Kind != syntax.TGreater || !astquery.VariableIndex(better.Left, lengths, i) || astquery.BareVariableName(better.Right) != best {
 			return nil
 		}
 		saveBest := astquery.PlainAssignStmt(astquery.SoleStatement(selectBest.Body))
-		if saveBest == nil || astquery.BareVariableName(saveBest.Var) != best || !at(saveBest.Value, lengths, i) {
+		if saveBest == nil || astquery.BareVariableName(saveBest.Var) != best || !astquery.VariableIndex(saveBest.Value, lengths, i) {
 			return nil
 		}
 	} else if !maxUpdates(ctx, both, guard.Body, outerBody[1], input, lengths, best, i, j) {
@@ -130,7 +130,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	}
 	seen := map[string]bool{}
 	for _, name := range []string{input, size, lengths, best, i, j} {
-		if name == "" || name == "this" || syntax.Superglobal(name) || seen[name] {
+		if !astquery.OrdinaryLocalName(name) || seen[name] {
 			return nil
 		}
 		seen[name] = true
@@ -148,23 +148,9 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	return outer
 }
 
-func source(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func integer(e syntax.Expr, raw string) bool {
-	literal, ok := e.(*syntax.Literal)
-	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
-}
-
-func at(e syntax.Expr, name, index string) bool {
-	fetch, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.BareVariableName(fetch.Dim) == index
-}
-
 func plusOne(e syntax.Expr, name, index string) bool {
 	sum, ok := e.(*syntax.Binary)
-	return ok && sum.Op.Kind == syntax.TPlus && at(sum.Left, name, index) && integer(sum.Right, "1")
+	return ok && sum.Op.Kind == syntax.TPlus && astquery.VariableIndex(sum.Left, name, index) && astquery.IntLiteral(sum.Right, "1")
 }
 
 func loopIndex(loop *syntax.For, limit string) string {
@@ -172,7 +158,7 @@ func loopIndex(loop *syntax.For, limit string) string {
 		return ""
 	}
 	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !integer(init.Value, "0") {
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !astquery.IntLiteral(init.Value, "0") {
 		return ""
 	}
 	index := astquery.BareVariableName(init.Var)
@@ -188,15 +174,15 @@ func loopIndex(loop *syntax.For, limit string) string {
 }
 
 func maxUpdates(ctx *analysis.Context, condition *syntax.Binary, body, save syntax.Stmt, input, lengths, best, i, j string) bool {
-	if condition.Op.Kind != syntax.TLess || !at(condition.Left, input, j) || !at(condition.Right, input, i) {
+	if condition.Op.Kind != syntax.TLess || !astquery.VariableIndex(condition.Left, input, j) || !astquery.VariableIndex(condition.Right, input, i) {
 		return false
 	}
 	update := astquery.PlainAssignStmt(astquery.SoleStatement(body))
-	if update == nil || !at(update.Var, lengths, i) {
+	if update == nil || !astquery.VariableIndex(update.Var, lengths, i) {
 		return false
 	}
 	args := semanticquery.GlobalCallArgs(ctx, update.Value, "max", 2)
-	if args == nil || !at(args[0], lengths, i) || !plusOne(args[1], lengths, j) {
+	if args == nil || !astquery.VariableIndex(args[0], lengths, i) || !plusOne(args[1], lengths, j) {
 		return false
 	}
 	bestUpdate := astquery.PlainAssignStmt(save)
@@ -204,5 +190,5 @@ func maxUpdates(ctx *analysis.Context, condition *syntax.Binary, body, save synt
 		return false
 	}
 	bestArgs := semanticquery.GlobalCallArgs(ctx, bestUpdate.Value, "max", 2)
-	return bestArgs != nil && astquery.BareVariableName(bestArgs[0]) == best && at(bestArgs[1], lengths, i)
+	return bestArgs != nil && astquery.BareVariableName(bestArgs[0]) == best && astquery.VariableIndex(bestArgs[1], lengths, i)
 }

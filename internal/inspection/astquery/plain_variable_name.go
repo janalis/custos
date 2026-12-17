@@ -20,3 +20,10 @@ func VariableName(e syntax.Node) string {
 	name, _ := PlainVariableName(e)
 	return name
 }
+
+// OrdinaryLocalName reports whether name, the written name of a simple
+// variable, can be an ordinary local: not empty (a dynamic or malformed
+// variable), not `$this` and not a superglobal such as `$_GET`.
+func OrdinaryLocalName(name string) bool {
+	return name != "" && name != "this" && !syntax.Superglobal(name)
+}

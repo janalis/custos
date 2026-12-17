@@ -20,20 +20,14 @@ func (rule) ID() string  { return "RepeatedRangeKthSelection" }
 func (rule) Kinds() []syntax.NodeKind {
 	return []syntax.NodeKind{syntax.KFunction, syntax.KMethod, syntax.KClosure}
 }
-func (rule) Semantic()         {}
-func badName(name string) bool { return name == "" || name == "this" || syntax.Superglobal(name) }
-func integer(e syntax.Expr, raw string) bool {
-	lit, ok := e.(*syntax.Literal)
-	return ok && lit.LitKind == syntax.LitInt && lit.Raw == raw
-}
-
+func (rule) Semantic() {}
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	body, params, byRef := astquery.FunctionParts(n)
 	if byRef || len(params) != 2 || body == nil || len(body.Stmts) != 3 {
 		return
 	}
 	for _, p := range params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || badName(p.Var.Name) {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || !astquery.OrdinaryLocalName(p.Var.Name) {
 			return
 		}
 		typ, ok := p.Type.(*syntax.Name)
@@ -52,7 +46,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	out := astquery.BareVariableName(init.Var)
 	empty, ok := init.Value.(*syntax.Array)
-	if badName(out) || out == input || out == width || !ok || len(empty.Items) != 0 {
+	if !astquery.OrdinaryLocalName(out) || out == input || out == width || !ok || len(empty.Items) != 0 {
 		return
 	}
 	loop, ok := body.Stmts[1].(*syntax.Foreach)
@@ -60,7 +54,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	index := astquery.BareVariableName(loop.Value)
-	if badName(index) || index == input || index == width || index == out {
+	if !astquery.OrdinaryLocalName(index) || index == input || index == width || index == out {
 		return
 	}
 	loopBody, ok := loop.Body.(*syntax.Block)
@@ -72,11 +66,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	window := astquery.BareVariableName(fresh.Var)
-	if badName(window) || window == input || window == width || window == index || window == out {
+	if !astquery.OrdinaryLocalName(window) || window == input || window == width || window == index || window == out {
 		return
 	}
 	slice := semanticquery.GlobalCallArgs(ctx, fresh.Value, "array_slice", 3)
-	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input || !queryIndex(slice[1], index, "0") || !queryIndex(slice[2], index, "1") {
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input || !astquery.LiteralIndex(slice[1], index, "0") || !astquery.LiteralIndex(slice[2], index, "1") {
 		return
 	}
 	sorted, ok := loopBody.Stmts[1].(*syntax.ExprStmt)
@@ -107,7 +101,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok || middle.Curly || astquery.BareVariableName(middle.Var) != window {
 		return
 	}
-	if !queryIndex(middle.Dim, index, "2") {
+	if !astquery.LiteralIndex(middle.Dim, index, "2") {
 		return
 	}
 	ret, ok := body.Stmts[2].(*syntax.Return)
@@ -127,9 +121,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	ctx.ReportNode(loop, message)
-}
-
-func queryIndex(e syntax.Expr, name, raw string) bool {
-	d, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !d.Curly && astquery.BareVariableName(d.Var) == name && integer(d.Dim, raw)
 }

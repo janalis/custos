@@ -139,6 +139,31 @@ func TestLiteralIndex(t *testing.T) {
 	}
 }
 
+func TestIntLiteral(t *testing.T) {
+	f := parseShapes(t, `<?php f(0, 1, 0x0, 0.0, (0), -0, '0', $zero);`)
+	var got []bool
+	syntax.InspectFile(f, func(n syntax.Node) bool {
+		if call, ok := n.(*syntax.FuncCall); ok {
+			for _, a := range call.Args.Args {
+				got = append(got, IntLiteral(a.(*syntax.Arg).Value, "0"))
+			}
+		}
+		return true
+	})
+	want := []bool{true, false, false, false, false, false, false, false}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	if IntLiteral(nil, "0") {
+		t.Fatal("nil is no literal")
+	}
+}
+
 func TestDeclaresTicks(t *testing.T) {
 	cases := map[string]bool{
 		`<?php declare(TICKS=1); f();`:                     true,
@@ -171,5 +196,96 @@ func TestObservableSource(t *testing.T) {
 		if got := ObservableSource(f); got != want {
 			t.Errorf("%s (memoized): %v, want %v", src, got, want)
 		}
+	}
+}
+
+func callArgs(t *testing.T, src string) []syntax.Expr {
+	t.Helper()
+	var args []syntax.Expr
+	syntax.InspectFile(parseShapes(t, src), func(n syntax.Node) bool {
+		if call, ok := n.(*syntax.FuncCall); ok {
+			for _, a := range call.Args.Args {
+				args = append(args, a.(*syntax.Arg).Value)
+			}
+		}
+		return true
+	})
+	return args
+}
+
+func TestVariableIndex(t *testing.T) {
+	want := []bool{true, false, false, false, false}
+	for i, arg := range callArgs(t, `<?php f($q[$i], $q[$j], $r[$i], $q[0], $q);`) {
+		if got := VariableIndex(arg, "q", "i"); got != want[i] {
+			t.Errorf("argument %d: got %v", i, got)
+		}
+	}
+}
+
+func TestInclusiveWidth(t *testing.T) {
+	want := []bool{true, false, false, false, false, false}
+	for i, arg := range callArgs(t, `<?php f($j - $i + 1, $j - $i + 2, $j + $i + 1, $i - $j + 1, $j - $i - 1, $j);`) {
+		if got := InclusiveWidth(arg, "j", "i"); got != want[i] {
+			t.Errorf("argument %d: got %v", i, got)
+		}
+	}
+}
+
+func TestCountingLoop(t *testing.T) {
+	cases := map[string]string{
+		`for ($i = 0; $i < $n; $i++) {}`:         "i",
+		`for ($j = $i; $j < $n; $j++) {}`:        "",
+		`for ($i = 1; $i < $n; $i++) {}`:         "",
+		`for ($i = 0, $k = 0; $i < $n; $i++) {}`: "",
+		`for ($i =& $z; $i < $n; $i++) {}`:       "",
+		`for ($i += 0; $i < $n; $i++) {}`:        "",
+		`for ($i = 0; $i <= $n; $i++) {}`:        "",
+		`for ($i = 0; $i < $m; $i++) {}`:         "",
+		`for ($i = 0; $k < $n; $i++) {}`:         "",
+		`for ($i = 0; $i < $n; $i--) {}`:         "",
+		`for ($i = 0; $i < $n; $k++) {}`:         "",
+		`for ($i = 0; $i < $n; $i += 1) {}`:      "",
+		`for (f(); $i < $n; $i++) {}`:            "",
+	}
+	for src, want := range cases {
+		loop := parseShapes(t, "<?php "+src).Stmts[0].(*syntax.For)
+		if got := CountingLoop(loop, "n", ""); got != want {
+			t.Errorf("%s: got %q, want %q", src, got, want)
+		}
+	}
+	loop := parseShapes(t, `<?php for ($j = $i; $j < $n; $j++) {}`).Stmts[0].(*syntax.For)
+	if CountingLoop(loop, "n", "i") != "j" || CountingLoop(loop, "n", "k") != "" {
+		t.Error("variable start")
+	}
+}
+
+func TestEnclosingScopes(t *testing.T) {
+	f := parseShapes(t, `<?php
+foreach ($a as $x) { if ($x) { f(1); } }
+function g() { switch ($y) { case 1: f(2); } f(3); }
+foreach ($a as $x) { $c = function () { f(4); }; }
+f(5);
+`)
+	var calls []*syntax.FuncCall
+	syntax.InspectFile(f, func(n syntax.Node) bool {
+		if call, ok := n.(*syntax.FuncCall); ok {
+			if _, name, _ := CallName(call); name == "f" {
+				calls = append(calls, call)
+			}
+		}
+		return true
+	})
+	loops := []bool{true, false, false, false, false}
+	conditional := []bool{true, true, false, false, false}
+	for i, call := range calls {
+		if got := EnclosingForeach(call) != nil; got != loops[i] {
+			t.Errorf("call %d: loop %v", i, got)
+		}
+		if got := InsideConditional(call); got != conditional[i] {
+			t.Errorf("call %d: conditional %v", i, got)
+		}
+	}
+	if len(calls) != 5 {
+		t.Fatalf("calls %d", len(calls))
 	}
 }

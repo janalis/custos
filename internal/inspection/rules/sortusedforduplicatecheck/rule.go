@@ -29,7 +29,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	p := fn.Params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(text(ctx, p.Type), "array") {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 		return
 	}
 	input := p.Var.Name
@@ -57,7 +57,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	init, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !one(init.Value) {
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual || !astquery.IntLiteral(init.Value, "1") {
 		return
 	}
 	index := astquery.BareVariableName(init.Var)
@@ -98,11 +98,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	hit, ok := astquery.SoleStatement(test.Body).(*syntax.Return)
-	if !ok || !truth(ctx, hit.Expr, "true") {
+	if !ok || !semanticquery.WrittenConst(ctx, hit.Expr, "true") {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
-	if !ok || !truth(ctx, ret.Expr, "false") {
+	if !ok || !semanticquery.WrittenConst(ctx, ret.Expr, "false") {
 		return
 	}
 	if astquery.HasComment(ctx.File, fn.Body.Span()) || astquery.DeclaresTicks(ctx.File) {
@@ -115,20 +115,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.ReportNode(call, message, fixes...)
 }
 
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func one(e syntax.Expr) bool {
-	v, ok := e.(*syntax.Literal)
-	return ok && v.LitKind == syntax.LitInt && v.Raw == "1"
-}
-
-func truth(ctx *analysis.Context, e syntax.Expr, value string) bool {
-	v, ok := e.(*syntax.ConstFetch)
-	return ok && strings.EqualFold(text(ctx, v), value)
-}
-
 func cell(e syntax.Expr, input, index string, previous bool) bool {
 	c, ok := e.(*syntax.ArrayDimFetch)
 	if !ok || c.Curly || astquery.BareVariableName(c.Var) != input {
@@ -138,7 +124,7 @@ func cell(e syntax.Expr, input, index string, previous bool) bool {
 		return astquery.BareVariableName(c.Dim) == index
 	}
 	b, ok := c.Dim.(*syntax.Binary)
-	return ok && b.Op.Kind == syntax.TMinus && astquery.BareVariableName(b.Left) == index && one(b.Right)
+	return ok && b.Op.Kind == syntax.TMinus && astquery.BareVariableName(b.Left) == index && astquery.IntLiteral(b.Right, "1")
 }
 
 func optimize(ctx *analysis.Context, fn *syntax.Function, input string) diagnostic.Fix {

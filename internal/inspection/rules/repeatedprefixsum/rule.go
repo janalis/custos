@@ -22,11 +22,6 @@ func (rule) ID() string               { return "RepeatedPrefixSum" }
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFunction} }
 func (rule) Semantic()                {}
 
-func literal(e syntax.Expr, raw string) bool {
-	v, ok := e.(*syntax.Literal)
-	return ok && v.LitKind == syntax.LitInt && v.Raw == raw
-}
-
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	fn := n.(*syntax.Function)
 	if fn.ByRef || len(fn.Params) != 1 || fn.Body == nil || len(fn.Body.Stmts) != 3 {
@@ -58,7 +53,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	start, ok := loop.Init[0].(*syntax.Assign)
-	if !ok || start.ByRef || start.Op.Kind != syntax.TEqual || !literal(start.Value, "1") {
+	if !ok || start.ByRef || start.Op.Kind != syntax.TEqual || !astquery.IntLiteral(start.Value, "1") {
 		return
 	}
 	counter := astquery.BareVariableName(start.Var)
@@ -90,7 +85,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	slice := semanticquery.GlobalCallArgs(ctx, sum[0], "array_slice", 3)
-	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input || !literal(slice[1], "0") || astquery.BareVariableName(slice[2]) != counter {
+	if len(slice) != 3 || astquery.BareVariableName(slice[0]) != input || !astquery.IntLiteral(slice[1], "0") || astquery.BareVariableName(slice[2]) != counter {
 		return
 	}
 	ret, ok := fn.Body.Stmts[2].(*syntax.Return)
@@ -110,7 +105,7 @@ func fix(ctx *analysis.Context, fn *syntax.Function, input string) []diagnostic.
 		}
 	}
 	prefix := "__custos"
-	for strings.Contains(string(ctx.File.Src[fn.Span().Start:fn.Span().End]), "$"+prefix) {
+	for strings.Contains(ctx.Text(fn), "$"+prefix) {
 		prefix += "_"
 	}
 	total, result, value := "$"+prefix+"Total", "$"+prefix+"Result", "$"+prefix+"Value"

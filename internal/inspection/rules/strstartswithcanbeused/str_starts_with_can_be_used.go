@@ -2,6 +2,7 @@ package strstartswithcanbeused
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -27,7 +28,7 @@ func (strStartsWithCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
-	if lit, ok := m.Other.(*syntax.Literal); !ok || lit.LitKind != syntax.LitInt || lit.Raw != "0" { // D4
+	if !astquery.IntLiteral(m.Other, "0") { // D4
 		return
 	}
 	semanticquery.ReportStrCallReplacement(ctx, m, "str_starts_with", m.Args[1], m.Cmp.Op.Kind == syntax.TIsNotIdentical) // D5

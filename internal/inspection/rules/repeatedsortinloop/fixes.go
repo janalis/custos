@@ -11,10 +11,6 @@ import (
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
-func source(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
 func fresh(ctx *analysis.Context, scope syntax.Node) string {
 	names := map[string]bool{}
 	syntax.Inspect(scope, func(n syntax.Node) bool {
@@ -56,8 +52,8 @@ func indexedFix(ctx *analysis.Context, loop *syntax.Foreach, target syntax.Expr,
 		return nil
 	}
 	p := fresh(ctx, scope)
-	operand := source(ctx, target)
-	original := source(ctx, call)
+	operand := ctx.Text(target)
+	original := ctx.Text(call)
 	key := "$k"
 	if operand == key {
 		key = "$i"

@@ -41,7 +41,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	for _, p := range params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(trieText(ctx, p.Type), "array") {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 			return nil
 		}
 	}
@@ -120,7 +120,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	names := []string{input, patterns, out, text, pattern, flag}
 	seen := map[string]bool{}
 	for _, name := range names {
-		if name == "" || name == "this" || syntax.Superglobal(name) || seen[name] {
+		if !astquery.OrdinaryLocalName(name) || seen[name] {
 			return nil
 		}
 		seen[name] = true
@@ -136,10 +136,6 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	return outer
-}
-
-func trieText(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
 }
 
 func trieBool(e syntax.Expr, want bool) bool {

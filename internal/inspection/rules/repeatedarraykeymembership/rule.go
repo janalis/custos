@@ -28,7 +28,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	for _, p := range fn.Params {
-		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(text(ctx, p.Type), "array") {
+		if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 			return
 		}
 	}
@@ -74,7 +74,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	args := semanticquery.GlobalCallArgs(ctx, membership, "in_array", 3)
-	if args == nil || astquery.BareVariableName(args[0]) != needle || !truth(ctx, args[2], "true") {
+	if args == nil || astquery.BareVariableName(args[0]) != needle || !semanticquery.WrittenConst(ctx, args[2], "true") {
 		return
 	}
 	keys := semanticquery.GlobalCallArgs(ctx, args[1], "array_keys", 1)
@@ -92,18 +92,9 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if ctx.PHP.AtLeast(phpversion.PHP80) {
 		indent := astquery.LineIndent(ctx.File.Src, membership.Span().Start)
 		indent += astquery.StepIndent(ctx.File, membership, indent)
-		fixes = []diagnostic.Fix{optimize(membership, needle, mapName, text(ctx, membership), indent)}
+		fixes = []diagnostic.Fix{optimize(membership, needle, mapName, ctx.Text(membership), indent)}
 	}
 	ctx.ReportNode(membership, message, fixes...)
-}
-
-func text(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func truth(ctx *analysis.Context, e syntax.Expr, value string) bool {
-	v, ok := e.(*syntax.ConstFetch)
-	return ok && strings.EqualFold(text(ctx, v), value)
 }
 
 func optimize(call *syntax.FuncCall, needle, mapName, original, indent string) diagnostic.Fix {

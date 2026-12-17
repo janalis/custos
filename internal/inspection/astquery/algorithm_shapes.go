@@ -79,8 +79,79 @@ func LiteralIndex(e syntax.Expr, name, raw string) bool {
 	if !ok || dim.Curly || BareVariableName(dim.Var) != name {
 		return false
 	}
-	index, ok := dim.Dim.(*syntax.Literal)
-	return ok && index.LitKind == syntax.LitInt && index.Raw == raw
+	return IntLiteral(dim.Dim, raw)
+}
+
+// VariableIndex reports whether e is `$name[$index]`: a bracket fetch on the
+// simple variable name with the simple variable index as its key.
+func VariableIndex(e syntax.Expr, name, index string) bool {
+	fetch, ok := e.(*syntax.ArrayDimFetch)
+	return ok && !fetch.Curly && BareVariableName(fetch.Var) == name && BareVariableName(fetch.Dim) == index
+}
+
+// CountingLoop returns the index variable of a loop written
+// `for ($i = start; $i < $limit; $i++)`, "" for any other header. An empty
+// start stands for the integer literal `0`, any other value for the simple
+// variable of that name.
+func CountingLoop(loop *syntax.For, limit, start string) string {
+	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
+		return ""
+	}
+	init, ok := loop.Init[0].(*syntax.Assign)
+	if !ok || init.ByRef || init.Op.Kind != syntax.TEqual {
+		return ""
+	}
+	if start == "" {
+		if !IntLiteral(init.Value, "0") {
+			return ""
+		}
+	} else if BareVariableName(init.Value) != start {
+		return ""
+	}
+	index := BareVariableName(init.Var)
+	cond, ok := loop.Cond[0].(*syntax.Binary)
+	if !ok || cond.Op.Kind != syntax.TLess || BareVariableName(cond.Left) != index || BareVariableName(cond.Right) != limit {
+		return ""
+	}
+	step, ok := loop.Loop[0].(*syntax.IncDec)
+	if !ok || step.Op.Kind != syntax.TInc || BareVariableName(step.Var) != index {
+		return ""
+	}
+	return index
+}
+
+// InclusiveWidth reports whether e is `$last - $first + 1`, the length of the
+// inclusive range between two simple variables.
+func InclusiveWidth(e syntax.Expr, last, first string) bool {
+	sum, ok := e.(*syntax.Binary)
+	if !ok || sum.Op.Kind != syntax.TPlus || !IntLiteral(sum.Right, "1") {
+		return false
+	}
+	difference, ok := sum.Left.(*syntax.Binary)
+	return ok && difference.Op.Kind == syntax.TMinus && BareVariableName(difference.Left) == last && BareVariableName(difference.Right) == first
+}
+
+// EnclosingForeach returns the innermost foreach loop around n within its
+// callable, nil when there is none.
+func EnclosingForeach(n syntax.Node) *syntax.Foreach {
+	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
+		if loop, ok := p.(*syntax.Foreach); ok {
+			return loop
+		}
+	}
+	return nil
+}
+
+// InsideConditional reports whether n sits inside an if, elseif or else
+// branch or a switch case of its callable.
+func InsideConditional(n syntax.Node) bool {
+	for p := n.Parent(); p != nil && !syntax.IsFuncLike(p); p = p.Parent() {
+		switch p.(type) {
+		case *syntax.If, *syntax.ElseIf, *syntax.Else, *syntax.Case:
+			return true
+		}
+	}
+	return false
 }
 
 type ticksKey struct{}

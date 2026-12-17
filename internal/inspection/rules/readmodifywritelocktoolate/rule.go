@@ -84,7 +84,7 @@ func readModifyWriteLockDelegated(ctx *analysis.Context, callee syntax.Expr, arg
 	if callee == nil || args == nil || args.Span().End > read.Span().Start {
 		return false
 	}
-	name := strings.ToLower(string(ctx.File.Src[callee.Span().Start:callee.Span().End]))
+	name := strings.ToLower(ctx.Text(callee))
 	if strings.Contains(name, "lock") && !strings.Contains(name, "unlock") {
 		return true
 	}
@@ -138,7 +138,7 @@ func readModifyWriteLockSpans(ctx *analysis.Context, write, read *syntax.FuncCal
 				delegated = delegated || readModifyWriteLockDelegated(ctx, call.Name, call.Args, read, path)
 			case handle == nil || (name != "flock" && name != "fclose"):
 			default:
-				key := string(ctx.File.Src[handle.Span().Start:handle.Span().End])
+				key := ctx.Text(handle)
 				// LOCK_UN (3) shares a bit with LOCK_EX (2), so compare the
 				// whole operation once the optional LOCK_NB (4) is masked out.
 				operation, known := semanticquery.FileLockOperation(ctx, semanticquery.CallArgument(call.Args, 1, "operation"))

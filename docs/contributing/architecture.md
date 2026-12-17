@@ -211,9 +211,14 @@ inspection needs it, then choose its owner by behavior:
 
 The written shapes the algorithm rules match (`astquery.BareVariableName`,
 `StatementList`, `SoleStatement`, `PlainAssign`, `PlainAssignStmt`,
-`FunctionParts`, `LiteralIndex`, `DeclaresTicks`, `ObservableSource`, and
-`semanticquery.GlobalCallArgs`) are shared once: `make architecture` reports
-a rule function that copies one of them, whatever its local names.
+`FunctionParts`, `IntLiteral`, `OrdinaryLocalName`, `LiteralIndex`,
+`VariableIndex`, `CountingLoop`, `InclusiveWidth`, `EnclosingForeach`,
+`InsideConditional`, `DeclaresTicks`, `ObservableSource`, and
+`semanticquery.GlobalCallArgs`, `WrittenConst`, `ArrayInputCallable`,
+`RewritableRoles`) are shared once: `make architecture` reports a rule
+function that copies one of them, whatever its local names. It also rejects
+a rule slicing `File.Src` over a node's span: `ctx.Text(n)` returns that
+text.
 
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include

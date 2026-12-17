@@ -41,7 +41,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	p := params[0]
-	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(source(ctx, p.Type), "array") {
+	if p.ByRef || p.Variadic || p.Default != nil || p.Var == nil || p.Type == nil || !strings.EqualFold(ctx.Text(p.Type), "array") {
 		return nil
 	}
 	input := p.Var.Name
@@ -93,7 +93,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	greater, ok := test.Cond.(*syntax.Binary)
-	if !ok || greater.Op.Kind != syntax.TGreater || !at(greater.Left, input, j) || !at(greater.Right, input, i) {
+	if !ok || greater.Op.Kind != syntax.TGreater || !astquery.VariableIndex(greater.Left, input, j) || !astquery.VariableIndex(greater.Right, input, i) {
 		return nil
 	}
 	matched := astquery.StatementList(test.Body)
@@ -101,7 +101,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 		return nil
 	}
 	save := astquery.PlainAssignStmt(matched[0])
-	if save == nil || astquery.BareVariableName(save.Var) != next || !at(save.Value, input, j) {
+	if save == nil || astquery.BareVariableName(save.Var) != next || !astquery.VariableIndex(save.Value, input, j) {
 		return nil
 	}
 	stop, ok := matched[1].(*syntax.Break)
@@ -122,7 +122,7 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	}
 	names := map[string]bool{}
 	for _, name := range []string{input, size, out, next, i, j} {
-		if name == "" || name == "this" || syntax.Superglobal(name) || names[name] {
+		if !astquery.OrdinaryLocalName(name) || names[name] {
 			return nil
 		}
 		names[name] = true
@@ -140,20 +140,6 @@ func inspect(ctx *analysis.Context, n syntax.Node) syntax.Node {
 	return outer
 }
 
-func source(ctx *analysis.Context, n syntax.Node) string {
-	return string(ctx.File.Src[n.Span().Start:n.Span().End])
-}
-
-func integer(e syntax.Expr, raw string) bool {
-	literal, ok := e.(*syntax.Literal)
-	return ok && literal.LitKind == syntax.LitInt && literal.Raw == raw
-}
-
-func at(e syntax.Expr, name, index string) bool {
-	fetch, ok := e.(*syntax.ArrayDimFetch)
-	return ok && !fetch.Curly && astquery.BareVariableName(fetch.Var) == name && astquery.BareVariableName(fetch.Dim) == index
-}
-
 func loopIndex(loop *syntax.For, limit, start string) string {
 	if len(loop.Init) != 1 || len(loop.Cond) != 1 || len(loop.Loop) != 1 {
 		return ""
@@ -163,7 +149,7 @@ func loopIndex(loop *syntax.For, limit, start string) string {
 		return ""
 	}
 	if start == "" {
-		if !integer(init.Value, "0") {
+		if !astquery.IntLiteral(init.Value, "0") {
 			return ""
 		}
 	} else if !nextIndex(init.Value, start) {
@@ -183,5 +169,5 @@ func loopIndex(loop *syntax.For, limit, start string) string {
 
 func nextIndex(e syntax.Expr, start string) bool {
 	sum, ok := e.(*syntax.Binary)
-	return ok && sum.Op.Kind == syntax.TPlus && astquery.BareVariableName(sum.Left) == start && integer(sum.Right, "1")
+	return ok && sum.Op.Kind == syntax.TPlus && astquery.BareVariableName(sum.Left) == start && astquery.IntLiteral(sum.Right, "1")
 }
