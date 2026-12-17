@@ -119,7 +119,7 @@ func (g *growthModel) collectionLiteralElements(c *scanCallable, array *syntax.A
 
 func collectionInitialPart(proof growthElements, container bool) growthPart {
 	proof.scalar = proof.scalar || proof.kind != 0
-	return growthPart{param: -1, arrayOnly: true, emptyArray: !proof.nonempty, consumerContainer: container, elements: map[string]growthElements{"": proof}, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}
+	return growthPart{param: -1, arrayOnly: true, emptyArray: !proof.nonempty, consumerContainer: container, elements: map[string]growthElements{"": proof}}
 }
 
 func (g *growthModel) checkCollectionConsumers(c *scanCallable, n syntax.Node, s growthState, loop syntax.Node, publish bool) {
@@ -469,7 +469,7 @@ func (g *growthModel) collectionGrowth(c *scanCallable, loop syntax.Node, s grow
 				}
 				proof.kind &= kind & elementEither
 				proof.scalar = proof.scalar && kind&elementScalarProof != 0
-				s[root][i].elements[key] = proof
+				s[root][i].setElement(key, proof)
 
 			}
 		}
@@ -494,10 +494,7 @@ func (g *growthModel) collectionAppended(a *syntax.Assign, s growthState) {
 		key := part.path + strings.TrimPrefix(path, part.location)
 		proof := part.elements[key]
 		proof.nonempty = true
-		if s[root][i].elements == nil {
-			s[root][i].elements = map[string]growthElements{}
-		}
-		s[root][i].elements[key] = proof
+		s[root][i].setElement(key, proof)
 
 	}
 }

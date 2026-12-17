@@ -188,7 +188,7 @@ func TestReductionGrowthStateAndBudget(t *testing.T) {
 	loop := c.body.Stmts[0]
 	state := growthState{"$a": {{arrayOnly: true, emptyArray: true, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}}}
 	state["$a"][0].elements = map[string]growthElements{"": {kind: elementEither}}
-	state["$a"][0].grown[""] = syntax.Span{Start: 1, End: 2}
+	state["$a"][0].grow("", syntax.Span{Start: 1, End: 2}, false)
 	grown := g.collectionGrowth(c, loop, state)
 	if grown["$a"][0].elements[""].kind != 0 {
 		t.Fatal("incremented elements lost the conservative invalidation", grown)
@@ -207,7 +207,7 @@ func TestReductionGrowthStateAndBudget(t *testing.T) {
 	})
 	g.appends[helper.key] = []growthAppend{{param: 0, site: site}}
 	carrier := collectionInitialPart(growthElements{kind: elementEither}, false)
-	carrier.grown[""] = syntax.Span{Start: 1, End: 2}
+	carrier.grow("", syntax.Span{Start: 1, End: 2}, false)
 	grown = g.collectionGrowth(c, c.body.Stmts[0], growthState{"$a": {carrier}})
 	if grown["$a"][0].elements[""].kind != elementInt {
 		t.Fatal("known helper append domain", grown)
@@ -222,7 +222,7 @@ func TestReductionNonemptyForwardedRequirement(t *testing.T) {
 	g, c, e := reductionModel(t, `<?php function probe(array $a){return min($a);}`)
 	part := collectionInitialPart(growthElements{kind: elementInt}, false)
 	part.param = 0
-	part.grown[""] = syntax.Span{Start: 1, End: 2}
+	part.grow("", syntax.Span{Start: 1, End: 2}, false)
 	g.processConsumer(c, e, []growthPart{part}, &syntax.For{}, true, GrowingCollectionAggregate, "min", growthConsumerOptions{nonempty: true})
 	if len(g.facts[c.file.Path]) != 0 {
 		t.Fatal("an empty first call cannot establish repeated min work", g.facts)
@@ -292,7 +292,7 @@ func TestReductionRemainingProofBoundaries(t *testing.T) {
 	}
 	g, c, _ = reductionModel(t, `<?php function probe($items){$a=[];foreach($items as$v){$a[]=1;array_sum($a);}}`)
 	carrier := collectionInitialPart(growthElements{kind: elementEither}, false)
-	carrier.grown[""] = syntax.Span{Start: 1, End: 2}
+	carrier.grow("", syntax.Span{Start: 1, End: 2}, false)
 	g.budget = 0
 	g.collectionGrowth(c, c.body.Stmts[1], growthState{"$a": {carrier}})
 	if g.budget >= 0 {

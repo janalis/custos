@@ -1,6 +1,7 @@
 package complexity
 
 import (
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -111,28 +112,50 @@ func growBelow(path, parent string) bool {
 	return path == parent || strings.HasPrefix(path, parent+"/")
 }
 
+// growCopy copies parts with maps of their own. An empty map stays nil
+// (most are): the setters below create one on first write.
 func growCopy(parts []growthPart) []growthPart {
 	out := make([]growthPart, len(parts))
 	for i, p := range parts {
 		out[i] = p
-		out[i].elements = map[string]growthElements{}
-		for key, proof := range p.elements {
-			out[i].elements[key] = proof
-		}
-		out[i].excluded = map[string]bool{}
-		out[i].grown = map[string]syntax.Span{}
-		out[i].growthNonempty = map[string]bool{}
-		for key, value := range p.growthNonempty {
-			out[i].growthNonempty[key] = value
-		}
-		for key, v := range p.excluded {
-			out[i].excluded[key] = v
-		}
-		for key, v := range p.grown {
-			out[i].grown[key] = v
-		}
+		out[i].elements = growMap(p.elements)
+		out[i].excluded = growMap(p.excluded)
+		out[i].grown = growMap(p.grown)
+		out[i].growthNonempty = growMap(p.growthNonempty)
 	}
 	return out
+}
+
+func growMap[V any](m map[string]V) map[string]V {
+	if len(m) == 0 {
+		return nil
+	}
+	return maps.Clone(m)
+}
+
+func (p *growthPart) setElement(key string, proof growthElements) {
+	if p.elements == nil {
+		p.elements = map[string]growthElements{}
+	}
+	p.elements[key] = proof
+}
+
+func (p *growthPart) exclude(key string) {
+	if p.excluded == nil {
+		p.excluded = map[string]bool{}
+	}
+	p.excluded[key] = true
+}
+
+func (p *growthPart) grow(key string, at syntax.Span, nonempty bool) {
+	if p.grown == nil {
+		p.grown = map[string]syntax.Span{}
+	}
+	if p.growthNonempty == nil {
+		p.growthNonempty = map[string]bool{}
+	}
+	p.grown[key] = at
+	p.growthNonempty[key] = nonempty
 }
 
 func growClone(s growthState) growthState {
@@ -190,7 +213,7 @@ func (g *growthModel) value(c *scanCallable, e syntax.Expr, s growthState) []gro
 	switch x := e.(type) {
 	case *syntax.Literal:
 		if x.LitKind == syntax.LitString {
-			return []growthPart{{param: -1, stringOnly: true, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}}
+			return []growthPart{{param: -1, stringOnly: true}}
 		}
 	case *syntax.Array:
 		relevant := g.collectionRelevant(c)
@@ -226,7 +249,7 @@ func (g *growthModel) value(c *scanCallable, e syntax.Expr, s growthState) []gro
 				out = append(out, collectionInitialPart(proof, true))
 			}
 		} else if len(out) == 0 {
-			out = []growthPart{{param: -1, arrayOnly: true, emptyArray: len(x.Items) == 0, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}}
+			out = []growthPart{{param: -1, arrayOnly: true, emptyArray: len(x.Items) == 0}}
 		}
 		return out
 	case *syntax.Binary:
@@ -255,10 +278,10 @@ func (g *growthModel) value(c *scanCallable, e syntax.Expr, s growthState) []gro
 				parts[i].location = ret.location + parts[i].location
 				parts[i].conditional = parts[i].conditional || ret.conditional || g.conditional(c, e)
 				if g.conditional(c, e) {
-					parts[i].excluded["?dispatch"] = true
+					parts[i].exclude("?dispatch")
 				}
 				for _, p := range ret.excluded {
-					parts[i].excluded[base+p] = true
+					parts[i].exclude(base + p)
 				}
 			}
 			out = append(out, parts...)
@@ -456,8 +479,7 @@ func (g *growthModel) mutations(c *scanCallable, loop syntax.Node, s growthState
 			for path, span := range paths {
 				if growBelow(path, parts[i].location) {
 					key := parts[i].path + strings.TrimPrefix(path, parts[i].location)
-					parts[i].grown[key] = span
-					parts[i].growthNonempty[key] = nonempty[root][path]
+					parts[i].grow(key, span, nonempty[root][path])
 				}
 			}
 		}
@@ -483,7 +505,7 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 				root := "$" + capture.Var.Name
 				for i := range s[root] {
 					s[root][i].conditional = true
-					s[root][i].excluded["?reference-effects"] = true
+					s[root][i].exclude("?reference-effects")
 				}
 			}
 		}
@@ -521,7 +543,7 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 			if changed {
 				for i := range parts {
 					parts[i].conditional = true
-					parts[i].excluded["?configured-exclusion"] = true
+					parts[i].exclude("?configured-exclusion")
 				}
 				s[root] = parts
 			}
@@ -606,7 +628,7 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 					if root := scanRoot(dim.Var); root != "" {
 						for i := range s[root] {
 							s[root][i].conditional = true
-							s[root][i].excluded["?configured-exclusion"] = true
+							s[root][i].exclude("?configured-exclusion")
 						}
 						continue
 					}
@@ -623,7 +645,7 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 					continue
 				}
 				if growBelow(path, part.location) {
-					part.excluded[part.path+strings.TrimPrefix(path, part.location)] = true
+					part.exclude(part.path + strings.TrimPrefix(path, part.location))
 				}
 				parts = append(parts, part)
 			}
@@ -683,12 +705,12 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 				for i := range parts {
 					parts[i].conditional = parts[i].conditional || sink.conditional || g.conditional(c, e)
 					if g.conditional(c, e) {
-						parts[i].excluded["?dispatch"] = true
+						parts[i].exclude("?dispatch")
 					}
 					base := parts[i].path
 					parts[i].path += sink.path
 					for _, path := range sink.excluded {
-						parts[i].excluded[base+path] = true
+						parts[i].exclude(base + path)
 					}
 				}
 				if sink.kind != "" {
@@ -728,7 +750,7 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 						if root, _, ok := growPath(arg); ok {
 							for j := range s[root] {
 								s[root][j].conditional = true
-								s[root][j].excluded["?configured-exclusion"] = true
+								s[root][j].exclude("?configured-exclusion")
 							}
 						}
 						continue
@@ -739,7 +761,7 @@ func (g *growthModel) walk(c *scanCallable, n syntax.Node, s growthState, loop s
 							for j := range parts {
 								clear(parts[j].grown)
 								parts[j].conditional = true
-								parts[j].excluded["?reference-effects"] = true
+								parts[j].exclude("?reference-effects")
 							}
 							s[root] = parts
 						} else {
@@ -816,7 +838,7 @@ func growthRun(m *scanModel, plan *scanPlan, keys []string) growthResult {
 				if typ, ok := p.Type.(*syntax.Name); ok && strings.EqualFold(typ.Value, "array") {
 					isArray = true
 				}
-				s["$"+p.Var.Name] = []growthPart{{param: i, stringOnly: isString, arrayOnly: isArray, excluded: map[string]bool{}, grown: map[string]syntax.Span{}}}
+				s["$"+p.Var.Name] = []growthPart{{param: i, stringOnly: isString, arrayOnly: isArray}}
 			}
 			g.budget = 8192
 			// A walk out of budget publishes nothing: facts it merged into
