@@ -493,8 +493,9 @@ func baselinePath(cfg *config.Config) string {
 	return filepath.Join(cfg.Root, cfg.Baseline)
 }
 
-// loadBaseline reads cfg's baseline. An unreadable one is reported and
-// ignored, so the editor still shows every finding rather than none.
+// loadBaseline reads cfg's baseline. An unreadable one is shown to the
+// user and ignored, so the editor still shows every finding rather than
+// none (`custos analyse` fails on it instead).
 func (s *Server) loadBaseline(cfg *config.Config) *baseline.Baseline {
 	path := baselinePath(cfg)
 	if path == "" {
@@ -503,6 +504,7 @@ func (s *Server) loadBaseline(cfg *config.Config) *baseline.Baseline {
 	bl, err := loadBaselineFile(path)
 	if err != nil {
 		s.logf("baseline: %v", err)
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 2, "message": "custos: baseline ignored: " + err.Error()})
 		return nil
 	}
 	return bl

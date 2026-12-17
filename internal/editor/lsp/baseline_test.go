@@ -79,6 +79,9 @@ func TestBaselineHidesKnownFindings(t *testing.T) {
 	write("bl.json", "{")
 	_ = cl.c.notify("workspace/didChangeWatchedFiles", changed)
 	cl.logContaining("baseline:")
+	if m := cl.waitFor("showMessage", func(m *message) bool { return m.Method == "window/showMessage" }); !strings.Contains(string(m.Params), "baseline ignored") {
+		t.Fatalf("message: %s", m.Params)
+	}
 	cl.diagsN(uri, 2)
 }
 

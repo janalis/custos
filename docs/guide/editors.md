@@ -64,7 +64,8 @@ the cross-file flow in the order the last run saved, and saves its own.
 The server uses the first workspace folder and finds the
 [project root](./configuration#project-root) from it, like the CLI does from
 its start directory. It reads `custos.json` there and applies the project
-baseline, so the editor shows the same findings as `custos analyse`.
+baseline, so the editor shows the same findings as `custos analyse`. A
+baseline it cannot read is ignored with a warning, and every finding shows.
 
 Editors may override settings with `initializationOptions`, or later with
 the `settings` of `workspace/didChangeConfiguration`, which replace them.
