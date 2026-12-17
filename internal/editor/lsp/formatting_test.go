@@ -168,13 +168,13 @@ func TestFormattingFollowsPint(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + pint, "type": 2}}})
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for id := 3; ; id++ {
 		got := applyEdits(src, cl.formatEdits(id, "textDocument/formatting", map[string]any{"textDocument": doc}))
 		if strings.Contains(got, "$b.$c") {
 			break
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatalf("laravel after the change: %s", got)
 		}
 		time.Sleep(10 * time.Millisecond)

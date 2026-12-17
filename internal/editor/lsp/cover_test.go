@@ -37,7 +37,7 @@ func useRules(t testing.TB, rs ...analysis.Rule) {
 // waitFor returns the next message matching pred.
 func (cl *client) waitFor(what string, pred func(*message) bool) *message {
 	cl.t.Helper()
-	timeout := time.After(testbudget.Of(5 * time.Second))
+	timeout := testbudget.After(5 * time.Second)
 	for {
 		select {
 		case m, ok := <-cl.out:
@@ -504,7 +504,7 @@ func whiteBox(t testing.TB, dir string, w io.Writer, rs ...analysis.Rule) *Serve
 func quiet(t testing.TB, s *Server) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	deadline := testbudget.NewDeadline(10 * time.Second)
 	for {
 		armed := false
 		s.mu.Lock()
@@ -532,7 +532,7 @@ func quiet(t testing.TB, s *Server) {
 		if !armed && !busy {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Error("the server's background work never ended")
 			return
 		}

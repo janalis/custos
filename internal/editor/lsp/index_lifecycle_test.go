@@ -455,7 +455,7 @@ func TestScopeChangeRebuildsTheIndex(t *testing.T) {
 	if err := s.configure(); err != nil { // builds it again on its own
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	deadline := testbudget.NewDeadline(10 * time.Second)
 	for {
 		s.mu.Lock()
 		ix, indexing := s.index, s.indexing
@@ -466,7 +466,7 @@ func TestScopeChangeRebuildsTheIndex(t *testing.T) {
 			}
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("excluding a folder did not build the index again")
 		}
 		time.Sleep(time.Millisecond)
@@ -606,7 +606,7 @@ func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
 // waitIndex waits for a background index build to publish an index.
 func waitIndex(t *testing.T, s *Server) *index.Index {
 	t.Helper()
-	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	deadline := testbudget.NewDeadline(10 * time.Second)
 	for {
 		s.mu.Lock()
 		ix, indexing := s.index, s.indexing
@@ -614,7 +614,7 @@ func waitIndex(t *testing.T, s *Server) *index.Index {
 		if ix != nil && !indexing {
 			return ix
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("no index was built")
 		}
 		time.Sleep(time.Millisecond)
@@ -937,7 +937,7 @@ func TestParseOptionsChangeRebuildsTheIndex(t *testing.T) {
 	if stale {
 		t.Fatal("summaries read the old way stay in use")
 	}
-	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	deadline := testbudget.NewDeadline(10 * time.Second)
 	for {
 		s.mu.Lock()
 		ix, indexing := s.index, s.indexing
@@ -948,7 +948,7 @@ func TestParseOptionsChangeRebuildsTheIndex(t *testing.T) {
 			}
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("turning short open tags on did not build the index again")
 		}
 		time.Sleep(time.Millisecond)
@@ -1028,7 +1028,7 @@ func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
 		}()
 		select {
 		case <-returned:
-		case <-time.After(testbudget.Of(5 * time.Second)):
+		case <-testbudget.After(5 * time.Second):
 			close(release)
 			t.Fatal("the pause waited for the other documents")
 		}
@@ -1090,7 +1090,7 @@ func TestClosingAnEditedTemplateReturnsFirst(t *testing.T) {
 			}()
 			select {
 			case <-closed:
-			case <-time.After(testbudget.Of(5 * time.Second)):
+			case <-testbudget.After(5 * time.Second):
 				t.Fatal("closing waited for the documents to be analyzed again")
 			}
 			close(release)

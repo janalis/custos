@@ -45,3 +45,24 @@ func TestCalibrateMemory(t *testing.T) {
 		}
 	}
 }
+
+func TestAfter(t *testing.T) {
+	start := time.Now()
+	<-After(time.Millisecond)
+	if time.Since(start) < time.Millisecond {
+		t.Error("After fired early")
+	}
+}
+
+func TestDeadline(t *testing.T) {
+	l := NewDeadline(time.Millisecond)
+	if l.Passed() {
+		t.Fatal("passed at once")
+	}
+	for !l.Passed() {
+		time.Sleep(time.Millisecond)
+	}
+	if l.scaled < time.Millisecond || !l.Passed() {
+		t.Fatalf("scaled %v", l.scaled)
+	}
+}

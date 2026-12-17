@@ -282,7 +282,7 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 		select {
 		case path := <-updated:
 			got = append(got, path)
-		case <-time.After(testbudget.Of(5 * time.Second)):
+		case <-testbudget.After(5 * time.Second):
 			t.Fatalf("updated: %v", got)
 		}
 	}
@@ -1743,7 +1743,7 @@ func TestFileEventsInOrder(t *testing.T) {
 // waitFileChanges waits until the file events queued are applied.
 func waitFileChanges(t testing.TB, s *Server) {
 	t.Helper()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.diskQueueMu.Lock()
 		idle := !s.diskWorking
@@ -1751,7 +1751,7 @@ func waitFileChanges(t testing.TB, s *Server) {
 		if idle {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("the file events were never applied")
 		}
 		time.Sleep(time.Millisecond)
@@ -1972,7 +1972,7 @@ func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
 	}()
 	select {
 	case <-closed:
-	case <-time.After(testbudget.Of(5 * time.Second)):
+	case <-testbudget.After(5 * time.Second):
 		t.Fatal("closing waited for the documents to be analyzed again")
 	}
 	close(release)

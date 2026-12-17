@@ -98,7 +98,7 @@ func TestAssertionModeOwnsIndexBuild(t *testing.T) {
 				t.Helper()
 				select {
 				case <-ch:
-				case <-time.After(testbudget.Of(5 * time.Second)):
+				case <-testbudget.After(5 * time.Second):
 					t.Fatal("index build did not reach checkpoint")
 				}
 			}
@@ -131,8 +131,8 @@ func TestAssertionModeOwnsIndexBuild(t *testing.T) {
 				t.Fatalf("stale build stole latest state: indexing=%v queued=%d", indexing, queued)
 			}
 			close(releaseLatest)
-			deadline := time.Now().Add(testbudget.Of(5 * time.Second))
-			for time.Now().Before(deadline) {
+			deadline := testbudget.NewDeadline(5 * time.Second)
+			for !deadline.Passed() {
 				s.mu.Lock()
 				done := !s.indexing && s.index != nil && s.index.Class("Changed", s.cfg.PHP) != nil && len(s.pending) == 0 && !s.cfg.Flow.Assertions
 				s.mu.Unlock()

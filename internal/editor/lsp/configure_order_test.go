@@ -58,7 +58,7 @@ func TestConfigureKeepsTheOrderOfFileChanges(t *testing.T) {
 // replayed (under diskMu), and the file event worker to be idle.
 func waitBuilt(t testing.TB, s *Server) {
 	t.Helper()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy := s.indexing
@@ -66,7 +66,7 @@ func waitBuilt(t testing.TB, s *Server) {
 		if !busy {
 			break
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("the build never ended")
 		}
 		time.Sleep(time.Millisecond)

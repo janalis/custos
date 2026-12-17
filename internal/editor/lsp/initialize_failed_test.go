@@ -21,7 +21,7 @@ func initializeShowing(cl *client, params map[string]any) (shown string, res *me
 	if err := cl.c.write(&message{ID: &raw, Method: "initialize", Params: b}); err != nil {
 		cl.t.Fatal(err)
 	}
-	timeout := time.After(testbudget.Of(5 * time.Second))
+	timeout := testbudget.After(5 * time.Second)
 	for {
 		select {
 		case m, ok := <-cl.out:

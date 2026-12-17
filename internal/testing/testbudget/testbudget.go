@@ -25,6 +25,8 @@ const chaseReference = 6 * time.Millisecond
 // build, and by coverFactor in a coverage build. It calibrates on every call (about 30 ms), so call
 // it right after the timed work: the load then is the load the work ran
 // under, not that of a quieter moment earlier in the run.
+// A wait that normally ends well within its limit uses After or Deadline,
+// which calibrate only once the plain limit has passed.
 //
 // The machine's speed is the slower of two workloads: arithmetic, and
 // reading memory out of cache. A machine can be fast at one and slow at
@@ -32,6 +34,40 @@ const chaseReference = 6 * time.Millisecond
 func Of(d time.Duration) time.Duration {
 	f := max(scale(calibrate(), reference), scale(calibrateMemory(), chaseReference))
 	return time.Duration(float64(d) * f * raceFactor * coverFactor(testing.CoverMode()))
+}
+
+// After is time.After(Of(d)) for a wait that normally ends well within
+// d: it calibrates only once d has passed (most waits never pay for it),
+// then waits out the rest of the scaled budget, measured under the load
+// of that moment.
+func After(d time.Duration) <-chan time.Time {
+	ch := make(chan time.Time, 1)
+	time.AfterFunc(d, func() {
+		time.AfterFunc(Of(d)-d, func() { ch <- time.Now() })
+	})
+	return ch
+}
+
+// Deadline limits a polling loop to Of(d) from its creation, calibrating
+// only once d has passed (see After). It is not safe for concurrent use.
+type Deadline struct {
+	start     time.Time
+	d, scaled time.Duration
+}
+
+// NewDeadline starts a Deadline of d.
+func NewDeadline(d time.Duration) *Deadline { return &Deadline{start: time.Now(), d: d} }
+
+// Passed reports whether the limit is over.
+func (l *Deadline) Passed() bool {
+	elapsed := time.Since(l.start)
+	if elapsed < l.d {
+		return false
+	}
+	if l.scaled == 0 {
+		l.scaled = Of(l.d)
+	}
+	return elapsed >= l.scaled
 }
 
 // coverFactor scales budgets when tests record coverage (mode is not

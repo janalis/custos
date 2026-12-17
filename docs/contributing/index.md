@@ -263,6 +263,9 @@ prints every count and remaining finding for scripts:
   and watch allocations (`-benchmem`). Timing limits in tests use
   `testbudget.Of(d)`, which scales with machine load, and time compute-bound
   work with `testbudget.CPU()` (process CPU time) rather than the wall clock.
+  Waits for an event that normally comes well within the limit use
+  `testbudget.After(d)` or `testbudget.NewDeadline(d)`, which measure the
+  load only once `d` has passed (`Of` costs about 30 ms a call).
 - **Test files are named after what they test.** A package's benchmarks live
   in `bench_test.go` and a file holding only fuzz tests is `fuzz_test.go`;
   `make architecture` rejects numbered or work-round names such as

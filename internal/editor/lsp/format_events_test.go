@@ -667,9 +667,9 @@ func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
 	})
 	// The world change started the build again on its own goroutine; once
 	// it ends (its analysis too), the configuring it put off runs.
-	deadline := time.Now().Add(testbudget.Of(10 * time.Second))
+	deadline := testbudget.NewDeadline(10 * time.Second)
 	for engineIndent(t, s, doc) != 3 {
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatalf("after the build: indent %d, want 3", engineIndent(t, s, doc))
 		}
 		waitFileChanges(t, s)

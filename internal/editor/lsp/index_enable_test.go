@@ -44,7 +44,7 @@ func TestEnablingAnIndexRuleBuildsTheIndex(t *testing.T) {
 // waitFor polls cond until it holds, failing with what past the deadline.
 func waitFor(t *testing.T, s *Server, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		ok := cond()
@@ -52,7 +52,7 @@ func waitFor(t *testing.T, s *Server, what string, cond func() bool) {
 		if ok {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal(what)
 		}
 		time.Sleep(time.Millisecond)
@@ -967,7 +967,7 @@ func receive[T any](t *testing.T, ch <-chan T, what string) T {
 	select {
 	case v := <-ch:
 		return v
-	case <-time.After(testbudget.Of(5 * time.Second)):
+	case <-testbudget.After(5 * time.Second):
 		t.Fatal(what)
 		panic("unreachable")
 	}

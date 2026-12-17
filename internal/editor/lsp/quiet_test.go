@@ -53,7 +53,7 @@ func TestQuietWaitsForAFiredTimer(t *testing.T) {
 	s.change(p)
 	select {
 	case <-entered:
-	case <-time.After(testbudget.Of(5 * time.Second)):
+	case <-testbudget.After(5 * time.Second):
 		t.Fatal("the debounce callback never ran")
 	}
 	done := make(chan struct{})
@@ -62,7 +62,7 @@ func TestQuietWaitsForAFiredTimer(t *testing.T) {
 	select {
 	case <-done:
 		returned = true
-	case <-time.After(testbudget.Of(time.Second)):
+	case <-testbudget.After(time.Second):
 	}
 	quieted.Store(true)
 	close(release)

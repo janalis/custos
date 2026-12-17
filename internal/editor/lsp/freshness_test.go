@@ -37,7 +37,7 @@ func waitFreshness(t *testing.T, done <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-done:
-	case <-time.After(testbudget.Of(2 * time.Second)):
+	case <-testbudget.After(2 * time.Second):
 		t.Fatal("freshness operation did not complete")
 	}
 }

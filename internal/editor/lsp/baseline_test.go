@@ -22,12 +22,12 @@ import (
 // asks again after the next publication.
 func actionsUntil(t *testing.T, cl *client, params map[string]any, ok func([]codeAction) bool) *message {
 	t.Helper()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for id := 100; ; id++ {
 		res := cl.call(id, "textDocument/codeAction", params)
 		var actions []codeAction
 		_ = json.Unmarshal(res.Result, &actions)
-		if ok(actions) || time.Now().After(deadline) {
+		if ok(actions) || deadline.Passed() {
 			return res
 		}
 		time.Sleep(10 * time.Millisecond)

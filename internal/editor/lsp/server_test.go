@@ -113,7 +113,7 @@ func (cl *client) call(id int, method string, params any) *message {
 
 func (cl *client) wait(method string) *message {
 	cl.t.Helper()
-	timeout := time.After(testbudget.Of(5 * time.Second))
+	timeout := testbudget.After(5 * time.Second)
 	for {
 		select {
 		case m, ok := <-cl.out:
@@ -281,7 +281,7 @@ func TestWatchedFilesUpdateIndex(t *testing.T) {
 	_ = cl.c.notify("textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "php", "version": 1, "text": "<?php\nhelper();\n"}})
 	waitDiags := func(want int) {
 		t.Helper()
-		deadline := time.After(testbudget.Of(5 * time.Second))
+		deadline := testbudget.After(5 * time.Second)
 		for {
 			select {
 			case m := <-cl.out:
@@ -359,7 +359,7 @@ func TestStartedServerEndsItsWorkWithTheTest(t *testing.T) {
 // drain reads out until the server closes it, failing the test (not the
 // whole run) when it does not in time.
 func drain(t testing.TB, out <-chan *message) {
-	deadline := time.After(testbudget.Of(10 * time.Second))
+	deadline := testbudget.After(10 * time.Second)
 	for {
 		select {
 		case _, ok := <-out:

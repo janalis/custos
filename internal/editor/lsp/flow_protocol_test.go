@@ -30,8 +30,7 @@ func TestOpenChangeAndCloseRefreshDependentFlowDiagnostics(t *testing.T) {
 	wrapperURI := "file://" + wrapper
 	waitDependent := func(count int) {
 		t.Helper()
-		deadline := time.NewTimer(testbudget.Of(5 * time.Second))
-		defer deadline.Stop()
+		deadline := testbudget.After(5 * time.Second)
 		for {
 			select {
 			case m, ok := <-cl.out:
@@ -53,7 +52,7 @@ func TestOpenChangeAndCloseRefreshDependentFlowDiagnostics(t *testing.T) {
 					}
 					return
 				}
-			case <-deadline.C:
+			case <-deadline:
 				t.Fatalf("dependent diagnostics did not refresh to %d findings", count)
 			}
 		}

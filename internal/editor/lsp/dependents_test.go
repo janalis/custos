@@ -1002,7 +1002,7 @@ func TestResettlePanicReleasesInstalls(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(testbudget.Of(5 * time.Second)):
+	case <-testbudget.After(5 * time.Second):
 		t.Fatal("installMu stayed held after a panic reading a dependent")
 	}
 }

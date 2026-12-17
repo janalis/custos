@@ -38,7 +38,7 @@ func TestComposerChangeRebuildsWorld(t *testing.T) {
 		}
 	}
 	s.watchedFilesChanged([]fileChange{{URI: "file://" + installed, Type: 1}})
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		ix, busy := s.index, s.indexing
@@ -46,7 +46,7 @@ func TestComposerChangeRebuildsWorld(t *testing.T) {
 		if !busy && ix != nil && ix.World().Complete {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("world not recomputed")
 		}
 		time.Sleep(time.Millisecond)
@@ -108,7 +108,7 @@ func TestRebuildKeepsBuffers(t *testing.T) {
 // waitIndexed waits for an index build of at least generation to end.
 func waitIndexed(t *testing.T, s *Server, generation uint64) {
 	t.Helper()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		done := s.indexGeneration >= generation && !s.indexing
@@ -116,7 +116,7 @@ func waitIndexed(t *testing.T, s *Server, generation uint64) {
 		if done {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatalf("no index build %d", generation)
 		}
 		time.Sleep(time.Millisecond)
@@ -167,7 +167,7 @@ func TestConfigurationAndWorldBuildOnce(t *testing.T) {
 	s.mu.Lock()
 	builds := s.indexStarts - starts // counted as they begin
 	s.mu.Unlock()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy := s.indexing
@@ -175,7 +175,7 @@ func TestConfigurationAndWorldBuildOnce(t *testing.T) {
 		if !busy {
 			break
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("index not built")
 		}
 		time.Sleep(time.Millisecond)
@@ -228,7 +228,7 @@ func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
 	if !rebuilt {
 		t.Fatal("the world of an edit undone kept")
 	}
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, key := s.indexing, s.worldKey
@@ -239,7 +239,7 @@ func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
 			}
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("index not built")
 		}
 		time.Sleep(time.Millisecond)
@@ -272,7 +272,7 @@ func TestBatchOfAFailedBuildApplied(t *testing.T) {
 	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + a, Type: 3}})
 	s.diskMu.Unlock()
 	// The replay runs once the build is abandoned, on its own goroutine.
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, ix, failed := s.indexing, s.index, s.indexFailed
@@ -283,7 +283,7 @@ func TestBatchOfAFailedBuildApplied(t *testing.T) {
 			}
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatalf("building %v, failed %v: a.php deleted, still indexed", busy, failed)
 		}
 		time.Sleep(time.Millisecond)
@@ -379,7 +379,7 @@ func TestBatchBeginningABuildNotReplayed(t *testing.T) {
 	if !busy || len(pending) != 0 || !slices.Equal(unread, []fileChange{moved}) {
 		t.Fatalf("building %v, pending %v, unread %v", busy, pending, unread)
 	}
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, unread := s.indexing, s.unread
@@ -390,7 +390,7 @@ func TestBatchBeginningABuildNotReplayed(t *testing.T) {
 			}
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("index not built")
 		}
 		time.Sleep(time.Millisecond)
@@ -436,7 +436,7 @@ func TestFailedBuildReplaysInOrder(t *testing.T) {
 	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}", "custos.json": `{"paths": [".", "lib"]}`})
 	s.applyChanges([]fileChange{{URI: "file://" + a, Type: 1}, {URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}}) // begins B, which fails
 	s.diskMu.Unlock()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, ix, failed := s.indexing, s.index, s.indexFailed
@@ -444,7 +444,7 @@ func TestFailedBuildReplaysInOrder(t *testing.T) {
 		if !busy && failed && ix != nil && ix.Symbols(a) != nil {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatalf("building %v, failed %v: a.php there, not indexed", busy, failed)
 		}
 		time.Sleep(time.Millisecond)
@@ -508,7 +508,7 @@ func TestFailedRetryApplied(t *testing.T) {
 	}
 	waitIdle := func(what string) {
 		t.Helper()
-		deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+		deadline := testbudget.NewDeadline(5 * time.Second)
 		for {
 			s.mu.Lock()
 			busy := s.indexing
@@ -516,7 +516,7 @@ func TestFailedRetryApplied(t *testing.T) {
 			if !busy {
 				return
 			}
-			if time.Now().After(deadline) {
+			if deadline.Passed() {
 				t.Fatal(what)
 			}
 			time.Sleep(time.Millisecond)
@@ -552,7 +552,7 @@ func TestFailedRetryApplied(t *testing.T) {
 	s.diskMu.Lock() // as the file event worker
 	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "lib"), Type: 1}, {URI: "file://" + a, Type: 3}})
 	s.diskMu.Unlock()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, ix := s.indexing, s.index
@@ -560,7 +560,7 @@ func TestFailedRetryApplied(t *testing.T) {
 		if !busy && ix != nil && ix.Symbols(a) == nil {
 			break
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("a.php deleted, still indexed")
 		}
 		time.Sleep(time.Millisecond)
@@ -606,7 +606,7 @@ func TestPathCreatedDuringAFailingBuildRetries(t *testing.T) {
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
 	s.buildIndex()
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, failed, ix := s.indexing, s.indexFailed, s.index
@@ -614,7 +614,7 @@ func TestPathCreatedDuringAFailingBuildRetries(t *testing.T) {
 		if !busy && !failed && ix != nil {
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			mu.Lock()
 			n := builds
 			mu.Unlock()
@@ -664,7 +664,7 @@ func TestReplayRebuildsAnInstalledPutBack(t *testing.T) {
 	if !rebuilt {
 		t.Fatal("the world of an installed.json put back kept")
 	}
-	deadline := time.Now().Add(testbudget.Of(5 * time.Second))
+	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
 		busy, stamp := s.indexing, s.worldStamp
@@ -675,7 +675,7 @@ func TestReplayRebuildsAnInstalledPutBack(t *testing.T) {
 			}
 			return
 		}
-		if time.Now().After(deadline) {
+		if deadline.Passed() {
 			t.Fatal("index not built")
 		}
 		time.Sleep(time.Millisecond)
