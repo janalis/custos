@@ -10,8 +10,13 @@ import (
 	"github.com/janalis/custos/internal/project/config"
 )
 
-func cmdExplain(args []string, stdout io.Writer, extra []analysis.Rule) error {
-	if len(args) != 1 {
+func cmdExplain(args []string, stdout, stderr io.Writer, extra []analysis.Rule) error {
+	fs := newFlagSet("explain", stderr)
+	fs.Usage = func() { fmt.Fprintln(stderr, "usage: custos explain <rule>") }
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if args = fs.Args(); len(args) != 1 {
 		return errors.New("usage: custos explain <rule>")
 	}
 	custom := extra

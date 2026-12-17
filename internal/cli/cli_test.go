@@ -78,6 +78,8 @@ func TestExplainCommand(t *testing.T) {
 	}{
 		{nil, 2, "usage: custos explain"},
 		{[]string{"a", "b"}, 2, "usage: custos explain"},
+		{[]string{"--help"}, 0, "usage: custos explain"},
+		{[]string{"-x"}, 2, "flag provided but not defined"},
 		{[]string{"Nope"}, 2, `unknown rule "Nope"`},
 		{[]string{"CompactCanBeUsed"}, 0, "disabled by default"},
 		{[]string{"InvalidArgumentType"}, 0, "on with typeCheck: proven"},
@@ -89,6 +91,15 @@ func TestExplainCommand(t *testing.T) {
 		if code != tc.code || !strings.Contains(out+stderr, tc.want) {
 			t.Errorf("explain %v: %d\n%s%s", tc.args, code, out, stderr)
 		}
+	}
+}
+
+// TestFixFlagHelp: the flags fix shares with analyse say what they do
+// for fix.
+func TestFixFlagHelp(t *testing.T) {
+	code, _, stderr := runCLI(t, "fix", "-h")
+	if code != 0 || !strings.Contains(stderr, "ignored: fix parses") || !strings.Contains(stderr, "quick-fixes of the Complexity rules") {
+		t.Fatalf("fix -h: %d %s", code, stderr)
 	}
 }
 

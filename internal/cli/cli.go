@@ -106,7 +106,7 @@ func run(version string, args []string, stdin io.Reader, stdout, stderr io.Write
 	case "test-rules":
 		code, err = cmdTestRules(args[1:], stdout, stderr, rules)
 	case "explain":
-		err = cmdExplain(args[1:], stdout, rules)
+		err = cmdExplain(args[1:], stdout, stderr, rules)
 	case "mcp":
 		err = cmdMCP(version, args[1:], stdin, stdout, stderr, rules)
 	case "lsp":

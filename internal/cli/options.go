@@ -68,8 +68,13 @@ func newCommon(name string, stderr io.Writer, extra []analysis.Rule) *common {
 	c.fs.StringVar(&c.memProf, "memprofile", "", "write an allocation profile to this file")
 	c.fs.BoolVar(&c.noCache, "no-cache", false, "do not reuse or save declarations of dependencies and cross-file summaries between runs")
 	c.fs.BoolVar(&c.flowOrder, "flow-order", false, "use the last saved cross-file summary order as a scheduling hint")
-	c.fs.BoolVar(&c.parseOnce, "parse-once", false, "keep each analyzed file's syntax tree between phases: faster, more memory")
-	c.fs.BoolVar(&c.complexity, "complexity", false, "report callable costs and algorithm optimization opportunities")
+	parseOnce, complexity := "keep each analyzed file's syntax tree between phases: faster, more memory", "report callable costs and algorithm optimization opportunities"
+	if name == "fix" {
+		parseOnce = "ignored: fix parses each file again after every round of fixes"
+		complexity = "apply only the quick-fixes of the Complexity rules (all but those custos.json disables)"
+	}
+	c.fs.BoolVar(&c.parseOnce, "parse-once", false, parseOnce)
+	c.fs.BoolVar(&c.complexity, "complexity", false, complexity)
 	return c
 }
 

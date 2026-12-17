@@ -23,6 +23,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   the quick-fixes custos offers: six rules claimed one they do not have.
 - Editor: a baseline that cannot be read is shown as a warning, not only
   logged, since every finding then shows.
+- `custos explain --help` prints its usage and exits 0 instead of looking
+  up a rule named `--help`. `custos fix -h` says what `--complexity` and
+  `--parse-once` do for `fix`.
 - A `severity` set for a rule in `custos.json` now applies to all of its
   findings. Rules that report some problems at another severity than their
   default, such as TypeUnsafeComparison, AlterInForeach or
