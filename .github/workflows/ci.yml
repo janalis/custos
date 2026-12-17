@@ -8,9 +8,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The Makefile pins the linters `make lint` builds with `go run`: key
+      # the module and build caches on it too, or a cache saved before a pin
+      # changed never holds them and every run downloads and builds them.
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            Makefile
       # The syntax tests compare the lexer and parser with the newest PHP
       # (token_get_all, php -l): keep it at version.Max.
       - uses: shivammathur/setup-php@v2
