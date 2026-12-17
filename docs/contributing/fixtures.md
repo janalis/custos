@@ -115,7 +115,8 @@ make coverage            # lists uncovered blocks of internal/inspection/rules
 
 `make fixtures` runs every rule's fixtures in one test of
 `internal/testing/conformance`; rule packages do not need their own fixture
-runner. A few fixtures listed in that package's `fixRoundTrips` are held to
+runner. `RULE=` takes the exact rule ID (`UnSafeIsSetOverArray`); an ID
+that names no rule fails the run instead of running nothing. A few fixtures listed in that package's `fixRoundTrips` are held to
 a stricter fix check: the fixed output must match byte for byte, and the
 rule must report nothing on it.
 
