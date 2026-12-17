@@ -72,6 +72,7 @@ func TestCorpus(t *testing.T) {
 // one preset ($CUSTOS_FORMAT_PRESET, default per) on one goroutine, files
 // read beforehand, so that a profile shows the formatter alone.
 func BenchmarkCorpus(b *testing.B) {
+	shippedPath(b)
 	root := os.Getenv("CUSTOS_FORMAT_CORPUS")
 	if root == "" {
 		b.Skip("CUSTOS_FORMAT_CORPUS not set")

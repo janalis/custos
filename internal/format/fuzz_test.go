@@ -40,6 +40,7 @@ func FuzzFormat(f *testing.F) {
 
 // BenchmarkFormat formats the golden inputs with each preset.
 func BenchmarkFormat(b *testing.B) {
+	shippedPath(b)
 	inputs, _ := filepath.Glob("testdata/cases/general.php")
 	src, err := os.ReadFile(inputs[0])
 	if err != nil {

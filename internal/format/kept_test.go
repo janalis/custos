@@ -8,7 +8,7 @@ import (
 )
 
 // Every test of the package checks that a kept rendering is what a new
-// one would be.
+// one would be; benchmarks turn the check off (shippedPath).
 func init() {
 	keptCheck = func(e *engine, k *rendering) {
 		out, changes := e.emit()
@@ -30,4 +30,12 @@ func TestKeptRenderingDroppedByJoin(t *testing.T) {
 	if got, want := string(res.Output), "<?php\n\n$x = new class($a, $b) {};\n"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
+}
+
+// shippedPath turns the kept-rendering check off for the rest of b, so
+// that a benchmark measures what the binary runs.
+func shippedPath(b *testing.B) {
+	check := keptCheck
+	keptCheck = nil
+	b.Cleanup(func() { keptCheck = check })
 }
