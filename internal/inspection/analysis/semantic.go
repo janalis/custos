@@ -273,16 +273,20 @@ func (c *Context) Shared(key any, fn func() any) any {
 	return v
 }
 
+// memoKey is a Memo key: the rule's ID and the key it gave. A struct
+// rather than a joined string, which costs an allocation per call.
+type memoKey struct{ rule, key string }
+
 // Memo returns the value cached under key for the current rule and file,
 // computing it with fn on first use. Rules use it for per-file derived data
 // (parsed options, lookup tables) instead of recomputing it per node.
 func (c *Context) Memo(key string, fn func() any) any {
-	k := c.cur.meta.ID + "\x00" + key
+	k := memoKey{c.cur.meta.ID, key}
 	if v, ok := c.memo[k]; ok {
 		return v
 	}
 	if c.memo == nil {
-		c.memo = map[string]any{}
+		c.memo = map[memoKey]any{}
 	}
 	v := fn()
 	c.memo[k] = v

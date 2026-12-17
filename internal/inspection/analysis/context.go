@@ -31,7 +31,7 @@ type Context struct {
 	index       *index.Index
 	types       *infer.Env
 	flow        *flow.Env
-	memo        map[string]any
+	memo        map[memoKey]any
 	shared      map[any]any
 	globalCalls map[*syntax.FuncCall]globalCallResolution
 	// truncated is set once MaxFindingsPerFile findings were collected.
