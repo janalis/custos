@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-17
+
 ### Added
 
 - Editor: the `allowRisky` setting lets fix-all and the `custos.fixFile` and
@@ -1869,7 +1871,8 @@ First public release.
   stay inside the project; `custos fix` never writes through symlinks; the
   language server rejects malformed or oversized messages.
 
-[Unreleased]: https://github.com/janalis/custos/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/janalis/custos/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/janalis/custos/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/janalis/custos/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/janalis/custos/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/janalis/custos/compare/v0.3.1...v0.3.2
