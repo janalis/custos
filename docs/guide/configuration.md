@@ -85,6 +85,11 @@ when `custos.json` is not valid JSON, or when it has:
 - in `format`: an unknown preset or setting, a value a setting does not
   accept, or a `risky` entry that is not a risky setting.
 
+A `paths` entry that does not exist is not a configuration error, but
+nothing can be analyzed from it: `custos analyse` stops with exit code `2`,
+MCP tools return the error, and the language server shows it and leaves the
+workspace unindexed until `custos.json` is fixed.
+
 Unknown top-level keys are ignored. An option the rule does not have (a
 misspelled or removed name) is ignored too, with a warning:
 `custos analyse` and `custos fix` print it on stderr, the language server

@@ -478,6 +478,9 @@ func TestIndexDiscoveryError(t *testing.T) {
 	cl.initialize(map[string]any{"rootUri": "file://" + dir})
 	_ = cl.c.notify("initialized", map[string]any{})
 	cl.logContaining("index: ")
+	if m := cl.waitFor("showMessage", func(m *message) bool { return m.Method == "window/showMessage" }); !strings.Contains(string(m.Params), "missing") {
+		t.Fatalf("message: %s", m.Params)
+	}
 }
 
 // whiteBox returns a server writing to w, configured on dir with rs.

@@ -280,8 +280,8 @@ func (s *Server) buildIndex() {
 		paths = append(paths, filepath.Join(cfg.Root, p))
 	}
 	files, err := discoverIndexFiles(paths, cfg.Exclude)
+	s.listingFailed(err)
 	if err != nil {
-		s.logf("index: %v", err)
 		s.abandonIndex(cfg, generation)
 		return
 	}

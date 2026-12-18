@@ -225,6 +225,8 @@ type Server struct {
 	// shownFailure is the last configuration error shown (see
 	// configurationFailed).
 	shownFailure string
+	// shownIndexFailure is the index error last shown (see listingFailed).
+	shownIndexFailure string
 	// shownWarnings are the configuration warnings last shown (see
 	// configurationWarned).
 	shownWarnings string

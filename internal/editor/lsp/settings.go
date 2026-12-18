@@ -91,6 +91,27 @@ func (s *Server) configurationFailed(err error) {
 	}
 }
 
+// listingFailed reports the workspace files that could not be listed (a
+// configured path that does not exist): logged, and shown once per error
+// until a build lists them. Nothing is indexed meanwhile, so findings that
+// need other files are missing. A nil err clears it.
+func (s *Server) listingFailed(err error) {
+	s.mu.Lock()
+	text := ""
+	if err != nil {
+		text = err.Error()
+	}
+	show := text != "" && text != s.shownIndexFailure
+	s.shownIndexFailure = text
+	s.mu.Unlock()
+	if err != nil {
+		s.logf("index: %v", err)
+	}
+	if show {
+		_ = s.c.notify("window/showMessage", map[string]any{"type": 1, "message": "custos: workspace not indexed: " + text})
+	}
+}
+
 // registry returns the rules served (overridable in tests).
 var registry = catalogue.All
 
