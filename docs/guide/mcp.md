@@ -204,8 +204,10 @@ outcomes.
 leaving out the files `format.exclude` lists. Its `mode` is:
 
 - `check` (the default): one item per change, with its position, rule
-  (`format.<setting>`) and message, and one item per file left as written
-  with the reason (syntax errors, a format-ignore comment);
+  (`format.<setting>`), message, `severity` and `fixable`, as
+  `custos format --report json` lists them, and one item per file left as
+  written with the reason in `skipped` (syntax errors, a format-ignore
+  comment) and the `format.skipped` rule, at `error` severity;
 - `preview`: one unified diff per file that would change;
 - `apply`: writes the formatted files. It needs write access, writes each
   file only while it still holds the bytes it formatted, as applying a fix

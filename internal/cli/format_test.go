@@ -127,9 +127,10 @@ func TestFormatCheck(t *testing.T) {
 		Findings []struct {
 			Rule     string `json:"rule"`
 			Severity string `json:"severity"`
+			Fixable  bool   `json:"fixable"`
 		} `json:"findings"`
 	}
-	if err := json.Unmarshal([]byte(out), &res); err != nil || code != 1 || res.Files != 3 || len(res.Findings) == 0 || res.Findings[0].Severity != "info" {
+	if err := json.Unmarshal([]byte(out), &res); err != nil || code != 1 || res.Files != 3 || len(res.Findings) == 0 || res.Findings[0].Severity != "info" || !res.Findings[0].Fixable {
 		t.Fatalf("json: %d %v %s", code, err, out)
 	}
 	code, out, _ = runCLI(t, "format", "--dry-run", "--diff", dir)

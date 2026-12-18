@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"text/tabwriter"
 
@@ -162,22 +161,16 @@ func (t *formatTally) skip(stderr io.Writer, name, why string) {
 		t.failed++
 	}
 	fmt.Fprintf(stderr, "custos: %s: %s, not formatted\n", name, why)
-	t.items = append(t.items, diagnostic.Item{Path: name, Line: 1, Column: 1, EndLine: 1, EndColumn: 1, Rule: "format.skipped", Severity: string(diagnostic.SeverityError), Message: "Not formatted: " + why})
+	t.items = append(t.items, project.FormatSkippedItem(name, why))
 }
 
 // add lists the changes of res, made on src: every one, or only those
 // formatting cannot make when reportsOnly.
 func (t *formatTally) add(name string, src []byte, res format.Result, reportsOnly bool) {
-	changes := slices.Clone(res.Changes)
-	sort.SliceStable(changes, func(i, j int) bool { return changes[i].Start < changes[j].Start })
-	li := syntax.NewLineIndex(src)
-	for _, c := range changes {
-		if reportsOnly && !c.Report {
-			continue
+	for _, it := range project.FormatItems(name, src, res) {
+		if !reportsOnly || it.Report {
+			t.items = append(t.items, it.Item)
 		}
-		l1, c1 := li.RuneColumn(c.Start)
-		l2, c2 := li.RuneColumn(c.End)
-		t.items = append(t.items, diagnostic.Item{Path: name, Line: l1 + 1, Column: c1 + 1, EndLine: l2 + 1, EndColumn: c2 + 1, Rule: "format." + c.Rule, Severity: string(diagnostic.SeverityInfo), Message: c.Message()})
 	}
 }
 

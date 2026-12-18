@@ -33,6 +33,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Configuration errors say where the bad value is (`config: php:`,
   `--php:`, the key of a JSON value of the wrong type) and what is expected,
   instead of Go type names or an internal `phpver:` prefix.
+- `custos format --report` and MCP `custos_format` list changes the same
+  way: `format --report json` marks the changes formatting makes `fixable`,
+  and MCP items gain `severity`, come in source order, and give skipped
+  files the `format.skipped` rule.
 - Editor: a `paths` entry that does not exist is shown as an error, not
   only logged, since the workspace is then not indexed.
 - `custos rules --json` and MCP `custos_rules` give `enabledByDefault: true`

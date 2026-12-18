@@ -275,8 +275,9 @@ src/Invoice.php
 ```
 
 `--report` prints that listing as `json`, `checkstyle`, `github` or
-`sarif`, the formats of [`analyse`](./cli#analyse); changes are `info` items
-and skipped files `error` items (rule `format.skipped`). `--diff` prints a
+`sarif`, the formats of [`analyse`](./cli#analyse); changes are `info` items,
+`fixable` unless formatting can only report them, and skipped files `error`
+items (rule `format.skipped`). `--diff` prints a
 unified diff instead of the listing: with `--check` or `--dry-run` nothing
 is written, without them the files are written as well.
 

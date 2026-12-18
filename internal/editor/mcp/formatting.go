@@ -10,7 +10,6 @@ import (
 
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/output/diff"
-	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
 )
@@ -75,13 +74,14 @@ func (s *Server) formatTool(ctx context.Context, w *workspace, in Input) (Output
 	count := func(key string) { summary[key] = summary[key].(int) + 1 }
 	for _, f := range files {
 		switch {
-		case f.err != nil:
+		case f.err != nil, f.result.Skipped != "":
+			why := f.result.Skipped
+			if f.err != nil {
+				why = f.err.Error()
+			}
 			count("skipped")
-			items = append(items, Output{"path": f.path, "skipped": f.err.Error()})
-			continue
-		case f.result.Skipped != "":
-			count("skipped")
-			items = append(items, Output{"path": f.path, "skipped": f.result.Skipped})
+			it := project.FormatSkippedItem(f.path, why)
+			items = append(items, Output{"path": f.path, "skipped": why, "rule": it.Rule, "severity": it.Severity, "message": it.Message})
 			continue
 		case !f.result.Changed():
 			count("unchanged")
@@ -91,11 +91,8 @@ func (s *Server) formatTool(ctx context.Context, w *workspace, in Input) (Output
 		rewritten := string(f.result.Output) != string(f.src)
 		switch mode {
 		case formatCheck:
-			lines := syntax.NewLineIndex(f.src)
-			for _, c := range f.result.Changes {
-				l1, c1 := lines.RuneColumn(c.Start)
-				l2, c2 := lines.RuneColumn(c.End)
-				items = append(items, Output{"path": f.path, "line": l1 + 1, "column": c1 + 1, "endLine": l2 + 1, "endColumn": c2 + 1, "start": c.Start, "end": c.End, "rule": "format." + c.Rule, "message": c.Message(), "fixable": !c.Report})
+			for _, it := range project.FormatItems(f.path, f.src, f.result) {
+				items = append(items, Output{"path": it.Path, "line": it.Line, "column": it.Column, "endLine": it.EndLine, "endColumn": it.EndColumn, "start": it.Span.Start, "end": it.Span.End, "rule": it.Rule, "severity": it.Severity, "message": it.Message, "fixable": it.Fixable})
 			}
 		case formatPreview:
 			if rewritten {

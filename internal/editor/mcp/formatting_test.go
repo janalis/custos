@@ -73,6 +73,9 @@ func TestFormatCheck(t *testing.T) {
 		item := raw.(Output)
 		if why, ok := item["skipped"]; ok {
 			skipped[item["path"].(string)] = why.(string)
+			if item["rule"] != "format.skipped" || item["severity"] != "error" || item["message"] != "Not formatted: "+why.(string) {
+				t.Fatalf("skipped item: %v", item)
+			}
 			continue
 		}
 		if item["path"] == "src/a.php" && first == nil {
@@ -82,7 +85,7 @@ func TestFormatCheck(t *testing.T) {
 			t.Fatal("an excluded file is formatted")
 		}
 	}
-	if first["line"] != 3 || first["column"] != 19 || first["rule"] != "format.spacing" || first["message"] != "Fix the spaces between tokens" || first["fixable"] != true {
+	if first["line"] != 3 || first["column"] != 19 || first["rule"] != "format.spacing" || first["message"] != "Fix the spaces between tokens" || first["fixable"] != true || first["severity"] != "info" {
 		t.Fatalf("first change: %v", first)
 	}
 	if !strings.Contains(skipped["src/broken.php"], "syntax error") || skipped["odd/d.php"] == "" {
