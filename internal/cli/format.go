@@ -228,6 +228,7 @@ func formatFiles(o formatOptions, cfg *config.Config, r *config.FormatResolver, 
 		for _, p := range cfg.Paths {
 			paths = append(paths, filepath.Join(cfg.Root, p))
 		}
+		paths = fromWorkingDir(paths)
 	}
 	exclude := cfg.Exclude
 	if o.exclude != "" {

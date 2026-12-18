@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- `analyse`, `fix` and `format` run without path arguments name files
+  relative to the current directory, as when paths are given, instead of by
+  absolute path, in every output format.
+
 ### Fixed
 
 - SARIF output lists `rules` as an empty array, not `null`, when there are

@@ -122,7 +122,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 		scope = append(scope, filepath.Join(cfg.Root, p))
 	}
 	if len(paths) == 0 {
-		paths = scope
+		paths = fromWorkingDir(scope)
 	}
 	exclude := cfg.Exclude
 	if c.exclude != "" {
@@ -141,6 +141,21 @@ func (c *common) prepare(args []string) (*setup, error) {
 		return nil, err
 	}
 	return &setup{project: p, cfg: cfg}, nil
+}
+
+// fromWorkingDir rewrites absolute paths below the working directory
+// relative to it, so that reports name the configured paths' files the way
+// they name files given on the command line. Other paths stay as they are.
+func fromWorkingDir(paths []string) []string {
+	wd, _ := os.Getwd() // empty on failure: Rel then fails and paths stay
+	out := make([]string, len(paths))
+	for i, p := range paths {
+		out[i] = p
+		if rel, err := filepath.Rel(wd, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			out[i] = rel
+		}
+	}
+	return out
 }
 
 // loadConfig loads the configuration from configDir, else from the first
