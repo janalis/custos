@@ -132,6 +132,10 @@ Output formats:
 - `sarif`: SARIF 2.1.0, for GitHub code scanning and other SARIF viewers.
   `info` findings have the `note` level.
 
+Lines and columns start at 1 in every format. A column counts Unicode
+characters (code points), not bytes, so `é` is one column; SARIF declares it
+with `columnKind: unicodeCodePoints`.
+
 ## Tool findings
 
 Three findings come from custos itself rather than from a rule, at `error`

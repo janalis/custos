@@ -12,6 +12,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - GitHub output escapes `,` `:` and `%` in the file and title properties,
   and SARIF output percent-encodes artifact URIs (`file://` for absolute
   paths), so a path such as `a,b%c.php` points at the right file.
+- SARIF output declares `columnKind: unicodeCodePoints`: its columns count
+  characters, while SARIF assumes UTF-16 units by default.
 
 ## [0.3.6] - 2026-12-17
 

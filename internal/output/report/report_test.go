@@ -191,3 +191,21 @@ func TestPathEscaping(t *testing.T) {
 		}
 	}
 }
+
+func TestSARIFColumnKind(t *testing.T) {
+	var b bytes.Buffer
+	if err := Write(&b, "sarif", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Runs []struct {
+			ColumnKind string `json:"columnKind"`
+		}
+	}
+	if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Runs[0].ColumnKind != "unicodeCodePoints" {
+		t.Errorf("columnKind = %q", doc.Runs[0].ColumnKind)
+	}
+}

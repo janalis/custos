@@ -194,6 +194,8 @@ func writeSARIFStatus(w io.Writer, items []diagnostic.Item, status *diagnostic.A
 	run := map[string]any{
 		"tool":    map[string]any{"driver": map[string]any{"name": "custos", "rules": rules}},
 		"results": results,
+		// Columns count Unicode code points, not SARIF's default UTF-16 units.
+		"columnKind": "unicodeCodePoints",
 	}
 	if status != nil {
 		run["properties"] = map[string]any{"analysis": status}
