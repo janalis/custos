@@ -14,6 +14,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   `explain`, the `rules` of `custos.json` and the editor's `custos.fixRule`,
   as they already did in MCP, and an unknown one suggests the IDs that
   contain it.
+- Go API: the `pkg/custos/ast` helpers (`Children`, `Inspect` and the
+  others) are functions rather than variables a program could reassign, and
+  `custos.Described`, `custos.Facts` and `custos.Description`, which no
+  function of the package takes or returns, are removed.
 - A finding whose only quick-fixes are risky is no longer reported as
   `(fixable)`, since `fix` skips it without `--allow-risky`: the text format
   says `(risky fix)`, and JSON has `fixable: false` and `risky: true`.

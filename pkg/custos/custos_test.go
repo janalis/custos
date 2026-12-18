@@ -110,11 +110,11 @@ func TestNewRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := r.(Described).Facts()
+	f := r.(analysis.Described).Facts()
 	if f.Severity != SeverityWarning || f.EnabledByDefault || f.Group != Group || r.ID() != "R" || len(r.Kinds()) != 1 {
 		t.Fatalf("facts %+v", f)
 	}
-	if d := r.(Described).Description(); d.Fix || d.Summary != "" {
+	if d := r.(analysis.Described).Description(); d.Fix || d.Summary != "" {
 		t.Fatalf("description %+v", d)
 	}
 	defer func() {

@@ -43,13 +43,6 @@ type (
 	// Rule is one inspection, as NewRule, NewFileRule and Pattern
 	// return them.
 	Rule = analysis.Rule
-	// Described is implemented by rules carrying their own facts, as every
-	// rule outside the built-in catalogue does.
-	Described = analysis.Described
-	// Facts are a rule's catalogue facts.
-	Facts = meta.Rule
-	// Description is a rule's documentation.
-	Description = meta.Description
 	// Severity is a finding's level.
 	Severity = diagnostic.Severity
 	// Fix is a quick-fix: a title and lazily built edits.
@@ -208,11 +201,11 @@ var _ analysis.PartialCallRule = partialGoRule{}
 func (partialGoRule) PartialCalls() {}
 
 // Facts returns the rule's facts.
-func (r *goRule) Facts() Facts {
-	return Facts{Native: true, ID: r.info.ID, Group: Group, Severity: r.info.Severity, EnabledByDefault: !r.info.Disabled, HasFix: r.info.HasFix}
+func (r *goRule) Facts() meta.Rule {
+	return meta.Rule{Native: true, ID: r.info.ID, Group: Group, Severity: r.info.Severity, EnabledByDefault: !r.info.Disabled, HasFix: r.info.HasFix}
 }
 
 // Description returns the rule's documentation.
-func (r *goRule) Description() Description {
-	return Description{Summary: r.info.Summary, Fix: r.info.HasFix, PHPMin: r.info.PHPMin}
+func (r *goRule) Description() meta.Description {
+	return meta.Description{Summary: r.info.Summary, Fix: r.info.HasFix, PHPMin: r.info.PHPMin}
 }

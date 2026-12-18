@@ -7,22 +7,25 @@ package ast
 
 import "github.com/janalis/custos/internal/php/syntax"
 
-// Navigation helpers.
-var (
-	// Children calls fn for each direct child of n, in source order.
-	Children = syntax.Children
-	// Inspect walks the tree below n depth first; fn returning false skips
-	// a node's children.
-	Inspect = syntax.Inspect
-	// UnwrapParens returns e without its enclosing parentheses.
-	UnwrapParens = syntax.UnwrapParens
-	// EnclosingClass returns the class-like declaration around n, or nil.
-	EnclosingClass = syntax.EnclosingClass
-	// EnclosingFuncLike returns the function, method, closure or arrow
-	// function around n, or nil.
-	EnclosingFuncLike = syntax.EnclosingFuncLike
-	// IsNullConst reports whether e is the constant null.
-	IsNullConst = syntax.IsNullConst
-	// LiteralStringValue returns the value of a string literal.
-	LiteralStringValue = syntax.LiteralStringValue
-)
+// Children calls fn for each direct child of n, in source order.
+func Children(n Node, fn func(Node)) { syntax.Children(n, fn) }
+
+// Inspect walks the tree below n depth first; fn returning false skips a
+// node's children.
+func Inspect(n Node, fn func(Node) bool) { syntax.Inspect(n, fn) }
+
+// UnwrapParens returns e without its enclosing parentheses.
+func UnwrapParens(e Expr) Expr { return syntax.UnwrapParens(e) }
+
+// EnclosingClass returns the class-like declaration around n, or nil.
+func EnclosingClass(n Node) *ClassLike { return syntax.EnclosingClass(n) }
+
+// EnclosingFuncLike returns the function, method, closure or arrow function
+// around n, or nil.
+func EnclosingFuncLike(n Node) Node { return syntax.EnclosingFuncLike(n) }
+
+// IsNullConst reports whether e is the constant null.
+func IsNullConst(e Expr) bool { return syntax.IsNullConst(e) }
+
+// LiteralStringValue returns the value of a string literal.
+func LiteralStringValue(literal *Literal) (string, bool) { return syntax.LiteralStringValue(literal) }
