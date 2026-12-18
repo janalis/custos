@@ -33,6 +33,8 @@ function legacy()
   or a removed rule.
 - Put the comment before the **first statement of a file** to suppress the
   rules for the whole file.
+- A comment before the first statement of a line also covers the statements
+  that follow it on that line, such as the stray `;` in `echo 1;;`.
 - A comment right before a parameter, a property hook, a call argument or an
   array item suppresses the rules for that element only, even inside a
   statement that spans several lines:

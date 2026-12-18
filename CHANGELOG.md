@@ -23,6 +23,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   paths), so a path such as `a,b%c.php` points at the right file.
 - SARIF output declares `columnKind: unicodeCodePoints`: its columns count
   characters, while SARIF assumes UTF-16 units by default.
+- A suppression comment before the first statement of a line now also
+  covers the statements after it on that line, so the stray `;` of
+  `echo 1;;` can be suppressed, and the editor offers to suppress it.
 
 ## [0.3.6] - 2026-12-17
 

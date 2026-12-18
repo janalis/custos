@@ -41,6 +41,8 @@ func TestSuppressions(t *testing.T) {
 		{"second tag same line", "<?php\nf();\n// @noinspection Foo @noinspection NestedNotOperators\n$a = !$b;", 0},
 		{"argument", "<?php\nf();\n$r = new Row(\n  'a',\n  // @noinspection NestedNotOperatorsInspection -- why\n  value: !$b,\n  other: !$c,\n);", 1},
 		{"inline argument", "<?php\nf();\ng(/* @custos-ignore NestedNotOperators */ !$b, !$c);", 1},
+		{"later statement on the line", "<?php\nf();\n// @custos-ignore NestedNotOperators\n$a = 1; $b = !$c;\n$d = !$e;", 1},
+		{"line led by a closing brace", "<?php\nf();\n// @custos-ignore NestedNotOperators\nif ($x) {\n  g();\n} $b = !$c;", 1},
 		{"array item", "<?php\nf();\n$r = [\n  // @custos-ignore NestedNotOperators\n  'k' => !$b,\n  'l' => !$c,\n];", 1},
 	} {
 		if got := analyseOK(t, tc.src); len(got) != tc.want {

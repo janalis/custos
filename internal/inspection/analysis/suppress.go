@@ -18,7 +18,8 @@ import (
 //	// @custos-ignore RuleID
 //
 // A suppression comment placed before the first statement of the file
-// applies to the whole file. Inside a statement, a comment right before a
+// applies to the whole file. A comment before the first statement of a line
+// also covers the statements that follow it on that line. Inside a statement, a comment right before a
 // call argument or an array item applies to that argument or item only
 // (a multi-line `new Row(…)` or array literal is one statement).
 
@@ -59,11 +60,19 @@ func newSuppressions(f *syntax.File) *suppressions {
 	// finding is then resolved in O(log n + depth) instead of re-walking the
 	// tree from the top (quadratic on large files with many findings).
 	var stack []int // indexes into sups of the open (enclosing) entries
+	lines := lineLeaders{src: f.Src, first: map[uint32]syntax.Stmt{}}
 	syntax.InspectFile(f, func(n syntax.Node) bool {
 		if !isSuppressible(n) {
 			return true
 		}
 		ids := s.commentIDsBefore(n.Span().Start)
+		if st, ok := n.(syntax.Stmt); ok {
+			if l := lines.leader(st); len(ids) == 0 && l != nil {
+				// A statement after another on its line: the comment
+				// before the line's first statement covers it.
+				ids = s.commentIDsBefore(l.Span().Start)
+			}
+		}
 		if len(ids) == 0 {
 			return true
 		}
@@ -80,6 +89,44 @@ func newSuppressions(f *syntax.File) *suppressions {
 		return true
 	})
 	return s
+}
+
+// lineLeaders finds, for statements visited in source order, the statement
+// that starts their line. Its cursor only moves forward, so a file of one
+// long line costs linear time.
+type lineLeaders struct {
+	src       []byte
+	scanned   uint32 // offsets before it are scanned
+	lineStart uint32 // start of the line holding scanned
+	// first maps a line's first non-blank offset to the outermost
+	// statement starting there.
+	first map[uint32]syntax.Stmt
+}
+
+// leader returns the earlier statement that starts st's line, when it is a
+// sibling of st, else nil; st is recorded when it starts its line.
+func (l *lineLeaders) leader(st syntax.Stmt) syntax.Stmt {
+	start := st.Span().Start
+	for ; l.scanned < start; l.scanned++ {
+		if c := l.src[l.scanned]; c == '\n' || c == '\r' {
+			l.lineStart = l.scanned + 1
+		}
+	}
+	first := l.lineStart
+	for first < start && (l.src[first] == ' ' || l.src[first] == '\t') {
+		first++
+	}
+	lead, ok := l.first[first]
+	if !ok {
+		if first == start {
+			l.first[first] = st
+		}
+		return nil
+	}
+	if lead != st && lead.Parent() == st.Parent() {
+		return lead
+	}
+	return nil
 }
 
 // hasSuppressionComment reports whether any comment of f carries a

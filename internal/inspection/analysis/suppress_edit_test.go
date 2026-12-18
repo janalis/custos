@@ -25,6 +25,18 @@ func TestSuppressEdit(t *testing.T) {
 			want:   "<?php\n$y = 0;\n// @custos-ignore R\nif ($a) { $x = 1; echo $a; }\n",
 		},
 		{
+			name:   "statement after another on its line goes before the line",
+			src:    "<?php\n$y = 0;\n$z = 1; echo $a;\n",
+			target: "echo $a",
+			want:   "<?php\n$y = 0;\n// @custos-ignore R\n$z = 1; echo $a;\n",
+		},
+		{
+			name:   "nested statement after a sibling on its line",
+			src:    "<?php\nfunction f($a) {\n    $x = 1; echo $a;\n}\n",
+			target: "echo $a",
+			want:   "<?php\nfunction f($a) {\n    // @custos-ignore R\n    $x = 1; echo $a;\n}\n",
+		},
+		{
 			name:   "walks up through expressions (closure) to the statement",
 			src:    "<?php\n$y = 0;\n$f = function () { echo $a; };\n",
 			target: "echo $a",
