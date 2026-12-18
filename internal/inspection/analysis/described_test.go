@@ -88,3 +88,19 @@ func TestLookupDescribed(t *testing.T) {
 		t.Fatal("facts plain")
 	}
 }
+
+func TestOfferedEffectiveDefault(t *testing.T) {
+	for _, tc := range []struct {
+		m    meta.Rule
+		want bool
+	}{
+		{meta.Rule{ID: "A", TypeCheck: meta.DefaultTypeCheck}, true},
+		{meta.Rule{ID: "B", TypeCheck: "documented"}, false},
+		{meta.Rule{ID: "C", EnabledByDefault: true}, true},
+		{meta.Rule{ID: "D"}, false},
+	} {
+		if got := analysis.Offered(nil, tc.m).EnabledByDefault; got != tc.want {
+			t.Errorf("%s: enabledByDefault %v, want %v", tc.m.ID, got, tc.want)
+		}
+	}
+}

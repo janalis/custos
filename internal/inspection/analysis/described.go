@@ -59,11 +59,14 @@ func Describe(rules []Rule, id string) (meta.Description, bool) {
 	return meta.Description{}, false
 }
 
-// Offered returns m, the facts of one of rules, with HasFix telling
-// whether custos offers a quick-fix for it (its description), rather than
-// whether the upstream catalogue lists one.
+// Offered returns m, the facts of one of rules, as users see them: HasFix
+// tells whether custos offers a quick-fix for it (its description), rather
+// than whether the upstream catalogue lists one, and EnabledByDefault
+// whether it runs in a project that configures nothing (OnByDefault, which
+// counts the default typeCheck level).
 func Offered(rules []Rule, m meta.Rule) meta.Rule {
 	d, _ := Describe(rules, m.ID)
 	m.HasFix = d.Fix
+	m.EnabledByDefault = m.OnByDefault()
 	return m
 }

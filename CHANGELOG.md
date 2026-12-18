@@ -26,6 +26,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A suppression comment before the first statement of a line now also
   covers the statements after it on that line, so the stray `;` of
   `echo 1;;` can be suppressed, and the editor offers to suppress it.
+- `custos rules --json` and MCP `custos_rules` give `enabledByDefault: true`
+  for the 12 rules the default `typeCheck: proven` level turns on, as
+  `custos rules` and `explain` already did.
 
 ## [0.3.6] - 2026-12-17
 
