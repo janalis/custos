@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"compress/gzip"
 	"encoding/gob"
 	"os"
 	"path/filepath"
@@ -70,12 +69,8 @@ func load(t *testing.T, path string) []*index.FileSymbols {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	zr, err := gzip.NewReader(f)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var all []*index.FileSymbols
-	if err := gob.NewDecoder(zr).Decode(&all); err != nil {
+	if err := gob.NewDecoder(f).Decode(&all); err != nil {
 		t.Fatal(err)
 	}
 	return all
@@ -84,7 +79,7 @@ func load(t *testing.T, path string) []*index.FileSymbols {
 func TestRun(t *testing.T) {
 	src := stubTree(t)
 	outDir := t.TempDir()
-	out := filepath.Join(outDir, "stubs.gob.gz")
+	out := filepath.Join(outDir, "stubs.gob")
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"-src", src, "-out", out, "-rev", "r42"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
@@ -135,7 +130,7 @@ func TestRunDefaultSource(t *testing.T) {
 	old := defaultSrc
 	defaultSrc = filepath.Join(filepath.Dir(src), "*phpstorm-stubs*")
 	t.Cleanup(func() { defaultSrc = old })
-	out := filepath.Join(t.TempDir(), "s.gob.gz")
+	out := filepath.Join(t.TempDir(), "s.gob")
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"-out", out}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())

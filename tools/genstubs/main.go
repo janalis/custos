@@ -1,11 +1,10 @@
 // Command genstubs compiles JetBrains phpstorm-stubs (Apache-2.0) into the
-// embedded builtin symbol index (internal/semantic/stubs/stubs.gob.gz).
+// embedded builtin symbol index (internal/semantic/stubs/stubs.gob).
 //
 //	go run ./tools/genstubs -src .cache/stubs-src/JetBrains-phpstorm-stubs-<rev>
 package main
 
 import (
-	"compress/gzip"
 	"encoding/gob"
 	"errors"
 	"flag"
@@ -36,7 +35,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fl := flag.NewFlagSet("genstubs", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	src := fl.String("src", "", "phpstorm-stubs checkout")
-	out := fl.String("out", "internal/semantic/stubs/stubs.gob.gz", "output file")
+	out := fl.String("out", "internal/semantic/stubs/stubs.gob", "output file")
 	rev := fl.String("rev", "", "stubs revision recorded in internal/semantic/stubs/VERSION")
 	if err := fl.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -157,10 +156,9 @@ func write(path string, all []*index.FileSymbols) error {
 	if err != nil {
 		return err
 	}
-	zw, _ := gzip.NewWriterLevel(f, gzip.BestCompression)
 	// Every step's error is reported, the file's Close included (a failed
-	// final flush would otherwise leave a truncated index unnoticed).
-	return errors.Join(gob.NewEncoder(zw).Encode(all), zw.Close(), f.Close())
+	// final write would otherwise leave a truncated index unnoticed).
+	return errors.Join(gob.NewEncoder(f).Encode(all), f.Close())
 }
 
 // versionedInterfaces removes interfaces before their introduction. DatePeriod

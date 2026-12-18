@@ -12,7 +12,7 @@
     "^docs/\\.vitepress/(cache|dist)/",
     "testdata/",
     "\\.go$",
-    "\\.gob\\.gz$",
+    "\\.gob$",
     "\\.png$"
   ]
 }

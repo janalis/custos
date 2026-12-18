@@ -4,7 +4,6 @@ package stubs
 
 import (
 	"bytes"
-	"compress/gzip"
 	_ "embed"
 	"encoding/gob"
 	"sync"
@@ -12,7 +11,10 @@ import (
 	"github.com/janalis/custos/internal/semantic/index"
 )
 
-//go:embed stubs.gob.gz
+// The index is embedded uncompressed: inflating it took a fifth of a
+// one-file run, and release archives compress the binary anyway.
+//
+//go:embed stubs.gob
 var data []byte
 
 //go:embed VERSION
@@ -43,14 +45,10 @@ func Extensions() map[string]bool {
 	return exts
 }
 
-// decode builds an index from gzip-compressed, gob-encoded FileSymbols.
+// decode builds an index from gob-encoded FileSymbols.
 func decode(b []byte) (*index.Index, map[string]bool, error) {
-	zr, err := gzip.NewReader(bytes.NewReader(b))
-	if err != nil {
-		return nil, nil, err
-	}
 	var files []*index.FileSymbols
-	if err := gob.NewDecoder(zr).Decode(&files); err != nil {
+	if err := gob.NewDecoder(bytes.NewReader(b)).Decode(&files); err != nil {
 		return nil, nil, err
 	}
 	addPre80Failures(files)

@@ -1,8 +1,6 @@
 package stubs
 
 import (
-	"bytes"
-	"compress/gzip"
 	"sync"
 	"testing"
 	"time"
@@ -39,14 +37,7 @@ func BenchmarkDecode(b *testing.B) {
 }
 
 func TestDecodeErrors(t *testing.T) {
-	if _, _, err := decode([]byte("not gzip")); err == nil {
-		t.Error("non-gzip data must fail")
-	}
-	var buf bytes.Buffer
-	zw := gzip.NewWriter(&buf)
-	_, _ = zw.Write([]byte("not gob"))
-	_ = zw.Close()
-	if _, _, err := decode(buf.Bytes()); err == nil {
+	if _, _, err := decode([]byte("not gob")); err == nil {
 		t.Error("non-gob payload must fail")
 	}
 	defer func() {
