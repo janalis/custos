@@ -1,7 +1,11 @@
 // Package diagnostic defines findings, fixes and positioned results shared by adapters.
 package diagnostic
 
-import "github.com/janalis/custos/internal/php/syntax"
+import (
+	"slices"
+
+	"github.com/janalis/custos/internal/php/syntax"
+)
 
 // Severity is the default reporting level of a rule.
 type Severity string
@@ -55,7 +59,10 @@ type Item struct {
 	Rule      string `json:"rule"`
 	Severity  string `json:"severity"`
 	Message   string `json:"message"`
-	Fixable   bool   `json:"fixable"`
+	// Fixable: a quick-fix applies without opting into risky fixes.
+	Fixable bool `json:"fixable"`
+	// Risky: every quick-fix is risky (custos fix --allow-risky applies it).
+	Risky bool `json:"risky,omitempty"`
 }
 
 // Items flattens results into positioned items (syntax errors use rule "syntax").
@@ -83,7 +90,8 @@ func Items(results []FileResult) []Item {
 		}
 		for _, f := range r.Findings {
 			l1, c1, l2, c2 := pos(f.Span)
-			out = append(out, Item{Path: r.Path, Line: l1, Column: c1, EndLine: l2, EndColumn: c2, Rule: f.Rule, Severity: string(f.Severity), Message: f.Message, Fixable: len(f.Fixes) > 0})
+			safe := slices.ContainsFunc(f.Fixes, func(x Fix) bool { return !x.Risky })
+			out = append(out, Item{Path: r.Path, Line: l1, Column: c1, EndLine: l2, EndColumn: c2, Rule: f.Rule, Severity: string(f.Severity), Message: f.Message, Fixable: safe, Risky: !safe && len(f.Fixes) > 0})
 		}
 	}
 	return out

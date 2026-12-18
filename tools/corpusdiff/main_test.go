@@ -204,3 +204,12 @@ func TestUsage(t *testing.T) {
 		t.Fatalf("%d %q", code, stderr)
 	}
 }
+
+func TestRiskyFindingLine(t *testing.T) {
+	f := one
+	f.Risky = true
+	line := f.String()
+	if line != oneLine+" (risky fix)" || ruleOf.FindStringSubmatch(line)[1] != "RuleA" {
+		t.Errorf("risky: %q", line)
+	}
+}

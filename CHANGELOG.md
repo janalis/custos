@@ -10,6 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `analyse`, `fix` and `format` run without path arguments name files
   relative to the current directory, as when paths are given, instead of by
   absolute path, in every output format.
+- A finding whose only quick-fixes are risky is no longer reported as
+  `(fixable)`, since `fix` skips it without `--allow-risky`: the text format
+  says `(risky fix)`, and JSON has `fixable: false` and `risky: true`.
 
 ### Fixed
 

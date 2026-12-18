@@ -77,8 +77,11 @@ func writeText(w io.Writer, items []diagnostic.Item, files int) error {
 	counts := map[string]int{}
 	for _, it := range items {
 		fix := ""
-		if it.Fixable {
+		switch {
+		case it.Fixable:
 			fix = " (fixable)"
+		case it.Risky:
+			fix = " (risky fix)"
 		}
 		if _, err := fmt.Fprintf(w, "%s:%d:%d: %s: %s [%s]%s\n", it.Path, it.Line, it.Column, it.Severity, it.Message, it.Rule, fix); err != nil {
 			return err

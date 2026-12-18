@@ -121,10 +121,13 @@ Without `--baseline`, `analyse` uses `baseline` from `custos.json`. See
 
 Output formats:
 
-- `text`: `file:line:col: severity: message [Rule] (fixable)` and a summary line.
+- `text`: `file:line:col: severity: message [Rule] (fixable)` and a summary
+  line. A finding whose only quick-fixes are risky ends with `(risky fix)`
+  instead: `fix` applies it only with `--allow-risky`.
 - `json`: `{"files": N, "findings": [...], "analysis": {...}}`, each finding
   with `path`, `line`, `column`, `endLine`, `endColumn`, `rule`, `severity`,
-  `message` and `fixable`.
+  `message` and `fixable` (a quick-fix applies without `--allow-risky`), plus
+  `risky: true` when every quick-fix is risky.
 - `checkstyle`: Checkstyle XML, read by many CI dashboards. Each error's
   `source` is `custos.<Rule>`.
 - `github`: GitHub Actions workflow commands, shown as annotations on the

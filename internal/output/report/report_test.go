@@ -209,3 +209,22 @@ func TestSARIFColumnKind(t *testing.T) {
 		t.Errorf("columnKind = %q", doc.Runs[0].ColumnKind)
 	}
 }
+
+func TestRiskyOnlyFixIsNotFixable(t *testing.T) {
+	src := []byte("<?php\n$a;\n")
+	results := []diagnostic.FileResult{{Path: "a.php", Src: src, Findings: []diagnostic.Finding{
+		{Rule: "R", Severity: diagnostic.SeverityInfo, Message: "risky", Span: syntax.Span{Start: 6, End: 8}, Fixes: []diagnostic.Fix{{Risky: true}}},
+		{Rule: "S", Severity: diagnostic.SeverityInfo, Message: "both", Span: syntax.Span{Start: 6, End: 8}, Fixes: []diagnostic.Fix{{Risky: true}, {}}},
+	}}}
+	items := diagnostic.Items(results)
+	if !items[0].Risky || items[0].Fixable || items[1].Risky || !items[1].Fixable {
+		t.Fatalf("items: %+v", items)
+	}
+	var b bytes.Buffer
+	if err := Write(&b, "text", items, 1); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "[R] (risky fix)\n") || !strings.Contains(b.String(), "[S] (fixable)\n") {
+		t.Errorf("text:\n%s", b.String())
+	}
+}

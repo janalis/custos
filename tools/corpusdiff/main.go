@@ -127,15 +127,18 @@ type finding struct {
 	Path                             string
 	Line, Column, EndLine, EndColumn int
 	Rule, Severity, Message          string
-	Fixable                          bool
+	Fixable, Risky                   bool
 }
 
 // String renders f on one line, its range in full and the line breaks of
 // its message escaped, ending with its rule ID.
 func (f finding) String() string {
 	fixable := ""
-	if f.Fixable {
+	switch {
+	case f.Fixable:
 		fixable = " (fixable)"
+	case f.Risky:
+		fixable = " (risky fix)"
 	}
 	return fmt.Sprintf("%s:%d:%d-%d:%d: %s: %s [%s]%s", f.Path, f.Line, f.Column, f.EndLine, f.EndColumn, f.Severity,
 		strings.ReplaceAll(f.Message, "\n", `\n`), f.Rule, fixable)
@@ -256,7 +259,7 @@ func difference(a, b []string) []string {
 }
 
 // ruleOf matches the rule ID at the end of a text-format finding.
-var ruleOf = regexp.MustCompile(`\[([A-Za-z0-9_]+)\]( \(fixable\))?$`)
+var ruleOf = regexp.MustCompile(`\[([A-Za-z0-9_]+)\]( \((fixable|risky fix)\))?$`)
 
 // byRule summarizes removed and added findings by rule, sorted.
 func byRule(removed, added []string) []string {
