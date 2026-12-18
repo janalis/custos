@@ -19,7 +19,7 @@ import (
 func startRaw(t *testing.T) (*client, io.Writer) {
 	t.Helper()
 	registry = func() []analysis.Rule { return []analysis.Rule{testRule{}} }
-	Debounce = 5 * time.Millisecond
+	debounce = 5 * time.Millisecond
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
 	started := make(chan *Server, 1)

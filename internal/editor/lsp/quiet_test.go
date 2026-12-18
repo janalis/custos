@@ -15,9 +15,9 @@ import (
 // quiet waits for a debounce timer fired whose function still runs: none
 // reaches a seam once quiet returned (a later test may have swapped it).
 func TestQuietWaitsForAFiredTimer(t *testing.T) {
-	d := Debounce
-	Debounce = time.Millisecond
-	t.Cleanup(func() { Debounce = d })
+	d := debounce
+	debounce = time.Millisecond
+	t.Cleanup(func() { debounce = d })
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
 	if !s.beginIndexing() {
@@ -62,7 +62,7 @@ func TestQuietWaitsForAFiredTimer(t *testing.T) {
 	select {
 	case <-done:
 		returned = true
-	case <-testbudget.After(time.Second):
+	case <-time.After(time.Second): // what must not happen: a plain window, never stretched by load
 	}
 	quieted.Store(true)
 	close(release)
@@ -87,9 +87,9 @@ func fullChange(uri string, version int, text string) didChangeParams {
 // With semantic rules only, an edit changing declarations analyzes the
 // edited document once: the others again.
 func TestEditWithoutFlowAnalyzesTheDocumentOnce(t *testing.T) {
-	d := Debounce
-	Debounce = time.Hour
-	t.Cleanup(func() { Debounce = d })
+	d := debounce
+	debounce = time.Hour
+	t.Cleanup(func() { debounce = d })
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
 	if !s.beginIndexing() {
@@ -148,9 +148,9 @@ func TestRefreshAfterEditsKeepsOnlyAStandingAnalysis(t *testing.T) {
 		{name: "request of an earlier install late", lateSecond: true, wantA: true, wantB: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			d := Debounce
-			Debounce = time.Hour
-			t.Cleanup(func() { Debounce = d })
+			d := debounce
+			debounce = time.Hour
+			t.Cleanup(func() { debounce = d })
 			root := t.TempDir()
 			s := whiteBox(t, root, io.Discard, abstractclassinstantiation.New())
 			if !s.beginIndexing() {

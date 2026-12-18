@@ -151,8 +151,8 @@ func TestWorkspaceEditLatency(t *testing.T) {
 	if os.Getenv("CUSTOS_BENCH_DECL") != "" {
 		edit = "\nfunction custos_bench_edit_"
 	}
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	clock := &publishClock{}
 	s := whiteBox(t, root, clock, catalogue.All()...)
 	if s.beginIndexing() {

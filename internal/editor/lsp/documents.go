@@ -271,7 +271,7 @@ func (s *Server) change(p didChangeParams) {
 		d.timer.Stop()
 	}
 	uri := d.uri
-	d.timer = s.afterFunc(Debounce, func() { s.analyzeChanged(uri) })
+	d.timer = s.afterFunc(debounce, func() { s.analyzeChanged(uri) })
 	s.mu.Unlock()
 }
 
@@ -544,7 +544,7 @@ func (s *Server) analyzeChanged(uri string) {
 }
 
 // reflowLater updates the flow summaries of uri's buffer once editing
-// pauses for FlowDelay, with those of every document edited meanwhile: an
+// pauses for flowDelay, with those of every document edited meanwhile: an
 // update within a recursion keeps cores busy for seconds, which a pause
 // after each keystroke would repeat.
 func (s *Server) reflowLater(uri string) {
@@ -557,7 +557,7 @@ func (s *Server) reflowLater(uri string) {
 	if s.flowTimer != nil {
 		s.flowTimer.Stop()
 	}
-	s.flowTimer = s.afterFunc(FlowDelay, s.reflowPending)
+	s.flowTimer = s.afterFunc(flowDelay, s.reflowPending)
 }
 
 // reflowPending updates the flow summaries of the documents reflowLater

@@ -18,8 +18,8 @@ import (
 // update pending on a timer would read the seams a later test swaps (a
 // data race under -race).
 func TestServerQuietAfterItsTest(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = 20 * time.Millisecond
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = 20 * time.Millisecond
 	builds := 0
 	t.Run("leaves an update pending", func(t *testing.T) {
 		root := t.TempDir()
@@ -40,7 +40,7 @@ func TestServerQuietAfterItsTest(t *testing.T) {
 			builds++
 			return original(prev, scope, exclude, sources, opt, ix, php)
 		}
-		time.Sleep(10 * FlowDelay)
+		time.Sleep(10 * flowDelay)
 	})
 	if builds != 0 {
 		t.Fatalf("a server of an ended test built %d views", builds)

@@ -195,7 +195,7 @@ func TestDocumentLifecycle(t *testing.T) {
 
 	// edits within the debounce delay replace the pending analysis; closing
 	// cancels it and clears the diagnostics
-	Debounce = time.Hour
+	debounce = time.Hour
 	cl.change(uri, 2, "<?php\n;;\n")
 	cl.change(uri, 3, "<?php\n;;;\n")
 	_ = cl.c.notify("textDocument/didClose", map[string]any{"textDocument": map[string]any{"uri": uri}})

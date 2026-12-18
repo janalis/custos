@@ -21,12 +21,12 @@ import (
 	"github.com/janalis/custos/internal/semantic/index"
 )
 
-// Debounce is the delay between the last edit and re-analysis.
-var Debounce = 150 * time.Millisecond
+// debounce is the delay between the last edit and re-analysis.
+var debounce = 150 * time.Millisecond
 
-// FlowDelay is the pause in editing after which the cross-file flow
+// flowDelay is the pause in editing after which the cross-file flow
 // summaries of the edited documents are updated (see reflowLater).
-var FlowDelay = time.Second
+var flowDelay = time.Second
 
 const (
 	cmdFixFile = "custos.fixFile"

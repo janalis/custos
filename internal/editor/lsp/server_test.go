@@ -58,7 +58,11 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 	if registryOverride == nil {
 		registry = func() []analysis.Rule { return []analysis.Rule{testRule{}} }
 	}
-	Debounce = 5 * time.Millisecond
+	debounce = 5 * time.Millisecond
+	if flowDelay == time.Second { // tests that set their own delay keep it
+		flowDelay = 5 * time.Millisecond
+		t.Cleanup(func() { flowDelay = time.Second })
+	}
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
 	started := make(chan *Server, 1)

@@ -215,10 +215,10 @@ func freshChange(s *Server, uri string, version int, text string) {
 	var p didChangeParams
 	_ = json.Unmarshal(mustJSON(map[string]any{"textDocument": map[string]any{"uri": uri, "version": version}, "contentChanges": []any{map[string]any{"text": text}}}), &p)
 	// This white-box edit must remain pending until the test refreshes it.
-	delay := Debounce
-	Debounce = time.Hour
+	delay := debounce
+	debounce = time.Hour
 	s.change(p)
-	Debounce = delay
+	debounce = delay
 	s.mu.Lock()
 	s.docs[uri].timer.Stop()
 	s.mu.Unlock()

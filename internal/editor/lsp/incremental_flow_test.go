@@ -176,8 +176,8 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 	})
 	edit("<?php function invoke($arg) { system($arg); /* typing */ }")
 	out.Reset()
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	s.analyzeChanged(uri)
 	if len(updates) != 0 || !s.flowPending[uri] {
 		t.Fatal("summaries updated before editing paused")
@@ -272,8 +272,8 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 		}
 		return b.Update(ctx, changed, ix)
 	})
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = 20 * time.Millisecond
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = 20 * time.Millisecond
 	for _, uri := range uris {
 		s.analyzeChanged(uri)
 	}
@@ -762,8 +762,8 @@ func TestPublishedUpdateRecordsEditedDeclarations(t *testing.T) {
 // it: the document is updated once it ends. Closing a document forgets the
 // declarations typed into it.
 func TestPauseDuringRefresh(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	path := filepath.Join(root, "wrapper.php")
@@ -818,8 +818,8 @@ func TestPauseDuringRefresh(t *testing.T) {
 // meanwhile waits for that build instead of starting another, which would
 // cancel it at each pause and publish none while typing goes on.
 func TestPauseAfterReconfigureWaitsForTheBuild(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	path := filepath.Join(root, "wrapper.php")
@@ -965,8 +965,8 @@ func TestOpenedSavedDocumentWithTypedDeclarations(t *testing.T) {
 // An update a full build superseded, which ended already, has its document
 // updated at the next pause.
 func TestSupersededUpdateAfterTheBuildEnded(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	path := filepath.Join(root, "a.php")
@@ -1085,8 +1085,8 @@ func TestTypedChangesWithoutFlow(t *testing.T) {
 // reads again, leaves the build in use no longer updated.
 func TestClosingANonPHPFileDocument(t *testing.T) {
 	// Pauses run only when the test calls them: none outlives a step.
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	// Listed: the index build reads it (a template it would not).
 	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":[".","view.phtml"]}`), 0o644); err != nil {

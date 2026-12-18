@@ -279,8 +279,8 @@ func TestClosedOutOfScopeLeavesTheIndex(t *testing.T) {
 // Closing a template the index build never reads, which declares nothing,
 // builds nothing again: no other file can have read anything of it.
 func TestClosingATemplateDeclaringNothing(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	path := filepath.Join(root, "view.phtml")
 	const text = "<?php echo $title; ?><p>body</p>"
@@ -1232,9 +1232,9 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 // and an index rebuild index the buffer every change takes (see
 // preferred), whatever the map order.
 func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
-	old := FlowDelay
-	FlowDelay = time.Hour
-	t.Cleanup(func() { FlowDelay = old })
+	old := flowDelay
+	flowDelay = time.Hour
+	t.Cleanup(func() { flowDelay = old })
 	for _, flowOn := range []bool{true, false} {
 		root := t.TempDir()
 		path := filepath.Join(root, "a.php")
@@ -1376,9 +1376,9 @@ func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
 // One path open under two URIs: the buffer edited last stays the one taken
 // after the pause installs both again, whatever the order of their URIs.
 func TestTwoURIsKeepTheBufferEditedAfterThePause(t *testing.T) {
-	old := FlowDelay
-	FlowDelay = time.Hour
-	t.Cleanup(func() { FlowDelay = old })
+	old := flowDelay
+	flowDelay = time.Hour
+	t.Cleanup(func() { flowDelay = old })
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
 	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
@@ -1601,9 +1601,9 @@ func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
 // text: it keeps its rank (the view edited last stays the one indexed) and
 // its edits.
 func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
-	old := Debounce
-	Debounce = time.Hour
-	t.Cleanup(func() { Debounce = old })
+	old := debounce
+	debounce = time.Hour
+	t.Cleanup(func() { debounce = old })
 	root := t.TempDir()
 	path := filepath.Join(root, "a.php")
 	if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {

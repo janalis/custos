@@ -430,9 +430,9 @@ func TestStaleOpenWithFlowIndexesTheBuffer(t *testing.T) {
 		"tests/.editorconfig": "[*.php]\nindent_size = 2\n",
 		"tests/a.php":         "<?php\n",
 	})
-	d := FlowDelay
-	FlowDelay = time.Hour
-	t.Cleanup(func() { FlowDelay = d })
+	d := flowDelay
+	flowDelay = time.Hour
+	t.Cleanup(func() { flowDelay = d })
 	s := whiteBox(t, root, io.Discard, formatting.New(), untrustedshellcommand.New())
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")

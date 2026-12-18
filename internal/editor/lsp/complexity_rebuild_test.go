@@ -18,8 +18,8 @@ import (
 // re-indexed the buffer: the edited document is analyzed first, from its own
 // text. Analyzing the other documents afterwards reuses that scope.
 func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	caller := filepath.Join(root, "caller.php")
 	const source = `<?php function walk(string $text){for($cursor=0;$cursor<strlen($text);$cursor++){echo mb_strlen(substr($text,0,$cursor));}}`
@@ -86,8 +86,8 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 // Saving an open document reports its file as changed on disk: the buffer,
 // not the disk, already feeds the view, which keeps updating incrementally.
 func TestSavedDocumentKeepsIncrementalView(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	caller := filepath.Join(root, "caller.php")
 	const source = `<?php function walk(string $text){for($cursor=0;$cursor<strlen($text);$cursor++){echo mb_strlen(substr($text,0,$cursor));}}`
@@ -132,8 +132,8 @@ func TestSavedDocumentKeepsIncrementalView(t *testing.T) {
 // A body changed on disk in a file of the view, or a saved document closed,
 // updates the view; a file the view does not hold builds it in full.
 func TestDiskChangesWithinTheViewUpdateIt(t *testing.T) {
-	defer func(d time.Duration) { FlowDelay = d }(FlowDelay)
-	FlowDelay = time.Hour
+	defer func(d time.Duration) { flowDelay = d }(flowDelay)
+	flowDelay = time.Hour
 	root := t.TempDir()
 	caller, helper := filepath.Join(root, "caller.php"), filepath.Join(root, "helper.php")
 	const source = `<?php function walk(string $text){for($cursor=0;$cursor<strlen($text);$cursor++){echo decode(substr($text,0,$cursor));}}`
