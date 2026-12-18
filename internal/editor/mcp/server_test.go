@@ -18,6 +18,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/janalis/custos/internal/diagnostic"
+	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/rules/nestednotoperators"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -299,7 +300,7 @@ func (b bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func TestConflictingEditsAndWrites(t *testing.T) {
 	for _, edits := range [][]diagnostic.TextEdit{{{Span: syntax.Span{Start: 3, End: 2}}}, {{Span: syntax.Span{End: 99}}}, {{Span: syntax.Span{Start: 1, End: 3}}, {Span: syntax.Span{Start: 2, End: 4}}}, {{Span: syntax.Span{Start: 1, End: 1}}, {Span: syntax.Span{Start: 1, End: 1}}}} {
-		if validateEdits([]byte("abcde"), edits) == nil {
+		if fixing.ValidateEdits([]byte("abcde"), edits) == nil {
 			t.Fatal("conflict accepted")
 		}
 	}

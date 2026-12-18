@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -108,7 +107,7 @@ func (s *Server) prepare(ctx context.Context, w *workspace, cp *checkpoint, snap
 				edits = append(edits, diagnostic.TextEdit{Span: syntax.Span{Start: uint32(e.Start), End: uint32(e.End)}, NewText: e.Text})
 			}
 		} else {
-			if err := validateEdits(src, edits); err != nil {
+			if err := fixing.ValidateEdits(src, edits); err != nil {
 				return nil, err
 			}
 			out, _ = fixing.Apply(src, edits)
@@ -201,27 +200,6 @@ func (s *Server) checkPrepare(ctx context.Context, w *workspace, cp *checkpoint,
 		return "", nil
 	}
 	return s.canonicalRule(w, cp, in.Rule)
-}
-
-func validateEdits(src []byte, edits []diagnostic.TextEdit) error {
-	sort.SliceStable(edits, func(i, j int) bool {
-		if edits[i].Span.Start != edits[j].Span.Start {
-			return edits[i].Span.Start < edits[j].Span.Start
-		}
-		return edits[i].Span.End < edits[j].Span.End
-	})
-	for i, e := range edits {
-		if e.Span.End < e.Span.Start || int(e.Span.End) > len(src) {
-			return errors.New("invalid edit")
-		}
-		if i > 0 {
-			prev := edits[i-1]
-			if prev.Span.End > e.Span.Start || prev.Span.Start == e.Span.Start || (e.Span.Start == e.Span.End && prev.Span.End == e.Span.Start) {
-				return errors.New("conflicting edits")
-			}
-		}
-	}
-	return nil
 }
 
 func (s *Server) planPage(ctx context.Context, p *plan, in Input) (Output, error) {

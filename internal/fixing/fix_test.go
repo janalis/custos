@@ -369,3 +369,23 @@ func TestCheckOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateEdits(t *testing.T) {
+	sp := func(s, e uint32) diagnostic.TextEdit { return diagnostic.TextEdit{Span: syntax.Span{Start: s, End: e}} }
+	for _, tc := range []struct {
+		edits []diagnostic.TextEdit
+		want  error
+	}{
+		{[]diagnostic.TextEdit{sp(3, 4), sp(0, 1)}, nil},
+		{[]diagnostic.TextEdit{sp(3, 2)}, ErrInvalidEdit},
+		{[]diagnostic.TextEdit{sp(0, 99)}, ErrInvalidEdit},
+		{[]diagnostic.TextEdit{sp(1, 3), sp(2, 4)}, ErrConflictingEdits},
+		{[]diagnostic.TextEdit{sp(1, 1), sp(1, 1)}, ErrConflictingEdits},
+		{[]diagnostic.TextEdit{sp(1, 1), sp(1, 3)}, ErrConflictingEdits},
+		{[]diagnostic.TextEdit{sp(1, 3), sp(3, 3)}, ErrConflictingEdits},
+	} {
+		if err := ValidateEdits([]byte("abcde"), tc.edits); !errors.Is(err, tc.want) {
+			t.Errorf("%v: %v, want %v", tc.edits, err, tc.want)
+		}
+	}
+}

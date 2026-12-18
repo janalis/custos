@@ -37,6 +37,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   way: `format --report json` marks the changes formatting makes `fixable`,
   and MCP items gain `severity`, come in source order, and give skipped
   files the `format.skipped` rule.
+- Editor: a quick-fix whose edits conflict is refused, as MCP refuses it,
+  instead of applying only the edits that fit.
 - Editor: a `paths` entry that does not exist is shown as an error, not
   only logged, since the workspace is then not indexed.
 - `custos rules --json` and MCP `custos_rules` give `enabledByDefault: true`

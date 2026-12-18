@@ -266,6 +266,9 @@ var (
 	ErrUnparsable    = errors.New("fix output is not parsable")
 	ErrTooNew        = errors.New("fix output needs a newer PHP version than the project targets")
 	ErrChangesOutput = errors.New("fix output changes the text the file prints")
+	// ErrInvalidEdit and ErrConflictingEdits: see ValidateEdits.
+	ErrInvalidEdit      = errors.New("invalid edit")
+	ErrConflictingEdits = errors.New("conflicting edits")
 )
 
 // CheckOutput checks after, the parsed result of applying chosen fixes to
@@ -379,4 +382,29 @@ func tooNewAlone(path string, src []byte, edits []diagnostic.TextEdit, opt synta
 func applyParsed(path string, src []byte, edits []diagnostic.TextEdit, opt syntax.Options) ([]byte, int, *syntax.File) {
 	out, n := Apply(src, edits)
 	return out, n, syntax.ParseBest(path, out, opt)
+}
+
+// ValidateEdits reports whether edits, sorted in place by position, fit
+// src and leave no doubt about their order: Apply would otherwise skip the
+// edits that overlap a previous one, so only part of a fix would apply.
+// An insertion touching another edit is a conflict too (see overlapsAny).
+func ValidateEdits(src []byte, edits []diagnostic.TextEdit) error {
+	sort.SliceStable(edits, func(i, j int) bool {
+		if edits[i].Span.Start != edits[j].Span.Start {
+			return edits[i].Span.Start < edits[j].Span.Start
+		}
+		return edits[i].Span.End < edits[j].Span.End
+	})
+	for i, e := range edits {
+		if e.Span.End < e.Span.Start || int(e.Span.End) > len(src) {
+			return ErrInvalidEdit
+		}
+		if i > 0 {
+			prev := edits[i-1]
+			if prev.Span.End > e.Span.Start || prev.Span.Start == e.Span.Start || (e.Span.Start == e.Span.End && prev.Span.End == e.Span.Start) {
+				return ErrConflictingEdits
+			}
+		}
+	}
+	return nil
 }
