@@ -179,7 +179,7 @@ func loadConfig(configDir string, paths []string, php string, extra []analysis.R
 	if php != "" {
 		v, err := phpversion.Parse(php)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("--php: %w", err)
 		}
 		cfg.PHP, cfg.PHPSource = v, "flag"
 	}

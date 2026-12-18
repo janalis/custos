@@ -63,16 +63,16 @@ func Parse(s string) (Version, error) {
 	}
 	parts := strings.SplitN(s, ".", 3)
 	if len(parts) < 2 {
-		return 0, fmt.Errorf("phpver: invalid version %q", s)
+		return 0, fmt.Errorf("invalid version %q (want major.minor, e.g. 8.3)", s)
 	}
 	maj, err1 := strconv.Atoi(parts[0])
 	min, err2 := strconv.Atoi(parts[1])
 	if err1 != nil || err2 != nil || maj < 5 || maj > 8 || min < 0 || min > 99 {
-		return 0, fmt.Errorf("phpver: invalid version %q", s)
+		return 0, fmt.Errorf("invalid version %q (want major.minor, e.g. 8.3)", s)
 	}
 	v := Version(maj*100 + min)
 	if v < Min || v > Max || (maj == 5 && min > 6) || maj == 6 || (maj == 7 && min > 4) {
-		return 0, fmt.Errorf("phpver: unsupported version %s (supported %s–%s)", v, Min, Max)
+		return 0, fmt.Errorf("unsupported version %s (supported %s–%s)", v, Min, Max)
 	}
 	return v, nil
 }

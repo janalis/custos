@@ -127,7 +127,7 @@ func checkFixture(cfg *config.Config, rules []analysis.Rule, id string, root *os
 	acfg.Only = []string{id}
 	if settings.PHP != "" {
 		if acfg.PHP, err = phpversion.Parse(settings.PHP); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("php: %w", err)
 		}
 	}
 	project := settings.Path

@@ -30,6 +30,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A suppression comment before the first statement of a line now also
   covers the statements after it on that line, so the stray `;` of
   `echo 1;;` can be suppressed, and the editor offers to suppress it.
+- Configuration errors say where the bad value is (`config: php:`,
+  `--php:`, the key of a JSON value of the wrong type) and what is expected,
+  instead of Go type names or an internal `phpver:` prefix.
 - Editor: a `paths` entry that does not exist is shown as an error, not
   only logged, since the workspace is then not indexed.
 - `custos rules --json` and MCP `custos_rules` give `enabledByDefault: true`

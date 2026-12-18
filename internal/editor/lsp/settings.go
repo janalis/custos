@@ -127,7 +127,7 @@ func (s *Server) loadConfig() (*config.Config, error) {
 	if len(opts) > 0 && string(opts) != "null" {
 		var over config.File
 		if err := json.Unmarshal(opts, &over); err != nil {
-			return nil, fmt.Errorf("initializationOptions: %w", err)
+			return nil, config.DecodeError("initializationOptions", err)
 		}
 		if cfg, err = config.Overlay(cfg, over, s.extra...); err != nil {
 			return nil, err

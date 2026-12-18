@@ -96,7 +96,7 @@ func TestTestRulesErrors(t *testing.T) {
 		{"unreadable fixture", map[string]string{"custos.json": testRulesConfig, "custos-tests/StrictNull/a.php/": ""}, nil, "a.php"},
 		{"sidecar", map[string]string{"custos.json": testRulesConfig, "custos-tests/StrictNull/a.php": "<?php", "custos-tests/StrictNull/a.json": "{"}, nil, "a.json:"},
 		{"unreadable sidecar", map[string]string{"custos.json": testRulesConfig, "custos-tests/StrictNull/a.php": "<?php", "custos-tests/StrictNull/a.json/": ""}, nil, "a.json"},
-		{"php", map[string]string{"custos.json": testRulesConfig, "custos-tests/StrictNull/a.php": "<?php", "custos-tests/StrictNull/a.json": `{"php": "9.9"}`}, nil, "phpver"},
+		{"php", map[string]string{"custos.json": testRulesConfig, "custos-tests/StrictNull/a.php": "<?php", "custos-tests/StrictNull/a.json": `{"php": "9.9"}`}, nil, `php: invalid version "9.9"`},
 		{"unreadable fixed", map[string]string{"custos.json": testRulesConfig, "custos-tests/StrictNull/a.php": "<?php", "custos-tests/StrictNull/a.fixed.php/": ""}, nil, "a.fixed.php"},
 	}
 	for _, tc := range cases {

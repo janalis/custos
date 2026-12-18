@@ -108,7 +108,7 @@ func compile(d Definition) (*rule, error) {
 	if d.PHP != "" {
 		v, err := phpversion.Parse(d.PHP)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("php: %w", err)
 		}
 		r.php = v
 	}

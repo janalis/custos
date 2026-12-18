@@ -20,7 +20,7 @@ func TestCompileErrors(t *testing.T) {
 		{Definition{ID: "R", Match: Patterns{"f()"}}, "message is required"},
 		{Definition{ID: "R", Message: "m"}, "match is required"},
 		{Definition{ID: "R", Match: Patterns{"f()"}, Message: "m", Severity: "fatal"}, "invalid severity"},
-		{Definition{ID: "R", Match: Patterns{"f()"}, Message: "m", PHP: "9.9"}, "phpver"},
+		{Definition{ID: "R", Match: Patterns{"f()"}, Message: "m", PHP: "9.9"}, `php: invalid version "9.9"`},
 		{Definition{ID: "R", Match: Patterns{"f()"}, Message: "m", Paths: []string{"/abs"}}, "relative to the project root"},
 		{Definition{ID: "R", Match: Patterns{"f()"}, Message: "m", Exclude: []string{"a/[b"}}, "syntax error"},
 		{Definition{ID: "R", Match: Patterns{""}, Message: "m"}, "empty pattern"},

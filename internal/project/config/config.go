@@ -133,7 +133,7 @@ func Load(dir string, extra ...analysis.Rule) (*Config, error) {
 	var f File
 	if b, err := safeio.ReadFile(filepath.Join(root, FileName), MaxFileSize); err == nil {
 		if err := json.Unmarshal(b, &f); err != nil {
-			return nil, fmt.Errorf("%s: %w", filepath.Join(root, FileName), err)
+			return nil, DecodeError(filepath.Join(root, FileName), err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -175,7 +175,7 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 	case f.PHP != "":
 		v, err := phpversion.Parse(f.PHP)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("config: php: %w", err)
 		}
 		c.PHP, c.PHPSource = v, "config"
 	default:
@@ -291,7 +291,7 @@ func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error 
 		}
 		var more []pattern.Definition
 		if err := json.Unmarshal(b, &more); err != nil {
-			return fmt.Errorf("config: %s: %w", name, err)
+			return DecodeError("config: "+name, err)
 		}
 		defs = append(defs, more...)
 	}
