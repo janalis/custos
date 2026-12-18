@@ -198,6 +198,14 @@ var complexityStatSize = func(path string) int {
 // complexityReadSource uses the standard bounded reader; tests simulate read races.
 var complexityReadSource = ReadSource
 
+// SelectComplexity sets up a complexity analysis: it returns the
+// Complexity group of rules acfg does not disable (see ComplexityRules) and
+// enables them all in acfg, off by default as most are.
+func SelectComplexity(rules []analysis.Rule, acfg *analysis.Config) []analysis.Rule {
+	acfg.EnableAll = true
+	return ComplexityRules(rules, acfg.Rules)
+}
+
 // ComplexityRules selects the Complexity group of rules, leaving out those
 // config disables explicitly.
 func ComplexityRules(rules []analysis.Rule, config map[string]analysis.RuleConfig) []analysis.Rule {

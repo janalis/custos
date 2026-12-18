@@ -114,7 +114,7 @@ func TestBaselineWithoutConfiguration(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard)
 	s.cfg = nil
 	s.watchedFilesChanged([]fileChange{{URI: "file:///w/bl.json", Type: 2}})
-	if baselinePath(nil) != "" || s.baseline != nil {
+	if (*config.Config)(nil).BaselinePath() != "" || s.baseline != nil {
 		t.Fatal("baseline without configuration")
 	}
 }

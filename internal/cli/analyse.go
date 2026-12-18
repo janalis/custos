@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"io"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -21,7 +20,7 @@ import (
 func (s *setup) applyBaseline(path string) (*baseline.Baseline, error) {
 	load := baseline.Load
 	if path == "" && s.cfg.Baseline != "" {
-		path, load = filepath.Join(s.cfg.Root, s.cfg.Baseline), baseline.LoadConfigured
+		path, load = s.cfg.BaselinePath(), baseline.LoadConfigured
 	}
 	if path == "" {
 		return nil, nil

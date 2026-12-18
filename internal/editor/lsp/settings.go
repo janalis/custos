@@ -473,7 +473,7 @@ func watchedBases(cfg *config.Config, root string) []string {
 			bases = append(bases, name)
 		}
 	}
-	if p := baselinePath(cfg); p != "" {
+	if p := cfg.BaselinePath(); p != "" {
 		bases = append(bases, filepath.Base(p))
 	}
 	for _, p := range configInputs(cfg, root) {
@@ -500,20 +500,11 @@ func watchedName(bases []string, path string) bool {
 	return strings.HasSuffix(path, ".json") || slices.Contains(bases, filepath.Base(path))
 }
 
-// baselinePath returns the absolute path of cfg's baseline, "" without one
-// (or without a configuration, when the project's failed to load).
-func baselinePath(cfg *config.Config) string {
-	if cfg == nil || cfg.Baseline == "" {
-		return ""
-	}
-	return filepath.Join(cfg.Root, cfg.Baseline)
-}
-
 // loadBaseline reads cfg's baseline. An unreadable one is shown to the
 // user and ignored, so the editor still shows every finding rather than
 // none (`custos analyse` fails on it instead).
 func (s *Server) loadBaseline(cfg *config.Config) *baseline.Baseline {
-	path := baselinePath(cfg)
+	path := cfg.BaselinePath()
 	if path == "" {
 		return nil
 	}

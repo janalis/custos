@@ -230,7 +230,7 @@ func (s *Server) applyInputs(changes []fileChange) (refresh, reflow, began bool)
 		// as an index builds is rare).
 		defer func() { refresh = true }()
 	}
-	if bl := baselinePath(cfg); bl != "" && touches([]string{bl}, changes) {
+	if bl := cfg.BaselinePath(); bl != "" && touches([]string{bl}, changes) {
 		s.reloadBaseline()
 	}
 	// The index world follows Composer's metadata: build the index again,

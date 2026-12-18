@@ -240,8 +240,7 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 	acfg.Format = cfg.AnalysisFormat(cfg.Root)
 	registry := cfg.Registry(rules)
 	if o.complexity {
-		registry = ComplexityRules(registry, acfg.Rules)
-		acfg.EnableAll = true
+		registry = SelectComplexity(registry, &acfg)
 	}
 	engine, err := analysis.NewEngine(registry, acfg)
 	if err != nil {

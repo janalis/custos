@@ -130,8 +130,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 	}
 	rules := cfg.Registry(rulesWithExtra(c.extra))
 	if c.complexity {
-		rules = project.ComplexityRules(rules, acfg.Rules)
-		acfg.EnableAll = true
+		rules = project.SelectComplexity(rules, &acfg)
 	}
 	if c.rules != nil {
 		rules = c.rules(rules)
