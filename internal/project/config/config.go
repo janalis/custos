@@ -68,15 +68,6 @@ type File struct {
 	Format *FormatFile `json:"format,omitempty"`
 }
 
-// BaselinePath returns the path of the baseline the configuration names,
-// "" when it names none (or c is nil).
-func (c *Config) BaselinePath() string {
-	if c == nil || c.Baseline == "" {
-		return ""
-	}
-	return filepath.Join(c.Root, c.Baseline)
-}
-
 // DefaultRuleTests is where custos test-rules looks for rule fixtures.
 const DefaultRuleTests = "custos-tests"
 
@@ -112,6 +103,15 @@ type Config struct {
 	CustomRuleFiles []string
 	CustomRuleTests string // fixtures directory, relative to the root
 	Format          FormatConfig
+}
+
+// BaselinePath returns the path of the baseline the configuration names,
+// "" when it names none (or c is nil).
+func (c *Config) BaselinePath() string {
+	if c == nil || c.Baseline == "" {
+		return ""
+	}
+	return filepath.Join(c.Root, c.Baseline)
 }
 
 // VersionFiles names the files at the root, besides custos.json and its
