@@ -9,6 +9,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - SARIF output lists `rules` as an empty array, not `null`, when there are
   no findings, as the SARIF 2.1.0 schema requires.
+- GitHub output escapes `,` `:` and `%` in the file and title properties,
+  and SARIF output percent-encodes artifact URIs (`file://` for absolute
+  paths), so a path such as `a,b%c.php` points at the right file.
 
 ## [0.3.6] - 2026-12-17
 

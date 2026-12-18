@@ -170,3 +170,24 @@ func TestSARIFNoFindingsHasRulesArray(t *testing.T) {
 		t.Errorf("driver.rules = %s, want []", got)
 	}
 }
+
+func TestPathEscaping(t *testing.T) {
+	items := []diagnostic.Item{{Path: "dir:x/a,b%c é.php", Line: 1, Column: 1, EndLine: 1, EndColumn: 2, Rule: "R", Severity: "warning", Message: "m,1"}}
+	var gh bytes.Buffer
+	if err := Write(&gh, "github", items, 1); err != nil {
+		t.Fatal(err)
+	}
+	if want := "::warning file=dir%3Ax/a%2Cb%25c é.php,line=1,col=1,endLine=1,endColumn=2,title=R::m,1\n"; gh.String() != want {
+		t.Errorf("github:\n got %q\nwant %q", gh.String(), want)
+	}
+	for path, want := range map[string]string{
+		"dir:x/a,b%c é.php": "./dir:x/a,b%25c%20%C3%A9.php",
+		"./src/a.php":       "src/a.php",
+		`src\a.php`:         "src/a.php",
+		"/abs/a b.php":      "file:///abs/a%20b.php",
+	} {
+		if got := filepathToURI(path); got != want {
+			t.Errorf("filepathToURI(%q) = %q, want %q", path, got, want)
+		}
+	}
+}

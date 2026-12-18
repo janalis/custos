@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -38,7 +39,7 @@ func Write(w io.Writer, format string, items []diagnostic.Item, files int) error
 				level = "notice"
 			}
 			if _, err := fmt.Fprintf(w, "::%s file=%s,line=%d,col=%d,endLine=%d,endColumn=%d,title=%s::%s\n",
-				level, it.Path, it.Line, it.Column, it.EndLine, it.EndColumn, it.Rule, escapeGitHub(it.Message)); err != nil {
+				level, escapeGitHubProperty(it.Path), it.Line, it.Column, it.EndLine, it.EndColumn, escapeGitHubProperty(it.Rule), escapeGitHub(it.Message)); err != nil {
 				return err
 			}
 		}
@@ -88,9 +89,17 @@ func writeText(w io.Writer, items []diagnostic.Item, files int) error {
 	return err
 }
 
-func escapeGitHub(s string) string {
-	return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(s)
-}
+var (
+	gitHubData     = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A")
+	gitHubProperty = strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C")
+)
+
+// escapeGitHub escapes a workflow command's message.
+func escapeGitHub(s string) string { return gitHubData.Replace(s) }
+
+// escapeGitHubProperty escapes a workflow command's property value, where
+// a comma or a colon would end the value.
+func escapeGitHubProperty(s string) string { return gitHubProperty.Replace(s) }
 
 type csError struct {
 	Line     int    `xml:"line,attr"`
@@ -196,6 +205,12 @@ func writeSARIFStatus(w io.Writer, items []diagnostic.Item, status *diagnostic.A
 	return enc.Encode(doc)
 }
 
+// filepathToURI turns a report path into a SARIF artifact URI: a relative
+// reference for relative paths, a file URI for absolute ones, percent-encoded.
 func filepathToURI(p string) string {
-	return strings.ReplaceAll(strings.TrimPrefix(p, "./"), "\\", "/")
+	p = strings.TrimPrefix(strings.ReplaceAll(p, "\\", "/"), "./")
+	if strings.HasPrefix(p, "/") {
+		return (&url.URL{Scheme: "file", Path: p}).String()
+	}
+	return (&url.URL{Path: p}).String()
 }
