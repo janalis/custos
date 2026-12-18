@@ -1,6 +1,7 @@
 package analysis_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -101,6 +102,31 @@ func TestOfferedEffectiveDefault(t *testing.T) {
 	} {
 		if got := analysis.Offered(nil, tc.m).EnabledByDefault; got != tc.want {
 			t.Errorf("%s: enabledByDefault %v, want %v", tc.m.ID, got, tc.want)
+		}
+	}
+}
+
+func TestResolve(t *testing.T) {
+	rules := []analysis.Rule{ownRule{"MyOwnRule"}, plainRule{ownRule{"Plain"}}, ownRule{"UnnecessarySemicolon"}}
+	for in, want := range map[string]string{
+		"UnnecessarySemicolon":          "UnnecessarySemicolon",
+		"unnecessarysemicolon":          "UnnecessarySemicolon",
+		"unnecessarysemicoloninspection": "UnnecessarySemicolon",
+		"myownrule":                     "MyOwnRule",
+	} {
+		if m, err := analysis.Resolve(rules, in); err != nil || m.ID != want {
+			t.Errorf("Resolve(%q) = %v, %v; want %s", in, m, err, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"plain":       `unknown rule "plain"`,
+		"semicolonzz": `unknown rule "semicolonzz"`,
+		"Semicolon":   `unknown rule "Semicolon"; did you mean `,
+	} {
+		_, err := analysis.Resolve(rules, in)
+		var unknown *analysis.UnknownRuleError
+		if !errors.As(err, &unknown) || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("Resolve(%q) error = %v, want prefix %s", in, err, want)
 		}
 	}
 }

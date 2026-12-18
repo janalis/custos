@@ -10,6 +10,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `analyse`, `fix` and `format` run without path arguments name files
   relative to the current directory, as when paths are given, instead of by
   absolute path, in every output format.
+- Rule IDs and PhpStorm names match regardless of case in `--rule`,
+  `explain`, the `rules` of `custos.json` and the editor's `custos.fixRule`,
+  as they already did in MCP, and an unknown one suggests the IDs that
+  contain it.
 - A finding whose only quick-fixes are risky is no longer reported as
   `(fixable)`, since `fix` skips it without `--allow-risky`: the text format
   says `(risky fix)`, and JSON has `fixable: false` and `risky: true`.

@@ -75,7 +75,8 @@ and offers no quick-fix for the PHPUnit assertions renamed in 9.1.
 custos stops with a configuration error ([exit code](./cli#exit-codes) `2`)
 when `custos.json` is not valid JSON, or when it has:
 
-- an unknown rule ID;
+- an unknown rule ID (IDs and PhpStorm names match regardless of case; the
+  error suggests IDs that contain the name);
 - a `severity` other than `error`, `warning` or `info`;
 - a `comparisonStyle` other than `regular` or `yoda`;
 - a `typeCheck` other than `off`, `proven` or `documented`;

@@ -110,9 +110,9 @@ func (c *common) prepare(args []string) (*setup, error) {
 	acfg.ProjectPath = project.DiskProjectPaths(cfg.Root)
 	if c.only != "" {
 		for _, id := range strings.Split(c.only, ",") {
-			m, ok := analysis.Lookup(cfg.Registry(c.extra), strings.TrimSpace(id))
-			if !ok {
-				return nil, fmt.Errorf("unknown rule %q", id)
+			m, err := analysis.Resolve(cfg.Registry(c.extra), strings.TrimSpace(id))
+			if err != nil {
+				return nil, err
 			}
 			acfg.Only = append(acfg.Only, m.ID)
 		}

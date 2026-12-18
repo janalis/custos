@@ -231,9 +231,9 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 		return nil, err
 	}
 	for id, rs := range f.Rules {
-		m, ok := analysis.Lookup(append(extra[:len(extra):len(extra)], c.Custom...), id)
-		if !ok {
-			return nil, fmt.Errorf("config: unknown rule %q", id)
+		m, err := analysis.Resolve(append(extra[:len(extra):len(extra)], c.Custom...), id)
+		if err != nil {
+			return nil, fmt.Errorf("config: %w", err)
 		}
 		// Rules outside the catalogue read options they need not declare.
 		if _, catalogue := meta.Lookup(m.ID); catalogue {

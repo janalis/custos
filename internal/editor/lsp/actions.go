@@ -232,9 +232,9 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 	}
 	opt := fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)}
 	if only != "" {
-		m, ok := analysis.Lookup(cfg.Registry(s.extra), only)
-		if !ok {
-			return nil, &rpcError{Code: codeInvalidParams, Message: "unknown rule " + only}
+		m, err := analysis.Resolve(cfg.Registry(s.extra), only)
+		if err != nil {
+			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
 		}
 		opt.Filter = func(f diagnostic.Finding) bool { return f.Rule == m.ID }
 	}

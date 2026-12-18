@@ -67,9 +67,9 @@ func cmdTestRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule
 		if !e.IsDir() {
 			continue
 		}
-		m, ok := analysis.Lookup(rules, e.Name())
-		if !ok {
-			return 2, fmt.Errorf("rule fixtures: %s: unknown rule", e.Name())
+		m, err := analysis.Resolve(rules, e.Name())
+		if err != nil {
+			return 2, fmt.Errorf("rule fixtures: %s: %w", e.Name(), err)
 		}
 		fixtures, _ := fs.Glob(root.FS(), e.Name()+"/*.php") // the pattern is valid
 		for _, name := range fixtures {

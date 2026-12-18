@@ -71,23 +71,15 @@ func (s *Server) canonicalRule(w *workspace, cp *checkpoint, id string) (string,
 	if cp.Complexity && strings.EqualFold(id, project.EstimateRule) {
 		return project.EstimateRule, nil
 	}
-	rules, err := facts(s.customRules(s.checkpointConfig(w, cp)))
+	m, err := analysis.Resolve(s.customRules(s.checkpointConfig(w, cp)), id)
+	var unknown *analysis.UnknownRuleError
+	if errors.As(err, &unknown) && len(unknown.Near) == 0 {
+		return "", fmt.Errorf("%w; search with custos_rules", err)
+	}
 	if err != nil {
 		return "", err
 	}
-	var near []string
-	for _, r := range rules {
-		if strings.EqualFold(id, r.ID) || strings.EqualFold(id, r.LegacyID) {
-			return r.ID, nil
-		}
-		if len(near) < 5 && strings.Contains(strings.ToLower(r.ID), strings.ToLower(id)) {
-			near = append(near, r.ID)
-		}
-	}
-	if len(near) > 0 {
-		return "", fmt.Errorf("unknown rule %q; did you mean %s?", id, strings.Join(near, ", "))
-	}
-	return "", fmt.Errorf("unknown rule %q; search with custos_rules", id)
+	return m.ID, nil
 }
 
 // words splits CamelCase so "null coalescing" matches NullCoalescing.

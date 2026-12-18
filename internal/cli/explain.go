@@ -20,17 +20,17 @@ func cmdExplain(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 		return errors.New("usage: custos explain <rule>")
 	}
 	custom := extra
-	if _, ok := analysis.Lookup(custom, args[0]); !ok {
+	m, err := analysis.Resolve(custom, args[0])
+	if err != nil {
 		// Not a built-in rule: maybe a custom rule of the project here.
 		cfg, err := config.Load(".", extra...)
 		if err != nil {
 			return err
 		}
 		custom = cfg.Registry(extra)
-	}
-	m, ok := analysis.Lookup(custom, args[0])
-	if !ok {
-		return fmt.Errorf("unknown rule %q", args[0])
+		if m, err = analysis.Resolve(custom, args[0]); err != nil {
+			return err
+		}
 	}
 	d, described := analysis.Describe(custom, m.ID)
 	explainRule(stdout, m, d, described)

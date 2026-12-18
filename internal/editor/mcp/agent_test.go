@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -334,11 +333,6 @@ func TestArgumentsAreCheckedBeforeSnapshots(t *testing.T) {
 	if _, err := s.prepare(ctx, s.workspaces["default"], s.checkpoints[cp], nil, Input{}); err == nil {
 		t.Fatal("unchecked preparation")
 	}
-	saved := ruleCatalogue
-	ruleCatalogue = func() ([]meta.Rule, error) { return nil, errors.New("metadata unavailable") }
-	rejected(ctx, t, s, "findings", Input{CheckpointID: cp, Rule: "NestedNotOperators"})
-	ruleCatalogue = saved
-
 	// Applying checks freshness without analyzing again, then supersedes
 	// the checkpoint with a fresh analysis.
 	plan := invoke(ctx, t, s, "prepare_fixes", Input{CheckpointID: cp, Iterative: true, Path: "src/deep/more.php"})

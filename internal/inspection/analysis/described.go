@@ -1,6 +1,11 @@
 package analysis
 
-import "github.com/janalis/custos/internal/inspection/meta"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/janalis/custos/internal/inspection/meta"
+)
 
 // Described is implemented by rules defined outside the embedded catalogue,
 // such as the custom rules of a project: they carry their own facts and
@@ -44,6 +49,49 @@ func Lookup(rules []Rule, id string) (*meta.Rule, bool) {
 		}
 	}
 	return nil, false
+}
+
+// UnknownRuleError reports a rule name that Resolve cannot match, with
+// the IDs that contain it (at most five).
+type UnknownRuleError struct {
+	ID   string
+	Near []string
+}
+
+func (e *UnknownRuleError) Error() string {
+	if len(e.Near) == 0 {
+		return fmt.Sprintf("unknown rule %q", e.ID)
+	}
+	return fmt.Sprintf("unknown rule %q; did you mean %s?", e.ID, strings.Join(e.Near, ", "))
+}
+
+// Resolve finds the facts of the rule named id like Lookup, then
+// regardless of case. Failing that, it returns an *UnknownRuleError naming
+// the rules whose ID contains id.
+func Resolve(rules []Rule, id string) (*meta.Rule, error) {
+	if m, ok := Lookup(rules, id); ok {
+		return m, nil
+	}
+	all, _ := meta.All() // the embedded catalogue decodes (meta's tests)
+	all = all[:len(all):len(all)]
+	for _, r := range rules {
+		if d, ok := r.(Described); ok {
+			if _, catalogue := meta.Lookup(r.ID()); !catalogue {
+				all = append(all, d.Facts())
+			}
+		}
+	}
+	var near []string
+	lower := strings.ToLower(id)
+	for i := range all {
+		if strings.EqualFold(id, all[i].ID) || strings.EqualFold(id, all[i].LegacyID) {
+			return &all[i], nil
+		}
+		if len(near) < 5 && lower != "" && strings.Contains(strings.ToLower(all[i].ID), lower) {
+			near = append(near, all[i].ID)
+		}
+	}
+	return nil, &UnknownRuleError{ID: id, Near: near}
 }
 
 // Describe returns the documentation of the rule named id (see Lookup).

@@ -94,7 +94,7 @@ These apply to both `analyse` and `fix`:
 | Flag | Meaning |
 |---|---|
 | `--php 8.1` | Target PHP version; overrides the [usual sources](./configuration#target-php-version). |
-| `--rule A,B` | Run exactly these rules (rule IDs or PhpStorm names), even ones off by default or disabled in `custos.json`. |
+| `--rule A,B` | Run exactly these rules (rule IDs or PhpStorm names, in any case), even ones off by default or disabled in `custos.json`. |
 | `--all` | Enable every rule, including the ones off by default, except those `custos.json` sets to `"enabled": false`. |
 | `--comparison-style regular\|yoda` | Preferred operand order for comparison rules and their quick-fixes. |
 | `--config DIR` | Start the search for the [project root](./configuration#project-root) here. |
