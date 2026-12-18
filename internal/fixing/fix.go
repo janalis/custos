@@ -139,7 +139,7 @@ func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, 
 			// All edits of one fix must apply together: group them by
 			// checking for overlap against already collected edits first.
 			fe, ok := Edits(fd.Fixes[0])
-			if !ok || !sound(fe, len(res.Source)) || overlapsAny(fe, edits) {
+			if !ok || !Sound(fe, len(res.Source)) || overlapsAny(fe, edits) {
 				continue
 			}
 			edits = append(edits, fe...)
@@ -186,10 +186,10 @@ type fixGroup struct {
 	key   fixKey
 }
 
-// sound reports that the edits of one fix lie within a source of size bytes
+// Sound reports that the edits of one fix lie within a source of size bytes
 // and do not overlap each other, so Apply keeps all of them. Unlike
 // overlapsAny, edits that only touch are fine: one fix orders its own.
-func sound(edits []diagnostic.TextEdit, size int) bool {
+func Sound(edits []diagnostic.TextEdit, size int) bool {
 	for i, x := range edits {
 		if x.Span.End < x.Span.Start || x.Span.End > uint32(size) {
 			return false

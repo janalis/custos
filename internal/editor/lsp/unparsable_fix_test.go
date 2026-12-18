@@ -53,13 +53,13 @@ func (overlappingFixRule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{s
 func (overlappingFixRule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.Report(n.Span(), "overlaps", diagnostic.Fix{Title: "Overlap", Edits: func() []diagnostic.TextEdit {
 		sp := n.Span()
-		return []diagnostic.TextEdit{{Span: sp, NewText: "/* a */"}, {Span: syntax.Span{Start: sp.Start, End: sp.Start}, NewText: "/* b */"}}
+		return []diagnostic.TextEdit{{Span: sp, NewText: "/* a */"}, {Span: sp, NewText: "/* b */"}}
 	}})
 }
 
 // TestQuickFixWithOverlappingEditsIsRefused: a quick-fix whose edits
-// conflict resolves to no edit, rather than to the part that applies, as
-// MCP refuses it.
+// overlap resolves to no edit, rather than to the part that applies, as
+// custos fix leaves it out.
 func TestQuickFixWithOverlappingEditsIsRefused(t *testing.T) {
 	useRules(t, overlappingFixRule{})
 	cl := startServer(t)

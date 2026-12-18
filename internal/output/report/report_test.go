@@ -185,6 +185,7 @@ func TestPathEscaping(t *testing.T) {
 		"./src/a.php":       "src/a.php",
 		`src\a.php`:         "src/a.php",
 		"/abs/a b.php":      "file:///abs/a%20b.php",
+		`C:\proj\a.php`:     "file:///C:/proj/a.php",
 	} {
 		if got := filepathToURI(path); got != want {
 			t.Errorf("filepathToURI(%q) = %q, want %q", path, got, want)
@@ -214,10 +215,11 @@ func TestRiskyOnlyFixIsNotFixable(t *testing.T) {
 	src := []byte("<?php\n$a;\n")
 	results := []diagnostic.FileResult{{Path: "a.php", Src: src, Findings: []diagnostic.Finding{
 		{Rule: "R", Severity: diagnostic.SeverityInfo, Message: "risky", Span: syntax.Span{Start: 6, End: 8}, Fixes: []diagnostic.Fix{{Risky: true}}},
-		{Rule: "S", Severity: diagnostic.SeverityInfo, Message: "both", Span: syntax.Span{Start: 6, End: 8}, Fixes: []diagnostic.Fix{{Risky: true}, {}}},
+		{Rule: "S", Severity: diagnostic.SeverityInfo, Message: "both", Span: syntax.Span{Start: 6, End: 8}, Fixes: []diagnostic.Fix{{}, {Risky: true}}},
+		{Rule: "T", Severity: diagnostic.SeverityInfo, Message: "risky first", Span: syntax.Span{Start: 6, End: 8}, Fixes: []diagnostic.Fix{{Risky: true}, {}}},
 	}}}
 	items := diagnostic.Items(results)
-	if !items[0].Risky || items[0].Fixable || items[1].Risky || !items[1].Fixable {
+	if !items[0].Risky || items[0].Fixable || items[1].Risky || !items[1].Fixable || !items[2].Risky || items[2].Fixable {
 		t.Fatalf("items: %+v", items)
 	}
 	var b bytes.Buffer

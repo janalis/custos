@@ -389,3 +389,10 @@ func TestValidateEdits(t *testing.T) {
 		}
 	}
 }
+
+func TestSoundAcceptsTouchingEdits(t *testing.T) {
+	touching := []diagnostic.TextEdit{{Span: syntax.Span{Start: 1, End: 3}}, {Span: syntax.Span{Start: 3, End: 3}}}
+	if !Sound(touching, 5) || Sound([]diagnostic.TextEdit{{Span: syntax.Span{Start: 1, End: 3}}, {Span: syntax.Span{Start: 2, End: 4}}}, 5) {
+		t.Fatal("Sound")
+	}
+}

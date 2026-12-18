@@ -18,9 +18,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   others) are functions rather than variables a program could reassign, and
   `custos.Described`, `custos.Facts` and `custos.Description`, which no
   function of the package takes or returns, are removed.
-- A finding whose only quick-fixes are risky is no longer reported as
-  `(fixable)`, since `fix` skips it without `--allow-risky`: the text format
-  says `(risky fix)`, and JSON has `fixable: false` and `risky: true`.
+- A finding whose quick-fix is risky is no longer reported as `(fixable)`,
+  since `fix` skips it without `--allow-risky`: the text format says
+  `(risky fix)`, and JSON has `fixable: false` and `risky: true`, also when
+  the findings come from the cache.
 
 ### Fixed
 
@@ -28,7 +29,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   no findings, as the SARIF 2.1.0 schema requires.
 - GitHub output escapes `,` `:` and `%` in the file and title properties,
   and SARIF output percent-encodes artifact URIs (`file://` for absolute
-  paths), so a path such as `a,b%c.php` points at the right file.
+  paths, Windows drive paths included), so a path such as `a,b%c.php`
+  points at the right file.
 - SARIF output declares `columnKind: unicodeCodePoints`: its columns count
   characters, while SARIF assumes UTF-16 units by default.
 - A suppression comment before the first statement of a line now also
@@ -41,8 +43,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   way: `format --report json` marks the changes formatting makes `fixable`,
   and MCP items gain `severity`, come in source order, and give skipped
   files the `format.skipped` rule.
-- Editor: a quick-fix whose edits conflict is refused, as MCP refuses it,
-  instead of applying only the edits that fit.
+- Editor: a quick-fix whose edits overlap is refused, as `custos fix` leaves
+  it out, instead of applying only the edits that fit.
 - Editor: a `paths` entry that does not exist is shown as an error, not
   only logged, since the workspace is then not indexed.
 - `custos rules --json` and MCP `custos_rules` give `enabledByDefault: true`

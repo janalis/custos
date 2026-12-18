@@ -217,5 +217,8 @@ func filepathToURI(p string) string {
 	if strings.HasPrefix(p, "/") {
 		return (&url.URL{Scheme: "file", Path: p}).String()
 	}
+	if len(p) > 2 && p[1] == ':' && p[2] == '/' && ('a' <= p[0]|0x20 && p[0]|0x20 <= 'z') { // a Windows volume
+		return (&url.URL{Scheme: "file", Path: "/" + p}).String()
+	}
 	return (&url.URL{Path: p}).String()
 }

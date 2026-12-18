@@ -49,7 +49,7 @@ import (
 // kept.
 
 // findingsCacheMagic starts a findings file; a new layout changes it.
-const findingsCacheMagic = "custos findings 1\n"
+const findingsCacheMagic = "custos findings 2\n"
 
 // maxFindingsCacheBytes bounds the findings file read back.
 const maxFindingsCacheBytes = 1 << 30
@@ -79,8 +79,15 @@ type cachedFinding struct {
 	Severity diagnostic.Severity
 	Span     syntax.Span
 	Message  string
-	// Fixes holds the titles of the finding's fixes.
-	Fixes []string
+	// Fixes holds the titles of the finding's fixes, and which are risky.
+	Fixes []cachedFix
+}
+
+// cachedFix is what reports read of a fix: its title and whether it is
+// risky (see diagnostic.Items).
+type cachedFix struct {
+	Title string
+	Risky bool
 }
 
 // findingsInputs is what the run key covers besides the symbol cache's.
@@ -226,8 +233,8 @@ func (fc *findingsCache) take(i int, src []byte) (diagnostic.FileResult, bool) {
 	r := diagnostic.FileResult{Path: fc.files[i], Src: src, Errors: e.Errors, Incomplete: e.Incomplete}
 	for _, f := range e.Findings {
 		finding := diagnostic.Finding{Rule: f.Rule, Severity: f.Severity, Span: f.Span, Message: f.Message}
-		for _, title := range f.Fixes {
-			finding.Fixes = append(finding.Fixes, diagnostic.Fix{Title: title})
+		for _, fix := range f.Fixes {
+			finding.Fixes = append(finding.Fixes, diagnostic.Fix{Title: fix.Title, Risky: fix.Risky})
 		}
 		r.Findings = append(r.Findings, finding)
 	}
@@ -244,7 +251,7 @@ func (fc *findingsCache) store(i int, result diagnostic.FileResult) {
 	for _, f := range result.Findings {
 		cf := cachedFinding{Rule: f.Rule, Severity: f.Severity, Span: f.Span, Message: f.Message}
 		for _, fix := range f.Fixes {
-			cf.Fixes = append(cf.Fixes, fix.Title)
+			cf.Fixes = append(cf.Fixes, cachedFix{Title: fix.Title, Risky: fix.Risky})
 		}
 		e.Findings = append(e.Findings, cf)
 	}

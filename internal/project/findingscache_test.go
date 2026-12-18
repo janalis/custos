@@ -167,3 +167,22 @@ func TestFindingsCacheDecode(t *testing.T) {
 	}
 	nilCache.store(0, diagnostic.FileResult{})
 }
+
+// A finding taken back keeps which of its fixes are risky: reports label
+// it from that (see diagnostic.Items).
+func TestFindingsCacheKeepsRiskyFixes(t *testing.T) {
+	src := []byte("<?php f();")
+	fc := &findingsCache{files: []string{"a.php"}, fresh: make([]*cachedResult, 1)}
+	if _, ok := fc.take(0, src); ok {
+		t.Fatal("taken from an empty cache")
+	}
+	fc.store(0, diagnostic.FileResult{Findings: []diagnostic.Finding{{Rule: "R", Fixes: []diagnostic.Fix{{Title: "risky", Risky: true}, {Title: "safe"}}}}})
+	fc.old = map[string]cachedResult{"a.php": *fc.fresh[0]}
+	r, ok := fc.take(0, src)
+	if !ok || len(r.Findings) != 1 {
+		t.Fatalf("take: %v %+v", ok, r)
+	}
+	if fixes := r.Findings[0].Fixes; len(fixes) != 2 || !fixes[0].Risky || fixes[0].Title != "risky" || fixes[1].Risky {
+		t.Fatalf("fixes: %+v", fixes)
+	}
+}

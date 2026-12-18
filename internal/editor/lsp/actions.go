@@ -177,7 +177,7 @@ func (s *Server) buildEdit(data actionData) *workspaceEdit {
 				break
 			}
 		}
-		if edits == nil || fixing.ValidateEdits(text, edits) != nil {
+		if edits == nil || !fixing.Sound(edits, len(text)) {
 			return nil
 		}
 		out, _ := fixing.Apply(text, edits)
