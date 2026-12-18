@@ -18,21 +18,16 @@ import (
 	"github.com/janalis/custos/internal/semantic/stubs"
 )
 
-// IndexSources returns files to index: the analyzed files first, then the
-// other PHP files under the project paths, then those of the project's vendor
-// directory (symbols only; neither is analyzed). Discovery applies exclude
-// everywhere; vendor also leaves out test directories and the custos package.
-// Each file appears once, so a project path that holds vendor adds nothing
-// twice.
-func IndexSources(root string, files, paths, exclude []string) []string {
-	out, _ := IndexSourcesSkipping(root, files, paths, exclude)
-	return out
-}
-
-// IndexSourcesSkipping is IndexSources also returning what the walks left
-// out (see Skipped): a path they could not walk counts as a skipped
-// directory, the vendor directory never does for the project walk (the
-// vendor walk covers it).
+// IndexSourcesSkipping returns files to index: the analyzed files first,
+// then the other PHP files under the project paths, then those of the
+// project's vendor directory (symbols only; neither is analyzed). Discovery
+// applies exclude everywhere; vendor also leaves out test directories and
+// the custos package. Each file appears once, so a project path that holds
+// vendor adds nothing twice.
+//
+// It also returns what the walks left out (see Skipped): a path they could
+// not walk counts as a skipped directory, the vendor directory never does
+// for the project walk (the vendor walk covers it).
 func IndexSourcesSkipping(root string, files, paths, exclude []string) ([]string, Skipped) {
 	out := append([]string(nil), files...)
 	// One working directory for every path, not a getwd per file.

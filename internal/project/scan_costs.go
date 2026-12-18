@@ -95,14 +95,8 @@ func newComplexityScope(sources map[string][]byte, dependencies []*syntax.File, 
 	return &ComplexityScope{files: files, incomplete: incomplete, snapshot: snapshot}
 }
 
-// BuildScanCosts returns the snapshot of LoadComplexityScope.
-// Callers publish it before rule dispatch.
-func BuildScanCosts(scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
-	return LoadComplexityScope(scope, exclude, sources, nil, opt, ix, php).Snapshot()
-}
-
-// UpdateScanCosts is BuildScanCosts for an editor, which builds again after
-// each edit: the snapshot keeps what a later update reuses, and reuses what
+// UpdateScanCosts returns the snapshot of LoadComplexityScope for an editor,
+// which builds again after each edit: the snapshot keeps what a later update reuses, and reuses what
 // prev, an earlier result, holds for the callables no edit reaches (see
 // complexity.ScanSnapshot.Update), including the edits that change
 // declarations or the order the index answers duplicate names in.
