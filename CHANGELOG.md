@@ -20,7 +20,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   function of the package takes or returns, are removed.
 - `analyse` run again on unchanged sources takes the data-flow summaries the
   cache holds as they are instead of checking each against the others:
-  about half the work of such a run on composer, and a quarter less memory.
+  about half the work of such a run on composer and laravel, and a quarter
+  to two fifths less memory.
 - A short run, such as `analyse` of one file, does about a fifth less work:
   the builtin PHP symbols are embedded uncompressed.
 - A finding whose quick-fix is risky is no longer reported as `(fixable)`,
