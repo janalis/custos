@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/catalogue"
 	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/baseline"
@@ -112,12 +111,9 @@ func (s *Server) listingFailed(err error) {
 	}
 }
 
-// registry returns the rules served (overridable in tests).
-var registry = catalogue.All
-
 // loadConfig loads custos.json and the editor settings over it.
 func (s *Server) loadConfig() (*config.Config, error) {
-	cfg, err := config.Load(s.root, s.extra...)
+	cfg, err := config.Load(s.root, s.rules...)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +125,7 @@ func (s *Server) loadConfig() (*config.Config, error) {
 		if err := json.Unmarshal(opts, &over); err != nil {
 			return nil, config.DecodeError("initializationOptions", err)
 		}
-		if cfg, err = config.Overlay(cfg, over, s.extra...); err != nil {
+		if cfg, err = config.Overlay(cfg, over, s.rules...); err != nil {
 			return nil, err
 		}
 	}
@@ -197,8 +193,7 @@ func (s *Server) reconfigure() (reflow bool, err error) {
 	acfg := cfg.Analysis()
 	roots := project.DiskProjectRoots(cfg.Root)
 	acfg.ProjectPath = roots.Path
-	base := registry()
-	e, err := analysis.NewEngine(cfg.Registry(append(base[:len(base):len(base)], s.extra...)), acfg)
+	e, err := analysis.NewEngine(cfg.Registry(s.rules), acfg)
 	if err != nil {
 		return false, err
 	}

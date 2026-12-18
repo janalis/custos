@@ -186,7 +186,7 @@ func TestAssertionReconfigureCancelsPendingWithoutIndex(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, unescapedhtmloutput.New())
 	s.indexing = true
 	s.pending = []fileChange{{URI: "file:///deleted.php", Type: 3}}
-	useRules(t)
+	s.rules = nil // no flow rule any more
 	if err := s.configure(); err != nil {
 		t.Fatal(err)
 	}

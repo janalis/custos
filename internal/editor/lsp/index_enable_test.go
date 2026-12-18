@@ -276,7 +276,7 @@ func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
 func TestFirstConfigurationAfterInitializedBuildsTheIndex(t *testing.T) {
 	dir := t.TempDir()
 	useRules(t, unknownFuncRule{})
-	s := &Server{c: newConn(strings.NewReader(""), io.Discard), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir, initialized: true}
+	s := &Server{c: newConn(strings.NewReader(""), io.Discard), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir, initialized: true, rules: registry()}
 	t.Cleanup(func() { quiet(t, s) })
 	if err := s.configure(); err != nil {
 		t.Fatal(err)

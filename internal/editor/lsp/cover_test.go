@@ -487,7 +487,7 @@ func TestIndexDiscoveryError(t *testing.T) {
 func whiteBox(t testing.TB, dir string, w io.Writer, rs ...analysis.Rule) *Server {
 	t.Helper()
 	useRules(t, rs...)
-	s := &Server{c: newConn(strings.NewReader(""), w), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir}
+	s := &Server{c: newConn(strings.NewReader(""), w), docs: map[string]*document{}, sem: make(chan struct{}, 2), root: dir, rules: registry()}
 	// Cleanups run last first: this one after the test restores the seams
 	// it swapped, which work still in flight then may read; the timers it
 	// stops would fire later, in another test.

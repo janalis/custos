@@ -717,7 +717,9 @@ never an adapter, the catalogue, an inspection or a test harness. The MCP
 adapter may use project operations, fixing, analysis contracts, rule
 metadata, the formatter, the diff renderer, `safeio`, and the PHP and
 semantic packages its type and symbol answers read, but not the catalogue
-or the report formats: the CLI hands it the inspection list. Those analysis packages cannot import the
+or the report formats. The language server does not import the catalogue
+either: the CLI hands both adapters the same inspection list, the catalogue
+followed by the rules a program adds. Those analysis packages cannot import the
 standard packages that reach the system (`os`, `os/...`, `syscall`, `net`,
 `net/http`): what a rule needs from outside the source, such as the project
 root of a file (`Context.ProjectPath`), comes from the adapter through the

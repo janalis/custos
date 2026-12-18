@@ -15,5 +15,5 @@ func cmdLSP(version string, args []string, stdin io.Reader, stdout, stderr io.Wr
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	return lsp.ServeWith(context.Background(), stdin, stdout, version, extra)
+	return lsp.ServeWith(context.Background(), stdin, stdout, version, rulesWithExtra(extra))
 }

@@ -805,7 +805,7 @@ func allowed(from, to string) bool {
 	case strings.HasPrefix(from, "internal/platform/"):
 		return within("internal/platform")
 	case from == "internal/editor/lsp":
-		return within("internal/platform/safeio") || within("internal/php") || within("internal/format") || within("internal/semantic") || within("internal/diagnostic") || within("internal/fixing") || within("internal/project") || within("internal/inspection/analysis") || within("internal/inspection/catalogue") || within("internal/inspection/meta")
+		return within("internal/platform/safeio") || within("internal/php") || within("internal/format") || within("internal/semantic") || within("internal/diagnostic") || within("internal/fixing") || within("internal/project") || within("internal/inspection/analysis") || within("internal/inspection/meta")
 	case from == "internal/cli":
 		return !within("internal/testing")
 	case strings.HasPrefix(from, "internal/testing/"):

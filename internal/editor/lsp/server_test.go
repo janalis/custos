@@ -39,6 +39,14 @@ type client struct {
 	srv *Server // the server Serve runs
 }
 
+// registry returns the rules a test server serves (see useRules).
+var registry = func() []analysis.Rule { return []analysis.Rule{testRule{}} }
+
+// Serve runs a test server, serving registry's rules, on r/w until exit.
+func Serve(ctx context.Context, r io.Reader, w io.Writer) error {
+	return ServeWith(ctx, r, w, "dev", registry())
+}
+
 func startServer(t *testing.T) *client {
 	t.Helper()
 	return startServerWith(t, nil)
@@ -61,11 +69,7 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 	}
 	served.Store(&hook)
 	go func() {
-		if extra == nil {
-			_ = Serve(context.Background(), sr, sw)
-		} else {
-			_ = ServeWith(context.Background(), sr, sw, "dev", extra)
-		}
+		_ = ServeWith(context.Background(), sr, sw, "dev", append(registry(), extra...))
 		sw.Close()
 	}()
 	cl := &client{t: t, c: newConn(cr, cw), out: make(chan *message, 64)}

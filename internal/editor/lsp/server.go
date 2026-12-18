@@ -79,8 +79,9 @@ type typedSince struct {
 type Server struct {
 	// ctx ends when the server stops: background builds stop with it.
 	ctx context.Context
-	// extra holds the rules added to the catalogue (see ServeWith).
-	extra []analysis.Rule
+	// rules are the rules served: the catalogue and those a program adds
+	// (see ServeWith); the configuration adds its own.
+	rules []analysis.Rule
 	// version is reported in serverInfo.
 	version string
 	// indexCancel stops the index build in progress, flowCancel the flow
@@ -289,17 +290,13 @@ type Server struct {
 	sem chan struct{}
 }
 
-// Serve runs the server on r/w until exit.
-func Serve(ctx context.Context, r io.Reader, w io.Writer) error {
-	return ServeWith(ctx, r, w, "dev", nil)
-}
-
-// ServeWith is Serve reporting version in serverInfo, with rules added to
-// the catalogue (see cli.RunWith).
-func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, extra []analysis.Rule) error {
+// ServeWith runs the server on r/w until exit, serving rules (the
+// catalogue and those a program adds, see cli.RunWith) and reporting
+// version in serverInfo.
+func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, rules []analysis.Rule) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	s := &Server{ctx: ctx, c: newConn(r, w), docs: map[string]*document{}, sem: make(chan struct{}, runtime.GOMAXPROCS(0)), extra: extra, version: version}
+	s := &Server{ctx: ctx, c: newConn(r, w), docs: map[string]*document{}, sem: make(chan struct{}, runtime.GOMAXPROCS(0)), rules: rules, version: version}
 	(*served.Load())(s, r)
 	for {
 		m, err := s.c.read()

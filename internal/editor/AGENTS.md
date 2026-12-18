@@ -3,8 +3,9 @@
 `lsp` owns transport, settings, workspace indexing, document lifecycle,
 baseline filtering, diagnostics, code actions, hover, definition and workspace symbols. `mcp` owns MCP tools,
 transports, authorization, checkpoints, prepared fix plans and confined
-writes; it receives the inspection list from the CLI and must not import the
-catalogue or report formats (`make architecture`). Reuse project buffer/index operations and
+writes. Both receive the inspection list from the CLI and must not import
+the catalogue; `mcp` must not import report formats either
+(`make architecture`). Reuse project buffer/index operations and
 diagnostic byte edits. Preserve UTF-16 positions, document version checks,
 queued workspace updates and lazy actions.
 

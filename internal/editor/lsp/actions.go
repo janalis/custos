@@ -232,7 +232,7 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 	}
 	opt := fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)}
 	if only != "" {
-		m, err := analysis.Resolve(cfg.Registry(s.extra), only)
+		m, err := analysis.Resolve(cfg.Registry(s.rules), only)
 		if err != nil {
 			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
 		}
