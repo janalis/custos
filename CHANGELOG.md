@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- SARIF output lists `rules` as an empty array, not `null`, when there are
+  no findings, as the SARIF 2.1.0 schema requires.
+
 ## [0.3.6] - 2026-12-17
 
 ### Changed

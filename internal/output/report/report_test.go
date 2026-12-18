@@ -150,3 +150,23 @@ func TestWriteErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestSARIFNoFindingsHasRulesArray(t *testing.T) {
+	var b bytes.Buffer
+	if err := Write(&b, "sarif", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Runs []struct {
+			Tool struct {
+				Driver map[string]json.RawMessage
+			}
+		}
+	}
+	if err := json.Unmarshal(b.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(doc.Runs[0].Tool.Driver["rules"]); got != "[]" {
+		t.Errorf("driver.rules = %s, want []", got)
+	}
+}

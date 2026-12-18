@@ -150,7 +150,7 @@ func writeSARIFStatus(w io.Writer, items []diagnostic.Item, status *diagnostic.A
 	}
 	level := map[string]string{"error": "error", "warning": "warning", "info": "note"}
 	ruleIdx := map[string]int{}
-	var rules []map[string]any
+	rules := []map[string]any{}
 	results := []map[string]any{}
 	for _, it := range items {
 		if _, ok := ruleIdx[it.Rule]; !ok {
