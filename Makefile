@@ -215,17 +215,21 @@ skipped-tests:
 #   suite. tools/covercheck exempts only the body of a one-statement
 #   `func main()` in package main (each command's os.Exit(run(...)) wrapper),
 #   found from the source, so nothing has to be listed or kept in sync.
+# Each test runs once: the rule packages' profile gives the first gate, and
+# with the other packages' profile the second.
 # Bound coverage test processes: each binary instruments the complete module.
 COVER_SKIP := TestEA|TestNoCrashOnCorpus|TestFixesKeepCodeParsable
+COVER_PKG := ./cmd/...,./internal/...,./tools/...
+COVER_RULES := ./internal/testing/conformance ./internal/inspection/catalogue ./internal/inspection/rules/...
 coverage:
 	@mkdir -p .cache
-	$(GO) test -p 4 ./internal/testing/conformance ./internal/inspection/catalogue ./internal/inspection/rules/... -skip '$(COVER_SKIP)' \
-		-coverpkg=./internal/inspection/rules/... -coverprofile=.cache/rules-cover.out >.cache/rules-cover.log 2>&1 \
+	$(GO) test -p 4 $(COVER_RULES) -skip '$(COVER_SKIP)' -coverpkg=$(COVER_PKG) -coverprofile=.cache/rules-cover.out >.cache/rules-cover.log 2>&1 \
 		|| { grep -E -B2 -A20 '^(--- FAIL|FAIL|panic:)' .cache/rules-cover.log; exit 1; }
-	@$(GO) run ./tools/covercheck -what internal/inspection/rules .cache/rules-cover.out
-	$(GO) test -p 4 ./... -skip '$(COVER_SKIP)' -coverpkg=./cmd/...,./internal/...,./tools/... -coverprofile=.cache/all-cover.out >.cache/all-cover.log 2>&1 \
+	@$(GO) run ./tools/covercheck -what internal/inspection/rules -only internal/inspection/rules .cache/rules-cover.out
+	$(GO) test -p 4 $$($(GO) list ./... | grep -vE '/internal/(testing/conformance|inspection/catalogue|inspection/rules)(/|$$)') -skip '$(COVER_SKIP)' \
+		-coverpkg=$(COVER_PKG) -coverprofile=.cache/all-cover.out >.cache/all-cover.log 2>&1 \
 		|| { grep -E -B2 -A20 '^(--- FAIL|FAIL|panic:)' .cache/all-cover.log; exit 1; }
-	@$(GO) run ./tools/covercheck -what "cmd/, internal/ and tools/" .cache/all-cover.out
+	@$(GO) run ./tools/covercheck -what "cmd/, internal/ and tools/" .cache/rules-cover.out .cache/all-cover.out
 
 clean:
 	rm -rf bin dist docs/.vitepress/dist docs/.vitepress/cache

@@ -1,5 +1,6 @@
-// Command covercheck fails unless every statement in a Go coverage profile
-// was executed by at least one test binary. The only statements it exempts
+// Command covercheck fails unless every statement in Go coverage profiles
+// was executed by at least one test binary (the union of the profiles, or
+// of their blocks under -only). The only statements it exempts
 // are the body of a one-statement `func main()` in package main (the
 // `os.Exit(run(...))` wrapper of each command, which no test can run): the
 // exemption is derived from the source, so it never goes stale.
@@ -28,11 +29,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	what := fs.String("what", "packages", "name of the measured code, for messages")
 	module := fs.String("module", "github.com/janalis/custos", "module path (profile entries are module-relative)")
 	root := fs.String("root", ".", "module root directory")
-	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
-		fmt.Fprintln(stderr, "usage: covercheck [-what name] [-module path] [-root dir] profile")
+	only := fs.String("only", "", "check only blocks of files under this module-relative directory")
+	if err := fs.Parse(args); err != nil || fs.NArg() == 0 {
+		fmt.Fprintln(stderr, "usage: covercheck [-what name] [-module path] [-root dir] [-only dir] profile...")
 		return 2
 	}
-	uncovered, err := check(fs.Arg(0), *module, *root)
+	uncovered, err := check(fs.Args(), *module, *root, *only)
 	if err != nil {
 		fmt.Fprintln(stderr, "covercheck:", err)
 		return 2
@@ -54,43 +56,22 @@ type block struct {
 	line0, col0, line1, col1 int
 }
 
-// check returns the blocks (as written in the profile) that no test binary
-// executed and that are not an exempt main wrapper, sorted.
-func check(profile, module, root string) ([]string, error) {
-	f, err := os.Open(profile)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
+// check returns the blocks (as written in the profiles) that no test binary
+// executed and that are not an exempt main wrapper, sorted. With only, it
+// considers the blocks of files under that directory alone.
+func check(profiles []string, module, root, only string) ([]string, error) {
 	stmts := map[string]int{}
 	hit := map[string]bool{}
-	sc := bufio.NewScanner(f)
-	for first := true; sc.Scan(); first = false {
-		line := sc.Text()
-		if first && strings.HasPrefix(line, "mode:") {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) != 3 {
-			return nil, fmt.Errorf("malformed profile line %q", line)
-		}
-		n, err1 := strconv.Atoi(fields[1])
-		c, err2 := strconv.Atoi(fields[2])
-		if err1 != nil || err2 != nil {
-			return nil, fmt.Errorf("malformed profile line %q", line)
-		}
-		stmts[fields[0]] = n
-		if c > 0 {
-			hit[fields[0]] = true
+	for _, p := range profiles {
+		if err := read(p, stmts, hit); err != nil {
+			return nil, err
 		}
 	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
+	prefix := module + "/" + strings.Trim(only, "/") + "/"
 	mains := map[string][2]token.Position{} // file -> main body braces
 	var out []string
 	for k, n := range stmts {
-		if n == 0 || hit[k] {
+		if n == 0 || hit[k] || only != "" && !strings.HasPrefix(k, prefix) {
 			continue
 		}
 		b, err := parseBlock(k)
@@ -111,6 +92,37 @@ func check(profile, module, root string) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// read adds the blocks of one profile: their statement counts to stmts,
+// those executed to hit.
+func read(profile string, stmts map[string]int, hit map[string]bool) error {
+	f, err := os.Open(profile)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for first := true; sc.Scan(); first = false {
+		line := sc.Text()
+		if first && strings.HasPrefix(line, "mode:") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 3 {
+			return fmt.Errorf("malformed profile line %q", line)
+		}
+		n, err1 := strconv.Atoi(fields[1])
+		c, err2 := strconv.Atoi(fields[2])
+		if err1 != nil || err2 != nil {
+			return fmt.Errorf("malformed profile line %q", line)
+		}
+		stmts[fields[0]] = n
+		if c > 0 {
+			hit[fields[0]] = true
+		}
+	}
+	return sc.Err()
 }
 
 // parseBlock parses "file.go:L0.C0,L1.C1".

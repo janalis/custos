@@ -126,3 +126,22 @@ func TestScannerError(t *testing.T) {
 		t.Errorf("code %d: %q", code, out)
 	}
 }
+
+// Profiles add up, and -only leaves out the blocks of other directories.
+func TestProfilesAndOnly(t *testing.T) {
+	root := layout(t, map[string]string{"lib/lib.go": "package lib\n", "rules/r.go": "package rules\n"})
+	second := filepath.Join(root, "second.out")
+	if err := os.WriteFile(second, []byte("mode: set\nm/rules/r.go:1.1,2.2 1 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	profile := "mode: set\nm/rules/r.go:1.1,2.2 1 0\nm/lib/lib.go:1.1,2.2 1 0\n"
+	if code, out := runCheck(t, root, profile, "-only", "rules/"); code != 1 || !strings.Contains(out, "uncovered: m/rules/r.go") || strings.Contains(out, "lib.go") {
+		t.Fatalf("code %d: %s", code, out)
+	}
+	if code, out := runCheck(t, root, profile, "-only", "rules", second); code != 0 {
+		t.Fatalf("code %d: %s", code, out)
+	}
+	if code, out := runCheck(t, root, profile, second); code != 1 || !strings.Contains(out, "uncovered: m/lib/lib.go") || strings.Contains(out, "r.go") {
+		t.Fatalf("code %d: %s", code, out)
+	}
+}
