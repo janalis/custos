@@ -109,10 +109,10 @@ func TestOfferedEffectiveDefault(t *testing.T) {
 func TestResolve(t *testing.T) {
 	rules := []analysis.Rule{ownRule{"MyOwnRule"}, plainRule{ownRule{"Plain"}}, ownRule{"UnnecessarySemicolon"}}
 	for in, want := range map[string]string{
-		"UnnecessarySemicolon":          "UnnecessarySemicolon",
-		"unnecessarysemicolon":          "UnnecessarySemicolon",
+		"UnnecessarySemicolon":           "UnnecessarySemicolon",
+		"unnecessarysemicolon":           "UnnecessarySemicolon",
 		"unnecessarysemicoloninspection": "UnnecessarySemicolon",
-		"myownrule":                     "MyOwnRule",
+		"myownrule":                      "MyOwnRule",
 	} {
 		if m, err := analysis.Resolve(rules, in); err != nil || m.ID != want {
 			t.Errorf("Resolve(%q) = %v, %v; want %s", in, m, err, want)
