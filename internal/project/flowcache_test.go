@@ -6,11 +6,13 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
 )
 
@@ -201,5 +203,37 @@ func TestFlowStepsUnencodable(t *testing.T) {
 	}
 	if s, _ = p.run(t, nil); len(s.priors()) != 2 {
 		t.Fatalf("unencodable steps taken: %v", s.priors())
+	}
+}
+
+// A run whose sources are those the steps were saved from takes each
+// file's summary in that run as it is, one without a summary included,
+// and composes nothing.
+func TestFlowStepsSettled(t *testing.T) {
+	p := newFlowStepsProject(t)
+	old := extractFlow
+	defer func() { extractFlow = old }()
+	extractFlow = func(file *syntax.File, ix *index.Index, php phpversion.Version, snapshot *flow.Snapshot, options flow.Options, prior *flow.File, earlier *flow.Snapshot, types *infer.Env) *flow.File {
+		if file.Path == p.files[1] {
+			return nil // as a summary that crashed
+		}
+		return old(file, ix, php, snapshot, options, prior, earlier, types)
+	}
+	_, cold := p.run(t, nil)
+	s, warm := p.run(t, nil)
+	if !s.earlier.final || warm.made.Load() != 0 {
+		t.Fatalf("an unchanged run composes again: final %v, made %d", s.earlier.final, warm.made.Load())
+	}
+	for i, r := range warm.results {
+		if c := cold.results[i]; (r == nil) != (c == nil) || r != nil && !reflect.DeepEqual(r.Summaries, c.Summaries) {
+			t.Fatalf("%s: summaries differ from the run that saved them", p.files[i])
+		}
+	}
+	if warm.results[1] != nil || warm.Snapshot == nil {
+		t.Fatal("no snapshot, or a summary for the file without one")
+	}
+	// An edited source is composed again.
+	if s, _ = p.run(t, map[string][]byte{p.files[0]: []byte("<?php function a($x) { return b($x); }\n// edit")}); s.earlier.final {
+		t.Fatal("edited sources taken as settled")
 	}
 }

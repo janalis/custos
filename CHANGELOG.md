@@ -18,6 +18,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   others) are functions rather than variables a program could reassign, and
   `custos.Described`, `custos.Facts` and `custos.Description`, which no
   function of the package takes or returns, are removed.
+- `analyse` run again on unchanged sources takes the data-flow summaries the
+  cache holds as they are instead of checking each against the others:
+  about half the work of such a run on composer, and a quarter less memory.
 - A finding whose quick-fix is risky is no longer reported as `(fixable)`,
   since `fix` skips it without `--allow-risky`: the text format says
   `(risky fix)`, and JSON has `fixable: false` and `risky: true`, also when

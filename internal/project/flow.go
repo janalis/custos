@@ -62,6 +62,11 @@ type FlowBuild struct {
 	// priors holds, per file, the steps an earlier build made from the same
 	// source (see seed).
 	priors [][]flowStep
+	// final is set on an earlier build read from the cache when every file
+	// has the source it was built from and the last step of each is its
+	// summary in that build: a build from it takes them as they are (see
+	// settle).
+	final bool
 	// asked holds, when the build records its steps, what the summaries of
 	// each file asked the index since it was last summarized from none
 	// (those a summary made again from an earlier one kept): its summaries
@@ -258,6 +263,10 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 		}
 		return syntax.ParseBest(files[i], read[i], opt)
 	}
+	if earlier != nil && earlier.final && r == nil && record == recordSteps {
+		b.settle(earlier)
+		return b
+	}
 	snapshot := flow.NewSnapshotWithOptions(options)
 	against := make([]*flow.Snapshot, len(files))
 	// With the trees of --parse-once, the inference environments built on
@@ -286,6 +295,23 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	// published must not keep them alive.
 	b.priors = nil
 	return b
+}
+
+// settle takes, from an earlier build whose final steps are those of these
+// very sources (see final), each file's last summary: composing again
+// would come out the same, and costs most of a run that changes nothing.
+// A file without steps had no summary.
+func (b *FlowBuild) settle(earlier *FlowBuild) {
+	for i, path := range b.files {
+		j, ok := earlier.at[path]
+		if !ok {
+			continue
+		}
+		step := earlier.steps[j][len(earlier.steps[j])-1]
+		b.results[i], b.steps[i] = step.result, []flowStep{step}
+		b.trace(i)
+	}
+	b.Snapshot = flow.NewSnapshotWithOptions(b.options, b.results...)
 }
 
 // Order returns, by path, the depth of each file in the relation of the

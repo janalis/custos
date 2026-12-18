@@ -42,7 +42,7 @@ import (
 // Otherwise the build starts from none and saves its own steps.
 
 // flowCacheMagic starts a flow steps file; a new layout changes it.
-const flowCacheMagic = "custos flow steps 1\n"
+const flowCacheMagic = "custos flow steps 2\n"
 
 // maxFlowCacheBytes bounds the flow steps file read back.
 const maxFlowCacheBytes = 1 << 30
@@ -145,7 +145,7 @@ func (s *flowSteps) decode(b []byte, srcs [][]byte, options flow.Options) (*Flow
 		return nil, false
 	}
 	earlier := &FlowBuild{files: s.files, at: make(map[string]int, len(s.files)), steps: make([][]flowStep, len(s.files)), hashes: make([]uint64, len(s.files))}
-	current := true
+	current, final := true, true
 	for i, path := range s.files {
 		// The files are saved in the order the run lists them.
 		if r.String() != path || r.String() != string(s.prints[i][:]) {
@@ -159,6 +159,9 @@ func (s *flowSteps) decode(b []byte, srcs [][]byte, options flow.Options) (*Flow
 			// The cache does not keep what the summaries asked the index.
 			steps[k] = flowStep{d.File(), d.Snapshot(), index.UnknownReads()}
 		}
+		// Read whatever final already is: the flag is part of the layout.
+		last := r.Bool()
+		final = final && last
 		if same && len(steps) > 0 {
 			earlier.at[path] = i
 			earlier.steps[i] = steps
@@ -168,6 +171,7 @@ func (s *flowSteps) decode(b []byte, srcs [][]byte, options flow.Options) (*Flow
 	if !r.Done() {
 		return nil, false
 	}
+	earlier.final = current && final
 	return earlier, current
 }
 
@@ -195,7 +199,16 @@ func (s *flowSteps) save(build *FlowBuild) error {
 		if e.Err() != nil {
 			e.Rollback(mark)
 			w.Len(0, false)
+			w.Bool(false)
+			continue
 		}
+		// Whether the last step is the file's summary in the build: a file
+		// without steps has none.
+		var result *flow.File
+		if len(steps) > 0 {
+			result = steps[len(steps)-1].result
+		}
+		w.Bool(result == build.results[i])
 	}
 	out := binary.AppendUvarint([]byte(flowCacheMagic), uint64(len(s.key)))
 	out = append(append(out, s.key...), e.Bytes()...)
