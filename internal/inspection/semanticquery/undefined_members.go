@@ -125,7 +125,7 @@ func memberKnown(ctx *analysis.Context, cls string) ([]*index.Class, bool) {
 	}
 	ancestors := ix.Ancestors(cls, ctx.PHP)
 	for _, a := range ancestors {
-		if a.Conditional || len(ix.ClassDecls(a.FQN, ctx.PHP)) != 1 {
+		if a.Conditional || !soleClass(ix, a.FQN, ctx.PHP) {
 			return nil, false
 		}
 	}

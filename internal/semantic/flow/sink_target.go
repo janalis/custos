@@ -42,11 +42,10 @@ func (e *Env) sinkSummaryName(at syntax.Node) string {
 	exact := m != nil && (m.Final || m.Visibility == index.Private)
 	for steps := 0; steps < MaxDepth*4; steps++ {
 		meta, _ := e.contract(e.classKey(receiver))
-		decls := e.types.Index.ClassDecls(receiver, e.types.PHP)
-		if len(decls) != 1 || decls[0].Kind == syntax.KindTrait {
+		c, ok := e.types.Index.SoleClassDecl(receiver, e.types.PHP)
+		if !ok || c.Kind == syntax.KindTrait {
 			return ""
 		}
-		c := decls[0]
 		if m == nil {
 			if c.Parent == "" {
 				return ""
@@ -151,11 +150,11 @@ func (e *Env) sinkLexicalContext(at syntax.Node) bool {
 	within := e.types.ClassFQN(syntax.EnclosingClass(at))
 	for steps := 0; within != "" && steps < MaxDepth*4; steps++ {
 		e.contract(e.classKey(within))
-		decls := e.types.Index.ClassDecls(within, e.types.PHP)
-		if len(decls) != 1 {
+		decl, ok := e.types.Index.SoleClassDecl(within, e.types.PHP)
+		if !ok {
 			return false
 		}
-		within = decls[0].Parent
+		within = decl.Parent
 	}
 	return within == ""
 }

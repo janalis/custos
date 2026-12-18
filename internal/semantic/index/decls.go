@@ -25,6 +25,32 @@ func (ix *Index) ClassDecls(fqn string, ver phpversion.Version) []*Class {
 	return out
 }
 
+// SoleClassDecl returns the declaration of fqn available at ver when there
+// is exactly one, as ClassDecls would list it, without building the list.
+func (ix *Index) SoleClassDecl(fqn string, ver phpversion.Version) (*Class, bool) {
+	ix.readClass(fqn)
+	var sole *Class
+	k := key(fqn)
+	for l := ix; l != nil; l = l.base {
+		locked := l.rlock()
+		for _, c := range l.classes[k] {
+			if c.File != "" && shadowedAbove(ix, l, c.File) || ver != 0 && !c.Avail.In(ver) {
+				continue
+			}
+			if sole != nil {
+				l.runlock(locked)
+				return nil, false
+			}
+			sole = c
+		}
+		l.runlock(locked)
+	}
+	if sole == nil {
+		return nil, false
+	}
+	return sole.at(ver), true
+}
+
 // shadowedAbove reports whether a layer above `layer` (starting at top)
 // indexes path.
 func shadowedAbove(top, layer *Index, path string) bool {

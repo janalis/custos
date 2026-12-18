@@ -260,11 +260,11 @@ func (w propertyWrite) targets(cls string, subtypes bool) (string, []*index.Prop
 func (w propertyWrite) declaration(cls string) (*index.Property, bool) {
 	ix := w.ctx.Index()
 	ver := w.ctx.PHP
-	if len(ix.ClassDecls(cls, ver)) != 1 || !HierarchyResolved(ix, cls, ver) {
+	if !soleClass(ix, cls, ver) || !HierarchyResolved(ix, cls, ver) {
 		return nil, false
 	}
 	p := ix.FindProperty(cls, w.name, ver)
-	if p == nil || p.Magic || p.Builtin || p.Static != w.static || p.Hooked || p.WritesRunCode || len(ix.ClassDecls(p.Class, ver)) != 1 {
+	if p == nil || p.Magic || p.Builtin || p.Static != w.static || p.Hooked || p.WritesRunCode || !soleClass(ix, p.Class, ver) {
 		return nil, false
 	}
 	if !w.static && ix.FindMethod(cls, "__set", ver) != nil {

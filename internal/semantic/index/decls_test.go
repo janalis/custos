@@ -17,6 +17,12 @@ func TestClassDecls(t *testing.T) {
 	if got := len(top.ClassDecls(`App\Missing`, 0)); got != 0 {
 		t.Fatalf("missing: got %d", got)
 	}
+	for fqn, want := range map[string]bool{`\App\User`: false, `app\other`: true, `App\Missing`: false} {
+		decl, ok := top.SoleClassDecl(fqn, 0)
+		if ok != want || ok && decl != top.ClassDecls(fqn, 0)[0] {
+			t.Errorf("SoleClassDecl(%s) = %v, %v", fqn, decl, ok)
+		}
+	}
 }
 
 func TestChildrenAll(t *testing.T) {

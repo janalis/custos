@@ -233,7 +233,7 @@ func certainMethod(ix *index.Index, cls, name string, ver phpversion.Version) (*
 // certainClass reports whether class cls is declared once and every
 // ancestor is indexed.
 func certainClass(ix *index.Index, cls string, ver phpversion.Version) bool {
-	return len(ix.ClassDecls(cls, ver)) == 1 && HierarchyResolved(ix, cls, ver)
+	return soleClass(ix, cls, ver) && HierarchyResolved(ix, cls, ver)
 }
 
 // certainMember resolves name on certain class cls when the class declaring
@@ -241,7 +241,7 @@ func certainClass(ix *index.Index, cls string, ver phpversion.Version) bool {
 // serves it. A builtin declaration must still be trusted.
 func certainMember(ix *index.Index, cls, name string, ver phpversion.Version) (*index.Method, bool) {
 	m := ix.FindMethod(cls, name, ver)
-	if m == nil || m.Magic || len(ix.ClassDecls(m.Class, ver)) != 1 {
+	if m == nil || m.Magic || !soleClass(ix, m.Class, ver) {
 		return nil, false
 	}
 	// A method the caller cannot see is handed to __call or __callStatic.
@@ -295,6 +295,13 @@ func certainDescendants(ix *index.Index, cls string, ver phpversion.Version) des
 
 // trustedMethod reports whether builtin method m is trusted.
 func (r targetResolver) trustedMethod(m *index.Method) bool {
-	decls := r.ctx.Index().ClassDecls(m.Class, 0)
-	return len(decls) == 1 && r.trusted(decls[0].File, m.Class+"::"+m.Name)
+	decl, ok := r.ctx.Index().SoleClassDecl(m.Class, 0)
+	return ok && r.trusted(decl.File, m.Class+"::"+m.Name)
+}
+
+// soleClass reports whether exactly one declaration of cls is available
+// at ver.
+func soleClass(ix *index.Index, cls string, ver phpversion.Version) bool {
+	_, ok := ix.SoleClassDecl(cls, ver)
+	return ok
 }
