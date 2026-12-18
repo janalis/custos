@@ -35,7 +35,7 @@ custos reads `custos.json` from the project root. Every key is optional.
 | `flow.order` | Summarize cross-file flow in the order the last run saved, as [`--flow-order`](./cli#paths) does; the language server honors it too. Default `false`. |
 | `paths` | What `custos analyse` and `custos fix` check when no path is given. Relative to the root; must stay inside it. Default: the root. |
 | `exclude` | Extra directories to skip. See [Excluded directories](#excluded-directories). |
-| `baseline` | Baseline file used by `analyse`, relative to the root (see [Baseline](./suppressing#baseline)). |
+| `baseline` | Baseline file used by `analyse` and `fix`, relative to the root (see [Baseline](./suppressing#baseline)). |
 | `rules` | Per-rule settings, keyed by rule ID or PhpStorm name. |
 | `customRules` | The project's own pattern rules. See [Custom rules](./custom-rules). |
 | `customRuleFiles` | JSON files, relative to the root, each holding a list of custom rules. |
@@ -175,7 +175,9 @@ the file as written; a file that already uses newer syntax is not held back
 by its own syntax. The `UnavailableFunction` rule reports calls to functions
 PHP only has from a later version, such as `str_contains()` in a PHP 5.6
 project, or removed before the target, such as `each()` in a PHP 8 project,
-unless a polyfill declares them or the call is guarded.
+unless a polyfill declares them or the call is guarded. Since a polyfill can
+come from any dependency, it reports only when `composer.json` exists and
+every package it requires is installed.
 
 ## Comparison style
 
