@@ -131,26 +131,12 @@ func vendorDirBytes(b []byte) string {
 // so when a symbol is declared more than once (polyfills) the same
 // declaration wins on every run.
 func BuildIndex(files []string, opt syntax.Options, options infer.Options) *index.Index {
-	ix, _ := BuildIndexKeep(files, 0, opt, options)
+	ix, _, _, _ := buildIndex(context.Background(), files, 0, opt, options, nil, false)
 	return ix
 }
 
-// BuildIndexKeep is BuildIndex that also returns the sources it read for the
-// first keep files (nil where unreadable), so a following Run over them does
-// not read them again (IndexSources lists the analyzed files first).
-func BuildIndexKeep(files []string, keep int, opt syntax.Options, options infer.Options) (*index.Index, [][]byte) {
-	return BuildIndexCached(files, keep, opt, options, nil)
-}
-
-// BuildIndexCached is BuildIndexKeep that takes the declarations of the
-// files past keep from cache while they are unchanged, records the others
-// in it, and saves it.
-func BuildIndexCached(files []string, keep int, opt syntax.Options, options infer.Options, cache *SymbolCache) (*index.Index, [][]byte) {
-	ix, srcs, _, _ := buildIndex(context.Background(), files, keep, opt, options, cache, false)
-	return ix, srcs
-}
-
-// BuildIndexUnread is BuildIndexCached keeping no source and also returning
+// BuildIndexUnread is BuildIndex taking the declarations of unchanged files
+// from cache (recording the others in it and saving it), and also returning
 // the files whose declarations it could not read (unreadable, too large or
 // crashing the extraction). Once ctx is done, files not started yet are
 // left out: the index is then incomplete, and the caller drops it.

@@ -154,13 +154,7 @@ func matchesAny(base string, patterns []string) bool {
 // Run parses and analyses files with one worker per CPU. Results are
 // returned in input order.
 func Run(e *analysis.Engine, files []string, opt syntax.Options) []diagnostic.FileResult {
-	return RunSources(e, files, nil, opt)
-}
-
-// RunSources is Run with sources already read (srcs[i] for files[i]; a nil
-// or missing entry is read from disk), e.g. by BuildIndexKeep.
-func RunSources(e *analysis.Engine, files []string, srcs [][]byte, opt syntax.Options) []diagnostic.FileResult {
-	return runSources(e, files, srcs, nil, opt, false, nil)
+	return runSources(e, files, nil, nil, opt, false, nil)
 }
 
 // runSources analyzes files from their trees where given (each released
