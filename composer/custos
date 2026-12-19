@@ -13,7 +13,7 @@
 
 namespace Custos\Launcher;
 
-const VERSION = '0.3.6';
+const VERSION = '0.3.7';
 const RELEASES = 'https://github.com/janalis/custos/releases/download';
 
 function fail(string $msg): void
