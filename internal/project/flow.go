@@ -265,6 +265,8 @@ func buildFlow(ctx context.Context, files []string, srcs [][]byte, opt syntax.Op
 	}
 	if earlier != nil && earlier.final && r == nil && record == recordSteps {
 		b.settle(earlier)
+		// The earlier steps are no longer needed, as after compose.
+		b.priors = nil
 		return b
 	}
 	snapshot := flow.NewSnapshotWithOptions(options)

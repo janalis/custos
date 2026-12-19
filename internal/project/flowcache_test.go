@@ -221,7 +221,7 @@ func TestFlowStepsSettled(t *testing.T) {
 	}
 	_, cold := p.run(t, nil)
 	s, warm := p.run(t, nil)
-	if !s.earlier.final || warm.made.Load() != 0 {
+	if !s.earlier.final || warm.made.Load() != 0 || warm.priors != nil {
 		t.Fatalf("an unchanged run composes again: final %v, made %d", s.earlier.final, warm.made.Load())
 	}
 	for i, r := range warm.results {
