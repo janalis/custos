@@ -53,15 +53,7 @@ func facts(custom []analysis.Rule) ([]meta.Rule, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := make([]meta.Rule, 0, len(rules)+len(custom))
-	for _, m := range rules {
-		out = append(out, analysis.Offered(custom, m))
-	}
-	for _, r := range custom {
-		m, _ := analysis.FactsOf(r)
-		out = append(out, analysis.Offered(custom, *m))
-	}
-	return out, nil
+	return analysis.AllFacts(rules, custom), nil
 }
 
 // canonicalRule resolves a rule or legacy ID regardless of case, among the

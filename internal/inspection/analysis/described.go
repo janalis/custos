@@ -118,3 +118,17 @@ func Offered(rules []Rule, m meta.Rule) meta.Rule {
 	m.EnabledByDefault = m.OnByDefault()
 	return m
 }
+
+// AllFacts returns the facts of catalogue followed by those of custom, the
+// rules outside it, each as users see them (see Offered).
+func AllFacts(catalogue []meta.Rule, custom []Rule) []meta.Rule {
+	out := make([]meta.Rule, 0, len(catalogue)+len(custom))
+	for _, m := range catalogue {
+		out = append(out, Offered(custom, m))
+	}
+	for _, r := range custom {
+		m, _ := FactsOf(r)
+		out = append(out, Offered(custom, *m))
+	}
+	return out
+}

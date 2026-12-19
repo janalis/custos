@@ -32,12 +32,10 @@ func cmdRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) er
 		implemented[r.ID()] = true
 	}
 	own := cfg.Registry(extra)
-	all = all[:len(all):len(all)]
 	for _, r := range own {
-		m, _ := analysis.FactsOf(r)
-		all = append(all, *m)
-		implemented[m.ID] = true
+		implemented[r.ID()] = true
 	}
+	all = analysis.AllFacts(all, own)
 	if *asJSON {
 		type row struct {
 			meta.Rule
@@ -45,7 +43,7 @@ func cmdRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) er
 		}
 		var out []row
 		for _, r := range all {
-			out = append(out, row{analysis.Offered(own, r), implemented[r.ID]})
+			out = append(out, row{r, implemented[r.ID]})
 		}
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
