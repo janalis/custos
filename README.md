@@ -92,20 +92,20 @@ custos reports and fixes problems, and formats code.
 
 | Tool | Kind | Time | Peak memory |
 | :--- | :--- | ---: | ---: |
-| Mago analyze | analyzer | 1.25 s | 397 MB |
-| **custos analyse** | analyzer | 7.12 s | 714 MB |
-| Phan | analyzer | 22.7 s | 1.7 GB |
-| PHPStan | analyzer | 29.6 s | 1.8 GB |
-| Psalm | analyzer | 59.4 s | 2.1 GB |
-| Mago lint | linter | 0.33 s | 204 MB |
-| PHP_CodeSniffer | linter | 9.60 s | 128 MB |
-| **custos fix** | fixer | 5.93 s | 650 MB |
-| PHP-CS-Fixer | fixer | 13.6 s | 182 MB |
-| Rector | fixer | 35.1 s | 3.0 GB |
-| Mago format | formatter | 0.29 s | 253 MB |
-| **custos format** | formatter | 0.76 s | 100 MB |
-| PHP-CS-Fixer (layout) | formatter | 19.0 s | 184 MB |
-| Laravel Pint | formatter | 39.8 s | 75 MB |
+| Mago analyze | analyzer | 0.86 s | 410 MB |
+| **custos analyse** | analyzer | 4.55 s | 786 MB |
+| Phan | analyzer | 15.5 s | 1.7 GB |
+| PHPStan | analyzer | 24.2 s | 1.8 GB |
+| Psalm | analyzer | 46.3 s | 2.1 GB |
+| Mago lint | linter | 0.23 s | 192 MB |
+| PHP_CodeSniffer | linter | 5.69 s | 137 MB |
+| **custos fix** | fixer | 3.82 s | 654 MB |
+| PHP-CS-Fixer | fixer | 8.71 s | 182 MB |
+| Rector | fixer | 25.0 s | 3.0 GB |
+| Mago format | formatter | 0.21 s | 247 MB |
+| **custos format** | formatter | 0.57 s | 96 MB |
+| PHP-CS-Fixer (layout) | formatter | 11.8 s | 183 MB |
+| Laravel Pint | formatter | 24.9 s | 75 MB |
 
 **Features** (✓ yes, ◐ partial, — no):
 
