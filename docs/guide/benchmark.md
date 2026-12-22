@@ -18,7 +18,7 @@ and read finding counts only as a sign that a tool did its work: each counts wha
 its own rules look for.
 :::
 
-Measured on 2026-12-17 on linux/amd64, AMD EPYC 7763 64-Core Processor, 4 cores, 16 GB of memory, with PHP 8.4.29.
+Measured on 2026-12-21 on linux/amd64, INTEL(R) XEON(R) PLATINUM 8573C, 4 cores, 16 GB of memory, with PHP 8.4.29.
 Each time is the median of 3 runs.
 
 ## guzzle
@@ -27,20 +27,20 @@ Each time is the median of 3 runs.
 
 | Tool | Kind | Version | Time | vs custos | Peak memory | Findings |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| Mago analyze | analyzer | 1.66.3 | 0.25 s | 0.4× | 213 MB | 577 |
-| **custos analyse** | analyzer | 0.3.6 | 0.63 s | 1.0× | 134 MB | 51 |
-| Phan | analyzer | 6.1.0 | 2.08 s | 3.3× | 232 MB | 49 |
-| PHPStan | analyzer | 2.4.0 | 5.25 s | 8.3× | 395 MB | 52 |
-| Psalm | analyzer | 7.44.0 | 5.99 s | 9.5× | 417 MB | 202 |
-| Mago lint | linter | 1.66.3 | 0.11 s | 0.2× | 162 MB | 1006 |
-| PHP_CodeSniffer | linter | 4.0.4 | 0.98 s | 1.6× | 105 MB | 828 |
-| **custos fix** | fixer | 0.3.6 | 0.50 s | 1.0× | 123 MB | 25 |
-| PHP-CS-Fixer | fixer | 3.95.33 | 1.71 s | 3.4× | 164 MB | 0 |
-| Rector | fixer | 2.9.6 | 7.20 s | 14× | 493 MB | 24 |
-| Mago format | formatter | 1.66.3 | 0.11 s | 0.9× | 186 MB | 70 |
-| **custos format** | formatter | 0.3.6 | 0.12 s | 1.0× | 57 MB | 65 |
-| PHP-CS-Fixer (layout) | formatter | 3.95.33 | 2.56 s | 22× | 165 MB | 66 |
-| Laravel Pint | formatter | 1.33.0 | 4.25 s | 37× | 67 MB | 66 |
+| Mago analyze | analyzer | 1.68.0 | 0.17 s | 0.4× | 218 MB | 556 |
+| **custos analyse** | analyzer | 0.3.7 | 0.41 s | 1.0× | 128 MB | 51 |
+| Phan | analyzer | 6.1.1 | 1.53 s | 3.7× | 235 MB | 49 |
+| PHPStan | analyzer | 2.4.0 | 3.82 s | 9.2× | 395 MB | 52 |
+| Psalm | analyzer | 7.46.0 | 4.73 s | 11× | 427 MB | 198 |
+| Mago lint | linter | 1.68.0 | 0.08 s | 0.2× | 172 MB | 1020 |
+| PHP_CodeSniffer | linter | 4.0.4 | 0.71 s | 1.7× | 85 MB | 828 |
+| **custos fix** | fixer | 0.3.7 | 0.34 s | 1.0× | 118 MB | 25 |
+| PHP-CS-Fixer | fixer | 3.95.33 | 1.24 s | 3.6× | 159 MB | 0 |
+| Rector | fixer | 2.9.7 | 4.60 s | 13× | 515 MB | 24 |
+| Mago format | formatter | 1.68.0 | 0.08 s | 0.9× | 165 MB | 70 |
+| **custos format** | formatter | 0.3.7 | 0.09 s | 1.0× | 58 MB | 65 |
+| PHP-CS-Fixer (layout) | formatter | 3.95.33 | 1.67 s | 19× | 161 MB | 66 |
+| Laravel Pint | formatter | 1.33.0 | 2.77 s | 32× | 67 MB | 66 |
 
 ## composer
 
@@ -48,20 +48,20 @@ Each time is the median of 3 runs.
 
 | Tool | Kind | Version | Time | vs custos | Peak memory | Findings |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| Mago analyze | analyzer | 1.66.3 | 0.84 s | 0.3× | 229 MB | 4740 |
-| **custos analyse** | analyzer | 0.3.6 | 3.10 s | 1.0× | 210 MB | 760 |
-| Phan | analyzer | 6.1.0 | 6.20 s | 2.0× | 551 MB | 423 |
-| PHPStan | analyzer | 2.4.0 | 13.4 s | 4.3× | 987 MB | 229 |
-| Psalm | analyzer | 7.44.0 | 24.3 s | 7.8× | 852 MB | 1241 |
-| Mago lint | linter | 1.66.3 | 0.19 s | 0.06× | 187 MB | 4839 |
-| PHP_CodeSniffer | linter | 4.0.4 | 3.19 s | 1.0× | 101 MB | 10464 |
-| **custos fix** | fixer | 0.3.6 | 2.74 s | 1.0× | 232 MB | 516 |
-| PHP-CS-Fixer | fixer | 3.95.33 | 6.50 s | 2.4× | 165 MB | 320 |
-| Rector | fixer | 2.9.6 | 17.0 s | 6.2× | 1.7 GB | 134 |
-| Mago format | formatter | 1.66.3 | 0.17 s | 0.4× | 213 MB | 321 |
-| **custos format** | formatter | 0.3.6 | 0.44 s | 1.0× | 68 MB | 321 |
-| PHP-CS-Fixer (layout) | formatter | 3.95.33 | 8.73 s | 20× | 165 MB | 321 |
-| Laravel Pint | formatter | 1.33.0 | 17.5 s | 39× | 64 MB | 321 |
+| Mago analyze | analyzer | 1.68.0 | 0.54 s | 0.3× | 242 MB | 4746 |
+| **custos analyse** | analyzer | 0.3.7 | 2.01 s | 1.0× | 229 MB | 760 |
+| Phan | analyzer | 6.1.1 | 4.46 s | 2.2× | 569 MB | 423 |
+| PHPStan | analyzer | 2.4.0 | 10.1 s | 5.0× | 947 MB | 229 |
+| Psalm | analyzer | 7.46.0 | 17.1 s | 8.5× | 845 MB | 1249 |
+| Mago lint | linter | 1.68.0 | 0.13 s | 0.07× | 191 MB | 4910 |
+| PHP_CodeSniffer | linter | 4.0.4 | 2.03 s | 1.0× | 98 MB | 10464 |
+| **custos fix** | fixer | 0.3.7 | 1.79 s | 1.0× | 232 MB | 516 |
+| PHP-CS-Fixer | fixer | 3.95.33 | 4.11 s | 2.3× | 163 MB | 320 |
+| Rector | fixer | 2.9.7 | 11.4 s | 6.4× | 1.7 GB | 133 |
+| Mago format | formatter | 1.68.0 | 0.13 s | 0.4× | 217 MB | 321 |
+| **custos format** | formatter | 0.3.7 | 0.33 s | 1.0× | 74 MB | 321 |
+| PHP-CS-Fixer (layout) | formatter | 3.95.33 | 5.45 s | 16× | 166 MB | 321 |
+| Laravel Pint | formatter | 1.33.0 | 11.1 s | 33× | 64 MB | 321 |
 
 ## laravel
 
@@ -69,20 +69,20 @@ Each time is the median of 3 runs.
 
 | Tool | Kind | Version | Time | vs custos | Peak memory | Findings |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| Mago analyze | analyzer | 1.66.3 | 1.25 s | 0.2× | 397 MB | 21017 |
-| **custos analyse** | analyzer | 0.3.6 | 7.12 s | 1.0× | 714 MB | 11053 |
-| Phan | analyzer | 6.1.0 | 22.7 s | 3.2× | 1.7 GB | 2661 |
-| PHPStan | analyzer | 2.4.0 | 29.6 s | 4.2× | 1.8 GB | 3808 |
-| Psalm | analyzer | 7.44.0 | 59.4 s | 8.3× | 2.1 GB | 6999 |
-| Mago lint | linter | 1.66.3 | 0.33 s | 0.05× | 204 MB | 9209 |
-| PHP_CodeSniffer | linter | 4.0.4 | 9.60 s | 1.3× | 128 MB | 10123 |
-| **custos fix** | fixer | 0.3.6 | 5.93 s | 1.0× | 650 MB | 4641 |
-| PHP-CS-Fixer | fixer | 3.95.33 | 13.6 s | 2.3× | 182 MB | 451 |
-| Rector | fixer | 2.9.6 | 35.1 s | 5.9× | 3.0 GB | 887 |
-| Mago format | formatter | 1.66.3 | 0.29 s | 0.4× | 253 MB | 1120 |
-| **custos format** | formatter | 0.3.6 | 0.76 s | 1.0× | 100 MB | 1056 |
-| PHP-CS-Fixer (layout) | formatter | 3.95.33 | 19.0 s | 25× | 184 MB | 978 |
-| Laravel Pint | formatter | 1.33.0 | 39.8 s | 52× | 75 MB | 978 |
+| Mago analyze | analyzer | 1.68.0 | 0.86 s | 0.2× | 410 MB | 20515 |
+| **custos analyse** | analyzer | 0.3.7 | 4.55 s | 1.0× | 786 MB | 11053 |
+| Phan | analyzer | 6.1.1 | 15.5 s | 3.4× | 1.7 GB | 2661 |
+| PHPStan | analyzer | 2.4.0 | 24.2 s | 5.3× | 1.8 GB | 3808 |
+| Psalm | analyzer | 7.46.0 | 46.3 s | 10× | 2.1 GB | 7078 |
+| Mago lint | linter | 1.68.0 | 0.23 s | 0.05× | 192 MB | 9215 |
+| PHP_CodeSniffer | linter | 4.0.4 | 5.69 s | 1.3× | 137 MB | 10123 |
+| **custos fix** | fixer | 0.3.7 | 3.82 s | 1.0× | 654 MB | 4641 |
+| PHP-CS-Fixer | fixer | 3.95.33 | 8.71 s | 2.3× | 182 MB | 451 |
+| Rector | fixer | 2.9.7 | 25.0 s | 6.5× | 3.0 GB | 884 |
+| Mago format | formatter | 1.68.0 | 0.21 s | 0.4× | 247 MB | 1120 |
+| **custos format** | formatter | 0.3.7 | 0.57 s | 1.0× | 96 MB | 1056 |
+| PHP-CS-Fixer (layout) | formatter | 3.95.33 | 11.8 s | 21× | 183 MB | 978 |
+| Laravel Pint | formatter | 1.33.0 | 24.9 s | 44× | 75 MB | 978 |
 
 ## Features
 
