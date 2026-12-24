@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The MCP guide shows how a UTCP client uses `custos mcp` through its MCP
+  plugin, over stdio or HTTP.
+
 ## [0.3.7] - 2026-12-19
 
 ### Changed

@@ -106,6 +106,59 @@ custos tests SDK client connections over stdio and Streamable HTTP for the
 SDK-supported protocol revisions. These are protocol tests, not
 certification of a particular agent application's integration.
 
+## UTCP clients
+
+A client of the [Universal Tool Calling Protocol](https://www.utcp.io) can use
+the same server through its MCP plugin, such as `@utcp/mcp` for the TypeScript
+client. There is no separate UTCP server: add an `mcp` call template to the
+client's configuration.
+
+```json
+{
+  "manual_call_templates": [{
+    "name": "php",
+    "call_template_type": "mcp",
+    "config": {
+      "mcpServers": {
+        "custos": {
+          "transport": "stdio",
+          "command": "/absolute/path/to/custos",
+          "args": ["mcp", "--root", "/absolute/path/to/project"],
+          "timeout": 120
+        }
+      }
+    }
+  }]
+}
+```
+
+Tools are named after the manual and the server, as in
+`php.custos.custos_analyze`. The `timeout`, in seconds, matches the longest
+call custos allows; the TypeScript client gives up after 30 by default. Keep
+the client open between calls: a prepared fix plan is lost when it closes the
+stdio server.
+
+For a [remote server](#remote-deployment), replace the `custos` entry:
+
+```json
+{
+  "transport": "http",
+  "url": "http://127.0.0.1:8765/mcp",
+  "headers": { "Authorization": "Bearer ${CUSTOS_TOKEN}" },
+  "timeout": 120
+}
+```
+
+The client prefixes variables with the manual's name, so this one reads the
+token from the environment variable `php_CUSTOS_TOKEN`.
+
+A failed call, such as one with an unknown checkpoint, returns the error
+message as text instead of an object; the client does not raise an error.
+
+This setup was tested with `@utcp/sdk` and `@utcp/mcp` 1.2.0. The Python
+plugin `utcp-mcp` 1.2.0 cannot load the custos tools: it rejects MCP tools
+that declare no output schema, although MCP makes that schema optional.
+
 ## Tools
 
 | Tool | Use |
