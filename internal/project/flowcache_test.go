@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/janalis/custos/internal/php/syntax"
@@ -235,5 +236,18 @@ func TestFlowStepsSettled(t *testing.T) {
 	// An edited source is composed again.
 	if s, _ = p.run(t, map[string][]byte{p.files[0]: []byte("<?php function a($x) { return b($x); }\n// edit")}); s.earlier.final {
 		t.Fatal("edited sources taken as settled")
+	}
+}
+
+// A crash while the steps are written costs the cache, not the run: the
+// writer runs on its own goroutine.
+func TestFlowStepsSaveCrash(t *testing.T) {
+	s := &flowSteps{path: filepath.Join(t.TempDir(), "flow.bin"), files: []string{"a.php"}}
+	err := s.save(&FlowBuild{}) // it holds no file
+	if err == nil || !strings.Contains(err.Error(), "internal failure") {
+		t.Fatalf("err = %v, want an internal failure", err)
+	}
+	if fileExists(s.path) {
+		t.Fatal("a partial cache was written")
 	}
 }

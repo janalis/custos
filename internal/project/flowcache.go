@@ -178,7 +178,14 @@ func (s *flowSteps) decode(b []byte, srcs [][]byte, options flow.Options) (*Flow
 // save writes the steps build recorded, unless they are those read back.
 // A file whose steps cannot be encoded is saved without them: it is
 // summarized anew next time.
-func (s *flowSteps) save(build *FlowBuild) error {
+func (s *flowSteps) save(build *FlowBuild) (err error) {
+	// It runs on its own goroutine, where a crash would end the process
+	// instead of costing the next run its cache.
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("flow steps cache: internal failure: %v", r)
+		}
+	}()
 	if s == nil || s.current && build.made.Load() == 0 {
 		return nil
 	}

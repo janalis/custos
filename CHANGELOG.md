@@ -26,6 +26,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   computed, such as `time() + 3600`. It, CookieDeletionScopeMismatch and
   SameSiteNoneWithoutSecure follow PHP when an options array spells one
   option several ways: the last one counts.
+- A crash while the cache of data-flow summaries is written no longer ends
+  the run.
 
 ## [0.3.7] - 2026-12-19
 
