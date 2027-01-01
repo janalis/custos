@@ -59,7 +59,7 @@ func TestSubcommands(t *testing.T) {
 	if code, _, stderr := sub("install"); code != 0 {
 		t.Fatalf("install: %d %s", code, stderr)
 	}
-	if code, _, stderr := sub("run", "-tool", "t", "-corpus", "c"); code != 0 {
+	if code, _, stderr := sub("run", "-tool", "t", "-corpus", "c", "-previous", "missing"); code != 0 {
 		t.Fatalf("run: %d %s", code, stderr)
 	}
 	if code, _, stderr := sub("render"); code != 0 || !strings.Contains(read(t, filepath.Join(dir, "page.md")), "| T | linter |") {

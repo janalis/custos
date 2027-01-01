@@ -82,6 +82,28 @@ func TestMeasure(t *testing.T) {
 		t.Errorf("custos row = %+v", rows[1])
 	}
 
+	if rows[0].Previous != nil || rows[1].Previous != nil {
+		t.Errorf("previous release without -previous: %+v", rows)
+	}
+
+	// The last release is timed with the custos commands only.
+	b.previous = b.custos
+	if r, err = b.measure([]Tool{tool, custos}, []Corpus{c}); err != nil {
+		t.Fatal(err)
+	}
+	rows = r.Corpora[0].Rows
+	if p := rows[1].Previous; rows[0].Previous != nil || p == nil || p.Version != "1.2.3" || p.Median <= 0 {
+		t.Errorf("previous release: %+v", rows)
+	}
+	// One that cannot run leaves the row of the binary under test alone.
+	b.previous = filepath.Join(t.TempDir(), "missing")
+	if r, err = b.measure([]Tool{custos}, []Corpus{c}); err != nil {
+		t.Fatal(err)
+	}
+	if row := r.Corpora[0].Rows[0]; row.Status != "ok" || row.Previous != nil {
+		t.Errorf("failing release: %+v", row)
+	}
+
 	if _, err := b.measure([]Tool{tool}, []Corpus{{Name: "missing", Paths: []string{"src"}}}); err == nil {
 		t.Error("missing corpus: no error")
 	}
@@ -90,35 +112,35 @@ func TestMeasure(t *testing.T) {
 func TestMeasureTool(t *testing.T) {
 	b, c, tool := fixture(t, 3, 0)
 	c.Paths = []string{"src"}
-	if row := b.measureTool(tool, c); row.Status != "ok" || row.Min > row.Median || row.Findings != 2 {
+	if row := b.measureTool(tool, c, b.custos)[0]; row.Status != "ok" || row.Min > row.Median || row.Findings != 2 {
 		t.Errorf("odd runs: %+v", row)
 	}
 
 	tool.Env["FAKE_STDOUT"] = "nope"
 	tool.Env["FAKE_EXIT"] = "255"
 	tool.Env["FAKE_STDERR"] = "\n  Fatal: " + strings.Repeat("x", 200) + "\nmore"
-	row := b.measureTool(tool, c)
+	row := b.measureTool(tool, c, b.custos)[0]
 	if !strings.HasPrefix(row.Status, "error: no JSON in output (exit status 255): Fatal: xxx") || !strings.HasSuffix(row.Status, "x…") {
 		t.Errorf("failing tool: %q", row.Status)
 	}
 	tool.Env["FAKE_EXIT"], tool.Env["FAKE_STDERR"] = "0", ""
 	// Without anything on stderr, the start of stdout explains the error.
-	if row := b.measureTool(tool, c); row.Status != "error: no JSON in output: nope" {
+	if row := b.measureTool(tool, c, b.custos)[0]; row.Status != "error: no JSON in output: nope" {
 		t.Errorf("bad output: %q", row.Status)
 	}
 
 	tool.Env["FAKE_SLEEP"] = "1m"
 	b.timeout = 100 * time.Millisecond
-	if row := b.measureTool(tool, c); row.Status != "timeout" {
+	if row := b.measureTool(tool, c, b.custos)[0]; row.Status != "timeout" {
 		t.Errorf("slow tool: %+v", row)
 	}
 
 	b.configs = filepath.Join(t.TempDir(), "missing")
-	if row := b.measureTool(tool, c); !strings.Contains(row.Status, "missing") {
+	if row := b.measureTool(tool, c, b.custos)[0]; !strings.Contains(row.Status, "missing") {
 		t.Errorf("missing configs: %+v", row)
 	}
 	b.work = filepath.Join(t.TempDir(), "missing")
-	if row := b.measureTool(tool, c); row.Status == "ok" {
+	if row := b.measureTool(tool, c, b.custos)[0]; row.Status == "ok" {
 		t.Errorf("missing work: %+v", row)
 	}
 }
@@ -126,7 +148,7 @@ func TestMeasureTool(t *testing.T) {
 func TestEvenRunsMedian(t *testing.T) {
 	b, c, tool := fixture(t, 2, 0)
 	c.Paths = []string{"src"}
-	row := b.measureTool(tool, c)
+	row := b.measureTool(tool, c, b.custos)[0]
 	if row.Median != (row.Min+row.Max)/2 {
 		t.Errorf("median of 2 runs: %+v", row)
 	}
@@ -164,8 +186,7 @@ func TestFirstLine(t *testing.T) {
 
 func TestVersions(t *testing.T) {
 	withPath(t, t.TempDir(), true)
-	b := &bench{custos: filepath.Join(t.TempDir(), "custos")}
-	if b.custosVersion() != "unknown" || phpVersion() != "unknown" {
+	if custosVersion(filepath.Join(t.TempDir(), "custos")) != "unknown" || phpVersion() != "unknown" {
 		t.Error("missing programs: version known")
 	}
 }

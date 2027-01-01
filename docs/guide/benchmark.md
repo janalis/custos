@@ -9,7 +9,8 @@ editLink: false
 
 How long custos and other PHP tools take on real projects, and how much memory they
 need. The [benchmark workflow](https://github.com/janalis/custos/actions/workflows/benchmark.yml) refreshes these
-numbers every week, with the latest release of every tool and project.
+numbers every week, with the latest release of every other tool and project. custos
+itself is built from the development branch, at the version each table gives.
 
 ::: warning Different tools, different jobs
 Type checkers infer much more than custos, linters mostly check style, fixers

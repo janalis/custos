@@ -35,6 +35,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	work := fs.String("work", ".cache/bench", "directory of installed tools and corpora")
 	configs := fs.String("configs", "bench/configs", "tool configuration templates")
 	custos := fs.String("custos", "bin/custos", "custos binary under test")
+	previous := fs.String("previous", "", "run: the last released custos binary, timed in alternation with -custos")
 	results := fs.String("results", "bench/results.json", "measurements")
 	page := fs.String("page", "docs/guide/benchmark.md", "generated documentation page")
 	features := fs.String("features", "bench/features.json", "feature comparison (\"\" for none)")
@@ -53,6 +54,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	for _, p := range []*string{work, configs, custos} {
 		abs, _ := filepath.Abs(*p) // only fails without a working directory
 		*p = abs
+	}
+	if *previous != "" {
+		*previous, _ = filepath.Abs(*previous)
 	}
 	var err error
 	switch sub {
@@ -106,7 +110,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			timeout, _ := c.timeout() // checked by loadConfig
 			b := &bench{
-				cfg: c, work: *work, configs: *configs, custos: *custos, timeout: timeout,
+				cfg: c, work: *work, configs: *configs, custos: *custos, previous: *previous, timeout: timeout,
 				log: func(f string, a ...any) { fmt.Fprintf(stderr, f+"\n", a...) },
 				dev: *dev,
 			}

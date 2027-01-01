@@ -89,7 +89,7 @@ func adoptResultsSample() *Results {
 		Name: "app", Repo: "https://evil.example/x.git", Tag: "{{x}}", Files: 3,
 		Rows: []Row{
 			{ID: "t", Label: "<img onerror=x>", Kind: "{{k}}", Version: "{{v}}", Status: "ok", Median: 1.5, PeakMB: 10, Findings: 4},
-			{ID: "custos", Label: "x", Kind: "x", Version: "0.1.10-1-gf0966217", Status: "ok", Median: 0.5},
+			{ID: "custos", Label: "x", Kind: "x", Version: "0.1.10-1-gf0966217", Status: "ok", Median: 0.5, Previous: &Previous{Version: "0.1.10", Median: 0.4}},
 		},
 	}}}
 }
@@ -108,13 +108,19 @@ func TestAdoptResultsKeepsOnlyNumbers(t *testing.T) {
 	if row.Label != "T" || row.Kind != "linter" || row.Version != "1.0.0" || row.Median != 1.5 || row.Findings != 4 {
 		t.Errorf("tool identity not rebuilt: %+v", row)
 	}
-	if custos := r.Corpora[0].Rows[1]; custos.Label != "custos analyse" || custos.Version != "0.1.10-1-gf0966217" {
+	if custos := r.Corpora[0].Rows[1]; custos.Label != "custos analyse" || custos.Version != "0.1.10-1-gf0966217" || custos.Previous == nil {
 		t.Errorf("custos row: %+v", custos)
 	}
 	for name, edit := range map[string]func(*Results){
 		"unknown corpus": func(r *Results) { r.Corpora[0].Name = "other" },
 		"unknown tool":   func(r *Results) { r.Corpora[0].Rows[0].ID = "evil" },
 		"custos version": func(r *Results) { r.Corpora[0].Rows[1].Version = "{{constructor}}" },
+		"previous version": func(r *Results) {
+			r.Corpora[0].Rows[1].Previous.Version = "0.1.10-1-gf0966217"
+		},
+		"previous release of another tool": func(r *Results) {
+			r.Corpora[0].Rows[0].Previous = &Previous{Version: "0.1.10", Median: 1}
+		},
 	} {
 		r := adoptResultsSample()
 		edit(r)

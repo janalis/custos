@@ -54,6 +54,9 @@ func adopt(trusted, measured *Config) ([]string, error) {
 	return changes, nil
 }
 
+// release matches the version of a released custos.
+var release = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
 // describe matches the custos version a run reports: a release, maybe
 // followed by the commits since it (git describe), or "unknown".
 var describe = regexp.MustCompile(`^(\d+\.\d+\.\d+(-\d+-g[0-9a-f]+)?(-dirty)?|unknown)$`)
@@ -91,6 +94,9 @@ func adoptResults(cfg *Config, r *Results) error {
 				row.Version = cfg.Packages[t.Package]
 			case !describe.MatchString(row.Version):
 				return fmt.Errorf("results: custos version %q is not a release", row.Version)
+			}
+			if p := row.Previous; p != nil && (t.Package != "" || !release.MatchString(p.Version)) {
+				return fmt.Errorf("results: %s: previous version %q is not a release of custos", row.ID, p.Version)
 			}
 		}
 	}

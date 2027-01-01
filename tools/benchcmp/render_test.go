@@ -21,7 +21,7 @@ func sampleResults() *Results {
 		Corpora: []CorpusResult{{
 			Name: "app", Repo: "https://github.com/v/app.git", Tag: "v1.0.0", Files: 120,
 			Rows: []Row{
-				{ID: "custos", Label: "custos analyse", Kind: "analyzer", Version: "1.0.0", Status: "ok", Median: 0.5, Min: 0.4, Max: 0.6, PeakMB: 80, Findings: 12},
+				{ID: "custos", Label: "custos analyse", Kind: "analyzer", Version: "1.0.0", Status: "ok", Median: 0.5, Min: 0.4, Max: 0.6, PeakMB: 80, Findings: 12, Previous: &Previous{Version: "0.9.0", Median: 0.4}},
 				{ID: "slow", Label: "Slow", Kind: "analyzer", Version: "v2.0.0", Status: "ok", Median: 150, PeakMB: 2048, Findings: 300},
 				{ID: "broken", Label: "Broken", Kind: "analyzer", Version: "1.0.0", Status: "error: <bad> | {{x}}\nmore"},
 				{ID: "mid", Label: "Mid", Kind: "analyzer", Version: "1.0.0", Status: "ok", Median: 12.34, PeakMB: 300, Findings: 40},
@@ -29,7 +29,7 @@ func sampleResults() *Results {
 				{ID: "quick", Label: "Quick", Kind: "linter", Version: "1.0.0", Status: "ok", Median: 0.02, PeakMB: 20, Findings: 9},
 				{ID: "fixer", Label: "Fixer", Kind: "fixer", Version: "1.0.0", Status: "ok", Median: 2, PeakMB: 50, Findings: 3},
 				{ID: "fmt", Label: "Fmt", Kind: "formatter", Version: "1.0.0", Status: "ok", Median: 3, PeakMB: 40, Findings: 5},
-				{ID: "custos-format", Label: "custos format", Kind: "formatter", Version: "1.0.0", Status: "ok", Median: 0.3, PeakMB: 60, Findings: 4},
+				{ID: "custos-format", Label: "custos format", Kind: "formatter", Version: "1.0.0", Status: "ok", Median: 0.3, PeakMB: 60, Findings: 4, Previous: &Previous{Version: "0.9.0", Median: 0.33}},
 			},
 		}},
 	}

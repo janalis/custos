@@ -9,7 +9,8 @@ editLink: false
 
 How long custos and other PHP tools take on real projects, and how much memory they
 need. The [benchmark workflow](https://github.com/janalis/custos/actions/workflows/benchmark.yml) refreshes these
-numbers every week, with the latest release of every tool and project.
+numbers every week, with the latest release of every other tool and project. custos
+itself is built from the development branch, at the version each table gives.
 
 ::: warning Different tools, different jobs
 Type checkers infer much more than custos, linters mostly check style, fixers
@@ -20,6 +21,16 @@ its own rules look for.
 
 Measured on 2026-11-09 on linux/amd64, Test CPU, 4 cores, 16 GB of memory, with PHP 8.4.1.
 Each time is the median of 3 runs.
+
+## Since the last release
+
+This version of custos and the last released one, run in turn on the same machine.
+A few percent either way is noise.
+
+| Project | Command | Last release | This version | Change |
+| :--- | :--- | ---: | ---: | ---: |
+| app | custos analyse | 0.40 s (0.9.0) | 0.50 s | +25% |
+| app | custos format | 0.33 s (0.9.0) | 0.30 s | -9% |
 
 ## app
 

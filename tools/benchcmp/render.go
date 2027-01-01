@@ -28,7 +28,8 @@ func render(r *Results, f *Features) string {
 	b.WriteString("# Benchmark\n\n")
 	b.WriteString("How long custos and other PHP tools take on real projects, and how much memory they\n")
 	fmt.Fprintf(&b, "need. The [benchmark workflow](%s/actions/workflows/benchmark.yml) refreshes these\n", repoURL)
-	b.WriteString("numbers every week, with the latest release of every tool and project.\n\n")
+	b.WriteString("numbers every week, with the latest release of every other tool and project. custos\n")
+	b.WriteString("itself is built from the development branch, at the version each table gives.\n\n")
 	b.WriteString("::: warning Different tools, different jobs\n")
 	b.WriteString("Type checkers infer much more than custos, linters mostly check style, fixers\n")
 	b.WriteString("rewrite code, and formatters only touch its layout. Compare times within a kind,\n")
@@ -45,6 +46,7 @@ func render(r *Results, f *Features) string {
 			escape(r.Date), escape(r.Runner.OS), escape(cpu), r.Runner.Cores, r.Runner.MemoryGB, escape(r.PHP))
 		fmt.Fprintf(&b, "Each time is the median of %d runs.\n", r.Runs)
 	}
+	b.WriteString(sinceRelease(r))
 	for _, c := range r.Corpora {
 		corpusTable(&b, c)
 	}
@@ -72,6 +74,29 @@ func render(r *Results, f *Features) string {
 	b.WriteString("  same kind (`custos analyse`, `custos fix` for fixers, `custos format` for\n")
 	b.WriteString("  formatters).\n")
 	fmt.Fprintf(&b, "- Run it yourself with `make compare`; the tools, versions and projects are listed\n  in [`bench/competitors.json`](%s/blob/develop/bench/competitors.json).\n", repoURL)
+	return b.String()
+}
+
+// sinceRelease compares the custos commands with the last release, "" when
+// no run measured it.
+func sinceRelease(r *Results) string {
+	var b strings.Builder
+	for _, c := range r.Corpora {
+		for _, row := range c.Rows {
+			p := row.Previous
+			if p == nil || row.Status != "ok" || p.Median <= 0 {
+				continue
+			}
+			if b.Len() == 0 {
+				b.WriteString("\n## Since the last release\n\n")
+				b.WriteString("This version of custos and the last released one, run in turn on the same machine.\n")
+				b.WriteString("A few percent either way is noise.\n\n")
+				b.WriteString("| Project | Command | Last release | This version | Change |\n| :--- | :--- | ---: | ---: | ---: |\n")
+			}
+			fmt.Fprintf(&b, "| %s | %s | %s (%s) | %s | %+.0f%% |\n",
+				escape(c.Name), escape(row.Label), seconds(p.Median), escape(p.Version), seconds(row.Median), 100*(row.Median/p.Median-1))
+		}
+	}
 	return b.String()
 }
 

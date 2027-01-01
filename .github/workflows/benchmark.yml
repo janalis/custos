@@ -60,7 +60,16 @@ jobs:
       - if: github.event_name == 'schedule' || inputs.bump
         run: go run ./tools/benchcmp bump
       - run: go run ./tools/benchcmp install
-      - run: go run ./tools/benchcmp run
+      # The last release, timed in turn with this build.
+      - name: Download the last release
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          url="https://github.com/janalis/custos/releases/download/$tag"
+          mkdir "$RUNNER_TEMP/release" && cd "$RUNNER_TEMP/release"
+          curl -fsSL --retry 3 -O "$url/custos_linux_amd64" -O "$url/SHA256SUMS"
+          grep ' custos_linux_amd64$' SHA256SUMS | sha256sum --check --strict -
+          chmod +x custos_linux_amd64
+      - run: go run ./tools/benchcmp run -previous "$RUNNER_TEMP/release/custos_linux_amd64"
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark

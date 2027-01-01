@@ -60,6 +60,15 @@ type Row struct {
 	Max      float64 `json:"max,omitempty"`
 	PeakMB   float64 `json:"peakMB,omitempty"`
 	Findings int     `json:"findings"`
+	// Previous is the last release of custos, timed in alternation with a
+	// custos command; nil for the other tools and when it was not measured.
+	Previous *Previous `json:"previous,omitempty"`
+}
+
+// Previous is the time a released custos takes for a command.
+type Previous struct {
+	Version string  `json:"version"`
+	Median  float64 `json:"median"`
 }
 
 // sample is one execution of a command.
@@ -115,8 +124,10 @@ type bench struct {
 	work    string // installed tools and corpora (see install)
 	configs string // tool configuration templates
 	custos  string // custos binary under test
-	timeout time.Duration
-	log     func(format string, args ...any)
+	// previous is the last released custos binary, "" to leave it out.
+	previous string
+	timeout  time.Duration
+	log      func(format string, args ...any)
 	// dev installs the corpora with their development packages, apart from
 	// the measured ones (see corpusDir), for corpusdiff: with every
 	// requirement installed, the rules needing a complete world run.
@@ -142,7 +153,7 @@ func (b *bench) measure(tools []Tool, corpora []Corpus) (*Results, error) {
 		PHP:    phpVersion(),
 		Runs:   b.cfg.Runs,
 	}
-	custosVersion := b.custosVersion()
+	current, released := custosVersion(b.custos), custosVersion(b.previous)
 	for _, c := range corpora {
 		dir := b.corpusDir(c)
 		files, err := countPHP(dir, c.Paths)
@@ -151,12 +162,23 @@ func (b *bench) measure(tools []Tool, corpora []Corpus) (*Results, error) {
 		}
 		cr := CorpusResult{Name: c.Name, Repo: c.Repo, Tag: c.Tag, Files: files}
 		for _, t := range tools {
-			version := custosVersion
+			version := current
 			if t.Package != "" {
 				version = b.cfg.Packages[t.Package]
 			}
 			b.log("%s on %s %s (%d files)", t.Label, c.Name, c.Tag, files)
-			row := b.measureTool(t, c)
+			binaries := []string{b.custos}
+			if t.Package == "" && b.previous != "" {
+				binaries = append(binaries, b.previous)
+			}
+			rows := b.measureTool(t, c, binaries...)
+			row := rows[0]
+			if len(rows) > 1 {
+				b.log("  custos %s: %s %.2fs", released, rows[1].Status, rows[1].Median)
+				if rows[1].Status == "ok" {
+					row.Previous = &Previous{Version: released, Median: rows[1].Median}
+				}
+			}
 			row.ID, row.Label, row.Kind, row.Version = t.ID, t.Label, t.Kind, version
 			b.log("  %s %.2fs %.0f MB %d findings", row.Status, row.Median, row.PeakMB, row.Findings)
 			cr.Rows = append(cr.Rows, row)
@@ -167,36 +189,52 @@ func (b *bench) measure(tools []Tool, corpora []Corpus) (*Results, error) {
 }
 
 // measureTool runs one tool Warmup times, then Runs times, each from cold
-// caches.
-func (b *bench) measureTool(t Tool, c Corpus) Row {
-	var walls []float64
-	var row Row
+// caches, with each custos binary in turn: every round starts with another
+// one, so that a drift of the machine weighs on all. It returns a row per
+// binary; one that fails is not run again.
+func (b *bench) measureTool(t Tool, c Corpus, custos ...string) []Row {
+	rows, walls := make([]Row, len(custos)), make([][]float64, len(custos))
 	for i := range b.cfg.Warmup + b.cfg.Runs {
-		s, findings, err := b.runOnce(t, c)
-		switch {
-		case err != nil:
-			return Row{Status: err.Error()}
-		case s.timedOut:
-			return Row{Status: "timeout"}
+		for k := range custos {
+			k = (k + i) % len(custos)
+			row := &rows[k]
+			if row.Status != "" {
+				continue
+			}
+			s, findings, err := b.runOnce(t, c, custos[k])
+			switch {
+			case err != nil:
+				*row = Row{Status: err.Error()}
+			case s.timedOut:
+				*row = Row{Status: "timeout"}
+			case i >= b.cfg.Warmup:
+				walls[k] = append(walls[k], s.wall.Seconds())
+				row.PeakMB = max(row.PeakMB, float64(s.peak)/(1<<20))
+				row.Findings = findings
+			}
 		}
-		if i < b.cfg.Warmup {
-			continue
-		}
-		walls = append(walls, s.wall.Seconds())
-		row.PeakMB = max(row.PeakMB, float64(s.peak)/(1<<20))
-		row.Findings = findings
 	}
+	for k := range rows {
+		if rows[k].Status == "" {
+			rows[k].summarize(walls[k])
+		}
+	}
+	return rows
+}
+
+// summarize fills row with the wall times of its measured runs.
+func (row *Row) summarize(walls []float64) {
 	slices.Sort(walls)
 	row.Status = "ok"
 	row.Min, row.Max, row.Median = walls[0], walls[len(walls)-1], walls[len(walls)/2]
 	if len(walls)%2 == 0 {
 		row.Median = (walls[len(walls)/2-1] + walls[len(walls)/2]) / 2
 	}
-	return row
 }
 
-// runOnce runs a tool with a fresh cache directory and configuration.
-func (b *bench) runOnce(t Tool, c Corpus) (sample, int, error) {
+// runOnce runs a tool with a fresh cache directory and configuration;
+// custos is the binary a custos command runs.
+func (b *bench) runOnce(t Tool, c Corpus, custos string) (sample, int, error) {
 	cache, err := os.MkdirTemp(b.work, "run-")
 	if err != nil {
 		return sample{}, 0, err
@@ -208,7 +246,7 @@ func (b *bench) runOnce(t Tool, c Corpus) (sample, int, error) {
 	}
 	vars := map[string]string{
 		"{pkg}":     b.packageDir(t.Package),
-		"{custos}":  b.custos,
+		"{custos}":  custos,
 		"{corpus}":  corpus,
 		"{configs}": cache,
 		"{cache}":   cache,
@@ -318,8 +356,8 @@ func countPHP(dir string, paths []string) (int, error) {
 	return n, nil
 }
 
-func (b *bench) custosVersion() string {
-	out, err := exec.Command(b.custos, "version").Output()
+func custosVersion(binary string) string {
+	out, err := exec.Command(binary, "version").Output()
 	if err != nil {
 		return "unknown"
 	}
