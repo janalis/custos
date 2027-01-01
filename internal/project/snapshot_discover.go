@@ -298,11 +298,15 @@ func linkedFile(root *os.Root, name string) (string, bool) {
 		if links++; err != nil || links > maxLinks {
 			return "", false
 		}
-		if filepath.IsAbs(to) {
-			// Fails between two Windows drives.
-			if to, err = filepath.Rel(root.Name(), to); err != nil || !filepath.IsLocal(to) {
+		// Windows also has targets relative to a drive: `\dir`, `C:dir`.
+		if filepath.IsAbs(to) || filepath.VolumeName(to) != "" || strings.HasPrefix(filepath.ToSlash(to), "/") {
+			// Rel drops a `..` that may follow a link, and fails between two
+			// Windows drives.
+			rel, err := filepath.Rel(root.Name(), to)
+			if err != nil || !filepath.IsLocal(rel) || strings.Contains(to, "..") {
 				return "", true
 			}
+			to = rel
 			at = ""
 		}
 		left = append(strings.Split(filepath.ToSlash(to), "/"), left...)

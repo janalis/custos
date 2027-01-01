@@ -138,6 +138,7 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 		"lib/excluded.php": "../generated/c.php",
 		"absolute2.php":    filepath.Join(dir, "generated", "c.php"),
 		"climbing.php":     "../c.php",
+		"dots.php":         dir + "/storage/../storage/b.php", // as storage may be a link
 		"outside.php":      filepath.Join(t.TempDir(), "c.php"),
 	} {
 		link(target, name)
