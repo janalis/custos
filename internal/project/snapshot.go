@@ -76,7 +76,7 @@ type Snapshot struct {
 	// changes only with the installed packages, which VendorDigest covers.
 	installed []byte
 	// unseen is what the capture walks left out (see Skipped); links counts
-	// the symlinks of the project among the SkippedCount.
+	// those of the SkippedCount that hide no more than it holds.
 	unseen Skipped
 	links  int
 }
@@ -729,8 +729,9 @@ func installedJSON(composer []byte) string {
 func (s *Snapshot) world() index.World {
 	composer := s.Sources["composer.json"]
 	vendor := index.World{Vendor: vendorDirBytes(composer)}
-	// A skipped vendor file may declare any name; a link of the project only
-	// those autoloading reaches through it.
+	// A skipped vendor file may declare any name; a link of the project,
+	// unless it leads to a PHP file left out, only those autoloading reaches
+	// through it.
 	if s.installed == nil || s.SkippedCount > s.links {
 		return vendor
 	}

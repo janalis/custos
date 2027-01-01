@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,8 +23,9 @@ type listing struct {
 	stats                      map[string]FileStat
 	skipped                    []string
 	skippedCount               int
-	// links counts the skipped symlinks of the project, which unseen holds
-	// too.
+	// links counts the skipped symlinks that hide no more than unseen
+	// holds: those outside the vendor directory, but for one to a PHP file
+	// that is not listed.
 	links int
 	// unseen is what the walks left out below the paths they scanned (see
 	// Skipped), for the index world.
@@ -32,12 +34,15 @@ type listing struct {
 
 // found is what scanning one directory produced, in listing order.
 type found struct {
-	names  []string
-	infos  []fs.FileInfo
-	dirs   []string
-	links  []string
-	pruned []string
-	err    error
+	names []string
+	infos []fs.FileInfo
+	dirs  []string
+	links []string
+	// targets is what each of links that leads to a PHP file of the root
+	// names, relative to the root.
+	targets map[string]string
+	pruned  []string
+	err     error
 }
 
 // splitLevels is the depth at which a walk stops listing single directories
@@ -62,6 +67,7 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 	packageToSkip := path.Join(vendor, "janalis/custos")
 	own, selected, php := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	links := map[string]bool{} // skipped ones of the project, which walks may share
+	var targets []string       // of the links to a PHP file
 	vendorBytes := int64(0)
 	walk := func(base string, symbolsOnly bool) error {
 		base = path.Clean(filepath.ToSlash(base))
@@ -137,6 +143,13 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 							f.pruned = append(f.pruned, child)
 						default:
 							f.links = append(f.links, child)
+							if isFile && strings.HasSuffix(child, ".php") {
+								to, _ := dir.Readlink(d.Name()) // just followed; "" is not listed
+								if f.targets == nil {
+									f.targets = map[string]string{}
+								}
+								f.targets[child] = path.Join(name, filepath.ToSlash(to))
+							}
 						}
 						continue
 					}
@@ -189,8 +202,12 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 						}
 						links[name] = true
 						l.skip(name, "symlink")
-						if inVendor {
+						// A walk of a requested path may lie below vendor too.
+						if strings.HasPrefix(name, vendor+"/") {
 							continue
+						}
+						if to, ok := f.targets[name]; ok {
+							targets = append(targets, to)
 						}
 						// What it leads to may be a directory or, by its name, a
 						// file Composer loads.
@@ -241,6 +258,13 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 	}
 	l.own, l.selected, l.php = sorted(own), sorted(selected), sorted(php)
 	sort.Strings(l.vendor)
+	// The command line indexes a link to a PHP file, and any code may require
+	// it: a target left out may declare any name.
+	for _, to := range targets {
+		if _, listed := slices.BinarySearch(l.vendor, to); !own[to] && !listed {
+			l.links--
+		}
+	}
 	return l, nil
 }
 

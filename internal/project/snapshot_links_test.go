@@ -65,7 +65,9 @@ func TestSnapshotSkipsLinks(t *testing.T) {
 }
 
 // A skipped link of the project hides only what autoloading reaches through
-// it: the rules that need to know every declaration still run.
+// it: the rules that need to know every declaration still run. One to a PHP
+// file the index lacks, which the command line indexes, and one below the
+// vendor directory, whatever walk meets it, may declare any name.
 func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 	dir := t.TempDir()
 	for name, src := range map[string]string{
@@ -73,6 +75,8 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 		"vendor/composer/installed.json": `{"packages": []}`,
 		"src/A.php":                      "<?php namespace App; class A {}",
 		"storage/b.php":                  "<?php class B {}",
+		"generated/c.php":                "<?php function c() {}",
+		"vendor/acme/lib/d.php":          "<?php function d() {}",
 	} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
 			t.Fatal(err)
@@ -84,9 +88,10 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	world := func() index.World {
+	writeFile(t, filepath.Join(dir, "custos.json"), `{"exclude": ["generated"]}`)
+	world := func(paths ...string) index.World {
 		t.Helper()
-		s, err := CaptureSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, []string{"src"}, nil)
+		s, err := CaptureSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, append(paths, "src"), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,9 +113,22 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 	if w := world(); !w.Complete || !w.Unseen(`App\Extra\Thing`) {
 		t.Errorf("link below an autoloaded directory: %+v", w)
 	}
-	link("../storage", "vendor/acme")
+	link("vendor/acme/lib/d.php", "package.php")
+	if w := world(); !w.Complete {
+		t.Error("link to an indexed vendor file: incomplete")
+	}
+	link("generated/c.php", "excluded.php")
 	if w := world(); w.Complete {
-		t.Error("link below the vendor directory: complete")
+		t.Error("link to a PHP file left out: complete")
+	}
+	if err := os.Remove(filepath.Join(dir, "excluded.php")); err != nil {
+		t.Fatal(err)
+	}
+	link("../../storage", "vendor/acme/legacy")
+	for _, paths := range [][]string{nil, {"vendor/acme"}} {
+		if w := world(paths...); w.Complete {
+			t.Errorf("link below the vendor directory, paths %v: complete", paths)
+		}
 	}
 }
 
