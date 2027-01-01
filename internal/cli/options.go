@@ -213,6 +213,9 @@ func (f *stdinFlags) take(paths *[]string, done string) error {
 	if f.on && len(*paths) > 0 {
 		return errors.New(`standard input ("-" or --stdin) cannot be ` + done + " with other paths")
 	}
+	if !f.on && f.path != "" {
+		return errors.New(`--stdin-path names standard input: add --stdin or the path "-"`)
+	}
 	return nil
 }
 

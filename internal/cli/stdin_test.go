@@ -87,6 +87,7 @@ func TestAnalyseStdinErrors(t *testing.T) {
 	for want, args := range map[string][]string{
 		"cannot be analyzed with other paths":         {"--stdin", "src"},
 		"cannot be combined with standard input":      {"--generate-baseline", "bl.json", "-"},
+		"add --stdin or the path":                     {"--stdin-path", "src/Use.php"},
 		"flag provided but not defined: -stdin-paths": {"--stdin-paths", "x"},
 	} {
 		if code, _, stderr := runStdin(t, "<?php", append([]string{"analyse"}, args...)...); code != 2 || !strings.Contains(stderr, want) {

@@ -267,6 +267,10 @@ func TestFormatErrors(t *testing.T) {
 	if code, _, _ := runCLI(t, "format", "--show-config", filepath.Join(dir, "bad")); code != 2 {
 		t.Fatalf("show-config editorconfig: %d", code)
 	}
+	// Alone, --stdin-path would have formatted the files of the project.
+	if code, _, stderr := runStdin(t, cleanPHP, "format", "--stdin-path", "x.php"); code != 2 || !strings.Contains(stderr, "add --stdin") {
+		t.Errorf("--stdin-path alone: %d %s", code, stderr)
+	}
 	if code, _, _ := runStdin(t, cleanPHP, "format", "--stdin-path", filepath.Join(dir, "bad", "x.php"), "-"); code != 2 {
 		t.Fatalf("stdin editorconfig: %d", code)
 	}
