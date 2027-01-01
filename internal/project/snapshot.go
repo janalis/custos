@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -567,7 +566,7 @@ func AnalyzeSnapshot(ctx context.Context, s *Snapshot) (*Snapshot, error) {
 	// PHP-CS-Fixer one outside the paths) is no project code.
 	var semantic []string
 	for _, name := range s.OwnFiles {
-		if _, ok := s.Sources[name]; ok && strings.HasSuffix(name, ".php") {
+		if _, ok := s.Sources[name]; ok {
 			semantic = append(semantic, name)
 		}
 	}

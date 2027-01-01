@@ -42,6 +42,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The MCP server no longer rejects a workspace because of a symlink that is
   not a PHP file to analyze, such as `CLAUDE.md`. One that may lead to PHP
   code is listed under `limitations`.
+- The MCP server analyzes and formats a file named in `paths` whatever its
+  extension (`bin/console`), as the command line does. It was ignored.
+- The summary of the MCP tool `custos_format` counts files with only lines
+  too long as `tooLong`, no longer as `changed`.
 
 ## [0.3.7] - 2026-12-19
 

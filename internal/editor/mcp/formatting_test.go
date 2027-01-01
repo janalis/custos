@@ -206,3 +206,24 @@ func TestFormatCanceled(t *testing.T) {
 		t.Fatal("a canceled request formatted files")
 	}
 }
+
+// A script without extension is analyzed, typed and formatted when it is
+// named, and a file with only lines too long does not count as changed.
+func TestNamedScriptAndLongLines(t *testing.T) {
+	s, ctx, root := formatFixture(t)
+	writeFile(t, filepath.Join(root, "console"), "<?php\n$x=!!!$y;\n")
+	writeFile(t, filepath.Join(root, "custos.json"), `{"php":"8.2","format":{"settings":{"report_long_lines":true,"line_length":30}}}`)
+	writeFile(t, filepath.Join(root, "src", "long.php"), "<?php\n\n$a = 'a literal longer than thirty columns';\n")
+	out := invoke(ctx, t, s, "analyze", Input{Paths: []string{"console"}})
+	if found := invoke(ctx, t, s, "findings", Input{CheckpointID: out["checkpointId"].(string)}); found["total"] != 1 {
+		t.Fatalf("findings: %v", found)
+	}
+	if typed := invoke(ctx, t, s, "type", Input{CheckpointID: out["checkpointId"].(string), Path: "console", Line: 2, Column: 4}); typed["resolved"] != true {
+		t.Fatalf("type: %v", typed)
+	}
+	out = invoke(ctx, t, s, "format", Input{Paths: []string{"console", "src/long.php"}})
+	summary := out["summary"].(Output)
+	if summary["files"] != 2 || summary["changed"] != 1 || summary["tooLong"] != 1 || summary["unchanged"] != 0 {
+		t.Fatalf("summary: %v", summary)
+	}
+}

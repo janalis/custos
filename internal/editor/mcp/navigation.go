@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -371,7 +372,7 @@ func offsetAt(src []byte, line, column int) (uint32, error) {
 
 func (s *Server) typeAt(snap *project.Snapshot, in Input) (Output, error) {
 	src, err := snap.Source(in.Path)
-	if err != nil || !strings.HasSuffix(in.Path, ".php") {
+	if err != nil || !strings.HasSuffix(in.Path, ".php") && !slices.Contains(snap.OwnFiles, in.Path) {
 		return nil, fmt.Errorf("path is not an analyzed or vendor PHP file: %s", in.Path)
 	}
 	offset := in.Offset

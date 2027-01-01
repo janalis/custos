@@ -192,7 +192,8 @@ with project declarations before vendor ones; `scope` is `project`,
 Project configuration, excludes, suppression comments, the baseline and PHP
 version gates apply, as on the command line. Symlinks are never followed. A
 requested path that is one, or a PHP file under an analyzed path that is one,
-is rejected. Other symlinks that may lead to PHP code are skipped, under the
+is rejected. A requested file is read as PHP whatever its extension
+(`bin/console`). Other symlinks that may lead to PHP code are skipped, under the
 vendor directory too, like vendor files too large or impossible to parse:
 `custos_analyze` lists them under `limitations` because types declared there
 stay unknown. The Composer-installed `janalis/custos` package is left out of
@@ -255,7 +256,9 @@ outcomes.
 `custos_format` lays out the configured paths, or the given `paths`, as
 `custos format` does with the workspace's format configuration
 (`custos.json`, `.editorconfig` files and the other tools' configuration),
-leaving out the files `format.exclude` lists. Its `mode` is:
+leaving out the files `format.exclude` lists. `summary` counts the files that are or would be `changed`, those with only
+lines too long for formatting to fix (`tooLong`, with `report_long_lines`),
+and those `unchanged` and `skipped`. Its `mode` is:
 
 - `check` (the default): one item per change, with its position, rule
   (`format.<setting>`), message, `severity` and `fixable`, as

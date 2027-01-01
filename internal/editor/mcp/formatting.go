@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/output/diff"
@@ -51,7 +51,7 @@ func (s *Server) formatTool(ctx context.Context, w *workspace, in Input) (Output
 	}
 	var names []string
 	for _, name := range snap.Files {
-		if strings.HasSuffix(name, ".php") && !cfg.FormatExcluded(filepath.Join(cfg.Root, filepath.FromSlash(name))) {
+		if _, isPHP := slices.BinarySearch(snap.OwnFiles, name); isPHP && !cfg.FormatExcluded(filepath.Join(cfg.Root, filepath.FromSlash(name))) {
 			names = append(names, name)
 		}
 	}
@@ -68,7 +68,7 @@ func (s *Server) formatTool(ctx context.Context, w *workspace, in Input) (Output
 	}); err != nil {
 		return nil, err
 	}
-	summary := Output{"files": len(files), "changed": 0, "unchanged": 0, "skipped": 0}
+	summary := Output{"files": len(files), "changed": 0, "unchanged": 0, "skipped": 0, "tooLong": 0}
 	var items []any
 	var writes []change
 	count := func(key string) { summary[key] = summary[key].(int) + 1 }
@@ -87,8 +87,12 @@ func (s *Server) formatTool(ctx context.Context, w *workspace, in Input) (Output
 			count("unchanged")
 			continue
 		}
-		count("changed")
 		rewritten := string(f.result.Output) != string(f.src)
+		if rewritten {
+			count("changed")
+		} else {
+			count("tooLong") // only lines formatting cannot shorten
+		}
 		switch mode {
 		case formatCheck:
 			for _, it := range project.FormatItems(f.path, f.src, f.result) {

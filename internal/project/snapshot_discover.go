@@ -68,7 +68,10 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 		inVendor := symbolsOnly && base == vendor
 		scanned := base
 		file := func(name string, info fs.FileInfo) {
-			match := strings.HasSuffix(name, ".php")
+			// A file named itself is PHP whatever its name (bin/console), as
+			// on the command line.
+			isPHP := strings.HasSuffix(name, ".php") || name == scanned && !inVendor && phpSource(name, patterns)
+			match := isPHP
 			if !symbolsOnly {
 				match = match || matchesAny(path.Base(name), patterns)
 			}
@@ -87,7 +90,7 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 				l.vendor = append(l.vendor, name)
 			} else {
 				own[name] = true
-				if strings.HasSuffix(name, ".php") {
+				if isPHP {
 					php[name] = true
 				}
 				// Declaration files below a scanned path are indexed, not

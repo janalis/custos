@@ -9,6 +9,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/rules/nestednotoperators"
+	"github.com/janalis/custos/internal/inspection/rules/securityadvisories"
 )
 
 // A link that is not itself to be analyzed does not fail the capture: one to
@@ -83,5 +84,31 @@ func TestSnapshotLeavesALinkedLockUnread(t *testing.T) {
 	}
 	if b, ok := s.Sources["composer.lock"]; ok || s.Hashes["composer.lock"] != "unreadable" {
 		t.Fatalf("linked lock captured: %q %q", b, s.Hashes["composer.lock"])
+	}
+}
+
+// A file named itself is PHP whatever its name, unless a rule reads it by
+// that name; below a directory the extension tells.
+func TestSnapshotNamedFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "composer.json"), "{}")
+	if err := os.Mkdir(filepath.Join(dir, "bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(dir, "bin", "console"), "<?php class Console {}")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	rules := []analysis.Rule{securityadvisories.New()}
+	for p, want := range map[string]string{"bin/console": "bin/console", "bin": "", "composer.json": ""} {
+		s, err := CaptureSnapshot(context.Background(), root, rules, []string{p}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(s.OwnFiles, " "); got != want {
+			t.Errorf("%s: PHP files %q, want %q", p, got, want)
+		}
 	}
 }
