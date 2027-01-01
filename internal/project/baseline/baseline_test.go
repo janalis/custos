@@ -38,7 +38,7 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rest, suppressed := b.Filter(moved)
+	rest, suppressed := b.Filter(moved, nil)
 	if suppressed != 2 || len(rest) != 1 || rest[0].Line != 6 {
 		t.Fatalf("suppressed=%d rest=%+v", suppressed, rest)
 	}
@@ -132,7 +132,7 @@ func TestWriteSortsAndSkips(t *testing.T) {
 // stay absolute and nothing is suppressed.
 func TestEmptyFiltersNothing(t *testing.T) {
 	items := []diagnostic.Item{{Path: filepath.Join(t.TempDir(), "a.php"), Line: 1, Rule: "R", Message: "m"}}
-	rest, n := Empty().Filter(items)
+	rest, n := Empty().Filter(items, nil)
 	if n != 0 || len(rest) != 1 {
 		t.Fatalf("suppressed=%d rest=%v", n, rest)
 	}
@@ -257,7 +257,7 @@ func TestMovedFindings(t *testing.T) {
 		{Path: php, Line: 5, Rule: "PossiblyNullAccess", Message: "new"},   // the exact finding comes after
 		{Path: php, Line: 5, Rule: "NullPointerException", Message: "old"}, // exact match wins the entry
 	}
-	rest, n := b.Filter(items)
+	rest, n := b.Filter(items, nil)
 	if n != 4 || len(rest) != 3 || rest[0].Line != 2 || rest[1].Rule != "NestedNotOperators" || rest[2].Line != 5 || rest[2].Rule != "PossiblyNullAccess" {
 		t.Fatalf("suppressed=%d rest=%+v", n, rest)
 	}
@@ -420,7 +420,7 @@ func TestLoneCRLines(t *testing.T) {
 		{Path: php, Line: 5, Rule: "R", Message: "m"},
 		{Path: php, Line: 2, Rule: "R", Message: "m"},
 	}
-	if rest, n := b.Filter(moved); n != 3 || len(rest) != 1 || rest[0].Line != 2 {
+	if rest, n := b.Filter(moved, nil); n != 3 || len(rest) != 1 || rest[0].Line != 2 {
 		t.Fatalf("Filter: suppressed %d, rest %+v", n, rest)
 	}
 	at := func(off uint32) diagnostic.Finding {

@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -33,8 +35,20 @@ func (s *setup) applyBaseline(path string) (*baseline.Baseline, error) {
 	return b, nil
 }
 
-func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
+// buffers gives the text of the analyzed files the disk does not hold, by
+// path.
+func (s *setup) buffers() map[string][]byte {
+	out := map[string][]byte{}
+	if opt := s.project.Options; opt.Buffer != nil {
+		out[opt.Paths[0]] = opt.Buffer
+	}
+	return out
+}
+
+func cmdAnalyse(args []string, stdin io.Reader, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
 	c := newCommon("analyse", stdout, stderr, extra)
+	c.stdin = stdin
+	c.input.register(c.fs, "analyze standard input")
 	format := c.fs.String("format", "text", "output format: "+strings.Join(report.Formats, ", "))
 	failOn := c.fs.String("fail-on", "warning", "exit 1 when a finding has at least this severity: info, warning, error, never")
 	stats := c.fs.Bool("stats", false, "print run statistics to stderr (files, rules, PHP version and its source, time, baseline-suppressed count)")
@@ -49,6 +63,14 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 	}
 	if !slices.Contains(report.Formats, *format) {
 		return 2, fmt.Errorf("unknown format %q (want one of %s)", *format, strings.Join(report.Formats, ", "))
+	}
+	if c.input.on {
+		if *genBaseline != "" {
+			return 2, errors.New("--generate-baseline records files: it cannot be combined with standard input")
+		}
+		if len(s.project.Files) == 0 {
+			fmt.Fprintf(stderr, "custos: %s is excluded, not analyzed\n", filepath.ToSlash(c.input.name()))
+		}
 	}
 	var b *baseline.Baseline
 	if *genBaseline != "" {
@@ -87,7 +109,7 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 	}
 	if b != nil {
 		var suppressed int
-		items, suppressed = b.Filter(items)
+		items, suppressed = b.Filter(items, s.buffers())
 		if *stats {
 			fmt.Fprintf(stderr, "custos: %d finding(s) suppressed by baseline\n", suppressed)
 		}

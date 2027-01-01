@@ -86,7 +86,7 @@ func run(version string, args []string, stdin io.Reader, stdout, stderr io.Write
 	case "analyse", "analyze":
 		tuneGC()
 		notice := startUpdateNotice(releaseVersion(version, embedded), stderr)
-		code, err = cmdAnalyse(args[1:], stdout, stderr, rules)
+		code, err = cmdAnalyse(args[1:], stdin, stdout, stderr, rules)
 		notice.finish(stderr)
 	case "fix":
 		tuneGC()

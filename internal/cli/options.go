@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -35,6 +36,10 @@ type common struct {
 	parseOnce  bool
 	complexity bool
 	allowRisky bool
+	// stdin is standard input when the command can analyze it; input says
+	// whether and as which file.
+	stdin io.Reader
+	input stdinFlags
 	// extra are the rules a program embedding custos adds (see RunWith).
 	extra []analysis.Rule
 	// rules narrows the registered rules (custom ones included) to those
@@ -120,7 +125,20 @@ func (c *common) prepare(args []string) (*setup, error) {
 		return nil, err
 	}
 	paths := c.fs.Args()
-	cfg, err := loadConfig(c.configDir, paths, c.php, c.extra)
+	var buffer []byte
+	if c.stdin != nil {
+		if err := c.input.take(&paths, "analyzed"); err != nil {
+			return nil, err
+		}
+		if c.input.on {
+			var err error
+			if buffer, err = readStdin(c.stdin); err != nil {
+				return nil, err
+			}
+			paths = []string{c.input.name()}
+		}
+	}
+	cfg, err := loadConfig(c.configDir, c.input.where(paths), c.php, c.extra)
 	if err != nil {
 		return nil, err
 	}
@@ -168,11 +186,67 @@ func (c *common) prepare(args []string) (*setup, error) {
 	if c.rules != nil {
 		rules = c.rules(rules)
 	}
-	p, err := project.Open(rules, project.Options{Root: cfg.Root, Paths: paths, Exclude: exclude, Scope: scope, Cache: c.cacheDir(), FlowOrder: c.flowOrder || cfg.FlowOrder, ParseOnce: c.parseOnce || cfg.ParseOnce, AllowRiskyFixes: c.allowRisky, Analysis: acfg, Parse: cfg.Parse()})
+	p, err := project.Open(rules, project.Options{Root: cfg.Root, Paths: paths, Buffer: buffer, Exclude: exclude, Scope: scope, Cache: c.cacheDir(), FlowOrder: c.flowOrder || cfg.FlowOrder, ParseOnce: c.parseOnce || cfg.ParseOnce, AllowRiskyFixes: c.allowRisky, Analysis: acfg, Parse: cfg.Parse()})
 	if err != nil {
 		return nil, err
 	}
 	return &setup{project: p, cfg: cfg}, nil
+}
+
+// stdinFlags are the flags of a command that reads standard input in place
+// of files.
+type stdinFlags struct {
+	on   bool
+	path string
+}
+
+func (f *stdinFlags) register(fs *flagSet, verb string) {
+	fs.BoolVar(&f.on, "stdin", false, verb+` (as the path "-")`)
+	fs.StringVar(&f.path, "stdin-path", "", "file that standard input stands for: configuration, .editorconfig, exclusions and messages")
+}
+
+// take reads the path "-" as --stdin, which no other path goes with.
+func (f *stdinFlags) take(paths *[]string, done string) error {
+	if len(*paths) == 1 && (*paths)[0] == "-" {
+		f.on, *paths = true, nil
+	}
+	if f.on && len(*paths) > 0 {
+		return errors.New(`standard input ("-" or --stdin) cannot be ` + done + " with other paths")
+	}
+	return nil
+}
+
+// name is the file standard input stands for.
+func (f *stdinFlags) name() string {
+	if f.path == "" {
+		return "stdin.php"
+	}
+	return f.path
+}
+
+// where returns the paths the configuration is looked for from: paths, or
+// the file standard input stands for, if any.
+func (f *stdinFlags) where(paths []string) []string {
+	switch {
+	case !f.on:
+		return paths
+	case f.path == "":
+		return nil
+	}
+	return []string{f.path}
+}
+
+// readStdin reads the source on standard input, bounded as files are: a cut
+// text would be taken for the whole.
+func readStdin(stdin io.Reader) ([]byte, error) {
+	src, err := io.ReadAll(io.LimitReader(stdin, syntax.MaxFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(src) > syntax.MaxFileSize {
+		return nil, fmt.Errorf("standard input exceeds %d bytes", syntax.MaxFileSize)
+	}
+	return src, nil
 }
 
 // splitList reads a comma-separated flag: blanks around an item and empty

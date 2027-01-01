@@ -100,7 +100,7 @@ func TestIndexUnread(t *testing.T) {
 		t.Fatal(err)
 	}
 	opt := syntax.Options{Version: phpversion.PHP84}
-	if _, srcs, trees, unread := buildIndex(context.Background(), []string{big}, 1, opt, infer.Options{}, nil, true); !slices.Equal(unread, []string{big}) || srcs[0] == nil || trees[0] == nil {
+	if _, srcs, trees, unread := buildIndex(context.Background(), []string{big}, 1, nil, opt, infer.Options{}, nil, true); !slices.Equal(unread, []string{big}) || srcs[0] == nil || trees[0] == nil {
 		t.Fatalf("kept tree: unread %v", unread)
 	}
 	cache := OpenSymbolCache(t.TempDir(), root, opt, infer.Options{})

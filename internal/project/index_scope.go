@@ -128,6 +128,22 @@ func (sc *Scope) FilesUnder(dir string) []string {
 	return files
 }
 
+// Excluded reports whether path, which need not exist, lies below project
+// paths whose walks all leave it out: in an excluded, hidden or linked
+// folder. One outside every project path is not.
+func Excluded(path string, project, exclude []string) bool {
+	path = absolute(path)
+	below := false
+	for _, p := range project {
+		p = absolute(p)
+		if path == p || within(path, p) && entered(p, filepath.Dir(path), exclude) {
+			return false
+		}
+		below = below || within(path, p)
+	}
+	return below
+}
+
 // within reports whether path lies below the directory dir.
 func within(path, dir string) bool {
 	return strings.HasPrefix(path, dir+string(filepath.Separator))

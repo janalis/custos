@@ -49,6 +49,6 @@ func RunSources(e *analysis.Engine, files []string, srcs [][]byte, opt syntax.Op
 // first keep files, and taking the declarations of the files past keep from
 // cache while they are unchanged (recording the others in it and saving it).
 func BuildIndexCached(files []string, keep int, opt syntax.Options, options infer.Options, cache *SymbolCache) (*index.Index, [][]byte) {
-	ix, srcs, _, _ := buildIndex(context.Background(), files, keep, opt, options, cache, false)
+	ix, srcs, _, _ := buildIndex(context.Background(), files, keep, nil, opt, options, cache, false)
 	return ix, srcs
 }

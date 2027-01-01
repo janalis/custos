@@ -113,11 +113,22 @@ These apply to both `analyse` and `fix`:
 | `--format text\|json\|checkstyle\|github\|sarif` | Output format (default `text`). |
 | `--fail-on info\|warning\|error\|never` | Exit 1 when a finding has at least this severity (default `warning`). |
 | `--baseline FILE` | Ignore the findings recorded in FILE, relative to the current directory. The file must exist and be a baseline. |
+| `--stdin`, or the path `-` | Analyze standard input. Not combined with other paths or `--generate-baseline`. |
+| `--stdin-path FILE` | File standard input stands for, which need not exist: its configuration, exclusions and baseline entries, and the name in messages. Default `stdin.php`. |
 | `--generate-baseline FILE` | Record all current findings in FILE, relative to the current directory, and exit 0. |
 | `--stats` | Print file and rule counts, the target PHP version and its source, and the time taken on stderr, plus the number of findings the baseline suppressed. |
 
 Without `--baseline`, `analyse` uses `baseline` from `custos.json`. See
 [Baseline](./suppressing#baseline).
+
+```sh
+custos analyse --stdin --stdin-path src/A.php < src/A.php   # an unsaved or staged version of a file
+```
+
+The text read replaces that file in the symbol index, so the findings are
+those of `custos analyse src/A.php` once it is saved. A file in an
+[excluded directory](./configuration#excluded-directories) is not analyzed:
+custos says so on stderr and exits 0.
 
 Output formats:
 

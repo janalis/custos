@@ -41,8 +41,12 @@ type Options struct {
 	// analysis.Engine.WithRecorded): the findings cache is kept for an
 	// engine that sees one only when it is set.
 	RecordedKey string
-	Analysis    analysis.Config
-	Parse       syntax.Options
+	// Buffer, unless nil, is the source analyzed as the only one of Paths,
+	// a file that need not exist, in place of what the disk holds. It is
+	// not analyzed when the walks of Scope exclude it.
+	Buffer   []byte
+	Analysis analysis.Config
+	Parse    syntax.Options
 }
 
 // Project binds discovered files to an explicit inspection set.
@@ -63,6 +67,13 @@ func Open(rules []analysis.Rule, opt Options) (*Project, error) {
 	engine, err := analysis.NewEngine(rules, opt.Analysis)
 	if err != nil {
 		return nil, err
+	}
+	if opt.Buffer != nil {
+		p := &Project{Engine: engine, Options: opt}
+		if !Excluded(opt.Paths[0], opt.Scope, opt.Exclude) {
+			p.Files = opt.Paths
+		}
+		return p, nil
 	}
 	files, err := DiscoverWith(opt.Paths, opt.Exclude, engine.FilePatterns())
 	if err != nil {
@@ -98,6 +109,9 @@ func phpSource(path string, patterns []string) bool {
 func (p *Project) AnalyzeReport() []diagnostic.FileResult {
 	engine, sources, trees, found, saved := p.prepare(p.Options.ParseOnce, true)
 	defer saved()
+	if p.Options.Buffer != nil {
+		sources = [][]byte{p.Options.Buffer}
+	}
 	results := runSources(engine, p.Files, sources, trees, p.Options.Parse, true, found)
 	reported(found)
 	// The cache only saves time: a failure to write it changes no result.
@@ -142,10 +156,18 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 	var cache *SymbolCache
 	if p.Options.Cache != "" {
 		cache = OpenSymbolCache(p.Options.Cache, p.Options.Root, p.Options.Parse, inferOpt)
-		cache.fingerprint(len(php))
+		if p.Options.Buffer == nil {
+			// Without fingerprints, neither flow steps nor findings are
+			// kept: a buffer's would replace those of the files.
+			cache.fingerprint(len(php))
+		}
+	}
+	buffer := p.Options.Buffer
+	if len(php) == 0 { // a buffer standing for a file that is not PHP
+		buffer = nil
 	}
 	indexed, skipped := IndexSourcesSkipping(p.Options.Root, php, scope, p.Options.Exclude)
-	ix, read, parsed, unread := buildIndex(context.Background(), indexed, len(php), p.Options.Parse, inferOpt, cache, keepTrees)
+	ix, read, parsed, unread := buildIndex(context.Background(), indexed, len(php), buffer, p.Options.Parse, inferOpt, cache, keepTrees)
 	skipped.Files = append(skipped.Files, unread...)
 	ix.SetWorld(ComposerWorld(p.Options.Root, scope, indexed, skipped, ix))
 	ix.Freeze()
@@ -184,7 +206,7 @@ func (p *Project) prepare(keepTrees, report bool) (engine *analysis.Engine, sour
 			record = recordSteps
 		}
 		build := buildFlow(context.Background(), php, read, p.Options.Parse, ix, options, order, earlier, nil, record, parsed)
-		if p.Options.FlowOrder && cache != nil {
+		if p.Options.FlowOrder && cache != nil && buffer == nil {
 			_ = cache.SaveFlowOrder(build.Order(), options)
 		}
 		// The cache only saves time: a failure to write it changes no result.

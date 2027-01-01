@@ -131,7 +131,7 @@ func vendorDirBytes(b []byte) string {
 // so when a symbol is declared more than once (polyfills) the same
 // declaration wins on every run.
 func BuildIndex(files []string, opt syntax.Options, options infer.Options) *index.Index {
-	ix, _, _, _ := buildIndex(context.Background(), files, 0, opt, options, nil, false)
+	ix, _, _, _ := buildIndex(context.Background(), files, 0, nil, opt, options, nil, false)
 	return ix
 }
 
@@ -141,14 +141,15 @@ func BuildIndex(files []string, opt syntax.Options, options infer.Options) *inde
 // crashing the extraction). Once ctx is done, files not started yet are
 // left out: the index is then incomplete, and the caller drops it.
 func BuildIndexUnread(ctx context.Context, files []string, opt syntax.Options, options infer.Options, cache *SymbolCache) (*index.Index, []string) {
-	ix, _, _, unread := buildIndex(ctx, files, 0, opt, options, cache, false)
+	ix, _, _, unread := buildIndex(ctx, files, 0, nil, opt, options, cache, false)
 	return ix, unread
 }
 
 // buildIndex is BuildIndexCached also returning, with keepTrees, the syntax
 // trees of the first keep files (nil where unread or crashed), and the
-// files whose declarations it could not read.
-func buildIndex(ctx context.Context, files []string, keep int, opt syntax.Options, options infer.Options, cache *SymbolCache, keepTrees bool) (*index.Index, [][]byte, []*syntax.File, []string) {
+// files whose declarations it could not read. buffer, unless nil, is the
+// source of the first file, used instead of what the disk holds.
+func buildIndex(ctx context.Context, files []string, keep int, buffer []byte, opt syntax.Options, options infer.Options, cache *SymbolCache, keepTrees bool) (*index.Index, [][]byte, []*syntax.File, []string) {
 	ix := index.New(stubs.Index())
 	ix.DeferTypeAliases()
 	results := make([]*index.FileSymbols, len(files))
@@ -159,13 +160,18 @@ func buildIndex(ctx context.Context, files []string, keep int, opt syntax.Option
 	}
 	// indexOne and indexTree isolate crashes of their own.
 	_ = parallel(ctx, len(files), 0, func(i int) {
+		read, cache := ReadSource, cache
+		if i == 0 && buffer != nil {
+			// The cache keeps declarations of files, not of a buffer.
+			read, cache = func(string) ([]byte, error) { return buffer, nil }, nil
+		}
 		switch {
 		case i < keep && keepTrees:
-			results[i], srcs[i], trees[i] = indexTree(files[i], opt, options)
+			results[i], srcs[i], trees[i] = indexTree(files[i], read, opt, options)
 			cache.declared(i, results[i])
 			return
 		case i < keep:
-			results[i], srcs[i] = indexSource(i, files[i], opt, options, cache)
+			results[i], srcs[i] = indexSource(i, files[i], read, opt, options, cache)
 			return
 		}
 		results[i] = indexCached(files[i], opt, options, cache)
@@ -222,13 +228,13 @@ func indexOne(path string, opt syntax.Options, options infer.Options) (fs *index
 
 // indexSource is indexOne taking the declarations of a file whose source
 // is unchanged from cache (see SymbolCache.source).
-func indexSource(i int, path string, opt syntax.Options, options infer.Options, cache *SymbolCache) (fs *index.FileSymbols, src []byte) {
+func indexSource(i int, path string, read func(string) ([]byte, error), opt syntax.Options, options infer.Options, cache *SymbolCache) (fs *index.FileSymbols, src []byte) {
 	defer func() {
 		if recover() != nil {
 			fs = nil
 		}
 	}()
-	src, err := ReadSource(path)
+	src, err := read(path)
 	if err != nil || len(src) > syntax.MaxFileSize {
 		cache.declared(i, nil)
 		return nil, src
@@ -243,13 +249,13 @@ func indexSource(i int, path string, opt syntax.Options, options infer.Options, 
 }
 
 // indexTree is indexOne keeping the file's syntax tree.
-func indexTree(path string, opt syntax.Options, options infer.Options) (fs *index.FileSymbols, src []byte, tree *syntax.File) {
+func indexTree(path string, read func(string) ([]byte, error), opt syntax.Options, options infer.Options) (fs *index.FileSymbols, src []byte, tree *syntax.File) {
 	defer func() {
 		if recover() != nil {
 			fs, tree = nil, nil
 		}
 	}()
-	src, err := ReadSource(path)
+	src, err := read(path)
 	if err != nil {
 		return nil, nil, nil
 	}

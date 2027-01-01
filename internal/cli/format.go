@@ -17,7 +17,6 @@ import (
 	"github.com/janalis/custos/internal/format"
 	"github.com/janalis/custos/internal/output/diff"
 	"github.com/janalis/custos/internal/output/report"
-	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
@@ -25,9 +24,10 @@ import (
 
 // formatOptions are the flags of custos format.
 type formatOptions struct {
-	check, dry, diff, stdin, showConfig, allowRisky, noCache bool
-	stdinPath, report, preset, php, configDir, exclude       string
-	set                                                      setFlag
+	check, dry, diff, showConfig, allowRisky, noCache bool
+	report, preset, php, configDir, exclude           string
+	set                                               setFlag
+	input                                             stdinFlags
 }
 
 // setFlag collects repeated --set key=value flags.
@@ -56,8 +56,7 @@ func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer, extra [
 	fs.BoolVar(&o.check, "check", false, "write nothing; list what would change and exit 1 if a file would change")
 	fs.BoolVar(&o.dry, "dry-run", false, "write nothing; list what would change (with --diff, print it) and exit 1 if a file would change")
 	fs.BoolVar(&o.diff, "diff", false, "print a unified diff of the changes (files are still written unless --check or --dry-run)")
-	fs.BoolVar(&o.stdin, "stdin", false, `format standard input to standard output (as the path "-")`)
-	fs.StringVar(&o.stdinPath, "stdin-path", "", "file that standard input stands for: configuration, .editorconfig, exclusions and messages")
+	o.input.register(fs, "format standard input to standard output")
 	fs.StringVar(&o.report, "report", "text", "listing format of --check and --dry-run: "+strings.Join(report.Formats, ", "))
 	fs.BoolVar(&o.showConfig, "show-config", false, "print each setting of the first path (default .) with its value and source, then exit")
 	fs.StringVar(&o.preset, "preset", "", "preset: "+config.AutoPreset+", "+strings.Join(format.Presets(), ", ")+` (default: custos.json, else auto)`)
@@ -71,21 +70,16 @@ func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer, extra [
 		return 2, err
 	}
 	paths := fs.Args()
-	if len(paths) == 1 && paths[0] == "-" {
-		o.stdin, paths = true, nil
-	}
+	stdinErr := o.input.take(&paths, "formatted")
 	switch {
 	case !slices.Contains(report.Formats, o.report):
 		return 2, fmt.Errorf("unknown report format %q (want one of %s)", o.report, strings.Join(report.Formats, ", "))
 	case o.diff && o.report != "text":
 		return 2, errors.New("--diff prints text: it cannot be combined with --report " + o.report)
-	case o.stdin && len(paths) > 0:
-		return 2, errors.New(`standard input ("-" or --stdin) cannot be formatted with other paths`)
+	case stdinErr != nil:
+		return 2, stdinErr
 	}
-	where := paths
-	if o.stdin && o.stdinPath != "" {
-		where = []string{o.stdinPath}
-	}
+	where := o.input.where(paths)
 	cfg, err := loadConfig(o.configDir, where, o.php, extra)
 	if err != nil {
 		return 2, err
@@ -101,7 +95,7 @@ func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer, extra [
 			target = where[0]
 		}
 		return showFormatConfig(stdout, resolver, target)
-	case o.stdin:
+	case o.input.on:
 		return formatStdin(o, cfg, resolver, stdin, stdout, stderr)
 	}
 	tuneGC()
@@ -304,18 +298,11 @@ func formatFiles(o formatOptions, cfg *config.Config, r *config.FormatResolver, 
 // formatStdin formats standard input to standard output, or lists its
 // changes with --check, or prints them with --diff.
 func formatStdin(o formatOptions, cfg *config.Config, r *config.FormatResolver, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
-	src, err := io.ReadAll(io.LimitReader(stdin, syntax.MaxFileSize+1))
+	src, err := readStdin(stdin)
 	if err != nil {
 		return 2, err
 	}
-	if len(src) > syntax.MaxFileSize {
-		// Writing back a cut text would lose the rest of the input.
-		return 2, fmt.Errorf("standard input exceeds %d bytes", syntax.MaxFileSize)
-	}
-	name := o.stdinPath
-	if name == "" {
-		name = "stdin.php"
-	}
+	name := o.input.name()
 	t := &formatTally{}
 	res := format.Result{Output: src}
 	if !cfg.FormatExcluded(name) {

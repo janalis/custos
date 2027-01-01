@@ -287,9 +287,13 @@ func lineTexts(src []byte) func(uint32) string {
 }
 
 // Filter removes items covered by the baseline and returns the rest plus
-// the number of suppressed items.
-func (b *Baseline) Filter(items []diagnostic.Item) ([]diagnostic.Item, int) {
+// the number of suppressed items. sources gives the text of files, by path
+// as the items name them, that the disk does not hold; the others are read.
+func (b *Baseline) Filter(items []diagnostic.Item, sources map[string][]byte) ([]diagnostic.Item, int) {
 	cache := map[string]*lines{}
+	for path, src := range sources {
+		cache[path] = newLines(src)
+	}
 	covered := b.filter(len(items), func(i int) key {
 		it := items[i]
 		return key{rel(b.dir, it.Path), it.Rule, it.Message, lineText(cache, it.Path, it.Line)}

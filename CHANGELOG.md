@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `custos analyse --stdin --stdin-path FILE` (or the path `-`) analyzes
+  standard input as FILE, with its configuration, baseline and cross-file
+  facts.
 - The MCP guide shows how a UTCP client uses `custos mcp` through its MCP
   plugin, over stdio or HTTP.
 
