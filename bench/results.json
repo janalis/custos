@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-21",
+  "date": "2027-01-01",
   "runner": {
     "os": "linux/amd64",
-    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
     "cores": 4,
-    "memoryGB": 15.6
+    "memoryGB": 15.3
   },
   "php": "8.4.29",
   "runs": 3,
@@ -12,56 +12,64 @@
     {
       "name": "guzzle",
       "repo": "https://github.com/guzzle/guzzle.git",
-      "tag": "8.8.1",
+      "tag": "8.9.1",
       "files": 79,
       "rows": [
         {
           "id": "custos",
           "label": "custos analyse",
           "kind": "analyzer",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 0.414437198,
-          "min": 0.401600936,
-          "max": 0.431574199,
-          "peakMB": 127.609375,
-          "findings": 51
+          "median": 0.356688197,
+          "min": 0.355347567,
+          "max": 0.357466935,
+          "peakMB": 131.2021484375,
+          "findings": 51,
+          "previous": {
+            "version": "0.3.7",
+            "median": 0.356939953
+          }
         },
         {
           "id": "custos-fix",
           "label": "custos fix",
           "kind": "fixer",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 0.342362922,
-          "min": 0.33442857,
-          "max": 0.367281066,
-          "peakMB": 118.203125,
-          "findings": 25
+          "median": 0.296641797,
+          "min": 0.295722838,
+          "max": 0.299710227,
+          "peakMB": 127.2880859375,
+          "findings": 25,
+          "previous": {
+            "version": "0.3.7",
+            "median": 0.289224529
+          }
         },
         {
           "id": "phpstan",
           "label": "PHPStan",
           "kind": "analyzer",
-          "version": "2.4.0",
+          "version": "2.4.1",
           "status": "ok",
-          "median": 3.8196891539999998,
-          "min": 3.7442099730000002,
-          "max": 3.857012494,
-          "peakMB": 395.4482421875,
+          "median": 3.234047483,
+          "min": 3.207831906,
+          "max": 3.272389767,
+          "peakMB": 393.44921875,
           "findings": 52
         },
         {
           "id": "psalm",
           "label": "Psalm",
           "kind": "analyzer",
-          "version": "7.46.0",
+          "version": "7.62.0",
           "status": "ok",
-          "median": 4.72618381,
-          "min": 4.707658004,
-          "max": 4.744892616,
-          "peakMB": 427.37109375,
-          "findings": 198
+          "median": 4.069918948,
+          "min": 4.046390444,
+          "max": 4.163826915,
+          "peakMB": 423.3818359375,
+          "findings": 261
         },
         {
           "id": "phan",
@@ -69,47 +77,47 @@
           "kind": "analyzer",
           "version": "6.1.1",
           "status": "ok",
-          "median": 1.533966166,
-          "min": 1.517671515,
-          "max": 1.5650309820000001,
-          "peakMB": 234.607421875,
+          "median": 1.367277251,
+          "min": 1.354454605,
+          "max": 1.418854992,
+          "peakMB": 239.525390625,
           "findings": 49
         },
         {
           "id": "mago-analyze",
           "label": "Mago analyze",
           "kind": "analyzer",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.171840495,
-          "min": 0.17164848,
-          "max": 0.172944783,
-          "peakMB": 218.0302734375,
-          "findings": 556
+          "median": 0.159841753,
+          "min": 0.159193217,
+          "max": 0.159899553,
+          "peakMB": 234.24609375,
+          "findings": 558
         },
         {
           "id": "mago-lint",
           "label": "Mago lint",
           "kind": "linter",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.079997633,
-          "min": 0.078975529,
-          "max": 0.081140489,
-          "peakMB": 172.390625,
-          "findings": 1020
+          "median": 0.077587551,
+          "min": 0.075711958,
+          "max": 0.079048975,
+          "peakMB": 156.9599609375,
+          "findings": 1021
         },
         {
           "id": "phpcs",
           "label": "PHP_CodeSniffer",
           "kind": "linter",
-          "version": "4.0.4",
+          "version": "4.0.5",
           "status": "ok",
-          "median": 0.707879157,
-          "min": 0.704078751,
-          "max": 0.716105507,
-          "peakMB": 85.2763671875,
-          "findings": 828
+          "median": 0.564441,
+          "min": 0.512869311,
+          "max": 0.573083276,
+          "peakMB": 89.369140625,
+          "findings": 833
         },
         {
           "id": "php-cs-fixer",
@@ -117,46 +125,50 @@
           "kind": "fixer",
           "version": "v3.95.33",
           "status": "ok",
-          "median": 1.239437387,
-          "min": 1.150389414,
-          "max": 1.248674008,
-          "peakMB": 159.1533203125,
+          "median": 0.922013512,
+          "min": 0.920318472,
+          "max": 0.928454948,
+          "peakMB": 159.2783203125,
           "findings": 0
         },
         {
           "id": "rector",
           "label": "Rector",
           "kind": "fixer",
-          "version": "2.9.7",
+          "version": "2.9.8",
           "status": "ok",
-          "median": 4.595880843,
-          "min": 4.590916134,
-          "max": 4.600427721,
-          "peakMB": 515.2919921875,
-          "findings": 24
+          "median": 3.8668629169999997,
+          "min": 3.863531459,
+          "max": 3.868637454,
+          "peakMB": 516.24609375,
+          "findings": 23
         },
         {
           "id": "custos-format",
           "label": "custos format",
           "kind": "formatter",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 0.086984105,
-          "min": 0.085621271,
-          "max": 0.088969038,
-          "peakMB": 58.078125,
-          "findings": 65
+          "median": 0.074783173,
+          "min": 0.074643102,
+          "max": 0.07642127,
+          "peakMB": 56.6787109375,
+          "findings": 65,
+          "previous": {
+            "version": "0.3.7",
+            "median": 0.074191715
+          }
         },
         {
           "id": "mago-fmt",
           "label": "Mago format",
           "kind": "formatter",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.079435846,
-          "min": 0.07928204,
-          "max": 0.081653379,
-          "peakMB": 165.0751953125,
+          "median": 0.07767452,
+          "min": 0.071456208,
+          "max": 0.07877324,
+          "peakMB": 175.56640625,
           "findings": 70
         },
         {
@@ -165,10 +177,10 @@
           "kind": "formatter",
           "version": "v1.33.0",
           "status": "ok",
-          "median": 2.766783148,
-          "min": 2.745687602,
-          "max": 2.76812513,
-          "peakMB": 67.0419921875,
+          "median": 2.42169784,
+          "min": 2.414181663,
+          "max": 2.426819605,
+          "peakMB": 67.646484375,
           "findings": 66
         },
         {
@@ -177,10 +189,10 @@
           "kind": "formatter",
           "version": "v3.95.33",
           "status": "ok",
-          "median": 1.6705936430000001,
-          "min": 1.6692965,
-          "max": 1.671246273,
-          "peakMB": 161.1572265625,
+          "median": 1.298866366,
+          "min": 1.297662565,
+          "max": 1.300270748,
+          "peakMB": 160.72265625,
           "findings": 66
         }
       ]
@@ -195,49 +207,57 @@
           "id": "custos",
           "label": "custos analyse",
           "kind": "analyzer",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 2.008353746,
-          "min": 1.995994367,
-          "max": 2.028643217,
-          "peakMB": 228.59375,
-          "findings": 760
+          "median": 1.711621716,
+          "min": 1.659754626,
+          "max": 1.9314747479999999,
+          "peakMB": 216.4404296875,
+          "findings": 760,
+          "previous": {
+            "version": "0.3.7",
+            "median": 1.703877109
+          }
         },
         {
           "id": "custos-fix",
           "label": "custos fix",
           "kind": "fixer",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 1.793544203,
-          "min": 1.786566351,
-          "max": 1.832536615,
-          "peakMB": 231.9609375,
-          "findings": 516
+          "median": 1.531076621,
+          "min": 1.529794563,
+          "max": 1.5348430259999999,
+          "peakMB": 236.0810546875,
+          "findings": 516,
+          "previous": {
+            "version": "0.3.7",
+            "median": 1.5393662099999998
+          }
         },
         {
           "id": "phpstan",
           "label": "PHPStan",
           "kind": "analyzer",
-          "version": "2.4.0",
+          "version": "2.4.1",
           "status": "ok",
-          "median": 10.052035512,
-          "min": 9.933130697,
-          "max": 10.081133581,
-          "peakMB": 947.2021484375,
+          "median": 8.292226656,
+          "min": 8.199269789,
+          "max": 8.354926342,
+          "peakMB": 911.6298828125,
           "findings": 229
         },
         {
           "id": "psalm",
           "label": "Psalm",
           "kind": "analyzer",
-          "version": "7.46.0",
+          "version": "7.62.0",
           "status": "ok",
-          "median": 17.144417177,
-          "min": 17.120914539,
-          "max": 17.252419416,
-          "peakMB": 845.064453125,
-          "findings": 1249
+          "median": 15.180318736,
+          "min": 14.777871174,
+          "max": 15.648283194,
+          "peakMB": 859.2705078125,
+          "findings": 1441
         },
         {
           "id": "phan",
@@ -245,46 +265,46 @@
           "kind": "analyzer",
           "version": "6.1.1",
           "status": "ok",
-          "median": 4.463490379,
-          "min": 4.457974782,
-          "max": 4.537067147,
-          "peakMB": 568.640625,
+          "median": 3.855351419,
+          "min": 3.822937017,
+          "max": 3.87503607,
+          "peakMB": 552.259765625,
           "findings": 423
         },
         {
           "id": "mago-analyze",
           "label": "Mago analyze",
           "kind": "analyzer",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.537375747,
-          "min": 0.534396697,
-          "max": 0.541337915,
-          "peakMB": 241.7392578125,
-          "findings": 4746
+          "median": 0.490670511,
+          "min": 0.487251418,
+          "max": 0.496250676,
+          "peakMB": 238.494140625,
+          "findings": 4705
         },
         {
           "id": "mago-lint",
           "label": "Mago lint",
           "kind": "linter",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.134742082,
-          "min": 0.131357582,
-          "max": 0.143354495,
-          "peakMB": 190.923828125,
+          "median": 0.132329605,
+          "min": 0.130374877,
+          "max": 0.132919643,
+          "peakMB": 192.7001953125,
           "findings": 4910
         },
         {
           "id": "phpcs",
           "label": "PHP_CodeSniffer",
           "kind": "linter",
-          "version": "4.0.4",
+          "version": "4.0.5",
           "status": "ok",
-          "median": 2.030937177,
-          "min": 2.001142771,
-          "max": 2.109959966,
-          "peakMB": 98.04296875,
+          "median": 1.59986343,
+          "min": 1.581929522,
+          "max": 1.63517817,
+          "peakMB": 101.6123046875,
           "findings": 10464
         },
         {
@@ -293,46 +313,50 @@
           "kind": "fixer",
           "version": "v3.95.33",
           "status": "ok",
-          "median": 4.113982986,
-          "min": 4.062585021,
-          "max": 4.125822791,
-          "peakMB": 162.5927734375,
+          "median": 3.224522335,
+          "min": 3.216990146,
+          "max": 3.235902258,
+          "peakMB": 163.4501953125,
           "findings": 320
         },
         {
           "id": "rector",
           "label": "Rector",
           "kind": "fixer",
-          "version": "2.9.7",
+          "version": "2.9.8",
           "status": "ok",
-          "median": 11.432107283,
-          "min": 11.33688409,
-          "max": 11.433636034,
-          "peakMB": 1749.3701171875,
-          "findings": 133
+          "median": 10.614542367,
+          "min": 10.598784101,
+          "max": 10.928479612,
+          "peakMB": 1745.9541015625,
+          "findings": 131
         },
         {
           "id": "custos-format",
           "label": "custos format",
           "kind": "formatter",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 0.332383066,
-          "min": 0.328758802,
-          "max": 0.339768488,
-          "peakMB": 73.5068359375,
-          "findings": 321
+          "median": 0.292194932,
+          "min": 0.288566922,
+          "max": 0.29694127,
+          "peakMB": 71.5263671875,
+          "findings": 321,
+          "previous": {
+            "version": "0.3.7",
+            "median": 0.290817555
+          }
         },
         {
           "id": "mago-fmt",
           "label": "Mago format",
           "kind": "formatter",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.133909728,
-          "min": 0.129824582,
-          "max": 0.134840796,
-          "peakMB": 217.1357421875,
+          "median": 0.128358304,
+          "min": 0.124846743,
+          "max": 0.133615733,
+          "peakMB": 205.65234375,
           "findings": 321
         },
         {
@@ -341,10 +365,10 @@
           "kind": "formatter",
           "version": "v1.33.0",
           "status": "ok",
-          "median": 11.06663239,
-          "min": 11.040538704,
-          "max": 11.080206467,
-          "peakMB": 64.39453125,
+          "median": 9.73525126,
+          "min": 9.688756179,
+          "max": 9.779870524,
+          "peakMB": 64.267578125,
           "findings": 321
         },
         {
@@ -353,10 +377,10 @@
           "kind": "formatter",
           "version": "v3.95.33",
           "status": "ok",
-          "median": 5.448239983,
-          "min": 5.419316873,
-          "max": 5.454531573,
-          "peakMB": 166.001953125,
+          "median": 4.439647982,
+          "min": 4.419921401,
+          "max": 4.4609913389999996,
+          "peakMB": 164.6796875,
           "findings": 321
         }
       ]
@@ -364,56 +388,64 @@
     {
       "name": "laravel",
       "repo": "https://github.com/laravel/framework.git",
-      "tag": "v13.48.0",
-      "files": 1762,
+      "tag": "v13.50.0",
+      "files": 1767,
       "rows": [
         {
           "id": "custos",
           "label": "custos analyse",
           "kind": "analyzer",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 4.545857813,
-          "min": 4.486143215,
-          "max": 4.547735658,
-          "peakMB": 785.6171875,
-          "findings": 11053
+          "median": 4.165255875,
+          "min": 4.105088942,
+          "max": 4.247725311,
+          "peakMB": 724.8896484375,
+          "findings": 11036,
+          "previous": {
+            "version": "0.3.7",
+            "median": 4.32834501
+          }
         },
         {
           "id": "custos-fix",
           "label": "custos fix",
           "kind": "fixer",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 3.821675555,
-          "min": 3.790073569,
-          "max": 3.832936273,
-          "peakMB": 654.3046875,
-          "findings": 4641
+          "median": 3.602231475,
+          "min": 3.546259817,
+          "max": 3.615685534,
+          "peakMB": 721.0966796875,
+          "findings": 4605,
+          "previous": {
+            "version": "0.3.7",
+            "median": 3.714253506
+          }
         },
         {
           "id": "phpstan",
           "label": "PHPStan",
           "kind": "analyzer",
-          "version": "2.4.0",
+          "version": "2.4.1",
           "status": "ok",
-          "median": 24.216889472,
-          "min": 24.034192141,
-          "max": 24.314183489,
-          "peakMB": 1882.9619140625,
-          "findings": 3808
+          "median": 21.02270413,
+          "min": 20.677080274,
+          "max": 21.036341274,
+          "peakMB": 1795.33203125,
+          "findings": 3832
         },
         {
           "id": "psalm",
           "label": "Psalm",
           "kind": "analyzer",
-          "version": "7.46.0",
+          "version": "7.62.0",
           "status": "ok",
-          "median": 46.312380183,
-          "min": 46.070394789,
-          "max": 46.609971584,
-          "peakMB": 2149.2236328125,
-          "findings": 7078
+          "median": 24.978096647,
+          "min": 23.720334582,
+          "max": 25.090848601,
+          "peakMB": 1680.9013671875,
+          "findings": 11087
         },
         {
           "id": "phan",
@@ -421,47 +453,47 @@
           "kind": "analyzer",
           "version": "6.1.1",
           "status": "ok",
-          "median": 15.50982471,
-          "min": 15.369655326,
-          "max": 15.85490249,
-          "peakMB": 1790.53515625,
-          "findings": 2661
+          "median": 13.898500447,
+          "min": 13.633430184,
+          "max": 14.007201205,
+          "peakMB": 1796.3828125,
+          "findings": 2753
         },
         {
           "id": "mago-analyze",
           "label": "Mago analyze",
           "kind": "analyzer",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.862606035,
-          "min": 0.852526711,
-          "max": 0.868330628,
-          "peakMB": 410.3671875,
-          "findings": 20515
+          "median": 0.83614324,
+          "min": 0.796043945,
+          "max": 0.92958338,
+          "peakMB": 425.4423828125,
+          "findings": 20681
         },
         {
           "id": "mago-lint",
           "label": "Mago lint",
           "kind": "linter",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.232836231,
-          "min": 0.226972354,
-          "max": 0.23749113,
-          "peakMB": 192.419921875,
-          "findings": 9215
+          "median": 0.203903259,
+          "min": 0.202029893,
+          "max": 0.20408934,
+          "peakMB": 206.671875,
+          "findings": 9176
         },
         {
           "id": "phpcs",
           "label": "PHP_CodeSniffer",
           "kind": "linter",
-          "version": "4.0.4",
+          "version": "4.0.5",
           "status": "ok",
-          "median": 5.685560398,
-          "min": 5.560467817,
-          "max": 5.791379276,
-          "peakMB": 136.5185546875,
-          "findings": 10123
+          "median": 4.274010878,
+          "min": 4.24139699,
+          "max": 4.278675908,
+          "peakMB": 139.91015625,
+          "findings": 10229
         },
         {
           "id": "php-cs-fixer",
@@ -469,47 +501,51 @@
           "kind": "fixer",
           "version": "v3.95.33",
           "status": "ok",
-          "median": 8.707959292,
-          "min": 8.670703502,
-          "max": 8.708704115,
-          "peakMB": 181.5966796875,
-          "findings": 451
+          "median": 6.9625930910000005,
+          "min": 6.946650839,
+          "max": 7.000004636,
+          "peakMB": 183.560546875,
+          "findings": 452
         },
         {
           "id": "rector",
           "label": "Rector",
           "kind": "fixer",
-          "version": "2.9.7",
+          "version": "2.9.8",
           "status": "ok",
-          "median": 25.027581765,
-          "min": 24.812409683,
-          "max": 25.134334079,
-          "peakMB": 3094.8388671875,
-          "findings": 884
+          "median": 21.452530095,
+          "min": 21.416815464,
+          "max": 21.622112567,
+          "peakMB": 2688.7470703125,
+          "findings": 785
         },
         {
           "id": "custos-format",
           "label": "custos format",
           "kind": "formatter",
-          "version": "0.3.7",
+          "version": "0.3.7-33-g6665ac62",
           "status": "ok",
-          "median": 0.565613614,
-          "min": 0.562758492,
-          "max": 0.572543521,
-          "peakMB": 95.74609375,
-          "findings": 1056
+          "median": 0.484409885,
+          "min": 0.482917893,
+          "max": 0.487261427,
+          "peakMB": 100.6005859375,
+          "findings": 1060,
+          "previous": {
+            "version": "0.3.7",
+            "median": 0.485883179
+          }
         },
         {
           "id": "mago-fmt",
           "label": "Mago format",
           "kind": "formatter",
-          "version": "1.68.0",
+          "version": "1.74.1",
           "status": "ok",
-          "median": 0.206307534,
-          "min": 0.204272838,
-          "max": 0.214001462,
-          "peakMB": 246.9150390625,
-          "findings": 1120
+          "median": 0.18338807,
+          "min": 0.183113429,
+          "max": 0.184437621,
+          "peakMB": 239.318359375,
+          "findings": 1124
         },
         {
           "id": "pint",
@@ -517,11 +553,11 @@
           "kind": "formatter",
           "version": "v1.33.0",
           "status": "ok",
-          "median": 24.924078778,
-          "min": 24.915924049,
-          "max": 25.102995034,
-          "peakMB": 75.21875,
-          "findings": 978
+          "median": 21.897296582,
+          "min": 21.890597353,
+          "max": 21.932604919,
+          "peakMB": 75.6591796875,
+          "findings": 983
         },
         {
           "id": "php-cs-fixer-format",
@@ -529,11 +565,11 @@
           "kind": "formatter",
           "version": "v3.95.33",
           "status": "ok",
-          "median": 11.768310183,
-          "min": 11.763196379,
-          "max": 11.794215214,
-          "peakMB": 182.5283203125,
-          "findings": 978
+          "median": 9.568656464,
+          "min": 9.529027289,
+          "max": 9.569967899,
+          "peakMB": 186.2451171875,
+          "findings": 983
         }
       ]
     }
