@@ -23,7 +23,7 @@ func TestReviewSafety(t *testing.T) {
 		{"capitalised insecure", `<?php setcookie("__Host-a", "t", ["Secure" => false, "Path" => "/"]);`, 1},
 		{"capitalised domain", `<?php setcookie("__Host-a", "t", ["secure" => true, "path" => "/", "DOMAIN" => "example.test"]);`, 1},
 		{"two spellings", `<?php setcookie("__Host-a", "t", ["secure" => true, "path" => "/app", "Path" => "/"]);`, 0},
-		{"two spellings reversed", `<?php setcookie("__Host-a", "t", ["secure" => true, "Path" => "/", "path" => "/app"]);`, 0},
+		{"two spellings reversed", `<?php setcookie("__Host-a", "t", ["secure" => true, "Path" => "/", "path" => "/app"]);`, 1},
 		{"same length other key", `<?php setcookie("__Host-a", "t", ["secure" => true, "path" => "/", "damain" => "example.test"]);`, 0},
 		{"non-ascii lookalike", "<?php setcookie(\"__Host-a\", \"t\", [\"ſecure\" => true, \"path\" => \"/\"]);", 1},
 	} {

@@ -22,6 +22,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   ending in `exit` does.
 - OptionalRegexCaptureReadWithoutNullFlag no longer judges a pattern with a
   quantifier such as `{,2}`, which PCRE releases read differently.
+- HostCookiePrefixContractViolation also checks cookies whose expiry is
+  computed, such as `time() + 3600`. It, CookieDeletionScopeMismatch and
+  SameSiteNoneWithoutSecure follow PHP when an options array spells one
+  option several ways: the last one counts.
 
 ## [0.3.7] - 2026-12-19
 

@@ -29,14 +29,13 @@ Reported:
 ## Detection
 
 - Report setcookie with literal options selecting SameSite None and secure absent or false.
-- Option names are compared without regard to letter case, as PHP does: `SameSite`, `SAMESITE`, `Secure` and `SECURE` name the same options as their lower-case spellings.
+- Option names are compared without regard to letter case, as PHP does: `SameSite`, `SAMESITE`, `Secure` and `SECURE` name the same options as their lower-case spellings. When an array spells one option several ways, the spelling that comes last in array order decides, as in PHP.
 - Resolve builtin calls and named arguments before checking the contract. Project-local callees are considered only when their bodies or immutable summaries establish the required facts. The default is enabled, with positive proof required.
 - For flow-dependent conditions, require a reachable source-to-use path with no intervening invalidation. Unknown calls, ambiguous aliases, recursion or code too complex to analyze cannot establish definite facts.
 
 ## Exceptions (no report)
 
 - Secure true, other SameSite policies, unknown options and unrelated user functions are excluded.
-- An options array that spells one option name twice with different letter case is not reported: the effective value depends on entry order.
 - Unresolved targets, incomplete required facts, suppressed findings and PHP versions lacking the referenced API or language feature produce no report. User declarations shadowing builtin names are not builtin contracts.
 
 ## Fix

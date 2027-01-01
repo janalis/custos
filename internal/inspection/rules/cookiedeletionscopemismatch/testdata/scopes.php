@@ -35,3 +35,10 @@ function pathDiffersWhileDomainIsOmittedOnce()
     setrawcookie("auth", "token", 0, "/app", "example.com");
     <warning descr="Delete the cookie using its original path and domain.">setcookie("auth", "", 1, "/app/")</warning>;
 }
+
+// PHP keeps the last spelling of an option.
+function respelled()
+{
+    setcookie("auth", "token", ["path" => "/", "Path" => "/app"]);
+    <warning descr="Delete the cookie using its original path and domain.">setcookie("auth", "", ["expires" => 1, "path" => "/"])</warning>;
+}

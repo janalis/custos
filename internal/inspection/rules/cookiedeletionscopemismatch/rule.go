@@ -28,7 +28,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	cookie, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(call.Args, 0, "name"))
 	value, vk := semanticquery.NativeString(ctx, semanticquery.CallArgument(call.Args, 1, "value"))
-	expiry, pathArg, domainArg, ok := settings(ctx, call)
+	expiry, ok := semanticquery.CookieSetting(ctx, call, 2, "expires")
 	expires, knownExpiry := semanticquery.NativeInt(ctx, expiry)
 	if !known || !vk || value != "" || !ok || !knownExpiry || expires <= 0 || expires > 1 {
 		return
@@ -58,15 +58,9 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !sk || !ck || content == "" || stored != cookie {
 		return
 	}
-	_, oldPathArg, oldDomainArg, ok := settings(ctx, first)
-	if !ok {
-		return
-	}
-	path, pk := scopePart(ctx, pathArg)
-	domain, dk := scopePart(ctx, domainArg)
-	oldPath, opk := scopePart(ctx, oldPathArg)
-	oldDomain, odk := scopePart(ctx, oldDomainArg)
-	if !pk || !dk || !opk || !odk {
+	path, domain, scoped := scope(ctx, call)
+	oldPath, oldDomain, oldScoped := scope(ctx, first)
+	if !scoped || !oldScoped {
 		return
 	}
 	if differs(path, oldPath) || differs(cookieDomain(domain), cookieDomain(oldDomain)) {
@@ -74,39 +68,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 }
 
-// settings returns the expiry, path and domain expressions of a cookie setter,
-// read from the options array or from the positional/named arguments. A nil
-// expression is an omitted setting; ok is false when the form is not proven.
-func settings(ctx *analysis.Context, c *syntax.FuncCall) (expires, path, domain syntax.Expr, ok bool) {
-	value := semanticquery.CallArgument(c.Args, 2, "expires_or_options")
-	if semanticquery.NativeArray(ctx, value) == nil {
-		path = semanticquery.CallArgument(c.Args, 3, "path")
-		domain = semanticquery.CallArgument(c.Args, 4, "domain")
-		// PHP rejects any further argument next to an options array, so one
-		// of them proves the scalar form even when the expiry is computed.
-		scalar := value == nil || path != nil || domain != nil ||
-			semanticquery.CallArgument(c.Args, 5, "secure") != nil ||
-			semanticquery.CallArgument(c.Args, 6, "httponly") != nil
-		if !scalar {
-			_, scalar = semanticquery.NativeInt(ctx, value)
-		}
-		return value, path, domain, scalar
-	}
-	entries, ok := semanticquery.NativeArrayEntries(ctx, value)
-	if !ok {
-		return nil, nil, nil, false
-	}
-	// Option names are matched case-insensitively by PHP; two spellings of
-	// one name leave the effective value to evaluation order, so give up.
-	options := make(map[string]syntax.Expr, len(entries))
-	for key, e := range entries {
-		name := strings.ToLower(key)
-		if _, dup := options[name]; dup {
-			return nil, nil, nil, false
-		}
-		options[name] = e
-	}
-	return options["s:expires"], options["s:path"], options["s:domain"], true
+// scope returns the path and domain of a cookie setter, empty when omitted;
+// ok is false unless both are proven.
+func scope(ctx *analysis.Context, c *syntax.FuncCall) (path, domain string, ok bool) {
+	pathArg, pathRead := semanticquery.CookieSetting(ctx, c, 3, "path")
+	domainArg, domainRead := semanticquery.CookieSetting(ctx, c, 4, "domain")
+	path, pathKnown := scopePart(ctx, pathArg)
+	domain, domainKnown := scopePart(ctx, domainArg)
+	return path, domain, pathRead && domainRead && pathKnown && domainKnown
 }
 
 // scopePart returns the literal text of a path or domain setting; an omitted

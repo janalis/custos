@@ -26,25 +26,13 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if name != "setcookie" || ctx.PHP.Below(phpversion.PHP73) {
 		return
 	}
-	entries, known := semanticquery.NativeArrayEntries(ctx, semanticquery.CallArgument(c.Args, 2, "expires_or_options"))
-	if !known {
+	option, _ := semanticquery.CookieSetting(ctx, c, -1, "samesite")
+	site, known := semanticquery.NativeString(ctx, option)
+	if !known || !strings.EqualFold(site, "none") {
 		return
 	}
-	// PHP matches cookie option names without regard to case. Two spellings of
-	// one option leave the effective value to entry order, so nothing is proven.
-	options := make(map[string]syntax.Expr, len(entries))
-	for key, value := range entries {
-		key = strings.ToLower(key)
-		if _, dup := options[key]; dup {
-			return
-		}
-		options[key] = value
-	}
-	site, s := semanticquery.NativeString(ctx, options["s:samesite"])
-	if !s || !strings.EqualFold(site, "none") {
-		return
-	}
-	if secure, exists := options["s:secure"]; exists {
+	// Only the options array sets SameSite, so every key of it is known.
+	if secure, _ := semanticquery.CookieSetting(ctx, c, 5, "secure"); secure != nil {
 		if truth, known := semanticquery.NativeTruth(ctx, secure); !known || truth {
 			return
 		}

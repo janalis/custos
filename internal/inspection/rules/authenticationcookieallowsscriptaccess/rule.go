@@ -2,8 +2,6 @@
 package authenticationcookieallowsscriptaccess
 
 import (
-	"strings"
-
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -38,7 +36,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !auth {
 		return
 	}
-	http, ok := setting(ctx, call, 6, "httponly")
+	http, ok := semanticquery.CookieSetting(ctx, call, 6, "httponly")
 	if !ok || http == nil {
 		return
 	}
@@ -46,40 +44,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if known && !value {
 		ctx.ReportNode(http, message)
 	}
-}
-
-// setting returns the expression that decides the option, or nil when the
-// call leaves it at its default. The second result is false when a literal
-// options array cannot be read completely.
-func setting(ctx *analysis.Context, c *syntax.FuncCall, pos int, name string) (syntax.Expr, bool) {
-	a := semanticquery.NativeArray(ctx, semanticquery.CallArgument(c.Args, 2, "expires_or_options"))
-	if a == nil {
-		// PHP rejects an options array combined with the legacy arguments, so
-		// an explicit legacy argument decides whatever the expiry expression is.
-		return semanticquery.CallArgument(c.Args, pos, name), true
-	}
-	// PHP matches option names case-insensitively while walking the array,
-	// so the last matching element in array order wins.
-	var order []string
-	values := map[string]syntax.Expr{}
-	for _, item := range a.Items {
-		if item.Key == nil {
-			continue
-		}
-		key, ok := semanticquery.NativeArrayKey(ctx, item.Key)
-		if !ok {
-			return nil, false
-		}
-		if !strings.EqualFold(key, "s:"+name) {
-			continue
-		}
-		if _, seen := values[key]; !seen {
-			order = append(order, key)
-		}
-		values[key] = item.Value
-	}
-	if len(order) == 0 {
-		return nil, true
-	}
-	return values[order[len(order)-1]], true
 }
