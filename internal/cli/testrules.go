@@ -36,10 +36,11 @@ func cmdTestRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule
 	if err := flags.Parse(args); err != nil {
 		return 2, err
 	}
-	if *configDir == "" {
-		*configDir = "."
+	start, err := startDir(*configDir)
+	if err != nil {
+		return 2, err
 	}
-	cfg, err := config.Load(*configDir, extra...)
+	cfg, err := config.Load(start, extra...)
 	if err != nil {
 		return 2, err
 	}

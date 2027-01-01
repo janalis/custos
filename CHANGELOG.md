@@ -32,6 +32,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   `--rule "X,"` also ran AbstractClassInstantiation, `--exclude "a, b"` did
   not skip `b`, and `custos explain ""` described a rule. An `exclude` entry
   may be written `./name`.
+- `--config` fails (exit 2) when it names neither a directory nor a
+  `custos.json`, and a baseline fails when its `version` is not 1. Both were
+  accepted and ignored. A baseline without findings holds `[]`, not `null`.
 
 ## [0.3.7] - 2026-12-19
 

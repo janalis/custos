@@ -97,7 +97,7 @@ These apply to both `analyse` and `fix`:
 | `--rule A,B` | Run exactly these rules (rule IDs or PhpStorm names, in any case), even ones off by default or disabled in `custos.json`. |
 | `--all` | Enable every rule, including the ones off by default, except those `custos.json` sets to `"enabled": false`. |
 | `--comparison-style regular\|yoda` | Preferred operand order for comparison rules and their quick-fixes. |
-| `--config DIR` | Start the search for the [project root](./configuration#project-root) here. |
+| `--config DIR` | Start the search for the [project root](./configuration#project-root) here. DIR must exist; its `custos.json` may be named instead. |
 | `--exclude a,b` | Extra directories to skip, as `exclude` in `custos.json`. |
 | `--no-cache` | Do not reuse or save the [declarations of dependencies, cross-file summaries and findings](#paths) between runs. |
 | `--flow-order` | Summarize cross-file flow in the [order the last run saved](#paths): a scheduling hint for dependency discovery. |
@@ -112,7 +112,7 @@ These apply to both `analyse` and `fix`:
 |---|---|
 | `--format text\|json\|checkstyle\|github\|sarif` | Output format (default `text`). |
 | `--fail-on info\|warning\|error\|never` | Exit 1 when a finding has at least this severity (default `warning`). |
-| `--baseline FILE` | Ignore the findings recorded in FILE, relative to the current directory. The file must exist. |
+| `--baseline FILE` | Ignore the findings recorded in FILE, relative to the current directory. The file must exist and be a baseline. |
 | `--generate-baseline FILE` | Record all current findings in FILE, relative to the current directory, and exit 0. |
 | `--stats` | Print file and rule counts, the target PHP version and its source, and the time taken on stderr, plus the number of findings the baseline suppressed. |
 
@@ -228,7 +228,7 @@ custos format --show-config src         # each setting, its value and its source
 | `--allow-risky` | Apply the preset's [risky settings](./formatting#risky-settings). |
 | `--show-config` | Print each setting for the first path (default `.`) with its value and source, then exit. |
 | `--php 8.1` | Target PHP version: the formatter parses at it, and version-dependent spellings (trailing commas, short `list()`) follow it. |
-| `--config DIR` | Start the search for the [project root](./configuration#project-root) here. |
+| `--config DIR` | Start the search for the [project root](./configuration#project-root) here. DIR must exist; its `custos.json` may be named instead. |
 | `--exclude a,b` | Extra directories to skip, as `exclude` in `custos.json`. |
 | `--no-cache` | Neither skip nor remember the files known to be formatted. |
 

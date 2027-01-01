@@ -56,6 +56,15 @@ func TestLoadErrors(t *testing.T) {
 	if _, err := Load(bad); err == nil || !strings.Contains(err.Error(), "bad.json") {
 		t.Fatalf("invalid JSON: %v", err)
 	}
+	for name, body := range map[string]string{"composer.json": `{"name": "a/b"}`, "newer.json": `{"version": 2, "entries": []}`} {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(p); err == nil || !strings.Contains(err.Error(), name+`: not a custos baseline: "version" must be 1`) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 	// A configured baseline not generated yet suppresses nothing; a
 	// broken one is still an error.
 	if bl, err := LoadConfigured(filepath.Join(dir, "missing.json")); err != nil || bl == nil || len(bl.counts) != 0 {
@@ -107,6 +116,12 @@ func TestWriteSortsAndSkips(t *testing.T) {
 	want := []string{"a.php|R1|", "a.php|R1|$x = 1;", "a.php|R1|$y = 2;", "a.php|R2|$y = 2;", "b.php|R1|$x = 1;"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("entries:\n got %v\nwant %v", got, want)
+	}
+	if n, err := Write(bl, nil); err != nil || n != 0 {
+		t.Fatalf("write nothing: %d %v", n, err)
+	}
+	if data, _ := os.ReadFile(bl); !strings.Contains(string(data), `"entries": []`) {
+		t.Fatalf("no entries: %s", data)
 	}
 	if _, err := Write(filepath.Join(dir, "no", "such", "dir.json"), items); err == nil {
 		t.Fatal("write into a missing directory succeeded")

@@ -175,9 +175,11 @@ func fromWorkingDir(paths []string) []string {
 // path (its directory when it names a file), else from the working
 // directory; php, unless empty, overrides the target version.
 func loadConfig(configDir string, paths []string, php string, extra []analysis.Rule) (*config.Config, error) {
-	dir := configDir
-	if dir == "" {
-		dir = "."
+	dir, err := startDir(configDir)
+	if err != nil {
+		return nil, err
+	}
+	if configDir == "" {
 		if len(paths) > 0 {
 			dir = paths[0]
 			if st, err := os.Stat(dir); err == nil && !st.IsDir() {
@@ -197,6 +199,25 @@ func loadConfig(configDir string, paths []string, php string, extra []analysis.R
 		cfg.PHP, cfg.PHPSource = v, "flag"
 	}
 	return cfg, nil
+}
+
+// startDir is the directory --config names, the working directory without
+// it. The configuration file itself stands for its directory; anything else
+// would silently leave the defaults in place.
+func startDir(configDir string) (string, error) {
+	if configDir == "" {
+		return ".", nil
+	}
+	st, err := os.Stat(configDir)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("--config: %w", err)
+	case st.IsDir():
+		return configDir, nil
+	case filepath.Base(configDir) == config.FileName:
+		return filepath.Dir(configDir), nil
+	}
+	return "", fmt.Errorf("--config must be a directory or its %s, got %q", config.FileName, configDir)
 }
 
 func (c *common) startProfile() (func(), error) {

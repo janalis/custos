@@ -34,6 +34,9 @@ type Entry struct {
 	Count   int    `json:"count"`
 }
 
+// version is the format's version, which every baseline states.
+const version = 1
+
 // File is the on-disk format.
 type File struct {
 	Version int     `json:"version"`
@@ -91,6 +94,9 @@ func Parse(data []byte, dir string) (*Baseline, error) {
 	var f File
 	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, err
+	}
+	if f.Version != version {
+		return nil, fmt.Errorf("not a custos baseline: \"version\" must be %d", version)
 	}
 	bl := &Baseline{dir: dir, counts: map[key]int{}, byLoc: map[loc][]key{}, paths: map[string]bool{}, digest: fmt.Sprintf("%x %s", sha256.Sum256(data), dir)}
 	for _, e := range f.Entries {
@@ -342,6 +348,13 @@ func (b *Baseline) Hidden(path string) func(src []byte, findings []diagnostic.Fi
 	return func(src []byte, findings []diagnostic.Finding) []bool { return b.Covered(path, src, findings) }
 }
 
+// Recordable reports whether a baseline records the findings of rule: not
+// those of custos itself (syntax errors, unreadable files, rules that
+// failed).
+func Recordable(rule string) bool {
+	return rule != "syntax" && rule != "internal" && rule != "io"
+}
+
 // Write creates a baseline at path covering items.
 func Write(path string, items []diagnostic.Item) (int, error) {
 	abs, err := filepath.Abs(path)
@@ -352,12 +365,12 @@ func Write(path string, items []diagnostic.Item) (int, error) {
 	cache := map[string]*lines{}
 	counts := map[key]int{}
 	for _, it := range items {
-		if it.Rule == "syntax" || it.Rule == "internal" || it.Rule == "io" {
+		if !Recordable(it.Rule) {
 			continue
 		}
 		counts[key{rel(dir, it.Path), it.Rule, it.Message, lineText(cache, it.Path, it.Line)}]++
 	}
-	f := File{Version: 1}
+	f := File{Version: version, Entries: []Entry{}}
 	for k, n := range counts {
 		f.Entries = append(f.Entries, Entry{Path: k.path, Rule: k.rule, Message: k.msg, Line: k.line, Count: n})
 	}

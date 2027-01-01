@@ -226,7 +226,7 @@ func TestBaselineUnicodeAndAmbiguity(t *testing.T) {
 	a := invoke(ctx, t, s, "analyze", Input{})
 	cp := s.checkpoints[a["checkpointId"].(string)]
 	ev := cp.Findings[0]
-	b, _ := json.Marshal(map[string]any{"entries": []any{map[string]any{"path": "a.php", "rule": ev.Rule, "message": ev.Message, "line": "$x = !!!$token; function sample(): int { return 1; }", "count": 1}}})
+	b, _ := json.Marshal(map[string]any{"version": 1, "entries": []any{map[string]any{"path": "a.php", "rule": ev.Rule, "message": ev.Message, "line": "$x = !!!$token; function sample(): int { return 1; }", "count": 1}}})
 	writeFile(t, filepath.Join(root, "baseline.json"), string(b))
 	writeFile(t, filepath.Join(root, "custos.json"), `{"php":"8.2","baseline":"baseline.json"}`)
 	a = invoke(ctx, t, s, "analyze", Input{})
@@ -932,7 +932,7 @@ func TestBaselineCoversSyntaxErrors(t *testing.T) {
 		t.Fatalf("baselined syntax error reported: %+v", cp.Findings)
 	}
 	// A read error too.
-	bl, err := baseline.Parse([]byte(`{"entries": [{"path": "missing.php", "rule": "io", "message": "unreadable", "line": ""}]}`), ".")
+	bl, err := baseline.Parse([]byte(`{"version": 1, "entries": [{"path": "missing.php", "rule": "io", "message": "unreadable", "line": ""}]}`), ".")
 	if err != nil {
 		t.Fatal(err)
 	}
