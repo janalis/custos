@@ -28,6 +28,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   option several ways: the last one counts.
 - A crash while the cache of data-flow summaries is written no longer ends
   the run.
+- Blanks and empty items in `--rule` and `--exclude` lists are ignored:
+  `--rule "X,"` also ran AbstractClassInstantiation, `--exclude "a, b"` did
+  not skip `b`, and `custos explain ""` described a rule. An `exclude` entry
+  may be written `./name`.
 
 ## [0.3.7] - 2026-12-19
 

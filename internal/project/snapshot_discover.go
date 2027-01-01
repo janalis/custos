@@ -216,10 +216,10 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 // excluded reports whether rel, a slash-separated directory path below a
 // scanned path, ends in one of the exclude entries: a directory name or a
 // path of several names, both matched at any depth (a nested application's
-// var/cache too).
+// var/cache too). An entry may be spelled `./name` or `name/`.
 func excluded(patterns []string, rel string) bool {
 	for _, ex := range patterns {
-		ex = strings.TrimSuffix(filepath.ToSlash(ex), "/")
+		ex = path.Clean(filepath.ToSlash(ex))
 		if rel == ex || strings.HasSuffix(rel, "/"+ex) {
 			return true
 		}

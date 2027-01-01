@@ -223,11 +223,7 @@ func formatFiles(o formatOptions, cfg *config.Config, r *config.FormatResolver, 
 		}
 		paths = fromWorkingDir(paths)
 	}
-	exclude := cfg.Exclude
-	if o.exclude != "" {
-		exclude = append(slices.Clip(exclude), strings.Split(o.exclude, ",")...)
-	}
-	found, err := project.Discover(paths, exclude)
+	found, err := project.Discover(paths, append(slices.Clip(cfg.Exclude), splitList(o.exclude)...))
 	if err != nil {
 		return 2, err
 	}

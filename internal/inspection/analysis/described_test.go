@@ -120,6 +120,7 @@ func TestResolve(t *testing.T) {
 	}
 	for in, want := range map[string]string{
 		"plain":       `unknown rule "plain"`,
+		"":            `unknown rule ""`, // not a rule without a PhpStorm name
 		"semicolonzz": `unknown rule "semicolonzz"`,
 		"Semicolon":   `unknown rule "Semicolon"; did you mean `,
 	} {

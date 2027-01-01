@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"runtime/pprof"
+	"slices"
 	"strings"
 	"sync"
 
@@ -109,8 +110,12 @@ func (c *common) prepare(args []string) (*setup, error) {
 	acfg.LabelRules = c.profile != ""
 	acfg.ProjectPath = project.DiskProjectPaths(cfg.Root)
 	if c.only != "" {
-		for _, id := range strings.Split(c.only, ",") {
-			m, err := analysis.Resolve(cfg.Registry(c.extra), strings.TrimSpace(id))
+		ids := splitList(c.only)
+		if len(ids) == 0 {
+			return nil, fmt.Errorf("--rule names no rule, got %q", c.only)
+		}
+		for _, id := range ids {
+			m, err := analysis.Resolve(cfg.Registry(c.extra), id)
 			if err != nil {
 				return nil, err
 			}
@@ -124,10 +129,7 @@ func (c *common) prepare(args []string) (*setup, error) {
 	if len(paths) == 0 {
 		paths = fromWorkingDir(scope)
 	}
-	exclude := cfg.Exclude
-	if c.exclude != "" {
-		exclude = append(exclude, strings.Split(c.exclude, ",")...)
-	}
+	exclude := append(slices.Clip(cfg.Exclude), splitList(c.exclude)...)
 	rules := cfg.Registry(rulesWithExtra(c.extra))
 	if c.complexity {
 		rules = project.SelectComplexity(rules, &acfg)
@@ -140,6 +142,18 @@ func (c *common) prepare(args []string) (*setup, error) {
 		return nil, err
 	}
 	return &setup{project: p, cfg: cfg}, nil
+}
+
+// splitList reads a comma-separated flag: blanks around an item and empty
+// items do not count.
+func splitList(value string) []string {
+	var out []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			out = append(out, item)
+		}
+	}
+	return out
 }
 
 // fromWorkingDir rewrites absolute paths below the working directory

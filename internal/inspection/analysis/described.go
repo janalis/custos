@@ -69,6 +69,9 @@ func (e *UnknownRuleError) Error() string {
 // regardless of case. Failing that, it returns an *UnknownRuleError naming
 // the rules whose ID contains id.
 func Resolve(rules []Rule, id string) (*meta.Rule, error) {
+	if id == "" { // what a rule without a PhpStorm name has as one
+		return nil, &UnknownRuleError{}
+	}
 	if m, ok := Lookup(rules, id); ok {
 		return m, nil
 	}
@@ -87,7 +90,7 @@ func Resolve(rules []Rule, id string) (*meta.Rule, error) {
 		if strings.EqualFold(id, all[i].ID) || strings.EqualFold(id, all[i].LegacyID) {
 			return &all[i], nil
 		}
-		if len(near) < 5 && lower != "" && strings.Contains(strings.ToLower(all[i].ID), lower) {
+		if len(near) < 5 && strings.Contains(strings.ToLower(all[i].ID), lower) {
 			near = append(near, all[i].ID)
 		}
 	}

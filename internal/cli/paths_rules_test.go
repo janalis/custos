@@ -30,3 +30,27 @@ func TestRuleIDsIgnoreCase(t *testing.T) {
 		t.Fatalf("suggestion: %d %s", code, stderr)
 	}
 }
+
+// Blanks and empty items of a comma-separated flag do not count: a trailing
+// comma once ran the first rule without a PhpStorm name, and a blank hid an
+// excluded directory from the walk.
+func TestCommaSeparatedFlags(t *testing.T) {
+	dir := writeProject(t)
+	if code, _, stderr := runCLI(t, "analyse", "--no-cache", "--stats", "--rule", "UnnecessarySemicolon, ,", dir); code != 0 || !strings.Contains(stderr, ", 1 rules,") {
+		t.Fatalf("trailing comma: %d %s", code, stderr)
+	}
+	if code, _, stderr := runCLI(t, "analyse", "--no-cache", "--rule", " ,", dir); code != 2 || !strings.Contains(stderr, `--rule names no rule, got " ,"`) {
+		t.Fatalf("no rule: %d %s", code, stderr)
+	}
+	if code, _, stderr := runCLI(t, "explain", ""); code != 2 || !strings.Contains(stderr, `unknown rule ""`) {
+		t.Fatalf("explain: %d %s", code, stderr)
+	}
+	for _, exclude := range []string{"none, sub", "./sub", "sub/,"} {
+		if _, out, stderr := runCLI(t, "analyse", "--no-cache", "--exclude", exclude, "--rule", "UnnecessarySemicolon", dir); !strings.Contains(out, "1 file(s) analyzed") {
+			t.Errorf("analyse --exclude %q: %s %s", exclude, out, stderr)
+		}
+		if _, out, stderr := runCLI(t, "format", "--check", "--no-cache", "--exclude", exclude, dir); strings.Contains(out, "sub/") {
+			t.Errorf("format --exclude %q: %s %s", exclude, out, stderr)
+		}
+	}
+}
