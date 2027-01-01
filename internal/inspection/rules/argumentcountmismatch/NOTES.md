@@ -5,6 +5,8 @@
 `semanticquery.ResolveCallee` gates every call first: it rejects dynamic
 names, receivers that are not only classes, union receivers whose classes
 disagree, and functions declared several times with different parameters.
+That contract is always one of the targets, so a call it accepts is never
+reported and the targets are not listed for it (`settled`).
 The rule then lists the targets with `semanticquery.CallTargets` (nominal
 method plus the overrides of every subtype from `Index.ChildrenAll`, as
 `UnknownNamedArgument` does, shared with InvalidArgumentType), which

@@ -13,6 +13,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The MCP guide shows how a UTCP client uses `custos mcp` through its MCP
   plugin, over stdio or HTTP.
 
+### Changed
+
+- ArgumentCountMismatch no longer looks for overrides of a method whose own
+  signature accepts the call, which takes about 1% off the CPU time of an
+  analysis of Laravel.
+
 ### Fixed
 
 - `mb_parse_str()` without a result argument counts as a write to every local

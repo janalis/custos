@@ -127,3 +127,23 @@ if (PHP_VERSION_ID >= 80000) {
     class SmsSender extends Sender { public function send($to = null) {} }
 }
 function notify(Sender $s) { $s->send(); }
+
+// An override renames the parameter: whether $rate is bound depends on the object.
+class Invoice
+{
+    public function charge($rate, $currency)
+    {
+    }
+}
+
+class RenamedInvoice extends Invoice
+{
+    public function charge($percentage, $currency)
+    {
+    }
+}
+
+function chargeInvoice(Invoice $invoice)
+{
+    $invoice->charge(rate: 5);
+}

@@ -1,6 +1,7 @@
 package argumentcountmismatch
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -56,6 +57,11 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !ok {
 		return
 	}
+	// A report needs every target to reject the call, and the agreed contract
+	// is one of them: most calls end here, before the targets are listed.
+	if settled(callee, args, ctx.Bool("strictUserArgs")) {
+		return
+	}
 	name, targets, ok := semanticquery.CallTargets(ctx, n, callee, func(file, callee string) bool {
 		return trustedBuiltin(file, callee, ctx.PHP)
 	})
@@ -97,11 +103,19 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	ctx.Report(syntax.Span{Start: extra[0].Span().Start, End: extra[len(extra)-1].Span().End}, extraMessage(name, limit, len(extra)))
 }
 
+// name records a named argument.
+func (w *written) name(s string) {
+	if w.named == nil {
+		w.named = map[string]bool{}
+	}
+	w.named[s] = true
+}
+
 // arguments reads the written arguments; false for a first-class callable,
 // an unpacked argument or a malformed list. A `new` without parentheses
 // passes none.
 func arguments(list *syntax.ArgList) (written, bool) {
-	args := written{named: map[string]bool{}}
+	var args written
 	if list == nil {
 		return args, true
 	}
@@ -116,7 +130,7 @@ func arguments(list *syntax.ArgList) (written, bool) {
 			continue
 		case *syntax.ArgPlaceholder:
 			if x.Name != nil {
-				args.named[x.Name.Value] = true
+				args.name(x.Name.Value)
 			} else {
 				args.positional = append(args.positional, x)
 			}
@@ -127,7 +141,7 @@ func arguments(list *syntax.ArgList) (written, bool) {
 			return written{}, false
 		}
 		if arg.Name != nil {
-			args.named[arg.Name.Value] = true
+			args.name(arg.Name.Value)
 			continue
 		}
 		args.positional = append(args.positional, arg)
@@ -135,18 +149,27 @@ func arguments(list *syntax.ArgList) (written, bool) {
 	return args, true
 }
 
+// settled reports whether callee alone rules out a report: a named argument
+// matches none of its parameters, or it lacks none and takes as many
+// arguments, which a function of the project does unless strict.
+func settled(callee semanticquery.Callee, args written, strict bool) bool {
+	lacking, bound := bind(callee.Params, args)
+	if !bound {
+		return true
+	}
+	if len(lacking) > 0 && !args.rest {
+		return false
+	}
+	accepted, capped := maximum(callee.Params)
+	return !capped || len(args.positional) <= accepted || !callee.Builtin && !args.partial && !strict
+}
+
 // bind returns the required parameters of params the arguments leave
 // unbound; false when a named argument matches no parameter (which another
 // rule reports) or is collected by a variadic one.
 func bind(params []index.Param, args written) ([]string, bool) {
-	known := map[string]bool{}
-	for _, p := range params {
-		if !p.Variadic {
-			known[p.Name] = true
-		}
-	}
 	for name := range args.named {
-		if !known[name] {
+		if !slices.ContainsFunc(params, func(p index.Param) bool { return p.Name == name && !p.Variadic }) {
 			return nil, false
 		}
 	}
