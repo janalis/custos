@@ -17,6 +17,7 @@ func TestCompileErrors(t *testing.T) {
 		{Definition{Match: Patterns{"f()"}, Message: "m"}, `custom rule: id ""`},
 		{Definition{ID: "lower", Match: Patterns{"f()"}, Message: "m"}, "must start with an uppercase letter"},
 		{Definition{ID: "StaticClosureCanBeUsed", Match: Patterns{"f()"}, Message: "m"}, "names a built-in rule"},
+		{Definition{ID: "Staticclosurecanbeused", Match: Patterns{"f()"}, Message: "m"}, "names a built-in rule"},
 		{Definition{ID: "R", Match: Patterns{"f()"}}, "message is required"},
 		{Definition{ID: "R", Message: "m"}, "match is required"},
 		{Definition{ID: "R", Match: Patterns{"f()"}, Message: "m", Severity: "fatal"}, "invalid severity"},

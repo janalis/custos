@@ -61,6 +61,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   files. It printed the listing.
 - `custos format --stdin-path FILE` without `--stdin` or `-` is an error. It
   ignored standard input and formatted the files of the project.
+- A custom rule whose ID differs only in case from a built-in rule or another
+  custom rule is a configuration error, as IDs ignore case. `--rule` ran only
+  one of the two.
 - The MCP server no longer rejects a workspace because of a symlink that is
   not a PHP file to analyze, such as `CLAUDE.md`. One that may lead to PHP
   code is listed under `limitations`.

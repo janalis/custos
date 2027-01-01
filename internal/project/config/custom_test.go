@@ -72,6 +72,7 @@ func TestCustomRuleErrors(t *testing.T) {
 		{File{CustomRuleFiles: []string{"bad.json"}}, "bad.json:"},
 		{File{CustomRules: []pattern.Definition{{ID: "R", Message: "m"}}}, "custom rule R: match is required"},
 		{File{CustomRules: []pattern.Definition{{ID: "R", Match: pattern.Patterns{"f()"}, Message: "m"}, {ID: "R", Match: pattern.Patterns{"g()"}, Message: "m"}}}, "declared twice"},
+		{File{CustomRules: []pattern.Definition{{ID: "NoDump", Match: pattern.Patterns{"f()"}, Message: "m"}, {ID: "Nodump", Match: pattern.Patterns{"g()"}, Message: "m"}}}, "custom rule Nodump declared twice"},
 		{File{Rules: map[string]RuleSettings{"NotDeclared": {}}}, `unknown rule "NotDeclared"`},
 		{File{CustomRuleTests: "../tests"}, "customRuleTests"},
 	}

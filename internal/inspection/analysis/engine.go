@@ -6,6 +6,7 @@ import (
 	"maps"
 	"runtime/pprof"
 	"slices"
+	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/meta"
@@ -81,10 +82,11 @@ func NewEngine(registered []Rule, cfg Config) (*Engine, error) {
 	e := &Engine{cfg: cfg, ids: map[string]int{}}
 	seen := map[string]bool{}
 	for _, r := range registered {
-		if seen[r.ID()] {
+		id := strings.ToLower(r.ID()) // IDs are looked up regardless of case
+		if seen[id] {
 			return nil, fmt.Errorf("analysis: rule %s registered twice", r.ID())
 		}
-		seen[r.ID()] = true
+		seen[id] = true
 		m, ok := meta.Lookup(r.ID())
 		if d, own := r.(Described); own {
 			if ok {

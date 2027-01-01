@@ -36,7 +36,7 @@ Backslashes are doubled because the patterns are JSON strings:
 
 | Field | Meaning |
 |---|---|
-| `id` | Rule ID: an uppercase letter, then letters and digits. It must not name a built-in rule. |
+| `id` | Rule ID: an uppercase letter, then letters and digits. It must not name a built-in rule or another custom rule, even in another case. |
 | `match` | One pattern or a list of them; the rule reports code matching any. |
 | `message` | The finding's message. A metavariable in it (`$X`) quotes the code it matched. |
 | `severity` | `"error"`, `"warning"` (default) or `"info"`. |

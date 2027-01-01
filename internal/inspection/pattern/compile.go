@@ -11,7 +11,6 @@ import (
 
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/meta"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/types"
@@ -243,12 +242,12 @@ func compile(d Definition) (*rule, error) {
 }
 
 // CheckID checks the ID of a rule outside the catalogue: an uppercase
-// letter then letters and digits, naming no built-in rule.
+// letter then letters and digits, naming no built-in rule in any case.
 func CheckID(id string) error {
 	if !idRE.MatchString(id) {
 		return fmt.Errorf("id %q must start with an uppercase letter and hold only letters and digits", id)
 	}
-	if _, ok := meta.Lookup(id); ok {
+	if _, err := analysis.Resolve(nil, id); err == nil {
 		return fmt.Errorf("id %s names a built-in rule", id)
 	}
 	return nil

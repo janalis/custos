@@ -317,10 +317,11 @@ func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error 
 		if err != nil {
 			return fmt.Errorf("config: %w", err)
 		}
-		if seen[d.ID] {
+		id := strings.ToLower(d.ID) // IDs are looked up regardless of case
+		if seen[id] {
 			return fmt.Errorf("config: custom rule %s declared twice", d.ID)
 		}
-		seen[d.ID] = true
+		seen[id] = true
 		c.Custom = append(c.Custom, r)
 	}
 	if len(defs) > 0 {

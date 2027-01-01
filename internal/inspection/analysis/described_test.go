@@ -51,6 +51,9 @@ func TestDescribedRules(t *testing.T) {
 	if _, err := analysis.NewEngine([]analysis.Rule{ownRule{"Own"}, ownRule{"Own"}}, analysis.Config{}); err == nil || !strings.Contains(err.Error(), "registered twice") {
 		t.Fatalf("duplicate: %v", err)
 	}
+	if _, err := analysis.NewEngine([]analysis.Rule{ownRule{"Own"}, ownRule{"OWN"}}, analysis.Config{}); err == nil || !strings.Contains(err.Error(), "registered twice") {
+		t.Fatalf("duplicate in another case: %v", err)
+	}
 	if _, err := analysis.NewEngine([]analysis.Rule{ownRule{"StaticClosureCanBeUsed"}}, analysis.Config{}); err == nil || !strings.Contains(err.Error(), "already a catalogue rule") {
 		t.Fatalf("collision: %v", err)
 	}
