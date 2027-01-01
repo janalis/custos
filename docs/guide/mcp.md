@@ -180,8 +180,8 @@ columns; `custos_type` accepts either a `line` and `column` or an `offset`.
 Each result is one JSON text block. Keep filters unchanged when passing
 `nextCursor` as the next call's `cursor`.
 
-Unlike the command line and `custos.json`, the MCP tools match rule IDs
-without regard to case. A findings `path` selects one file or everything
+Rule IDs match in any case, as on the command line and in `custos.json`. A
+findings `path` selects one file or everything
 below a directory. Symbol search ranks an exact name first, then a whole
 trailing segment such as a short class or method name, then other matches,
 with project declarations before vendor ones; `scope` is `project`,

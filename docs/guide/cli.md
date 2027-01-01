@@ -188,6 +188,8 @@ proof that the code is correct.
 | `unresolved-dispatch` | A call whose target or behavior is unknown. |
 | `unsupported-control-flow` | Control flow the analysis does not model. |
 | `query-budget`, `flow-budget`, `argument-budget`, `inference-budget` | An analysis limit was reached. |
+| `complexity-budget` | An analysis limit was reached while estimating costs. |
+| `complexity-scope` | A file the cost estimates need could not be read, or the files were too many or too large. |
 | `inference-recursion` | A type depends on itself recursively. |
 | `syntax-recovery` | The file has a syntax error; the parser recovered. |
 | `finding-limit` | The file has too many findings; the rest are dropped. |
@@ -261,7 +263,9 @@ custos rules --json                     # the full catalogue, for tooling
 
 `rules --json` lists one object per rule with `id`, `legacyId` (the PhpStorm
 name of EA rules), `group`, `severity`, `enabledByDefault`, `hasFix`,
-`implemented`, and, when set, `experimental` and `options`. Both list and
+`implemented`, and, when set, `experimental`, `options`, `typeCheck` (the
+[`typeCheck`](./configuration#type-checking) level that enables the rule) and `suppressedBy`
+(the rules whose suppression comments also silence this one). Both list and
 explain the project's [custom rules](./custom-rules) too.
 
 ## test-rules
