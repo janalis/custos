@@ -39,6 +39,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   that do not parse, whose findings may be missing. The exit code is the same.
 - `custos format --stdin --check --diff` prints the diff, as it does for
   files. It printed the listing.
+- The MCP server no longer rejects a workspace because of a symlink that is
+  not a PHP file to analyze, such as `CLAUDE.md`. One that may lead to PHP
+  code is listed under `limitations`.
 
 ## [0.3.7] - 2026-12-19
 

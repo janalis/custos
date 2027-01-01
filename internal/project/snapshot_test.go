@@ -81,7 +81,7 @@ func TestSnapshotConfinedAndReuse(t *testing.T) {
 }
 
 func TestSnapshotRejectsHostileInputs(t *testing.T) {
-	for _, name := range []string{"custos.json", "composer.json", "composer.lock", "a.php"} {
+	for _, name := range []string{"custos.json", "composer.json", "a.php"} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			outside := filepath.Join(t.TempDir(), "secret")

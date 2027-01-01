@@ -45,8 +45,9 @@ type Snapshot struct {
 	// Hashes.
 	editorConfigs []string
 	Vendor        []string
-	// Skipped lists the first vendor entries left out of semantic indexing
-	// (symlinks, oversized or unparsable files); SkippedCount counts them all.
+	// Skipped lists the first entries left out of semantic indexing
+	// (symlinks, oversized or unparsable vendor files); SkippedCount counts
+	// them all.
 	Skipped      []string
 	SkippedCount int
 	Symbols      []*index.FileSymbols

@@ -49,7 +49,8 @@ func (l *listing) skip(name, reason string) {
 }
 
 // discover lists inputs without reading them. Symlinks are never followed:
-// one under a project path is an error, one under vendor is skipped.
+// one that is itself to be analyzed is an error; any other that may hold
+// declarations is skipped, which the listing records.
 func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns []string, vendor string, paths []string) (*listing, error) {
 	if len(paths) == 0 {
 		paths = cfg.Paths
@@ -57,6 +58,7 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 	l := &listing{stats: map[string]FileStat{}}
 	packageToSkip := path.Join(vendor, "janalis/custos")
 	own, selected, php := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	links := map[string]bool{} // skipped ones of the project, which walks may share
 	vendorBytes := int64(0)
 	walk := func(base string, symbolsOnly bool) error {
 		base = path.Clean(filepath.ToSlash(base))
@@ -117,11 +119,20 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 						continue
 					}
 					if d.Type()&os.ModeSymlink != 0 {
-						if inVendor {
+						target, err := dir.Stat(d.Name()) // fails for one leading out of the root
+						isFile := err == nil && !target.IsDir()
+						switch {
+						case inVendor:
 							f.links = append(f.links, child)
-							continue
+						case !symbolsOnly && (strings.HasSuffix(child, ".php") || matchesAny(d.Name(), patterns)):
+							return fmt.Errorf("symlink input is not supported: %s", child)
+						case isFile && !loadable(child): // declares nothing
+						case !isFile && (excluded(cfg.Exclude, strings.TrimPrefix(child, scanned+"/")) || hidden(d.Name())):
+							f.pruned = append(f.pruned, child)
+						default:
+							f.links = append(f.links, child)
 						}
-						return fmt.Errorf("symlink input is not supported: %s", child)
+						continue
 					}
 					if !d.IsDir() {
 						// A file removed since the listing is simply not an input.
@@ -167,7 +178,10 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 					}
 					l.unseen.Dirs = append(l.unseen.Dirs, f.pruned...)
 					for _, name := range f.links {
-						l.skip(name, "symlink")
+						if !links[name] {
+							links[name] = true
+							l.skip(name, "symlink")
+						}
 					}
 					dirs = append(dirs, f.dirs...)
 				}

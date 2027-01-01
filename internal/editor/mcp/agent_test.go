@@ -300,7 +300,7 @@ func TestStaleCheckpointsNameChangedInputs(t *testing.T) {
 	}
 	// A failing walk marks the checkpoint stale unless the caller canceled.
 	next = invoke(ctx, t, s, "analyze", Input{})["checkpointId"].(string)
-	if err := os.Symlink(t.TempDir(), filepath.Join(root, "src", "link")); err != nil {
+	if err := os.Symlink(t.TempDir(), filepath.Join(root, "src", "link.php")); err != nil {
 		t.Fatal(err)
 	}
 	rejected(ctx, t, s, "findings", Input{CheckpointID: next})

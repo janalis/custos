@@ -1,0 +1,87 @@
+package project
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/rules/nestednotoperators"
+)
+
+// A link that is not itself to be analyzed does not fail the capture: one to
+// a file without PHP code is ignored, any other recorded as skipped.
+func TestSnapshotSkipsLinks(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "custos.json"), `{"exclude": ["generated"]}`)
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Notes")
+	for _, d := range []string{"src", "lib", "shared"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, filepath.Join(dir, "src", "a.php"), "<?php class A {}")
+	writeFile(t, filepath.Join(dir, "shared", "b.php"), "<?php class B {}")
+	link := func(target, name string) {
+		t.Helper()
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link("AGENTS.md", "CLAUDE.md")
+	link("shared", "lib/shared")
+	link("shared", "lib/generated")
+	link(t.TempDir(), "lib/.cache")
+	link(filepath.Join(t.TempDir(), "gone"), "lib/gone")
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	rules := []analysis.Rule{nestednotoperators.New()}
+	capture := func(paths ...string) (*Snapshot, error) {
+		return CaptureSnapshot(context.Background(), root, rules, paths, nil)
+	}
+	s, err := capture()
+	if err != nil || strings.Join(s.Files, " ") != "shared/b.php src/a.php" || strings.Join(s.Skipped, "|") != "lib/gone (symlink)|lib/shared (symlink)" || s.SkippedCount != 2 {
+		t.Fatalf("whole project: %+v %v", s, err)
+	}
+	// A PHP link is skipped by the walk that only indexes, not when it is
+	// to be analyzed.
+	link("../src/a.php", "lib/link.php")
+	s, err = capture("src")
+	if err != nil || strings.Join(s.Files, " ") != "src/a.php" || s.SkippedCount != 3 {
+		t.Fatalf("one directory: %+v %v", s, err)
+	}
+	for _, p := range []string{"", "lib", "lib/link.php", "lib/shared"} {
+		if s, err := capture(p); err == nil {
+			t.Errorf("%q accepted: %v", p, s.Files)
+		}
+	}
+}
+
+// composer.lock is an optional input: a link leading out of the root is not
+// read, and does not fail the capture.
+func TestSnapshotLeavesALinkedLockUnread(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "secret")
+	writeFile(t, outside, "secret")
+	writeFile(t, filepath.Join(dir, "a.php"), "<?php")
+	if err := os.Symlink(outside, filepath.Join(dir, "composer.lock")); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	s, err := BuildSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, ok := s.Sources["composer.lock"]; ok || s.Hashes["composer.lock"] != "unreadable" {
+		t.Fatalf("linked lock captured: %q %q", b, s.Hashes["composer.lock"])
+	}
+}

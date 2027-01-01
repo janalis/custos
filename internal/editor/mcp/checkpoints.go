@@ -366,7 +366,7 @@ func (s *Server) analyze(ctx context.Context, w *workspace, in Input) (Output, e
 		out["warnings"] = snap.Config.Warnings
 	}
 	if snap.SkippedCount > 0 {
-		out["limitations"] = fmt.Sprintf("%d vendor entries were not indexed (symlinks are not followed; oversized or unparsable files are skipped), so types declared there are unknown: %s", snap.SkippedCount, strings.Join(snap.Skipped, ", "))
+		out["limitations"] = fmt.Sprintf("%d entries were not indexed (symlinks are not followed; oversized or unparsable files are skipped), so types declared there are unknown: %s", snap.SkippedCount, strings.Join(snap.Skipped, ", "))
 	}
 	return out, nil
 }

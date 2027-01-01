@@ -190,9 +190,10 @@ with project declarations before vendor ones; `scope` is `project`,
 ### What is analyzed
 
 Project configuration, excludes, suppression comments, the baseline and PHP
-version gates apply, as on the command line. A symlink under an analyzed
-path is rejected. Symlinks under the vendor directory are never followed:
-they are skipped, like vendor files too large or impossible to parse, and
+version gates apply, as on the command line. Symlinks are never followed. A
+requested path that is one, or a PHP file under an analyzed path that is one,
+is rejected. Other symlinks that may lead to PHP code are skipped, under the
+vendor directory too, like vendor files too large or impossible to parse:
 `custos_analyze` lists them under `limitations` because types declared there
 stay unknown. The Composer-installed `janalis/custos` package is left out of
 the index.
