@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"testing"
 )
 
@@ -13,6 +14,9 @@ import (
 var launcherVersion = regexp.MustCompile(`const VERSION = '([^']+)'`)
 
 func TestComposerMCPWorkspace(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake binary is a script; CI runs the launcher with the real one")
+	}
 	php, err := exec.LookPath("php")
 	if err != nil {
 		t.Skip("PHP is needed for launcher integration")

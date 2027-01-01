@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -136,8 +137,8 @@ func TestEmptyFiltersNothing(t *testing.T) {
 	if n != 0 || len(rest) != 1 {
 		t.Fatalf("suppressed=%d rest=%v", n, rest)
 	}
-	if got := rel("", "/abs/x.php"); got != "/abs/x.php" {
-		t.Fatalf("rel without dir: %q", got)
+	if abs := filepath.ToSlash(items[0].Path); rel("", items[0].Path) != abs {
+		t.Fatalf("rel without dir: %q", rel("", items[0].Path))
 	}
 }
 
@@ -147,6 +148,9 @@ func TestEmptyFiltersNothing(t *testing.T) {
 // fails on macOS for an unreadable directory and on Linux (even as root)
 // for a removed one, so the test does both.
 func TestNoWorkingDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a working directory cannot be removed")
+	}
 	sub := filepath.Join(t.TempDir(), "cwd")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)

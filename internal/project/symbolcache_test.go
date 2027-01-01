@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -172,7 +173,7 @@ func TestSymbolCacheSaveFailures(t *testing.T) {
 	if err := os.Mkdir(readOnly, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	if err := open(readOnly).Save(); err == nil {
+	if err := open(readOnly).Save(); err == nil && runtime.GOOS != "windows" { // where a folder's mode is ignored
 		t.Fatal("write in a read-only directory")
 	}
 	// The cache path is taken by a non-empty directory: rename fails and

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -126,6 +127,9 @@ func TestWorldDependencyPathForms(t *testing.T) {
 		t.Error("relative paths resolve against WorkDir")
 	}
 	t.Chdir(dir)
+	if runtime.GOOS == "windows" {
+		return // where a working directory cannot be removed
+	}
 	// getcwd fails on macOS for an unreadable directory and on Linux for a
 	// removed one: do both.
 	gone := filepath.Join(dir, "gone")

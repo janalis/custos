@@ -32,8 +32,9 @@ jobs:
       - run: npm ci --prefix docs
       - run: make verify
 
-  # What depends on the system: paths, file URIs, permissions. The other
-  # packages assume Unix permissions and error texts in their tests.
+  # The program on Windows: paths, file URIs, permissions, the Composer
+  # launcher. The tests of tools/ use shell scripts; those of the rules take
+  # long and depend on no system (their fixtures run here all the same).
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -43,7 +44,10 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
-      - run: go test ./internal/editor/... ./internal/platform/safeio ./internal/output/... ./internal/fixing/... ./internal/format/... ./internal/php/...
+      - shell: bash
+        run: |
+          mapfile -t packages < <(go list ./cmd/... ./internal/... ./pkg/... | grep -v /inspection/rules/)
+          go test "${packages[@]}"
       - name: Run the binary
         shell: bash
         run: |
@@ -51,6 +55,19 @@ jobs:
           ./bin/custos.exe analyse --no-cache --fail-on never internal/inspection/rules/nestednotoperators/testdata | grep NestedNotOperators
           # Starts, then ends with its input.
           ./bin/custos.exe mcp --root . < /dev/null
+      - name: Run the Composer launcher
+        shell: bash
+        run: |
+          assets="$(cygpath -m "$RUNNER_TEMP")/assets"
+          mkdir -p "$assets"
+          cp bin/custos.exe "$assets/custos_windows_amd64.exe"
+          (cd "$assets" && sha256sum custos_windows_amd64.exe > SHA256SUMS)
+          export CUSTOS_DOWNLOAD_URL="$assets"
+          php composer/custos version
+          php composer/custos mcp --root . < /dev/null
+          code=0
+          php composer/custos analyse does-not-exist || code=$?
+          [ "$code" = 2 ] || { echo "exit code $code not passed through"; exit 1; }
 
   # Release packaging: goreleaser config, composer.json and the Composer
   # launcher (download, checksum check, exit code passthrough).

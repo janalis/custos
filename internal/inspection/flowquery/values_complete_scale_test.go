@@ -25,6 +25,9 @@ func TestPossibleValuesCompletePropertiesLinear(t *testing.T) {
 	for range 7 {
 		bestSmall, bestLarge = min(bestSmall, small()), min(bestLarge, large())
 	}
+	if bestSmall <= 0 {
+		t.Skip("the clock of this system is too coarse")
+	}
 	ratio := float64(bestLarge) / float64(bestSmall)
 	t.Logf("300: %v, 1200: %v (x%.1f)", bestSmall, bestLarge, ratio)
 	if ratio > 9 {

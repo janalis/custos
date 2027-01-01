@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -84,7 +85,7 @@ func TestFormatWrite(t *testing.T) {
 	if !strings.Contains(stderr, "2 file(s) reformatted, 2 unchanged, 4 skipped\n") {
 		t.Fatalf("summary: %s", stderr)
 	}
-	for _, want := range []string{"broken.php: 1 syntax error, not formatted", "link.php: not a regular file, not formatted", "readonly.php: permission denied"} {
+	for _, want := range []string{"broken.php: 1 syntax error, not formatted", "link.php: not a regular file, not formatted", "readonly.php: " + deniedText} {
 		if !strings.Contains(stderr, want) {
 			t.Errorf("stderr lacks %q:\n%s", want, stderr)
 		}
@@ -96,7 +97,7 @@ func TestFormatWrite(t *testing.T) {
 	if got := readFile(t, filepath.Join(dir, "messy.php")); got != cleanPHP {
 		t.Fatalf("messy.php: %q", got)
 	}
-	if st, _ := os.Stat(filepath.Join(dir, "messy.php")); st.Mode().Perm() != 0o600 {
+	if st, _ := os.Stat(filepath.Join(dir, "messy.php")); runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Fatalf("mode %v", st.Mode())
 	}
 	if got := readFile(t, filepath.Join(dir, "sub", "nested.php")); !strings.Contains(got, "\n\t$b = 1;") {
@@ -241,7 +242,7 @@ func TestFormatErrors(t *testing.T) {
 		{[]string{"--set", "novalue", dir}, "want key=value"},
 		{[]string{"--php", "x", dir}, "x"},
 		{[]string{"--preset", "nope", dir}, `unknown preset "nope"`},
-		{[]string{filepath.Join(dir, "missing")}, "no such file"},
+		{[]string{filepath.Join(dir, "missing")}, missingText},
 		{[]string{"--bogus"}, "flag provided but not defined"},
 	} {
 		if code, _, stderr := runCLI(t, append([]string{"format"}, tc.args...)...); code != 2 || !strings.Contains(stderr, tc.want) {

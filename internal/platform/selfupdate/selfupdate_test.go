@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -197,32 +198,12 @@ func TestReplace(t *testing.T) {
 	if got, _ := os.ReadFile(exe); string(got) != string(bin) {
 		t.Fatalf("%q", got)
 	}
-	// A missing executable, a directory in its place, and a read-only
-	// directory.
+	// A missing executable.
 	if err := Replace(ctx, filepath.Join(t.TempDir(), "gone"), "1.2.3"); err == nil {
 		t.Fatal("missing exe")
 	}
-	dirExe := filepath.Join(t.TempDir(), "custos")
-	if err := os.MkdirAll(filepath.Join(dirExe, "x"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := Replace(ctx, dirExe, "1.2.3"); err == nil || !strings.Contains(err.Error(), "cannot replace") {
-		t.Fatal(err)
-	}
-	if matches, _ := filepath.Glob(dirExe + ".*.tmp"); len(matches) != 0 {
-		t.Fatal("temporary file left", matches)
-	}
-	ro := t.TempDir()
-	roExe := filepath.Join(ro, "custos")
-	if err := os.WriteFile(roExe, nil, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(ro, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(ro, 0o700) })
-	if err := Replace(ctx, roExe, "1.2.3"); err == nil || !strings.Contains(err.Error(), "cannot write") {
-		t.Fatal(err)
+	if runtime.GOOS != "windows" { // which renames whatever is there, and ignores a folder's mode
+		unwritable(t, bin)
 	}
 
 	// Checksum mismatch, binary not listed, asset missing, sums missing.
@@ -292,5 +273,35 @@ func TestFetch(t *testing.T) {
 	}
 	if _, err := fetch(ctx, srv.URL+"/truncated"); err == nil {
 		t.Fatal("truncated body accepted")
+	}
+}
+
+// unwritable replaces a directory in the executable's place, and an
+// executable in a read-only directory.
+func unwritable(t *testing.T, bin []byte) {
+	t.Helper()
+	ctx := context.Background()
+	release(t, "", bin, sum(bin)+"  "+Asset()+"\n")
+	dirExe := filepath.Join(t.TempDir(), "custos")
+	if err := os.MkdirAll(filepath.Join(dirExe, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Replace(ctx, dirExe, "1.2.3"); err == nil || !strings.Contains(err.Error(), "cannot replace") {
+		t.Fatal(err)
+	}
+	if matches, _ := filepath.Glob(dirExe + ".*.tmp"); len(matches) != 0 {
+		t.Fatal("temporary file left", matches)
+	}
+	ro := t.TempDir()
+	roExe := filepath.Join(ro, "custos")
+	if err := os.WriteFile(roExe, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(ro, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(ro, 0o700) })
+	if err := Replace(ctx, roExe, "1.2.3"); err == nil || !strings.Contains(err.Error(), "cannot write") {
+		t.Fatal(err)
 	}
 }

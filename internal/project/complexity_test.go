@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -192,7 +193,7 @@ func TestComplexityParserCrashMarksScopeIncomplete(t *testing.T) {
 }
 
 func TestAnalysisDoesNotReloadUnreadableRequestedFile(t *testing.T) {
-	if os.Geteuid() == 0 {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
 		t.Skip("root reads unreadable files")
 	}
 	dir := t.TempDir()

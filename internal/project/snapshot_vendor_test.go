@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -196,6 +197,9 @@ func TestVendorBudgetAndFailures(t *testing.T) {
 	if _, err := CaptureSnapshot(vanish, root, rules, nil, nil); err == nil {
 		t.Fatal("vanished vendor directory")
 	}
+	if runtime.GOOS == "windows" {
+		return // where a mode does not make a file unreadable
+	}
 	writeFile(t, filepath.Join(dir, "vendor/pkg/a.php"), "<?php")
 	if err := os.Chmod(filepath.Join(dir, "vendor/pkg/a.php"), 0); err != nil {
 		t.Fatal(err)
@@ -309,6 +313,9 @@ func TestChangedInputs(t *testing.T) {
 		t.Fatal("canceled walk")
 	}
 	for _, name := range []string{"a.php", "vendor/pkg/b.php"} {
+		if runtime.GOOS == "windows" {
+			break // a mode does not make a file unreadable
+		}
 		p := filepath.Join(dir, name)
 		writeFile(t, p, "<?php // unreadable")
 		if err := os.Chmod(p, 0); err != nil {

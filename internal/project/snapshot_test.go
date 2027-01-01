@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -295,6 +296,9 @@ func TestConfinedFlowSnapshot(t *testing.T) {
 }
 
 func TestVendorStatFailure(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a path below a file is reported as missing")
+	}
 	dir := t.TempDir()
 	root, err := os.OpenRoot(dir)
 	if err != nil {

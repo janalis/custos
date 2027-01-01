@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -166,6 +167,9 @@ func TestPHPVersionFile(t *testing.T) {
 // fails on macOS for an unreadable directory and on Linux (even as root)
 // for a removed one, so the test does both.
 func TestLoadWithoutWorkingDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a working directory cannot be removed")
+	}
 	sub := filepath.Join(t.TempDir(), "cwd")
 	if err := os.Mkdir(sub, 0o755); err != nil {
 		t.Fatal(err)

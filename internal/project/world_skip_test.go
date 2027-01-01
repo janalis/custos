@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"testing"
@@ -106,6 +107,9 @@ func TestIndexUnread(t *testing.T) {
 	cache := OpenSymbolCache(t.TempDir(), root, opt, infer.Options{})
 	if _, unread := BuildIndexUnread(context.Background(), []string{big}, opt, infer.Options{}, cache); !slices.Equal(unread, []string{big}) {
 		t.Fatalf("cached: unread %v", unread)
+	}
+	if runtime.GOOS == "windows" {
+		return // where a mode does not make a folder unreadable
 	}
 	locked := filepath.Join(root, "vendor", "acme")
 	writeFile(t, filepath.Join(locked, "A.php"), "<?php")

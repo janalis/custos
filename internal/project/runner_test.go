@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -77,7 +78,7 @@ func TestDiscoverErrors(t *testing.T) {
 	if got, err := Discover([]string{f}, nil); err != nil || !reflect.DeepEqual(got, []string{f}) {
 		t.Fatalf("file root: %v %v", got, err)
 	}
-	if os.Geteuid() == 0 {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" {
 		t.Skip("root bypasses directory permissions")
 	}
 	locked := filepath.Join(dir, "locked")

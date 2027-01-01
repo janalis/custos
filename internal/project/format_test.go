@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -22,6 +23,12 @@ func TestFormatFiles(t *testing.T) {
 		}
 		return p
 	}
+	perm := func(mode os.FileMode) os.FileMode {
+		if runtime.GOOS == "windows" { // which only knows read-only files
+			return 0o666
+		}
+		return mode
+	}
 	clean := write("clean.php", "<?php\n\n$a = 1;\n", 0o600)
 	messy := write("messy.php", "<?php\n$a=1;\n", 0o644)
 	broken := write("broken.php", "<?php\nif (\n", 0o644)
@@ -36,13 +43,13 @@ func TestFormatFiles(t *testing.T) {
 	if outs[0].Result.Skipped == "" || outs[0].Err != nil {
 		t.Fatalf("broken: %+v", outs[0])
 	}
-	if outs[1].Result.Changed() || outs[1].Perm != 0o600 || outs[1].Cached {
+	if outs[1].Result.Changed() || outs[1].Perm != perm(0o600) || outs[1].Cached {
 		t.Fatalf("clean: %+v", outs[1])
 	}
 	if !errors.Is(outs[2].Err, ErrSkipped) {
 		t.Fatalf("link: %v", outs[2].Err)
 	}
-	if string(outs[3].Result.Output) != "<?php\n\n$a = 1;\n" || outs[3].Perm != 0o644 {
+	if string(outs[3].Result.Output) != "<?php\n\n$a = 1;\n" || outs[3].Perm != perm(0o644) {
 		t.Fatalf("messy: %q", outs[3].Result.Output)
 	}
 	if outs[4].Err == nil {

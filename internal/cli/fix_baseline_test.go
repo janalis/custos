@@ -31,7 +31,7 @@ func TestFixLeavesBaselinedFindings(t *testing.T) {
 	if code != 0 || strings.Contains(out, "-$x = !!$y;;") || !strings.Contains(out, "-$z = 1;;") {
 		t.Fatalf("custos.json: %d %s %s", code, out, stderr)
 	}
-	if code, _, stderr := runCLI(t, "fix", "--baseline", filepath.Join(dir, "none.json"), dir); code != 2 || !strings.Contains(stderr, "no such file") {
+	if code, _, stderr := runCLI(t, "fix", "--baseline", filepath.Join(dir, "none.json"), dir); code != 2 || !strings.Contains(stderr, missingText) {
 		t.Fatalf("missing baseline: %d %s", code, stderr)
 	}
 }

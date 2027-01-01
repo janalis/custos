@@ -138,13 +138,13 @@ func TestAnalyseOptions(t *testing.T) {
 		{"bad style", []string{"--comparison-style", "sideways", dir}, 2, "--comparison-style must be"},
 		{"config dir", []string{"--config", dir, "--rule", "UnnecessarySemicolon", "--format", "github"}, 0, "a.php,line=2"},
 		{"exclude", []string{"--exclude", "sub", "--rule", "UnnecessarySemicolon", dir}, 0, "1 file(s) analyzed"},
-		{"missing path", []string{filepath.Join(dir, "missing")}, 2, "no such file"},
+		{"missing path", []string{filepath.Join(dir, "missing")}, 2, missingText},
 		{"fail-on never", []string{"--fail-on", "never", "--rule", "UnnecessarySemicolon", dir}, 0, "1 info"},
 		{"fail-on typo", []string{"--fail-on", "warn", dir}, 2, "--fail-on must be"},
 		{"bad format", []string{"--format", "yaml", dir}, 2, `unknown format "yaml"`},
-		{"profile in missing dir", []string{"--cpuprofile", filepath.Join(dir, "no", "cpu.out"), dir}, 2, "no such file"},
-		{"memprofile in missing dir", []string{"--memprofile", filepath.Join(dir, "no", "mem.out"), dir}, 2, "no such file"},
-		{"baseline in missing dir", []string{"--generate-baseline", filepath.Join(dir, "no", "bl.json"), dir}, 2, "no such file"},
+		{"profile in missing dir", []string{"--cpuprofile", filepath.Join(dir, "no", "cpu.out"), dir}, 2, missingText},
+		{"memprofile in missing dir", []string{"--memprofile", filepath.Join(dir, "no", "mem.out"), dir}, 2, missingText},
+		{"baseline in missing dir", []string{"--generate-baseline", filepath.Join(dir, "no", "bl.json"), dir}, 2, missingText},
 	} {
 		code, out, stderr := runCLI(t, append([]string{"analyse"}, tc.args...)...)
 		if code != tc.code || !strings.Contains(out+stderr, tc.want) {
@@ -188,7 +188,7 @@ func TestMemProfile(t *testing.T) {
 	// a memory profile that cannot be created stops the CPU profile it
 	// started, so a later run can profile again
 	cpu := filepath.Join(out, "again.cpu")
-	if code, _, stderr := runCLI(t, "analyse", "--cpuprofile", cpu, "--memprofile", filepath.Join(out, "no", "mem.out"), dir); code != 2 || !strings.Contains(stderr, "no such file") {
+	if code, _, stderr := runCLI(t, "analyse", "--cpuprofile", cpu, "--memprofile", filepath.Join(out, "no", "mem.out"), dir); code != 2 || !strings.Contains(stderr, missingText) {
 		t.Fatalf("missing dir: %d %s", code, stderr)
 	}
 	if code, _, stderr := runCLI(t, "analyse", "--cpuprofile", cpu, "--rule", "UnnecessarySemicolon", dir); code > 1 {
@@ -267,7 +267,7 @@ func TestFixEdgeCases(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o644) })
 	code, _, stderr := runCLI(t, "fix", "--rule", "UnnecessarySemicolon", dir)
 	if code != 2 || !strings.Contains(stderr, "2 file(s) could not be fixed") || !strings.Contains(stderr, "fixed 1 file(s)") ||
-		strings.Count(stderr, "permission denied") != 2 {
+		strings.Count(stderr, deniedText) != 2 {
 		t.Fatalf("fix with failures: %d %s", code, stderr)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "a.php")); string(b) != "<?php\n$x = !!$y;\n" {

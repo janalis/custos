@@ -64,7 +64,7 @@ func TestProjectPathsKeepsWhatItCannotRelate(t *testing.T) {
 	}
 	// Answers are cached per directory.
 	asked := 0
-	paths = ProjectPaths(func(name string) bool { asked++; return name == "src/custos.json" }, ".")
+	paths = ProjectPaths(func(name string) bool { asked++; return filepath.ToSlash(name) == "src/custos.json" }, ".")
 	if paths("src/a.php") != "a.php" || paths("src/b.php") != "b.php" || asked != 1 {
 		t.Fatal(asked)
 	}
