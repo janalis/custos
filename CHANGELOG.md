@@ -46,6 +46,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   extension (`bin/console`), as the command line does. It was ignored.
 - The summary of the MCP tool `custos_format` counts files with only lines
   too long as `tooLong`, no longer as `changed`.
+- An explicit `"comparisonStyle": "regular"` in `custos.json` holds in
+  editors whose settings do not set one. They took PHP-CS-Fixer's or Mago's.
+- Errors and warnings about editor settings say `editor settings:` instead
+  of `config:`, and the MCP server names `custos.json` and the key when it
+  does not decode.
 
 ## [0.3.7] - 2026-12-19
 

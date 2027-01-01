@@ -391,7 +391,7 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("warning severity: %+v", d)
 	}
 	_ = cl.c.notify("workspace/didChangeConfiguration", map[string]any{"settings": map[string]any{"comparisonStyle": "sideways"}})
-	cl.logContaining("configuration: config: comparisonStyle")
+	cl.logContaining("configuration: editor settings: comparisonStyle")
 	if d := cl.diagsFor(uri); len(d.Diagnostics) != 1 || d.Diagnostics[0].Severity != 2 {
 		t.Fatalf("after invalid settings: %+v", d)
 	}

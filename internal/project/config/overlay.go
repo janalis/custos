@@ -19,9 +19,6 @@ func Overlay(base *Config, over File, extra ...analysis.Rule) (*Config, error) {
 	if f.PHP == "" {
 		f.PHP = base.PHP.String()
 	}
-	if f.ComparisonStyle == "" && base.ComparisonStyle == analysis.StyleYoda {
-		f.ComparisonStyle = "yoda"
-	}
 	if over.Flow != nil {
 		*f.Flow = *over.Flow
 	}
@@ -34,12 +31,17 @@ func Overlay(base *Config, over File, extra ...analysis.Rule) (*Config, error) {
 	if f.ShortOpenTag == nil {
 		f.ShortOpenTag = &base.ShortOpenTag
 	}
-	merged, err := Resolve(base.Root, f, extra...)
+	merged, err := resolve("editor settings", base.Root, f, readIn(base.Root), extra)
 	if err != nil {
 		return nil, err
 	}
 	if over.PHP == "" {
 		merged.PHPSource = base.PHPSource // the project's, assumed or not
+	}
+	if over.ComparisonStyle == "" {
+		// Not read again from the other tools' files, which an explicit
+		// "regular" in custos.json overrides.
+		merged.ComparisonStyle = base.ComparisonStyle
 	}
 	if over.TypeCheck == "" {
 		merged.TypeCheck = base.TypeCheck

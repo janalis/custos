@@ -19,7 +19,7 @@ func LoadConfined(root *os.Root, extra ...analysis.Rule) (*Config, error) {
 	b, err := read(FileName)
 	if err == nil {
 		if err := json.Unmarshal(b, &settings); err != nil {
-			return nil, err
+			return nil, DecodeError(FileName, err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -28,7 +28,7 @@ func LoadConfined(root *os.Root, extra ...analysis.Rule) (*Config, error) {
 	if _, err := read("composer.json"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	return resolve(root.Name(), settings, read, extra)
+	return resolve("config", root.Name(), settings, read, extra)
 }
 
 // ResolveCaptured resolves settings from a captured input manifest (extra
@@ -37,10 +37,10 @@ func ResolveCaptured(root string, sources map[string][]byte, extra ...analysis.R
 	var settings File
 	if b := sources[FileName]; b != nil {
 		if err := json.Unmarshal(b, &settings); err != nil {
-			return nil, err
+			return nil, DecodeError(FileName, err)
 		}
 	}
-	return resolve(root, settings, func(name string) ([]byte, error) {
+	return resolve("config", root, settings, func(name string) ([]byte, error) {
 		b, ok := sources[name]
 		if !ok {
 			return nil, os.ErrNotExist

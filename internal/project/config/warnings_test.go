@@ -33,7 +33,7 @@ func TestUnknownOptionWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := append(slices.Clone(project), `config: rule StaticClosureCanBeUsed has no option "short"; its options are SUGGEST_FOR_SHORT_FUNCTIONS`)
+	want := append(slices.Clone(project), `editor settings: rule StaticClosureCanBeUsed has no option "short"; its options are SUGGEST_FOR_SHORT_FUNCTIONS`)
 	if !slices.Equal(merged.Warnings, want) {
 		t.Fatalf("merged warnings: %q", merged.Warnings)
 	}

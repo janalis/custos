@@ -152,23 +152,30 @@ func Load(dir string, extra ...analysis.Rule) (*Config, error) {
 
 // Resolve turns a File into a Config rooted at root (extra as for Load).
 func Resolve(root string, f File, extra ...analysis.Rule) (*Config, error) {
-	return resolve(root, f, func(name string) ([]byte, error) { return safeio.ReadFile(filepath.Join(root, name), MaxFileSize) }, extra)
+	return resolve("config", root, f, readIn(root), extra)
 }
 
-func resolve(root string, f File, read func(string) ([]byte, error), extra []analysis.Rule) (*Config, error) {
+// readIn reads the files of root a configuration is completed from.
+func readIn(root string) func(string) ([]byte, error) {
+	return func(name string) ([]byte, error) { return safeio.ReadFile(filepath.Join(root, name), MaxFileSize) }
+}
+
+// resolve resolves f, whose errors and warnings name source, completing it
+// from the project files read returns.
+func resolve(source, root string, f File, read func(string) ([]byte, error), extra []analysis.Rule) (*Config, error) {
 	var err error
 	c := &Config{Root: root, Paths: f.Paths, Baseline: f.Baseline, Exclude: append(append([]string{}, DefaultExclude...), f.Exclude...), Rules: map[string]analysis.RuleConfig{}}
 	// The configuration comes with the analyzed code: it must not point
 	// custos (and `custos fix`) at files outside the project.
 	for _, p := range f.Paths {
 		if !insideRoot(p) {
-			return nil, fmt.Errorf("config: paths entry %q leaves the project root", p)
+			return nil, fmt.Errorf("%s: paths entry %q leaves the project root", source, p)
 		}
 	}
 	c.CustomRuleTests = DefaultRuleTests
 	if f.CustomRuleTests != "" {
 		if !insideRoot(f.CustomRuleTests) {
-			return nil, fmt.Errorf("config: customRuleTests %q leaves the project root", f.CustomRuleTests)
+			return nil, fmt.Errorf("%s: customRuleTests %q leaves the project root", source, f.CustomRuleTests)
 		}
 		c.CustomRuleTests = f.CustomRuleTests
 	} else {
@@ -178,13 +185,13 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 		c.Exclude = slices.Insert(c.Exclude, len(DefaultExclude), DefaultRuleTests)
 	}
 	if f.Baseline != "" && !insideRoot(f.Baseline) {
-		return nil, fmt.Errorf("config: baseline %q leaves the project root", f.Baseline)
+		return nil, fmt.Errorf("%s: baseline %q leaves the project root", source, f.Baseline)
 	}
 	switch {
 	case f.PHP != "":
 		v, err := phpversion.Parse(f.PHP)
 		if err != nil {
-			return nil, fmt.Errorf("config: php: %w", err)
+			return nil, fmt.Errorf("%s: php: %w", source, err)
 		}
 		c.PHP, c.PHPSource = v, "config"
 	default:
@@ -206,7 +213,7 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 	case "yoda":
 		c.ComparisonStyle = analysis.StyleYoda
 	default:
-		return nil, fmt.Errorf("config: comparisonStyle must be regular or yoda, got %q", f.ComparisonStyle)
+		return nil, fmt.Errorf("%s: comparisonStyle must be regular or yoda, got %q", source, f.ComparisonStyle)
 	}
 	level := f.TypeCheck
 	if level == "" {
@@ -219,7 +226,7 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 	case "documented":
 		c.TypeCheck = analysis.TypeCheckDocumented
 	default:
-		return nil, fmt.Errorf("config: typeCheck must be off, proven or documented, got %q", f.TypeCheck)
+		return nil, fmt.Errorf("%s: typeCheck must be off, proven or documented, got %q", source, f.TypeCheck)
 	}
 	if f.Flow != nil && f.Flow.Assertions != nil {
 		c.Flow.Assertions = *f.Flow.Assertions
@@ -242,11 +249,11 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 	for id, rs := range f.Rules {
 		m, err := analysis.Resolve(append(extra[:len(extra):len(extra)], c.Custom...), id)
 		if err != nil {
-			return nil, fmt.Errorf("config: %w", err)
+			return nil, fmt.Errorf("%s: %w", source, err)
 		}
 		// Rules outside the catalogue read options they need not declare.
 		if _, catalogue := meta.Lookup(m.ID); catalogue {
-			c.Warnings = append(c.Warnings, unknownOptions(m.ID, m.Options, rs.Options)...)
+			c.Warnings = append(c.Warnings, unknownOptions(source, m.ID, m.Options, rs.Options)...)
 		}
 		rc := analysis.RuleConfig{Enabled: rs.Enabled, Options: rs.Options}
 		switch rs.Severity {
@@ -254,7 +261,7 @@ func resolve(root string, f File, read func(string) ([]byte, error), extra []ana
 		case "error", "warning", "info":
 			rc.Severity = diagnostic.Severity(rs.Severity)
 		default:
-			return nil, fmt.Errorf("config: rule %s: invalid severity %q", id, rs.Severity)
+			return nil, fmt.Errorf("%s: rule %s: invalid severity %q", source, id, rs.Severity)
 		}
 		c.Rules[m.ID] = rc
 	}
@@ -331,7 +338,7 @@ func (c *Config) Registry(base []analysis.Rule) []analysis.Rule {
 // unknownOptions warns of each option set for rule id that it does not
 // declare: the rule would ignore it. Keys starting with "@" are the
 // configuration's own (see resolve).
-func unknownOptions(id string, declared []meta.Option, set map[string]any) []string {
+func unknownOptions(source, id string, declared []meta.Option, set map[string]any) []string {
 	known := make([]string, 0, len(declared))
 	for _, o := range declared {
 		known = append(known, o.Name)
@@ -344,7 +351,7 @@ func unknownOptions(id string, declared []meta.Option, set map[string]any) []str
 	var out []string
 	for name := range set {
 		if !strings.HasPrefix(name, "@") && !slices.Contains(known, name) {
-			out = append(out, fmt.Sprintf("config: rule %s has no option %q; %s", id, name, hint))
+			out = append(out, fmt.Sprintf("%s: rule %s has no option %q; %s", source, id, name, hint))
 		}
 	}
 	return out

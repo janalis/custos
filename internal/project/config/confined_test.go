@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -32,14 +33,14 @@ func TestLoadConfinedSettings(t *testing.T) {
 		t.Fatal(cfg, err)
 	}
 	sources[FileName] = []byte("bad")
-	if _, err := ResolveCaptured(dir, sources); err == nil {
+	if _, err := ResolveCaptured(dir, sources); err == nil || !strings.HasPrefix(err.Error(), "custos.json: ") {
 		t.Fatal("invalid captured config")
 	}
 	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("bad"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadConfined(root); err == nil {
-		t.Fatal("invalid config")
+	if _, err := LoadConfined(root); err == nil || !strings.HasPrefix(err.Error(), "custos.json: ") {
+		t.Fatal("invalid config", err)
 	}
 	if err := os.Remove(filepath.Join(dir, FileName)); err != nil {
 		t.Fatal(err)
