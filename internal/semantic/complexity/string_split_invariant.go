@@ -369,7 +369,7 @@ func (m *scanModel) stringLoopSummary(c *scanCallable) *stringLoopSummary {
 	})
 	for _, call := range s.calls {
 		wild := false
-		for _, name := range []string{"extract", "get_defined_vars", "compact", "parse_str"} {
+		for _, name := range []string{"extract", "get_defined_vars", "compact", "parse_str", "mb_parse_str"} {
 			wild = wild || m.builtin(c, call, name)
 		}
 		s.blocked = s.blocked || wild

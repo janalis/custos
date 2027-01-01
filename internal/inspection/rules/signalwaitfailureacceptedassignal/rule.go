@@ -103,7 +103,7 @@ func stableUntil(ctx *analysis.Context, body syntax.Stmt, v *syntax.Variable) ui
 		case *syntax.Eval, *syntax.Include:
 			stop(n)
 		case *syntax.FuncCall:
-			if name := semanticquery.NativeBuiltinName(ctx, x); name == "extract" || name == "parse_str" {
+			if name := semanticquery.NativeBuiltinName(ctx, x); name == "extract" || name == "parse_str" || name == "mb_parse_str" {
 				stop(x)
 			}
 		}

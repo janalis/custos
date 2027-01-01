@@ -71,7 +71,7 @@ Visit every function call.
   not searched, they have their own variables) and starts before the
   `compact` call, nothing is reported for that call:
   - a call that resolves to the global `extract()` (same resolution as D1);
-  - a call that resolves to the global `parse_str()` with exactly one
+  - a call that resolves to the global `parse_str()` or `mb_parse_str()` with exactly one
     argument (the legacy form that writes into the local scope);
   - `include`, `include_once`, `require`, `require_once` (the included
     file runs in the caller's scope) and `eval`;

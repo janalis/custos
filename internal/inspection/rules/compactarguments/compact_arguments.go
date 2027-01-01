@@ -7,6 +7,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // compactArguments reports compact() names that never appeared as a variable
@@ -130,8 +131,8 @@ func compactScopeVars(ctx *analysis.Context, scope syntax.Node) *compactVars {
 }
 
 // compactDefinesAnyVariable reports whether n can create variables whose
-// names are not written in the source: extract(), one-argument parse_str(),
-// include/require, eval and variable variables.
+// names are not written in the source: extract(), one-argument parse_str()
+// or mb_parse_str(), include/require, eval and variable variables.
 func compactDefinesAnyVariable(ctx *analysis.Context, n syntax.Node) bool {
 	switch x := n.(type) {
 	case *syntax.Include, *syntax.Eval:
@@ -139,12 +140,7 @@ func compactDefinesAnyVariable(ctx *analysis.Context, n syntax.Node) bool {
 	case *syntax.Variable:
 		return x.NameExpr != nil && !astquery.IsStaticPropName(x)
 	case *syntax.FuncCall:
-		switch ctx.GlobalFunctionName(x) {
-		case "extract":
-			return true
-		case "parse_str":
-			return x.Args != nil && len(x.Args.Args) == 1
-		}
+		return infer.ImportsLocals(ctx.GlobalFunctionName(x), x.Args)
 	}
 	return false
 }

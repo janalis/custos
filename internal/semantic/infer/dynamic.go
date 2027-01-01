@@ -26,17 +26,8 @@ func (e *Env) noteDynamic(n syntax.Node, sv *scopeVars) {
 		if f == nil || !f.Builtin {
 			return
 		}
-		switch strings.ToLower(strings.TrimPrefix(f.FQN, `\`)) {
-		case "assert":
-			if !e.LegacyAssertCode(n) {
-				return
-			}
-		case "extract":
-		case "parse_str":
-			if len(n.Args.Args) != 1 {
-				return
-			}
-		default:
+		name := strings.ToLower(strings.TrimPrefix(f.FQN, `\`))
+		if !ImportsLocals(name, n.Args) && (name != "assert" || !e.LegacyAssertCode(n)) {
 			return
 		}
 		sv.clobbers = append(sv.clobbers, n.Span().Start)
@@ -445,4 +436,18 @@ func (e *Env) noteDynRead(v *syntax.Variable, clob, undef bool) {
 type assignKey struct {
 	s    syntax.Stmt
 	name string
+}
+
+// ImportsLocals reports a call of the builtin name (lower case, without a
+// leading backslash) that defines locals of the calling scope named at run
+// time: extract(), and parse_str() or mb_parse_str() without the argument
+// that receives the result.
+func ImportsLocals(name string, args *syntax.ArgList) bool {
+	switch name {
+	case "extract":
+		return true
+	case "parse_str", "mb_parse_str":
+		return args != nil && len(args.Args) == 1
+	}
+	return false
 }

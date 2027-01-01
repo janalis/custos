@@ -6,7 +6,7 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
-// importBindings applies extract() and parse_str(): each key of the array
+// importBindings applies extract(), parse_str() and mb_parse_str(): each key of the array
 // may replace a local binding of that name, or create one, with an element
 // of the array.
 func (e *Env) importBindings(n syntax.Node, name string, args *syntax.ArgList, values []Value, f *frame, r *scopeResult) {

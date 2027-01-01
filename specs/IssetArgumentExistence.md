@@ -88,7 +88,7 @@ For each candidate variable `V` named `n`:
   `require_once` expression.
 - **D11** (custos, see Divergences) Suppress when `F`'s body defines
   variables dynamically: it calls the global `extract()`, the global
-  `parse_str()` with a single argument, assigns a variable-variable
+  `parse_str()` or `mb_parse_str()` with a single argument, assigns a variable-variable
   (`$$name = …`, `${expr} = …`), contains an `eval(...)`, or contains an
   include/require placed before `V` in the source (regardless of
   `IGNORE_INCLUDES`).
@@ -213,7 +213,7 @@ annotated above).
   `IGNORE_INCLUDES = true`, `include 'version.php'; … isset($wp_version)`
   (WordPress's update screens and loaders) as undefined variables at error
   severity, although those statements define them. custos suppresses the
-  report when the function calls `extract()` or one-argument `parse_str()`,
+  report when the function calls `extract()` or one-argument `parse_str()` or `mb_parse_str()`,
   assigns a variable-variable, evaluates code with `eval()`, or includes a
   file before the check;
   `IGNORE_INCLUDES = false` still skips functions with any include.

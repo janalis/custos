@@ -43,7 +43,7 @@ Reported:
 
 - Early breaks, potentially exceptional completion, IteratorAggregate values, and creation of a fresh generator invalidate exhaustion proof.
 - Unresolved targets, incomplete required facts, suppressed findings and PHP versions lacking the referenced API or language feature produce no report. User declarations shadowing builtin names are not builtin contracts.
-- No report after a proven `iterator_to_array` when the variable can be rebound by code the local flow facts do not follow: a closure capturing it by reference, a `global` or `static` declaration of it in the same scope (for top-level code, a `global` declaration of it in any function of the file), an `extract` or `parse_str` call or an `include`/`require` in the same scope.
+- No report after a proven `iterator_to_array` when the variable can be rebound by code the local flow facts do not follow: a closure capturing it by reference, a `global` or `static` declaration of it in the same scope (for top-level code, a `global` declaration of it in any function of the file), an `extract`, `parse_str` or `mb_parse_str` call or an `include`/`require` in the same scope.
 - The directly preceding empty `foreach` proves exhaustion only when it iterates by value and does not reuse the generator variable as its own key or value target.
 
 ## Fix

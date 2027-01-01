@@ -7,6 +7,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/index"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // nativeLocalWrite is one place where a local variable may receive a value.
@@ -225,19 +226,11 @@ func (w *nativeLocalWrites) record(ctx *analysis.Context, n syntax.Node) {
 	case *syntax.Include, *syntax.Eval:
 		w.add("", write)
 	case *syntax.FuncCall:
-		if name, ok := x.Name.(*syntax.Name); ok && x.Args != nil {
-			switch strings.ToLower(name.Value[strings.LastIndexByte(name.Value, '\\')+1:]) {
-			case "extract":
-				if NativeBuiltin(ctx, x, "extract") {
-					w.add("", write)
-				}
-			case "parse_str":
-				if len(x.Args.Args) < 2 && NativeBuiltin(ctx, x, "parse_str") {
-					w.add("", write)
-				}
-			}
+		builtin := NativeBuiltinName(ctx, x)
+		if infer.ImportsLocals(builtin, x.Args) {
+			w.add("", write)
 		}
-		if NativeBuiltinName(ctx, x) == "" || nativeTakesCallback(ctx, x) {
+		if builtin == "" || nativeTakesCallback(ctx, x) {
 			w.call(x)
 		}
 		w.arguments(ctx, x, x.Args)

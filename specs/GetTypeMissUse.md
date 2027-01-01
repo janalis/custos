@@ -203,7 +203,7 @@ function kinds($item, $mode = 'array') {
   or to a callee whose parameters are not known (method, static method,
   constructor, dynamic or unresolved function, unknown named parameter); it
   is aliased (`$r = &$t`, `[&$t]`); or the function contains `extract()`,
-  `parse_str()`, a variable-variable, `include`/`require` or `eval`.
+  `parse_str()`, `mb_parse_str()`, a variable-variable, `include`/`require` or `eval`.
   Passing it to a resolved function's by-value parameter keeps the report.
   Prior reference arguments, aliases and reference captures also make D4b's
   candidate discovery unknown. A previously invalid spelling cannot authorize

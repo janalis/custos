@@ -117,7 +117,7 @@ func (e *Env) builtinCall(n syntax.Node, name string, args *syntax.ArgList, valu
 		out.value.Safe |= everyContext
 	}
 	switch name {
-	case "extract", "parse_str":
+	case "extract", "parse_str", "mb_parse_str":
 		e.importBindings(n, name, args, values, f, r)
 	case "array_map":
 		e.mappedScalars(values, out)

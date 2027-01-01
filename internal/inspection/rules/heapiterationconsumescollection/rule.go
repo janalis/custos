@@ -58,7 +58,7 @@ func iteratesLocalClone(ctx *analysis.Context, f *syntax.Foreach) bool {
 			// Included and evaluated code shares the variable table.
 			stable = false
 		case *syntax.FuncCall:
-			if name := ctx.GlobalFunctionName(n); name == "extract" || name == "parse_str" {
+			if name := ctx.GlobalFunctionName(n); name == "extract" || name == "parse_str" || name == "mb_parse_str" {
 				stable = false
 			}
 		case *syntax.Variable:

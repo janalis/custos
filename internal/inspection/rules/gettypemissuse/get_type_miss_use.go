@@ -147,7 +147,7 @@ func gettypeWrittenIndirectly(ctx *analysis.Context, e syntax.Expr) bool {
 			dynamic = true
 		case *syntax.FuncCall:
 			switch ctx.FunctionName(x) {
-			case "extract", "parse_str":
+			case "extract", "parse_str", "mb_parse_str":
 				dynamic = true
 			}
 		}

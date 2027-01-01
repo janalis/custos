@@ -3,6 +3,7 @@ package semanticquery
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // LocalStability selects the variants of StableLocalValue a rule's spec
@@ -192,9 +193,7 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 			if NativeBuiltinName(ctx, x) == "" {
 				f.opaque = true
 			}
-			// The two-argument parse_str() binds its result by reference.
-			single := x.Args != nil && len(x.Args.Args) == 1
-			f.wild = f.wild || importsLocals(ctx.GlobalFunctionName(x), single)
+			f.wild = f.wild || infer.ImportsLocals(ctx.GlobalFunctionName(x), x.Args)
 		case *syntax.IncDec:
 			f.wild = writeRoots(x.Var, func(v *syntax.Variable) { f.unstable[v.Name] = true }) || f.wild
 		case *syntax.Assign:
@@ -275,18 +274,6 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 		return true
 	})
 	return f
-}
-
-// importsLocals reports builtins that define locals named at run time;
-// single tells a call with one argument.
-func importsLocals(name string, single bool) bool {
-	switch name {
-	case "extract":
-		return true
-	case "parse_str", "mb_parse_str":
-		return single
-	}
-	return false
 }
 
 // writeRoots calls bind for every local a write to e binds or alters (the

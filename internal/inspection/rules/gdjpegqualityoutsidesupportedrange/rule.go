@@ -6,6 +6,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 const message = "Supply JPEG quality between zero and 100."
@@ -69,7 +70,7 @@ func steppedBefore(ctx *analysis.Context, quality syntax.Expr) bool {
 				}
 			case *syntax.FuncCall:
 				name := semanticquery.NativeBuiltinName(ctx, n)
-				found = found || name == "extract" || name == "parse_str" && semanticquery.CallArgument(n.Args, 1, "result") == nil
+				found = found || infer.ImportsLocals(name, n.Args)
 			}
 			// Nested scopes own their locals.
 			return !found && (n == scope || !syntax.IsVariableScope(n))

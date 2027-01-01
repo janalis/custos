@@ -9,6 +9,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 const message = "Use fmod for fractional operands."
@@ -75,7 +76,7 @@ func rewritable(ctx *analysis.Context, at *syntax.Binary, operand syntax.Expr) b
 		case *syntax.FuncCall:
 			if n.Span().Start < limit {
 				name := semanticquery.NativeBuiltinName(ctx, n)
-				found = name == "extract" || (name == "parse_str" && semanticquery.CallArgument(n.Args, 1, "result") == nil) ||
+				found = infer.ImportsLocals(name, n.Args) ||
 					(scope == nil && name == "")
 			}
 		case *syntax.MethodCall, *syntax.StaticCall, *syntax.New:

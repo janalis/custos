@@ -116,7 +116,8 @@ func reboundElsewhere(f *syntax.File, v *syntax.Variable) bool {
 		case *syntax.FuncCall:
 			_, extract := astquery.IsFuncNamedFold(x, "extract")
 			_, parse := astquery.IsFuncNamedFold(x, "parse_str")
-			found = found || (extract || parse) && local(x)
+			_, mbParse := astquery.IsFuncNamedFold(x, "mb_parse_str")
+			found = found || (extract || parse || mbParse) && local(x)
 		}
 		return !found
 	}

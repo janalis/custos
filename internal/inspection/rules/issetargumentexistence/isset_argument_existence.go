@@ -8,6 +8,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // issetArgumentExistence reports isset/empty/?? checks on a variable whose
@@ -86,7 +87,7 @@ func (issetArgumentExistence) candidate(ctx *analysis.Context, e syntax.Expr) {
 		case *syntax.Eval: // D11: the evaluated code runs in this scope
 			dynamic = true
 		case *syntax.FuncCall: // D11: extract(), parse_str($s) define variables
-			if ctx.IsGlobalFunctionCall(c, "extract") || (ctx.IsGlobalFunctionCall(c, "parse_str") && astquery.ArgCount(c) == 1) {
+			if infer.ImportsLocals(ctx.GlobalFunctionName(c), c.Args) {
 				dynamic = true
 			}
 		case *syntax.Assign: // D11: `$$name = …`

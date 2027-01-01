@@ -5,6 +5,7 @@ import (
 
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // keyed reports a PHP function whose result holds no object whatever it is
@@ -323,7 +324,7 @@ func (e *Env) imports(body syntax.Node) bool {
 			found = true
 		case *syntax.FuncCall:
 			name, builtin := e.callName(n)
-			found = found || builtin && (name == "extract" || name == "parse_str" && n.Args != nil && len(n.Args.Args) == 1)
+			found = found || builtin && infer.ImportsLocals(name, n.Args)
 		}
 		return !found
 	})

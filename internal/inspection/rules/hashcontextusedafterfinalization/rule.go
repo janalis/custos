@@ -90,7 +90,7 @@ func finalizedBefore(ctx *analysis.Context, c *syntax.FuncCall) bool {
 				if name == "" || mentioned(x.Args) {
 					finals = append(finals, x)
 				}
-			case "extract", "parse_str":
+			case "extract", "parse_str", "mb_parse_str":
 				rebinds = append(rebinds, x)
 			case "":
 				unknown(x, x.Args)

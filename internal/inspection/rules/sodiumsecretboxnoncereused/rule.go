@@ -74,7 +74,7 @@ func rebound(ctx *analysis.Context, c *syntax.FuncCall) bool {
 			switch semanticquery.NativeBuiltinName(ctx, x) {
 			case function:
 				priors = append(priors, x)
-			case "extract", "parse_str":
+			case "extract", "parse_str", "mb_parse_str":
 				write(x.Span().End)
 			}
 		case *syntax.ArgList:

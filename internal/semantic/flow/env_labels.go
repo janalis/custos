@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // Labeled reports that a jump to a `goto` label can land between what a
@@ -135,7 +136,7 @@ func (e *Env) landings(scope syntax.Node) *landings {
 		case *syntax.FuncCall:
 			switch name, builtin := e.callName(n); {
 			case !builtin:
-			case name == "extract", name == "compact", name == "get_defined_vars", name == "parse_str" && n.Args != nil && len(n.Args.Args) == 1:
+			case name == "compact", name == "get_defined_vars", infer.ImportsLocals(name, n.Args):
 				wild = min(wild, n.Span().Start)
 			}
 		case *syntax.Assign:
