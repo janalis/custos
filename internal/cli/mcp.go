@@ -19,7 +19,7 @@ import (
 )
 
 func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Writer, extra []analysis.Rule) error {
-	fs := newFlagSet("mcp", stderr)
+	fs := newFlagSet("mcp", stdout, stderr)
 	stdio := fs.Bool("stdio", false, "communicate over stdin/stdout (the default)")
 	root := fs.String("root", "", "default workspace root")
 	settings := fs.String("workspaces", "", "private JSON workspace, identity and transport configuration")

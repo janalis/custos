@@ -38,12 +38,22 @@ func TestTopLevel(t *testing.T) {
 	}
 	// -h on a sub-command prints its flags and succeeds
 	for _, c := range []string{"analyse", "fix", "rules", "lsp"} {
-		if code, _, stderr := runCLI(t, c, "-h"); code != 0 || !strings.Contains(stderr, "Usage of "+c) {
-			t.Fatalf("%s -h: %d %s", c, code, stderr)
+		if code, out, stderr := runCLI(t, c, "-h"); code != 0 || !strings.HasPrefix(out, "Usage of "+c+":\n") || stderr != "" {
+			t.Fatalf("%s -h: %d %s %s", c, code, out, stderr)
 		}
-		if code, _, stderr := runCLI(t, c, "--bogus"); code != 2 || !strings.Contains(stderr, "flag provided but not defined") {
-			t.Fatalf("%s --bogus: %d %s", c, code, stderr)
+		want := "custos: flag provided but not defined: -bogus (custos " + c + " -h lists the flags)\n"
+		if code, out, stderr := runCLI(t, c, "--bogus"); code != 2 || out != "" || stderr != want {
+			t.Fatalf("%s --bogus: %d %s %s", c, code, out, stderr)
 		}
+	}
+	// An argument these do not take is a mistake, not ignored.
+	for _, c := range []string{"rules", "lsp", "version", "self-update"} {
+		if code, out, stderr := runCLI(t, c, "x"); code != 2 || out != "" || stderr != "custos: "+c+` takes no arguments, got "x"`+"\n" {
+			t.Fatalf("%s x: %d %s %s", c, code, out, stderr)
+		}
+	}
+	if code, _, stderr := runCLI(t, "test-rules", "a", "b"); code != 2 || !strings.Contains(stderr, "one fixtures directory") {
+		t.Fatalf("test-rules a b: %d %s", code, stderr)
 	}
 }
 
@@ -97,9 +107,9 @@ func TestExplainCommand(t *testing.T) {
 // TestFixFlagHelp: the flags fix shares with analyse say what they do
 // for fix.
 func TestFixFlagHelp(t *testing.T) {
-	code, _, stderr := runCLI(t, "fix", "-h")
-	if code != 0 || !strings.Contains(stderr, "ignored: fix parses") || !strings.Contains(stderr, "quick-fixes of the Complexity rules") {
-		t.Fatalf("fix -h: %d %s", code, stderr)
+	code, out, _ := runCLI(t, "fix", "-h")
+	if code != 0 || !strings.Contains(out, "ignored: fix parses") || !strings.Contains(out, "quick-fixes of the Complexity rules") {
+		t.Fatalf("fix -h: %d %s", code, out)
 	}
 }
 

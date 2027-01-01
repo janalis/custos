@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -20,7 +21,7 @@ import (
 
 // common holds flags shared by analyse and fixing.
 type common struct {
-	fs         *flag.FlagSet
+	fs         *flagSet
 	php        string
 	style      string
 	configDir  string
@@ -51,14 +52,44 @@ func (c *common) cacheDir() string {
 	return project.CacheDir()
 }
 
-func newFlagSet(name string, stderr io.Writer) *flag.FlagSet {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	return fs
+// flagSet is the flags of one command. Help that was asked for goes to
+// stdout; a mistake is returned, for run to report once.
+type flagSet struct {
+	*flag.FlagSet
+	stdout, stderr io.Writer
 }
 
-func newCommon(name string, stderr io.Writer, extra []analysis.Rule) *common {
-	c := &common{fs: newFlagSet(name, stderr), extra: extra}
+func newFlagSet(name string, stdout, stderr io.Writer) *flagSet {
+	return &flagSet{flag.NewFlagSet(name, flag.ContinueOnError), stdout, stderr}
+}
+
+// Parse reads the flags, which the flag package would also report on its own.
+func (fs *flagSet) Parse(args []string) error {
+	usage := fs.Usage // NewFlagSet sets one
+	fs.Usage = func() {}
+	fs.SetOutput(io.Discard)
+	err := fs.FlagSet.Parse(args)
+	fs.SetOutput(fs.stdout)
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		usage()
+	case err != nil:
+		err = fmt.Errorf("%w (custos %s -h lists the flags)", err, fs.Name())
+	}
+	fs.SetOutput(fs.stderr)
+	return err
+}
+
+// noArgs rejects arguments of a command that takes only flags.
+func noArgs(command string, args []string) error {
+	if len(args) > 0 {
+		return fmt.Errorf("%s takes no arguments, got %q", command, args[0])
+	}
+	return nil
+}
+
+func newCommon(name string, stdout, stderr io.Writer, extra []analysis.Rule) *common {
+	c := &common{fs: newFlagSet(name, stdout, stderr), extra: extra}
 	c.fs.StringVar(&c.style, "comparison-style", "", "operand order in comparisons: regular or yoda (default: custos.json)")
 	c.fs.StringVar(&c.php, "php", "", "target PHP version (default: custos.json, composer.json, else "+phpversion.Default.String()+")")
 	c.fs.StringVar(&c.configDir, "config", "", "directory to look for custos.json (default: first path)")

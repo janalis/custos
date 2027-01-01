@@ -11,9 +11,12 @@ import (
 )
 
 func cmdRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) error {
-	fs := newFlagSet("rules", stderr)
+	fs := newFlagSet("rules", stdout, stderr)
 	asJSON := fs.Bool("json", false, "JSON output")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if err := noArgs("rules", fs.Args()); err != nil {
 		return err
 	}
 	all, err := catalogue()

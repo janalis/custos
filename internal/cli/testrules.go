@@ -29,12 +29,15 @@ type fixtureSettings struct {
 // cmdTestRules runs every rule that has a fixture directory over its
 // marked-up fixtures and compares findings and fixes.
 func cmdTestRules(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
-	flags := newFlagSet("test-rules", stderr)
+	flags := newFlagSet("test-rules", stdout, stderr)
 	// The argument is a fixtures directory, not the project: the
 	// configuration is looked for from the current directory.
 	configDir := flags.String("config", "", "directory to look for custos.json (default: current directory)")
 	if err := flags.Parse(args); err != nil {
 		return 2, err
+	}
+	if flags.NArg() > 1 {
+		return 2, errors.New("test-rules takes one fixtures directory")
 	}
 	start, err := startDir(*configDir)
 	if err != nil {

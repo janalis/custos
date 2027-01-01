@@ -13,7 +13,7 @@ import (
 )
 
 func cmdFix(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
-	c := newCommon("fix", stderr, extra)
+	c := newCommon("fix", stdout, stderr, extra)
 	c.rules = fixableRules
 	c.fs.BoolVar(&c.allowRisky, "allow-risky", false, "apply risky quick-fixes with documented assumptions")
 	dry := c.fs.Bool("dry-run", false, "do not write files")

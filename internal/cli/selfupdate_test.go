@@ -75,7 +75,7 @@ func TestSelfUpdate(t *testing.T) {
 		ranDir  string
 		replace string
 	}{
-		{name: "help", version: "1.0.0", args: []string{"-h"}, code: 0, err: "Usage of self-update"},
+		{name: "help", version: "1.0.0", args: []string{"-h"}, code: 0, out: "Usage of self-update"},
 		{name: "argument", version: "1.0.0", args: []string{"x"}, code: 2, err: "takes no arguments"},
 		{name: "bad version", version: "1.0.0", args: []string{"--version", "next"}, code: 2, err: "must be X.Y.Z"},
 		{name: "source", version: "dev", code: 2, err: "built from source"},

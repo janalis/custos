@@ -248,8 +248,8 @@ func TestFormatErrors(t *testing.T) {
 			t.Errorf("%v: %d %s", tc.args, code, stderr)
 		}
 	}
-	if code, _, stderr := runCLI(t, "format", "-h"); code != 0 || !strings.Contains(stderr, "Usage of format") {
-		t.Fatalf("-h: %d %s", code, stderr)
+	if code, out, stderr := runCLI(t, "format", "-h"); code != 0 || !strings.Contains(out, "Usage of format") || stderr != "" {
+		t.Fatalf("-h: %d %s %s", code, out, stderr)
 	}
 	// An unreadable .editorconfig fails the files below it.
 	if err := os.Mkdir(filepath.Join(dir, "bad"), 0o755); err != nil {

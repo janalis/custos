@@ -51,6 +51,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Errors and warnings about editor settings say `editor settings:` instead
   of `config:`, and the MCP server names `custos.json` and the key when it
   does not decode.
+- `custos <command> -h` prints its flags on stdout, and a mistyped flag is
+  reported once, without them. `rules`, `lsp` and `version` reject arguments
+  instead of ignoring them, and `test-rules` a second directory.
 
 ## [0.3.7] - 2026-12-19
 

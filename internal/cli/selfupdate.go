@@ -33,14 +33,14 @@ var (
 )
 
 func cmdSelfUpdate(version string, args []string, stdout, stderr io.Writer) (int, error) {
-	fs := newFlagSet("self-update", stderr)
+	fs := newFlagSet("self-update", stdout, stderr)
 	check := fs.Bool("check", false, "only report whether a newer release exists (exit 1 when one does)")
 	target := fs.String("version", "", "install this release instead of the latest (release binaries only)")
 	if err := fs.Parse(args); err != nil {
 		return 2, err
 	}
-	if fs.NArg() > 0 {
-		return 2, errors.New("self-update takes no arguments")
+	if err := noArgs("self-update", fs.Args()); err != nil {
+		return 2, err
 	}
 	if *target != "" && !selfupdate.Valid(*target) {
 		return 2, fmt.Errorf("--version must be X.Y.Z, got %q", *target)

@@ -11,8 +11,8 @@ import (
 )
 
 func cmdExplain(args []string, stdout, stderr io.Writer, extra []analysis.Rule) error {
-	fs := newFlagSet("explain", stderr)
-	fs.Usage = func() { fmt.Fprintln(stderr, "usage: custos explain <rule>") }
+	fs := newFlagSet("explain", stdout, stderr)
+	fs.Usage = func() { fmt.Fprintln(stdout, "usage: custos explain <rule>") }
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

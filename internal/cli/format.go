@@ -52,7 +52,7 @@ func (s setFlag) Set(arg string) error {
 
 func cmdFormat(args []string, stdin io.Reader, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
 	o := formatOptions{set: setFlag{}}
-	fs := newFlagSet("format", stderr)
+	fs := newFlagSet("format", stdout, stderr)
 	fs.BoolVar(&o.check, "check", false, "write nothing; list what would change and exit 1 if a file would change")
 	fs.BoolVar(&o.dry, "dry-run", false, "write nothing; list what would change (with --diff, print it) and exit 1 if a file would change")
 	fs.BoolVar(&o.diff, "diff", false, "print a unified diff of the changes (files are still written unless --check or --dry-run)")

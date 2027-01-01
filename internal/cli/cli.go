@@ -112,7 +112,9 @@ func run(version string, args []string, stdin io.Reader, stdout, stderr io.Write
 	case "lsp":
 		err = cmdLSP(version, args[1:], stdin, stdout, stderr, rules)
 	case "version", "--version":
-		fmt.Fprintln(stdout, "custos", version)
+		if err = noArgs("version", args[1:]); err == nil {
+			fmt.Fprintln(stdout, "custos", version)
+		}
 	case "-h", "--help", "help":
 		fmt.Fprint(stdout, usage)
 	default:

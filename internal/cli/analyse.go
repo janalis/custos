@@ -34,7 +34,7 @@ func (s *setup) applyBaseline(path string) (*baseline.Baseline, error) {
 }
 
 func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int, error) {
-	c := newCommon("analyse", stderr, extra)
+	c := newCommon("analyse", stdout, stderr, extra)
 	format := c.fs.String("format", "text", "output format: "+strings.Join(report.Formats, ", "))
 	failOn := c.fs.String("fail-on", "warning", "exit 1 when a finding has at least this severity: info, warning, error, never")
 	stats := c.fs.Bool("stats", false, "print run statistics to stderr (files, rules, PHP version and its source, time, baseline-suppressed count)")
