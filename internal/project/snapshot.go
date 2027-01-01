@@ -75,8 +75,10 @@ type Snapshot struct {
 	// (nil when absent), read for the index world (see composerWorld). It
 	// changes only with the installed packages, which VendorDigest covers.
 	installed []byte
-	// unseen is what the capture walks left out (see Skipped).
+	// unseen is what the capture walks left out (see Skipped); links counts
+	// the symlinks of the project among the SkippedCount.
 	unseen Skipped
+	links  int
 }
 
 // FileStat is the cheap identity of an input between two hash checks.
@@ -321,7 +323,7 @@ func capture(ctx context.Context, root *os.Root, rules []analysis.Rule, paths []
 	if composer, ok := s.Sources["composer.json"]; ok {
 		s.installed, _ = ReadConfined(root, installedJSON(composer), MaxSnapshotBytes)
 	}
-	s.Skipped, s.SkippedCount, s.unseen = l.skipped, l.skippedCount, l.unseen
+	s.Skipped, s.SkippedCount, s.unseen, s.links = l.skipped, l.skippedCount, l.unseen, l.links
 	if err := s.readVendor(ctx, extractVendor); err != nil {
 		return nil, err
 	}
@@ -727,8 +729,9 @@ func installedJSON(composer []byte) string {
 func (s *Snapshot) world() index.World {
 	composer := s.Sources["composer.json"]
 	vendor := index.World{Vendor: vendorDirBytes(composer)}
-	// A skipped vendor file may declare any name.
-	if s.installed == nil || s.SkippedCount > 0 {
+	// A skipped vendor file may declare any name; a link of the project only
+	// those autoloading reaches through it.
+	if s.installed == nil || s.SkippedCount > s.links {
 		return vendor
 	}
 	// composerWorld reads composer.json, then the installed.json it names.

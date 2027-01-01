@@ -22,6 +22,9 @@ type listing struct {
 	stats                      map[string]FileStat
 	skipped                    []string
 	skippedCount               int
+	// links counts the skipped symlinks of the project, which unseen holds
+	// too.
+	links int
 	// unseen is what the walks left out below the paths they scanned (see
 	// Skipped), for the index world.
 	unseen Skipped
@@ -181,9 +184,20 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 					}
 					l.unseen.Dirs = append(l.unseen.Dirs, f.pruned...)
 					for _, name := range f.links {
-						if !links[name] {
-							links[name] = true
-							l.skip(name, "symlink")
+						if links[name] {
+							continue
+						}
+						links[name] = true
+						l.skip(name, "symlink")
+						if inVendor {
+							continue
+						}
+						// What it leads to may be a directory or, by its name, a
+						// file Composer loads.
+						l.links++
+						l.unseen.Dirs = append(l.unseen.Dirs, name)
+						if loadable(name) {
+							l.unseen.Files = append(l.unseen.Files, name)
 						}
 					}
 					dirs = append(dirs, f.dirs...)

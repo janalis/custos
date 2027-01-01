@@ -10,6 +10,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/rules/nestednotoperators"
 	"github.com/janalis/custos/internal/inspection/rules/securityadvisories"
+	"github.com/janalis/custos/internal/semantic/index"
 )
 
 // A link that is not itself to be analyzed does not fail the capture: one to
@@ -60,6 +61,56 @@ func TestSnapshotSkipsLinks(t *testing.T) {
 		if s, err := capture(p); err == nil {
 			t.Errorf("%q accepted: %v", p, s.Files)
 		}
+	}
+}
+
+// A skipped link of the project hides only what autoloading reaches through
+// it: the rules that need to know every declaration still run.
+func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{
+		"composer.json":                  `{"autoload": {"psr-4": {"App\\": "src/"}}}`,
+		"vendor/composer/installed.json": `{"packages": []}`,
+		"src/A.php":                      "<?php namespace App; class A {}",
+		"storage/b.php":                  "<?php class B {}",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, filepath.Join(dir, name), src)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	world := func() index.World {
+		t.Helper()
+		s, err := CaptureSnapshot(context.Background(), root, []analysis.Rule{nestednotoperators.New()}, []string{"src"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.world()
+	}
+	link := func(target, name string) {
+		t.Helper()
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link(filepath.Join(dir, "storage"), "public")
+	link(filepath.Join(t.TempDir(), "NOTES.md"), "CLAUDE.md")
+	link("storage/b.php", "helper.php")
+	if w := world(); !w.Complete || w.Unseen(`App\Extra\Thing`) {
+		t.Errorf("links outside autoloading: %+v", w)
+	}
+	link("../storage", "src/Extra")
+	if w := world(); !w.Complete || !w.Unseen(`App\Extra\Thing`) {
+		t.Errorf("link below an autoloaded directory: %+v", w)
+	}
+	link("../storage", "vendor/acme")
+	if w := world(); w.Complete {
+		t.Error("link below the vendor directory: complete")
 	}
 }
 
