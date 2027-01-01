@@ -89,13 +89,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 		return true
 	})
-	budget = 256
-	neverCall := terminates(ctx, body, &budget)
-	if budget < 0 {
-		unknown = true
+	if unknown || explicit {
+		return
 	}
-
-	if !unknown && !explicit && !neverCall {
+	// The scan above bounds the body, so this proof needs no budget.
+	if !syntax.TerminatesCalling(body, func(call syntax.Expr) bool {
+		ret, _ := callReturn(ctx, call)
+		return ret == "never"
+	}) {
 		ctx.ReportNode(ret, message)
 	}
 }
@@ -147,36 +148,4 @@ func callReturn(ctx *analysis.Context, n syntax.Node) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func terminates(ctx *analysis.Context, s syntax.Stmt, budget *int) bool {
-	*budget--
-	if *budget < 0 {
-		return false
-	}
-	if syntax.Terminates(s) {
-		return true
-	}
-	switch s := s.(type) {
-	case *syntax.ExprStmt:
-		ret, known := callReturn(ctx, syntax.UnwrapParens(s.Expr))
-		return known && ret == "never"
-	case *syntax.Block:
-		for _, st := range s.Stmts {
-			if terminates(ctx, st, budget) {
-				return true
-			}
-		}
-	case *syntax.If:
-		if s.Else == nil || !terminates(ctx, s.Body, budget) || !terminates(ctx, s.Else.Body, budget) {
-			return false
-		}
-		for _, branch := range s.ElseIfs {
-			if !terminates(ctx, branch.Body, budget) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
 }

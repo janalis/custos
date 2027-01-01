@@ -63,6 +63,34 @@ t('callableCompletion', callableGenerator()->getReturn());
 `, map[string]string{"narrowed": "string", "nullable": "null|string", "exitCompletion": "never", "dieCompletion": "never", "callableCompletion": "null"})
 }
 
+// A guard whose every path ends in a call that never returns narrows what
+// follows it, whatever statement holds the calls.
+func TestNeverCallGuards(t *testing.T) {
+	checkVer(t, phpversion.PHP84, false, `<?php
+function stop(): never { exit; }
+function tried(?string $s) {
+ if ($s === null) { try { stop(); } catch (Exception $e) { stop(); } }
+ t('tried', $s);
+}
+function cleaned(?string $s) {
+ if ($s === null) { try { echo 1; } finally { stop(); } }
+ t('cleaned', $s);
+}
+function switched(?string $s, $a) {
+ if ($s === null) { switch ($a) { case 1: stop(); default: stop(); } }
+ t('switched', $s);
+}
+function looped(?string $s, $a) {
+ if ($s === null) { do { stop(); } while ($a); }
+ t('looped', $s);
+}
+function swallowed(?string $s) {
+ if ($s === null) { try { stop(); } catch (Exception $e) { echo 1; } }
+ t('swallowed', $s);
+}
+`, map[string]string{"tried": "string", "cleaned": "string", "switched": "string", "looped": "string", "swallowed": "null|string"})
+}
+
 func TestExitAssignmentFlow(t *testing.T) {
 	checkVer(t, phpversion.PHP84, false, `<?php
 function exiting($flag) {

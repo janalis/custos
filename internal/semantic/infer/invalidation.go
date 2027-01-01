@@ -45,35 +45,9 @@ func terminates(s syntax.Stmt) bool { return syntax.Terminates(s) }
 
 // exits reports whether a statement always leaves the current block, also
 // through calls that never return (`stop();` where stop is declared, or
-// inferred, `never`), alone or as the last word of every branch.
+// inferred, `never`).
 func (e *Env) exits(s syntax.Stmt) bool {
-	if syntax.Terminates(s) {
-		return true
-	}
-	switch n := s.(type) {
-	case *syntax.ExprStmt:
-		switch syntax.UnwrapParens(n.Expr).(type) {
-		case *syntax.FuncCall, *syntax.MethodCall, *syntax.StaticCall:
-			return e.TypeOf(n.Expr).OnlyOf("never")
-		}
-	case *syntax.Block:
-		for _, st := range n.Stmts {
-			if e.exits(st) {
-				return true
-			}
-		}
-	case *syntax.If:
-		if n.Else == nil || !e.exits(n.Body) || !e.exits(n.Else.Body) {
-			return false
-		}
-		for _, ei := range n.ElseIfs {
-			if !e.exits(ei.Body) {
-				return false
-			}
-		}
-		return true
-	}
-	return false
+	return syntax.TerminatesCalling(s, func(call syntax.Expr) bool { return e.TypeOf(call).OnlyOf("never") })
 }
 
 func isVar(x syntax.Expr, name string) bool {

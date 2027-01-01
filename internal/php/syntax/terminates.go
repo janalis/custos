@@ -14,38 +14,51 @@ import (
 // terminate (or whose finally terminates), switches with a default where
 // every case ends abruptly without break, and infinite loops
 // (`while (true)`, `for (;;)`, `do … while (true)`) without break.
-func Terminates(s Stmt) bool {
+func Terminates(s Stmt) bool { return terminates(s, nil) }
+
+// TerminatesCalling is Terminates where a statement made of one call that
+// never returns also terminates: never decides that for each such call.
+func TerminatesCalling(s Stmt, never func(call Expr) bool) bool {
+	return terminates(s, never)
+}
+
+func terminates(s Stmt, never func(call Expr) bool) bool {
 	switch x := s.(type) {
 	case nil:
 		return false
 	case *Return, *Break, *Continue, *Goto:
 		return true
 	case *ExprStmt:
-		if _, ok := UnwrapParens(x.Expr).(*Throw); ok {
+		switch e := UnwrapParens(x.Expr).(type) {
+		case *Throw:
 			return true
+		case *FuncCall, *MethodCall, *StaticCall:
+			if never != nil && never(e) {
+				return true
+			}
 		}
 		return ExitInvocation(x.Expr)
 	case *Block:
-		return FirstTerminating(x) < len(x.Stmts)
+		return listTerminates(x, x.Stmts, never)
 	case *If:
-		if x.Else == nil || !Terminates(x.Body) || !Terminates(x.Else.Body) {
+		if x.Else == nil || !terminates(x.Body, never) || !terminates(x.Else.Body, never) {
 			return false
 		}
 		for _, ei := range x.ElseIfs {
-			if !Terminates(ei.Body) {
+			if !terminates(ei.Body, never) {
 				return false
 			}
 		}
 		return true
 	case *Try:
-		if x.Finally != nil && x.Finally.Body != nil && Terminates(x.Finally.Body) {
+		if x.Finally != nil && x.Finally.Body != nil && terminates(x.Finally.Body, never) {
 			return true
 		}
-		if x.Body == nil || !Terminates(x.Body) {
+		if x.Body == nil || !terminates(x.Body, never) {
 			return false
 		}
 		for _, c := range x.Catches {
-			if c.Body == nil || !Terminates(c.Body) {
+			if c.Body == nil || !terminates(c.Body, never) {
 				return false
 			}
 		}
@@ -64,15 +77,32 @@ func Terminates(s Stmt) bool {
 			return false
 		}
 		last := x.Cases[len(x.Cases)-1]
-		return FirstTerminating(last) < len(last.Stmts)
+		return listTerminates(last, last.Stmts, never)
 	case *While, *For:
 		return Endless(x)
 	case *DoWhile:
 		// A break or a goto to a label outside the body leaves the loop, and
 		// a continue reaches a condition that may end it.
-		return Endless(x) || !containsBreak(x.Body) && Terminates(x.Body) && !jumps(x.Body, true, true)
+		return Endless(x) || !containsBreak(x.Body) && terminates(x.Body, never) && !jumps(x.Body, true, true)
 	case *Declare:
-		return x.Body != nil && Terminates(x.Body)
+		return x.Body != nil && terminates(x.Body, never)
+	}
+	return false
+}
+
+// listTerminates reports a statement list, owned by p, that holds a
+// statement control never falls past. Only the answer without never is
+// kept on the node (see FirstTerminating).
+func listTerminates(p Node, list []Stmt, never func(call Expr) bool) bool {
+	if FirstTerminating(p) < len(list) {
+		return true
+	}
+	if never != nil {
+		for _, s := range list {
+			if terminates(s, never) {
+				return true
+			}
+		}
 	}
 	return false
 }

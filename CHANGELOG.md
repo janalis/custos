@@ -16,6 +16,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   variable, as `parse_str()` does: CompactArguments, IntdivZeroDivisor,
   IssetArgumentExistence, MemberAccessOnNonObject and other rules no longer
   judge a variable by the value it had before.
+- NeverFunctionFallsThrough no longer reports a function whose paths all end
+  in calls that never return inside a `try`, `switch`, `finally` or
+  `do`-`while`, and such a guard narrows the variables it tests, as one
+  ending in `exit` does.
 
 ## [0.3.7] - 2026-12-19
 

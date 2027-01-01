@@ -76,6 +76,38 @@ func TestTerminates(t *testing.T) {
 	}
 }
 
+func TestTerminatesCalling(t *testing.T) {
+	never := func(call Expr) bool {
+		c, ok := call.(*FuncCall)
+		return ok && c.Name.(*Name).Value == "stop"
+	}
+	for src, want := range map[string]bool{
+		`stop();`:              true,
+		`(stop());`:            true,
+		`f();`:                 false,
+		`$x = stop();`:         false,
+		`exit;`:                true,
+		`{ f(); { stop(); } }`: true,
+		`{ f(); { f(); } }`:    false,
+		`if ($a) { stop(); } elseif ($b) { exit; } else { stop(); }`: true,
+		`if ($a) { stop(); } elseif ($b) { f(); } else { stop(); }`:  false,
+		`try { stop(); } catch (E $e) { stop(); }`:                   true,
+		`try { stop(); } catch (E $e) { f(); }`:                      false,
+		`try { f(); } finally { stop(); }`:                           true,
+		`switch ($a) { case 1: f(); default: stop(); }`:              true,
+		`switch ($a) { case 1: break; default: stop(); }`:            false,
+		`do { stop(); } while ($a);`:                                 true,
+		`do { if ($b) { continue; } stop(); } while ($a);`:           false,
+		`while ($a) { stop(); }`:                                     false,
+		`declare(ticks=1) { stop(); }`:                               true,
+	} {
+		f := parse(t, "<?php "+src, phpversion.PHP84)
+		if got := TerminatesCalling(f.Stmts[0], never); got != want {
+			t.Errorf("%s: TerminatesCalling = %v, want %v", src, got, want)
+		}
+	}
+}
+
 // An endless loop is one that control never falls out of wherever it entered
 // it: a loop that only ends because its body always returns is not one.
 func TestEndless(t *testing.T) {
