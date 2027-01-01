@@ -303,7 +303,7 @@ func linkedFile(root *os.Root, name string) (string, bool) {
 			// Rel drops a `..` that may follow a link, and fails between two
 			// Windows drives.
 			rel, err := filepath.Rel(root.Name(), to)
-			if err != nil || !filepath.IsLocal(rel) || strings.Contains(to, "..") {
+			if err != nil || !filepath.IsLocal(rel) || slices.Contains(strings.Split(filepath.ToSlash(to), "/"), "..") {
 				return "", true
 			}
 			to = rel

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -125,6 +126,8 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 	link("../storage/b.php", "lib/up.php")
 	link(filepath.Join(dir, "storage", "b.php"), "absolute.php")
 	link("lib/up.php", "chain.php")
+	writeFile(t, filepath.Join(dir, "storage", "v1..2.php"), "<?php class V {}")
+	link(filepath.Join(dir, "storage", "v1..2.php"), "version.php")
 	link("../lib", "tools/lib")
 	link("tools/lib/up.php", "through.php")
 	link("lib/../storage/./gone.php", "gone.php")
@@ -133,14 +136,17 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 	if w := world(); !w.Complete {
 		t.Error("links to indexed files, or to none: incomplete")
 	}
-	for name, target := range map[string]string{
+	hiding := map[string]string{
 		"excluded.php":     "generated/c.php",
 		"lib/excluded.php": "../generated/c.php",
 		"absolute2.php":    filepath.Join(dir, "generated", "c.php"),
 		"climbing.php":     "../c.php",
-		"dots.php":         dir + "/storage/../storage/b.php", // as storage may be a link
 		"outside.php":      filepath.Join(t.TempDir(), "c.php"),
-	} {
+	}
+	if runtime.GOOS != "windows" { // which drops `..` as it makes the link
+		hiding["dots.php"] = dir + "/storage/../storage/b.php" // storage may be a link
+	}
+	for name, target := range hiding {
 		link(target, name)
 		if w := world(); w.Complete {
 			t.Errorf("%s, a link to a PHP file left out: complete", name)
