@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.8] - 2027-01-01
+
 ### Added
 
 - `custos analyse --stdin --stdin-path FILE` (or the path `-`) analyzes
@@ -2040,7 +2042,8 @@ First public release.
   stay inside the project; `custos fix` never writes through symlinks; the
   language server rejects malformed or oversized messages.
 
-[Unreleased]: https://github.com/janalis/custos/compare/v0.3.7...HEAD
+[Unreleased]: https://github.com/janalis/custos/compare/v0.3.8...HEAD
+[0.3.8]: https://github.com/janalis/custos/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/janalis/custos/compare/v0.3.6...v0.3.7
 [0.3.6]: https://github.com/janalis/custos/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/janalis/custos/compare/v0.3.4...v0.3.5
