@@ -117,12 +117,33 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 	if w := world(); !w.Complete {
 		t.Error("link to an indexed vendor file: incomplete")
 	}
-	link("generated/c.php", "excluded.php")
-	if w := world(); w.Complete {
-		t.Error("link to a PHP file left out: complete")
+	for _, d := range []string{"lib", "tools"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.Remove(filepath.Join(dir, "excluded.php")); err != nil {
-		t.Fatal(err)
+	link("../storage/b.php", "lib/up.php")
+	link(filepath.Join(dir, "storage", "b.php"), "absolute.php")
+	link("lib/up.php", "chain.php")
+	link("../lib", "tools/lib")
+	link("tools/lib/up.php", "through.php")
+	link(filepath.Join(t.TempDir(), "gone.php"), "gone.php")
+	link(t.TempDir(), "directory.php")
+	if w := world(); !w.Complete {
+		t.Error("links to indexed files, or to none: incomplete")
+	}
+	for name, target := range map[string]string{
+		"excluded.php":     "generated/c.php",
+		"lib/excluded.php": "../generated/c.php",
+		"absolute2.php":    filepath.Join(dir, "generated", "c.php"),
+	} {
+		link(target, name)
+		if w := world(); w.Complete {
+			t.Errorf("%s, a link to a PHP file left out: complete", name)
+		}
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	link("../../storage", "vendor/acme/legacy")
 	for _, paths := range [][]string{nil, {"vendor/acme"}} {

@@ -34,15 +34,12 @@ type listing struct {
 
 // found is what scanning one directory produced, in listing order.
 type found struct {
-	names []string
-	infos []fs.FileInfo
-	dirs  []string
-	links []string
-	// targets is what each of links that leads to a PHP file of the root
-	// names, relative to the root.
-	targets map[string]string
-	pruned  []string
-	err     error
+	names  []string
+	infos  []fs.FileInfo
+	dirs   []string
+	links  []string
+	pruned []string
+	err    error
 }
 
 // splitLevels is the depth at which a walk stops listing single directories
@@ -131,7 +128,7 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 						continue
 					}
 					if d.Type()&os.ModeSymlink != 0 {
-						target, err := dir.Stat(d.Name()) // fails for one leading out of the root
+						target, err := root.Stat(child) // fails for one leading out of the root
 						isFile := err == nil && !target.IsDir()
 						switch {
 						case inVendor:
@@ -143,13 +140,6 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 							f.pruned = append(f.pruned, child)
 						default:
 							f.links = append(f.links, child)
-							if isFile && strings.HasSuffix(child, ".php") {
-								to, _ := dir.Readlink(d.Name()) // just followed; "" is not listed
-								if f.targets == nil {
-									f.targets = map[string]string{}
-								}
-								f.targets[child] = path.Join(name, filepath.ToSlash(to))
-							}
 						}
 						continue
 					}
@@ -206,8 +196,11 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 						if strings.HasPrefix(name, vendor+"/") {
 							continue
 						}
-						if to, ok := f.targets[name]; ok {
-							targets = append(targets, to)
+						// Resolved by name, as root follows no absolute link.
+						if strings.HasSuffix(name, ".php") {
+							if to, ok := linkTarget(root.Name(), filepath.Join(root.Name(), name)); ok {
+								targets = append(targets, filepath.ToSlash(to))
+							}
 						}
 						// What it leads to may be a directory or, by its name, a
 						// file Composer loads.

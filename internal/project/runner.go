@@ -113,20 +113,27 @@ func discoverSkipping(paths, exclude, patterns []string, skipped *Skipped) ([]st
 // the scanned path root. A link leading out of it would make the analysis
 // depend on files outside the project.
 func linkInside(root, p string) bool {
+	_, ok := linkTarget(root, p)
+	return ok
+}
+
+// linkTarget returns, relative to root, the regular file under root the
+// symlink p resolves to.
+func linkTarget(root, p string) (string, bool) {
 	real, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		return false
+		return "", false
 	}
 	target, err := filepath.EvalSymlinks(p)
 	if err != nil {
-		return false
+		return "", false
 	}
 	rel, err := filepath.Rel(real, target)
 	if err != nil || !filepath.IsLocal(rel) {
-		return false
+		return "", false
 	}
 	info, err := os.Stat(target)
-	return err == nil && info.Mode().IsRegular()
+	return rel, err == nil && info.Mode().IsRegular()
 }
 
 // declarationOnly reports a file of declarations that never runs: php-src's
