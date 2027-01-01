@@ -22,7 +22,8 @@ const chaseReference = 6 * time.Millisecond
 
 // Of returns d scaled by how much slower than the reference the machine is
 // right now (never less than d itself), by raceFactor in a race-detector
-// build, and by coverFactor in a coverage build. It calibrates on every call (about 30 ms), so call
+// build, by coverFactor in a coverage build, and by clockFactor where CPU is
+// wall-clock time. It calibrates on every call (about 30 ms), so call
 // it right after the timed work: the load then is the load the work ran
 // under, not that of a quieter moment earlier in the run.
 // A wait that normally ends well within its limit uses After or Deadline,
@@ -33,7 +34,7 @@ const chaseReference = 6 * time.Millisecond
 // the other, and the measured work, walking syntax trees, needs both.
 func Of(d time.Duration) time.Duration {
 	f := max(scale(calibrate(), reference), scale(calibrateMemory(), chaseReference))
-	return time.Duration(float64(d) * f * raceFactor * coverFactor(testing.CoverMode()))
+	return time.Duration(float64(d) * f * clockFactor * raceFactor * coverFactor(testing.CoverMode()))
 }
 
 // After is time.After(Of(d)) for a wait that normally ends well within

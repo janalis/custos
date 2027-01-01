@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+// clockFactor scales budgets where the CPU time is not available (see
+// cpu_other.go).
+const clockFactor = 1
+
 // CPU returns the CPU time (user + system) the process has used so far.
 // Unlike wall-clock time, it does not grow while other processes hold the
 // CPU, so a limit on compute-bound work holds on a loaded machine; time
