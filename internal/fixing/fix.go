@@ -79,6 +79,9 @@ type Result struct {
 	Source     []byte
 	Applied    int // total edits applied over all iterations
 	Iterations int
+	// Broken reports that the source given did not parse: fixes that the
+	// unread code would have had are missing.
+	Broken bool
 }
 
 // FixSource repeatedly analyses src and applies the first fix of every
@@ -96,8 +99,8 @@ func FixSource(e Analyzer, path string, src []byte, opt Options) Result {
 // FixSourceContext is FixSource stopping between iterations once ctx is
 // done.
 func FixSourceContext(ctx context.Context, e Analyzer, path string, src []byte, opt Options) Result {
-	res := Result{Source: src}
 	f := syntax.ParseBest(path, src, opt.Parse)
+	res := Result{Source: src, Broken: len(f.Errors) > 0}
 	// Fixes left out for needing a newer PHP version, so that the fixes
 	// they overlapped get their turn.
 	tooNew := map[fixKey]bool{}

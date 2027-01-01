@@ -109,4 +109,5 @@ The file is JSON, sorted so that it diffs well:
 Entry paths are relative to the baseline file's own directory: move the
 file and its entries no longer match, so regenerate it instead.
 [Tool findings](./cli#tool-findings) (`syntax`, `io`, `internal`) are never
-recorded.
+recorded; `--generate-baseline` names the files that have one on stderr, as
+their other findings may be missing.

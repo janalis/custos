@@ -44,6 +44,9 @@ func cmdFix(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int
 			failed++
 			continue
 		}
+		if o.Broken {
+			fmt.Fprintf(stderr, "custos: %s: does not parse, quick-fixes may be missing\n", filepath.ToSlash(path))
+		}
 		if o.Output == nil {
 			continue
 		}

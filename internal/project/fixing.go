@@ -18,6 +18,7 @@ type PreparedFix struct {
 	Source, Output []byte
 	Perm           os.FileMode
 	Applied        int
+	Broken         bool // the file did not parse: see fixing.Result
 	Err            error
 }
 
@@ -40,10 +41,11 @@ func prepareFixes(engine *analysis.Engine, files []string, sources [][]byte, par
 			return
 		}
 		res := fixSource(engine, files[i], src, fixing.Options{Parse: parse, AllowRisky: allowRisky, Hidden: bl.Hidden(files[i])})
+		outs[i].Broken = res.Broken
 		if res.Applied == 0 || string(res.Source) == string(src) {
 			return
 		}
-		outs[i] = PreparedFix{Source: src, Output: res.Source, Perm: perm, Applied: res.Applied}
+		outs[i] = PreparedFix{Source: src, Output: res.Source, Perm: perm, Applied: res.Applied, Broken: res.Broken}
 	}, func(i int, r any) {
 		outs[i] = PreparedFix{Err: fmt.Errorf("%s: internal failure, left unchanged: %v", files[i], r)}
 	})

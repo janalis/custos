@@ -104,6 +104,23 @@ func TestBaselineFlags(t *testing.T) {
 	}
 }
 
+// A file that does not parse hides findings: fix and --generate-baseline say
+// so, once per file, and keep their exit code.
+func TestBrokenFilesAreNamed(t *testing.T) {
+	dir := writeProject(t)
+	if err := os.WriteFile(filepath.Join(dir, "broken.php"), []byte("<?php\nif (\n;;\nif (\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, stderr := runCLI(t, "analyse", "--no-cache", "--generate-baseline", filepath.Join(dir, "bl.json"), dir)
+	if code != 0 || strings.Count(stderr, "not recorded") != 1 || !strings.Contains(stderr, "broken.php:") || !strings.Contains(stderr, "[syntax], not recorded\n") {
+		t.Errorf("baseline: %d %s", code, stderr)
+	}
+	code, _, stderr = runCLI(t, "fix", "--dry-run", "--no-cache", dir)
+	if code != 0 || strings.Count(stderr, "does not parse") != 1 || !strings.Contains(stderr, "broken.php: does not parse, quick-fixes may be missing\n") {
+		t.Errorf("fix: %d %s", code, stderr)
+	}
+}
+
 func TestConfiguredBaselineMayBeMissing(t *testing.T) {
 	dir := writeProject(t)
 	if err := os.WriteFile(filepath.Join(dir, "custos.json"), []byte(`{"baseline": "custos-baseline.json"}`), 0o644); err != nil {

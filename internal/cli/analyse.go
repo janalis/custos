@@ -81,6 +81,7 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 		if err != nil {
 			return 2, err
 		}
+		warnUnrecorded(stderr, items)
 		fmt.Fprintf(stderr, "custos: baseline %s written (%d entries)\n", *genBaseline, n)
 		return 0, nil
 	}
@@ -125,6 +126,18 @@ func cmdAnalyse(args []string, stdout, stderr io.Writer, extra []analysis.Rule) 
 		fmt.Fprintf(stderr, "custos: %d files, %d rules, PHP %s (%s), %v\n", len(s.project.Files), len(s.project.Engine.Rules()), s.cfg.PHP, s.cfg.PHPSource, elapsed.Round(time.Millisecond))
 	}
 	return exit, nil
+}
+
+// warnUnrecorded names the files with a finding that no baseline records,
+// the first of each: the baseline may lack what such a file hides.
+func warnUnrecorded(w io.Writer, items []diagnostic.Item) {
+	seen := map[string]bool{}
+	for _, it := range items {
+		if !baseline.Recordable(it.Rule) && !seen[it.Path] {
+			seen[it.Path] = true
+			fmt.Fprintf(w, "custos: %s:%d: %s [%s], not recorded\n", it.Path, it.Line, it.Message, it.Rule)
+		}
+	}
 }
 
 var failRank = map[string]int{"info": 1, "warning": 2, "error": 3}

@@ -35,6 +35,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `--config` fails (exit 2) when it names neither a directory nor a
   `custos.json`, and a baseline fails when its `version` is not 1. Both were
   accepted and ignored. A baseline without findings holds `[]`, not `null`.
+- `custos fix` and `analyse --generate-baseline` name on stderr the files
+  that do not parse, whose findings may be missing. The exit code is the same.
 
 ## [0.3.7] - 2026-12-19
 
