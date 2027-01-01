@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io/fs"
@@ -196,10 +197,9 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 						if strings.HasPrefix(name, vendor+"/") {
 							continue
 						}
-						// Resolved by name, as root follows no absolute link.
 						if strings.HasSuffix(name, ".php") {
-							if to, ok := linkTarget(root.Name(), filepath.Join(root.Name(), name)); ok {
-								targets = append(targets, filepath.ToSlash(to))
+							if to, ok := linkedFile(root, name); ok {
+								targets = append(targets, to)
 							}
 						}
 						// What it leads to may be a directory or, by its name, a
@@ -251,14 +251,64 @@ func discover(ctx context.Context, root *os.Root, cfg *config.Config, patterns [
 	}
 	l.own, l.selected, l.php = sorted(own), sorted(selected), sorted(php)
 	sort.Strings(l.vendor)
-	// The command line indexes a link to a PHP file, and any code may require
-	// it: a target left out may declare any name.
+	// Any code may require a link to a PHP file: a target left out may
+	// declare any name.
 	for _, to := range targets {
 		if _, listed := slices.BinarySearch(l.vendor, to); !own[to] && !listed {
 			l.links--
 		}
 	}
 	return l, nil
+}
+
+// maxLinks bounds the symlinks followed from one name, as systems do.
+const maxLinks = 40
+
+// linkedFile returns the file the symlink name leads to, relative to root,
+// and false when it leads to none. The file is "" when it lies, or may lie,
+// outside root: such a target is never looked at, as a path outside may be
+// on a file system that does not answer.
+func linkedFile(root *os.Root, name string) (string, bool) {
+	at, left := "", strings.Split(name, "/")
+	for links := 0; len(left) > 0; {
+		part := left[0]
+		left = left[1:]
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			if at == "" {
+				return "", true
+			}
+			if at = path.Dir(at); at == "." {
+				at = ""
+			}
+			continue
+		}
+		next := path.Join(at, part)
+		info, err := root.Lstat(next)
+		if err != nil {
+			return "", false
+		}
+		if info.Mode()&os.ModeSymlink == 0 {
+			at = next
+			continue
+		}
+		to, err := root.Readlink(next)
+		if links++; err != nil || links > maxLinks {
+			return "", false
+		}
+		if filepath.IsAbs(to) {
+			// Fails between two Windows drives.
+			if to, err = filepath.Rel(root.Name(), to); err != nil || !filepath.IsLocal(to) {
+				return "", true
+			}
+			at = ""
+		}
+		left = append(strings.Split(filepath.ToSlash(to), "/"), left...)
+	}
+	info, err := root.Lstat(cmp.Or(at, "."))
+	return at, err == nil && info.Mode().IsRegular()
 }
 
 // excluded reports whether rel, a slash-separated directory path below a

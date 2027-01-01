@@ -127,8 +127,9 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 	link("lib/up.php", "chain.php")
 	link("../lib", "tools/lib")
 	link("tools/lib/up.php", "through.php")
-	link(filepath.Join(t.TempDir(), "gone.php"), "gone.php")
-	link(t.TempDir(), "directory.php")
+	link("lib/../storage/./gone.php", "gone.php")
+	link("storage", "directory.php")
+	link("loop.php", "loop.php")
 	if w := world(); !w.Complete {
 		t.Error("links to indexed files, or to none: incomplete")
 	}
@@ -136,6 +137,8 @@ func TestSnapshotLinksKeepTheWorldComplete(t *testing.T) {
 		"excluded.php":     "generated/c.php",
 		"lib/excluded.php": "../generated/c.php",
 		"absolute2.php":    filepath.Join(dir, "generated", "c.php"),
+		"climbing.php":     "../c.php",
+		"outside.php":      filepath.Join(t.TempDir(), "c.php"),
 	} {
 		link(target, name)
 		if w := world(); w.Complete {
