@@ -18,3 +18,7 @@ $refs = [&$s[1]];
 // A whole-array existence call already makes the statement unsupported.
 preg_match("/^(a)?b$/", "b", $t);
 echo array_key_exists(1, $t) ? $t[1] : 'none';
+
+// Recent PCRE2 releases read {,2} as a quantifier, older ones as text.
+preg_match('/a{,2}(b)?/', 'aab a{,2}', $u);
+echo $u[1];

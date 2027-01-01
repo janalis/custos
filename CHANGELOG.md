@@ -20,6 +20,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   in calls that never return inside a `try`, `switch`, `finally` or
   `do`-`while`, and such a guard narrows the variables it tests, as one
   ending in `exit` does.
+- OptionalRegexCaptureReadWithoutNullFlag no longer judges a pattern with a
+  quantifier such as `{,2}`, which PCRE releases read differently.
 
 ## [0.3.7] - 2026-12-19
 

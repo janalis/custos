@@ -2,9 +2,6 @@
 package optionalregexcapturereadwithoutnullflag
 
 import (
-	"regexp"
-	"strings"
-
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
@@ -46,7 +43,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 			return
 		}
 	}
-	matches, captures, known := semanticquery.LiteralRegexMatches(ctx, c, computeMatches)
+	matches, captures, known := semanticquery.LiteralRegexMatches(ctx, c)
 	if !known || len(matches) == 0 || index > int64(captures) {
 		return
 	}
@@ -60,60 +57,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	ctx.ReportNode(fetch, message)
-}
-
-func computeMatches(ctx *analysis.Context, c *syntax.FuncCall) ([][]int, int, bool) {
-	if offset := semanticquery.CallArgument(c.Args, 4, "offset"); offset != nil {
-		n, known := semanticquery.NativeInt(ctx, offset)
-		if !known || n != 0 {
-			return nil, 0, false
-		}
-	}
-	pattern, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(c.Args, 0, "pattern"))
-	if !known || len(pattern) > 32768 || len(pattern) < 2 {
-		return nil, 0, false
-	}
-	count, known := semanticquery.NativeRegexCaptures(pattern)
-	if !known {
-		return nil, 0, false
-	}
-	end := strings.LastIndexByte(pattern, pattern[0])
-	if end != len(pattern)-1 {
-		return nil, 0, false
-	}
-	body := pattern[1:end]
-	if strings.Contains(body, "(?") {
-		return nil, 0, false
-	}
-	for i := 0; i < len(body); i++ {
-		if body[i] == '\\' {
-			i++
-			if i == len(body) || !strings.ContainsRune("dDwW\\.[](){}?*+^$|-", rune(body[i])) {
-				return nil, 0, false
-			}
-		}
-	}
-	subject, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(c.Args, 1, "subject"))
-	if !known || len(subject) > 32768 || strings.ContainsAny(subject, "\r\n") {
-		return nil, 0, false
-	}
-	for _, b := range []byte(subject) {
-		if b >= 128 {
-			return nil, 0, false
-		}
-	}
-	re, err := regexp.Compile(body)
-	if err != nil {
-		return nil, 0, false
-	}
-	if re.MatchString("") {
-		return nil, 0, false
-	}
-	matches := re.FindAllStringSubmatchIndex(subject, 1024)
-	if len(matches) == 1024 {
-		return nil, 0, false
-	}
-	return matches, count, true
 }
 
 // guarded reports reads that cannot observe the absent capture: existence

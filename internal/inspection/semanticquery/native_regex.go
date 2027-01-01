@@ -1,6 +1,7 @@
 package semanticquery
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -16,15 +17,86 @@ type regexMatches struct {
 	known    bool
 }
 
-// LiteralRegexMatches returns compute(ctx, c), the match offsets, capture
-// count and known flag a rule derives from a regex call with literal
-// arguments, computed once per rule and call.
-func LiteralRegexMatches(ctx *analysis.Context, c *syntax.FuncCall, compute func(*analysis.Context, *syntax.FuncCall) ([][]int, int, bool)) ([][]int, int, bool) {
+// LiteralRegexMatches returns the submatch offsets of every match, and the
+// number of capturing groups, of a preg_match() or preg_match_all() call
+// whose pattern and subject are known and for which RE2 and every PCRE2
+// release agree; known is false otherwise. Computed once per rule and call.
+func LiteralRegexMatches(ctx *analysis.Context, c *syntax.FuncCall) (matches [][]int, captures int, known bool) {
 	facts := ctx.Memo("regex:"+strconv.FormatUint(uint64(c.Span().Start), 10), func() any {
-		matches, captures, known := compute(ctx, c)
+		matches, captures, known := computeRegexMatches(ctx, c)
 		return regexMatches{matches, captures, known}
 	}).(regexMatches)
 	return facts.matches, facts.captures, facts.known
+}
+
+func computeRegexMatches(ctx *analysis.Context, c *syntax.FuncCall) ([][]int, int, bool) {
+	if offset := CallArgument(c.Args, 4, "offset"); offset != nil {
+		n, known := NativeInt(ctx, offset)
+		if !known || n != 0 {
+			return nil, 0, false
+		}
+	}
+	pattern, known := NativeString(ctx, CallArgument(c.Args, 0, "pattern"))
+	if !known || len(pattern) > 32768 || len(pattern) < 2 {
+		return nil, 0, false
+	}
+	count, known := NativeRegexCaptures(pattern)
+	if !known {
+		return nil, 0, false
+	}
+	end := strings.LastIndexByte(pattern, pattern[0])
+	if end != len(pattern)-1 {
+		return nil, 0, false
+	}
+	body := pattern[1:end]
+	if strings.Contains(body, "(?") {
+		return nil, 0, false
+	}
+	for i := 0; i < len(body); i++ {
+		if body[i] == '{' && versionDependentBrace(body[i:]) {
+			return nil, 0, false
+		}
+		if body[i] == '\\' {
+			i++
+			if i == len(body) || !strings.ContainsRune("dDwW\\.[](){}?*+^$|-", rune(body[i])) {
+				return nil, 0, false
+			}
+		}
+	}
+	subject, known := NativeString(ctx, CallArgument(c.Args, 1, "subject"))
+	if !known || len(subject) > 32768 || strings.ContainsAny(subject, "\r\n") {
+		return nil, 0, false
+	}
+	for _, b := range []byte(subject) {
+		if b >= 128 {
+			return nil, 0, false
+		}
+	}
+	re, err := regexp.Compile(body)
+	if err != nil {
+		return nil, 0, false
+	}
+	if re.MatchString("") {
+		return nil, 0, false
+	}
+	matches := re.FindAllStringSubmatchIndex(subject, 1024)
+	if len(matches) == 1024 {
+		return nil, 0, false
+	}
+	return matches, count, true
+}
+
+var (
+	looseBrace  = regexp.MustCompile(`^\{[ \t\d,]*\}`)
+	strictBrace = regexp.MustCompile(`^\{\d+(,\d*)?\}$`)
+)
+
+// versionDependentBrace reports whether the unescaped brace opening rest is
+// read as a quantifier by some PCRE2 releases and as literal text by others
+// (and by RE2): a missing minimum such as {,2}, or blanks inside the braces.
+func versionDependentBrace(rest string) bool {
+	group := looseBrace.FindString(rest)
+	return group != "" && !strictBrace.MatchString(group)
 }
 
 // NativeRegexCaptures counts ordinary and named groups in a conservative
