@@ -15,7 +15,21 @@ name: perf-isolated
 # is also timed on a copy of laravel with every Complexity rule enabled;
 # -f editor_edit=declaration makes each edit declare a function (both
 # binaries then run the candidate's benchmark).
+# With -f gate=true the run fails when a corpus and mode costs over 5% more
+# CPU than base (tools/perfgate). The release workflow calls it that way
+# before it publishes, against the latest tag (an empty base).
 on:
+  workflow_call:
+    inputs:
+      base:
+        type: string
+        default: ""
+      output:
+        type: string
+        default: same
+      gate:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       base:
@@ -42,6 +56,10 @@ on:
         type: choice
         options: [comment, declaration]
         default: comment
+      gate:
+        description: Fail when the candidate costs over 5% more CPU than base
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -66,6 +84,10 @@ jobs:
         env:
           BASE_REF: ${{ inputs.base }}
         run: |
+          if [ -z "$BASE_REF" ]; then
+            BASE_REF=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          fi
+          echo "Comparing with $BASE_REF"
           base=$(git rev-parse --verify --quiet "$BASE_REF^{commit}" || git rev-parse --verify "origin/$BASE_REF^{commit}")
           git worktree add --detach "$RUNNER_TEMP/custos-base" "$base"
           make build
@@ -211,6 +233,15 @@ jobs:
           go tool pprof -sample_index=alloc_space -top -nodecount=40 "$RUNNER_TEMP/format.test" "$out/format.mem" > "$out/format-alloc-top.txt" 2>&1
           head -50 "$out/laravel-cpu-top.txt"
           head -40 "$out/format-cpu-top.txt"
+      - name: Judge the CPU time
+        run: |
+          set +e
+          go run ./tools/perfgate > "$RUNNER_TEMP/perfgate.md"
+          rc=$?
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/perfgate.md"
+          if [ "$GATE" = true ]; then exit "$rc"; fi
+        env:
+          GATE: ${{ inputs.gate }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

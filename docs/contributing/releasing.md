@@ -11,16 +11,20 @@ Run **Actions → release → Run workflow** on `main` with a version: `X.Y.Z`,
 or `patch` / `minor` / `major` to bump the latest tag. Tick *dry run* to
 build everything without publishing. The workflow:
 
-1. runs `make verify GOLANGCI= MDLINT=` (golangci-lint and markdownlint run
+1. compares the CPU time of `analyse`, `fix` and `format` with the latest tag
+   on three projects (the `perf-isolated` workflow) and stops when one rose by
+   more than 5%, beyond the spread of its runs. Its summary shows the table.
+   For a cost you accept, explain it in the changelog and tick *skip_perf*;
+2. runs `make verify GOLANGCI= MDLINT=` (golangci-lint and markdownlint run
    in CI on every push instead);
-2. runs `tools/relprep`, which turns `[Unreleased]` into `[X.Y.Z] - <date>`,
+3. runs `tools/relprep`, which turns `[Unreleased]` into `[X.Y.Z] - <date>`,
    pins the version in the Composer launcher (`composer/custos`) and extracts
    the release notes; then commits `Release vX.Y.Z`, tags it and pushes;
-3. runs goreleaser (`.goreleaser.yaml`): archives, bare binaries and
+4. runs goreleaser (`.goreleaser.yaml`): archives, bare binaries and
    `SHA256SUMS` on the GitHub release, and the cask in
    `janalis/homebrew-tap`;
-4. lets Packagist pick up the tag (and pings it when its secrets are set);
-5. rebuilds and deploys this documentation site, so the changelog and the
+5. lets Packagist pick up the tag (and pings it when its secrets are set);
+6. rebuilds and deploys this documentation site, so the changelog and the
    version in the navigation bar are current.
 
 Release notes join the changelog's source-wrapped prose while preserving lists,

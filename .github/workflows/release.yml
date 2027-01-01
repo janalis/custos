@@ -14,12 +14,28 @@ on:
         description: "Build everything, publish nothing"
         type: boolean
         default: false
+      skip_perf:
+        description: "Release without comparing its speed with the last release (an accepted cost)"
+        type: boolean
+        default: false
 concurrency: release
 permissions:
   contents: write
 jobs:
+  # Fails when a command costs over 5% more CPU than the last release.
+  perf:
+    if: github.ref == 'refs/heads/main' && !inputs.skip_perf
+    permissions:
+      contents: read
+    uses: ./.github/workflows/perf-isolated.yml
+    with:
+      output: own
+      gate: true
+
   prepare:
-    if: github.ref == 'refs/heads/main'
+    needs: perf
+    # A skipped comparison does not stop the release, a failed one does.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.perf.result == 'success' || inputs.skip_perf) }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.relprep.outputs.version }}
@@ -64,6 +80,7 @@ jobs:
   # without cutting the release again.
   publish:
     needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +126,7 @@ jobs:
   # Refresh the documentation site (changelog, version in the nav).
   docs:
     needs: [prepare, publish]
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !cancelled() && needs.publish.result == 'success' && !inputs.dry_run }}
     permissions:
       contents: read
       pages: write
