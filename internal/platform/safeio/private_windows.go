@@ -10,7 +10,8 @@ import (
 )
 
 // PrivateDirectory checks the Windows ACL instead of POSIX permission bits.
-// Only the current user, SYSTEM and administrators may have allow entries.
+// Only the current user, SYSTEM and administrators may own it or have allow
+// entries: what an elevated process creates belongs to the administrators.
 func PrivateDirectory(path string, info os.FileInfo) bool {
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return false
@@ -24,7 +25,13 @@ func PrivateDirectory(path string, info os.FileInfo) bool {
 		return false
 	}
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
-	if err != nil || !windows.EqualSid(owner, user.User.Sid) {
+	if err != nil {
+		return false
+	}
+	trusted := func(sid *windows.SID) bool {
+		return windows.EqualSid(sid, user.User.Sid) || sid.String() == "S-1-5-18" || sid.String() == "S-1-5-32-544"
+	}
+	if !trusted(owner) {
 		return false
 	}
 	acl, _, err := sd.DACL()
@@ -42,8 +49,7 @@ func PrivateDirectory(path string, info os.FileInfo) bool {
 		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE {
 			return false
 		}
-		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
-		if !windows.EqualSid(sid, user.User.Sid) && sid.String() != "S-1-5-18" && sid.String() != "S-1-5-32-544" {
+		if !trusted((*windows.SID)(unsafe.Pointer(&ace.SidStart))) {
 			return false
 		}
 	}
