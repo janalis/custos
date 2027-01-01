@@ -22,7 +22,7 @@ func TestAnalysisStatusReasonsAreStable(t *testing.T) {
 func TestDocumentStatusChangesArePublished(t *testing.T) {
 	useRules(t, filereadfailureunchecked.New())
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/custos-incomplete.php"
 	cl.open(uri, `<?php function example($path,$code){$body=file_get_contents($path);eval($code);strlen($body);}`)
 	cl.logContaining("analysis incomplete")

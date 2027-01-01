@@ -142,7 +142,7 @@ func mustString(id int) string { b, _ := json.Marshal(id); return string(b) }
 func TestServerRoundTrip(t *testing.T) {
 	cl := startServer(t)
 	res := cl.call(1, "initialize", map[string]any{
-		"rootUri":      "file://" + t.TempDir(),
+		"rootUri":      pathURI(t.TempDir()),
 		"capabilities": map[string]any{"textDocument": map[string]any{"codeAction": map[string]any{"resolveSupport": map[string]any{"properties": []string{"edit"}}}}},
 	})
 	if res.Error != nil {
@@ -206,7 +206,7 @@ func TestServerRealRules(t *testing.T) {
 	registryOverride, registry = catalogue.All, catalogue.All
 	defer func() { registryOverride = nil }()
 	cl := startServer(t)
-	if res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": map[string]any{}}); res.Error != nil {
+	if res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": map[string]any{}}); res.Error != nil {
 		t.Fatal(res.Error)
 	}
 	uri := "file:///tmp/real.php"
@@ -273,7 +273,7 @@ func TestWatchedFilesUpdateIndex(t *testing.T) {
 	}
 	cl := startServer(t)
 	res := cl.call(1, "initialize", map[string]any{
-		"rootUri":      "file://" + dir,
+		"rootUri":      pathURI(dir),
 		"capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}},
 	})
 	if res.Error != nil {
@@ -285,7 +285,7 @@ func TestWatchedFilesUpdateIndex(t *testing.T) {
 	if reg := cl.wait("client/registerCapability"); !strings.Contains(string(reg.Params), "**/*.php") || !strings.Contains(string(reg.Params), "**/*.json") || !strings.Contains(string(reg.Params), `{"globPattern":"**/*","kind":5}`) {
 		t.Fatalf("registration: %s", reg.Params)
 	}
-	uri := "file://" + main
+	uri := pathURI(main)
 	_ = cl.c.notify("textDocument/didOpen", map[string]any{"textDocument": map[string]any{"uri": uri, "languageId": "php", "version": 1, "text": "<?php\nhelper();\n"}})
 	waitDiags := func(want int) {
 		t.Helper()
@@ -311,16 +311,16 @@ func TestWatchedFilesUpdateIndex(t *testing.T) {
 	if err := os.WriteFile(helper, []byte("<?php\nfunction helper() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + helper, "type": 1}}})
+	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(helper), "type": 1}}})
 	waitDiags(0)
 	_ = os.Remove(helper)
-	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + helper, "type": 3}}})
+	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(helper), "type": 3}}})
 	waitDiags(1)
 }
 
 func TestDiagnosticDataRoundTrip(t *testing.T) {
 	cl := startServer(t)
-	if res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": map[string]any{}}); res.Error != nil {
+	if res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": map[string]any{}}); res.Error != nil {
 		t.Fatal(res.Error)
 	}
 	uri := "file:///tmp/data.php"
@@ -352,8 +352,8 @@ func TestStartedServerEndsItsWorkWithTheTest(t *testing.T) {
 		useRules(t, repeatedunicodeprefixscan.New())
 		cl := startServer(t)
 		srv = cl.srv
-		cl.initialize(map[string]any{"rootUri": "file://" + root})
-		uri := "file://" + filepath.Join(root, "a.php")
+		cl.initialize(map[string]any{"rootUri": pathURI(root)})
+		uri := pathURI(filepath.Join(root, "a.php"))
 		cl.open(uri, `<?php function f(string $t){for($i=0;$i<strlen($t);$i++){echo substr($t,0,$i);}}`)
 		cl.change(uri, 2, `<?php function g(){}`)
 	})

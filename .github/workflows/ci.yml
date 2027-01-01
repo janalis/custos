@@ -32,6 +32,26 @@ jobs:
       - run: npm ci --prefix docs
       - run: make verify
 
+  # What depends on the system: paths, file URIs, permissions. The other
+  # packages assume Unix permissions and error texts in their tests.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./internal/editor/... ./internal/platform/safeio ./internal/output/... ./internal/fixing/... ./internal/format/... ./internal/php/...
+      - name: Run the binary
+        shell: bash
+        run: |
+          go build -o bin/custos.exe ./cmd/custos
+          ./bin/custos.exe analyse --no-cache --fail-on never internal/inspection/rules/nestednotoperators/testdata | grep NestedNotOperators
+          # Starts, then ends with its input.
+          ./bin/custos.exe mcp --root . < /dev/null
+
   # Release packaging: goreleaser config, composer.json and the Composer
   # launcher (download, checksum check, exit code passthrough).
   dist:

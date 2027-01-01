@@ -95,7 +95,7 @@ func TestHostileFrames(t *testing.T) {
 		t.Fatalf("wrong types: %+v", e)
 	}
 	// still serving
-	if res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": map[string]any{}}); res.Error != nil {
+	if res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": map[string]any{}}); res.Error != nil {
 		t.Fatal(res.Error)
 	}
 	if res := cl.call(2, "no/such/method", nil); res.Error == nil || res.Error.Code != codeMethodNotFound {
@@ -105,7 +105,7 @@ func TestHostileFrames(t *testing.T) {
 
 func TestHostileRequests(t *testing.T) {
 	cl, _ := startRaw(t)
-	if res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": map[string]any{}}); res.Error != nil {
+	if res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": map[string]any{}}); res.Error != nil {
 		t.Fatal(res.Error)
 	}
 	uri := "file:///tmp/h.php"
@@ -187,7 +187,7 @@ func TestBadFramingEnds(t *testing.T) {
 
 func TestOversizedDocument(t *testing.T) {
 	cl, _ := startRaw(t)
-	if res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": map[string]any{}}); res.Error != nil {
+	if res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": map[string]any{}}); res.Error != nil {
 		t.Fatal(res.Error)
 	}
 	text := "<?php\n" + strings.Repeat(";", 11<<20)

@@ -68,7 +68,7 @@ func TestFindingsMatchCommandLine(t *testing.T) {
 	}
 	s.buildIndex()
 	src, _ := os.ReadFile(entry)
-	uri := "file://" + entry
+	uri := pathURI(entry)
 	s.docs[uri] = &document{uri: uri, path: entry, text: src, lines: syntax.NewLineIndex(src), analyzed: -1}
 	s.analyzeNow(uri)
 	if got := render(s.docs[uri].findings); got != want {

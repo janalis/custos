@@ -84,7 +84,7 @@ func TestSeverityChangeKeepsTheSummaryBuild(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.mu.Lock()
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
 	s.mu.Unlock()

@@ -19,8 +19,8 @@ func TestUnsavedSinkProjectionsAndDispatchRefresh(t *testing.T) {
 		}
 		outer := filepath.Join(root, caller)
 		inner := filepath.Join(root, callee)
-		s.docs["file://"+outer] = &document{path: outer, text: []byte(`<?php function invoke($rows){inner($rows);} function dispatch(C $o,$text){$o->send($text);}`)}
-		uri := "file://" + inner
+		s.docs[pathURI(outer)] = &document{path: outer, text: []byte(`<?php function invoke($rows){inner($rows);} function dispatch(C $o,$text){$o->send($text);}`)}
+		uri := pathURI(inner)
 		for i, tc := range []struct {
 			inner, main string
 			want        int

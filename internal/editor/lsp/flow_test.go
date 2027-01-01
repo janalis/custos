@@ -34,7 +34,7 @@ func TestWorkspaceFlowRefreshesDiskAndUnsavedBuffer(t *testing.T) {
 	}
 	check(1)
 	initial := s.flow
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: []byte("<?php function invoke($arg) { return $arg; }")}
 	if !s.reindexDoc(uri) {
 		t.Fatal("unsaved wrapper not indexed")
@@ -92,9 +92,9 @@ func TestInitialIndexPreservesPreviouslyOpenedFlowBuffers(t *testing.T) {
 			if !s.beginIndexing() {
 				t.Fatal("flow inspection did not request initial indexing")
 			}
-			mainURI := "file://" + filepath.Join(dir, "main.php")
+			mainURI := pathURI(filepath.Join(dir, "main.php"))
 			s.open(didOpenParams{TextDocument: textDocumentItem{URI: mainURI, LanguageID: "php", Version: 1, Text: "<?php invoke($_GET['command']);"}})
-			s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + path, LanguageID: "php", Version: 1, Text: tc.buffer}})
+			s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(path), LanguageID: "php", Version: 1, Text: tc.buffer}})
 			s.mu.Lock()
 			published := s.index != nil
 			s.mu.Unlock()

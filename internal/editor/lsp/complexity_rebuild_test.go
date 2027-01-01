@@ -42,7 +42,7 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 		reused = append(reused, prev != nil)
 		return original(prev, scope, exclude, sources, opt, ix, php)
 	}
-	uri := "file://" + caller
+	uri := pathURI(caller)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: source}})
 	s.reflow(uri)
 	if builds != 1 {
@@ -50,7 +50,7 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 	}
 	// Documents edited before one pause share one rebuild.
 	other := filepath.Join(root, "other.php")
-	otherURI := "file://" + other
+	otherURI := pathURI(other)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: otherURI, LanguageID: "php", Version: 1, Text: `<?php function other(){}`}})
 	for _, u := range []string{uri, otherURI} {
 		s.mu.Lock()
@@ -77,7 +77,7 @@ func TestComplexityScopeRebuiltOnlyWhenInputsChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	reused = nil
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "helper.php"), Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "helper.php")), Type: 1}})
 	if builds == 0 || reused[0] {
 		t.Fatal("an on-disk change kept the old scope", reused)
 	}
@@ -108,7 +108,7 @@ func TestSavedDocumentKeepsIncrementalView(t *testing.T) {
 		reused = append(reused, prev != nil)
 		return original(prev, scope, exclude, sources, opt, ix, php)
 	}
-	uri := "file://" + caller
+	uri := pathURI(caller)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: source}})
 	s.reflow(uri)
 	edit := func(text string) {
@@ -155,7 +155,7 @@ func TestDiskChangesWithinTheViewUpdateIt(t *testing.T) {
 		reused = append(reused, prev != nil)
 		return original(prev, scope, exclude, sources, opt, ix, php)
 	}
-	uri := "file://" + caller
+	uri := pathURI(caller)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: source}})
 	s.reflow(uri)
 	last := func() bool { return len(reused) > 0 && reused[len(reused)-1] }
@@ -163,7 +163,7 @@ func TestDiskChangesWithinTheViewUpdateIt(t *testing.T) {
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 2}})
+		s.watchedFilesChanged([]fileChange{{URI: pathURI(path), Type: 2}})
 	}
 	write(helper, `<?php function decode(string $text){ /* edited */ return \mb_strlen($text);}`)
 	if !last() {
@@ -199,7 +199,7 @@ func TestDiskChangesWithinTheViewUpdateIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	generation := s.diskGeneration
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + legacy, Type: 3}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(legacy), Type: 3}})
 	if s.diskGeneration == generation {
 		t.Fatal("a folder event was not counted")
 	}

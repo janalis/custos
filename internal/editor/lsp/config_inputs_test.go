@@ -75,7 +75,7 @@ func TestProjectVersionFilesConfigure(t *testing.T) {
 				t.Fatal("the edit's value before it: not the case tested")
 			}
 			writeTree(t, dir, tc.edit)
-			s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, tc.changed), Type: 2}})
+			s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, tc.changed)), Type: 2}})
 			waitFor(t, s, tc.changed+" edited: configuration not taken again", func() bool { return tc.holds(s) })
 		})
 	}
@@ -92,7 +92,7 @@ func TestComposerEditKeepingTheVersionsKeepsTheConfiguration(t *testing.T) {
 	cfg := s.cfg
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.1"}, "scripts": {"test": "phpunit"}}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cfg != cfg {
@@ -127,7 +127,7 @@ func TestComposerDeletedMovesTheRoot(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "composer.json")); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 3}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 3}})
 	waitFor(t, s, "composer.json deleted: root kept", func() bool { return s.cfg.Root == top })
 }
 
@@ -146,7 +146,7 @@ func TestVersionEditWithAFailingConfigurationConfiguresNothing(t *testing.T) {
 		t.Fatal("configuration loads: not the case tested")
 	}
 	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.3"}}`})
-	if refresh, _, _ := s.applyInputs([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}); refresh {
+	if refresh, _, _ := s.applyInputs([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}}); refresh {
 		t.Error("documents analyzed again")
 	}
 	if strings.Contains(log.String(), "configuration:") {
@@ -163,7 +163,7 @@ func TestVersionEditLoadingAConfigurationConfigures(t *testing.T) {
 	s.engine, s.cfg = nil, nil // as after a failed configuration
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{".php-version": "8.3\n"})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, ".php-version")), Type: 1}})
 	waitFor(t, s, "configuration not taken", func() bool { return s.cfg != nil })
 }
 
@@ -177,7 +177,7 @@ func TestHalfWrittenComposerJSONConfiguresNothing(t *testing.T) {
 	cfg := s.cfg
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.2",`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}})
 	s.mu.Lock()
 	kept := s.cfg == cfg
 	s.mu.Unlock()
@@ -185,7 +185,7 @@ func TestHalfWrittenComposerJSONConfiguresNothing(t *testing.T) {
 		t.Fatal("configured for a half-written composer.json")
 	}
 	writeTree(t, dir, map[string]string{"composer.json": `{"require": {"php": "^8.3"}}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}})
 	waitFor(t, s, "composer.json fixed: not configured", func() bool { return s.cfg.PHP == v83(t) })
 }
 
@@ -205,7 +205,7 @@ func TestInvalidComposerJSONKeepsOtherVersionEdits(t *testing.T) {
 	writeTree(t, dir, map[string]string{"composer.json": `{"require": {`, ".php-version": "7.4\n"})
 	s := whiteBox(t, dir, io.Discard)
 	writeTree(t, dir, map[string]string{".php-version": "8.3\n"})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, ".php-version")), Type: 2}})
 	waitFor(t, s, ".php-version edited: not configured", func() bool { return s.cfg.PHP == v83(t) })
 }
 
@@ -217,8 +217,8 @@ func TestHalfWrittenComposerJSONKeepsTheBatchsOtherVersionEdits(t *testing.T) {
 	s := whiteBox(t, dir, io.Discard)
 	writeTree(t, dir, map[string]string{"composer.json": `{"require": {`, ".php-version": "8.3\n"})
 	s.watchedFilesChanged([]fileChange{
-		{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2},
-		{URI: "file://" + filepath.Join(dir, ".php-version"), Type: 2},
+		{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2},
+		{URI: pathURI(filepath.Join(dir, ".php-version")), Type: 2},
 	})
 	waitFor(t, s, ".php-version edited with composer.json: not configured", func() bool { return s.cfg.PHP == v83(t) })
 }

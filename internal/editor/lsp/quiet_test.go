@@ -24,7 +24,7 @@ func TestQuietWaitsForAFiredTimer(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + filepath.Join(root, "a.php")
+	uri := pathURI(filepath.Join(root, "a.php"))
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php"}})
 	waitFileChanges(t, s)
 	slot := acquireSlot
@@ -96,7 +96,7 @@ func TestEditWithoutFlowAnalyzesTheDocumentOnce(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + filepath.Join(root, "a.php")
+	uri := pathURI(filepath.Join(root, "a.php"))
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php"}})
 	waitFileChanges(t, s)
 	slot := acquireSlot
@@ -158,7 +158,7 @@ func TestRefreshAfterEditsKeepsOnlyAStandingAnalysis(t *testing.T) {
 			}
 			s.buildIndex()
 			waitFileChanges(t, s)
-			a, b := "file://"+filepath.Join(root, "a.php"), "file://"+filepath.Join(root, "b.php")
+			a, b := pathURI(filepath.Join(root, "a.php")), pathURI(filepath.Join(root, "b.php"))
 			for _, uri := range []string{a, b} {
 				s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php"}})
 			}

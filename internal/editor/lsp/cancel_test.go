@@ -56,7 +56,7 @@ func TestSupersededWorkIsDropped(t *testing.T) {
 		t.Fatal("a superseded build was published")
 	}
 
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: append(append([]byte(nil), source...), " // edited"...)}
 	s.setFlowUpdater(func(ctx context.Context, b *project.FlowBuild, changed map[string][]byte, ix *index.Index, _ *index.Change) (*project.FlowBuild, bool) {
 		s.supersede()
@@ -77,10 +77,10 @@ func TestReindexOfNoDocumentOrNoIndexDoesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
-	if s.reindexDoc("file://" + filepath.Join(root, "closed.php")) {
+	if s.reindexDoc(pathURI(filepath.Join(root, "closed.php"))) {
 		t.Fatal("a document that is not open was refreshed")
 	}
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: []byte(`<?php // edited`)}
 	if s.index != nil {
 		t.Fatal("the index exists before any build")

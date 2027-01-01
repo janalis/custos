@@ -34,7 +34,7 @@ func (riskyRule) Check(ctx *analysis.Context, n syntax.Node) {
 func TestRiskyFixesLabeledNotPreferred(t *testing.T) {
 	useRules(t)
 	cl := startServerWith(t, []analysis.Rule{riskyRule{}})
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/risky.php"
 	cl.open(uri, "<?php\n;\n")
 	cl.diagsFor(uri)
@@ -60,7 +60,7 @@ func TestFixAllAllowRisky(t *testing.T) {
 	useRules(t)
 	for _, allow := range []bool{false, true} {
 		cl := startServerWith(t, []analysis.Rule{riskyRule{}})
-		cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": map[string]any{"allowRisky": allow}})
+		cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir()), "initializationOptions": map[string]any{"allowRisky": allow}})
 		uri := "file:///tmp/risky.php"
 		cl.open(uri, "<?php\n;\n")
 		cl.diagsFor(uri)

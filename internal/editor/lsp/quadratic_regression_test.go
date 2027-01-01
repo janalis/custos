@@ -29,8 +29,8 @@ func TestQuadraticRegressionUnsavedDependencyBodyRefreshesCaller(t *testing.T) {
 	}
 	useRules(t, repeatedunicodeprefixscan.New())
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + root})
-	callerURI, helperURI := "file://"+caller, "file://"+helper
+	cl.initialize(map[string]any{"rootUri": pathURI(root)})
+	callerURI, helperURI := pathURI(caller), pathURI(helper)
 	cl.open(helperURI, dependency)
 	cl.open(callerURI, source)
 	cl.diagsAt(callerURI, 1, 1)
@@ -53,7 +53,7 @@ func TestQuadraticRegressionRejectsStaleCostPublication(t *testing.T) {
 			}
 			s.engine = e
 			path := filepath.Join(root, "caller.php")
-			s.docs["file://"+path] = &document{path: path, text: []byte("<?php function f(){}")}
+			s.docs[pathURI(path)] = &document{path: path, text: []byte("<?php function f(){}")}
 			original := buildScanCosts
 			t.Cleanup(func() { buildScanCosts = original })
 			buildScanCosts = func(prev *complexity.ScanSnapshot, scope, exclude []string, sources map[string][]byte, opt syntax.Options, ix *index.Index, php phpversion.Version) *complexity.ScanSnapshot {
@@ -66,11 +66,11 @@ func TestQuadraticRegressionRejectsStaleCostPublication(t *testing.T) {
 				case "config":
 					s.cfg = nil
 				case "count":
-					delete(s.docs, "file://"+path)
+					delete(s.docs, pathURI(path))
 				case "path":
-					s.docs["file://"+path].path = filepath.Join(root, "other.php")
+					s.docs[pathURI(path)].path = filepath.Join(root, "other.php")
 				case "text":
-					s.docs["file://"+path].text = []byte("<?php function changed(){}")
+					s.docs[pathURI(path)].text = []byte("<?php function changed(){}")
 				case "disk":
 					s.diskGeneration++
 				}
@@ -95,8 +95,8 @@ func TestQuadraticRegressionWatchedDependencyBodyRefreshesCaller(t *testing.T) {
 	}
 	useRules(t, repeatedunicodeprefixscan.New())
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + root, "capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}}})
-	uri := "file://" + caller
+	cl.initialize(map[string]any{"rootUri": pathURI(root), "capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}}})
+	uri := pathURI(caller)
 	cl.open(uri, source)
 	cl.diagsAt(uri, 1, 1)
 	result := cl.call(20, "textDocument/codeAction", map[string]any{"textDocument": map[string]any{"uri": uri}, "range": map[string]any{"start": map[string]any{"line": 0, "character": 0}, "end": map[string]any{"line": 0, "character": len(source)}}, "context": map[string]any{"diagnostics": []any{}, "only": []string{"quickfix"}}})
@@ -107,7 +107,7 @@ func TestQuadraticRegressionWatchedDependencyBodyRefreshesCaller(t *testing.T) {
 	if err := os.WriteFile(helper, []byte(`<?php namespace Review; function decode(string $text){return \strlen($text);}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + helper, "type": 2}}}); err != nil {
+	if err := cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(helper), "type": 2}}}); err != nil {
 		t.Fatal(err)
 	}
 	cl.diagsAt(uri, 1, 0)
@@ -125,7 +125,7 @@ func TestQuadraticRegressionCostsSurviveConcurrentFlowPublication(t *testing.T) 
 	}
 	s.engine = e
 	path := filepath.Join(root, "caller.php")
-	s.docs["file://"+path] = &document{path: path, text: []byte("<?php function f(){}")}
+	s.docs[pathURI(path)] = &document{path: path, text: []byte("<?php function f(){}")}
 	original := buildScanCosts
 	t.Cleanup(func() { buildScanCosts = original })
 	var flowed *analysis.Engine

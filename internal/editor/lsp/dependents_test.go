@@ -404,7 +404,7 @@ func TestServerResettlesDependents(t *testing.T) {
 	// How the edit of a.php reaches the index.
 	vias := map[string]func(t *testing.T, s *Server, a, edited string){
 		"flow pause": func(t *testing.T, s *Server, a, edited string) {
-			uri := "file://" + a
+			uri := pathURI(a)
 			s.docs[uri] = &document{uri: uri, path: a, text: []byte(edited), revision: 1}
 			s.mu.Lock()
 			epoch := s.flowEpoch
@@ -418,7 +418,7 @@ func TestServerResettlesDependents(t *testing.T) {
 			}
 		},
 		"flow edit": func(t *testing.T, s *Server, a, edited string) {
-			uri := "file://" + a
+			uri := pathURI(a)
 			s.docs[uri] = &document{uri: uri, path: a, text: []byte(edited), revision: 1}
 			s.mu.Lock()
 			epoch := s.flowEpoch
@@ -450,7 +450,7 @@ func TestServerResettlesDependents(t *testing.T) {
 			}
 		},
 		"plain pause": func(t *testing.T, s *Server, a, edited string) {
-			uri := "file://" + a
+			uri := pathURI(a)
 			s.docs[uri] = &document{uri: uri, path: a, text: []byte(edited), revision: 1}
 			s.indexPlain(uri)
 		},
@@ -458,11 +458,11 @@ func TestServerResettlesDependents(t *testing.T) {
 			if err := os.WriteFile(a, []byte(edited), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			s.queueFileChanges([]fileChange{{URI: "file://" + a, Type: 2}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(a), Type: 2}})
 			waitFileChanges(t, s)
 		},
 		"rebuild holding the buffer": func(t *testing.T, s *Server, a, edited string) {
-			uri := "file://" + a
+			uri := pathURI(a)
 			s.docs[uri] = &document{uri: uri, path: a, text: []byte(edited), revision: 1}
 			if !s.beginIndexing() {
 				t.Fatal("index not requested")
@@ -527,11 +527,11 @@ func TestResettledDependentReadsItsBuffer(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	buri := "file://" + b
+	buri := pathURI(b)
 	s.docs[buri] = &document{uri: buri, path: b, text: []byte(`<?php namespace N; function b() { return strlen("x"); }`), revision: 1}
 	s.indexPlain(buri)
 	waitFileChanges(t, s)
-	auri := "file://" + a
+	auri := pathURI(a)
 	s.docs[auri] = &document{uri: auri, path: a, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
 	s.indexPlain(auri)
 	waitFileChanges(t, s)
@@ -567,7 +567,7 @@ func TestClosingATemplateResettlesDependents(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + view
+	uri := pathURI(view)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: `<?php namespace N; function strlen($s) { return "s"; }`}})
 	s.indexPlain(uri)
 	waitFileChanges(t, s)
@@ -607,7 +607,7 @@ func TestRebuildResettlesAnOpenDependent(t *testing.T) {
 		a: `<?php namespace N; function strlen($s) { return "s"; }`,
 		b: `<?php namespace N; function b() { return strlen("y"); }`,
 	} {
-		s.docs["file://"+path] = &document{uri: "file://" + path, path: path, text: []byte(text), revision: 1}
+		s.docs[pathURI(path)] = &document{uri: pathURI(path), path: path, text: []byte(text), revision: 1}
 	}
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
@@ -672,7 +672,7 @@ func TestBatchResettlesWhatADependentChanged(t *testing.T) {
 		a: `<?php namespace N; function strlen($s) { return "s"; } function other() { return trim(" "); }`,
 		b: `<?php namespace N; function b() { return strlen("x"); } function trim($s) { return 1; }`,
 	})
-	s.queueFileChanges([]fileChange{{URI: "file://" + a, Type: 2}, {URI: "file://" + b, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(a), Type: 2}, {URI: pathURI(b), Type: 2}})
 	waitFileChanges(t, s)
 	fresh := project.BuildIndex([]string{a, b, e}, s.cfg.Parse(), s.cfg.Infer())
 	s.mu.Lock()
@@ -704,7 +704,7 @@ func TestFlowBuildInstallingADeclarationChangeIsPublished(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	uri := "file://" + a
+	uri := pathURI(a)
 	s.mu.Lock()
 	s.docs[uri] = &document{uri: uri, path: a, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
 	built := s.flowBuild
@@ -738,7 +738,7 @@ func TestPauseSettlingFilesDiscardsItsUpdate(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	uri := "file://" + a
+	uri := pathURI(a)
 	s.mu.Lock()
 	s.docs[uri] = &document{uri: uri, path: a, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
 	epoch := s.flowEpoch
@@ -839,7 +839,7 @@ func TestClosingKeepsTheSavedFilesReturns(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + a
+	uri := pathURI(a)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: saved + ` function strlen($s) { return "s"; }`}})
 	s.indexPlain(uri)
 	s.close(uri)
@@ -876,7 +876,7 @@ func TestFlowBuildRecordsBuffersSettledAgain(t *testing.T) {
 		b: `<?php namespace N; function b() { return strlen("y"); }`,
 		c: `<?php namespace N; function strlen($s) { return "s"; }`,
 	} {
-		s.docs["file://"+p] = &document{uri: "file://" + p, path: p, text: []byte(text), revision: 1}
+		s.docs[pathURI(p)] = &document{uri: pathURI(p), path: p, text: []byte(text), revision: 1}
 	}
 	s.mu.Unlock()
 	s.refreshFlow()
@@ -909,10 +909,10 @@ func TestFlowBuildRecordsTheTextItBuilds(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	auri := "file://" + a
+	auri := pathURI(a)
 	s.mu.Lock()
 	s.docs[auri] = &document{uri: auri, path: a, text: []byte(tA), revision: 1}
-	s.docs["file://"+b] = &document{uri: "file://" + b, path: b, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
+	s.docs[pathURI(b)] = &document{uri: pathURI(b), path: b, text: []byte(`<?php namespace N; function strlen($s) { return "s"; }`), revision: 1}
 	s.mu.Unlock()
 	// Settling 0.php again, before a.php, an edit of a lands.
 	old := readChanged
@@ -991,7 +991,7 @@ func TestResettlePanicReleasesInstalls(t *testing.T) {
 	if err := os.WriteFile(a, []byte(`<?php namespace N; function strlen($s) { return "s"; }`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + a, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(a), Type: 2}})
 	waitFileChanges(t, s)
 	readChanged = old
 	done := make(chan struct{})
@@ -1101,7 +1101,7 @@ func TestDiskChangeCopiesNames(t *testing.T) {
 		}
 		return old(p)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(path), Type: 2}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	fs := s.index.Symbols(path)

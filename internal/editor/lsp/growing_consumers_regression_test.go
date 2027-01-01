@@ -21,8 +21,8 @@ func TestGrowingConsumersUnsavedDependencyBodyRefreshesCaller(t *testing.T) {
 	}
 	useRules(t, growingstringrescan.New())
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + root})
-	callerURI, helperURI := "file://"+caller, "file://"+helper
+	cl.initialize(map[string]any{"rootUri": pathURI(root)})
+	callerURI, helperURI := pathURI(caller), pathURI(helper)
 	cl.open(helperURI, dependency)
 	cl.open(callerURI, source)
 	cl.diagsAt(callerURI, 1, 1)

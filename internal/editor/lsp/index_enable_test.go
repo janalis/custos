@@ -32,7 +32,7 @@ func TestEnablingAnIndexRuleBuildsTheIndex(t *testing.T) {
 		t.Fatal("the rule disabled, an index needed: not the case tested")
 	}
 	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnnecessarySemicolon": {"enabled": true}}}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 	waitFor(t, s, "rule enabled: no index built", func() bool { return !s.indexing && s.index != nil })
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -76,7 +76,7 @@ func TestEnablingAFlowRuleBuildsTheSummaries(t *testing.T) {
 		t.Fatal("summaries without a flow rule: not the case tested")
 	}
 	writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 	waitFor(t, s, "flow rule enabled: no summaries built", func() bool { return s.flow != nil })
 }
 
@@ -89,7 +89,7 @@ func TestFixedConfigurationBuildsTheIndex(t *testing.T) {
 	s.engine, s.cfg, s.initialized = nil, nil, true // as after a failed configuration
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{"custos.json": `{}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 	waitFor(t, s, "configuration fixed: no index built", func() bool { return !s.indexing && s.index != nil })
 }
 
@@ -124,7 +124,7 @@ func TestEnablingAFlowRuleAnalyzesAtOnceAndAfter(t *testing.T) {
 	for name, enable := range map[string]func(s *Server, dir string){
 		"custos.json": func(s *Server, dir string) {
 			writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-			s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 		},
 		"put off": func(s *Server, dir string) { // as afterIndex queues it
 			writeTree(t, dir, map[string]string{"custos.json": `{"rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
@@ -163,7 +163,7 @@ func TestEnablingAFlowRuleAnalyzesAtOnceAndAfter(t *testing.T) {
 			}
 			s.buildIndex()
 			open := filepath.Join(dir, "a.php")
-			uri := "file://" + open
+			uri := pathURI(open)
 			text := []byte("<?php function f($x) { return $x; }")
 			s.mu.Lock()
 			s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
@@ -266,7 +266,7 @@ func TestFlowRuleEnabledWithAFailedBuildGetsSummaries(t *testing.T) {
 	failing = true
 	mu.Unlock()
 	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 	waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing })
 	waitFor(t, s, "flow rule enabled, build failed: no summaries built", func() bool { return s.flow != nil })
 }
@@ -345,7 +345,7 @@ func TestPutOffFlowRuleWithAWorldMovedBuildsOnce(t *testing.T) {
 	})
 	s.diskQueueMu.Lock() // one pass: the configuration and the batch
 	s.diskReconfigure, s.diskStale, s.diskForce = true, true, true
-	s.diskQueue = append(s.diskQueue, []fileChange{{URI: "file://" + filepath.Join(dir, "vendor/composer/installed.json"), Type: 2}})
+	s.diskQueue = append(s.diskQueue, []fileChange{{URI: pathURI(filepath.Join(dir, "vendor/composer/installed.json")), Type: 2}})
 	s.queueRefreshLocked(false)
 	s.diskQueueMu.Unlock()
 	waitFor(t, s, "no summaries built", func() bool { return !s.indexing && s.index != nil && s.flow != nil })
@@ -441,10 +441,10 @@ func TestFlowRuleEnabledWithAFailedBuildRetriedBuildsOnce(t *testing.T) {
 			}
 			waitFor(t, s, "no build failed: not the case tested", func() bool { return s.indexFailed && !s.indexing && s.index == old })
 			writeTree(t, dir, map[string]string{"lib/b.php": "<?php function g($x) { return $x; }"})
-			batch := []fileChange{{URI: "file://" + filepath.Join(dir, "lib"), Type: 1}}
+			batch := []fileChange{{URI: pathURI(filepath.Join(dir, "lib")), Type: 1}}
 			if route == "custos.json" {
 				writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-				batch = append(batch, fileChange{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2})
+				batch = append(batch, fileChange{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2})
 				s.queueFileChanges(batch)
 			} else {
 				// As the settings handler does, the worker held: the
@@ -631,7 +631,7 @@ func TestEnablingAFlowRuleWithNoIndexAnalyzesOnce(t *testing.T) {
 		t.Fatal("no build failed: not the case tested")
 	}
 	open := filepath.Join(dir, "src", "a.php")
-	uri := "file://" + open
+	uri := pathURI(open)
 	text := []byte("<?php function f($x) { return $x; }")
 	s.mu.Lock()
 	s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
@@ -640,7 +640,7 @@ func TestEnablingAFlowRuleWithNoIndexAnalyzesOnce(t *testing.T) {
 	armed = true
 	mu.Unlock()
 	writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src", "lib"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 	quiet(t, s)
 	mu.Lock()
 	defer mu.Unlock()
@@ -678,7 +678,7 @@ func TestSecondConfigurationDuringTheFirstSummaryBuild(t *testing.T) {
 	}
 	s.buildIndex()
 	open := filepath.Join(dir, "src", "a.php")
-	uri := "file://" + open
+	uri := pathURI(open)
 	text := []byte("<?php function f($x) { return $x; }")
 	s.mu.Lock()
 	s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
@@ -791,7 +791,7 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 			}
 			s.buildIndex()
 			open := filepath.Join(dir, "src", "a.php")
-			uri := "file://" + open
+			uri := pathURI(open)
 			text := []byte("<?php function f($x) { return $x; }")
 			s.mu.Lock()
 			s.docs[uri] = &document{uri: uri, path: open, text: text, lines: syntax.NewLineIndex(text), analyzed: -1}
@@ -812,7 +812,7 @@ func TestConfigurationDuringTheSummaryBuildOfACrashedIndex(t *testing.T) {
 				panic("index build crashed")
 			}
 			writeTree(t, dir, map[string]string{"custos.json": `{"paths": ["src"], "rules": {"UnescapedHtmlOutput": {"enabled": true}}}`})
-			s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 2}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 2}})
 			waitFor(t, s, "no summary build over the index kept", func() bool { return s.indexFailed && len(started) == 1 })
 			first := <-started
 			_, _ = s.handle(&message{Method: "workspace/didChangeConfiguration", Params: []byte(`{"settings": ` + tc.settings + `}`)})

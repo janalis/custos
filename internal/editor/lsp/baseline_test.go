@@ -52,14 +52,14 @@ func TestBaselineHidesKnownFindings(t *testing.T) {
 	write("bl.json", entry("1"))
 	cl := startServer(t)
 	cl.initialize(map[string]any{
-		"rootUri":      "file://" + dir,
+		"rootUri":      pathURI(dir),
 		"capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}},
 	})
 	_ = cl.c.notify("initialized", map[string]any{})
 	if reg := cl.wait("client/registerCapability"); !strings.Contains(string(reg.Params), "**/bl.json") {
 		t.Fatalf("registration: %s", reg.Params)
 	}
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, "<?php\n;\n")
 	cl.diagsN(uri, 0)
 	// A second occurrence of the same line exceeds the recorded count.
@@ -71,7 +71,7 @@ func TestBaselineHidesKnownFindings(t *testing.T) {
 	if !strings.Contains(string(res.Result), "Suppress UnnecessarySemicolon") {
 		t.Fatalf("actions: %s", res.Result)
 	}
-	changed := map[string]any{"changes": []any{map[string]any{"uri": "file://" + filepath.Join(dir, "bl.json"), "type": 2}}}
+	changed := map[string]any{"changes": []any{map[string]any{"uri": pathURI(filepath.Join(dir, "bl.json")), "type": 2}}}
 	write("bl.json", entry("2"))
 	_ = cl.c.notify("workspace/didChangeWatchedFiles", changed)
 	cl.diagsN(uri, 0)
@@ -134,9 +134,9 @@ func TestBaselineShowsRepeatsOfRecordedFindings(t *testing.T) {
 	write("bl.json", `{"version": 1, "entries": [{"path": "a.php", "rule": "PossiblyNullAccess", "message": "Check this value for null before the access: it is Exception|null.", "line": "$a->getMessage();", "count": 1}]}`)
 	useRules(t, possiblynullaccess.New())
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir)})
 	_ = cl.c.notify("initialized", map[string]any{})
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, "<?php\nfunction f(?Exception $a) {\n$a->getMessage();\n$a->getCode();\n$a->getLine();\n}\n")
 	p := cl.diagsFor(uri)
 	for len(p.Diagnostics) == 0 { // published again once the project is indexed
@@ -174,8 +174,8 @@ func TestFixesLeaveBaselinedFindings(t *testing.T) {
 		}
 	}
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir})
-	uri := "file://" + filepath.Join(dir, "a.php")
+	cl.initialize(map[string]any{"rootUri": pathURI(dir)})
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, "<?php\n;\n$a = 1;;\n")
 	cl.diagsN(uri, 1)
 	const want = `?php\n;\n$a = 1;\n"`

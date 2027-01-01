@@ -25,7 +25,7 @@ func TestMarkerCreatedBelowTheRootMovesIt(t *testing.T) {
 				t.Fatalf("root %s: not the case tested", root)
 			}
 			writeTree(t, top, map[string]string{tc.marker: `{}`})
-			s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(top, tc.marker), Type: 1}})
+			s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(top, tc.marker)), Type: 1}})
 			want := filepath.Dir(filepath.Join(top, tc.marker))
 			waitFor(t, s, tc.marker+" created: root kept", func() bool { return s.cfg.Root == want })
 		})
@@ -49,7 +49,7 @@ func TestRootMoveBuildsTheIndexAgain(t *testing.T) {
 		t.Fatal("the old root's files not indexed: not the case tested")
 	}
 	writeTree(t, top, map[string]string{"app/custos.json": `{}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 1}})
 	waitFor(t, s, "root moved: index not built again", func() bool {
 		return s.indexStarts > starts && !s.indexing && s.index != nil && s.index.Symbols(filepath.Join(top, "other", "b.php")) == nil
 	})
@@ -66,7 +66,7 @@ func TestHalfWrittenComposerJSONBelowTheRootWaits(t *testing.T) {
 	cfg := s.cfg
 	s.mu.Unlock()
 	writeTree(t, top, map[string]string{"app/composer.json": `{"require": {`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 1}})
 	s.mu.Lock()
 	kept := s.cfg == cfg
 	s.mu.Unlock()
@@ -74,7 +74,7 @@ func TestHalfWrittenComposerJSONBelowTheRootWaits(t *testing.T) {
 		t.Fatal("configured for a half-written composer.json")
 	}
 	writeTree(t, top, map[string]string{"app/composer.json": `{"require": {"php": "^8.3"}}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}})
 	waitFor(t, s, "composer.json completed: root kept", func() bool { return s.cfg.Root == dir && s.cfg.PHP == v83(t) })
 }
 
@@ -90,7 +90,7 @@ func TestRootMoveReadsNoOldIndex(t *testing.T) {
 	}
 	s.buildIndex()
 	writeTree(t, top, map[string]string{"app/custos.json": `{"paths": ["src"]}`})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 1}})
 	waitFor(t, s, "root moved, build failed: old index read", func() bool {
 		return s.cfg.Root == dir && !s.indexing && s.indexFailed && s.index == nil && s.flow == nil
 	})

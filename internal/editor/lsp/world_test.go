@@ -37,7 +37,7 @@ func TestComposerChangeRebuildsWorld(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + installed, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(installed), Type: 1}})
 	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
 		s.mu.Lock()
@@ -71,7 +71,7 @@ func TestComposerChangeOutsideWorld(t *testing.T) {
 	}
 	s.buildIndex()
 	generation := s.indexGeneration
-	changed := []fileChange{{URI: "file://" + composer, Type: 2}}
+	changed := []fileChange{{URI: pathURI(composer), Type: 2}}
 	write(`{"autoload": {"psr-4": {"App\\": "src/"}}, "name": "acme/app", "description": "An app"}`)
 	s.watchedFilesChanged(changed)
 	if s.indexGeneration != generation {
@@ -95,7 +95,7 @@ func TestRebuildKeepsBuffers(t *testing.T) {
 	dir := t.TempDir()
 	s := whiteBox(t, dir, io.Discard, unknownFuncRule{})
 	lib := filepath.Join(dir, "lib.php")
-	s.docs["file://"+lib] = &document{uri: "file://" + lib, path: lib, text: []byte("<?php\nfunction unsaved_helper() {}\n")}
+	s.docs[pathURI(lib)] = &document{uri: pathURI(lib), path: lib, text: []byte("<?php\nfunction unsaved_helper() {}\n")}
 	if !s.beginIndexing() {
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
@@ -134,7 +134,7 @@ func TestReplayRebuildsNothing(t *testing.T) {
 	}
 	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
 	s.mu.Lock()
-	s.pending = []fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "composer", "installed.json"), Type: 2}, {URI: "file://" + filepath.Join(dir, "vendor"), Type: 1}}
+	s.pending = []fileChange{{URI: pathURI(filepath.Join(dir, "vendor", "composer", "installed.json")), Type: 2}, {URI: pathURI(filepath.Join(dir, "vendor")), Type: 1}}
 	generation := s.indexGeneration
 	s.mu.Unlock()
 	s.buildIndex()
@@ -162,7 +162,7 @@ func TestConfigurationAndWorldBuildOnce(t *testing.T) {
 	starts := s.indexStarts
 	s.mu.Unlock()
 	s.diskMu.Lock() // as the file event worker
-	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + filepath.Join(dir, "vendor", "composer", "installed.json"), Type: 1}})
+	s.applyChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 1}, {URI: pathURI(filepath.Join(dir, "vendor", "composer", "installed.json")), Type: 1}})
 	s.diskMu.Unlock()
 	s.mu.Lock()
 	builds := s.indexStarts - starts // counted as they begin
@@ -214,7 +214,7 @@ func TestReplayRebuildsAComposerEditUndone(t *testing.T) {
 		w := world(root, paths, indexed, skipped, ix)
 		writeTree(t, dir, map[string]string{"composer.json": `{}`})
 		s.mu.Lock()
-		s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2})
+		s.pending = append(s.pending, fileChange{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2})
 		s.mu.Unlock()
 		return w
 	}
@@ -269,7 +269,7 @@ func TestBatchOfAFailedBuildApplied(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.diskMu.Lock() // as the file event worker: the build ends after
-	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}, {URI: "file://" + a, Type: 3}})
+	s.applyChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "custos.json")), Type: 1}, {URI: pathURI(a), Type: 3}})
 	s.diskMu.Unlock()
 	// The replay runs once the build is abandoned, on its own goroutine.
 	deadline := testbudget.NewDeadline(5 * time.Second)
@@ -296,7 +296,7 @@ func TestWorldChangedByAFolderStamp(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
 	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root), worldStamp: project.InstalledStamp(root)}
-	vendor := "file://" + filepath.Join(root, "vendor")
+	vendor := pathURI(filepath.Join(root, "vendor"))
 	for _, typ := range []int{1, 2} {
 		if s.worldChanged(root, []fileChange{{URI: vendor, Type: typ}}) {
 			t.Errorf("vendor %d, installed.json the same: world rebuilt", typ)
@@ -323,7 +323,7 @@ func TestBuildRecordsTheInstalledRead(t *testing.T) {
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
 	s.buildIndex()
-	if s.worldChanged(dir, []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2}}) {
+	if s.worldChanged(dir, []fileChange{{URI: pathURI(filepath.Join(dir, "vendor")), Type: 2}}) {
 		t.Fatal("vendor changed, installed.json the same: world rebuilt")
 	}
 }
@@ -348,7 +348,7 @@ func TestFailedBuildReplayBuildsNoMore(t *testing.T) {
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
 	s.mu.Lock()
-	s.pending = []fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}
+	s.pending = []fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}}
 	s.mu.Unlock()
 	s.buildIndex()
 	time.Sleep(testbudget.Of(50 * time.Millisecond)) // a build begun again would have run by now
@@ -369,7 +369,7 @@ func TestBatchBeginningABuildNotReplayed(t *testing.T) {
 	}
 	s.buildIndex()
 	writeTree(t, dir, map[string]string{"composer.json": `{}`, "vendor/composer/installed.json": `{"packages": []}`})
-	moved := fileChange{URI: "file://" + filepath.Join(dir, "vendor"), Type: 1}
+	moved := fileChange{URI: pathURI(filepath.Join(dir, "vendor")), Type: 1}
 	s.diskMu.Lock() // as the file event worker: the build publishes after
 	s.applyChanges([]fileChange{moved})
 	s.mu.Lock()
@@ -406,7 +406,7 @@ func TestBatchOfABuildEndedApplied(t *testing.T) {
 	s.indexing = false
 	s.mu.Unlock()
 	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}"})
-	s.applyOrHold([]fileChange{{URI: "file://" + filepath.Join(dir, "a.php"), Type: 1}}, true, true)
+	s.applyOrHold([]fileChange{{URI: pathURI(filepath.Join(dir, "a.php")), Type: 1}}, true, true)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.unread != nil {
@@ -432,9 +432,9 @@ func TestFailedBuildReplaysInOrder(t *testing.T) {
 	if err := os.Remove(a); err != nil {
 		t.Fatal(err)
 	}
-	s.applyChanges([]fileChange{{URI: "file://" + a, Type: 3}}) // queued during A
+	s.applyChanges([]fileChange{{URI: pathURI(a), Type: 3}}) // queued during A
 	writeTree(t, dir, map[string]string{"a.php": "<?php class A {}", "custos.json": `{"paths": [".", "lib"]}`})
-	s.applyChanges([]fileChange{{URI: "file://" + a, Type: 1}, {URI: "file://" + filepath.Join(dir, "custos.json"), Type: 1}}) // begins B, which fails
+	s.applyChanges([]fileChange{{URI: pathURI(a), Type: 1}, {URI: pathURI(filepath.Join(dir, "custos.json")), Type: 1}}) // begins B, which fails
 	s.diskMu.Unlock()
 	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
@@ -460,7 +460,7 @@ func TestStampDuringABuild(t *testing.T) {
 	if !s.beginIndexing() { // the first build: no world published
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
-	vendor := []fileChange{{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2}}
+	vendor := []fileChange{{URI: pathURI(filepath.Join(dir, "vendor")), Type: 2}}
 	if s.worldChanged(dir, vendor) {
 		t.Error("vendor changed, installed.json as the build began: build restarted")
 	}
@@ -481,7 +481,7 @@ func TestComposerKeyDuringABuild(t *testing.T) {
 	if !s.beginIndexing() { // the first build: no world published
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
-	composer := []fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}
+	composer := []fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}}
 	writeTree(t, dir, map[string]string{"composer.json": `{"description": "x", "autoload":{"psr-4":{"A\\":"src/"}}}`})
 	if s.worldChanged(dir, composer) {
 		t.Error("composer.json saved, its world the same: build restarted")
@@ -550,7 +550,7 @@ func TestFailedRetryApplied(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.diskMu.Lock() // as the file event worker
-	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "lib"), Type: 1}, {URI: "file://" + a, Type: 3}})
+	s.applyChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "lib")), Type: 1}, {URI: pathURI(a), Type: 3}})
 	s.diskMu.Unlock()
 	deadline := testbudget.NewDeadline(5 * time.Second)
 	for {
@@ -596,7 +596,7 @@ func TestPathCreatedDuringAFailingBuildRetries(t *testing.T) {
 				t.Error(err)
 			}
 			s.mu.Lock()
-			s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "src"), Type: 1})
+			s.pending = append(s.pending, fileChange{URI: pathURI(filepath.Join(dir, "src")), Type: 1})
 			s.mu.Unlock()
 			return nil, errors.New("src missing")
 		}
@@ -650,7 +650,7 @@ func TestReplayRebuildsAnInstalledPutBack(t *testing.T) {
 		w := world(root, paths, indexed, skipped, ix)
 		writeTree(t, dir, map[string]string{"vendor/composer/installed.json": `{"packages": []}`})
 		s.mu.Lock()
-		s.pending = append(s.pending, fileChange{URI: "file://" + filepath.Join(dir, "vendor"), Type: 2})
+		s.pending = append(s.pending, fileChange{URI: pathURI(filepath.Join(dir, "vendor")), Type: 2})
 		s.mu.Unlock()
 		return w
 	}
@@ -689,8 +689,8 @@ func TestInstalledNamedAfterItsFolder(t *testing.T) {
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
 	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root), worldStamp: project.InstalledStamp(root)}
 	if !s.worldChanged(root, []fileChange{
-		{URI: "file://" + filepath.Join(root, "vendor", "composer"), Type: 2},
-		{URI: "file://" + filepath.Join(root, "vendor", "composer", "installed.json"), Type: 2},
+		{URI: pathURI(filepath.Join(root, "vendor", "composer")), Type: 2},
+		{URI: pathURI(filepath.Join(root, "vendor", "composer", "installed.json")), Type: 2},
 	}) {
 		t.Fatal("installed.json named after its folder: world kept")
 	}
@@ -702,7 +702,7 @@ func TestStampWithNoWorldPublished(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
 	s := &Server{buildKey: project.ComposerWorldKey(root), buildStamp: project.InstalledStamp(root)}
-	vendor := []fileChange{{URI: "file://" + filepath.Join(root, "vendor"), Type: 2}, {URI: "file://" + filepath.Join(root, "composer.json"), Type: 2}}
+	vendor := []fileChange{{URI: pathURI(filepath.Join(root, "vendor")), Type: 2}, {URI: pathURI(filepath.Join(root, "composer.json")), Type: 2}}
 	if s.worldChanged(root, vendor) {
 		t.Fatal("nothing changed since the failed build began: build begun again")
 	}
@@ -718,8 +718,8 @@ func TestWorldIgnoredWithoutIndex(t *testing.T) {
 		t.Fatal("no rule, an index needed: not the case tested")
 	}
 	s.diskMu.Lock()
-	s.applyChanges([]fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "composer", "installed.json"), Type: 1}})
-	s.replay([]fileChange{{URI: "file://" + filepath.Join(dir, "composer.json"), Type: 2}}, true, true)
+	s.applyChanges([]fileChange{{URI: pathURI(filepath.Join(dir, "vendor", "composer", "installed.json")), Type: 1}})
+	s.replay([]fileChange{{URI: pathURI(filepath.Join(dir, "composer.json")), Type: 2}}, true, true)
 	s.diskMu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()

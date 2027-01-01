@@ -34,13 +34,13 @@ func TestConfigureKeepsTheOrderOfFileChanges(t *testing.T) {
 	if err := os.Remove(a); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + a, Type: 3}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(a), Type: 3}})
 	old := configured
 	t.Cleanup(func() { configured = old })
 	configured = func() {
 		configured = func() {}
 		writeTree(t, root, map[string]string{"src/a.php": "<?php class Again {}\n"})
-		s.watchedFilesChanged([]fileChange{{URI: "file://" + a, Type: 1}})
+		s.watchedFilesChanged([]fileChange{{URI: pathURI(a), Type: 1}})
 	}
 	if err := s.configure(); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestConfigurePanickingBeginsTheBuild(t *testing.T) {
 	waitBuilt(t, s)
 	b := filepath.Join(root, "src", "b.php")
 	writeTree(t, root, map[string]string{"src/b.php": "<?php class B {}\n"})
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + b, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(b), Type: 1}})
 	s.mu.Lock()
 	ix := s.index
 	s.mu.Unlock()

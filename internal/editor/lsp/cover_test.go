@@ -177,7 +177,7 @@ func TestDocumentLifecycle(t *testing.T) {
 	// opened before initialize: kept, analyzed once an engine exists
 	cl.open(uri, "<?php\n;\n")
 	_ = cl.c.notify("initialized", map[string]any{}) // before initialize: no engine, no index
-	cl.initialize(map[string]any{"workspaceFolders": []any{map[string]any{"uri": "file://" + t.TempDir()}}})
+	cl.initialize(map[string]any{"workspaceFolders": []any{map[string]any{"uri": pathURI(t.TempDir())}}})
 	_ = cl.c.notify("workspace/didChangeConfiguration", map[string]any{"settings": nil})
 	if d := cl.diagsFor(uri); len(d.Diagnostics) != 1 {
 		t.Fatalf("after configuration: %+v", d)
@@ -206,7 +206,7 @@ func TestDocumentLifecycle(t *testing.T) {
 
 func TestExecuteCommand(t *testing.T) {
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/cmd.php"
 	cl.open(uri, "<?php\n$a = 1;;\n")
 	cl.diagsFor(uri)
@@ -251,7 +251,7 @@ func TestExecuteCommand(t *testing.T) {
 func TestCodeActionVariants(t *testing.T) {
 	useRules(t, testRule{}, noFixRule{})
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/ca.php"
 	cl.open(uri, "<?php\n;\n")
 	if d := cl.diagsFor(uri); len(d.Diagnostics) != 2 {
@@ -283,7 +283,7 @@ func TestFixAllResolve(t *testing.T) {
 	}
 	t.Run("applies", func(t *testing.T) {
 		cl := startServer(t)
-		cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": resolveCaps})
+		cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": resolveCaps})
 		uri := "file:///tmp/all.php"
 		cl.open(uri, "<?php\n;;\n")
 		cl.diagsFor(uri)
@@ -297,7 +297,7 @@ func TestFixAllResolve(t *testing.T) {
 	t.Run("nothing to apply", func(t *testing.T) {
 		useRules(t, emptyFixRule{})
 		cl := startServer(t)
-		cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": resolveCaps})
+		cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": resolveCaps})
 		uri := "file:///tmp/empty.php"
 		cl.open(uri, "<?php\n;\n")
 		cl.diagsFor(uri)
@@ -314,7 +314,7 @@ func TestPanicIsContained(t *testing.T) {
 	useRules(t, nil)
 	cl := startServer(t)
 	raw := json.RawMessage("1")
-	_ = cl.c.write(&message{ID: &raw, Method: "initialize", Params: mustJSON(map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": map[string]any{}})})
+	_ = cl.c.write(&message{ID: &raw, Method: "initialize", Params: mustJSON(map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": map[string]any{}})})
 	cl.logContaining("panicked")
 	res := cl.waitFor("reply", func(m *message) bool { return m.ID != nil && string(*m.ID) == "1" })
 	if res.Error == nil || res.Error.Code != codeInternalError {
@@ -326,7 +326,7 @@ func TestPanicIsContained(t *testing.T) {
 
 	useRules(t, panicFixRule{})
 	cl = startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/panic.php"
 	cl.open(uri, "<?php\n;\n")
 	cl.diagsFor(uri)
@@ -358,17 +358,17 @@ func TestInitializeVariants(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, config.FileName), []byte("{"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		showsFailure(t, map[string]any{"rootUri": "file://" + dir}, config.FileName)
+		showsFailure(t, map[string]any{"rootUri": pathURI(dir)}, config.FileName)
 	})
 	t.Run("options not an object", func(t *testing.T) {
-		showsFailure(t, map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": 5}, "initializationOptions")
+		showsFailure(t, map[string]any{"rootUri": pathURI(t.TempDir()), "initializationOptions": 5}, "initializationOptions")
 	})
 	t.Run("invalid option value", func(t *testing.T) {
-		showsFailure(t, map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": map[string]any{"php": "5.2"}}, "unsupported version")
+		showsFailure(t, map[string]any{"rootUri": pathURI(t.TempDir()), "initializationOptions": map[string]any{"php": "5.2"}}, "unsupported version")
 	})
 	t.Run("rule missing from the catalogue", func(t *testing.T) {
 		useRules(t, fakeIDRule{})
-		showsFailure(t, map[string]any{"rootUri": "file://" + t.TempDir()}, "missing from catalogue")
+		showsFailure(t, map[string]any{"rootUri": pathURI(t.TempDir())}, "missing from catalogue")
 	})
 }
 
@@ -380,7 +380,7 @@ func (fakeIDRule) ID() string { return "NotInCatalogue" }
 // follow), invalid settings are logged and the previous engine stays.
 func TestSettings(t *testing.T) {
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir(), "initializationOptions": map[string]any{"rules": map[string]any{"UnnecessarySemicolon": map[string]any{"severity": "error"}}}})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir()), "initializationOptions": map[string]any{"rules": map[string]any{"UnnecessarySemicolon": map[string]any{"severity": "error"}}}})
 	uri := "file:///tmp/sev.php"
 	cl.open(uri, "<?php\n;\n")
 	if d := cl.diagsFor(uri); len(d.Diagnostics) != 1 || d.Diagnostics[0].Severity != 1 {
@@ -440,12 +440,12 @@ func TestProjectIndex(t *testing.T) {
 	useRules(t, unknownFuncRule{})
 	dir := t.TempDir()
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir)})
 	_ = cl.c.notify("initialized", map[string]any{})
 	cl.logContaining("indexed")
 
-	user := "file://" + filepath.Join(dir, "user.php")
-	lib := "file://" + filepath.Join(dir, "lib.php")
+	user := pathURI(filepath.Join(dir, "user.php"))
+	lib := pathURI(filepath.Join(dir, "lib.php"))
 	cl.open(user, "<?php\nhelper();\n")
 	cl.diagsN(user, 1)
 	// saving an (unsaved-to-disk) buffer indexes its symbols
@@ -459,8 +459,8 @@ func TestProjectIndex(t *testing.T) {
 	cl.diagsN(user, 0)
 	// non-PHP changes are ignored; an unreadable changed path leaves the index
 	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{
-		map[string]any{"uri": "file://" + filepath.Join(dir, "README.md"), "type": 2},
-		map[string]any{"uri": "file://" + dir + "/gone.php", "type": 2},
+		map[string]any{"uri": pathURI(filepath.Join(dir, "README.md")), "type": 2},
+		map[string]any{"uri": pathURI(dir) + "/gone.php", "type": 2},
 	}})
 	cl.diagsN(user, 0)
 	// a new engine (settings change) keeps the built index
@@ -475,7 +475,7 @@ func TestIndexDiscoveryError(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir)})
 	_ = cl.c.notify("initialized", map[string]any{})
 	cl.logContaining("index: ")
 	if m := cl.waitFor("showMessage", func(m *message) bool { return m.Method == "window/showMessage" }); !strings.Contains(string(m.Params), "missing") {
@@ -552,7 +552,7 @@ func TestChangesQueuedWhileIndexing(t *testing.T) {
 		t.Fatal("semantic rule enabled but no index wanted")
 	}
 	helper := filepath.Join(dir, "helper.php")
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + helper, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(helper), Type: 1}})
 	if len(s.pending) != 1 {
 		t.Fatalf("pending: %+v", s.pending)
 	}
@@ -574,7 +574,7 @@ func TestQueuedChangeKeepsOpenBuffer(t *testing.T) {
 	if err := os.WriteFile(helper, []byte("<?php\nfunction saved() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uri := "file://" + helper
+	uri := pathURI(helper)
 	s.docs[uri] = &document{uri: uri, path: helper, text: []byte("<?php\nfunction unsaved() {}\n")}
 	if !s.beginIndexing() {
 		t.Fatal("semantic rule enabled but no index wanted")
@@ -648,7 +648,7 @@ func (r gateRule) Check(ctx *analysis.Context, n syntax.Node) {
 func TestStaleAnalysisDropped(t *testing.T) {
 	useRules(t, gateRule{})
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/stale.php"
 	cl.open(uri, "<?php\n;\n")
 	cl.diagsFor(uri)

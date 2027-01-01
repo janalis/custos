@@ -58,11 +58,11 @@ func TestFormatting(t *testing.T) {
 		"odd/.editorconfig/.x": "",
 	})
 	cl := startServer(t)
-	res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}})
+	res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{}})
 	if res.Error != nil || !strings.Contains(string(res.Result), `"documentFormattingProvider":true`) || !strings.Contains(string(res.Result), `"documentRangeFormattingProvider":true`) {
 		t.Fatalf("capabilities: %s %v", res.Result, res.Error)
 	}
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, unformatted)
 	doc := map[string]any{"uri": uri}
 	want := string(format.Source("a.php", []byte(unformatted), format.Options{}).Output)
@@ -87,7 +87,7 @@ func TestFormatting(t *testing.T) {
 		{"b.php", "<?php\nfunction f($a,$b){ return $a +; }\n"},
 		{"odd/a.php", unformatted},
 	} {
-		other := "file://" + filepath.Join(dir, tc.name)
+		other := pathURI(filepath.Join(dir, tc.name))
 		cl.open(other, tc.text)
 		if edits := cl.formatEdits(10+i, "textDocument/formatting", map[string]any{"textDocument": map[string]any{"uri": other}}); len(edits) != 0 {
 			t.Errorf("%s: %+v", tc.name, edits)
@@ -113,12 +113,12 @@ func TestFormattingRuleFollowsEditorConfig(t *testing.T) {
 		".editorconfig": "root = true\n",
 	})
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}}})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}}})
 	_ = cl.c.notify("initialized", map[string]any{})
 	if reg := cl.wait("client/registerCapability"); !strings.Contains(string(reg.Params), "**/.editorconfig") {
 		t.Fatalf("registration: %s", reg.Params)
 	}
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, "<?php\n\nfunction f()\n{\n  return 1;\n}\n")
 	cl.diagsN(uri, 1)
 	ec := filepath.Join(dir, ".editorconfig")
@@ -129,8 +129,8 @@ func TestFormattingRuleFollowsEditorConfig(t *testing.T) {
 	if err := os.WriteFile(other, []byte("<?php\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + other, "type": 1}}})
-	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + ec, "type": 2}}})
+	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(other), "type": 1}}})
+	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(ec), "type": 2}}})
 	cl.diagsN(uri, 0)
 }
 
@@ -154,9 +154,9 @@ func TestFormattingFollowsPint(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"composer.json": "{}", "pint.json": `{"preset": "per"}`})
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{}})
 	_ = cl.c.notify("initialized", map[string]any{})
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	src := "<?php\n\n$a = $b.$c;\n"
 	cl.open(uri, src)
 	doc := map[string]any{"uri": uri}
@@ -167,7 +167,7 @@ func TestFormattingFollowsPint(t *testing.T) {
 	if err := os.WriteFile(pint, []byte(`{"preset": "laravel"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + pint, "type": 2}}})
+	_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(pint), "type": 2}}})
 	deadline := testbudget.NewDeadline(5 * time.Second)
 	for id := 3; ; id++ {
 		got := applyEdits(src, cl.formatEdits(id, "textDocument/formatting", map[string]any{"textDocument": doc}))
@@ -187,8 +187,8 @@ func TestRangeFormattingKeepsGroups(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"composer.json": "{}"})
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}})
-	uri := "file://" + filepath.Join(dir, "a.php")
+	cl.initialize(map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{}})
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	src := "<?php\n\n$a = array(\n    1,\n);\n"
 	cl.open(uri, src)
 	doc := map[string]any{"uri": uri}
@@ -207,7 +207,7 @@ func TestRangeFormattingIndentsFirstLine(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{"composer.json": "{}"})
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{}})
 	line := func(n int) map[string]any { return map[string]any{"line": n, "character": 0} }
 	for i, tc := range []struct {
 		name, src, want string
@@ -221,7 +221,7 @@ func TestRangeFormattingIndentsFirstLine(t *testing.T) {
 		{"already indented", "<?php\n\nfunction f($x)\n{  \n    return $x;\n}\n", "<?php\n\nfunction f($x)\n{  \n    return $x;\n}\n", 4, 5},
 		{"joined to the line above", "<?php\n\nif ($a) {\n}\nelse {\n}\n", "<?php\n\nif ($a) {\n}\nelse {\n}\n", 4, 5},
 	} {
-		uri := "file://" + filepath.Join(dir, tc.name+".php")
+		uri := pathURI(filepath.Join(dir, tc.name+".php"))
 		cl.open(uri, tc.src)
 		params := map[string]any{"textDocument": map[string]any{"uri": uri}, "range": map[string]any{"start": line(tc.first), "end": line(tc.last)}}
 		if got := applyEdits(tc.src, cl.formatEdits(10+i, "textDocument/rangeFormatting", params)); got != tc.want {

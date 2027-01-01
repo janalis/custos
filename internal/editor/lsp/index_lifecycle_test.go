@@ -68,7 +68,7 @@ func TestRebuildAfterAFlowPublication(t *testing.T) {
 			if err := os.WriteFile(created, []byte("<?php class B {}"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			s.watchedFilesChanged([]fileChange{{URI: "file://" + created, Type: 1}})
+			s.watchedFilesChanged([]fileChange{{URI: pathURI(created), Type: 1}})
 			s.buildIndex()
 			s.mu.Lock()
 			defer s.mu.Unlock()
@@ -100,7 +100,7 @@ func TestReplayAnalyzesOnce(t *testing.T) {
 				discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
 			}
 			open := filepath.Join(root, "open.php")
-			uri := "file://" + open
+			uri := pathURI(open)
 			s.docs[uri] = &document{uri: uri, path: open, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
 			if !s.beginIndexing() {
 				t.Fatal("index not requested")
@@ -116,7 +116,7 @@ func TestReplayAnalyzesOnce(t *testing.T) {
 			}
 			// Held back as a build in progress holds them.
 			s.mu.Lock()
-			s.pending = []fileChange{{URI: "file://" + created, Type: 1}, {URI: "file://" + config, Type: 1}}
+			s.pending = []fileChange{{URI: pathURI(created), Type: 1}, {URI: pathURI(config), Type: 1}}
 			s.mu.Unlock()
 			analyses := 0
 			acquireSlot = func(s *Server) { analyses++; slot(s) }
@@ -146,12 +146,12 @@ func TestReplayPanicStillAnalyzes(t *testing.T) {
 				discoverIndexFiles = func([]string, []string) ([]string, error) { return nil, errors.New("unreadable") }
 			}
 			open := filepath.Join(root, "open.php")
-			uri := "file://" + open
+			uri := pathURI(open)
 			s.docs[uri] = &document{uri: uri, path: open, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
 			if !s.beginIndexing() {
 				t.Fatal("index not requested")
 			}
-			s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "b.php"), Type: 1}})
+			s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "b.php")), Type: 1}})
 			readChanged = func(string) ([]byte, error) { panic("read") }
 			s.buildIndex()
 			s.mu.Lock()
@@ -184,7 +184,7 @@ func TestFolderDeleted(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "legacy")); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "legacy"), Type: 3}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "legacy")), Type: 3}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for name, held := range map[string]bool{"legacy/a.php": false, "legacy/deep/b.php": false, "legacyx/c.php": true} {
@@ -223,7 +223,7 @@ func TestExcludedFileChanged(t *testing.T) {
 		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		changes = append(changes, fileChange{URI: "file://" + path, Type: 1})
+		changes = append(changes, fileChange{URI: pathURI(path), Type: 1})
 	}
 	s.watchedFilesChanged(changes)
 	s.mu.Lock()
@@ -255,7 +255,7 @@ func TestClosedOutOfScopeLeavesTheIndex(t *testing.T) {
 				}
 				rules := map[bool]analysis.Rule{false: unknownFuncRule{}, true: untrustedshellcommand.New()}
 				s := whiteBox(t, root, io.Discard, rules[flow])
-				uri := "file://" + path
+				uri := pathURI(path)
 				s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
 				if !s.beginIndexing() {
 					t.Fatal("index not requested")
@@ -292,7 +292,7 @@ func TestClosingATemplateDeclaringNothing(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	builds := 0
 	s.setFlowBuilder(func(ctx context.Context, files []string, srcs [][]byte, opt syntax.Options, ix *index.Index, options flow.Options, order map[string]int) *project.FlowBuild {
 		builds++
@@ -338,7 +338,7 @@ func TestSavingAnOpenFileOutOfScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
 	if !s.beginIndexing() {
 		t.Fatal("index not requested")
@@ -380,7 +380,7 @@ func TestFolderRenamed(t *testing.T) {
 	if err := os.Rename(old, renamed); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + old, Type: 3}, {URI: "file://" + renamed, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(old), Type: 3}, {URI: pathURI(renamed), Type: 1}})
 	s.mu.Lock()
 	for name, want := range map[string]bool{"legacy/a.php": false, "old/a.php": true, "old/generated/b.php": false} {
 		if got := s.index.Symbols(filepath.Join(root, name)) != nil; got != want {
@@ -389,7 +389,7 @@ func TestFolderRenamed(t *testing.T) {
 	}
 	generation := s.diskGeneration
 	s.mu.Unlock()
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "debug.log"), Type: 3}, {URI: "file://" + filepath.Join(root, "empty"), Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "debug.log")), Type: 3}, {URI: pathURI(filepath.Join(root, "empty")), Type: 1}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.diskGeneration != generation {
@@ -419,7 +419,7 @@ func TestListedFileChanged(t *testing.T) {
 	if !slices.Contains(watchedBases(s.cfg, root), "helpers.inc") {
 		t.Fatal("the client is not asked to report the listed file")
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(path), Type: 2}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if fs := s.index.Symbols(path); fs == nil || len(fs.Functions) != 1 || fs.Functions[0].FQN != "after" {
@@ -506,7 +506,7 @@ func TestCreatedFolders(t *testing.T) {
 	t.Cleanup(func() { walkCreated, readChanged = oldWalk, oldRead })
 	var walked []string
 	walkCreated = func(scope *project.Scope, dir string) []string {
-		walked = append(walked, strings.TrimPrefix(dir, root+string(filepath.Separator)))
+		walked = append(walked, filepath.ToSlash(strings.TrimPrefix(dir, root+string(filepath.Separator))))
 		return oldWalk(scope, dir)
 	}
 	reads := map[string]int{}
@@ -516,11 +516,11 @@ func TestCreatedFolders(t *testing.T) {
 	}
 	var changes []fileChange
 	for _, dir := range []string{"modules/lib/inner", "src/app", "src/app/deep", "src/app/lib", "node_modules", "node_modules/pkg"} {
-		changes = append(changes, fileChange{URI: "file://" + filepath.Join(root, dir), Type: 1})
+		changes = append(changes, fileChange{URI: pathURI(filepath.Join(root, dir)), Type: 1})
 	}
 	// The client may report a file created with its folder on its own too.
 	deep := filepath.Join(root, "src", "app", "deep", "b.php")
-	changes = append(changes, fileChange{URI: "file://" + deep, Type: 1})
+	changes = append(changes, fileChange{URI: pathURI(deep), Type: 1})
 	s.watchedFilesChanged(changes)
 	if !slices.Equal(walked, []string{"modules/lib/inner", "src/app"}) {
 		t.Fatalf("walked %v", walked)
@@ -570,7 +570,7 @@ func TestWatchersFollowTheConfiguration(t *testing.T) {
 func TestFolderHoldingConfiguration(t *testing.T) {
 	root := t.TempDir()
 	rules := filepath.Join(root, "rules", "custom.rules")
-	if !touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rules"), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: "file://" + filepath.Join(root, "rul"), Type: 3}}) {
+	if !touches([]string{rules}, []fileChange{{URI: pathURI(filepath.Join(root, "rules")), Type: 3}}) || touches([]string{rules}, []fileChange{{URI: pathURI(filepath.Join(root, "rul")), Type: 3}}) {
 		t.Fatal("a folder holding a configuration input is not one of its changes")
 	}
 	for name, want := range map[string]bool{"styled/deep/.editorconfig": true, "plain/a.php": false, "deps/node_modules/x/.editorconfig": false, "deps/vendor/x/.editorconfig": false, "vendor/acme/.editorconfig": false} {
@@ -582,7 +582,7 @@ func TestFolderHoldingConfiguration(t *testing.T) {
 			t.Fatal(err)
 		}
 		dir := filepath.Join(root, strings.Split(name, "/")[0])
-		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + dir, Type: 1}}); got != want {
+		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: pathURI(dir), Type: 1}}); got != want {
 			t.Errorf("%s created: format settings changed %v, want %v", name, got, want)
 		}
 	}
@@ -598,7 +598,7 @@ func TestFormatFolderInAProjectUnderVendor(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "styled", ".editorconfig"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 1}}) {
+	if !formatChanges(testConfig(root), nil, []fileChange{{URI: pathURI(filepath.Join(root, "styled")), Type: 1}}) {
 		t.Fatal("a folder created with format settings in a project under vendor/ is ignored")
 	}
 }
@@ -644,7 +644,7 @@ func TestFolderRecreated(t *testing.T) {
 	}
 	// Both events in one batch, or the deletion reported after the
 	// creation was applied: the folder there now holds what is on disk.
-	for _, batch := range [][]fileChange{{{URI: "file://" + gen, Type: 3}, {URI: "file://" + gen, Type: 1}}, {{URI: "file://" + gen, Type: 3}}} {
+	for _, batch := range [][]fileChange{{{URI: pathURI(gen), Type: 3}, {URI: pathURI(gen), Type: 1}}, {{URI: pathURI(gen), Type: 3}}} {
 		s.watchedFilesChanged(batch)
 		s.mu.Lock()
 		held := s.index.Symbols(filepath.Join(gen, "a.php")) != nil && s.index.Symbols(filepath.Join(gen, "b.php")) == nil
@@ -690,14 +690,14 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 				if err := os.WriteFile(console, []byte("<?php function console(){}"), 0o644); err != nil {
 					t.Fatal(err)
 				}
-				s.watchedFilesChanged([]fileChange{{URI: "file://" + console, Type: 1}})
+				s.watchedFilesChanged([]fileChange{{URI: pathURI(console), Type: 1}})
 			case "create its folder":
 				// Its parent alone: the build would fail again.
 				if err := os.MkdirAll(filepath.Join(root, "lib"), 0o755); err != nil {
 					t.Fatal(err)
 				}
 				builds := s.indexGeneration
-				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib"), Type: 1}})
+				s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "lib")), Type: 1}})
 				if s.indexGeneration != builds {
 					t.Fatal("a folder still missing the project path built the index again")
 				}
@@ -705,7 +705,7 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 				if err := os.MkdirAll(filepath.Join(root, "lib", "src"), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib", "src"), Type: 1}})
+				s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "lib", "src")), Type: 1}})
 				if s.indexGeneration != builds {
 					t.Fatal("a project path created while another is missing built the index again")
 				}
@@ -715,7 +715,7 @@ func TestFailedBuildTriedAgain(t *testing.T) {
 				s.mu.Lock()
 				s.cfg.Paths = []string{"src", "lib/src"}
 				s.mu.Unlock()
-				s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "lib"), Type: 1}})
+				s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "lib")), Type: 1}})
 			case "configure":
 				if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte(`{"paths":["src"]}`), 0o644); err != nil {
 					t.Fatal(err)
@@ -749,14 +749,14 @@ func TestFileReportedTwice(t *testing.T) {
 		reads++
 		return old(p)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 1}, {URI: "file://" + path, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(path), Type: 1}, {URI: pathURI(path), Type: 1}})
 	if reads != 1 {
 		t.Fatalf("a file reported twice was read %d times", reads)
 	}
-	if formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, "node_modules", "x", ".editorconfig"), Type: 1}}) {
+	if formatChanges(testConfig(root), nil, []fileChange{{URI: pathURI(filepath.Join(root, "node_modules", "x", ".editorconfig")), Type: 1}}) {
 		t.Fatal("a dependency's format settings count as the project's")
 	}
-	if !formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, ".editorconfig"), Type: 2}}) {
+	if !formatChanges(testConfig(root), nil, []fileChange{{URI: pathURI(filepath.Join(root, ".editorconfig")), Type: 2}}) {
 		t.Fatal("the project's format settings do not count")
 	}
 }
@@ -810,12 +810,12 @@ func TestFolderChangedAndVendorNames(t *testing.T) {
 		walks++
 		return old(scope, dir)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(filepath.Join(root, "src")), Type: 2}})
 	if walks != 0 {
 		t.Fatal("a change reported on a folder walked it")
 	}
 	for name, want := range map[string]bool{"src/.editorconfig": true, "vendor/.editorconfig": false, "deps/acme/.editorconfig": true, "vendor-bin/cs/vendor/x/.editorconfig": false} {
-		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: "file://" + filepath.Join(root, name), Type: 2}}); got != want {
+		if got := formatChanges(testConfig(root), nil, []fileChange{{URI: pathURI(filepath.Join(root, name)), Type: 2}}); got != want {
 			t.Errorf("%s changed: format settings changed %v, want %v", name, got, want)
 		}
 	}
@@ -850,7 +850,7 @@ func TestFormatSettingsOfProjectPaths(t *testing.T) {
 		{[]string{"."}, "lib/.git/.editorconfig", false},
 	} {
 		path := filepath.Join(root, filepath.FromSlash(tc.changed))
-		if got := formatChanges(testConfig(root, tc.paths...), nil, []fileChange{{URI: "file://" + path, Type: 2}}); got != tc.want {
+		if got := formatChanges(testConfig(root, tc.paths...), nil, []fileChange{{URI: pathURI(path), Type: 2}}); got != tc.want {
 			t.Errorf("paths %v, %s changed: %v, want %v", tc.paths, tc.changed, got, tc.want)
 		}
 	}
@@ -865,7 +865,7 @@ func TestFormatSettingsOfProjectPaths(t *testing.T) {
 			if err := os.WriteFile(path, nil, 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if got := formatChanges(testConfig(root, "packages/vendor/acme"), nil, []fileChange{{URI: "file://" + filepath.Join(root, "packages"), Type: 1}}); got != want {
+			if got := formatChanges(testConfig(root, "packages/vendor/acme"), nil, []fileChange{{URI: pathURI(filepath.Join(root, "packages")), Type: 1}}); got != want {
 				t.Fatalf("packages created holding %s: %v, want %v", name, got, want)
 			}
 		})
@@ -880,7 +880,7 @@ func TestFormatSettingsOfOpenDocuments(t *testing.T) {
 	cfg := testConfig(root, "src")
 	doc := filepath.Join(root, "tests", "FooTest.php")
 	change := func(name string) []fileChange {
-		return []fileChange{{URI: "file://" + filepath.Join(root, filepath.FromSlash(name)), Type: 2}}
+		return []fileChange{{URI: pathURI(filepath.Join(root, filepath.FromSlash(name))), Type: 2}}
 	}
 	if formatChanges(cfg, nil, change("tests/.editorconfig")) || !formatChanges(cfg, []string{doc}, change("tests/.editorconfig")) {
 		t.Fatal("settings above an open document outside the paths told wrong")
@@ -895,7 +895,7 @@ func TestFormatSettingsOfOpenDocuments(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "tests", "unit", ".editorconfig"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	created := []fileChange{{URI: "file://" + filepath.Join(root, "tests"), Type: 1}}
+	created := []fileChange{{URI: pathURI(filepath.Join(root, "tests")), Type: 1}}
 	if formatChanges(cfg, nil, created) || !formatChanges(cfg, []string{filepath.Join(root, "tests", "unit", "A.php")}, created) {
 		t.Fatal("a folder created above an open document told wrong")
 	}
@@ -972,7 +972,7 @@ func TestBufferIndexedWithoutFlow(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php function after(){}"}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -999,15 +999,15 @@ func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + b, LanguageID: "php", Version: 1, Text: "<?php new A;"}})
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + a, LanguageID: "php", Version: 1, Text: "<?php class A {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(b), LanguageID: "php", Version: 1, Text: "<?php new A;"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(a), LanguageID: "php", Version: 1, Text: "<?php class A {}"}})
 	for _, tc := range []struct {
 		text  string
 		again bool
 	}{{"<?php class A { /* body */ }", false}, {"<?php abstract class A {}", true}} {
 		s.mu.Lock()
-		s.docs["file://"+b].analyzed = -5
-		s.docs["file://"+a].text = []byte(tc.text)
+		s.docs[pathURI(b)].analyzed = -5
+		s.docs[pathURI(a)].text = []byte(tc.text)
 		s.mu.Unlock()
 		// The document edited is analyzed, then the pause ends: the others
 		// are analyzed on the file event worker, held back here.
@@ -1023,7 +1023,7 @@ func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
 		}
 		returned := make(chan struct{})
 		go func() {
-			s.analyzeChanged("file://" + a)
+			s.analyzeChanged(pathURI(a))
 			close(returned)
 		}()
 		select {
@@ -1036,7 +1036,7 @@ func TestBufferDeclarationsWithoutFlowReanalyze(t *testing.T) {
 		waitFileChanges(t, s)
 		acquireSlot = old
 		s.mu.Lock()
-		again := s.docs["file://"+b].analyzed != -5
+		again := s.docs[pathURI(b)].analyzed != -5
 		s.mu.Unlock()
 		if again != tc.again {
 			t.Fatalf("%q: the other document analyzed again %v, want %v", tc.text, again, tc.again)
@@ -1063,7 +1063,7 @@ func TestClosingAnEditedTemplateReturnsFirst(t *testing.T) {
 				t.Fatal("index not requested")
 			}
 			s.buildIndex()
-			uri, other := "file://"+path, "file://"+filepath.Join(root, "other.php")
+			uri, other := pathURI(path), pathURI(filepath.Join(root, "other.php"))
 			s.open(didOpenParams{TextDocument: textDocumentItem{URI: other, LanguageID: "php", Version: 1, Text: "<?php"}})
 			s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
 			waitFileChanges(t, s) // the refresh the opens queued reads the seam swapped below
@@ -1119,16 +1119,16 @@ func TestOpeningAnUnindexedFileWithoutFlow(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + b, LanguageID: "php", Version: 1, Text: "<?php new A;"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(b), LanguageID: "php", Version: 1, Text: "<?php new A;"}})
 	s.mu.Lock()
-	s.docs["file://"+b].analyzed = -5
+	s.docs[pathURI(b)].analyzed = -5
 	s.mu.Unlock()
-	fresh := "file://" + filepath.Join(root, "new0.php")
+	fresh := pathURI(filepath.Join(root, "new0.php"))
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: fresh, LanguageID: "php", Version: 1, Text: "<?php echo 1;"}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.docs["file://"+b].analyzed != -5 {
+	if s.docs[pathURI(b)].analyzed != -5 {
 		t.Fatal("opening a file declaring nothing analyzed the others again")
 	}
 	if s.docs[fresh].analyzed != 1 {
@@ -1149,7 +1149,7 @@ func TestFileChangesPanicStillAnalyzes(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	doc := "file://" + filepath.Join(root, "b.php")
+	doc := pathURI(filepath.Join(root, "b.php"))
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: doc, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.mu.Lock()
 	s.docs[doc].analyzed = -5
@@ -1157,7 +1157,7 @@ func TestFileChangesPanicStillAnalyzes(t *testing.T) {
 	old := readChanged
 	t.Cleanup(func() { readChanged = old })
 	readChanged = func(string) ([]byte, error) { panic("unreadable") }
-	s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(path), Type: 2}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1182,7 +1182,7 @@ func TestClosingOneOfTwoURIsWithoutFlow(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	for _, uri := range []string{first, second} {
 		s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
 	}
@@ -1204,7 +1204,7 @@ func TestIndexPlainReadsTheTextLocked(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + filepath.Join(root, "a.php")
+	uri := pathURI(filepath.Join(root, "a.php"))
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class A {}"}})
 	done := make(chan struct{})
 	go func() {
@@ -1246,8 +1246,8 @@ func TestTwoURIsIndexTheSameBuffer(t *testing.T) {
 			rules = []analysis.Rule{untrustedshellcommand.New()}
 		}
 		s := whiteBox(t, root, io.Discard, rules...)
-		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + path, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
-		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://localhost" + path, LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(path), LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: localhostURI(path), LanguageID: "php", Version: 1, Text: "<?php class Second {}"}})
 		seen := map[string]int{}
 		for range 40 {
 			if flowOn {
@@ -1289,7 +1289,7 @@ func TestClosingOneURIKeepsTheOtherBufferWithFlow(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.reindexDoc(first)
@@ -1321,7 +1321,7 @@ func TestDiskEventIndexesTheBufferOthersTake(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.mu.Lock()
 	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
@@ -1350,7 +1350,7 @@ func TestTwoURIsKeepTheBufferEdited(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class First {}"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
 	var p didChangeParams
@@ -1390,7 +1390,7 @@ func TestTwoURIsKeepTheBufferEditedAfterThePause(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
 	edit := func(uri, text string) {
@@ -1432,7 +1432,7 @@ func TestTwoURIsKeepTheBufferEditedWithoutFlow(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.mu.Lock()
 	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php class First {}")}
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
@@ -1461,7 +1461,7 @@ func TestFlowBuildInstallsAPathByAnyURI(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	second := "file://localhost" + path
+	second := localhostURI(path)
 	s.mu.Lock()
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php class Second {}")}
 	s.mu.Unlock()
@@ -1486,7 +1486,7 @@ func TestOpeningASecondViewKeepsTheBufferEdited(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	first, second := "file://localhost"+path, "file://"+path
+	first, second := localhostURI(path), pathURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: first, LanguageID: "php", Version: 1, Text: "<?php class Edited {}"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: second, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.mu.Lock()
@@ -1501,7 +1501,7 @@ func TestOpeningASecondViewKeepsTheBufferEdited(t *testing.T) {
 func TestClosingOneURIKeepsThePathsFlowState(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, untrustedshellcommand.New())
 	path := "/p/a.inc"
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.mu.Lock()
 	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php")}
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php")}
@@ -1532,7 +1532,7 @@ func TestClosingTheViewEditedLastFallsBackToTheOneBefore(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	a, b := "file://localhost"+path, "file://"+path
+	a, b := localhostURI(path), pathURI(path)
 	edit := func(uri, text string) {
 		var p didChangeParams
 		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
@@ -1578,7 +1578,7 @@ func TestReopeningBesideTheRemainingViewKeepsIt(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	x, y := "file://"+path, "file://localhost"+path
+	x, y := pathURI(path), localhostURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 1, Text: "<?php class Unsaved {}"}})
 	s.close(x)
@@ -1615,7 +1615,7 @@ func TestOpeningAViewAgainKeepsItsRank(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	a, b := "file://localhost"+path, "file://"+path
+	a, b := localhostURI(path), pathURI(path)
 	edit := func(uri, text string) {
 		var p didChangeParams
 		p.TextDocument = versionedTextDocumentIdentifierInt{URI: uri, Version: 2}
@@ -1657,7 +1657,7 @@ func TestOpeningAViewAgainWithTheSameText(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	a, b := "file://localhost"+path, "file://"+path
+	a, b := localhostURI(path), pathURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: a, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 1, Text: "<?php class B {}"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: b, LanguageID: "php", Version: 2, Text: "<?php class B {}"}})
@@ -1697,7 +1697,7 @@ func TestOpeningAViewAgainKeepsHowLongItIsOpen(t *testing.T) {
 	}
 	s.buildIndex()
 	waitFileChanges(t, s)
-	x, y, z := "file://first"+path, "file://localhost"+path, "file://"+path
+	x, y, z := "file://first"+path, localhostURI(path), pathURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: x, LanguageID: "php", Version: 1, Text: "<?php"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: y, LanguageID: "php", Version: 1, Text: "<?php class Older {}"}})
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: z, LanguageID: "php", Version: 1, Text: "<?php class Newer {}"}})
@@ -1716,4 +1716,9 @@ func TestOpeningAViewAgainKeepsHowLongItIsOpen(t *testing.T) {
 func formatChanges(cfg *config.Config, open []string, changes []fileChange) bool {
 	changed, _, _ := formatConfigChanged(cfg, open, nil, changes)
 	return changed
+}
+
+// localhostURI is a second spelling of pathURI(path).
+func localhostURI(path string) string {
+	return "file://localhost" + strings.TrimPrefix(pathURI(path), "file://")
 }

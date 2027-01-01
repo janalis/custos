@@ -31,7 +31,7 @@ func TestServerQuietAfterItsTest(t *testing.T) {
 			t.Fatal("index not requested")
 		}
 		s.buildIndex()
-		s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + filepath.Join(root, "a.php"), LanguageID: "php", Version: 1, Text: "<?php function a(){}"}})
+		s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(filepath.Join(root, "a.php")), LanguageID: "php", Version: 1, Text: "<?php function a(){}"}})
 	})
 	t.Run("swaps a seam", func(t *testing.T) {
 		original := buildScanCosts

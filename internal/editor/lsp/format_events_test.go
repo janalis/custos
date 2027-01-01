@@ -40,7 +40,7 @@ func engineIndent(t *testing.T, s *Server, path string) int {
 }
 
 func openDoc(s *Server, path string) string {
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php\n"}})
 	return uri
 }
@@ -79,7 +79,7 @@ func TestDeletedFolderDropsItsEditorConfig(t *testing.T) {
 			} else if err := os.Remove(filepath.Join(root, "styled", ".editorconfig")); err != nil {
 				t.Fatal(err)
 			}
-			s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, tc.event), Type: 3}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, tc.event)), Type: 3}})
 			waitFileChanges(t, s)
 			if got := engineIndent(t, s, doc); got != 4 {
 				t.Fatalf("after deleting %s: indent %d, want 4 (the deleted .editorconfig still applies)", tc.event, got)
@@ -117,7 +117,7 @@ func TestReopenTakesEditorConfigChangedWhileClosed(t *testing.T) {
 			if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 			waitFileChanges(t, s)
 			uri = openDoc(s, doc)
 			waitFileChanges(t, s) // the worker configures again
@@ -157,7 +157,7 @@ func TestEditorConfigDisabledIgnoresItsChanges(t *testing.T) {
 	if err := os.WriteFile(ec, []byte("root = true\n[*.php]\nindent_size = 2\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	reconfigured := currentCfg(s) != before
 	if reconfigured || analyses.Load() != 0 {
@@ -184,7 +184,7 @@ func TestReopenWithStaleEditorConfigAndBrokenConfiguration(t *testing.T) {
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	if err := os.WriteFile(filepath.Join(root, "custos.json"), []byte("{"), 0o644); err != nil {
 		t.Fatal(err)
@@ -248,7 +248,7 @@ func TestReopenReconfiguringAnalyzesTheOthers(t *testing.T) {
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	before := currentCfg(s)
 	openDoc(s, filepath.Join(root, "tests", "a.php"))
@@ -298,7 +298,7 @@ func TestReopenReconfiguresOnTheWorker(t *testing.T) {
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	readOnce(t, s, filepath.Join(root, "tests", "a.php"))
 	ec := filepath.Join(root, "tests", ".editorconfig")
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	before := currentCfg(s)
 	s.diskQueueMu.Lock()
@@ -344,10 +344,10 @@ func TestReopenInAFolderCreatedAgain(t *testing.T) {
 	if err := os.RemoveAll(pkg); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + pkg, Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(pkg), Type: 3}})
 	waitFileChanges(t, s)
 	writeTree(t, root, map[string]string{"tests/pkg/.editorconfig": "[*.php]\nindent_size = 3\n", "tests/pkg/a.php": "<?php\n"})
-	s.queueFileChanges([]fileChange{{URI: "file://" + pkg, Type: 1}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(pkg), Type: 1}})
 	waitFileChanges(t, s)
 	openDoc(s, doc)
 	waitFileChanges(t, s)
@@ -410,7 +410,7 @@ func TestReconfiguredWhileOpenKeepsItsFoldersRead(t *testing.T) {
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	openDoc(s, doc)
 	waitFileChanges(t, s)
@@ -444,16 +444,16 @@ func TestStaleOpenWithFlowIndexesTheBuffer(t *testing.T) {
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	doc := filepath.Join(root, "tests", "a.php")
 	s.mu.Lock()
 	clear(s.flowPending) // queued by the first open
 	s.mu.Unlock()
-	s.open(didOpenParams{TextDocument: textDocumentItem{URI: "file://" + doc, LanguageID: "php", Version: 1, Text: "<?php class Opened {}"}})
+	s.open(didOpenParams{TextDocument: textDocumentItem{URI: pathURI(doc), LanguageID: "php", Version: 1, Text: "<?php class Opened {}"}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
-	pending := s.flowPending["file://"+doc]
+	pending := s.flowPending[pathURI(doc)]
 	fs := s.index.Symbols(doc)
 	s.mu.Unlock()
 	if !pending || fs == nil || len(fs.Classes) != 1 || fs.Classes[0].FQN != "Opened" {
@@ -492,7 +492,7 @@ func staleOpenDuringBuild(t *testing.T, fails bool) {
 	if err := os.WriteFile(ec, []byte("[*.php]\nindent_size = 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	s.index = nil // a build of the world again
@@ -560,7 +560,7 @@ func TestFolderDeletedDuringTheIndexBuild(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "styled")), Type: 3}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	restarted := s.indexGeneration != generation
@@ -662,8 +662,8 @@ func TestEditorConfigWithAWorldChangeDuringTheBuild(t *testing.T) {
 		"composer.json":        `{"autoload":{"psr-4":{"App\\":"styled/"}}}`,
 	})
 	s.queueFileChanges([]fileChange{
-		{URI: "file://" + filepath.Join(root, "styled", ".editorconfig"), Type: 2},
-		{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2},
+		{URI: pathURI(filepath.Join(root, "styled", ".editorconfig")), Type: 2},
+		{URI: pathURI(filepath.Join(root, "composer.json")), Type: 2},
 	})
 	// The world change started the build again on its own goroutine; once
 	// it ends (its analysis too), the configuring it put off runs.
@@ -752,7 +752,7 @@ func TestDeletedFolderWithoutEditorConfigKeepsTheConfiguration(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "legacy")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "legacy"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "legacy")), Type: 3}})
 	waitFileChanges(t, s)
 	if currentCfg(s) != before {
 		t.Error("a folder that held no .editorconfig reconfigured")
@@ -772,7 +772,7 @@ func TestDeletedFolderWithAnEditorConfigCreatedSince(t *testing.T) {
 	openDoc(s, doc)
 	ec := filepath.Join(root, "styled", ".editorconfig")
 	writeTree(t, root, map[string]string{"styled/.editorconfig": "[*.php]\nindent_size = 2\n"})
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 1}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 1}})
 	waitFileChanges(t, s)
 	if got := engineIndent(t, s, doc); got != 2 {
 		t.Fatalf("created: indent %d, want 2", got)
@@ -780,7 +780,7 @@ func TestDeletedFolderWithAnEditorConfigCreatedSince(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "styled")), Type: 3}})
 	waitFileChanges(t, s)
 	if got := engineIndent(t, s, doc); got != 4 {
 		t.Errorf("deleted: indent %d, want 4", got)
@@ -802,7 +802,7 @@ func TestDeletedFolderWithAnUnreadableEditorConfig(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "styled")), Type: 3}})
 	waitFileChanges(t, s)
 	if currentCfg(s) == before {
 		t.Error("the folder deleted held an .editorconfig failing the settings: not reconfigured")
@@ -829,7 +829,7 @@ func TestReadAboveWithEditorConfigOff(t *testing.T) {
 	}
 	// Nor does a folder created change a look.
 	writeTree(t, root, map[string]string{"made/a.php": "<?php\n"})
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "made"), Type: 1}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "made")), Type: 1}})
 	waitFileChanges(t, s)
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -856,7 +856,7 @@ func TestDeletedFolderAboveTheOneHoldingAnEditorConfig(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "a")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "a"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "a")), Type: 3}})
 	waitFileChanges(t, s)
 	if got := engineIndent(t, s, doc); got != 4 {
 		t.Errorf("deleted: indent %d, want 4", got)
@@ -877,7 +877,7 @@ func TestDeletedFolderWithADanglingEditorConfigLink(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "styled")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "styled"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "styled")), Type: 3}})
 	waitFileChanges(t, s)
 	if currentCfg(s) == before {
 		t.Error("a dangling link, its target maybe read, did not reconfigure")
@@ -921,13 +921,13 @@ func TestDeletedFolderCreatedAgainWithAnEditorConfig(t *testing.T) {
 	if got := engineIndent(t, s, c); got != 4 {
 		t.Fatalf("before: indent %d, want 4", got)
 	}
-	s.close("file://" + c)
+	s.close(pathURI(c))
 	waitFileChanges(t, s)
 	before := currentCfg(s)
 	if err := os.RemoveAll(filepath.Join(root, "d")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "d"), Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "d")), Type: 3}})
 	waitFileChanges(t, s)
 	if currentCfg(s) != before {
 		t.Fatal("a folder holding no .editorconfig configured again")
@@ -937,7 +937,7 @@ func TestDeletedFolderCreatedAgainWithAnEditorConfig(t *testing.T) {
 		"d/sub/.editorconfig": "[*.php]\nindent_size = 2\n",
 		"d/sub/c.php":         "<?php\n",
 	})
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "d"), Type: 1}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "d")), Type: 1}})
 	waitFileChanges(t, s)
 	openDoc(s, c)
 	waitFileChanges(t, s)
@@ -992,7 +992,7 @@ func TestFoldersLookedInBeforeTheyAreRead(t *testing.T) {
 	})
 	s := whiteBox(t, root, io.Discard, formatting.New())
 	styled, plain := filepath.Join(root, "styled"), filepath.Join(root, "plain")
-	uri := "file://" + filepath.Join(styled, "a.php")
+	uri := pathURI(filepath.Join(styled, "a.php"))
 	var late []string
 	seam := lookFolders
 	t.Cleanup(func() { lookFolders = seam })
@@ -1066,7 +1066,7 @@ func TestFileEventWhileLookingInKeepsTheFoldersHeld(t *testing.T) {
 		if first && slices.Contains(dirs, acme) {
 			first = false
 			writeTree(t, root, map[string]string{"vendor/acme/.editorconfig": "root = true\n"})
-			s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 1}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 1}})
 			waitFileChanges(t, s)
 		}
 		return got
@@ -1091,7 +1091,7 @@ func TestFileEventWhileLookingInKeepsTheFoldersHeld(t *testing.T) {
 		typ  int
 		want bool
 	}{{ec, 2, true}, {filepath.Join(acme, "x.php"), 1, false}, {filepath.Join(root, "vendor"), 1, true}, {filepath.Join(root, "missing"), 1, false}, {acme, 3, false}, {acme, 2, false}} {
-		if got := changesALook(fileChange{URI: "file://" + c.path, Type: c.typ}); got != c.want {
+		if got := changesALook(fileChange{URI: pathURI(c.path), Type: c.typ}); got != c.want {
 			t.Errorf("%s %d: %v", c.path, c.typ, got)
 		}
 	}
@@ -1115,7 +1115,7 @@ func TestFolderNamedLikeAFileCreatedWhileLookingIn(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeTree(t, root, map[string]string{"lib.json/.editorconfig": "root = true\n", "lib.json/a.php": "<?php\n"})
-			s.queueFileChanges([]fileChange{{URI: "file://" + lib, Type: 3}, {URI: "file://" + lib, Type: 1}})
+			s.queueFileChanges([]fileChange{{URI: pathURI(lib), Type: 3}, {URI: pathURI(lib), Type: 1}})
 			waitFileChanges(t, s)
 		}
 		return got
@@ -1139,7 +1139,7 @@ func BenchmarkChangesALook(b *testing.B) {
 		if err := os.WriteFile(path, []byte("<?php\n"), 0o644); err != nil {
 			b.Fatal(err)
 		}
-		changes[i] = fileChange{URI: "file://" + path, Type: 1}
+		changes[i] = fileChange{URI: pathURI(path), Type: 1}
 	}
 	b.ReportAllocs()
 	for b.Loop() {
@@ -1219,7 +1219,7 @@ func TestStaleOpenAfterAFailedConfiguration(t *testing.T) {
 	}
 	ec := filepath.Join(root, "tests", ".editorconfig")
 	writeTree(t, root, map[string]string{"tests/.editorconfig": "[*.php]\nindent_size = 3\n"})
-	s.queueFileChanges([]fileChange{{URI: "file://" + ec, Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(ec), Type: 2}})
 	waitFileChanges(t, s)
 	// Broken with no event yet (an editor saving it a moment later).
 	writeTree(t, root, map[string]string{"custos.json": `{`})
@@ -1237,10 +1237,10 @@ func TestStaleOpenAfterAFailedConfiguration(t *testing.T) {
 	if records != 0 {
 		t.Fatal("the failed configuring kept the stale records")
 	}
-	s.close("file://" + doc)
+	s.close(pathURI(doc))
 	waitFileChanges(t, s)
 	writeTree(t, root, map[string]string{"custos.json": `{"paths":["src"]}`})
-	s.queueFileChanges([]fileChange{{URI: "file://" + filepath.Join(root, "custos.json"), Type: 2}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(filepath.Join(root, "custos.json")), Type: 2}})
 	waitFileChanges(t, s)
 	openDoc(s, doc)
 	waitFileChanges(t, s)
@@ -1277,14 +1277,14 @@ func TestNestedProjectRootFollowed(t *testing.T) {
 	seen := snapshot()
 	other := filepath.Join(root, "packages", "y", "composer.json")
 	writeTree(t, root, map[string]string{"packages/y/composer.json": "{}"})
-	s.queueFileChanges([]fileChange{{URI: "file://" + other, Type: 1}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(other), Type: 1}})
 	waitFileChanges(t, s)
 	if snapshot() != seen {
 		t.Error("a composer.json moving no root analyzed the document again")
 	}
 	nested := filepath.Join(root, "packages", "x", "custos.json")
 	writeTree(t, root, map[string]string{"packages/x/custos.json": "{}"})
-	s.queueFileChanges([]fileChange{{URI: "file://" + nested, Type: 1}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(nested), Type: 1}})
 	waitFileChanges(t, s)
 	if got := projectPath(); got != "src/A.php" {
 		t.Errorf("created: %q, want src/A.php", got)
@@ -1296,7 +1296,7 @@ func TestNestedProjectRootFollowed(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(root, "packages", "x", "custos.json")); err != nil {
 		t.Fatal(err)
 	}
-	s.queueFileChanges([]fileChange{{URI: "file://" + nested, Type: 3}})
+	s.queueFileChanges([]fileChange{{URI: pathURI(nested), Type: 3}})
 	waitFileChanges(t, s)
 	if got := projectPath(); got != "packages/x/src/A.php" {
 		t.Errorf("deleted: %q, want packages/x/src/A.php", got)
@@ -1352,7 +1352,7 @@ func TestRootChanges(t *testing.T) {
 		{"src/a.php", 1, nil},
 		{"lib.PHP", 1, nil}, // taken for a PHP file, not looked at (see changedKind)
 	} {
-		below := rootChanges([]fileChange{{URI: "file://" + p(c.path), Type: c.typ}})
+		below := rootChanges([]fileChange{{URI: pathURI(p(c.path)), Type: c.typ}})
 		if !slices.Equal(below, c.below) {
 			t.Errorf("%s %d: %v, want %v", c.path, c.typ, below, c.below)
 		}
@@ -1369,7 +1369,7 @@ func BenchmarkRootChanges(b *testing.B) {
 		if err := os.WriteFile(path, nil, 0o644); err != nil {
 			b.Fatal(err)
 		}
-		changes[i] = fileChange{URI: "file://" + path, Type: 1}
+		changes[i] = fileChange{URI: pathURI(path), Type: 1}
 	}
 	b.ReportAllocs()
 	for b.Loop() {
@@ -1453,7 +1453,7 @@ func TestProjectRootsDeletesForgetBelowOnly(t *testing.T) {
 	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
 	roots.Path(doc)
 	n := asked
-	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "a.php"), Type: 3}}) || asked != n {
+	if s.projectRootsMoved([]fileChange{{URI: pathURI(filepath.Join(dir, "var", "cache", "a.php")), Type: 3}}) || asked != n {
 		t.Errorf("a delete elsewhere looked again: %d looks", asked-n)
 	}
 }
@@ -1473,7 +1473,7 @@ func TestProjectRootsFolderCreatedForgetsBelowOnly(t *testing.T) {
 	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
 	roots.Path(doc)
 	n := asked
-	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "cache", "x"), Type: 1}}) || asked != n {
+	if s.projectRootsMoved([]fileChange{{URI: pathURI(filepath.Join(dir, "var", "cache", "x")), Type: 1}}) || asked != n {
 		t.Errorf("a folder created elsewhere looked again: %d looks", asked-n)
 	}
 }
@@ -1495,7 +1495,7 @@ func TestProjectRootsFolderDeletedSpelledOtherwise(t *testing.T) {
 	}
 	// The event names a path inside the workspace that does not reach the
 	// document: only its folder gone tells.
-	if !s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "packages", "y"), Type: 3}}) {
+	if !s.projectRootsMoved([]fileChange{{URI: pathURI(filepath.Join(dir, "packages", "y")), Type: 3}}) {
 		t.Error("the open document's root was kept")
 	}
 	if got := roots.Path(doc); got != "packages/x/src/A.php" {
@@ -1518,7 +1518,7 @@ func TestProjectRootsMarkerForgetsItsFolderOnly(t *testing.T) {
 	s := &Server{docs: map[string]*document{"o": {path: doc}}, roots: roots}
 	roots.Path(doc)
 	n := asked
-	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "vendor", "a", "b", "composer.json"), Type: 1}}) || asked != n {
+	if s.projectRootsMoved([]fileChange{{URI: pathURI(filepath.Join(dir, "vendor", "a", "b", "composer.json")), Type: 1}}) || asked != n {
 		t.Errorf("a vendor composer.json looked again: %d looks", asked-n)
 	}
 }
@@ -1539,7 +1539,7 @@ func TestProjectRootsSkipADocumentNotOnDisk(t *testing.T) {
 	roots.Path(doc)
 	roots.Path("git:/ws/a.php?ref=HEAD")
 	n := asked
-	if s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "var", "a.log"), Type: 3}}) || asked != n {
+	if s.projectRootsMoved([]fileChange{{URI: pathURI(filepath.Join(dir, "var", "a.log")), Type: 3}}) || asked != n {
 		t.Errorf("a diff view forgot the roots: %d looks", asked-n)
 	}
 }
@@ -1558,7 +1558,7 @@ func TestProjectRootsMarkerSpelledInAnotherCase(t *testing.T) {
 		t.Fatalf("before: %q", got)
 	}
 	delete(markers, marker)
-	if !s.projectRootsMoved([]fileChange{{URI: "file://" + filepath.Join(dir, "Packages", "X", "custos.json"), Type: 3}}) {
+	if !s.projectRootsMoved([]fileChange{{URI: pathURI(filepath.Join(dir, "Packages", "X", "custos.json")), Type: 3}}) {
 		t.Error("the open document's root was kept")
 	}
 	if got := roots.Path(doc); got != "packages/x/src/A.php" {

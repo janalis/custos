@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +30,11 @@ import (
 func TestStartupFailClosed(t *testing.T) {
 	s, _, root := fixture(t)
 	base := s.options
-	for _, options := range []Options{{}, {Workspaces: make([]Workspace, 65)}, {Storage: base.Storage, Workspaces: []Workspace{{Root: root}}}, {Storage: base.Storage, Workspaces: []Workspace{{ID: "x", Root: root}, {ID: "x", Root: root}}}, {Storage: base.Storage, Default: "missing", Workspaces: base.Workspaces}, {Storage: filepath.Join(root, "state"), Workspaces: base.Workspaces}, {Storage: root, Workspaces: base.Workspaces}, {Storage: t.TempDir(), Workspaces: base.Workspaces}} {
+	unsafe := []Options{{}, {Workspaces: make([]Workspace, 65)}, {Storage: base.Storage, Workspaces: []Workspace{{Root: root}}}, {Storage: base.Storage, Workspaces: []Workspace{{ID: "x", Root: root}, {ID: "x", Root: root}}}, {Storage: base.Storage, Default: "missing", Workspaces: base.Workspaces}, {Storage: filepath.Join(root, "state"), Workspaces: base.Workspaces}, {Storage: root, Workspaces: base.Workspaces}}
+	if runtime.GOOS != "windows" { // where a temporary directory is private
+		unsafe = append(unsafe, Options{Storage: t.TempDir(), Workspaces: base.Workspaces})
+	}
+	for _, options := range unsafe {
 		if created, err := New(options, s.rules); err == nil {
 			created.Close()
 			t.Fatal("unsafe options accepted", options)

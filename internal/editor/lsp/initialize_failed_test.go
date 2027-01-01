@@ -52,12 +52,12 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := startServer(t)
-	shown, res := initializeShowing(cl, map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}})
+	shown, res := initializeShowing(cl, map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{}})
 	if res.Error != nil || shown == "" {
 		t.Fatalf("initialize: %+v, shown %q", res.Error, shown)
 	}
 	notify(cl, "initialized", map[string]any{})
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	openVersion(cl, uri, -1, "<?php\n$x = 1;;\n") // -1: as a document never analyzed
 	whole := map[string]any{"start": map[string]any{"line": 0, "character": 0}, "end": map[string]any{"line": 1, "character": 0}}
 	doc := map[string]any{"uri": uri}
@@ -86,7 +86,7 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(`{"php":"5.2"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(cfgPath), "type": 2}}})
 	var again struct{ Message string }
 	_ = json.Unmarshal(cl.wait("window/showMessage").Params, &again)
 	if again.Message == shown || !strings.Contains(again.Message, "5.2") {
@@ -94,7 +94,7 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	}
 	// Saved again, still failing the same way: shown again, as an answer
 	// to the save.
-	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(cfgPath), "type": 2}}})
 	var same struct{ Message string }
 	_ = json.Unmarshal(cl.wait("window/showMessage").Params, &same)
 	if same.Message != again.Message {
@@ -110,7 +110,7 @@ func TestFailedConfigurationAtStartFixedLater(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte("{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + cfgPath, "type": 2}}})
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(cfgPath), "type": 2}}})
 	cl.diagsN(uri, 1)
 }
 
@@ -121,16 +121,16 @@ func TestFailedCustomRuleFileAtStartFixedLater(t *testing.T) {
 	rules := filepath.Join(dir, "rules.json")
 	writeTree(t, dir, map[string]string{config.FileName: `{"customRuleFiles":["rules.json"]}`, "rules.json": "["})
 	cl := startServer(t)
-	if shown, res := initializeShowing(cl, map[string]any{"rootUri": "file://" + dir, "capabilities": map[string]any{}}); res.Error != nil || shown == "" {
+	if shown, res := initializeShowing(cl, map[string]any{"rootUri": pathURI(dir), "capabilities": map[string]any{}}); res.Error != nil || shown == "" {
 		t.Fatalf("initialize: %+v, shown %q", res.Error, shown)
 	}
 	notify(cl, "initialized", map[string]any{})
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, "<?php\n$x = 1;;\n")
 	if err := os.WriteFile(rules, []byte("[]"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + rules, "type": 2}}})
+	notify(cl, "workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(rules), "type": 2}}})
 	cl.diagsN(uri, 1)
 }
 

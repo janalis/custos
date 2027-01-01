@@ -36,7 +36,7 @@ func pendingIndexFlow(t *testing.T, files, open map[string]string) (*Server, *at
 	s.mu.Lock()
 	for name, text := range open {
 		path := filepath.Join(dir, name)
-		uri := "file://" + path
+		uri := pathURI(path)
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
 	}
 	s.mu.Unlock()

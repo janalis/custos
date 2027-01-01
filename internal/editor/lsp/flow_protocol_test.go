@@ -21,13 +21,13 @@ func TestOpenChangeAndCloseRefreshDependentFlowDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + dir})
+	cl.initialize(map[string]any{"rootUri": pathURI(dir)})
 	if err := cl.c.notify("initialized", map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	cl.logContaining("indexed")
-	mainURI := "file://" + filepath.Join(dir, "main.php")
-	wrapperURI := "file://" + wrapper
+	mainURI := pathURI(filepath.Join(dir, "main.php"))
+	wrapperURI := pathURI(wrapper)
 	waitDependent := func(count int) {
 		t.Helper()
 		deadline := testbudget.After(5 * time.Second)

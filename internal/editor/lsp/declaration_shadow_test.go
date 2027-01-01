@@ -28,14 +28,14 @@ func TestDeclarationShadowsThroughWorkspaceChanges(t *testing.T) {
 	if err := os.WriteFile(shadow, []byte(`<?php namespace App; function define() {} function class_alias() {}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + shadow, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(shadow), Type: 1}})
 	check(false)
 	if err := os.WriteFile(shadow, []byte("<?php"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + shadow, Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(shadow), Type: 2}})
 	check(true)
-	uri := "file://" + shadow
+	uri := pathURI(shadow)
 	s.docs[uri] = &document{path: shadow, text: []byte(`<?php namespace App; function define() {} function class_alias() {}`)}
 	if !s.reindexDoc(uri) {
 		t.Fatal("buffer was not indexed")

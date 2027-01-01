@@ -162,7 +162,7 @@ func TestWorkspaceEditLatency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	uri := "file://" + abs
+	uri := pathURI(abs)
 	s.docs[uri] = &document{uri: uri, path: abs, text: src, lines: syntax.NewLineIndex(src), analyzed: -1}
 	var published, wall, cpu []time.Duration
 	for i := 0; i < 20; i++ {
@@ -301,7 +301,7 @@ func BenchmarkSignatureEditFlow(b *testing.B) {
 	}
 	s.buildIndex()
 	path := filepath.Join(root, "f0.php")
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path}
 	b.ReportAllocs()
 	n := 0
@@ -330,7 +330,7 @@ func BenchmarkEditPauseWithoutFlow(b *testing.B) {
 	}
 	s.buildIndex()
 	path := filepath.Join(root, "c0.php")
-	uri := "file://" + path
+	uri := pathURI(path)
 	body := strings.Repeat("$y = $x . 'a'; ", 400)
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php class C0 { public function m0($x) { " + body + " } }"}})
 	texts := [][]byte{

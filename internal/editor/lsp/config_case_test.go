@@ -27,14 +27,14 @@ func TestTouchesInAnotherCase(t *testing.T) {
 		{"proj", 2, true},       // a folder replaced, merged into one change
 		{"proj/custos.jso", 2, false},
 	} {
-		if got := touches(inputs, []fileChange{{URI: "file://" + filepath.Join(base, filepath.FromSlash(c.changed)), Type: c.typ}}); got != c.want {
+		if got := touches(inputs, []fileChange{{URI: pathURI(filepath.Join(base, filepath.FromSlash(c.changed))), Type: c.typ}}); got != c.want {
 			t.Errorf("%s %d: %v, want %v", c.changed, c.typ, got, c.want)
 		}
 	}
-	if touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 1}}) {
+	if touches(inputs[2:], []fileChange{{URI: pathURI(filepath.Join(base, "proj")), Type: 1}}) {
 		t.Error("a folder created without the input in it")
 	}
-	if !touches(inputs[2:], []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 2}}) {
+	if !touches(inputs[2:], []fileChange{{URI: pathURI(filepath.Join(base, "proj")), Type: 2}}) {
 		t.Error("a folder replaced, the input gone from it: no reload")
 	}
 }
@@ -45,10 +45,10 @@ func TestWorldChangedInAnotherCase(t *testing.T) {
 	root := filepath.Join(base, "Proj")
 	writeTree(t, root, map[string]string{"composer.json": `{"autoload":{"psr-4":{"A\\":"src/"}}}`, "vendor/composer/installed.json": "{}"})
 	s := &Server{}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "vendor", "Composer", "installed.json"), Type: 2}}) {
+	if !s.worldChanged(root, []fileChange{{URI: pathURI(filepath.Join(base, "proj", "vendor", "Composer", "installed.json")), Type: 2}}) {
 		t.Error("installed.json in another case: world kept")
 	}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "PROJ", "Composer.json"), Type: 2}}) {
+	if !s.worldChanged(root, []fileChange{{URI: pathURI(filepath.Join(base, "PROJ", "Composer.json")), Type: 2}}) {
 		t.Error("composer.json in another case: world kept")
 	}
 }
@@ -60,18 +60,18 @@ func TestCreatesProjectPathInAnotherCase(t *testing.T) {
 	writeTree(t, root, map[string]string{"src/a.php": "<?php\n"})
 	cfg := testConfig(root, "src")
 	for _, created := range []string{"proj/SRC", "PROJ"} {
-		if !createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(base, filepath.FromSlash(created)), Type: 1}}) {
+		if !createsProjectPath(cfg, []fileChange{{URI: pathURI(filepath.Join(base, filepath.FromSlash(created))), Type: 1}}) {
 			t.Errorf("%s: no project path created", created)
 		}
 	}
 	// Deleted and created, merged into one change.
-	if !createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 2}}) {
+	if !createsProjectPath(cfg, []fileChange{{URI: pathURI(filepath.Join(root, "src")), Type: 2}}) {
 		t.Error("src replaced: no project path created")
 	}
-	if createsProjectPath(cfg, []fileChange{{URI: "file://" + filepath.Join(root, "src"), Type: 3}}) {
+	if createsProjectPath(cfg, []fileChange{{URI: pathURI(filepath.Join(root, "src")), Type: 3}}) {
 		t.Error("src deleted: a project path created")
 	}
-	if createsProjectPath(testConfig(root, "src/a.php"), []fileChange{{URI: "file://" + filepath.Join(root, "src", "a.php"), Type: 2}}) {
+	if createsProjectPath(testConfig(root, "src/a.php"), []fileChange{{URI: pathURI(filepath.Join(root, "src", "a.php")), Type: 2}}) {
 		t.Error("a project file saved: a project path created")
 	}
 }
@@ -82,7 +82,7 @@ func TestWorldChangedByAFolder(t *testing.T) {
 	root := filepath.Join(base, "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}", "vendor/composer/installed.json": "{}"})
 	s := &Server{}
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "Vendor"), Type: 3}}) {
+	if !s.worldChanged(root, []fileChange{{URI: pathURI(filepath.Join(base, "proj", "Vendor")), Type: 3}}) {
 		t.Error("vendor deleted: world kept")
 	}
 	if s.worldChanged(root, []fileChange{{URI: "file://", Type: 3}}) || touches([]string{"custos.json"}, []fileChange{{URI: "file://", Type: 3}}) {
@@ -98,7 +98,7 @@ func TestWorldChangedByFolderEvents(t *testing.T) {
 	root := filepath.Join(base, "Proj")
 	writeTree(t, root, map[string]string{"composer.json": "{}"})
 	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root)}
-	vendor := "file://" + filepath.Join(root, "vendor")
+	vendor := pathURI(filepath.Join(root, "vendor"))
 	if s.worldChanged(root, []fileChange{{URI: vendor, Type: 1}}) {
 		t.Error("vendor created empty: world rebuilt")
 	}
@@ -113,7 +113,7 @@ func TestWorldChangedByFolderEvents(t *testing.T) {
 		t.Error("vendor deleted: world kept")
 	}
 	writeTree(t, root, map[string]string{"src/a.php": "<?php\n"}) // every project path there
-	slash := "file://" + string(filepath.Separator)
+	slash := pathURI(string(filepath.Separator))
 	if s.worldChanged(root, []fileChange{{URI: slash, Type: 3}}) || touches([]string{filepath.Join(root, "custos.json")}, []fileChange{{URI: slash, Type: 3}}) ||
 		createsProjectPath(testConfig(root, "src"), []fileChange{{URI: slash, Type: 1}}) {
 		t.Error("the filesystem root changed the world or the configuration")
@@ -127,11 +127,11 @@ func TestWorldChangedByComposerAlone(t *testing.T) {
 	root := filepath.Join(base, "Proj")
 	writeTree(t, root, map[string]string{"composer.json": `{"config":{"vendor-dir":"../deps"},"autoload":{"psr-4":{"A\\":"src/"}}}`})
 	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root)}
-	if s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(root, "composer.json"), Type: 2}}) {
+	if s.worldChanged(root, []fileChange{{URI: pathURI(filepath.Join(root, "composer.json")), Type: 2}}) {
 		t.Error("composer.json unchanged: world rebuilt")
 	}
 	writeTree(t, root, map[string]string{"composer.json": `{"config":{"vendor-dir":"../deps"},"autoload":{"psr-4":{"B\\":"src/"}}}`})
-	if !s.worldChanged(root, []fileChange{{URI: "file://" + filepath.Join(base, "proj"), Type: 3}}) {
+	if !s.worldChanged(root, []fileChange{{URI: pathURI(filepath.Join(base, "proj")), Type: 3}}) {
 		t.Error("the root deleted, composer.json changed: world kept")
 	}
 }
@@ -144,7 +144,7 @@ func BenchmarkConfigInputsChecks(b *testing.B) {
 	inputs := []string{filepath.Join(root, "custos.json"), filepath.Join(root, "rules", "a.json")}
 	changes := make([]fileChange, 1000)
 	for i := range changes {
-		changes[i] = fileChange{URI: "file://" + filepath.Join(root, "src", "Module", fmt.Sprintf("C%d.php", i)), Type: 2}
+		changes[i] = fileChange{URI: pathURI(filepath.Join(root, "src", "Module", fmt.Sprintf("C%d.php", i))), Type: 2}
 	}
 	s := &Server{index: index.New(nil), worldKey: project.ComposerWorldKey(root)}
 	b.ReportAllocs()

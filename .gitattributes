@@ -1,3 +1,7 @@
+# Fixtures are compared byte for byte: check every file out as committed, also
+# where Git converts line endings (Windows).
+* -text
+
 # Packagist installs the GitHub source archive: keep only what the Composer
 # launcher needs (composer.json, composer/, licence and docs at the root).
 /.claude          export-ignore

@@ -19,8 +19,8 @@ func TestInvariantJoinFilterUnsavedCallerRevision(t *testing.T) {
 	}
 	useRules(t, loopinvariantstringreplacement.New())
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + root})
-	uri := "file://" + caller
+	cl.initialize(map[string]any{"rootUri": pathURI(root)})
+	uri := pathURI(caller)
 	cl.open(uri, source)
 	cl.diagsAt(uri, 1, 1)
 	cl.change(uri, 2, `<?php function f(string $text,array $items){foreach($items as$v){$text.='x';str_replace('x','y',$text);}}`)

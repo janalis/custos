@@ -19,8 +19,8 @@ func TestCustomRuleCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := startServer(t)
-	cl.initialize(map[string]any{"rootUri": "file://" + root, "initializationOptions": map[string]any{"rules": map[string]any{"NoTriple": map[string]any{"severity": "error"}}}})
-	uri := "file://" + filepath.Join(root, "a.php")
+	cl.initialize(map[string]any{"rootUri": pathURI(root), "initializationOptions": map[string]any{"rules": map[string]any{"NoTriple": map[string]any{"severity": "error"}}}})
+	uri := pathURI(filepath.Join(root, "a.php"))
 	cl.open(uri, "<?php\n$a = !!!$b;;\n")
 	if d := cl.diagsFor(uri); !strings.Contains(mustMarshal(t, d), `"code":"NoTriple"`) || !strings.Contains(mustMarshal(t, d), `"severity":1`) {
 		t.Fatalf("diagnostics: %s", mustMarshal(t, d))
@@ -40,7 +40,7 @@ func TestExtraRuleCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	cl := startServerWith(t, []analysis.Rule{extra})
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir()})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir())})
 	uri := "file:///tmp/extra.php"
 	cl.open(uri, "<?php\n$a = !!!$b;\n")
 	if d := cl.diagsFor(uri); !strings.Contains(mustMarshal(t, d), `"code":"NoTriple"`) {
@@ -78,20 +78,20 @@ func TestCustomRuleReload(t *testing.T) {
 	write("more.rules", `[]`)
 	cl := startServer(t)
 	cl.initialize(map[string]any{
-		"rootUri":      "file://" + dir,
+		"rootUri":      pathURI(dir),
 		"capabilities": map[string]any{"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": true}}},
 	})
 	_ = cl.c.notify("initialized", map[string]any{})
 	if reg := cl.wait("client/registerCapability"); !strings.Contains(string(reg.Params), "**/*.json") || !strings.Contains(string(reg.Params), "**/more.rules") || strings.Contains(string(reg.Params), "**/rules.json") {
 		t.Fatalf("registration: %s", reg.Params)
 	}
-	uri := "file://" + filepath.Join(dir, "a.php")
+	uri := pathURI(filepath.Join(dir, "a.php"))
 	cl.open(uri, "<?php\n$a = !!!$b;\n")
 	if d := mustMarshal(t, cl.diagsFor(uri)); !strings.Contains(d, `"message":"first"`) {
 		t.Fatalf("diagnostics: %s", d)
 	}
 	changed := func(name string) {
-		_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": "file://" + filepath.Join(dir, name), "type": 2}}})
+		_ = cl.c.notify("workspace/didChangeWatchedFiles", map[string]any{"changes": []any{map[string]any{"uri": pathURI(filepath.Join(dir, name)), "type": 2}}})
 	}
 	write("rules.json", `[{"id": "NoTriple", "match": "!!!$X", "message": "second"}]`)
 	changed("rules.json")

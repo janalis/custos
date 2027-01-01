@@ -121,7 +121,7 @@ func TestAssertionModeOwnsIndexBuild(t *testing.T) {
 			if err := os.WriteFile(path, []byte("<?php class Changed {}"), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 2}})
+			s.watchedFilesChanged([]fileChange{{URI: pathURI(path), Type: 2}})
 			close(releaseOld)
 			wait(oldDone)
 			s.mu.Lock()
@@ -156,7 +156,7 @@ func TestAssertionModeRefreshesDependentUnsavedBuffers(t *testing.T) {
 		}
 		for name, text := range map[string]string{caller: `<?php function outer($v){return inner($v);}`, callee: `<?php function inner($v){assert(($v=htmlspecialchars($v))!=='');return $v;}`} {
 			path := filepath.Join(root, name)
-			s.docs["file://"+path] = &document{path: path, text: []byte(text)}
+			s.docs[pathURI(path)] = &document{path: path, text: []byte(text)}
 		}
 		for _, enabled := range []bool{false, true, false} {
 			s.cfg.Flow.Assertions = enabled

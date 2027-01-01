@@ -34,7 +34,7 @@ func TestFlowHooksStayWithTheirServer(t *testing.T) {
 		if err := os.WriteFile(path, source, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		return whiteBox(t, root, io.Discard, untrustedshellcommand.New()), path, "file://" + path
+		return whiteBox(t, root, io.Discard, untrustedshellcommand.New()), path, pathURI(path)
 	}
 	left, leftPath, leftURI := makeServer()
 	right, rightPath, rightURI := makeServer()

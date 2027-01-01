@@ -28,7 +28,7 @@ func TestQuickFixWithUnparsableOutputIsRefused(t *testing.T) {
 	useRules(t, breakingFixRule{})
 	cl := startServer(t)
 	resolveCaps := map[string]any{"textDocument": map[string]any{"codeAction": map[string]any{"resolveSupport": map[string]any{"properties": []string{"edit"}}}}}
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": resolveCaps})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": resolveCaps})
 	uri := "file:///tmp/break.php"
 	cl.open(uri, "<?php\n;\n")
 	cl.diagsN(uri, 1)
@@ -64,7 +64,7 @@ func TestQuickFixWithOverlappingEditsIsRefused(t *testing.T) {
 	useRules(t, overlappingFixRule{})
 	cl := startServer(t)
 	resolveCaps := map[string]any{"textDocument": map[string]any{"codeAction": map[string]any{"resolveSupport": map[string]any{"properties": []string{"edit"}}}}}
-	cl.initialize(map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": resolveCaps})
+	cl.initialize(map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": resolveCaps})
 	uri := "file:///tmp/overlap.php"
 	cl.open(uri, "<?php\n;\n")
 	cl.diagsN(uri, 1)

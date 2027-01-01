@@ -19,9 +19,9 @@ func TestFormatEventsInAnotherCase(t *testing.T) {
 		held   []string
 		change fileChange
 	}{
-		{"an .editorconfig changed", nil, fileChange{URI: "file://" + filepath.Join(root, "Pkg", ".editorconfig"), Type: 2}},
-		{"a folder deleted holding one", []string{filepath.Join(root, "pkg")}, fileChange{URI: "file://" + filepath.Join(root, "Pkg"), Type: 3}},
-		{"its name in another case", nil, fileChange{URI: "file://" + filepath.Join(root, "pkg", ".EditorConfig"), Type: 2}},
+		{"an .editorconfig changed", nil, fileChange{URI: pathURI(filepath.Join(root, "Pkg", ".editorconfig")), Type: 2}},
+		{"a folder deleted holding one", []string{filepath.Join(root, "pkg")}, fileChange{URI: pathURI(filepath.Join(root, "Pkg")), Type: 3}},
+		{"its name in another case", nil, fileChange{URI: pathURI(filepath.Join(root, "pkg", ".EditorConfig")), Type: 2}},
 	} {
 		if changed, _, _ := formatConfigChanged(cfg, open, c.held, []fileChange{c.change}); !changed {
 			t.Errorf("%s: settings kept", c.name)
@@ -56,7 +56,7 @@ func TestMarkUnreadInAnotherCase(t *testing.T) {
 func TestOtherFormatterInAnotherCase(t *testing.T) {
 	root := t.TempDir()
 	cfg := testConfig(root)
-	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: "file://" + filepath.Join(root, "Pint.JSON"), Type: 2}}); !changed {
+	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: pathURI(filepath.Join(root, "Pint.JSON")), Type: 2}}); !changed {
 		t.Error("Pint.JSON at the root: settings kept")
 	}
 }
@@ -65,7 +65,7 @@ func TestOtherFormatterInAnotherCase(t *testing.T) {
 func TestOtherFormatterAtTheRootInAnotherCase(t *testing.T) {
 	base := t.TempDir()
 	cfg := testConfig(filepath.Join(base, "Proj"))
-	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "pint.json"), Type: 2}}); !changed {
+	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: pathURI(filepath.Join(base, "proj", "pint.json")), Type: 2}}); !changed {
 		t.Error("pint.json at the root in another case: settings kept")
 	}
 }
@@ -76,12 +76,12 @@ func TestFormatEventsUnderProjectPathsInAnotherCase(t *testing.T) {
 	base := t.TempDir()
 	cfg := testConfig(filepath.Join(base, "Proj"), "src")
 	for _, rel := range []string{"proj/src/.editorconfig", "Proj/SRC/lib/.editorconfig", "PROJ/.editorconfig"} {
-		uri := "file://" + filepath.Join(base, filepath.FromSlash(rel))
+		uri := pathURI(filepath.Join(base, filepath.FromSlash(rel)))
 		if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: uri, Type: 2}}); !changed {
 			t.Errorf("%s: settings kept", rel)
 		}
 	}
-	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: "file://" + filepath.Join(base, "proj", "src", ".hidden", ".editorconfig"), Type: 2}}); changed {
+	if changed, _, _ := formatConfigChanged(cfg, nil, nil, []fileChange{{URI: pathURI(filepath.Join(base, "proj", "src", ".hidden", ".editorconfig")), Type: 2}}); changed {
 		t.Error("a hidden folder's .editorconfig, in another case: settings changed")
 	}
 }

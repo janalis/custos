@@ -17,7 +17,7 @@ func BenchmarkFormatConfigChanged(b *testing.B) {
 	}
 	changes := make([]fileChange, 1000)
 	for i := range changes {
-		changes[i] = fileChange{URI: "file://" + filepath.Join(root, "var", "log", fmt.Sprintf("app%d.log", i)), Type: 1}
+		changes[i] = fileChange{URI: pathURI(filepath.Join(root, "var", "log", fmt.Sprintf("app%d.log", i))), Type: 1}
 	}
 	b.ReportAllocs()
 	for b.Loop() {

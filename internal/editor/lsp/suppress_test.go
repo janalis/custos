@@ -15,7 +15,7 @@ func openWith(t *testing.T, resolve bool, src string) (*client, string) {
 	if resolve {
 		caps = map[string]any{"textDocument": map[string]any{"codeAction": map[string]any{"resolveSupport": map[string]any{"properties": []string{"edit"}}}}}
 	}
-	if res := cl.call(1, "initialize", map[string]any{"rootUri": "file://" + t.TempDir(), "capabilities": caps}); res.Error != nil {
+	if res := cl.call(1, "initialize", map[string]any{"rootUri": pathURI(t.TempDir()), "capabilities": caps}); res.Error != nil {
 		t.Fatal(res.Error)
 	}
 	_ = cl.c.notify("initialized", map[string]any{})

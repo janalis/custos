@@ -41,7 +41,7 @@ func TestIncrementalFlowRefresh(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + wrapper
+	uri := pathURI(wrapper)
 	s.docs[uri] = &document{path: wrapper, text: []byte("<?php function invoke($arg) { system($arg); }")}
 	findings := func() int {
 		f := syntax.Parse("main.php", []byte("<?php invoke($_GET['c']);"), syntax.Options{Version: s.cfg.PHP})
@@ -147,7 +147,7 @@ func TestFlowUpdateAfterAnalysis(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + wrapper
+	uri := pathURI(wrapper)
 	edit := func(text string) {
 		s.mu.Lock()
 		s.docs[uri] = &document{uri: uri, path: wrapper, text: []byte(text), lines: syntax.NewLineIndex([]byte(text)), analyzed: -1}
@@ -231,7 +231,7 @@ func TestOpenedDocumentUpdatesBuild(t *testing.T) {
 				builds++
 				return old(ctx, files, srcs, opt, ix, options, order)
 			})
-			uri := "file://" + wrapper
+			uri := pathURI(wrapper)
 			s.docs[uri] = &document{path: wrapper, text: []byte(tc.text)}
 			if !s.reindexDoc(uri) || (builds > 0) != tc.rebuilt {
 				t.Fatalf("builds=%d", builds)
@@ -252,7 +252,7 @@ func TestFlowUpdateAfterPause(t *testing.T) {
 		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		uri := "file://" + path
+		uri := pathURI(path)
 		s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " // edited"), lines: syntax.NewLineIndex([]byte(src + " // edited")), analyzed: -1}
 		uris = append(uris, uri)
 	}
@@ -305,7 +305,7 @@ func TestDeclarationEditRechecksOthers(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + wrapper
+	uri := pathURI(wrapper)
 	s.docs[uri] = &document{path: wrapper, text: []byte(src)}
 	s.reindexDoc(uri)
 	defer s.setFlowUpdater(nil)
@@ -366,7 +366,7 @@ func TestStaleInferredReturnsRebuild(t *testing.T) {
 				builds++
 				return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 			})
-			uri := "file://" + path
+			uri := pathURI(path)
 			s.docs[uri] = &document{path: path, text: []byte(tc.buffer)}
 			s.reindexDoc(uri)
 			if updates != 0 || builds != 1 {
@@ -405,7 +405,7 @@ func TestOpenedDocumentWithTypeImports(t *testing.T) {
 		changes = append(changes, change)
 		return b.Update(ctx, changed, ix)
 	})
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: []byte(src + " // edited")}
 	s.reindexDoc(uri)
 	if len(changes) != 1 || changes[0] != nil {
@@ -435,7 +435,7 @@ func TestUnseenDeclarationEditKeepsOthers(t *testing.T) {
 		changes = append(changes, change)
 		return b, true
 	})
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: []byte("<?php function invoke($arg) { global $shared; system($arg); }")}
 	if s.reindexDoc(uri) || len(changes) != 1 || changes[0] == nil {
 		t.Fatalf("an edit no other file sees asked to analyze the others again: %v", changes)
@@ -465,7 +465,7 @@ func TestOpenedSavedDocumentWithStaleInferredReturns(t *testing.T) {
 		builds++
 		return project.BuildFlowRecorded(ctx, files, srcs, opt, ix, options, order)
 	})
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: []byte(src)}
 	if !s.reindexDoc(uri) || builds != 1 {
 		t.Fatalf("builds %d", builds)
@@ -497,7 +497,7 @@ func TestFlowEpoch(t *testing.T) {
 	if !current() {
 		t.Fatal("the build of the index is not current")
 	}
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{path: path, text: []byte(src)}
 	s.reindexDoc(uri)
 	updates, builds := 0, 0
@@ -516,7 +516,7 @@ func TestFlowEpoch(t *testing.T) {
 	if err := os.WriteFile(other, []byte("<?php function other($a) {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + other, Type: 2}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(other), Type: 2}})
 	if builds != 1 || during[0] || !current() {
 		t.Fatalf("builds %d, current while building %v, after %v", builds, during, current())
 	}
@@ -624,7 +624,7 @@ func TestFlowEpochWithoutDiscovery(t *testing.T) {
 		t.Fatal("a failed discovery in the build's epoch stopped its updates")
 	}
 	s.mu.Unlock()
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + path, Type: 3}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(path), Type: 3}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.flowBuildEpoch == s.flowEpoch {
@@ -665,7 +665,7 @@ func TestTypedDeclarationsDropDependencyAnswers(t *testing.T) {
 		t.Fatal("the editor's dependency summaries do not record")
 	}
 	make := filepath.Join(root, "src/make.php")
-	uri := "file://" + make
+	uri := pathURI(make)
 	type0 := func(text string) {
 		s.mu.Lock()
 		s.docs[uri].text = []byte(text)
@@ -694,7 +694,7 @@ func TestTypedDeclarationsDropDependencyAnswers(t *testing.T) {
 	// A buffer the index did not hold declaring the dependency's function
 	// too: where it is declared changes.
 	fresh := filepath.Join(root, "src/fresh.php")
-	ufresh := "file://" + fresh
+	ufresh := pathURI(fresh)
 	s.docs[ufresh] = &document{uri: ufresh, path: fresh, text: []byte("<?php namespace Lib; function pass($x) { return $x; }")}
 	s.indexDoc(ufresh)
 	s.typedChanges(ix, fresh, ix.Symbols(fresh))
@@ -718,7 +718,7 @@ func TestPublishedUpdateRecordsEditedDeclarations(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	ua, ub := "file://"+a, "file://"+b
+	ua, ub := pathURI(a), pathURI(b)
 	s.docs[ua] = &document{uri: ua, path: a, text: []byte("<?php function fa() {}")}
 	s.docs[ub] = &document{uri: ub, path: b, text: []byte("<?php function fb($c) { system($c); }")}
 	s.reindexDoc(ua)
@@ -775,7 +775,7 @@ func TestPauseDuringRefresh(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
 	builds := 0
 	defer s.setFlowBuilder(nil)
@@ -831,7 +831,7 @@ func TestPauseAfterReconfigureWaitsForTheBuild(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
 	s.reindexDoc(uri)
 	if s.flowBuild == nil || s.flowBuildEpoch != s.flowEpoch {
@@ -877,7 +877,7 @@ func TestTypedBackDeclarationsReachTheUpdate(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
 	s.reindexDoc(uri)
 	var changes []*index.Change
@@ -948,7 +948,7 @@ func TestOpenedSavedDocumentWithTypedDeclarations(t *testing.T) {
 		changes = append(changes, change)
 		return b.UpdateDeclarations(ctx, changed, ix, change)
 	})
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " class Typed {}")}
 	s.indexDoc(uri)
 	s.mu.Lock()
@@ -978,7 +978,7 @@ func TestSupersededUpdateAfterTheBuildEnded(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
 	s.reindexDoc(uri)
 	defer s.setFlowUpdater(nil)
@@ -1016,7 +1016,7 @@ func TestUpdateRecordsTheDeclarationsItReplaces(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src)}
 	s.reindexDoc(uri)
 	var changes []*index.Change
@@ -1069,7 +1069,7 @@ func TestTypedChangesWithoutFlow(t *testing.T) {
 	if s.engine.NeedsFlow() {
 		t.Fatal("the rule reads flow summaries: the test proves nothing")
 	}
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php function fa() {} class Typed {}")}
 	s.indexDoc(uri)
 	s.mu.Lock()
@@ -1093,7 +1093,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, "view.phtml")
-	uri := "file://" + path
+	uri := pathURI(path)
 	const saved = "<?php class Saved {}"
 	if err := os.WriteFile(path, []byte(saved), 0o644); err != nil {
 		t.Fatal(err)
@@ -1228,7 +1228,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	}
 	// The other open documents are analyzed again against the file saved.
 	other := filepath.Join(root, "other.php")
-	uother := "file://" + other
+	uother := pathURI(other)
 	s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php function o() {}"), lines: syntax.NewLineIndex([]byte("<?php function o() {}")), analyzed: -1}
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Edited {}"), revision: 1}
 	s.indexDoc(uri)
@@ -1240,7 +1240,7 @@ func TestClosingANonPHPFileDocument(t *testing.T) {
 	delete(s.docs, uother)
 	// A buffer whose file is not saved leaves no declarations behind.
 	unsaved := filepath.Join(root, "unsaved.inc")
-	uunsaved := "file://" + unsaved
+	uunsaved := pathURI(unsaved)
 	s.docs[uunsaved] = &document{uri: uunsaved, path: unsaved, text: []byte("<?php class Gone {}"), revision: 1}
 	s.indexDoc(uunsaved)
 	s.close(uunsaved)
@@ -1264,7 +1264,7 @@ func TestDocumentClosedDuringItsPause(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(src + " class Unsaved {}")}
 	old := readSaved
 	t.Cleanup(func() { readSaved = old })
@@ -1312,7 +1312,7 @@ func TestOpenedSavedDocumentWithPendingAnswers(t *testing.T) {
 		return b.UpdateDeclarations(ctx, changed, ix, change)
 	})
 	make := filepath.Join(root, "src/make.php")
-	uri := "file://" + make
+	uri := pathURI(make)
 	// Opened as saved, a signature typed and typed back while nothing ran.
 	s.docs[uri] = &document{uri: uri, path: make, text: []byte("<?php namespace App; function make($x, $y = 0) { return $x; }")}
 	s.indexDoc(uri)
@@ -1338,7 +1338,7 @@ func TestEqualStatesTypedInARow(t *testing.T) {
 		t.Fatal("index not requested")
 	}
 	s.buildIndex()
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php function fa() {}")}
 	for _, text := range []string{"<?php function fa() { $a = 1; }", "<?php function fa() { $a = 2; }", "<?php function fa() { $a = 3; }"} {
 		s.mu.Lock()
@@ -1358,7 +1358,7 @@ func TestClosingAnUnsavedEmptyBuffer(t *testing.T) {
 	root := t.TempDir()
 	s := whiteBox(t, root, io.Discard, untrustedshellcommand.New())
 	path := filepath.Join(root, "untitled.inc")
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php")}
 	s.close(uri) // no index yet
 	waitFileChanges(t, s)
@@ -1401,7 +1401,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
-	uri := "file://" + path
+	uri := pathURI(path)
 	// Before any index, closing puts nothing back.
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php"), revision: 1}
 	s.close(uri)
@@ -1444,7 +1444,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	if err := os.WriteFile(outside, []byte("<?php class Outside {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	uoutside := "file://" + outside
+	uoutside := pathURI(outside)
 	s.docs[uoutside] = &document{uri: uoutside, path: outside, text: []byte("<?php class Outside {}"), revision: 1}
 	s.close(uoutside)
 	waitFileChanges(t, s)
@@ -1457,7 +1457,7 @@ func TestClosingWithoutFlow(t *testing.T) {
 	if err := os.WriteFile(created, []byte("<?php class Created {}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	ucreated := "file://" + created
+	ucreated := pathURI(created)
 	s.docs[ucreated] = &document{uri: ucreated, path: created, text: []byte("<?php class Created {}")}
 	s.close(ucreated)
 	waitFileChanges(t, s)
@@ -1489,7 +1489,7 @@ func TestClosingKeepsSettledInferredReturns(t *testing.T) {
 		t.Fatal("the inferred return does not rest on N\\strlen: the test proves nothing")
 	}
 	held := s.index.Symbols(path)
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(text), revision: 1}
 	s.close(uri)
 	waitFileChanges(t, s)
@@ -1518,7 +1518,7 @@ func TestClosingAfterTheComplexityViewRead(t *testing.T) {
 	if !s.engine.NeedsFlow() || !s.engine.NeedsComplexity() {
 		t.Fatal("the rules do not read both views: the test proves nothing")
 	}
-	uri := "file://" + path
+	uri := pathURI(path)
 	set := func(text string) {
 		s.mu.Lock()
 		s.docs[uri].text = []byte(text)
@@ -1568,7 +1568,7 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	if s.index != nil || !s.engine.NeedsComplexity() {
 		t.Fatal("an index, or no complexity view: the test proves nothing")
 	}
-	uri := "file://" + path
+	uri := pathURI(path)
 	for _, tc := range []struct {
 		read    string
 		rebuild bool
@@ -1594,7 +1594,7 @@ func TestClosingWithoutAnIndex(t *testing.T) {
 	// While an index build runs, which analyzes every document once it
 	// ends, closing analyzes nothing.
 	other := filepath.Join(root, "other.php")
-	uother := "file://" + other
+	uother := pathURI(other)
 	s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " // edited"), revision: 1}
 	s.refreshComplexity()
@@ -1644,11 +1644,11 @@ func TestAbandonedIndexAnalyzesAgain(t *testing.T) {
 				t.Fatal("index not requested")
 			}
 			s.buildIndex()
-			uri := "file://" + path
+			uri := pathURI(path)
 			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Unsaved {}"), revision: 1}
 			s.indexDoc(uri)
 			other := filepath.Join(root, "other.php")
-			uother := "file://" + other
+			uother := pathURI(other)
 			s.docs[uother] = &document{uri: uother, path: other, text: []byte("<?php"), lines: syntax.NewLineIndex([]byte("<?php")), analyzed: -1}
 			discover, symbols, recovery := discoverIndexFiles, buildIndexSymbols, recoverIndex
 			t.Cleanup(func() { discoverIndexFiles, buildIndexSymbols, recoverIndex = discover, symbols, recovery })
@@ -1703,7 +1703,7 @@ func TestRenamedToAnotherCase(t *testing.T) {
 	if err := os.Rename(old, renamed); err != nil {
 		t.Fatal(err)
 	}
-	s.watchedFilesChanged([]fileChange{{URI: "file://" + old, Type: 3}, {URI: "file://" + renamed, Type: 1}})
+	s.watchedFilesChanged([]fileChange{{URI: pathURI(old), Type: 3}, {URI: pathURI(renamed), Type: 1}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.index.Symbols(old) != nil || s.index.Symbols(renamed) == nil {
@@ -1727,8 +1727,8 @@ func TestFileEventsInOrder(t *testing.T) {
 	for range 50 {
 		// The worker may not start before both are queued.
 		s.diskMu.Lock()
-		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 3}})
-		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
+		s.queueFileChanges([]fileChange{{URI: pathURI(path), Type: 3}})
+		s.queueFileChanges([]fileChange{{URI: pathURI(path), Type: 1}})
 		s.diskMu.Unlock()
 		waitFileChanges(t, s)
 		s.mu.Lock()
@@ -1778,7 +1778,7 @@ func TestFileEventsCoalesce(t *testing.T) {
 		if err := os.WriteFile(path, []byte("<?php"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		s.queueFileChanges([]fileChange{{URI: "file://" + path, Type: 1}})
+		s.queueFileChanges([]fileChange{{URI: pathURI(path), Type: 1}})
 	}
 	s.diskMu.Unlock()
 	waitFileChanges(t, s)
@@ -1823,14 +1823,14 @@ func TestReopenedBeforeItsCloseApplies(t *testing.T) {
 			} else {
 				s.index = index.New(nil)
 			}
-			uri := "file://" + path
+			uri := pathURI(path)
 			s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Closed {}"), revision: 1}
 			addSource(s.index, s.cfg, path, []byte("<?php class Closed {}"))
 			s.diskMu.Lock() // the worker is busy
 			s.close(uri)
 			s.mu.Lock()
 			// Reopened under another spelling of its URI.
-			reopened := "file://localhost" + path
+			reopened := localhostURI(path)
 			s.docs[reopened] = &document{uri: reopened, path: path, text: []byte("<?php class Reopened {}"), lines: syntax.NewLineIndex([]byte("<?php class Reopened {}")), analyzed: -1}
 			s.mu.Unlock()
 			s.diskMu.Unlock()
@@ -1850,7 +1850,7 @@ func TestClosingADeletedFile(t *testing.T) {
 	path := filepath.Join(root, "gone.php")
 	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
 	s.index = index.New(nil)
-	uri := "file://" + path
+	uri := pathURI(path)
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte("<?php class Gone {}"), revision: 1}
 	addSource(s.index, s.cfg, path, []byte("<?php class Gone {}"))
 	s.close(uri)
@@ -1873,7 +1873,7 @@ func TestFileChangeAppliesToTheBufferAsItIs(t *testing.T) {
 	}
 	s := whiteBox(t, root, io.Discard, possiblynullaccess.New())
 	s.index = index.New(nil)
-	uri := "file://" + path
+	uri := pathURI(path)
 	old := readChanged
 	t.Cleanup(func() { readChanged = old })
 	readChanged = func(p string) ([]byte, error) {
@@ -1948,7 +1948,7 @@ func TestClosingWithoutAnIndexReturnsFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
-	uri, other := "file://"+path, "file://"+filepath.Join(root, "other.php")
+	uri, other := pathURI(path), pathURI(filepath.Join(root, "other.php"))
 	s.docs[uri] = &document{uri: uri, path: path, text: []byte(saved + " // edited"), revision: 1}
 	s.docs[other] = &document{uri: other, path: filepath.Join(root, "other.php"), text: []byte("<?php"), analyzed: -1}
 	s.refreshComplexity()
@@ -1994,7 +1994,7 @@ func TestComplexityViewOfAPathOpenTwice(t *testing.T) {
 	}
 	path := filepath.Join(root, "a.php")
 	s := whiteBox(t, root, io.Discard, repeatedunicodeprefixscan.New())
-	first, second := "file://"+path, "file://localhost"+path
+	first, second := pathURI(path), localhostURI(path)
 	s.mu.Lock()
 	s.docs[first] = &document{uri: first, path: path, text: []byte("<?php // first")}
 	s.docs[second] = &document{uri: second, path: path, text: []byte("<?php // second")}
