@@ -37,6 +37,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   accepted and ignored. A baseline without findings holds `[]`, not `null`.
 - `custos fix` and `analyse --generate-baseline` name on stderr the files
   that do not parse, whose findings may be missing. The exit code is the same.
+- `custos format --stdin --check --diff` prints the diff, as it does for
+  files. It printed the listing.
 
 ## [0.3.7] - 2026-12-19
 

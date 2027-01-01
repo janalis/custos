@@ -174,6 +174,9 @@ func TestFormatStdin(t *testing.T) {
 	if code, out, _ := runStdin(t, src, "format", "--dry-run", "--diff", "-"); code != 1 || !strings.Contains(out, "+    $b = 1;") {
 		t.Fatalf("diff: %d %q", code, out)
 	}
+	if code, out, stderr := runStdin(t, src, "format", "--check", "--diff", "-"); code != 1 || !strings.Contains(out, "+    $b = 1;") || strings.Contains(out, "format.") || stderr != "1 file(s) would be reformatted, 0 unchanged, 0 skipped\n" {
+		t.Fatalf("check diff: %d %q %q", code, out, stderr)
+	}
 	if code, out, _ := runStdin(t, cleanPHP, "format", "--diff", "-"); code != 0 || out != "" {
 		t.Fatalf("diff clean: %d %q", code, out)
 	}

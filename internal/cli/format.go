@@ -302,7 +302,7 @@ func formatFiles(o formatOptions, cfg *config.Config, r *config.FormatResolver, 
 }
 
 // formatStdin formats standard input to standard output, or lists its
-// changes with --check.
+// changes with --check, or prints them with --diff.
 func formatStdin(o formatOptions, cfg *config.Config, r *config.FormatResolver, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
 	src, err := io.ReadAll(io.LimitReader(stdin, syntax.MaxFileSize+1))
 	if err != nil {
@@ -341,19 +341,21 @@ func formatStdin(o formatOptions, cfg *config.Config, r *config.FormatResolver, 
 		t.unchanged++
 	}
 	switch {
-	case o.check:
-		if err := t.list(stdout, o.report, 1); err != nil {
-			return 2, err
-		}
-		t.summary(stderr, false)
 	case o.diff:
 		if rewritten {
 			fmt.Fprint(stdout, diff.Unified(display, string(src), string(res.Output), 3))
+		}
+	case o.check:
+		if err := t.list(stdout, o.report, 1); err != nil {
+			return 2, err
 		}
 	default:
 		if _, err := stdout.Write(res.Output); err != nil {
 			return 2, err
 		}
+	}
+	if o.check {
+		t.summary(stderr, false)
 	}
 	return t.exit(o.check || o.dry)
 }
