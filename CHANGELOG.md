@@ -26,6 +26,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A destructuring that binds an element by reference (`[&$v] = $list`) counts
   as a reference to the array: what is written through it is no longer missed
   by the rules that judge a variable by its assigned value.
+- ArrayChunkInvalidSize, FilteredListJsonShape,
+  GdJpegQualityOutsideSupportedRange, GdPngCompressionOutsideSupportedRange,
+  IntdivZeroDivisor, IntlTwelveHourFieldUsedForTwentyFourHourTime,
+  InverseTrigInvalidRealDomain, JsonEncodeNonFiniteNumber,
+  JsonForceObjectChangesNestedLists, JsonInvalidDepth, SqliteBindingIndexZero,
+  SysvMessageExceedsReceiveCapacity and SysvMessageSerializationMismatch
+  report a variable whose value is known at the call again: a write after the
+  call, or to another function's variable of the same name, silenced them.
 - OptionalRegexCaptureReadWithoutNullFlag no longer judges a pattern with a
   quantifier such as `{,2}`, which PCRE releases read differently.
 - HostCookiePrefixContractViolation also checks cookies whose expiry is

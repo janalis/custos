@@ -33,12 +33,12 @@ Reported:
 - Report json_decode or json_encode with known integer depth at most zero. Additionally report json_decode depth above 2147483647; do not assume the decoder upper bound applies to json_encode.
 - Resolve builtin functions, classes, constants and methods, including imports and supported named arguments. Follow only bounded local facts within one lexical scope. Receiver and argument provenance must establish the specific API contract; variable names and comments never prove intent.
 - Report one finding per violating operation. A reachable path, unchanged value identity and applicable API behavior are required. Intervening mutation, unknown calls involving tracked values, escaped aliases or code too complex to analyze invalidate proof.
-- A variable depth counts as known only when no write that the value resolution cannot follow may run between its assignment and the call: an increment or decrement of that variable, a by-reference closure capture of it, a `foreach` or `catch` binding to it, or an `extract()` call in the same scope. Inside a loop such a write anywhere in the scope disqualifies the depth, because it precedes the call on the next iteration.
+- A variable depth counts as known only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter.
 
 ## Exceptions (no report)
 
 - Exclude unresolved required symbols, user-defined lookalikes, incomplete syntax, unknown required values and unsupported versions.
-- A depth variable initialized to a non-positive value and then stepped (`$depth = 0; $depth++;`, or a counter advanced inside the loop that makes the call) is not reported: the value reaching the call is no longer the initial one.
+- A depth variable initialized to a non-positive value and then stepped to a valid one (`$depth = 0; $depth++;`), or a counter advanced inside the loop that makes the call, is not reported: the value reaching the call is no longer the initial one.
 - Both `@custos-ignore JsonInvalidDepth` and `@noinspection JsonInvalidDepth` suppress this native rule.
 
 ## Fix

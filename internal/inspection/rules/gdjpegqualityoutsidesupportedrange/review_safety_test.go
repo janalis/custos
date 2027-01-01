@@ -24,7 +24,7 @@ func TestReviewSafety(t *testing.T) {
 		{"loop decrement first", "<?php function f($i,$p){ $q = 101; do { $q--; imagejpeg($i,$p,$q); } while (rand()); }", 0},
 		{"file scope", "<?php $q = 101; $q--; imagejpeg($i,$p,$q);", 0},
 		{"earlier argument", "<?php function f($i,$p){ $q = 101; imagejpeg($i,$p[$q--],$q); }", 0},
-		{"by-reference closure", "<?php function f($i,$p){ $q = 101; $s = function () use (&$q) { $q--; }; imagejpeg($i,$p,$q); }", 0},
+		{"by-reference closure", "<?php function f($i,$p){ $q = 101; $s = function () use (&$q) { $q--; }; imagejpeg($i,$p,$q); }", 1},
 		{"by-reference closure assignment", "<?php function f($i,$p){ $q = 101; $s = function () use (&$q) { $q = 50; }; $s(); imagejpeg($i,$p,$q); }", 0},
 		{"copied after decrement", "<?php function f($i,$p){ $b = 101; $b--; $m = $b; $q = $m; imagejpeg($i,$p,$q); }", 0},
 		{"extract", "<?php function f($i,$p,$o){ $q = 101; extract($o); imagejpeg($i,$p,$q); }", 0},

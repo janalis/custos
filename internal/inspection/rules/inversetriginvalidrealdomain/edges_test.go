@@ -22,7 +22,8 @@ func TestEdges(t *testing.T) {
 		{"asin($x);", 0},
 		{"cos(2);", 0},
 		{"$v = 2; foreach ($xs as $x) { asin($v); }", 1},
-		{"$v = 2; $g = function () use (&$v) { $v = 0; }; asin($v);", 0},
+		{"$v = 2; $g = function () use (&$v) { $v = 0; }; asin($v);", 1}, // never called
+		{"$v = 2; $g = function () use (&$v) { $v = 0; }; $g(); asin($v);", 0},
 	} {
 		t.Run(tc.source, func(t *testing.T) {
 			e := ruletest.Engine(t, New(), 0)

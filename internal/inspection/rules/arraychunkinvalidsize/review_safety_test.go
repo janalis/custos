@@ -26,7 +26,7 @@ func TestReviewSafety(t *testing.T) {
 		{"post increment", "<?php function f($a) { $s = 0; $s++; return array_chunk($a, $s); }", 0},
 		{"pre increment", "<?php function f($a) { $s = 0; ++$s; return array_chunk($a, $s); }", 0},
 		{"loop increment", "<?php function f($a, $xs) { $s = 0; foreach ($xs as $x) { $s++; } return array_chunk($a, $s); }", 0},
-		{"decrement", "<?php function f($a) { $s = 0; $s--; return array_chunk($a, $s); }", 0},
+		{"decrement", "<?php function f($a) { $s = 0; $s--; return array_chunk($a, $s); }", 1},
 		{"top-level increment", "<?php $s = 0; $s++; array_chunk($a, $s);", 0},
 		{"by-reference capture", "<?php function f($a) { $s = 0; $g = function () use (&$s) { $s = 3; }; $g(); return array_chunk($a, $s); }", 0},
 		{"referenced array item", "<?php function f($a) { $s = 0; foreach ([&$s] as &$q) { $q = 3; } return array_chunk($a, $s); }", 0},
@@ -38,10 +38,10 @@ func TestReviewSafety(t *testing.T) {
 		{"cyclic copies", "<?php function f($a) { $s = 0; $t = $s; $s = $t; return array_chunk($a, $s); }", 1},
 		{"copied literal", "<?php function f($a) { $n = 0; $s = $n; return array_chunk($a, $s); }", 1},
 		{"compound assignment", "<?php function f($a) { $s = 0; $s += 3; return array_chunk($a, $s); }", 0},
-		{"increment after call", "<?php function f($a) { $s = 0; $r = array_chunk($a, $s); $s++; return $r; }", 0},
-		{"by-reference capture never invoked", "<?php function f($a) { $s = 0; $g = function () use (&$s) { $s = 3; }; return array_chunk($a, $s); }", 0},
-		{"referenced array item never written", "<?php function f($a) { $s = 0; $b = [&$s]; return array_chunk($a, $s); }", 0},
-		{"extract after call", "<?php function f($a, $o) { $s = 0; $r = array_chunk($a, $s); extract($o); return $r; }", 0},
+		{"increment after call", "<?php function f($a) { $s = 0; $r = array_chunk($a, $s); $s++; return $r; }", 1},
+		{"by-reference capture never invoked", "<?php function f($a) { $s = 0; $g = function () use (&$s) { $s = 3; }; return array_chunk($a, $s); }", 1},
+		{"referenced array item never written", "<?php function f($a) { $s = 0; $b = [&$s]; return array_chunk($a, $s); }", 1},
+		{"extract after call", "<?php function f($a, $o) { $s = 0; $r = array_chunk($a, $s); extract($o); return $r; }", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := syntax.ParseBest("review.php", []byte(tc.source), syntax.Options{Version: phpversion.PHP85})

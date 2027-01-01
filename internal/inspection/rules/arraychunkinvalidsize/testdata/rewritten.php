@@ -31,7 +31,7 @@ function preIncrement(array $items) {
 function decremented(array $items) {
     $size = -3;
     $size--;
-    return array_chunk($items, $size);
+    return <error descr="Supply a positive chunk size.">array_chunk($items, $size)</error>;
 }
 function closureByReference(array $items) {
     $size = 0;

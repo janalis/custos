@@ -20,8 +20,8 @@ func TestReviewSafety(t *testing.T) {
 		fixed        string
 	}{
 		{"decrement", head + "$h--; $c->set(IntlCalendar::FIELD_HOUR, $h); }", ""},
-		{"pre-increment", head + "++$h; $c->set(IntlCalendar::FIELD_HOUR, $h); }", ""},
-		{"nested increment", head + "$x = $h++ + 1; $c->set(IntlCalendar::FIELD_HOUR, $h); }", ""},
+		{"pre-increment", head + "++$h; $c->set(IntlCalendar::FIELD_HOUR, $h); }", head + "++$h; $c->set(IntlCalendar::FIELD_HOUR_OF_DAY, $h); }"},
+		{"nested increment", head + "$x = $h++ + 1; $c->set(IntlCalendar::FIELD_HOUR, $h); }", head + "$x = $h++ + 1; $c->set(IntlCalendar::FIELD_HOUR_OF_DAY, $h); }"},
 		{"reference capture", head + "$g = function () use (&$h) { $h = 3; }; $g(); $c->set(IntlCalendar::FIELD_HOUR, $h); }", ""},
 		{"catch binding", head + "try { g(); } catch (Exception $h) {} $c->set(IntlCalendar::FIELD_HOUR, $h); }", ""},
 		{"compound", head + "$h -= 3; $c->set(IntlCalendar::FIELD_HOUR, $h); }", ""},

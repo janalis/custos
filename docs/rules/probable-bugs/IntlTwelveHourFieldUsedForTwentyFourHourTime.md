@@ -43,13 +43,13 @@ Reported:
 - Report resolved IntlCalendar::set with direct builtin FIELD_HOUR class constant and proven integer value 12 through 23. FIELD_HOUR_OF_DAY, other fields and unknown values are excluded.
 - Resolve builtin functions, extension classes, method receivers, constants and named arguments. Follow unchanged locals and aliases only within the same bounded lexical scope. Require a reachable path; merge branch facts only when all incoming paths establish them.
 - Emit one finding at the violating operation, not one per evidence statement. Rebinding, writes, by-reference escape, unresolved calls that can mutate relevant state, and code too complex to analyze remove proof.
-- D4. A value passed as a local variable is proven only while plain assignments are the sole way that variable changes in its scope. Anywhere in the same scope, an increment or decrement of the variable, a catch clause binding it, or a closure importing it by reference removes proof regardless of position, so the hour is treated as unknown. Closures importing it by value and arrow functions work on a copy and do not count.
+- D4. An hour passed as a local variable is proven only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter.
 
 ## Exceptions (no report)
 
 - Exclude shadowed builtins, unresolved receivers, incomplete syntax and unknown prerequisite facts. An extension function name alone does not prove an application function is that builtin.
 - A dominating valid guard or repair described in Detection prevents the finding. Both legacy noinspection and custos-ignore forms suppress this ID.
-- No report when the hour variable is stepped or shared as described in D4: `$h = 12; $h--;` leaves 11, a valid 12-hour value, and renaming the field would move the time by twelve hours.
+- No report when the hour variable is stepped to a valid 12-hour value or its value is unknown (D4): `$h = 12; $h--;` leaves 11, and renaming the field would move the time by twelve hours. `$h = 12; $h++;` leaves 13 and is reported.
 
 ## Fix
 

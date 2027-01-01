@@ -3,7 +3,6 @@ package sysvmessageexceedsreceivecapacity
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -30,18 +29,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if send == nil {
 		return
 	}
-	for _, arg := range []syntax.Expr{
-		semanticquery.CallArgument(c.Args, 1, "desired_message_type"),
-		semanticquery.CallArgument(c.Args, 3, "max_message_size"),
-		semanticquery.CallArgument(c.Args, 6, "flags"),
-		semanticquery.CallArgument(send.Args, 1, "message_type"),
-		semanticquery.CallArgument(send.Args, 2, "message"),
-		semanticquery.CallArgument(send.Args, 3, "serialize"),
-	} {
-		if arg != nil && stepped(ctx, arg) {
-			return
-		}
-	}
 	serialize, known := semanticquery.NativeTruth(ctx, semanticquery.CallArgument(send.Args, 3, "serialize"))
 	if !known || serialize {
 		return
@@ -62,19 +49,4 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		}
 	}
 	ctx.ReportNode(n, message)
-}
-
-// stepped reports whether a variable read by e may observe an increment, a
-// decrement or a write through a by-reference closure capture. Local flow
-// facts keep the assigned literal across those constructs, so the value is no
-// longer proven. A later change still counts when a loop repeats the read.
-func stepped(ctx *analysis.Context, e syntax.Expr) bool {
-	found := false
-	syntax.Inspect(e, func(n syntax.Node) bool {
-		if use, ok := n.(*syntax.Variable); ok && !found {
-			found = flowquery.SteppedBefore(ctx.File, use)
-		}
-		return !found
-	})
-	return found
 }

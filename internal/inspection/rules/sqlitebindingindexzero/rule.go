@@ -4,7 +4,6 @@ package sqlitebindingindexzero
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -27,9 +26,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	param := semanticquery.CallArgument(c.Args, 0, "param")
 	v, known := semanticquery.NativeInt(ctx, param)
 	if !known || v != 0 {
-		return
-	}
-	if variable, ok := syntax.UnwrapParens(param).(*syntax.Variable); ok && flowquery.SteppedBefore(ctx.File, variable) {
 		return
 	}
 	ctx.ReportNode(c, message)

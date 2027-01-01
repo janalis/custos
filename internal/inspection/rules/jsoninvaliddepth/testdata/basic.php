@@ -28,3 +28,16 @@ function incrementedAfterwards(string $json)
     $depth++;
     return $decoded;
 }
+
+// A closure stepping its own variable of the same name changes nothing here.
+function encodeWithLog($payload)
+{
+    $depth = 0;
+    $log = function () {
+        $depth = 1;
+        $depth++;
+    };
+    $log();
+
+    return <error descr="Supply a supported JSON depth.">json_encode($payload, 0, $depth)</error>;
+}

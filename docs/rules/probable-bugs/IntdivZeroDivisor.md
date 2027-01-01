@@ -32,13 +32,13 @@ Reported:
 
 - Report intdiv with second operand proven integer zero.
 - Resolve builtin functions, classes, constants and methods, including imports and supported named arguments. Follow only bounded local facts within one lexical scope. Receiver and argument provenance must establish the specific API contract; variable names and comments never prove intent.
-- A variable divisor counts as zero only when the single assignment reaching the call is an integer zero and nothing else can have rewritten the variable before the call runs. Besides plain, compound and reference assignment, these writes cancel the proof when they sit earlier in the same function body (or the same file for top-level code), or anywhere in that scope when the call is inside a loop: `++` or `--` on the variable, a closure capturing it by reference, a `foreach` whose key or value target names it (destructuring included), a `catch` binding of that name, and a call to `extract()`. Code inside a nested function does not count, apart from that by-reference capture.
+- A variable divisor counts as zero only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter.
 - Report one finding per violating operation. A reachable path, unchanged value identity and applicable API behavior are required. Intervening mutation, unknown calls involving tracked values, escaped aliases or code too complex to analyze invalidate proof.
 
 ## Exceptions (no report)
 
 - Exclude unresolved required symbols, user-defined lookalikes, incomplete syntax, unknown required values and unsupported versions.
-- A counter that starts at zero and is stepped before the division is not reported, whether the step is in straight-line code, in an enclosing loop or in a loop that completed earlier. A step located after the call, outside any loop around it, does not cancel the report.
+- A counter that starts at zero and is stepped before the division is not reported, whether the step is in straight-line code, in an enclosing loop or in a loop that completed earlier, unless its known value is zero again. A step located after the call, outside any loop around it, does not cancel the report.
 - Both `@custos-ignore IntdivZeroDivisor` and `@noinspection IntdivZeroDivisor` suppress this native rule.
 
 ## Fix

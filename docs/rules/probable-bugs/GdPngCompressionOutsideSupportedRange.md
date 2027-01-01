@@ -37,7 +37,7 @@ Reported:
 ## Exceptions (no report)
 
 - Exclude unresolved required symbols, user-defined lookalikes, incomplete syntax, unknown required values and unsupported versions.
-- A level read from a local variable is not proven when that variable, or a variable it was assigned from, can change without a plain assignment anywhere in the scope of the call: it is incremented or decremented (`$level--`), captured by reference by a closure, stored by reference in an array item, passed directly to a call that is not a resolved function or that binds a by-reference parameter, or the scope calls `extract()`. Passing it by value to a resolved function keeps the proof.
+- A level read from a local variable is proven only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter. A call that is not a resolved function may take the variable by reference; passing it by value to a resolved function keeps the proof.
 - Both `@custos-ignore GdPngCompressionOutsideSupportedRange` and `@noinspection GdPngCompressionOutsideSupportedRange` suppress this native rule.
 
 ## Fix

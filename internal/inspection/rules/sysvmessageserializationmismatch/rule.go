@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
@@ -49,16 +48,6 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		// The full serialization grammar and unknown payloads remain unproven.
 		if !known || text == "N;" || strings.Contains(text, ":") {
 			return
-		}
-		for _, operand := range []syntax.Expr{
-			a, b,
-			semanticquery.CallArgument(send.Args, 1, "message_type"),
-			semanticquery.CallArgument(send.Args, 2, "message"),
-			semanticquery.CallArgument(c.Args, 1, "desired_message_type"),
-		} {
-			if variable, ok := syntax.UnwrapParens(operand).(*syntax.Variable); ok && flowquery.SteppedBefore(ctx.File, variable) {
-				return
-			}
 		}
 		ctx.ReportNode(n, message)
 	}

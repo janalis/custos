@@ -21,7 +21,7 @@ Identify json_encode with proven NAN, INF or -INF reachable in a known value tre
 ## Exceptions (no report)
 
 - E1. Exclude unresolved required symbols, user-defined lookalikes, incomplete syntax, unknown required values and unsupported versions. Cases outside D1 receive no finding.
-- E2. A tracked variable is not trusted when its scope, anywhere and regardless of statement order, iterates it with a by-reference `foreach`, uses it (or one of its offsets) as a `foreach` key or value target, captures it by reference in a closure, or calls `extract()`. Such code can replace every non-finite entry before the call, so the initial literal no longer proves the encoded value.
+- E2. A variable is evidence only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter. The same holds for a write to one of its elements.
 - E3. Both `@custos-ignore JsonEncodeNonFiniteNumber` and `@noinspection JsonEncodeNonFiniteNumber` suppress this native rule.
 
 ## Report

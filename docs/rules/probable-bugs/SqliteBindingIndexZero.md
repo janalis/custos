@@ -40,10 +40,7 @@ Reported:
 
 - Exclude shadowed or unresolved symbols, incomplete code, unknown required constants, ambiguous receiver identity and unsupported versions. Reassignment, escaping aliases, and unknown calls invalidate dependent flow facts.
 - Both @custos-ignore SqliteBindingIndexZero and @noinspection SqliteBindingIndexZero suppress this native rule.
-- E3. A variable position is not a proven zero once the variable may have been stepped or rewritten behind the
-  assignment: an increment or decrement (`$i++`, `++$i`, `$i--`, `--$i`) or a closure capturing it by reference
-  (`use (&$i)`) that appears before the call, or anywhere inside a loop that also contains the call. The same
-  constructs placed after a call that no loop repeats do not affect it, and a by-value capture never does.
+- E3. A variable position is a proven zero only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter.
 
 ## Fix
 

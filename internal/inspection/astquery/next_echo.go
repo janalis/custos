@@ -16,21 +16,3 @@ func NextEcho(f *syntax.File, s syntax.Stmt) syntax.Expr {
 	}
 	return syntax.UnwrapParens(echo.Exprs[0])
 }
-
-// CallsExtract reports whether scope (the file when nil) calls extract(),
-// which can bind any local variable.
-func CallsExtract(f *syntax.File, scope syntax.Node) bool {
-	found := false
-	visit := func(x syntax.Node) bool {
-		if _, ok := IsFuncNamedFold(x, "extract"); ok {
-			found = true
-		}
-		return !found
-	}
-	if scope == nil {
-		syntax.InspectFile(f, visit)
-	} else {
-		syntax.Inspect(scope, visit)
-	}
-	return found
-}

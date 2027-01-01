@@ -3,7 +3,6 @@ package inversetriginvalidrealdomain
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
@@ -30,57 +29,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	arg := semanticquery.CallArgument(c.Args, 0, "num")
 	value, known := semanticquery.NativeNumber(ctx, arg)
-	if known && (value < -1 || value > 1) && !steppedBeforeCall(ctx.File, c, arg) {
+	if known && (value < -1 || value > 1) {
 		ctx.ReportNode(c, message)
 	}
-}
-
-// steppedBeforeCall reports whether a variable argument may have been changed
-// by `++`/`--`, through a by-reference closure capture or by extract() before
-// the call runs. The value resolution treats none as a write, so a counter that
-// starts outside the domain would otherwise still look like a proven value.
-func steppedBeforeCall(f *syntax.File, call *syntax.FuncCall, arg syntax.Expr) bool {
-	v, ok := syntax.UnwrapParens(arg).(*syntax.Variable)
-	if !ok {
-		return false
-	}
-	// A write placed after the call still precedes it on the next iteration
-	// of any loop enclosing the call.
-	looped := false
-	var scope syntax.Node
-	for p := call.Parent(); p != nil && scope == nil; p = p.Parent() {
-		switch p.(type) {
-		case *syntax.While, *syntax.DoWhile, *syntax.For, *syntax.Foreach:
-			looped = true
-		case *syntax.Function, *syntax.Method, *syntax.Closure, *syntax.ArrowFunction:
-			scope = p
-		}
-	}
-	stepped := false
-	visit := func(x syntax.Node) bool {
-		writes := false
-		switch w := x.(type) {
-		case *syntax.IncDec:
-			target, plain := syntax.UnwrapParens(w.Var).(*syntax.Variable)
-			writes = plain && target.Name == v.Name
-		case *syntax.Closure:
-			for _, use := range w.Uses {
-				writes = writes || use.ByRef && use.Var.Name == v.Name
-			}
-		case *syntax.FuncCall:
-			_, writes = astquery.IsFuncNamedFold(w, "extract")
-		}
-		if writes && (looped || x.Span().Start < call.Span().Start) {
-			stepped = true
-		}
-		// A nested function owns its variables; only a by-reference capture
-		// shares one with the scope of the call.
-		return !stepped && (x == scope || !syntax.IsVariableScope(x))
-	}
-	if scope == nil {
-		syntax.InspectFile(f, visit)
-	} else {
-		syntax.Inspect(scope, visit)
-	}
-	return stepped
 }

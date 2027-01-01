@@ -31,13 +31,13 @@ Reported:
 - Report array_chunk with a size proven an integer less than one.
 - Resolve builtin calls and named arguments before checking the contract. Project-local callees are considered only when their bodies or immutable summaries establish the required facts. The default is enabled, with positive proof required.
 - For flow-dependent conditions, require a reachable source-to-use path with no intervening invalidation. Unknown calls, ambiguous aliases or recursion cannot establish definite facts. When the proof is inconclusive, nothing is reported.
-- D4. A size read from a variable is proven only when every change to that variable in the enclosing function (or top-level code) is a plain assignment the flow analysis follows. The same holds for every variable whose value an assignment in that scope copies into it, directly or through further copies (`$size = $seen;`). `++`/`--` on the variable, a closure capturing it by reference (`use (&$size)`), an array item holding a reference to it (`[&$size]`) and an `extract()` call in the same scope each make the size unknown, wherever they appear in that scope.
+- D4. A size read from a variable is proven only when its value at the call is known: the literal assigned to it, directly or through copies, advanced by any `++`, `--`, `+=` or `-=` with a known operand. Anything else that may have replaced the value before the call runs makes it unknown: another assignment on some path, a `foreach`, `catch`, destructuring, `global` or `static` binding, `extract()`, `eval` or an include, and a write through a reference to it (a closure capturing it by reference, an array item, a reference assignment or parameter) once code that can use that reference has run. In a loop around the call, such a write placed after the call counts too. A write that runs only after the call, and what another function or closure does to its own variable of the same name, do not matter.
 
 ## Exceptions (no report)
 
 - Unknown sizes and values proven positive are excluded.
 - Unresolved targets, incomplete required facts, suppressed findings and PHP versions lacking the referenced API or language feature produce no report. User declarations shadowing builtin names are not builtin contracts.
-- A size variable that is incremented, decremented, referenced from a closure or array item, or possibly rebound by `extract()` in the calling scope (D4) is unknown: `$size = 0; foreach ($headers as $h) { $size++; } array_chunk($items, $size);` is not reported. Bodies of nested functions and closures are separate scopes and do not count, nor does a by-value capture.
+- A size variable whose value is unknown (D4) is not reported: `$size = 0; foreach ($headers as $h) { $size++; } array_chunk($items, $size);`. One stepped to another invalid size is: `$size = 0; $size--;`.
 
 ## Fix
 
