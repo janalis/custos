@@ -32,12 +32,12 @@ jobs:
       - run: npm ci --prefix docs
       - run: make verify
 
-  # The program on Windows: paths, file URIs, permissions, the Composer
-  # launcher. The tests of tools/ use shell scripts; those of the rules take
-  # long and depend on no system (their fixtures run here all the same).
+  # Every test on Windows but those of three contributor tools, which stand
+  # in Unix scripts and paths for the programs they run; then the program
+  # itself and the Composer launcher.
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -46,8 +46,8 @@ jobs:
       - run: go vet ./...
       - shell: bash
         run: |
-          mapfile -t packages < <(go list ./cmd/... ./internal/... ./pkg/... | grep -v /inspection/rules/)
-          go test "${packages[@]}"
+          mapfile -t tools < <(go list ./tools/... | grep -vE '/tools/(corpusdiff|formatcheck|gendeprecations)$')
+          go test ./cmd/... ./internal/... ./pkg/... "${tools[@]}"
       - name: Run the binary
         shell: bash
         run: |

@@ -95,7 +95,7 @@ func TestErrors(t *testing.T) {
 		{"numbers", "m/cmd/a/main.go:7.16,9.2 x 0\n", "malformed profile line"},
 		{"no colon", "nocolon 1 0\n", "malformed block"},
 		{"range", "m/cmd/a/main.go:seven 1 0\n", "malformed block"},
-		{"missing source", "m/cmd/zz/main.go:1.1,1.2 1 0\n", "no such file"},
+		{"missing source", "m/cmd/zz/main.go:1.1,1.2 1 0\n", filepath.Join("zz", "main.go")},
 		{"unparsable source", "m/bad/bad.go:1.1,1.2 1 0\n", "covercheck:"},
 	} {
 		code, out := runCheck(t, root, c.profile)
@@ -105,7 +105,7 @@ func TestErrors(t *testing.T) {
 	}
 	// missing profile, usage errors
 	var out, errb bytes.Buffer
-	if code := run([]string{filepath.Join(root, "absent.out")}, &out, &errb); code != 2 || !strings.Contains(errb.String(), "no such file") {
+	if code := run([]string{filepath.Join(root, "absent.out")}, &out, &errb); code != 2 || !strings.Contains(errb.String(), "absent.out") {
 		t.Errorf("absent profile: %d %q", code, errb.String())
 	}
 	errb.Reset()

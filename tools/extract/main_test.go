@@ -252,7 +252,7 @@ func TestRunErrors(t *testing.T) {
 		edit func(t *testing.T, ea, root string)
 		want string
 	}{
-		"missing plugin.xml": {func(t *testing.T, ea, _ string) { os.Remove(filepath.Join(ea, pluginXML)) }, "no such file"},
+		"missing plugin.xml": {func(t *testing.T, ea, _ string) { os.Remove(filepath.Join(ea, pluginXML)) }, "plugin.xml"},
 		"malformed plugin.xml": {func(t *testing.T, ea, _ string) {
 			write(t, filepath.Join(ea, pluginXML), "<idea-plugin><localInspection shortName=")
 		}, "plugin.xml: "},
@@ -272,7 +272,7 @@ func TestRunErrors(t *testing.T) {
 		"unknown level": {func(t *testing.T, ea, _ string) {
 			write(t, filepath.Join(ea, pluginXML), `<a><localInspection shortName="AlphaInspection" level="LOUD" implementationClass="org.fake.garden.AlphaInspection"/></a>`)
 		}, `unknown level "LOUD"`},
-		"missing test tree": {func(t *testing.T, ea, _ string) { os.RemoveAll(filepath.Join(ea, javaTest)) }, "src/test/java"},
+		"missing test tree": {func(t *testing.T, ea, _ string) { os.RemoveAll(filepath.Join(ea, javaTest)) }, filepath.FromSlash("src/test/java")},
 		"unreadable test": {func(t *testing.T, ea, _ string) {
 			if err := os.Symlink(filepath.Join(ea, "nowhere"), filepath.Join(ea, javaTest, "BrokenTest.java")); err != nil {
 				t.Fatal(err)
