@@ -67,6 +67,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The MCP server no longer rejects a workspace because of a symlink that is
   not a PHP file to analyze, such as `CLAUDE.md`. One that may lead to PHP
   code is listed under `limitations`.
+- On Windows, `--format github` writes paths with slashes: GitHub did not
+  attach the annotations to their files.
 - `custos mcp` starts on Windows when run as an administrator. It refused the
   storage directory it had created.
 - The MCP server analyzes and formats a file named in `paths` whatever its

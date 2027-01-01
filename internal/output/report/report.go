@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path/filepath"
 	"strings"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -33,13 +34,15 @@ func Write(w io.Writer, format string, items []diagnostic.Item, files int) error
 	case "sarif":
 		return writeSARIF(w, items)
 	case "github":
+		// GitHub matches a relative path to a file only with slashes, also
+		// on a Windows runner.
 		for _, it := range items {
 			level := map[string]string{"error": "error", "warning": "warning"}[it.Severity]
 			if level == "" {
 				level = "notice"
 			}
 			if _, err := fmt.Fprintf(w, "::%s file=%s,line=%d,col=%d,endLine=%d,endColumn=%d,title=%s::%s\n",
-				level, escapeGitHubProperty(it.Path), it.Line, it.Column, it.EndLine, it.EndColumn, escapeGitHubProperty(it.Rule), escapeGitHub(it.Message)); err != nil {
+				level, escapeGitHubProperty(filepath.ToSlash(it.Path)), it.Line, it.Column, it.EndLine, it.EndColumn, escapeGitHubProperty(it.Rule), escapeGitHub(it.Message)); err != nil {
 				return err
 			}
 		}

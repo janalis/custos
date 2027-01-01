@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"errors"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -76,7 +77,7 @@ func TestFormatDetails(t *testing.T) {
 		return b.String()
 	}
 	if s := out("github"); !strings.Contains(s, "::error file=./a.php,line=1,col=2,endLine=1,endColumn=3,title=UnnecessarySemicolon::50%25%0Ax\n") ||
-		!strings.Contains(s, "::notice file=b\\c.php") || !strings.Contains(s, "::warning file=b\\c.php,line=5") {
+		!strings.Contains(s, "::notice file="+filepath.ToSlash(`b\c.php`)) || !strings.Contains(s, "::warning file="+filepath.ToSlash(`b\c.php`)+",line=5") {
 		t.Errorf("github:\n%s", s)
 	}
 	if s := out("checkstyle"); strings.Count(s, "<file ") != 2 || !strings.Contains(s, `severity="info"`) || !strings.Contains(s, `severity="error"`) || !strings.Contains(s, `source="custos.Custom"`) {
