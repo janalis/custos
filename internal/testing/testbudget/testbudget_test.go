@@ -26,9 +26,20 @@ func TestOf(t *testing.T) {
 	}
 }
 
+func TestRatio(t *testing.T) {
+	if r := Ratio(8*time.Second, 2*time.Second-Step); r != 4 {
+		t.Errorf("ratio %v, want 4", r)
+	}
+	if r := Ratio(0, 0); r != 0 {
+		t.Errorf("ratio of nothing %v, want 0", r)
+	}
+}
+
 func TestCPU(t *testing.T) {
 	start := CPU()
-	calibrate()
+	for range 20 { // over the steps some systems count in
+		calibrate()
+	}
 	if CPU() <= start {
 		t.Errorf("CPU did not advance over a busy loop")
 	}

@@ -74,7 +74,7 @@ func TestGenericChainBounded(t *testing.T) {
 // loaded machine where a fixed limit does not.
 func TestScopeDocsParsedOnce(t *testing.T) {
 	small, large := scopeDocsTime(t, 1250), scopeDocsTime(t, 5000)
-	ratio := float64(large) / float64(small)
+	ratio := testbudget.Ratio(large, small)
 	t.Logf("1250 annotations %v, 5000 %v (x%.1f)", small, large, ratio)
 	if ratio > 9 && !raceEnabled {
 		t.Errorf("4x more annotations took x%.1f longer (super-linear)", ratio)
@@ -244,7 +244,7 @@ func TestReachingScales(t *testing.T) {
 		bestSmall = min(bestSmall, typeAll(t, small))
 		bestLarge = min(bestLarge, typeAll(t, large))
 	}
-	if r := float64(bestLarge) / float64(bestSmall); r > 8 {
+	if r := testbudget.Ratio(bestLarge, bestSmall); r > 8 {
 		t.Errorf("4x the reads took %.1fx the time", r)
 	}
 }

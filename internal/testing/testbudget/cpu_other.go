@@ -1,13 +1,12 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package testbudget
 
 import "time"
 
-// clockFactor scales budgets where CPU is wall-clock time, which grows with
-// whatever else runs, such as the tests of other packages. The regressions
-// the limits guard against cost far more, and fail where CPU time is known.
-const clockFactor = 4
+// Step is how far below the true time a measurement with CPU may be: no
+// more than a test notices here.
+const Step = 0
 
 // started anchors CPU where the process CPU time is not available.
 var started = time.Now()

@@ -23,7 +23,7 @@ import (
 // took 0.34 s next to its thousands of generated models).
 func TestDescendantWalkLinear(t *testing.T) {
 	small, large := descendantWalkTime(t, 300), descendantWalkTime(t, 1200)
-	ratio := float64(large) / float64(small)
+	ratio := testbudget.Ratio(large, small)
 	t.Logf("300: %v, 1200: %v (x%.1f)", small, large, ratio)
 	if ratio > 9 {
 		t.Errorf("4x more methods and subclasses took x%.1f longer (super-linear)", ratio)

@@ -19,7 +19,7 @@ func TestAncestorsBounded(t *testing.T) {
 		// independent of machine load and coverage instrumentation, which a
 		// fixed time limit is not.
 		small, large := lookupTime(t, 2500, cycle), lookupTime(t, 10000, cycle)
-		ratio := float64(large) / float64(small)
+		ratio := testbudget.Ratio(large, small)
 		t.Logf("cycle=%v: 2.5k %v, 10k %v (x%.1f)", cycle, small, large, ratio)
 		if ratio > 9 && !raceEnabled {
 			t.Errorf("cycle=%v: 4x more classes took x%.1f longer (super-linear)", cycle, ratio)

@@ -599,7 +599,7 @@ func TestReachableInLongExpressionsCostsTheLength(t *testing.T) {
 	if dead[0] == 0 || dead[1] != dead[0] {
 		t.Fatalf("unreachable nodes: %v", dead)
 	}
-	if spent[1] > 8*spent[0]+testbudget.Of(20*time.Millisecond) {
+	if spent[1] > 8*(spent[0]+testbudget.Step)+testbudget.Of(20*time.Millisecond) {
 		t.Errorf("%v for the condition, %v for a quarter of it", spent[1], spent[0])
 	}
 }

@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-// clockFactor scales budgets where the CPU time is not available (see
-// cpu_other.go).
-const clockFactor = 1
+// Step is how far below the true time a measurement with CPU may be: no
+// more than a test notices here.
+const Step = 0
 
 // CPU returns the CPU time (user + system) the process has used so far.
 // Unlike wall-clock time, it does not grow while other processes hold the

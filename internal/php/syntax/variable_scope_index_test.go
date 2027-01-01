@@ -100,7 +100,7 @@ func TestEnclosingVariableScopeInCostsTheLength(t *testing.T) {
 		})
 		spent[i] = testbudget.CPU() - start
 	}
-	if spent[1] > 8*spent[0]+testbudget.Of(10*time.Millisecond) {
+	if spent[1] > 8*(spent[0]+testbudget.Step)+testbudget.Of(10*time.Millisecond) {
 		t.Errorf("%v for the chain, %v for a quarter of it", spent[1], spent[0])
 	}
 }

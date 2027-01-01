@@ -142,7 +142,7 @@ func TestNativeCallbackReachabilityOfLongConditions(t *testing.T) {
 			})
 			spent[i] = testbudget.CPU() - start
 		}
-		if spent[1] > 8*spent[0]+testbudget.Of(20*time.Millisecond) {
+		if spent[1] > 8*(spent[0]+testbudget.Step)+testbudget.Of(20*time.Millisecond) {
 			t.Errorf("%s: %v for the condition, %v for a quarter of it", tc.first, spent[1], spent[0])
 		}
 	}

@@ -131,7 +131,7 @@ func TestLongConditionChainsCostTheirLength(t *testing.T) {
 			}
 			spent[i] = testbudget.CPU() - start
 		}
-		if spent[1] > testbudget.Of(time.Second) || spent[1] > 8*spent[0]+testbudget.Of(20*time.Millisecond) {
+		if spent[1] > testbudget.Of(time.Second) || spent[1] > 8*(spent[0]+testbudget.Step)+testbudget.Of(20*time.Millisecond) {
 			t.Errorf("%s%s%s: %v for the chain, %v for a quarter of it", tc.prefix, tc.format, tc.op, spent[1], spent[0])
 		}
 	}
@@ -222,7 +222,7 @@ func TestGlobalBindingsCostTheirLength(t *testing.T) {
 	// left to the timed work slows one run of either size, a climb per
 	// variable every run of the larger.
 	spent := [2]time.Duration{1<<63 - 1, 1<<63 - 1}
-	fits := func() bool { return spent[1] <= 8*spent[0]+testbudget.Of(10*time.Millisecond) }
+	fits := func() bool { return spent[1] <= 8*(spent[0]+testbudget.Step)+testbudget.Of(10*time.Millisecond) }
 	for range 3 {
 		for i, n := range sizes {
 			e, f := environment(t, `function t() { $q = `+chain(n, "$v%d", " . ")+`; global $g; }`, nil)
