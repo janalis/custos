@@ -86,6 +86,11 @@ func (e *Env) assign(n *syntax.Assign, f *frame, r *scopeResult, depth int, targ
 		e.reference(n, v, f, r)
 		v.Complete = false
 	default:
+		if slots && referenceTarget(n.Var, f) {
+			// A slot bound by reference ([&$v] = $source) stays bound to an
+			// element of the source.
+			f.alias(rootVariable(n.Value), aliasAny)
+		}
 		e.store(n, v, f, r)
 		if slots && v.deep {
 			taken(n.Var, f)

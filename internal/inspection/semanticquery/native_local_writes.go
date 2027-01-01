@@ -160,8 +160,9 @@ func (w *nativeLocalWrites) record(ctx *analysis.Context, n syntax.Node) {
 	write := nativeLocalWrite{at: start}
 	switch x := n.(type) {
 	case *syntax.Assign:
-		if x.ByRef {
-			// The source is shared once the reference exists.
+		if x.ByRef || nativeReferenceTarget(x.Var) {
+			// The source is shared once the reference exists, or one to an
+			// element of it ([&$v] = $source).
 			w.target(x.Value, nativeLocalWrite{at: x.Span().End})
 			w.share(x.Value, start)
 			w.share(x.Var, start)

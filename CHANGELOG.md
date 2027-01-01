@@ -23,6 +23,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   in calls that never return inside a `try`, `switch`, `finally` or
   `do`-`while`, and such a guard narrows the variables it tests, as one
   ending in `exit` does.
+- A destructuring that binds an element by reference (`[&$v] = $list`) counts
+  as a reference to the array: what is written through it is no longer missed
+  by the rules that judge a variable by its assigned value.
 - OptionalRegexCaptureReadWithoutNullFlag no longer judges a pattern with a
   quantifier such as `{,2}`, which PCRE releases read differently.
 - HostCookiePrefixContractViolation also checks cookies whose expiry is
