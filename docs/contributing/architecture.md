@@ -230,7 +230,8 @@ edit: `astquery.EditFix`, `DeleteFix`, `RiskyEditFix` and `LazyEditFix`
 
 Two queries answer for code that names locals at run time (`compact()`,
 `extract()`, `include`, `eval`, `$$name`): `semanticquery.LocalsReadByName`
-tells which locals a node may read that way.
+tells which locals a node may read that way, and `ScopeWritesByName` whether a
+scope may write them.
 
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include

@@ -27,7 +27,6 @@ type (
 		class *syntax.ClassLike
 		name  string
 	}
-	dynamicScopeKey struct{ body syntax.Node }
 )
 
 // expr follows the expressions discovery expands (ternary, `??`, variables,
@@ -74,7 +73,7 @@ func (s *stability) variable(v *syntax.Variable) bool {
 			return false
 		}
 	}
-	if s.dynamicScope(body) {
+	if semanticquery.ScopeWritesByName(s.ctx, scope) {
 		return false
 	}
 	for _, occ := range flowquery.VarOccurrences(s.ctx.File, body)[v.Name] {
@@ -83,29 +82,6 @@ func (s *stability) variable(v *syntax.Variable) bool {
 		}
 	}
 	return true
-}
-
-// dynamicScope reports constructs that can bind any variable of the scope:
-// variable-variables, extract(), include/require and eval.
-func (s *stability) dynamicScope(body syntax.Node) bool {
-	return s.ctx.File.Memo(dynamicScopeKey{body}, func() any {
-		found := false
-		syntax.Inspect(body, func(n syntax.Node) bool {
-			if found {
-				return false
-			}
-			switch x := n.(type) {
-			case *syntax.Variable:
-				found = x.NameExpr != nil
-			case *syntax.Include, *syntax.Eval:
-				found = true
-			case *syntax.FuncCall:
-				found = s.ctx.GlobalFunctionName(x) == "extract"
-			}
-			return !found
-		})
-		return found
-	}).(bool)
 }
 
 // property accepts `$this->p` / `self::$p` for a private, hook-free property

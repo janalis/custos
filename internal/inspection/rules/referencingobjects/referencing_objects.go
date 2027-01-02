@@ -59,7 +59,7 @@ func (referencingObjects) checkParam(ctx *analysis.Context, p *syntax.Param) {
 	if usedAsReference(body, p.Var.Name, p.Variadic, refReturn, roNullable(p.Type)) || forwardedByRef(ctx, body, p.Var.Name) { // D4, D4a, D4b
 		return
 	}
-	if roWritesByName(ctx, body) { // D4c
+	if semanticquery.ScopeWritesByName(ctx, p.Parent()) { // D4c
 		return
 	}
 	if meth != nil && roInHierarchy(ctx, meth) { // D6
@@ -282,27 +282,6 @@ func roNullable(t syntax.Expr) bool {
 	}
 	_, ok := t.(*syntax.NullableType)
 	return ok
-}
-
-// roWritesByName reports whether body may write a local variable without
-// naming it (D4c): a variable variable, extract(), include or eval.
-func roWritesByName(ctx *analysis.Context, body *syntax.Block) bool {
-	found := false
-	syntax.Inspect(body, func(n syntax.Node) bool {
-		if found {
-			return false
-		}
-		switch x := n.(type) {
-		case *syntax.Variable:
-			found = x.NameExpr != nil
-		case *syntax.Include, *syntax.Eval:
-			found = true
-		case *syntax.FuncCall:
-			found = ctx.IsGlobalFunctionCall(x, "extract")
-		}
-		return !found
-	})
-	return found
 }
 
 func (referencingObjects) checkNew(ctx *analysis.Context, nw *syntax.New) {

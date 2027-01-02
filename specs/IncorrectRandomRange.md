@@ -51,8 +51,10 @@ Visit every function call.
   operands):
   - a **local variable** is stable when it lives in a function-like scope,
     is not a parameter without default or a by-reference parameter, its
-    scope contains no variable-variable, `extract()`, `include`/`require`
-    or `eval`, and each of its occurrences in the scope (nested
+    scope writes no local without naming it (a variable variable written
+    or bound by reference, by a callee too, `extract()`, `parse_str()` or
+    `mb_parse_str()` without a result argument, `include`/`require`, `eval`,
+    or an entry of `$GLOBALS` named at run time), and each of its occurrences in the scope (nested
     function-likes included) is either a read or the target of a plain `=`
     whose right-hand side is itself stable. Not a read: reference
     assignment (either side), compound assignment, `++`/`--`, a

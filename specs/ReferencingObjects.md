@@ -78,9 +78,11 @@ caller's variable.
   `unset($p)`, `global $p` and `static $p` are *not* such uses: they only
   re-bind the local name and never touch the caller's variable.
 - **D4c** (custos, see Divergences) The body may write local variables
-  without naming them → no report: it contains a variable variable
-  (`$$name`), a call to the global `extract()`, an `include`/`require` or
-  an `eval`.
+  without naming them → no report: it writes a variable variable
+  (`$$name = …`) or binds one by reference (by a callee too), calls the
+  global `extract()`, or `parse_str()` or `mb_parse_str()` without a result
+  argument, holds an `include`/`require` or an `eval`, or accesses an entry of
+  `$GLOBALS` named at run time.
 - **D4a** (custos, see Divergences) The parameter is passed directly as an
   argument whose matching parameter is by reference (positional, variadic
   tail or named), or to a function, method or constructor that cannot be

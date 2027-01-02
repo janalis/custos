@@ -43,7 +43,7 @@ type LocalStability struct {
 //     the closure that is the scope; in top-level code, where every local is
 //     a global, a `global` declaration naming it anywhere in the file;
 //   - a write naming its target at run time: a variable variable written,
-//     extract(), single-argument parse_str() or mb_parse_str(),
+//     or bound by reference (by a callee too), extract(), single-argument parse_str() or mb_parse_str(),
 //     include/require or eval;
 //   - a `$GLOBALS` access in the scope or, for top-level code, in the file,
 //     unless it names another entry by a known string.
@@ -75,6 +75,16 @@ func StableLocalValue(ctx *analysis.Context, e syntax.Expr, opts LocalStability)
 	}
 }
 
+// ScopeWritesByName reports whether code of scope (a function-like, or nil
+// for the top-level code of the file) may write any of its locals without
+// naming it: through a variable variable, extract(), parse_str() or
+// mb_parse_str() without a result argument, an included file, eval, or an
+// entry of $GLOBALS named at run time. Nested functions, closures and
+// classes are separate scopes.
+func ScopeWritesByName(ctx *analysis.Context, scope syntax.Node) bool {
+	return memoScopeFacts(ctx, scope, LocalStability{}).writesByName(ctx)
+}
+
 // localScopeFacts summarizes the bindings of one variable scope that flow
 // resolution does not follow.
 type localScopeFacts struct {
@@ -93,6 +103,8 @@ type localScopeFacts struct {
 	// passed: local -> argument lists passing it (or one of its elements),
 	// which may bind it by reference once the callee is resolved.
 	passed map[string][]*syntax.ArgList
+	// passedByName: the argument lists passing a local named at run time.
+	passedByName []*syntax.ArgList
 }
 
 // scopeFactsKey memoizes the facts of a scope under given options: every
@@ -122,6 +134,8 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 			syntax.Inspect(e, func(n syntax.Node) bool {
 				if v, ok := n.(*syntax.Variable); ok {
 					names[v.Name] = true
+					// `foreach ($a as $$n)`, `$r = &$$n`: any local.
+					f.wild = f.wild || namesLocalAtRuntime(v)
 				}
 				return true
 			})
@@ -133,6 +147,14 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 	share := mark
 	if opts.SharedOpaque {
 		share = into(f.shared)
+	}
+	// `global $$n` binds a local it does not name, without writing it.
+	global := func(x *syntax.Global) {
+		wild := f.wild
+		for _, v := range x.Vars {
+			share(v)
+		}
+		f.wild = wild
 	}
 	captures := func(c *syntax.Closure, bind func(syntax.Expr)) {
 		for _, use := range c.Uses {
@@ -233,9 +255,7 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 				f.unstable[x.Var.Name] = true
 			}
 		case *syntax.Global:
-			for _, g := range x.Vars {
-				share(g)
-			}
+			global(x)
 		case *syntax.StaticVar:
 			share(x.Var)
 		case *syntax.ArgList:
@@ -243,6 +263,10 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 				arg, ok := a.(*syntax.Arg)
 				if !ok {
 					continue
+				}
+				if v, ok := syntax.UnwrapParens(arg.Value).(*syntax.Variable); ok && namesLocalAtRuntime(v) {
+					f.wild = f.wild || arg.ByRef
+					f.passedByName = append(f.passedByName, x)
 				}
 				if v := argumentRoot(arg.Value); v != nil {
 					if arg.ByRef {
@@ -265,9 +289,7 @@ func scopeFactsOf(ctx *analysis.Context, scope syntax.Node, opts LocalStability)
 	syntax.InspectFile(ctx.File, func(n syntax.Node) bool {
 		switch x := n.(type) {
 		case *syntax.Global:
-			for _, g := range x.Vars {
-				share(g)
-			}
+			global(x)
 		case *syntax.Variable:
 			globalsEntry(x)
 		}
@@ -327,7 +349,7 @@ func argumentRoot(e syntax.Expr) *syntax.Variable {
 
 // stable follows the names and the locals assigned into them.
 func (f *localScopeFacts) stable(ctx *analysis.Context, e syntax.Expr, start []string, opts LocalStability) bool {
-	if f.wild {
+	if f.writesByName(ctx) {
 		return false
 	}
 	seen := map[string]bool{}
@@ -345,16 +367,34 @@ func (f *localScopeFacts) stable(ctx *analysis.Context, e syntax.Expr, start []s
 	return true
 }
 
+// writesByName reports whether code of the scope may write a local without
+// naming it.
+func (f *localScopeFacts) writesByName(ctx *analysis.Context) bool {
+	return f.wild || bindsArgument(ctx, f.passedByName, func(arg syntax.Expr) bool {
+		v, ok := syntax.UnwrapParens(arg).(*syntax.Variable)
+		return ok && namesLocalAtRuntime(v)
+	})
+}
+
 // boundByReference reports whether a callee may bind an argument passing
-// name by reference, other than e itself: a resolved callee taking it by
-// reference, or one that does not resolve, whose parameters are unknown.
+// name by reference, other than e itself.
 func (f *localScopeFacts) boundByReference(ctx *analysis.Context, e syntax.Expr, name string) bool {
-	for _, list := range f.passed[name] {
+	return bindsArgument(ctx, f.passed[name], func(arg syntax.Expr) bool {
+		v := argumentRoot(arg)
+		return v != nil && v.Name == name && syntax.UnwrapParens(arg) != syntax.UnwrapParens(e)
+	})
+}
+
+// bindsArgument reports whether a callee of one of lists may bind by
+// reference an argument asked about: a resolved callee taking it by
+// reference, or one that does not resolve, whose parameters are unknown.
+func bindsArgument(ctx *analysis.Context, lists []*syntax.ArgList, asked func(syntax.Expr) bool) bool {
+	for _, list := range lists {
 		callee, ok := ResolveCallee(ctx, list.Parent())
 		if !ok {
 			for _, node := range list.Args {
 				if arg, ok := node.(*syntax.Arg); ok && !arg.Unpack {
-					if v := argumentRoot(arg.Value); v != nil && v.Name == name && syntax.UnwrapParens(arg.Value) != syntax.UnwrapParens(e) {
+					if asked(arg.Value) {
 						return true
 					}
 				}
@@ -362,7 +402,7 @@ func (f *localScopeFacts) boundByReference(ctx *analysis.Context, e syntax.Expr,
 			continue
 		}
 		for _, ref := range ReferenceArguments(list, callee.Params, true) {
-			if v := argumentRoot(ref.Argument.Value); v != nil && v.Name == name && syntax.UnwrapParens(ref.Argument.Value) != syntax.UnwrapParens(e) {
+			if asked(ref.Argument.Value) {
 				return true
 			}
 		}

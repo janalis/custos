@@ -136,7 +136,7 @@ func specSettled(ctx *analysis.Context, e syntax.Expr, seen map[syntax.Node]bool
 // of its plain `=` assignments, themselves settled.
 func variableSettled(ctx *analysis.Context, v *syntax.Variable, seen map[syntax.Node]bool) bool {
 	scope := syntax.EnclosingVariableScopeIn(ctx.File, v)
-	if entersScope(scope, v.Name) || callsExtract(scope) {
+	if entersScope(scope, v.Name) || semanticquery.ScopeWritesByName(ctx, scope) {
 		return false
 	}
 	assigned := false
@@ -177,20 +177,6 @@ func entersScope(scope syntax.Node, name string) bool {
 		}
 	}
 	return false
-}
-
-// callsExtract reports whether scope itself calls extract(), which can
-// write any of its variables.
-func callsExtract(scope syntax.Node) bool {
-	found := false
-	syntax.Inspect(scope, func(n syntax.Node) bool {
-		if call, ok := n.(*syntax.FuncCall); ok {
-			_, name, _ := astquery.CallName(call)
-			found = found || strings.EqualFold(name, "extract")
-		}
-		return !found && (n == scope || !syntax.IsFuncLike(n))
-	})
-	return found
 }
 
 // boundByReference reports whether a read of a variable hands out a

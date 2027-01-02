@@ -20,6 +20,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   compound form one.
 - ForeachInvariants no longer replaces the counter of a loop that includes a
   file or evaluates code, which may read it.
+- DateIntervalSpecification no longer judges a variable by the text it was
+  assigned when an included file, `eval`, `parse_str($s)` or a variable
+  variable may have set it since. IncorrectRandomRange and ReferencingObjects
+  follow the same rules, and every rule trusting an assigned value sees
+  `foreach ($a as $$name)` and `$r = &$$name`.
 
 ## [0.3.8] - 2027-01-01
 

@@ -48,7 +48,11 @@ Visit every `new` expression.
     method or builtin). An unresolved callee cannot prove by-value binding;
     passing the variable to it makes value discovery unknown. A resolved
     by-value call preserves the candidate specification;
-  - its scope does not call `extract()`.
+  - its scope writes no local without naming it: `extract()`, `parse_str()` or
+    `mb_parse_str()` without a result argument, `include`/`require`, `eval`, a
+    variable variable written or bound by reference (`$$name = …`,
+    `foreach ($a as $$name)`, an argument as above), or an entry of `$GLOBALS` named
+    at run time.
 - **D4** `L` contains no interpolation.
 - **D5** Let `s` be the raw content of `L` (between the quotes, escape
   sequences not decoded). Report when `s` matches **neither** of these
