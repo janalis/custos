@@ -15,6 +15,7 @@ import (
 	"github.com/janalis/custos/internal/fixing"
 	"github.com/janalis/custos/internal/output/diff"
 	"github.com/janalis/custos/internal/php/syntax"
+	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project"
 )
 
@@ -307,57 +308,13 @@ func replaceContext(ctx context.Context, w *workspace, c change) error {
 		return err
 	}
 	defer parent.Close()
-	name := path.Base(c.Path)
-	st, err := parent.Lstat(name)
-	if err != nil {
-		return err
-	}
-	if !st.Mode().IsRegular() || st.Mode().Perm() != c.Perm {
-		return errors.New("target type or permissions changed")
-	}
-	current, err := project.ReadConfined(parent, name, syntax.MaxFileSize)
-	if err != nil {
-		return err
-	}
-	if string(current) != string(c.Source) {
-		return errors.New("target changed")
-	}
-	tmp := ".custos-mcp-" + randomID()
-	f, err := openTemporary(parent, tmp, c.Perm)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = parent.Remove(tmp) }()
-	_, err = f.Write(c.Output)
-	if err == nil {
-		err = f.Chmod(c.Perm)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if beforeCommit != nil {
-		beforeCommit(parent, name)
-	}
-	// Recheck after writing the temporary file to reduce accidental lost edits.
-	current, err = project.ReadConfined(parent, name, syntax.MaxFileSize)
-	if err != nil || string(current) != string(c.Source) {
-		return fmt.Errorf("target changed during replacement")
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	return parent.Rename(tmp, name)
+	return safeio.Replace(ctx, parent, safeio.Replacement{
+		Name: path.Base(c.Path), Old: c.Source, New: c.Output, Perm: c.Perm, Sync: true,
+		Temp: ".custos-mcp-" + randomID(), Open: openTemporary, BeforeCommit: beforeCommit,
+	})
 }
 
 // I/O seams exercise failed writes and concurrent path substitution in tests.
-var openTemporary = func(root *os.Root, name string, perm os.FileMode) (*os.File, error) {
-	return root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
-}
+var openTemporary = safeio.CreateTemporary
+
 var beforeCommit func(*os.Root, string)

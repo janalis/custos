@@ -4,11 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/output/diff"
+	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project"
 )
 
@@ -54,7 +54,7 @@ func cmdFix(args []string, stdout, stderr io.Writer, extra []analysis.Rule) (int
 			fmt.Fprint(stdout, diff.Unified(filepath.ToSlash(path), string(o.Source), string(o.Output), 3))
 		}
 		if !*dry {
-			if err := os.WriteFile(path, o.Output, o.Perm); err != nil {
+			if err := safeio.ReplaceFile(path, o.Source, o.Output, o.Perm); err != nil {
 				fmt.Fprintln(stderr, "custos:", err)
 				failed++
 				continue

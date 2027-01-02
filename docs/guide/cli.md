@@ -210,6 +210,8 @@ proof that the code is correct.
 Quick-fixes are applied repeatedly until nothing changes (at most 10 rounds),
 since one fix can reveal another finding. A file that cannot be read or
 written is reported and the other files are still fixed; `fix` then exits 2.
+So is a file that changed after custos read it, such as one saved in an
+editor meanwhile: it keeps its new content. `format` does the same.
 A file that does not parse is named on stderr, as it may lack fixes.
 custos never writes through symlinks. `fix` has no `--fail-on`: it exits 0
 whether or not findings remain.

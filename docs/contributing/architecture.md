@@ -30,7 +30,7 @@ summarize the same responsibilities.
 | `internal/cli` | Arguments, configuration precedence, profiling, output, exit codes and file writes. |
 | `internal/editor/mcp` | MCP tools, transports, authorization, checkpoints, prepared plan lifecycle and confined writes. |
 | `internal/editor/lsp` | Transport dispatch, settings, workspace indexing, documents, diagnostics, code actions, hover, definition and workspace symbols. |
-| `internal/platform/safeio` | Bounded filesystem primitives. |
+| `internal/platform/safeio` | Bounded filesystem reads, and the replacement of a file that still holds the bytes its new content was computed from. |
 | `internal/platform/selfupdate` | Release lookup, install-method detection, the saved update check and checksum-verified replacement of a release binary. |
 | `internal/platform/sysmem` | Memory available to the process: physical memory, capped on Linux by the cgroup memory limit. |
 | `internal/testing` | `conformance`: fixture and conformance harness; `specmd`: spec reader; `testbudget`: load-scaled test budgets; `ruletest`: one-rule engines and snippet checks for rule tests; `phpcache`: results of real PHP runs on test inputs, kept between runs in `.cache/`. |

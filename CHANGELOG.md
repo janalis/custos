@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `custos fix` and `custos format` no longer overwrite a file that changed
+  after they read it: it is left alone, named on stderr, and the exit code is
+  2. An interrupted run no longer leaves a truncated file.
+
 ## [0.3.8] - 2027-01-01
 
 ### Added

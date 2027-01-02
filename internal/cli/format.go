@@ -18,6 +18,7 @@ import (
 	"github.com/janalis/custos/internal/output/diff"
 	"github.com/janalis/custos/internal/output/report"
 	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/project"
 	"github.com/janalis/custos/internal/project/config"
 )
@@ -275,7 +276,7 @@ func formatFiles(o formatOptions, cfg *config.Config, r *config.FormatResolver, 
 			fmt.Fprint(stdout, diff.Unified(name, string(out.Source), string(res.Output), 3))
 		}
 		if rewritten && !checking {
-			if err := os.WriteFile(path, res.Output, out.Perm); err != nil {
+			if err := safeio.ReplaceFile(path, out.Source, res.Output, out.Perm); err != nil {
 				fmt.Fprintln(stderr, "custos:", err)
 				t.changed--
 				t.skipped++
