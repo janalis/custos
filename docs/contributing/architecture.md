@@ -233,6 +233,14 @@ Two queries answer for code that names locals at run time (`compact()`,
 tells which locals a node may read that way, and `ScopeWritesByName` whether a
 scope may write them.
 
+Three more keep one reading of PHP for every rule. `semanticquery.CurlWrites`
+lists the options a call sets on a cURL handle, through `curl_setopt()` or
+`curl_setopt_array()`. `CallbackArgument` returns the argument a builtin calls
+back. `NativeRequestUnwritten` tells whether an element of a request
+superglobal still holds what the client sent: flow keeps the request origin
+of `$_GET` and its like through a write to them, so a rule about a value read
+from them asks this query too.
+
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include
 plain writes, reference exposures, captures and unresolved effects; unknown
