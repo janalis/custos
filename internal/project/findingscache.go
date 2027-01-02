@@ -107,6 +107,25 @@ func (c *SymbolCache) findingsPath() string {
 	return strings.TrimSuffix(c.path, ".gob") + "-findings.bin"
 }
 
+// engineKey tells engines apart that may report different findings. What
+// their configuration decides per path (ProjectPath, Format) is keyed for
+// each analyzed file instead (see findings).
+func engineKey(e *analysis.Engine) []byte {
+	cfg := e.Config()
+	// Plain data: marshaling cannot fail.
+	key, _ := json.Marshal(struct {
+		Rules      []string
+		Custom     []string
+		PHP        int
+		PHPAssumed bool
+		Style      analysis.ComparisonStyle
+		Settings   map[string]analysis.RuleConfig
+		Flow       string
+		ScanCosts  string
+	}{e.Rules(), e.Fingerprints(), int(cfg.PHP), cfg.PHPAssumed, cfg.ComparisonStyle, cfg.Rules, cfg.Flow.String(), e.ComplexityDigest()})
+	return key
+}
+
 // findings opens the findings cache of a run analyzing files against
 // snapshot (nil without flow); nil when the run can neither take nor save
 // findings.
@@ -115,18 +134,9 @@ func (c *SymbolCache) findings(files []string, in findingsInputs, snapshot *flow
 		return nil
 	}
 	cfg := in.engine.Config()
-	engine, _ := json.Marshal(struct {
-		Rules     []string
-		Custom    []string
-		PHP       int
-		Style     analysis.ComparisonStyle
-		Settings  map[string]analysis.RuleConfig
-		Flow      string
-		ScanCosts string
-	}{in.engine.Rules(), in.engine.Fingerprints(), int(cfg.PHP), cfg.ComparisonStyle, cfg.Rules, cfg.Flow.String(), in.engine.ComplexityDigest()})
 	cwd, _ := os.Getwd()
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%s\x00%t\x00%s\x00%s\n", c.key, cwd, absolute(in.root), engine, in.parseOnce, in.recorded, in.world())
+	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%s\x00%t\x00%s\x00%s\n", c.key, cwd, absolute(in.root), engineKey(in.engine), in.parseOnce, in.recorded, in.world())
 	for _, path := range slices.Sorted(maps.Keys(c.fresh)) {
 		e := c.fresh[path]
 		fmt.Fprintf(h, "%s\x00%d\x00%d\n", path, e.Size, e.ModTime)

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/janalis/custos/internal/diagnostic"
@@ -116,6 +117,54 @@ func TestFindingsCacheOracle(t *testing.T) {
 	defer func() { _ = os.Chmod(src("caller.php"), 0o644) }()
 	if run := runFindings(t, root, dir, nil); run.kept > 5 {
 		t.Fatalf("unreadable file taken from the cache (%d)", run.kept)
+	}
+}
+
+// Every field of the engine's configuration either changes the key of the
+// findings cache or is known not to need to: a field left out keeps findings
+// another configuration reported.
+func TestEngineKeyClassifiesEveryField(t *testing.T) {
+	keyed := map[string]func(*analysis.Config){
+		"Flow":            func(c *analysis.Config) { c.Flow.Assertions = !c.Flow.Assertions },
+		"PHP":             func(c *analysis.Config) { c.PHP = phpversion.PHP74 },
+		"PHPAssumed":      func(c *analysis.Config) { c.PHPAssumed = true },
+		"ComparisonStyle": func(c *analysis.Config) { c.ComparisonStyle = analysis.StyleYoda },
+		"TypeCheck":       func(c *analysis.Config) { c.TypeCheck = analysis.TypeCheckOff + 1 },
+		"Rules": func(c *analysis.Config) {
+			c.Rules = map[string]analysis.RuleConfig{"Formatting": {Severity: diagnostic.SeverityInfo}}
+		},
+		"Only":      func(c *analysis.Config) { c.Only = []string{"IntdivZeroDivisor"} },
+		"EnableAll": func(c *analysis.Config) { c.EnableAll = true },
+	}
+	// The first two are keyed for each analyzed file; the last only labels
+	// profiles.
+	classified := map[string]bool{"ProjectPath": true, "Format": true, "LabelRules": true}
+	key := func(change func(*analysis.Config)) string {
+		t.Helper()
+		cfg := analysis.Config{PHP: phpversion.PHP84}
+		if change != nil {
+			change(&cfg)
+		}
+		e, err := analysis.NewEngine(catalogue.All(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(engineKey(e))
+	}
+	base := key(nil)
+	if key(nil) != base {
+		t.Fatal("equal configurations told apart")
+	}
+	for name, change := range keyed {
+		classified[name] = true
+		if key(change) == base {
+			t.Errorf("%s changed, the findings kept", name)
+		}
+	}
+	for field := range reflect.TypeFor[analysis.Config]().Fields() {
+		if !classified[field.Name] {
+			t.Errorf("config field %s is not classified as part of the findings key or not", field.Name)
+		}
 	}
 }
 

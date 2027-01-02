@@ -10,6 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `custos fix` and `custos format` no longer overwrite a file that changed
   after they read it: it is left alone, named on stderr, and the exit code is
   2. An interrupted run no longer leaves a truncated file.
+- Setting `php` to the version custos assumed without it reports
+  UnavailableFunction at once. The findings kept by an earlier run were
+  reused.
 
 ## [0.3.8] - 2027-01-01
 
