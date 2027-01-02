@@ -25,6 +25,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   variable may have set it since. IncorrectRandomRange and ReferencingObjects
   follow the same rules, and every rule trusting an assigned value sees
   `foreach ($a as $$name)` and `$r = &$$name`.
+- UntrustedSqlConstruction, UntrustedHeaderValue and UntrustedShellCommand no
+  longer report `sprintf()` or `vsprintf()` with a literal format that writes
+  only numbers, such as `'… WHERE id = %d'`. UnescapedHtmlOutput also accepts
+  `%ld` and, from PHP 8.0, `%h`.
 
 ## [0.3.8] - 2027-01-01
 

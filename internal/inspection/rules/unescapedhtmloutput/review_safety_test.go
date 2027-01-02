@@ -54,7 +54,7 @@ func TestReviewSafety(t *testing.T) {
 		{"array union joined", "<?php echo '<p>' . implode(',', $_GET['a'] + $_GET['b']);", 1},
 		{"byte-wise operator", "<?php echo '<p>' . ($_GET['a'] | 'x');", 1},
 		{"numeric format", "<?php echo '<p>' . sprintf('%d', $_GET['a']);", 0},
-		{"padded format", "<?php echo '<p>' . sprintf(\"%'<5d\", $_GET['a']);", 1},
+		{"padded format", "<?php echo '<p>' . sprintf(\"%'<5d\", $_GET['a']);", 0}, // the program's own text
 		{"dangling format", "<?php echo '<p>' . sprintf('%d %', $_GET['a']);", 1},
 		{"dynamic format", "<?php echo '<p>' . sprintf($f, $_GET['a']);", 1},
 		{"shadowed strlen", "<?php namespace App; function strlen($s) { return $s; } echo '<p>' . strlen($_GET['a']);", 1},

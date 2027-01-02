@@ -9,7 +9,9 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/flow"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // maxOrigins bounds the chain of assignments followed for one output value.
@@ -123,33 +125,16 @@ func aliasedIn(ctx *analysis.Context, scope syntax.Node, v *syntax.Variable) boo
 	return found
 }
 
-// scalarCall proves a resolved sprintf builds its text from a literal format
-// with numeric conversions only. Builtins that return a number or a boolean
-// carry no taint in the flow analysis and never reach this point.
+// scalarCall proves a resolved sprintf builds its text from a known format
+// with numeric conversions only. The flow analysis proves it for a literal
+// format, and for builtins that return a number or a boolean.
 func scalarCall(ctx *analysis.Context, call *syntax.FuncCall) bool {
 	if semanticquery.NativeBuiltinName(ctx, call) != "sprintf" {
 		return false
 	}
-	format, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(call.Args, 0, "format"))
-	return known && numericFormat(format)
-}
-
-// numericFormat accepts only literal percent signs and numeric conversions.
-// Custom padding characters and `%c`, which can emit any byte, are rejected.
-func numericFormat(format string) bool {
-	for i := 0; i < len(format); i++ {
-		if format[i] != '%' {
-			continue
-		}
-		i++
-		for i < len(format) && strings.IndexByte("0123456789$+-. ", format[i]) >= 0 {
-			i++
-		}
-		if i == len(format) || strings.IndexByte("%bdeEfFgGouxX", format[i]) < 0 {
-			return false
-		}
-	}
-	return true
+	text, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(call.Args, 0, "format"))
+	format, valid := infer.ParsePrintf(text, ctx.PHP.AtLeast(phpversion.PHP80))
+	return known && valid && format.Numeric()
 }
 
 // requestRewritten reports whether a request superglobal feeding the input is

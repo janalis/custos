@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/janalis/custos/internal/php/syntax"
+	phpversion "github.com/janalis/custos/internal/php/version"
+	"github.com/janalis/custos/internal/semantic/infer"
 )
 
 // importBindings applies extract(), parse_str() and mb_parse_str(): each key of the array
@@ -69,6 +71,15 @@ func (e *Env) resultSafety(n syntax.Node, name string, args *syntax.ArgList, val
 		// they are given.
 		if absent(args, "decimal_separator", 2) && absent(args, "thousands_separator", 3) {
 			out.value.Safe |= everyContext
+		}
+	case "sprintf", "vsprintf":
+		// The text of a literal format, and numbers.
+		if format, given := passed(args, values, "format", 0); given && format.Complete {
+			if text, known := literalText(format.Expr); known {
+				if parsed, ok := infer.ParsePrintf(text, e.types.PHP.AtLeast(phpversion.PHP80)); ok && parsed.Numeric() {
+					out.value.Safe |= everyContext
+				}
+			}
 		}
 	case "filter_var":
 		if filter, given := passed(args, values, "filter", 1); given {
