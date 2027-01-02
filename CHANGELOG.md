@@ -80,6 +80,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   of many seconds, and so do long switches and member access chains.
 - `--diff` uses a fraction of the memory on files with thousands of changed
   lines. Past 4,000 of them, the changes of a file print as one hunk.
+- MissingOrEmptyGroupStatement takes time in proportion to the number of
+  `foreach` loops in a function, not to its square.
 
 ## [0.3.8] - 2027-01-01
 

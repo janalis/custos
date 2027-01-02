@@ -6,6 +6,7 @@ import (
 	"github.com/janalis/custos/internal/diagnostic"
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
+	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -217,14 +218,35 @@ func leavesLast(f *syntax.File, fe *syntax.Foreach) bool {
 	if fn := syntax.EnclosingFuncLike(fe); fn != nil {
 		scope = fn
 	}
-	found := false
-	syntax.Inspect(scope, func(x syntax.Node) bool {
-		if v, ok := x.(*syntax.Variable); ok && v.Span().Start >= fe.Span().End && (v.NameExpr != nil || names[v.Name]) {
-			found = true
+	end := fe.Span().End
+	if lastDynamicVariable(f, scope) >= end {
+		return true
+	}
+	uses := flowquery.VarOccurrences(f, scope)
+	for name := range names {
+		if all := uses[name]; len(all) > 0 && all[len(all)-1].Span().Start >= end {
+			return true
 		}
-		return !found
-	})
-	return found
+	}
+	return false
+}
+
+type lastDynamicKey struct{ scope syntax.Node }
+
+// lastDynamicVariable returns where the last variable of scope named by an
+// expression (`$$name`) starts, 0 without one; kept for each scope, which
+// may hold thousands of loops.
+func lastDynamicVariable(f *syntax.File, scope syntax.Node) uint32 {
+	return f.Memo(lastDynamicKey{scope}, func() any {
+		last := uint32(0)
+		syntax.Inspect(scope, func(x syntax.Node) bool {
+			if v, ok := x.(*syntax.Variable); ok && v.NameExpr != nil {
+				last = max(last, v.Span().Start)
+			}
+			return true
+		})
+		return last
+	}).(uint32)
 }
 
 // codeFollows reports whether a close tag or code other than a comment
