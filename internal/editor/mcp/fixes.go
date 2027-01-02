@@ -50,9 +50,15 @@ func (s *Server) prepare(ctx context.Context, w *workspace, cp *checkpoint, snap
 	if snap.Recorded != nil {
 		analyzer = analyzer.WithRecorded(snap.Recorded.Recorder)
 	}
+	// Choices often name several findings of one file: it is analyzed once.
+	results := map[string]diagnostic.FileResult{}
 	for _, choice := range in.Choices {
 		ev := cp.finding(choice.FindingID)
-		result := project.AnalyzeBuffer(analyzer, ev.Path, snap.Sources[ev.Path], parse)
+		result, analyzed := results[ev.Path]
+		if !analyzed {
+			result = project.AnalyzeBuffer(analyzer, ev.Path, snap.Sources[ev.Path], parse)
+			results[ev.Path] = result
+		}
 		found := false
 		for _, fd := range result.Findings {
 			if fd.Rule != ev.Rule || fd.Span.Start != ev.Start || fd.Span.End != ev.End || choice.Fix >= len(fd.Fixes) {

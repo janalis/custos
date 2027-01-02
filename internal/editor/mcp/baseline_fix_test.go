@@ -28,3 +28,19 @@ func TestIterativeFixesLeaveBaselinedFindings(t *testing.T) {
 		t.Fatal(plan)
 	}
 }
+
+// TestChoicesInOneFile: a plan holds every fix chosen in a file.
+func TestChoicesInOneFile(t *testing.T) {
+	s, ctx, root := fixture(t)
+	writeFile(t, filepath.Join(root, "a.php"), "<?php\n$x = !!!$a;\n$y = !!!$b;\n$z = !!!$c;\n")
+	cp := invoke(ctx, t, s, "analyze", Input{})["checkpointId"].(string)
+	found := s.checkpoints[cp].Findings
+	if len(found) != 3 {
+		t.Fatalf("findings: %d", len(found))
+	}
+	plan := invoke(ctx, t, s, "prepare_fixes", Input{CheckpointID: cp, Choices: []Choice{{FindingID: found[0].ID}, {FindingID: found[2].ID}}})
+	changes := s.plans[plan["planId"].(string)].Changes
+	if len(changes) != 1 || string(changes[0].Output) != "<?php\n$x = !$a;\n$y = !!!$b;\n$z = !$c;\n" {
+		t.Fatalf("plan: %+v", changes)
+	}
+}

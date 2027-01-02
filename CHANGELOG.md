@@ -82,6 +82,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   lines. Past 4,000 of them, the changes of a file print as one hunk.
 - MissingOrEmptyGroupStatement takes time in proportion to the number of
   `foreach` loops in a function, not to its square.
+- The MCP tool `custos_prepare_fixes` analyzes a file once, however many of
+  its fixes are chosen: ten fixes in one file take a tenth of the time.
 
 ## [0.3.8] - 2027-01-01
 
