@@ -41,10 +41,10 @@ jobs:
       version: ${{ steps.relprep.outputs.version }}
       tag: ${{ steps.relprep.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           # Never restore a cache another workflow may have written.
@@ -62,7 +62,7 @@ jobs:
           BUMP: ${{ inputs.version }}
         run: go run ./tools/relprep -bump "$BUMP" -notes "$RUNNER_TEMP/notes.md" | tee -a "$GITHUB_OUTPUT"
       - run: git diff
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-notes
           path: ${{ runner.temp }}/notes.md
@@ -83,20 +83,20 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.dry_run && github.sha || needs.prepare.outputs.tag }}
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           # Never restore a cache another workflow may have written.
           cache: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-notes
           path: ${{ runner.temp }}
-      - uses: goreleaser/goreleaser-action@v6
+      - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean --release-notes=${{ runner.temp }}/notes.md ${{ inputs.dry_run && '--snapshot --skip=publish' || '' }}
@@ -118,7 +118,7 @@ jobs:
             -d '{"repository":{"url":"https://github.com/janalis/custos"}}' \
             https://packagist.org/api/update-package
       - if: ${{ inputs.dry_run }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
