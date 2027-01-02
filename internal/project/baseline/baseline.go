@@ -386,7 +386,10 @@ func Write(path string, items []diagnostic.Item) (int, error) {
 		if a.Rule != b.Rule {
 			return a.Rule < b.Rule
 		}
-		return a.Line < b.Line
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		return a.Message < b.Message
 	})
 	// strings and ints only: marshaling cannot fail
 	data, _ := json.MarshalIndent(f, "", "  ")

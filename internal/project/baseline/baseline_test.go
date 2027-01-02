@@ -129,6 +129,35 @@ func TestWriteSortsAndSkips(t *testing.T) {
 	}
 }
 
+// TestWriteIsStable: findings of one rule on one line differ by their
+// message only; the file must not depend on the order of a map.
+func TestWriteIsStable(t *testing.T) {
+	dir := t.TempDir()
+	bl := filepath.Join(dir, "bl.json")
+	var items []diagnostic.Item
+	for _, m := range []string{"d", "b", "a", "e", "c", "f"} {
+		items = append(items, diagnostic.Item{Path: filepath.Join(dir, "a.php"), Line: 1, Rule: "R", Message: m})
+	}
+	if _, err := Write(bl, items); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.ReadFile(bl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got File
+	if err := json.Unmarshal(f, &got); err != nil {
+		t.Fatal(err)
+	}
+	order := ""
+	for _, e := range got.Entries {
+		order += e.Message
+	}
+	if order != "abcdef" {
+		t.Fatalf("messages in order %q", order)
+	}
+}
+
 // TestEmptyFiltersNothing: the empty baseline has no directory, so paths
 // stay absolute and nothing is suppressed.
 func TestEmptyFiltersNothing(t *testing.T) {

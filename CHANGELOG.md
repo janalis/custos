@@ -13,6 +13,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Setting `php` to the version custos assumed without it reports
   UnavailableFunction at once. The findings kept by an earlier run were
   reused.
+- `--generate-baseline` writes the same file each time. Findings of one rule
+  on equal lines changed places from run to run.
 
 ## [0.3.8] - 2027-01-01
 
