@@ -1,6 +1,8 @@
 package diff
 
 import (
+	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -85,5 +87,54 @@ func TestEdits(t *testing.T) {
 		if len(edits) != tc.edits || applyEdits(tc.old, edits) != tc.new {
 			t.Fatalf("%q -> %q: %+v", tc.old, tc.new, edits)
 		}
+	}
+}
+
+// Past maxEditLines changed lines, what lies between the first and the last
+// difference is one hunk, which still turns the old text into the new.
+func TestUnifiedReplacesLargeDifferences(t *testing.T) {
+	lines := func(prefix string, n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "%s%d\n", prefix, i)
+		}
+		return b.String()
+	}
+	const n = maxEditLines
+	got := Unified("x", "a\nb\n"+lines("old", n)+"y\nz\n", "a\nb\n"+lines("new", n)+"y\nz\n", 1)
+	want := fmt.Sprintf("--- a/x\n+++ b/x\n@@ -2,%[1]d +2,%[1]d @@\n b\n", n+2) +
+		strings.ReplaceAll(lines("old", n), "old", "-old") + strings.ReplaceAll(lines("new", n), "new", "+new") + " y\n"
+	if got != want {
+		t.Errorf("replaced: %.300s", got)
+	}
+	// One text ends where the other goes on.
+	got = Unified("x", "a\n", "a\n"+lines("new", n+1), 0)
+	want = fmt.Sprintf("--- a/x\n+++ b/x\n@@ -1,0 +2,%d @@\n", n+1) + strings.ReplaceAll(lines("new", n+1), "new", "+new")
+	if got != want {
+		t.Errorf("added: %.300s", got)
+	}
+}
+
+// The search keeps one entry per diagonal a step could reach, not one per
+// line of both texts: 2,000 changed lines took 250 MB.
+func TestUnifiedMemory(t *testing.T) {
+	var before, after strings.Builder
+	for i := range 20000 {
+		fmt.Fprintf(&before, "line %d\n", i)
+		if i%20 == 0 {
+			fmt.Fprintf(&after, "changed %d\n", i)
+		} else {
+			fmt.Fprintf(&after, "line %d\n", i)
+		}
+	}
+	var from, to runtime.MemStats
+	runtime.ReadMemStats(&from)
+	out := Unified("x", before.String(), after.String(), 3)
+	runtime.ReadMemStats(&to)
+	if n := strings.Count(out, "\n+changed"); n != 1000 {
+		t.Fatalf("%d changes", n)
+	}
+	if mb := (to.TotalAlloc - from.TotalAlloc) >> 20; mb > 32 {
+		t.Errorf("allocated %d MB", mb)
 	}
 }

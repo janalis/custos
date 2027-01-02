@@ -30,19 +30,32 @@ func splitLines(s string) []string {
 	return lines
 }
 
+// maxEditLines bounds the lines an edit script adds and removes one by one,
+// whose search keeps memory growing with their square: past it, everything
+// between the first and the last difference is one replacement.
+const maxEditLines = 4000
+
+// reached holds, for a step d of the search, the lines of a consumed on each
+// diagonal the step before could end on: -(d-1), -(d-3), …, d-1.
+type reached []int32
+
+// at returns the lines of a consumed on diagonal k.
+func (r reached) at(k int) int { return int(r[(k+len(r)-1)/2]) }
+
 // script computes an edit script with the Myers O(ND) algorithm.
 func script(a, b []string) []op {
 	n, m := len(a), len(b)
-	max := n + m
-	v := make([]int, 2*max+2)
-	var trace [][]int
-	off := max + 1
-	// The path reaches (n, m) by d = n+m at the latest, so the loop always
-	// returns.
-	for d := 0; ; d++ {
-		snap := make([]int, len(v))
-		copy(snap, v)
-		trace = append(trace, snap)
+	// The path reaches (n, m) by d = n+m at the latest.
+	limit := min(n+m, maxEditLines)
+	v := make([]int, 2*limit+3)
+	var trace []reached
+	off := limit + 1
+	for d := 0; d <= limit; d++ {
+		before := make(reached, d)
+		for i := range before {
+			before[i] = int32(v[off-(d-1)+2*i])
+		}
+		trace = append(trace, before)
 		for k := -d; k <= d; k += 2 {
 			var x int
 			if k == -d || (k != d && v[off+k-1] < v[off+k+1]) {
@@ -57,24 +70,53 @@ func script(a, b []string) []op {
 			}
 			v[off+k] = x
 			if x >= n && y >= m {
-				return backtrack(trace, a, b, off, d, k)
+				return backtrack(trace, a, b, d, k)
 			}
 		}
 	}
+	return replacement(a, b)
 }
 
-func backtrack(trace [][]int, a, b []string, off, d, k int) []op {
+// replacement is the script replacing everything between the first and the
+// last difference of a and b.
+func replacement(a, b []string) []op {
+	shorter := min(len(a), len(b))
+	head := 0
+	for head < shorter && a[head] == b[head] {
+		head++
+	}
+	tail := 0
+	for tail < shorter-head && a[len(a)-1-tail] == b[len(b)-1-tail] {
+		tail++
+	}
+	var ops []op
+	for i := range head {
+		ops = append(ops, op{opEqual, i, i})
+	}
+	for i := head; i < len(a)-tail; i++ {
+		ops = append(ops, op{opDel, i, head})
+	}
+	for j := head; j < len(b)-tail; j++ {
+		ops = append(ops, op{opIns, len(a) - tail, j})
+	}
+	for i := tail; i > 0; i-- {
+		ops = append(ops, op{opEqual, len(a) - i, len(b) - i})
+	}
+	return ops
+}
+
+func backtrack(trace []reached, a, b []string, d, k int) []op {
 	x, y := len(a), len(b)
 	var ops []op
 	for ; d > 0; d-- {
 		v := trace[d]
 		var prevK int
-		if k == -d || (k != d && v[off+k-1] < v[off+k+1]) {
+		if k == -d || (k != d && v.at(k-1) < v.at(k+1)) {
 			prevK = k + 1
 		} else {
 			prevK = k - 1
 		}
-		prevX := v[off+prevK]
+		prevX := v.at(prevK)
 		prevY := prevX - prevK
 		for x > prevX && y > prevY {
 			x--
@@ -184,12 +226,9 @@ type Edit struct {
 	Text       string
 }
 
-// maxEditLines bounds the lines handed to the O(ND) script once the common
-// head and tail are set aside; a larger difference becomes one replacement.
-const maxEditLines = 4000
-
 // Edits returns the line-granular replacements that turn oldText into
-// newText, in order and without overlap (none when equal).
+// newText, in order and without overlap (none when equal). More than
+// maxEditLines lines left between the common head and tail become one.
 func Edits(oldText, newText string) []Edit {
 	a, b := splitLines(oldText), splitLines(newText)
 	offset := 0

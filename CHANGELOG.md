@@ -78,6 +78,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `custos format` takes time in proportion to the source on generated files:
   an array of 4,000 entries on one line takes a fraction of a second instead
   of many seconds, and so do long switches and member access chains.
+- `--diff` uses a fraction of the memory on files with thousands of changed
+  lines. Past 4,000 of them, the changes of a file print as one hunk.
 
 ## [0.3.8] - 2027-01-01
 
