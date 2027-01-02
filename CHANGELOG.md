@@ -29,6 +29,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   longer report `sprintf()` or `vsprintf()` with a literal format that writes
   only numbers, such as `'… WHERE id = %d'`. UnescapedHtmlOutput also accepts
   `%ld` and, from PHP 8.0, `%h`.
+- ArgumentCountMismatch no longer reports `pg_escape_string($s)` and six
+  other `pg_*` functions called without a connection.
 
 ## [0.3.8] - 2027-01-01
 

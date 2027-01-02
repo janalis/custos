@@ -33,3 +33,7 @@ same version, for PHP 8.5 and PHP 8.6, keeping the names of the bundled
 directories that differ at either. Rerun the comparison when the stubs are
 updated (`make stubs`) and replace the list; a new PHP release can add
 entries.
+
+`TestStubsCountParametersAsPHPDoes` repeats the comparison with the `php`
+found on the machine, from PHP 8.5 on, for the extensions it loads, and names
+what the list lacks. An extension that PHP does not load is not compared.
