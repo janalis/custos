@@ -18,6 +18,7 @@ A custom GET method does not clear an already configured request body. Remove th
 - D1e. Exclude later CURLOPT_HTTPGET, CURLOPT_POST, CURLOPT_UPLOAD or CURLOPT_NOBODY setters between the body/custom-GET setup and execution; they can change the underlying transfer mode and invalidate the retained-body proof.
 - D2. Resolve builtin functions, classes, constants and methods; user-defined lookalikes are excluded. Follow only bounded local proof in one lexical scope.
 - D3. Emit one finding per violating operation, not per supporting evidence statement. When the proof is inconclusive, nothing is reported.
+- D4. An option counts the same whether `curl_setopt()` or `curl_setopt_array()` sets it. The option array must be a literal, written in the call or held unchanged by a variable, whose keys are builtin constants. Its entries take effect in their order when the call runs, wherever the array was written. Any other array may set any option, so nothing is proven after it.
 
 ## Exceptions (no report)
 

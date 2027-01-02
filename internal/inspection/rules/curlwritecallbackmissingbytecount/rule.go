@@ -19,14 +19,7 @@ func (rule) Flow()                    {}
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFuncCall} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	c := n.(*syntax.FuncCall)
-	if !semanticquery.NativeBuiltin(ctx, c, "curl_setopt") {
-		return
-	}
-	key, ok := semanticquery.CallArgument(c.Args, 1, "option").(*syntax.ConstFetch)
-	if !ok || semanticquery.GlobalConstName(ctx, key) != "CURLOPT_WRITEFUNCTION" {
-		return
-	}
-	callback, ok := semanticquery.CallArgument(c.Args, 2, "value").(*syntax.Closure)
+	callback, ok := semanticquery.CurlSetting(ctx, c, "CURLOPT_WRITEFUNCTION").(*syntax.Closure)
 	if !ok {
 		return
 	}

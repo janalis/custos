@@ -171,7 +171,10 @@ func TestNativeCurlOptionProof(t *testing.T) {
 		{"$h=curl_init('https://example.invalid'); curl_setopt($h,CURLOPT_RETURNTRANSFER,$unknown); probe($h);", false},
 		{"$h=curl_init('https://example.invalid'); curl_setopt($h,$option,false); probe($h);", false},
 		{"$h=curl_init('https://example.invalid'); curl_setopt($h,CURLOPT_WRITEFUNCTION,$callback); probe($h);", false},
-		{"$h=curl_init('https://example.invalid'); curl_setopt_array($h,[]); probe($h);", false},
+		{"$h=curl_init('https://example.invalid'); curl_setopt_array($h,[]); probe($h);", true},
+		{"$h=curl_init('https://example.invalid'); curl_setopt_array($h,[CURLOPT_TIMEOUT=>5]); probe($h);", true},
+		{"$h=curl_init('https://example.invalid'); curl_setopt_array($h,[CURLOPT_RETURNTRANSFER=>true]); probe($h);", false},
+		{"$h=curl_init('https://example.invalid'); curl_setopt_array($h,$options); probe($h);", false},
 		{"$h=curl_init('https://example.invalid'); retain($h); probe($h);", false},
 		{"probe($unknown);", false},
 	} {

@@ -23,26 +23,26 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	h := semanticquery.CallArgument(c.Args, 0, "handle")
-	method, mk := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_CUSTOMREQUEST")
-	name, nk := semanticquery.NativeString(ctx, method)
+	method, mk := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_CUSTOMREQUEST")
+	name, nk := semanticquery.NativeString(ctx, method.Value)
 	if !mk || !nk || name != "GET" {
 		return
 	}
-	body, bk := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_POSTFIELDS")
-	if !bk || body.Span().Start >= method.Span().Start {
+	body, bk := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_POSTFIELDS")
+	if !bk || body.Order > method.Order {
 		return
 	}
 	for _, option := range []string{"CURLOPT_HTTPGET", "CURLOPT_POST", "CURLOPT_UPLOAD", "CURLOPT_NOBODY"} {
-		if value, explicit := semanticquery.NativeCurlOption(ctx, c, h, option); explicit && value.Span().Start > body.Span().Start {
+		if reset, explicit := semanticquery.NativeCurlWrite(ctx, c, h, option); explicit && reset.Order > body.Order {
 			return
 		}
 	}
-	text, known := semanticquery.NativeString(ctx, body)
+	text, known := semanticquery.NativeString(ctx, body.Value)
 	if known && text != "" {
 		ctx.ReportNode(c, message)
 		return
 	}
-	entries, known := semanticquery.NativeArrayEntries(ctx, body)
+	entries, known := semanticquery.NativeArrayEntries(ctx, body.Value)
 	if known && len(entries) > 0 {
 		ctx.ReportNode(c, message)
 	}

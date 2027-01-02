@@ -84,6 +84,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   `foreach` loops in a function, not to its square.
 - The MCP tool `custos_prepare_fixes` analyzes a file once, however many of
   its fixes are chosen: ten fixes in one file take a tenth of the time.
+- Twelve cURL rules, such as CurlExplicitInfiniteTimeout and
+  BasicAuthenticationOverPlainHttp, read options set with
+  `curl_setopt_array()` and a literal array, which silenced them.
+  UntrustedNetworkDestination follows a URL through a function that sets it so.
 
 ## [0.3.8] - 2027-01-01
 

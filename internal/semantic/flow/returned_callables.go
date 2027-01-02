@@ -122,7 +122,7 @@ func (e *Env) summarizeReturned(value Value, owner *scopeResult, outer int) *ret
 	contract.argumentSensitive = body.argumentSensitive || body.runs
 	contract.result = compactReturnedValue(result)
 	for _, call := range body.calls {
-		contract.sinks = appendSinks(contract.sinks, e.nativeSinks(call))
+		contract.sinks = appendSinks(contract.sinks, e.nativeSinks(call, body))
 		contract.sinks = appendSinks(contract.sinks, e.Sinks(call.Node))
 	}
 	contract.sinks = appendSinks(contract.sinks, e.commands(syntax.VariableScopeBody(expr), body))

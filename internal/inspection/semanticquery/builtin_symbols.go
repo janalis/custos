@@ -47,17 +47,6 @@ func BuiltinStaticCall(ctx *analysis.Context, e syntax.Expr, class, method strin
 	return m != nil && m.Builtin && m.Avail.In(ctx.PHP)
 }
 
-// IsBuiltinConst reports whether e reads the builtin constant name.
-func IsBuiltinConst(ctx *analysis.Context, e syntax.Expr, name string) bool {
-	c, ok := syntax.UnwrapParens(e).(*syntax.ConstFetch)
-	if !ok {
-		return false
-	}
-	resolved := GlobalConstName(ctx, c)
-	symbol := ctx.Index().Constant(resolved, ctx.PHP)
-	return resolved == name && symbol != nil && symbol.Builtin
-}
-
 // ReadsGlobalConstant recognizes an unshadowed named extension constant.
 func ReadsGlobalConstant(ctx *analysis.Context, e syntax.Expr, name string) bool {
 	c, ok := e.(*syntax.ConstFetch)

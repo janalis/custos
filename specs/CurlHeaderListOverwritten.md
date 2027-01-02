@@ -17,6 +17,7 @@ Setting cURL's HTTP header list again replaces the earlier list. Combine require
 - D1. Same curl handle receives two CURLOPT_HTTPHEADER literal lists before execution, first containing Authorization and second lacking it. Neither list is empty/reset-intent and no intervening execution. Highlight second list.
 - D2. Resolve builtin functions, classes, constants and methods; user-defined lookalikes are excluded. Follow only bounded local proof in one lexical scope.
 - D3. Emit one finding per violating operation, not per supporting evidence statement. When the proof is inconclusive, nothing is reported.
+- D4. An option counts the same whether `curl_setopt()` or `curl_setopt_array()` sets it. The option array must be a literal, written in the call or held unchanged by a variable, whose keys are builtin constants. Its entries take effect in their order when the call runs, wherever the array was written. Any other array may set any option, so nothing is proven after it.
 
 ## Exceptions (no report)
 

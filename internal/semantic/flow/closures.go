@@ -148,7 +148,7 @@ func (e *Env) invokeClosure(at syntax.Node, expr syntax.Expr, captured map[strin
 	result = e.completedReturn(expr, r, result)
 	var sinks []Sink
 	for _, called := range r.calls {
-		sinks = appendSinks(sinks, e.nativeSinks(called))
+		sinks = appendSinks(sinks, e.nativeSinks(called, r))
 		sinks = appendSinks(sinks, e.Sinks(called.Node))
 	}
 	sinks = appendSinks(sinks, e.commands(syntax.VariableScopeBody(expr), r))

@@ -23,17 +23,16 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	h := semanticquery.CallArgument(c.Args, 0, "handle")
-	post, pk := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_POST")
-	get, gk := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_HTTPGET")
-	pv, pn := semanticquery.NativeTruth(ctx, post)
-	gv, gn := semanticquery.NativeTruth(ctx, get)
+	post, pk := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_POST")
+	get, gk := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_HTTPGET")
+	pv, pn := semanticquery.NativeTruth(ctx, post.Value)
+	gv, gn := semanticquery.NativeTruth(ctx, get.Value)
 	if !pk || !gk || !pn || !gn || !pv || !gv {
 		return
 	}
 	later := post
-	if get.Span().Start > post.Span().Start {
+	if get.Order > post.Order {
 		later = get
 	}
-	call := later.Parent().Parent().Parent().(*syntax.FuncCall)
-	ctx.ReportNode(semanticquery.CallArgument(call.Args, 1, "option"), message)
+	ctx.ReportNode(later.Option, message)
 }

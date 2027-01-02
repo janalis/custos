@@ -24,14 +24,12 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	h := semanticquery.CallArgument(c.Args, 0, "handle")
 	follow, fk := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_FOLLOWLOCATION")
-	unrestricted, uk := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_UNRESTRICTED_AUTH")
+	unrestricted, uk := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_UNRESTRICTED_AUTH")
 	credentials, ck := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_USERPWD")
 	fv, fn := semanticquery.NativeTruth(ctx, follow)
-	uv, un := semanticquery.NativeTruth(ctx, unrestricted)
+	uv, un := semanticquery.NativeTruth(ctx, unrestricted.Value)
 	credentialText, cn := semanticquery.NativeString(ctx, credentials)
 	if fk && uk && ck && fn && un && fv && uv && cn && credentialText != "" {
-		arg := unrestricted.Parent().(*syntax.Arg)
-		call := arg.Parent().Parent().(*syntax.FuncCall)
-		ctx.ReportNode(semanticquery.CallArgument(call.Args, 1, "option"), message)
+		ctx.ReportNode(unrestricted.Option, message)
 	}
 }

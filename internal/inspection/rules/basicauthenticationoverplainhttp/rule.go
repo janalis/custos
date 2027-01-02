@@ -22,11 +22,8 @@ func (rule) Flow()                    {}
 func (rule) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFuncCall} }
 func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	call := n.(*syntax.FuncCall)
-	if !semanticquery.NativeBuiltin(ctx, call, "curl_setopt") {
-		return
-	}
-	option, ok := syntax.UnwrapParens(semanticquery.CallArgument(call.Args, 1, "option")).(*syntax.ConstFetch)
-	if !ok || semanticquery.GlobalConstName(ctx, option) != "CURLOPT_USERPWD" {
+	password := semanticquery.CurlSetting(ctx, call, "CURLOPT_USERPWD")
+	if password == nil {
 		return
 	}
 	handle := semanticquery.CallArgument(call.Args, 0, "handle")
@@ -55,7 +52,7 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !a.Complete || !b.Complete || a.Identity == 0 || a.Identity != b.Identity || a.Invalidated != b.Invalidated {
 		return
 	}
-	credentials, known := semanticquery.NativeString(ctx, semanticquery.CallArgument(call.Args, 2, "value"))
+	credentials, known := semanticquery.NativeString(ctx, password)
 	if !known || credentials == "" {
 		return
 	}

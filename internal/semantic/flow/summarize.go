@@ -255,7 +255,7 @@ func (e *Env) summarize(n syntax.Node) {
 	sum.Return.Identity = 0
 	if !sum.Generator {
 		for _, c := range r.calls {
-			sum.Sinks = appendSinks(sum.Sinks, e.nativeSinks(c))
+			sum.Sinks = appendSinks(sum.Sinks, e.nativeSinks(c, r))
 			sum.Sinks = appendSinks(sum.Sinks, e.Sinks(c.Node))
 		}
 		sum.Sinks = appendSinks(sum.Sinks, e.commands(body, r))

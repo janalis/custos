@@ -34,6 +34,7 @@ Reported:
 - Same resolved curl handle has CURLOPT_POSTFIELDS set to literal array and final CURLOPT_HTTPHEADER list includes Content-Type: application/json. No later body/header replacement before execution. Highlight conflicting header configuration.
 - Resolve builtin functions, classes, constants and methods; user-defined lookalikes are excluded. Follow only bounded local proof in one lexical scope.
 - Emit one finding per violating operation, not per supporting evidence statement. When the proof is inconclusive, nothing is reported.
+- An option counts the same whether `curl_setopt()` or `curl_setopt_array()` sets it. The option array must be a literal, written in the call or held unchanged by a variable, whose keys are builtin constants. Its entries take effect in their order when the call runs, wherever the array was written. Any other array may set any option, so nothing is proven after it.
 
 ## Exceptions (no report)
 

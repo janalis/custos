@@ -14,7 +14,7 @@ func BenchmarkNativeSinkSelection(b *testing.B) {
 			values := []Value{{Complete: true, Expr: call.Args.Args[0].(*syntax.Arg).Value}}
 			b.ReportAllocs()
 			for b.Loop() {
-				e.nativeSinks(Call{Node: call, Arguments: values})
+				e.nativeSinks(Call{Node: call, Arguments: values}, e.scope(nil))
 			}
 		})
 	}

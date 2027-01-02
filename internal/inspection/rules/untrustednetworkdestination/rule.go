@@ -69,42 +69,17 @@ func curlDestination(ctx *analysis.Context, exec *syntax.FuncCall) bool {
 		return false
 	}
 	for _, event := range history.Events {
-		option := event.Node.(*syntax.FuncCall)
-		switch semanticquery.NativeBuiltinName(ctx, option) {
-		case "curl_setopt":
-			if curlURLOption(ctx, semanticquery.CallArgument(option.Args, 1, "option")) {
-				unsafe := untrusted(ctx, semanticquery.CallArgument(option.Args, 2, "value"))
-				if event.Must {
-					report = unsafe
-				} else {
-					report = report || unsafe
-				}
+		// Options that cannot be listed leave the destination proven so far.
+		writes, _ := semanticquery.CurlWrites(ctx, event.Node.(*syntax.FuncCall))
+		for _, w := range writes {
+			if w.Name != "CURLOPT_URL" {
+				continue
 			}
-		case "curl_setopt_array":
-			// Only a literal option array has known keys; anything else
-			// leaves the destination proven so far untouched.
-			if options := semanticquery.NativeArray(ctx, semanticquery.CallArgument(option.Args, 1, "options")); options != nil {
-				for _, item := range options.Items {
-					if curlURLOption(ctx, item.Key) {
-						unsafe := untrusted(ctx, item.Value)
-						if event.Must {
-							report = unsafe
-						} else {
-							report = report || unsafe
-						}
-					}
-				}
-			}
+			unsafe := untrusted(ctx, w.Value)
+			report = unsafe || report && !event.Must
 		}
 	}
 	return report
-}
-
-// curlURLOption resolves the option constant, so `\CURLOPT_URL` and a
-// namespace fallback match while a namespaced constant of that name does not.
-func curlURLOption(ctx *analysis.Context, e syntax.Expr) bool {
-	constant, ok := syntax.UnwrapParens(e).(*syntax.ConstFetch)
-	return ok && semanticquery.GlobalConstName(ctx, constant) == "CURLOPT_URL"
 }
 
 // streamDestination reports a filename read through a remote stream wrapper
@@ -238,7 +213,9 @@ func literalText(e syntax.Expr) string {
 // project function through its summarized sink contract.
 func wrapperSink(ctx *analysis.Context, c syntax.Node) bool {
 	for _, sink := range ctx.Flow().Sinks(c) {
-		if sink.Name != "curl_init" && sink.Name != "curl_setopt" {
+		switch sink.Name {
+		case "curl_init", "curl_setopt", "curl_setopt_array":
+		default:
 			continue
 		}
 		if sink.Context != flow.URL || !sink.Argument.Complete || sink.Argument.Safe&flow.URL != 0 {

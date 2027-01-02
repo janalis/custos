@@ -47,5 +47,5 @@ func socketReadBinaryMode(ctx *analysis.Context, c *syntax.FuncCall) bool {
 	if positional < 3 {
 		return true
 	}
-	return semanticquery.IsBuiltinConst(ctx, semanticquery.CallArgument(c.Args, 2, "mode"), "PHP_BINARY_READ")
+	return semanticquery.BuiltinConstName(ctx, semanticquery.CallArgument(c.Args, 2, "mode")) == "PHP_BINARY_READ"
 }

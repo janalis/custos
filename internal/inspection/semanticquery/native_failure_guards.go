@@ -26,7 +26,7 @@ func NativeFailureExcludedSingle(ctx *analysis.Context, input syntax.Expr, seed 
 }
 
 // NativeCurlDefault proves a local handle retains an option's disabled default.
-// Any escape, ambiguous option, bulk update or write callback invalidates proof.
+// Any escape, ambiguous option or write callback invalidates proof.
 func NativeCurlDefault(ctx *analysis.Context, at syntax.Node, handle syntax.Expr, option string) bool {
 	value := ctx.Flow().Value(handle)
 	id := value.Identity
@@ -38,47 +38,18 @@ func NativeCurlDefault(ctx *analysis.Context, at syntax.Node, handle syntax.Expr
 	if !initialized || !NativeBuiltin(ctx, init, "curl_init") {
 		return false
 	}
-	for _, call := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, at)) {
-		if call.Node.Span().Start >= at.Span().Start {
-			continue
-		}
-		uses := false
-		for _, arg := range call.Arguments {
-			if arg.Identity == id {
-				uses = true
-			}
-		}
-		if !uses {
-			continue
-		}
-		fc, ok := call.Node.(*syntax.FuncCall)
-		if !ok {
+	writes, known := handleCurlWrites(ctx, at, id)
+	if !known {
+		return false
+	}
+	for _, w := range writes {
+		if w.Name == "CURLOPT_WRITEFUNCTION" {
 			return false
 		}
-		switch NativeBuiltinName(ctx, fc) {
-		case "curl_setopt":
-			opt := CallArgument(fc.Args, 1, "option")
-			constant, ok := syntax.UnwrapParens(opt).(*syntax.ConstFetch)
-			if !ok || constant.Name == nil {
+		if w.Name == option {
+			if truth, known := NativeTruth(ctx, w.Value); !known || truth {
 				return false
 			}
-			name := GlobalConstName(ctx, constant)
-			declaration := ctx.Index().Constant(name, ctx.PHP)
-			if declaration == nil || !declaration.Builtin || !declaration.Avail.In(ctx.PHP) {
-				return false
-			}
-			if name == "CURLOPT_WRITEFUNCTION" {
-				return false
-			}
-			if name == option {
-				truth, known := NativeTruth(ctx, CallArgument(fc.Args, 2, "value"))
-				if !known || truth {
-					return false
-				}
-			}
-		case "curl_init":
-		default:
-			return false
 		}
 	}
 	return true

@@ -18,6 +18,11 @@ func TestNativeSinkSelection(t *testing.T) {
 		{"other curl option", `curl_setopt(null, CURLOPT_TIMEOUT, 1);`, nil},
 		{"dynamic curl option", `curl_setopt(null, $_GET['option'], 'text');`, nil},
 		{"incomplete curl arguments", `curl_setopt(null);`, nil},
+		{"curl URL in an option array", `curl_setopt_array(null, [CURLOPT_TIMEOUT => 1, \CURLOPT_URL => 'text']);`, []Context{URL}},
+		{"option array of a variable", `$o = [CURLOPT_URL => 'text']; curl_setopt_array(null, $o);`, []Context{URL}},
+		{"other curl options", `curl_setopt_array(null, [CURLOPT_TIMEOUT => 1, 'text']);`, nil},
+		{"unknown curl options", `curl_setopt_array(null, $options);`, nil},
+		{"missing curl options", `curl_setopt_array(null);`, nil},
 		{"missing PDO query argument", `$db = new PDO('sqlite::memory:'); $db->query();`, nil},
 		{"PDO query", `$db = new PDO('sqlite::memory:'); $db->query('select 1');`, []Context{SQL}},
 		{"ordinary native method", `$date = new DateTime(); $date->format('Y');`, nil},
@@ -26,7 +31,7 @@ func TestNativeSinkSelection(t *testing.T) {
 			e, _ := environment(t, tc.source, nil)
 			var contexts []Context
 			for _, call := range e.Calls(nil) {
-				for _, sink := range e.nativeSinks(call) {
+				for _, sink := range e.nativeSinks(call, e.scope(nil)) {
 					contexts = append(contexts, sink.Context)
 				}
 			}

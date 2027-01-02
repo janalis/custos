@@ -17,6 +17,7 @@ cURL method options can override previously selected request modes. Configure on
 - D1. Same curl handle sets CURLOPT_POST=true then CURLOPT_HTTPGET=true before one curl_exec, or vice versa, without intervening execution. Highlight later option; definite opposing mode values only.
 - D2. Resolve builtin functions, classes, constants and methods; user-defined lookalikes are excluded. Follow only bounded local proof in one lexical scope.
 - D3. Emit one finding per violating operation, not per supporting evidence statement. When the proof is inconclusive, nothing is reported.
+- D4. An option counts the same whether `curl_setopt()` or `curl_setopt_array()` sets it. The option array must be a literal, written in the call or held unchanged by a variable, whose keys are builtin constants. Its entries take effect in their order when the call runs, wherever the array was written. Any other array may set any option, so nothing is proven after it.
 
 ## Exceptions (no report)
 

@@ -25,29 +25,22 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	h := semanticquery.CallArgument(c.Args, 0, "handle")
-	historyCalls, historyKnown := semanticquery.NativeCallHistory(ctx, c, h, "curl_setopt").Certain()
-	if !historyKnown {
-		return
-	}
-	latest, known := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_HTTPHEADER")
+	writes, known := semanticquery.NativeCurlWrites(ctx, c, h)
 	if !known {
 		return
+	}
+	var earlier, latest syntax.Expr
+	for _, w := range writes {
+		if !w.Must {
+			return
+		}
+		if w.Name == "CURLOPT_HTTPHEADER" {
+			earlier, latest = latest, w.Value
+		}
 	}
 	auth, known := authorization(ctx, latest)
 	if !known || auth {
 		return
-	}
-	var earlier syntax.Expr
-	for _, node := range historyCalls {
-		setter := node.(*syntax.FuncCall)
-		key, ok := semanticquery.CallArgument(setter.Args, 1, "option").(*syntax.ConstFetch)
-		if ok && semanticquery.GlobalConstName(ctx, key) == "CURLOPT_HTTPHEADER" {
-			value := semanticquery.CallArgument(setter.Args, 2, "value")
-			if value == latest {
-				break
-			}
-			earlier = value
-		}
 	}
 	auth, known = authorization(ctx, earlier)
 	if known && auth {

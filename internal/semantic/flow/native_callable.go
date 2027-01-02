@@ -75,7 +75,7 @@ func (e *Env) invokeNativeCallable(at syntax.Node, args *syntax.ArgList, values 
 	e.invocationDepth--
 	var sinks []Sink
 	for _, called := range r.calls[firstCall:] {
-		sinks = appendSinks(sinks, e.nativeSinks(called))
+		sinks = appendSinks(sinks, e.nativeSinks(called, r))
 		sinks = appendSinks(sinks, r.closureSinks[called.Node])
 		delete(r.callIndex, called.Node)
 		delete(r.closureSinks, called.Node)

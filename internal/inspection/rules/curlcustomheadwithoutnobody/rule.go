@@ -29,14 +29,14 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	if !known || !nk || name != "HEAD" || handleEscapes(ctx, c, h) {
 		return
 	}
-	noBody, explicit := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_NOBODY")
-	truth, tk := semanticquery.NativeTruth(ctx, noBody)
-	if get, known := semanticquery.NativeCurlOption(ctx, c, h, "CURLOPT_HTTPGET"); known {
-		value, known := semanticquery.NativeTruth(ctx, get)
+	noBody, explicit := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_NOBODY")
+	truth, tk := semanticquery.NativeTruth(ctx, noBody.Value)
+	if get, known := semanticquery.NativeCurlWrite(ctx, c, h, "CURLOPT_HTTPGET"); known {
+		value, known := semanticquery.NativeTruth(ctx, get.Value)
 		if !known {
 			return
 		}
-		if value && (!explicit || get.Span().Start > noBody.Span().Start) {
+		if value && (!explicit || get.Order > noBody.Order) {
 			ctx.ReportNode(c, message)
 			return
 		}

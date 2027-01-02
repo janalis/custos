@@ -45,19 +45,14 @@ func curlResponseReturned(ctx *analysis.Context, at syntax.Node, handle syntax.E
 			return false
 		}
 		switch semanticquery.NativeBuiltinName(ctx, c) {
-		case "curl_setopt":
-			proven = curlResponseWrite(ctx, proven, semanticquery.CallArgument(c.Args, 1, "option"), semanticquery.CallArgument(c.Args, 2, "value"))
-		case "curl_setopt_array":
-			options := semanticquery.NativeArray(ctx, semanticquery.CallArgument(c.Args, 1, "options"))
-			if options == nil {
-				proven = false
-				continue
-			}
-			for _, item := range options.Items {
-				proven = curlResponseWrite(ctx, proven, item.Key, item.Value)
-			}
+		case "curl_setopt", "curl_setopt_array":
 		default:
 			return false
+		}
+		writes, listed := semanticquery.CurlWrites(ctx, c)
+		proven = proven && listed
+		for _, w := range writes {
+			proven = curlResponseWrite(ctx, proven, w)
 		}
 	}
 	return proven
@@ -66,17 +61,10 @@ func curlResponseReturned(ctx *analysis.Context, at syntax.Node, handle syntax.E
 // curlResponseWrite applies one option write. An option that is not a builtin
 // constant may be anything, and a replaced write sink makes curl_exec() return
 // a boolean again.
-func curlResponseWrite(ctx *analysis.Context, proven bool, option, value syntax.Expr) bool {
-	name := ""
-	if c, ok := syntax.UnwrapParens(option).(*syntax.ConstFetch); ok {
-		name = semanticquery.GlobalConstName(ctx, c)
-		if symbol := ctx.Index().Constant(name, ctx.PHP); symbol == nil || !symbol.Builtin {
-			name = ""
-		}
-	}
-	switch name {
+func curlResponseWrite(ctx *analysis.Context, proven bool, w semanticquery.CurlWrite) bool {
+	switch w.Name {
 	case "CURLOPT_RETURNTRANSFER":
-		enabled, known := semanticquery.NativeTruth(ctx, value)
+		enabled, known := semanticquery.NativeTruth(ctx, w.Value)
 		return known && enabled
 	case "", "CURLOPT_FILE", "CURLOPT_WRITEFUNCTION":
 		return false

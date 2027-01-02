@@ -6,8 +6,9 @@ import (
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
-// nativeSinks selects resolved native sinks before binding their arguments.
-func (e *Env) nativeSinks(c Call) []Sink {
+// nativeSinks selects resolved native sinks before binding their arguments;
+// r is the scope c was evaluated in.
+func (e *Env) nativeSinks(c Call, r *scopeResult) []Sink {
 	name, builtin := e.callName(c.Node)
 	if !builtin {
 		return nil
@@ -33,6 +34,9 @@ func (e *Env) nativeSinks(c Call) []Sink {
 		case "curl_setopt":
 			context = URL
 			position = 2
+		case "curl_setopt_array":
+			context = URL
+			position = 1
 		}
 	}
 	if context == 0 {
@@ -47,20 +51,25 @@ func (e *Env) nativeSinks(c Call) []Sink {
 	if !known || len(args) == 0 {
 		return nil
 	}
-	if position == 2 {
-		if len(args) <= 2 {
-			return nil
-		}
-		constant, ok := args[1].Expr.(*syntax.ConstFetch)
-		if !ok || !strings.EqualFold(strings.TrimPrefix(constant.Name.Value, `\`), "CURLOPT_URL") {
-			return nil
-		}
+	if name == "curl_setopt" && (len(args) <= position || !curlURL(args[1].Expr)) {
+		return nil
 	}
 	if call, function := c.Node.(*syntax.FuncCall); function && name == "proc_open" && e.vector(call, args[0]) {
 		// An array is an argument vector: no shell reads it.
 		return nil
 	}
+	if len(args) <= position {
+		return nil
+	}
 	value := args[position]
+	if name == "curl_setopt_array" {
+		options, _ := value.Expr.(*syntax.Array)
+		url := urlOption(options)
+		if url == nil {
+			return nil
+		}
+		value = r.values.at(url)
+	}
 	value.edit(func(x valueExt) valueExt {
 		x.targets, x.returned, x.elements, x.interval, x.origins = nil, nil, nil, nil, nil
 		return x
@@ -76,6 +85,26 @@ func (e *Env) nativeSinks(c Call) []Sink {
 		}
 	}
 	return sinks
+}
+
+// curlURL reports the option constant of a cURL destination.
+func curlURL(option syntax.Expr) bool {
+	constant, ok := syntax.UnwrapParens(option).(*syntax.ConstFetch)
+	return ok && strings.EqualFold(strings.TrimPrefix(constant.Name.Value, `\`), "CURLOPT_URL")
+}
+
+// urlOption returns the destination a literal array of cURL options sets,
+// the last one written; nil without one.
+func urlOption(options *syntax.Array) (url syntax.Expr) {
+	if options == nil {
+		return nil
+	}
+	for _, item := range options.Items {
+		if item != nil && curlURL(item.Key) {
+			url = item.Value
+		}
+	}
+	return url
 }
 
 // vector reports a `proc_open` command that is an array: an array literal, a
