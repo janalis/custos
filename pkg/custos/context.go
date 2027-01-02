@@ -2,6 +2,7 @@ package custos
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
+	"github.com/janalis/custos/internal/inspection/pattern"
 	"github.com/janalis/custos/internal/semantic/types"
 	"github.com/janalis/custos/pkg/custos/ast"
 )
@@ -82,6 +83,15 @@ func (c *Context) GlobalFunctionName(call *ast.FuncCall) string {
 
 // TypeOf is the type inferred for e, reading PHPDoc.
 func (c *Context) TypeOf(e ast.Expr) Type { return Type{c.c.TypeOf(e)} }
+
+// Accepts reports whether every value inferred for e is certain to be
+// accepted by docType, a PHPDoc type with fully qualified class names such
+// as `\App\Model|null`: subclasses and implementations are. It is false
+// when the type of e is not known, as a `where` type constraint of a
+// pattern is.
+func (c *Context) Accepts(docType string, e ast.Expr) bool {
+	return pattern.Accepts(c.c, types.FromDoc(docType, nil), e)
+}
 
 // Memo returns the value cached under key for this rule and file,
 // computing it with fn the first time.

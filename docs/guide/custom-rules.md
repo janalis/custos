@@ -314,9 +314,14 @@ included (`ctx.Bool`, `ctx.Int`, `ctx.String`, `ctx.List`).
 `custos.NewFileRule` calls its check once per file instead. The context
 gives the file (`ctx.File`, `ctx.Text`), resolved names
 (`ctx.GlobalFunctionName`, `ctx.ClassName`), inferred types (`ctx.TypeOf`,
-which reads the project's declarations) and reporting with quick-fixes
-(`ctx.ReportNode`). The repository's `examples/custom-binary` is a complete
-program.
+which reads the project's declarations), the test a `type` constraint makes
+(`ctx.Accepts("\\App\\Model", expr)`, true for a subclass too) and reporting
+with quick-fixes (`ctx.ReportNode`). The repository's
+`examples/custom-binary` is a complete program.
+
+custos checks files in parallel, so several goroutines call a check at once:
+it must keep no state between calls. `ctx.Memo` holds what the checks of one
+file share.
 
 Such a program is not a custos release: it never offers to update itself,
 and its `self-update` command refuses to replace it with the stock binary.

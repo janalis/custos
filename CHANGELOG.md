@@ -9,6 +9,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - `custos mcp --http` serves clients in a browser: pages of the configured
   `origins` get answers to their preflight requests and the CORS headers.
+- `Context.Accepts` in the Go API tests an expression's type with subclasses,
+  as a `type` constraint of a custom rule does.
 - custos warns about unknown keys in custom rules, such as `"excludes"`.
 
 ### Changed

@@ -257,7 +257,7 @@ func (r *rule) satisfied(m *matcher) bool {
 		}
 		if c.typed {
 			x, ok := b.node.(syntax.Expr)
-			if !ok || types.Accepts(c.typ, m.ctx.TypeOf(x), semanticquery.AcceptContext(m.ctx, false)) != types.Yes {
+			if !ok || !Accepts(m.ctx, c.typ, x) {
 				return false
 			}
 		}
@@ -303,4 +303,10 @@ func (r *rule) interpolate(m *matcher) string {
 		}
 		return text
 	})
+}
+
+// Accepts reports whether every value inferred for x is certain to be
+// accepted by typ: the test of a `type` constraint.
+func Accepts(ctx *analysis.Context, typ types.Type, x syntax.Expr) bool {
+	return types.Accepts(typ, ctx.TypeOf(x), semanticquery.AcceptContext(ctx, false)) == types.Yes
 }

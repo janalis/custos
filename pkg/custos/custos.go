@@ -19,6 +19,10 @@
 //
 // Rules can also be declared as patterns, as in custos.json (Pattern).
 //
+// custos checks files in parallel, and its language server the same file
+// again and again: a check is called by several goroutines at once. It must
+// keep no state between calls; Context.Memo holds what one file needs.
+//
 // The API is unstable until custos 1.0: the syntax tree (package ast)
 // follows the parser.
 package custos

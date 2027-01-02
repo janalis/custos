@@ -143,7 +143,7 @@ func TestPartialCallsOptIn(t *testing.T) {
 // context offers.
 func TestContext(t *testing.T) {
 	dir := t.TempDir()
-	src := "<?php\nnamespace App;\nclass User {}\nfunction find(): ?User { return null; }\n$u = find();\nstrlen('x');\nnew User();\n"
+	src := "<?php\nnamespace App;\nclass Model {}\nclass User extends Model {}\nfunction find(): ?User { return null; }\n$u = find();\nstrlen('x');\nnew User();\n"
 	if err := os.WriteFile(filepath.Join(dir, "a.php"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestContext(t *testing.T) {
 		switch n := n.(type) {
 		case *ast.FuncCall:
 			ty := ctx.TypeOf(n)
-			ctx.ReportNode(n, fmt.Sprintf("fn=%s global=%q type=%s known=%t nullable=%t user=%t classes=%v", ctx.FunctionName(n), ctx.GlobalFunctionName(n), ty, ty.Known(), ty.Nullable(), ty.Has(`\App\User`), ty.Classes()))
+			ctx.ReportNode(n, fmt.Sprintf("fn=%s global=%q type=%s known=%t nullable=%t user=%t classes=%v accepted=%t,%t", ctx.FunctionName(n), ctx.GlobalFunctionName(n), ty, ty.Known(), ty.Nullable(), ty.Has(`\App\User`), ty.Classes(), ctx.Accepts(`\App\Model|null`, n), ctx.Accepts(`\App\Model`, n)))
 		case *ast.New:
 			ctx.ReportNode(n, "class="+ctx.ClassName(n.Class.(*ast.Name)))
 		}
@@ -172,8 +172,8 @@ func TestContext(t *testing.T) {
 	var out, errb bytes.Buffer
 	Run("test", []string{"analyse", "--no-cache", "--rule", "Probe,ProbeFile", "--fail-on=never", "."}, strings.NewReader(""), &out, &errb, probe, probeFile)
 	for _, want := range []string{
-		`fn=find global="" type=\App\User|null known=true nullable=true user=true classes=[\App\User]`,
-		`fn=strlen global="strlen" type=int known=true nullable=false user=false classes=[]`,
+		`fn=find global="" type=\App\User|null known=true nullable=true user=true classes=[\App\User] accepted=true,false`,
+		`fn=strlen global="strlen" type=int known=true nullable=false user=false classes=[] accepted=false,false`,
 		`class=App\User`,
 		`php=8.3 bytes=` + fmt.Sprint(len(src)) + ` test=false on=true n=3 s=x l=[a b] set=true unset=false memo=14`,
 		`first=namespace App;`,
