@@ -78,20 +78,21 @@ func writeCacheBytes(path string, b []byte) error {
 		_ = os.Remove(tmp.Name())
 		return err
 	}
-	tidyCache(dir, name)
+	entries, _ := os.ReadDir(dir)
+	tidyCache(dir, name, entries)
 	return nil
 }
 
-// tidyCache deletes from dir the cache files unused for cacheExpiry and the
-// slots in excess of the project written belongs to, never written itself.
-// The files of that project that are not slots of the kind written stay,
-// whatever their age: the run that wrote this one may be about to read them.
-func tidyCache(dir, written string) {
+// tidyCache deletes from dir the cache files among entries unused for
+// cacheExpiry and the slots in excess of the project written belongs to,
+// never written itself. The files of that project that are not slots of the
+// kind written stay, whatever their age: the run that wrote this one may be
+// about to read them. Another run may have deleted some entries since.
+func tidyCache(dir, written string, entries []os.DirEntry) {
 	own := cacheFileRE.FindStringSubmatch(written)
 	if own == nil {
 		return
 	}
-	entries, _ := os.ReadDir(dir)
 	var slots []os.FileInfo
 	for _, entry := range entries {
 		m := cacheFileRE.FindStringSubmatch(entry.Name())

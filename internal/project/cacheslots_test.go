@@ -105,8 +105,37 @@ func TestCacheFilesExpire(t *testing.T) {
 		t.Errorf("left: %q", got)
 	}
 	// A file the cache did not name tidies nothing.
-	tidyCache(dir, "other.bin")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tidyCache(dir, "other.bin", entries)
 	if got := cacheNames(t, dir); !slices.Equal(got, want) {
+		t.Errorf("left: %q", got)
+	}
+}
+
+// A file another run deletes once the directory is listed does not stop the
+// cleanup of the next ones.
+func TestCacheFileDeletedMeanwhile(t *testing.T) {
+	dir := t.TempDir()
+	gone, expired := filepath.Join(dir, "symbols-00000000000000bb.gob"), filepath.Join(dir, "symbols-00000000000000cc.gob")
+	used := time.Now().Add(-cacheExpiry - time.Hour)
+	for _, path := range []string{gone, expired} {
+		writeFile(t, path, "x")
+		if err := os.Chtimes(path, used, used); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gone); err != nil {
+		t.Fatal(err)
+	}
+	tidyCache(dir, "symbols-00000000000000aa.gob", entries)
+	if got := cacheNames(t, dir); len(got) != 0 {
 		t.Errorf("left: %q", got)
 	}
 }
