@@ -435,8 +435,23 @@ func TestWorkspaceIsolationAndInvalidation(t *testing.T) {
 		t.Fatal(result)
 	}
 	rejected(ctx, t, s, "findings", Input{WorkspaceID: "extra", CheckpointID: id})
+	if one := invoke(ctx, t, s, "workspace", Input{WorkspaceID: "extra"}); one["total"] != 1 || one["items"].([]any)[0].(Output)["workspaceId"] != "extra" {
+		t.Fatal(one)
+	}
+	rejected(ctx, t, s, "workspace", Input{WorkspaceID: "hidden"})
 	writeFile(t, filepath.Join(root, "custos.json"), "invalid")
-	rejected(ctx, t, s, "workspace", Input{})
+	other := t.TempDir()
+	s.workspaces["extra"].root.Close()
+	if s.workspaces["extra"].root, err = os.OpenRoot(other); err != nil {
+		t.Fatal(err)
+	}
+	items := invoke(ctx, t, s, "workspace", Input{})["items"].([]any)
+	if broken := items[0].(Output); broken["workspaceId"] != "default" || broken["error"] == nil || broken["settings"] != nil {
+		t.Fatal(broken)
+	}
+	if sound := items[1].(Output); sound["error"] != nil || sound["settings"] == nil {
+		t.Fatal(sound)
+	}
 	if _, err := s.ruleInfo(ctx, s.workspaces["default"], Input{}); err == nil {
 		t.Fatal("invalid rule settings")
 	}

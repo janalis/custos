@@ -293,14 +293,15 @@ func tally(findings []evidence) Output {
 }
 
 func (s *Server) workspaceInfo(ctx context.Context, in Input) (Output, error) {
+	if in.WorkspaceID != "" {
+		if _, err := s.selectWorkspace(ctx, in.WorkspaceID, false); err != nil {
+			return nil, err
+		}
+	}
 	var items []any
 	for _, w := range s.workspaces {
-		if !allowed(identity(ctx), w.Readers) {
+		if !allowed(identity(ctx), w.Readers) || in.WorkspaceID != "" && w.ID != in.WorkspaceID {
 			continue
-		}
-		cfg, err := config.LoadConfined(w.root, s.rules...)
-		if err != nil {
-			return nil, err
 		}
 		var cps []any
 		for _, cp := range s.checkpoints {
@@ -308,9 +309,16 @@ func (s *Server) workspaceInfo(ctx context.Context, in Input) (Output, error) {
 				cps = append(cps, summary(cp))
 			}
 		}
-		item := Output{"workspaceId": w.ID, "default": w.ID == s.options.Default, "provenance": w.Provenance, "write": allowed(identity(ctx), w.Writers) && ctx.Value(writeScopeKey{}) == true, "settings": settingsView(cfg), "checkpoints": cps}
-		if len(cfg.Warnings) > 0 {
-			item["warnings"] = cfg.Warnings
+		item := Output{"workspaceId": w.ID, "default": w.ID == s.options.Default, "provenance": w.Provenance, "write": allowed(identity(ctx), w.Writers) && ctx.Value(writeScopeKey{}) == true, "checkpoints": cps}
+		// A configuration that does not load is that workspace's problem:
+		// the others stay listed.
+		if cfg, err := config.LoadConfined(w.root, s.rules...); err != nil {
+			item["error"] = err.Error()
+		} else {
+			item["settings"] = settingsView(cfg)
+			if len(cfg.Warnings) > 0 {
+				item["warnings"] = cfg.Warnings
+			}
 		}
 		items = append(items, item)
 	}

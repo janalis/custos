@@ -62,6 +62,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `custos mcp --http` lets running calls finish when it is stopped, by SIGTERM
   too, admits 16 calls at once as documented instead of 4, and warns at
   startup about expired credentials.
+- The MCP tool `custos_workspace` lists the other workspaces when one has an
+  invalid `custos.json`, whose error it reports, and honors `workspaceId`.
 
 ## [0.3.8] - 2027-01-01
 
