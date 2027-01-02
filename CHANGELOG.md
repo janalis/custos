@@ -43,6 +43,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   code actions, fixes or formatting, and honors `$/cancelRequest`. Listing
   the actions of a file with hundreds of findings takes a fraction of a
   second instead of many; one request offers at most 50 suppressions.
+- Fixing on save right after typing fixes the text being saved: the language
+  server answered that there was nothing to fix until its diagnostics caught
+  up. The Neovim recipe of the editor guide waits for the fixes before the
+  file is written.
+- The editor action to fix all problems in a file is not offered when only
+  risky quick-fixes are left and `allowRisky` is off.
 
 ## [0.3.8] - 2027-01-01
 

@@ -3,6 +3,7 @@ package lsp
 import (
 	"encoding/json"
 	"io"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -206,8 +207,13 @@ func TestCurrentSnapshotRejectsUnmatchedFix(t *testing.T) {
 	s.mu.Lock()
 	snapshot := s.docs[uri].snapshot
 	s.mu.Unlock()
-	if s.buildEdit(t.Context(), actionData{URI: uri, Version: 1, Snapshot: snapshot, All: true}) != nil {
-		t.Fatal("empty fix-all offered")
+	empty := codeAction{Data: mustJSON(actionData{URI: uri, Version: 1, Snapshot: snapshot, All: true})}
+	if _, rerr := s.resolveAction(t.Context(), empty); rerr == nil || !strings.Contains(rerr.Message, "no quick-fix applies") {
+		t.Fatalf("empty fix-all resolved: %+v", rerr)
+	}
+	empty.Data = mustJSON(actionData{URI: uri, Version: 7, Snapshot: snapshot, All: true})
+	if _, rerr := s.resolveAction(t.Context(), empty); rerr == nil || !strings.Contains(rerr.Message, "the document changed") {
+		t.Fatalf("fix-all of another version resolved: %+v", rerr)
 	}
 }
 

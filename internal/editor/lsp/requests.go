@@ -178,6 +178,7 @@ type view struct {
 	findings          []diagnostic.Finding
 	version, analyzed int
 	snapshot          uint64
+	revision          uint64
 	analysisEngine    *analysis.Engine
 	engine            *analysis.Engine
 	cfg               *config.Config
@@ -193,7 +194,7 @@ func (s *Server) view(uri string) view {
 	v := view{uri: uri, engine: s.engine, cfg: s.cfg, baseline: s.baseline, index: s.index, hoverMarkdown: s.hoverMarkdown}
 	if d := s.docs[uri]; d != nil {
 		v.doc, v.path, v.text, v.lines, v.findings = d, d.path, d.text, d.lines, d.findings
-		v.version, v.analyzed, v.snapshot, v.analysisEngine = d.version, d.analyzed, d.snapshot, d.analysisEngine
+		v.version, v.analyzed, v.snapshot, v.revision, v.analysisEngine = d.version, d.analyzed, d.snapshot, d.revision, d.analysisEngine
 	}
 	return v
 }
@@ -201,4 +202,11 @@ func (s *Server) view(uri string) view {
 // fresh reports whether the findings are those of the text and the engine.
 func (v view) fresh() bool {
 	return v.doc != nil && v.engine != nil && v.analyzed == v.version && v.analysisEngine == v.engine
+}
+
+// current reports whether the document still has the text of v, read by the
+// same configuration; s.mu held.
+func (s *Server) current(v view) bool {
+	d := s.docs[v.uri]
+	return d != nil && d == v.doc && d.version == v.version && d.revision == v.revision && s.engine == v.engine && s.baseline == v.baseline
 }

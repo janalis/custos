@@ -273,13 +273,14 @@ func TestCodeActionVariants(t *testing.T) {
 func TestFixAllResolve(t *testing.T) {
 	resolveCaps := map[string]any{"textDocument": map[string]any{"codeAction": map[string]any{"resolveSupport": map[string]any{"properties": []string{"edit"}}}}}
 	fixAll := func(cl *client, uri string) *message {
-		res := cl.call(2, "textDocument/codeAction", map[string]any{"textDocument": map[string]any{"uri": uri}, "range": zeroRange, "context": map[string]any{"only": []string{kindFixAll}}})
+		res := cl.call(2, "textDocument/codeAction", map[string]any{"textDocument": map[string]any{"uri": uri}, "range": zeroRange, "context": map[string]any{}})
 		var actions []codeAction
 		_ = json.Unmarshal(res.Result, &actions)
-		if len(actions) != 1 || actions[0].Edit != nil {
+		a := fixAllOf(actions)
+		if a == nil || a.Edit != nil {
 			t.Fatalf("fix-all action: %s", res.Result)
 		}
-		return cl.call(3, "codeAction/resolve", actions[0])
+		return cl.call(3, "codeAction/resolve", *a)
 	}
 	t.Run("applies", func(t *testing.T) {
 		cl := startServer(t)

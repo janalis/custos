@@ -56,25 +56,19 @@ const maxSuppressions = 50
 // codeActions lists the actions on the findings in the range of p.
 func (s *Server) codeActions(ctx context.Context, v view, p codeActionParams) []codeAction {
 	if !v.fresh() {
+		// Edited, and not analyzed again yet. An editor fixing on save asks
+		// right after the last key: that is computed from the text.
+		if a, ok := s.fixAllNow(ctx, v, p); ok {
+			return []codeAction{a}
+		}
 		return []codeAction{}
 	}
 	d, lines, findings, version, snapshot := v.doc, v.lines, v.findings, v.version, v.snapshot
 
-	want := func(kind string) bool {
-		if len(p.Context.Only) == 0 {
-			return true
-		}
-		for _, k := range p.Context.Only {
-			if kind == k || strings.HasPrefix(kind, k+".") {
-				return true
-			}
-		}
-		return false
-	}
 	start := lines.OffsetUTF16(p.Range.Start.Line, p.Range.Start.Character)
 	end := lines.OffsetUTF16(p.Range.End.Line, p.Range.End.Character)
 	actions := []codeAction{}
-	fixable := 0
+	fixable, risky := 0, s.allowRisky()
 	// Diagnostics the client sends back identify findings exactly via data.
 	named := map[diagData]bool{}
 	for _, d := range p.Context.Diagnostics {
@@ -87,11 +81,12 @@ func (s *Server) codeActions(ctx context.Context, v view, p codeActionParams) []
 		if ctx.Err() != nil {
 			return nil
 		}
-		if len(f.Fixes) > 0 {
+		// Fix-all applies the first fix of a finding, when allowed to.
+		if len(f.Fixes) > 0 && (risky || !f.Fixes[0].Risky) {
 			fixable++
 		}
 		inRange := f.Span.End >= start && f.Span.Start <= end
-		if !want("quickfix") || (!inRange && !named[diagData{Rule: f.Rule, Start: f.Span.Start, End: f.Span.End}]) {
+		if !p.wants("quickfix") || (!inRange && !named[diagData{Rule: f.Rule, Start: f.Span.Start, End: f.Span.End}]) {
 			continue
 		}
 		diag := toDiagnostic(lines, f)
@@ -126,13 +121,16 @@ func (s *Server) codeActions(ctx context.Context, v view, p codeActionParams) []
 	}
 	// Fixes first, then the suppressions (less often wanted).
 	actions = append(actions, suppress...)
-	if fixable > 0 && want(kindFixAll) {
+	switch {
+	case fixable == 0 || !p.wants(kindFixAll):
+	case s.resolve && len(p.Context.Only) == 0:
+		// Listed in a menu: computed once chosen.
 		data := actionData{URI: p.TextDocument.URI, Version: version, Snapshot: snapshot, All: true}
-		a := codeAction{Title: "custos: fix all problems in file", Kind: kindFixAll, Data: mustJSON(data)}
-		if !s.resolve {
-			a.Edit = s.buildEdit(ctx, data)
+		actions = append(actions, codeAction{Title: fixAllTitle, Kind: kindFixAll, Data: mustJSON(data)})
+	default:
+		if edit := s.fixAll(ctx, v); edit != nil {
+			actions = append(actions, codeAction{Title: fixAllTitle, Kind: kindFixAll, Edit: edit})
 		}
-		actions = append(actions, a)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -142,19 +140,67 @@ func (s *Server) codeActions(ctx context.Context, v view, p codeActionParams) []
 	return actions
 }
 
+const fixAllTitle = "custos: fix all problems in file"
+
+// wants reports whether the client takes actions of kind: it names no
+// kinds, that one or a parent of it.
+func (p codeActionParams) wants(kind string) bool {
+	return len(p.Context.Only) == 0 || slices.ContainsFunc(p.Context.Only, func(k string) bool {
+		return kind == k || strings.HasPrefix(kind, k+".")
+	})
+}
+
+// fixAllNow is the fix-all action with its edit, for a client asking for
+// that kind by name; false when it does not, or nothing would change.
+func (s *Server) fixAllNow(ctx context.Context, v view, p codeActionParams) (codeAction, bool) {
+	if len(p.Context.Only) == 0 || !p.wants(kindFixAll) {
+		return codeAction{}, false
+	}
+	edit := s.fixAll(ctx, v)
+	return codeAction{Title: fixAllTitle, Kind: kindFixAll, Edit: edit}, edit != nil
+}
+
+// fixAll is the edit applying every quick-fix allowed to the text of v; nil
+// when none applies, or the document changed meanwhile.
+func (s *Server) fixAll(ctx context.Context, v view) *workspaceEdit {
+	if v.doc == nil || v.engine == nil || v.cfg == nil {
+		return nil
+	}
+	res := fixing.FixSourceContext(ctx, withBaseline(v.engine, v.baseline), v.path, v.text, fixing.Options{Parse: v.cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: v.baseline.Hidden(v.path)})
+	if res.Applied == 0 {
+		return nil
+	}
+	edit := docEdit(v.uri, v.version, v.lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(v.text))}, NewText: string(res.Source)}})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.current(v) {
+		return nil
+	}
+	return edit
+}
+
 func (s *Server) resolveAction(ctx context.Context, a codeAction) (any, *rpcError) {
 	var data actionData
 	if err := json.Unmarshal(a.Data, &data); err != nil {
 		return nil, &rpcError{Code: codeInvalidParams, Message: "bad code action data"}
 	}
-	a.Edit = s.buildEdit(ctx, data)
+	if data.All {
+		v := s.view(data.URI)
+		if v.fresh() && v.version == data.Version && v.snapshot == data.Snapshot {
+			if a.Edit = s.fixAll(ctx, v); a.Edit == nil {
+				return nil, &rpcError{Code: codeRequestFailed, Message: "no quick-fix applies to this file"}
+			}
+		}
+	} else {
+		a.Edit = s.buildEdit(ctx, data)
+	}
 	if a.Edit == nil {
 		return nil, &rpcError{Code: codeRequestFailed, Message: "fix no longer applies: the document changed, or the result would not parse, need a newer PHP version than the project targets or change the text the file prints"}
 	}
 	return a, nil
 }
 
-// buildEdit computes the workspace edit for a fix (or fix-all).
+// buildEdit computes the workspace edit for a fix or a suppression.
 func (s *Server) buildEdit(ctx context.Context, data actionData) *workspaceEdit {
 	s.mu.Lock()
 	d, ok := s.docs[data.URI]
@@ -173,12 +219,6 @@ func (s *Server) buildEdit(ctx context.Context, data actionData) *workspaceEdit 
 			return nil
 		}
 		edits = []diagnostic.TextEdit{edit}
-	} else if data.All {
-		res := fixing.FixSourceContext(ctx, withBaseline(e, bl), path, text, fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)})
-		if res.Applied == 0 {
-			return nil
-		}
-		edits = []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(text))}, NewText: string(res.Source)}}
 	} else {
 		for _, f := range findings {
 			if f.Rule == data.Rule && f.Span.Start == data.Start && f.Span.End == data.End && data.Fix >= 0 && data.Fix < len(f.Fixes) {

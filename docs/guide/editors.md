@@ -16,7 +16,9 @@ What it offers:
   finding;
 - `source.fixAll.custos`: apply every quick-fix in the file, for example on
   save. Like `custos fix`, it leaves risky quick-fixes out unless the
-  `allowRisky` setting is `true`;
+  `allowRisky` setting is `true`, and it is not offered when nothing else
+  is left. An editor asking for this kind by name gets the fixes of the
+  text as it is, even before its diagnostics are updated;
 - document and range formatting (`textDocument/formatting`,
   `textDocument/rangeFormatting`), as [`custos format`](./formatting) lays out the
   file;
@@ -122,13 +124,22 @@ vim.lsp.config('custos', {
 vim.lsp.enable('custos')
 ```
 
-To apply all fixes on save:
+To apply all fixes on save, ask for them and wait for the answer before the
+file is written (`vim.lsp.buf.code_action` with `apply` does not wait: its
+edit would reach the buffer after the write):
 
 ```lua
 vim.api.nvim_create_autocmd('BufWritePre', {
   pattern = '*.php',
-  callback = function()
-    vim.lsp.buf.code_action({ context = { only = { 'source.fixAll.custos' } }, apply = true })
+  callback = function(ev)
+    local client = vim.lsp.get_clients({ bufnr = ev.buf, name = 'custos' })[1]
+    if not client then return end
+    local params = vim.lsp.util.make_range_params(0, client.offset_encoding)
+    params.context = { only = { 'source.fixAll.custos' }, diagnostics = {} }
+    local res = client:request_sync('textDocument/codeAction', params, 2000, ev.buf)
+    for _, action in ipairs(res and res.result or {}) do
+      vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
+    end
   end,
 })
 ```
