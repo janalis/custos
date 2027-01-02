@@ -34,7 +34,7 @@ func (isIterableCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	argVal := args[0]
-	if unstableOperand(ctx, argVal) { // E5: one evaluation is not two
+	if semanticquery.ChangesWhenRepeated(ctx, argVal) { // E5: one evaluation is not two
 		return
 	}
 	parent, ok := call.Parent().(*syntax.Binary)
@@ -120,26 +120,6 @@ func pairFix(ctx *analysis.Context, call *syntax.FuncCall, parent *syntax.Binary
 		repl = repl[1:]
 	}
 	return []diagnostic.Fix{astquery.ReplaceFix(span, repl)}
-}
-
-// unstableOperand reports whether evaluating e twice provably differs from
-// evaluating it once (E5): it contains an assignment, an increment or
-// decrement, an argument bound to a by-reference parameter of a resolved
-// function, or a call to one of the built-ins listed above.
-func unstableOperand(ctx *analysis.Context, e syntax.Expr) bool {
-	found := false
-	syntax.Inspect(e, func(x syntax.Node) bool {
-		switch c := x.(type) {
-		case *syntax.Assign, *syntax.IncDec:
-			found = true
-		case *syntax.FuncCall:
-			f := ctx.Types().ResolveFunction(c)
-			found = found || astquery.ImpureBuiltin(ctx.GlobalFunctionName(c)) ||
-				f != nil && semanticquery.ArgBindsByRef(c.Args, f.Params, false)
-		}
-		return !found
-	})
-	return found
 }
 
 // declinedNearby reports whether a comment on the lines of span mentions

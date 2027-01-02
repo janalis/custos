@@ -37,6 +37,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   `%ld` and, from PHP 8.0, `%h`.
 - ArgumentCountMismatch no longer reports `pg_escape_string($s)` and six
   other `pg_*` functions called without a connection.
+- IsCountableCanBeUsed stays silent when the operand changes between two
+  evaluations, as in `is_array(next($a)) || next($a) instanceof Countable`.
 
 ## [0.3.8] - 2027-01-01
 

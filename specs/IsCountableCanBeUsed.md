@@ -1,7 +1,7 @@
 ---
 id: IsCountableCanBeUsed
 group: Language level migration
-kind: syntax
+kind: semantic
 needs: []
 php: { min: "7.4", max: "" }
 ---
@@ -67,6 +67,17 @@ nested parentheses of the same `||` chain.
   not named `Countable` (e.g. `Traversable`), or the instanceof sits in a
   fragment that is not directly part of the `||` chain (e.g. inside an `&&`
   sub-expression).
+- **E5** Evaluating the shared operand twice provably differs from evaluating
+  it once, so one `is_countable()` call is not equivalent to the pair. This is
+  the case when the argument contains an assignment (plain or compound), an
+  increment or decrement, an argument bound to a by-reference parameter of a
+  function the project index resolves, or a call to a built-in that changes
+  state or answers differently on each call: array pointer and queue
+  functions (`next`, `reset`, `array_shift`, `array_pop`, …), random sources
+  (`rand`, `random_int`, `uniqid`, …), clocks (`time`, `microtime`, `hrtime`)
+  and stream readers/writers (`fgets`, `fread`, `fwrite`, …). Ordinary
+  function and method calls (`$o->rows()`, `load($x)`) stay reported: nothing
+  shows they are unstable, and the rule has no fix.
 
 ## Report
 
@@ -123,3 +134,7 @@ function sizeOf($bag, $other) {
   or class name (`Stats::$n` vs `stats::$n`), which PHP treats as the same,
   are not recognized as equivalent. custos folds the case of those names
   (Detection, "Name case").
+- **Unstable operands (custos diverges).** Upstream also reports a pair whose
+  operand changes between two evaluations, such as `is_array(next($rows)) ||
+  next($rows) instanceof Countable`. One `is_countable()` call would test one
+  element instead of two, so custos stays silent (E5).

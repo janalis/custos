@@ -14,6 +14,7 @@ type isCountableCanBeUsed struct{}
 
 func (isCountableCanBeUsed) ID() string               { return "IsCountableCanBeUsed" }
 func (isCountableCanBeUsed) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFuncCall} }
+func (isCountableCanBeUsed) Semantic()                {}
 func isBooleanOr(n syntax.Node) (*syntax.Binary, bool) {
 	b, ok := n.(*syntax.Binary)
 	return b, ok && b.Op.Kind == syntax.TBooleanOr
@@ -33,6 +34,9 @@ func (isCountableCanBeUsed) Check(ctx *analysis.Context, n syntax.Node) {
 	}
 	top, ok := isBooleanOr(call.Parent()) // D3
 	if !ok {
+		return
+	}
+	if semanticquery.ChangesWhenRepeated(ctx, args[0]) { // E5: one evaluation is not two
 		return
 	}
 	for { // D4
