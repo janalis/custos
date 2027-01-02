@@ -46,15 +46,20 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	// Headers sent just before the origin header belong to the same response:
 	// the nearest earlier Vary header decides whether the origin is covered.
 	covered := false
+	first := list[index]
 backward:
-	for i := index - 1; i >= 0; i-- {
-		c := headerCall(ctx, list[i])
+	for i := index - 1; ; i-- {
+		var c *syntax.FuncCall
+		if i >= 0 {
+			c = headerCall(ctx, list[i])
+		}
 		if c == nil {
-			if varySentBefore(ctx, list[i]) {
+			if varySentBefore(ctx, first) {
 				return
 			}
 			break
 		}
+		first = list[i]
 		key, v, known := headerLine(ctx, c)
 		switch {
 		case !known:
@@ -98,14 +103,14 @@ backward:
 	}
 }
 
-// varySentBefore reports a header() call in the scope of s, up to its end,
-// that sends a Vary header or an unknown one and that no header_remove()
+// varySentBefore reports a header() call in the scope of s, before it, that
+// sends a Vary header or an unknown one and that no header_remove()
 // call follows.
 func varySentBefore(ctx *analysis.Context, s syntax.Stmt) bool {
 	sent := false
 	for _, call := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, s)) {
 		c, ok := call.Node.(*syntax.FuncCall)
-		if !ok || c.Span().End > s.Span().End {
+		if !ok || c.Span().End > s.Span().Start {
 			continue
 		}
 		switch semanticquery.NativeBuiltinName(ctx, c) {
