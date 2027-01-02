@@ -95,6 +95,12 @@ spaces, e.g. `$s .= 'a' . $t`).
     plain variable is otherwise read after the fragment in both forms, so a
     single fragment, or the first of a chain, may contain calls.
 
+- **Risky fix when the target may have an effect** (custos). The long form
+  evaluates `V` twice, the compound form once. When `V` itself may have an
+  effect (same meaning as in F2), as in `$row[next_id()]` or
+  `$repo->find($id)->hits`, the fix is marked risky: it assumes that the calls
+  return the same value both times and that running them once is enough.
+
 - **No fix that drops a comment** (custos). The compound assignment is rebuilt from the target and the operand, so a
   comment elsewhere in the replaced text would be deleted: when the
   replaced text holds a comment the replacement does not carry over, the
@@ -171,7 +177,9 @@ expression → not reported, the same outcome as with the older precedence.
   evaluates the target twice (two increments, two different elements);
   `$m[$i++] += 1` evaluates it once. custos does not report a target
   containing an assignment or `++`/`--` (outside closures). Calls in the
-  target are still reported: there they are almost always getters.
+  target are still reported, as they are almost always getters there, but the
+  fix is risky: `$q[array_shift($k)] = $q[array_shift($k)] + 5` takes two
+  keys, `$q[array_shift($k)] += 5` one.
 - **Chains of `+` and `*` (custos diverges).** Upstream rewrites
   `$x = $x + 1 + 1` to `$x += 1 + 1`, which regroups the operation and can
   change a float result or turn an integer into a float on overflow. custos

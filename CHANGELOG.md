@@ -15,6 +15,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   reused.
 - `--generate-baseline` writes the same file each time. Findings of one rule
   on equal lines changed places from run to run.
+- OpAssignShortSyntax marks its quick-fix risky when the target holds a call:
+  `$q[array_shift($k)] = $q[array_shift($k)] + 5` takes two keys, the
+  compound form one.
 
 ## [0.3.8] - 2027-01-01
 

@@ -91,7 +91,10 @@ func (opAssignShortSyntax) Check(ctx *analysis.Context, n syntax.Node) {
 		ctx.Report(span, msg)
 		return
 	}
-	ctx.Report(span, msg, astquery.EditFix("Use the compound assignment", span, repl))
+	fix := astquery.EditFix("Use the compound assignment", span, repl)
+	// The long form evaluates the target twice, the compound form once.
+	fix.Risky = flowquery.MayHaveSideEffects(a.Var)
+	ctx.Report(span, msg, fix)
 }
 
 // opAssignFixable reports whether the compound form provably computes the
@@ -122,7 +125,7 @@ func opAssignFixable(target syntax.Expr, op string, frags []syntax.Expr) bool {
 
 // opAssignTargetWrites reports whether evaluating the target writes
 // something (an assignment or ++/--; closures excluded). Calls are left
-// alone: in a target they are almost always getters.
+// alone: in a target they are almost always getters, and the fix is risky.
 func opAssignTargetWrites(e syntax.Expr) bool {
 	found := false
 	syntax.Inspect(e, func(n syntax.Node) bool {
