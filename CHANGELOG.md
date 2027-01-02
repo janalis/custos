@@ -75,6 +75,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   full run executes 4.7 billion instructions instead of 51.
 - The cache directory no longer grows without end: custos deletes its files
   there that no run used for 7 days, and the declarations of deleted files.
+- `custos format` takes time in proportion to the source on generated files:
+  an array of 4,000 entries on one line takes a fraction of a second instead
+  of many seconds, and so do long switches and member access chains.
 
 ## [0.3.8] - 2027-01-01
 

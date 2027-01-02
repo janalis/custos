@@ -17,9 +17,10 @@ type engine struct {
 	php phpversion.Version // the configured version, for version-gated rewrites
 	lex phpversion.Version // the version the source parsed with, for lexing text
 
-	srcUnit  int        // the source's indentation unit, once measured
-	rendered *rendering // layout's last rendering, while nothing has changed since
-	toks     []syntax.Token
+	lineStarts []uint32   // offsets the source lines start at, once asked for
+	srcUnit    int        // the source's indentation unit, once measured
+	rendered   *rendering // layout's last rendering, while nothing has changed since
+	toks       []syntax.Token
 
 	// Per token (index into toks).
 	role      []role
@@ -38,21 +39,24 @@ type engine struct {
 	promoted []bool   // per token: ( of parameters promoting a property; nil unless promoted_parameter_line is set
 
 	// Per unit k.
-	sig      []int    // token index of the unit's first token
-	end      []uint32 // end offset of the unit (atoms span several tokens)
-	match    []int    // matching bracket unit, or -1
-	text     []string // output text of the unit
-	textRule []string
-	unitOf   []int // per token: unit it starts, or -1
-	gaps     []gap
-	want     []int // indentation level of unit k if it begins a line; keepLevel when kept
-	align    []int // columns of alignment after the indentation of unit k
-	lineOf   []int // indentation level of the line holding unit k
-	deleted  []bool
-	group    []int // per unit: the group of edits it belongs to, 0 alone
-	curGroup int   // the group rewrites now record
-	groups   int   // groups made so far
-	outPos   []int // output offset of unit k after the last emit
+	sig       []int    // token index of the unit's first token
+	end       []uint32 // end offset of the unit (atoms span several tokens)
+	match     []int    // matching bracket unit, or -1
+	outer     []int    // opening bracket last opened and not closed before the unit, or -1
+	text      []string // output text of the unit
+	textRule  []string
+	unitOf    []int // per token: unit it starts, or -1
+	gaps      []gap
+	want      []int // indentation level of unit k if it begins a line; keepLevel when kept
+	align     []int // columns of alignment after the indentation of unit k
+	lineOf    []int // indentation level of the line holding unit k
+	lineFirst []int // first unit of the line holding unit k
+	chainOf   []int // 1 + first unit of the chain the member access k belongs to; 0 when not asked
+	deleted   []bool
+	group     []int // per unit: the group of edits it belongs to, 0 alone
+	curGroup  int   // the group rewrites now record
+	groups    int   // groups made so far
+	outPos    []int // output offset of unit k after the last emit
 
 	joinChecked map[[2]string]bool
 
@@ -179,9 +183,13 @@ func closer(k syntax.TokenKind) bool {
 // pair matches brackets. A file that parses without error balances them.
 func (e *engine) pair() {
 	e.match = make([]int, len(e.sig))
+	e.outer = make([]int, len(e.sig))
 	var stack []int
 	for k := range e.sig {
-		e.match[k] = -1
+		e.match[k], e.outer[k] = -1, -1
+		if len(stack) > 0 {
+			e.outer[k] = stack[len(stack)-1]
+		}
 		kd := e.kind(k)
 		switch {
 		case opener(kd):

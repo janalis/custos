@@ -1,6 +1,7 @@
 package format
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -27,10 +28,20 @@ func (e *engine) indentation() {
 	e.want = make([]int, n)
 	e.align = make([]int, n)
 	e.lineOf = make([]int, n)
+	e.lineFirst = make([]int, n)
+	e.chainOf = make([]int, n)
+	waiting, open := e.indentedRegions(), []indented(nil)
 	stack := []openBracket{{k: -1, line: -1}}
 	cur, curAlign := 0, 0
 	for k := range e.sig {
-		lvl := e.levelFor(k, stack)
+		off := e.toks[e.sig[k]].Start
+		open = slices.DeleteFunc(open, func(r indented) bool { return r.end <= off })
+		for ; len(waiting) > 0 && waiting[0].start <= off; waiting = waiting[1:] {
+			if off < waiting[0].end {
+				open = append(open, waiting[0])
+			}
+		}
+		lvl := e.levelFor(k, stack, open)
 		if e.s.ContinuationIndent == "keep" && lvl != keepLevel && e.kind(k) != syntax.TEOF && e.origStartsLine(k) && e.isContinuation(k, stack) && stack[len(stack)-1].itemOrig >= 0 {
 			f := stack[len(stack)-1]
 			u := max(e.unit(), 1)
@@ -44,7 +55,9 @@ func (e *engine) indentation() {
 		if e.commentStartsLine(k) && lvl != keepLevel {
 			cur, curAlign = lvl, 0 // the comment opening the line is indented like k
 		}
-		if e.startsLine(k) {
+		if e.lineFirst[k] = k; !e.startsLine(k) {
+			e.lineFirst[k] = e.lineFirst[k-1] // the first unit starts a line
+		} else {
 			curAlign = e.align[k]
 			if lvl == keepLevel {
 				cur = e.origLevel(k)
@@ -76,8 +89,29 @@ func (e *engine) indentation() {
 	}
 }
 
-// levelFor returns the indentation level of unit k at the start of a line.
-func (e *engine) levelFor(k int, stack []openBracket) int {
+// indented is a region whose lines are indented one more level; those of a
+// statement body without braces only when the body is on a line of its own.
+type indented struct {
+	region
+	body bool
+}
+
+// indentedRegions returns the indented regions in the order they start.
+func (e *engine) indentedRegions() []indented {
+	rs := make([]indented, 0, len(e.regions)+len(e.bodies))
+	for _, r := range e.regions {
+		rs = append(rs, indented{r, false})
+	}
+	for _, r := range e.bodies {
+		rs = append(rs, indented{r, true})
+	}
+	slices.SortFunc(rs, func(a, b indented) int { return cmp.Compare(a.start, b.start) })
+	return rs
+}
+
+// levelFor returns the indentation level of unit k at the start of a line,
+// inside the brackets of stack and the indented regions open.
+func (e *engine) levelFor(k int, stack []openBracket, open []indented) int {
 	off := e.toks[e.sig[k]].Start
 	if e.template || e.s.IndentStyle == "keep" || e.inRegions(e.kept, off) || e.inRegions(e.ignored, off) {
 		return keepLevel
@@ -103,8 +137,10 @@ func (e *engine) levelFor(k int, stack []openBracket) int {
 	}
 	chain := e.kind(k) == syntax.TObjectOperator || e.kind(k) == syntax.TNullsafeObjectOperator
 	if top != nil && top.hanging {
-		if r := e.chainStart(k); chain && r < k {
-			return max(e.hangLevel(stack), e.lineOf[r]+1)
+		if chain {
+			if r := e.chainStart(k); r < k {
+				return max(e.hangLevel(stack), e.lineOf[r]+1)
+			}
 		}
 		return e.hangLevel(stack)
 	}
@@ -118,13 +154,8 @@ func (e *engine) levelFor(k int, stack []openBracket) int {
 		}
 	}
 	extra := 0
-	for _, r := range e.regions {
-		if r.start <= off && off < r.end && (top == nil || r.start > topOff) {
-			extra++
-		}
-	}
-	for _, r := range e.bodies {
-		if r.start <= off && off < r.end && (top == nil || r.start > topOff) && e.bodyOnOwnLine(r) {
+	for _, r := range open {
+		if (top == nil || r.start > topOff) && (!r.body || e.bodyOnOwnLine(r.region)) {
 			extra++
 		}
 	}
@@ -461,17 +492,13 @@ func (e *engine) measuredLevel(k int) int {
 	if e.startsLine(k) && !e.origStartsLine(k) || e.commentStartsLine(k) {
 		return -1 // moved to a line of its own, or after a comment: its source line measures nothing
 	}
-	off := int(e.toks[e.sig[k]].Start)
-	ls := off
-	for ls > 0 && e.src[ls-1] != '\n' && e.src[ls-1] != '\r' {
-		ls--
-	}
-	if i := e.index(uint32(ls)); i > 0 {
-		if t := e.toks[i-1]; t.End > uint32(ls) && t.Kind != syntax.TWhitespace {
+	ls := e.sourceLine(e.toks[e.sig[k]].Start)
+	if i := e.index(ls); i > 0 {
+		if t := e.toks[i-1]; t.End > ls && t.Kind != syntax.TWhitespace {
 			return -1
 		}
 	}
-	if u := e.unitBefore(uint32(ls) + 1); u >= 0 && e.toks[e.sig[u]].Start < uint32(ls) && e.end[u] > uint32(ls) {
+	if u := e.unitBefore(ls + 1); u >= 0 && e.toks[e.sig[u]].Start < ls && e.end[u] > ls {
 		return -1 // inside a string unit
 	}
 	return e.origLevel(k)
@@ -499,14 +526,28 @@ func (e *engine) commentStartsLine(k int) bool {
 	return endsLine(e.text[k-1])
 }
 
-// lineLeadAt returns the indentation of the source line holding off.
-func (e *engine) lineLeadAt(off uint32) string {
-	i := int(off)
-	for i > 0 && e.src[i-1] != '\n' && e.src[i-1] != '\r' {
+// sourceLine returns the offset the source line holding off starts at.
+func (e *engine) sourceLine(off uint32) uint32 {
+	if e.lineStarts == nil {
+		e.lineStarts = []uint32{0}
+		for i, c := range e.src {
+			if c == '\n' || c == '\r' {
+				e.lineStarts = append(e.lineStarts, uint32(i)+1)
+			}
+		}
+	}
+	i, found := slices.BinarySearch(e.lineStarts, off)
+	if !found {
 		i--
 	}
+	return e.lineStarts[i]
+}
+
+// lineLeadAt returns the indentation of the source line holding off.
+func (e *engine) lineLeadAt(off uint32) string {
+	i := e.sourceLine(off)
 	j := i
-	for j < int(off) && (e.src[j] == ' ' || e.src[j] == '\t') {
+	for j < off && (e.src[j] == ' ' || e.src[j] == '\t') {
 		j++
 	}
 	return string(e.src[i:j])
@@ -515,16 +556,24 @@ func (e *engine) lineLeadAt(off uint32) string {
 // chainStart returns the first unit of the receiver of the member access
 // at k: back over names, variables, member operators and bracketed parts.
 func (e *engine) chainStart(k int) int {
+	r := e.chainBegin(k)
+	e.chainOf[k] = r + 1
+	return e.receiverLine(r, k)
+}
+
+func (e *engine) chainBegin(k int) int {
 	r := k
 	for j := k - 1; ; j-- { // stops at the first unit, an opening tag or inline HTML, at the latest
 		switch kd := e.kind(j); {
+		case e.chainOf[j] > 0:
+			return e.chainOf[j] - 1 // an earlier access of the same chain
 		case closer(kd) && e.match[j] >= 0:
 			j = e.match[j]
 		case kd == syntax.TObjectOperator || kd == syntax.TNullsafeObjectOperator || kd == syntax.TPaamayimNekudotayim ||
 			kd == syntax.TVariable || kd == syntax.TString || kd == syntax.TNameQualified || kd == syntax.TNameFullyQualified ||
 			kd == syntax.TNameRelative || kd == syntax.TStatic || kd == syntax.TNew:
 		default:
-			return e.receiverLine(r, k)
+			return r
 		}
 		r = j
 	}
@@ -534,11 +583,7 @@ func (e *engine) chainStart(k int) int {
 // bracket: that line's level is the one of a construct it ends, not a
 // level to indent the chain from, and k is returned.
 func (e *engine) receiverLine(r, k int) int {
-	first := r
-	for first > 0 && !e.startsLine(first) {
-		first--
-	}
-	if closer(e.kind(first)) {
+	if r < k && closer(e.kind(e.lineFirst[r])) {
 		return k
 	}
 	return r

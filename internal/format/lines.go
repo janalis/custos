@@ -95,20 +95,12 @@ func (e *engine) statementPerLine(k int) {
 
 // inList reports whether unit k sits directly in a list bracket.
 func (e *engine) inList(k int) bool {
-	depth := 0
-	for j := k - 1; j >= 0; j-- {
-		switch kd := e.kind(j); {
-		case closer(kd):
-			depth++
-		case opener(kd):
-			if depth == 0 {
-				b := e.br[e.sig[j]]
-				return b.list() || b == brControl || b == brGroup || b == brHooks
-			}
-			depth--
-		}
+	o := e.outer[k]
+	if o < 0 {
+		return false
 	}
-	return false
+	b := e.br[e.sig[o]]
+	return b.list() || b == brControl || b == brGroup || b == brHooks
 }
 
 // braceStyle returns the setting placing the opening brace of kind b.
@@ -515,22 +507,12 @@ func (e *engine) atLeastBlank(k int, rule string) {
 // inOneLineClosure reports whether unit k is in the body of a closure kept
 // on one line.
 func (e *engine) inOneLineClosure(k int) bool {
-	if !e.s.SingleLineClosures {
+	o := e.outer[k]
+	if !e.s.SingleLineClosures || o < 0 {
 		return false
 	}
-	depth := 0
-	for j := k - 1; j >= 0; j-- {
-		switch kd := e.kind(j); {
-		case closer(kd):
-			depth++
-		case opener(kd) && depth > 0:
-			depth--
-		case opener(kd):
-			b := e.br[e.sig[j]]
-			return (b == brClosure || b == brAnonClass) && e.sameLine(j, e.match[j]) && !e.innerBlock(j, e.match[j])
-		}
-	}
-	return false
+	b := e.br[e.sig[o]]
+	return (b == brClosure || b == brAnonClass) && e.sameLine(o, e.match[o]) && !e.innerBlock(o, e.match[o])
 }
 
 // singleLine writes statement st on one line when nothing in it needs a line
