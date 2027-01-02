@@ -228,6 +228,10 @@ whatever its local names. It also rejects a rule slicing a file's `Src`
 edit: `astquery.EditFix`, `DeleteFix`, `RiskyEditFix` and `LazyEditFix`
 (text computed only when the fix is applied) build those.
 
+Two queries answer for code that names locals at run time (`compact()`,
+`extract()`, `include`, `eval`, `$$name`): `semanticquery.LocalsReadByName`
+tells which locals a node may read that way.
+
 Loop-effect queries in `semanticquery` distinguish stable contents from stable
 keys and insertion order. Their bounded, analysis-local summaries include
 plain writes, reference exposures, captures and unresolved effects; unknown

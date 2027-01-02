@@ -6,6 +6,7 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
+	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 )
 
@@ -84,7 +85,7 @@ func inclusionOnceFlagVariable(ctx *analysis.Context, inc *syntax.Include) bool 
 			reads++
 		}
 	}
-	byName, included := scopeReadsByName(ctx.File, scope, inc)
+	byName, included := scopeReadsByName(ctx, scope, inc)
 	if byName {
 		return false
 	}
@@ -120,27 +121,22 @@ func boundByReference(scope syntax.Node, name string) bool {
 // get_defined_vars(), a variable-variable or eval. included is true when
 // the scope contains an inclusion other than self, whose file shares the
 // scope's variables.
-func scopeReadsByName(f *syntax.File, scope syntax.Node, self *syntax.Include) (byName, included bool) {
+func scopeReadsByName(ctx *analysis.Context, scope syntax.Node, self *syntax.Include) (byName, included bool) {
 	visit := func(n syntax.Node) bool {
-		switch x := n.(type) {
+		switch n.(type) {
 		case *syntax.Function, *syntax.Method, *syntax.ClassLike, *syntax.Closure:
 			return false // separate scope
-		case *syntax.Eval:
+		}
+		switch read, _ := semanticquery.LocalsReadByName(ctx, n); read {
+		case semanticquery.ReadsNames, semanticquery.ReadsAnyName:
 			byName = true
-		case *syntax.Variable:
-			byName = byName || x.NameExpr != nil
-		case *syntax.Include:
-			included = included || x != self
-		case *syntax.FuncCall:
-			switch strings.ToLower(astquery.CallLastName(x)) {
-			case "compact", "get_defined_vars":
-				byName = true
-			}
+		case semanticquery.ReadsInFile:
+			included = included || n != syntax.Node(self)
 		}
 		return true
 	}
 	if scope == nil {
-		syntax.InspectFile(f, visit)
+		syntax.InspectFile(ctx.File, visit)
 		return byName, included
 	}
 	_, body := astquery.ScopeParts(scope)

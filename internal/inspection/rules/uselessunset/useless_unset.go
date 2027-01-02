@@ -3,8 +3,8 @@ package uselessunset
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/flowquery"
+	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 )
 
 // uselessUnset reports `unset($param)` on a function parameter: it only
@@ -130,20 +130,12 @@ func uselessUnsetScopeExposed(ctx *analysis.Context, body syntax.Node) bool {
 		if found {
 			return false
 		}
-		switch c := x.(type) {
+		switch x.(type) {
 		case *syntax.Function, *syntax.Method, *syntax.Closure, *syntax.ArrowFunction, *syntax.ClassLike:
 			return false
-		case *syntax.Include, *syntax.Eval:
-			found = true
-		case *syntax.Variable:
-			// `Foo::$$n` names a static property, not a local variable.
-			sp, static := c.Parent().(*syntax.StaticPropertyFetch)
-			found = c.NameExpr != nil && !(static && sp.Name == syntax.Expr(c))
-		case *syntax.FuncCall:
-			found = ctx.IsGlobalFunctionCall(c, "get_defined_vars") || ctx.IsGlobalFunctionCall(c, "compact") ||
-				ctx.PHP.AtLeast(phpversion.PHP70) &&
-					(ctx.IsGlobalFunctionCall(c, "func_get_args") || ctx.IsGlobalFunctionCall(c, "func_get_arg"))
 		}
+		read, _ := semanticquery.LocalsReadByName(ctx, x)
+		found = read != semanticquery.ReadsNoName
 		return !found
 	})
 	return found

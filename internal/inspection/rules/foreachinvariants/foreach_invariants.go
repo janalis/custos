@@ -1,6 +1,7 @@
 package foreachinvariants
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -1083,30 +1084,19 @@ func foreachInvScopeMentions(f *syntax.File, at syntax.Node, name string) bool {
 	return found
 }
 
-// foreachInvDynamicUse reports whether the scope of at reads variables by
-// name from offset from on: `compact()` naming $name (or with an argument
-// that is not a plain string), `get_defined_vars()` or a variable variable.
+// foreachInvDynamicUse reports whether the scope of at may read the
+// variable $name by name from offset from on (D8c).
 func foreachInvDynamicUse(ctx *analysis.Context, at syntax.Node, name string, from uint32) bool {
 	found := false
 	foreachInvInspectScope(ctx.File, at, func(n syntax.Node) bool {
 		if found || n.Span().End <= from {
 			return false
 		}
-		switch x := n.(type) {
-		case *syntax.Variable:
-			found = x.NameExpr != nil
-		case *syntax.FuncCall:
-			if ctx.IsGlobalFunctionCall(x, "get_defined_vars") {
-				found = true
-			} else if ctx.IsGlobalFunctionCall(x, "compact") {
-				args, ok := astquery.CallArgValues(x)
-				found = !ok
-				for _, a := range args {
-					if s, ok := astquery.QuotedStringValue(a); !ok || s == name {
-						found = true
-					}
-				}
-			}
+		switch read, names := semanticquery.LocalsReadByName(ctx, n); read {
+		case semanticquery.ReadsAnyName, semanticquery.ReadsInFile:
+			found = true
+		case semanticquery.ReadsNames:
+			found = slices.Contains(names, name)
 		}
 		return !found
 	})

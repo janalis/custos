@@ -5,6 +5,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
+	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	"github.com/janalis/custos/internal/semantic/index"
 )
@@ -52,7 +53,7 @@ func (disconnectedForeachInstruction) Check(ctx *analysis.Context, n syntax.Node
 			stmts = append(stmts, s)
 		}
 	}
-	if len(stmts) == 0 || dfiRepeatLoop(loop, body) {
+	if len(stmts) == 0 || dfiRepeatLoop(ctx, loop, body) {
 		return
 	}
 	modified := map[string]bool{} // D4
@@ -134,19 +135,15 @@ func (disconnectedForeachInstruction) Check(ctx *analysis.Context, n syntax.Node
 // dfiRepeatLoop reports whether the body never reads the loop's own key or
 // value variable (`foreach (range(1, 5) as $attempt) { post(…); }`): the
 // loop exists to repeat its body, so every statement belongs to it (custos).
-func dfiRepeatLoop(loop *syntax.Foreach, body *syntax.Block) bool {
+func dfiRepeatLoop(ctx *analysis.Context, loop *syntax.Foreach, body *syntax.Block) bool {
 	dynamic := false // compact('v'), $$n, include… may read the variable
 	syntax.Inspect(body, func(x syntax.Node) bool {
-		switch c := x.(type) {
-		case *syntax.FuncCall:
-			switch strings.ToLower(astquery.CallLastName(c)) {
-			case "compact", "get_defined_vars", "extract":
-				dynamic = true
-			}
-		case *syntax.Include, *syntax.Eval:
+		switch read, _ := semanticquery.LocalsReadByName(ctx, x); read {
+		case semanticquery.ReadsNames, semanticquery.ReadsAnyName, semanticquery.ReadsInFile:
 			dynamic = true
-		case *syntax.Variable:
-			dynamic = dynamic || c.Name == ""
+		}
+		if c, ok := x.(*syntax.FuncCall); ok && ctx.IsGlobalFunctionCall(c, "extract") {
+			dynamic = true
 		}
 		return !dynamic
 	})

@@ -18,6 +18,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - OpAssignShortSyntax marks its quick-fix risky when the target holds a call:
   `$q[array_shift($k)] = $q[array_shift($k)] + 5` takes two keys, the
   compound form one.
+- ForeachInvariants no longer replaces the counter of a loop that includes a
+  file or evaluates code, which may read it.
 
 ## [0.3.8] - 2027-01-01
 

@@ -25,6 +25,9 @@ function attempts(array $matches, $customer, array $rows)
     foreach ($rows as $row) {
         eval('return $row;');
     }
+    foreach ($rows as $row) {
+        <weak_warning descr="Statement does not depend on the loop; move it out.">extract($customer->fields());</weak_warning>
+    }
     foreach ($rows as [$a, $b]) {
         <weak_warning descr="Statement does not depend on the loop; move it out.">check($customer);</weak_warning>
         consume($b);

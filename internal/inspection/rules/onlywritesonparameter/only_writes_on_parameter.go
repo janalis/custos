@@ -6,8 +6,8 @@ import (
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
 	"github.com/janalis/custos/internal/inspection/flowquery"
+	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
-	phpversion "github.com/janalis/custos/internal/php/version"
 	"github.com/janalis/custos/internal/semantic/types"
 )
 
@@ -419,54 +419,25 @@ func (s *owpScope) dynamicReads() map[string]bool {
 		return s.dynamic
 	}
 	s.dynamic = map[string]bool{}
-	var names func(e syntax.Expr)
-	names = func(e syntax.Expr) {
-		if c, _, ok := astquery.QuotedStringRaw(e); ok {
-			s.dynamic[c] = true
-			return
-		}
-		if arr, ok := syntax.UnwrapParens(e).(*syntax.Array); ok {
-			for _, it := range arr.Items {
-				if it != nil && it.Value != nil {
-					names(it.Value)
-				}
-			}
-			return
-		}
-		s.dynamic["*"] = true // compact($names): any variable may be read
-	}
 	syntax.Inspect(s.body, func(x syntax.Node) bool {
-		switch c := x.(type) {
+		switch x.(type) {
 		case *syntax.Function, *syntax.Method, *syntax.Closure, *syntax.ClassLike:
 			return false
-		case *syntax.FuncCall:
-			switch {
-			case s.ctx.IsGlobalFunctionCall(c, "compact"):
-				args, ok := astquery.CallArgValues(c)
-				if !ok {
-					s.dynamic["*"] = true // compact(...$names)
-				}
-				for _, a := range args {
-					names(a)
-				}
-			case s.ctx.IsGlobalFunctionCall(c, "get_defined_vars"):
-				s.dynamic["*"] = true
-			case s.ctx.IsGlobalFunctionCall(c, "func_get_args"), s.ctx.IsGlobalFunctionCall(c, "func_get_arg"):
-				// Since PHP 7.0 these return the current parameter values;
-				// in an arrow function they see its own arguments.
-				if s.ctx.PHP.AtLeast(phpversion.PHP70) && !owpInArrow(c, s.scope) {
-					for _, p := range syntax.FuncLikeParams(s.scope) {
-						if p.Var != nil {
-							s.dynamic[p.Var.Name] = true
-						}
+		}
+		switch read, names := semanticquery.LocalsReadByName(s.ctx, x); read {
+		case semanticquery.ReadsNames:
+			for _, name := range names {
+				s.dynamic[name] = true
+			}
+		case semanticquery.ReadsAnyName:
+			s.dynamic["*"] = true
+		case semanticquery.ReadsArguments:
+			if !owpInArrow(x, s.scope) { // an arrow function sees its own arguments
+				for _, p := range syntax.FuncLikeParams(s.scope) {
+					if p.Var != nil {
+						s.dynamic[p.Var.Name] = true
 					}
 				}
-			}
-		case *syntax.Eval: // the evaluated code may read any variable
-			s.dynamic["*"] = true
-		case *syntax.Variable:
-			if c.NameExpr != nil { // $$name, ${expr}: any variable may be accessed
-				s.dynamic["*"] = true
 			}
 		}
 		return true

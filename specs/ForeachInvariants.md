@@ -142,8 +142,10 @@ A `for` statement `L` is reported when all of the following hold:
     created in the scope;
   - it may be read by name from the start of `L` (or of its outermost
     enclosing loop) on: a `compact()` call naming it or taking an argument
-    that is not a plain string literal, `get_defined_vars()`, or a variable
-    variable (`$$x`).
+    that is neither a plain string literal nor an array of them,
+    `get_defined_vars()`, a variable variable (`$$x`), `eval`, or an
+    `include`/`require`, whose file shares the scope (a template printing
+    `$i`).
   Exception, without flow analysis: the first mention after `L`, and the
   first mention inside each enclosing loop ahead of `L`, do not count when
   they *redefine* the variable: the target of a plain `=` assignment (not
