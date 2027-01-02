@@ -70,6 +70,27 @@ func (e *Engine) WithRecorded(recorded Recorded) *Engine {
 // Recording reports whether the checks see a baseline (see WithRecorded).
 func (e *Engine) Recording() bool { return e.recorded != nil }
 
+// Running returns an engine copy that runs rule id alone. Its findings are
+// those e gives for that rule: the other rules still count as enabled (see
+// Context.RuleChecks). An engine without the rule is returned as it is.
+func (e *Engine) Running(id string) *Engine {
+	i, ok := e.ids[id]
+	if !ok {
+		return e
+	}
+	one := *e
+	one.byKind, one.files, one.walk = [syntax.NumNodeKinds][]int32{}, nil, false
+	only := []int32{int32(i)}
+	for _, k := range e.rules[i].rule.Kinds() {
+		one.byKind[k] = only
+		one.walk = true
+	}
+	if e.rules[i].file {
+		one.files = only
+	}
+	return &one
+}
+
 // NewEngine builds an engine from the registered rules and cfg.
 func NewEngine(registered []Rule, cfg Config) (*Engine, error) {
 	if cfg.PHP == 0 {

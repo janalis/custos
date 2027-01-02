@@ -26,19 +26,10 @@ type formattingParams struct {
 // format would: all of them, or those touching the lines of p.Range. A
 // document the server does not hold, a file format.exclude leaves out or
 // one the formatter skips gets no edit.
-func (s *Server) formatting(p formattingParams) []textEdit {
+func (s *Server) formatting(v view, p formattingParams) []textEdit {
 	edits := []textEdit{}
-	s.mu.Lock()
-	d, cfg := s.docs[p.TextDocument.URI], s.cfg
-	var text []byte
-	var lines *syntax.LineIndex
-	var path string
-	if d != nil {
-		// Edits replace the text and its index, never modify them.
-		text, lines, path = d.text, d.lines, d.path
-	}
-	s.mu.Unlock()
-	if d == nil || cfg == nil || cfg.FormatExcluded(path) {
+	text, lines, path, cfg := v.text, v.lines, v.path, v.cfg
+	if v.doc == nil || cfg == nil || cfg.FormatExcluded(path) {
 		return edits
 	}
 	settings, err := cfg.FormatSettings(path, config.FormatFlags{})

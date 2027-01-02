@@ -32,12 +32,13 @@ type rpcError struct {
 func (e *rpcError) Error() string { return fmt.Sprintf("jsonrpc %d: %s", e.Code, e.Message) }
 
 const (
-	codeParseError     = -32700
-	codeInvalidRequest = -32600
-	codeMethodNotFound = -32601
-	codeInvalidParams  = -32602
-	codeInternalError  = -32603
-	codeRequestFailed  = -32803
+	codeParseError      = -32700
+	codeInvalidRequest  = -32600
+	codeMethodNotFound  = -32601
+	codeInvalidParams   = -32602
+	codeInternalError   = -32603
+	codeRequestFailed   = -32803
+	codeRequestCanceled = -32800
 )
 
 // conn frames JSON-RPC messages with Content-Length headers.

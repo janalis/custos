@@ -50,27 +50,20 @@ type cursor struct {
 	cfg    *config.Config
 }
 
-// at parses the document p names at its position; ok is false when it is
-// not open or no configuration is loaded. The index is the workspace's,
-// else (not built yet, or no rule reads one) the builtin declarations and
-// the document's own.
-func (s *Server) at(p positionParams) (c cursor, ok bool) {
-	s.mu.Lock()
-	d, open := s.docs[p.TextDocument.URI]
-	c.ix, c.cfg = s.index, s.cfg
-	var text []byte
-	if open {
-		c.path, c.lines, text = d.path, d.lines, d.text
-	}
-	s.mu.Unlock()
-	if !open || c.cfg == nil {
+// at parses the document of v; ok is false when it is not open or no
+// configuration is loaded. The index is the workspace's, else (not built
+// yet, or no rule reads one) the builtin declarations and the document's
+// own.
+func (v view) at(p position) (c cursor, ok bool) {
+	if v.doc == nil || v.cfg == nil {
 		return c, false
 	}
-	c.offset = c.lines.OffsetUTF16(p.Position.Line, p.Position.Character)
-	c.file = syntax.ParseBest(c.path, text, c.cfg.Parse())
+	c = cursor{path: v.path, lines: v.lines, ix: v.index, cfg: v.cfg}
+	c.offset = c.lines.OffsetUTF16(p.Line, p.Character)
+	c.file = syntax.ParseBest(c.path, v.text, c.cfg.Parse())
 	if c.ix == nil {
 		c.ix = index.New(stubs.Index())
-		c.ix.Add(project.ExtractSymbols(c.path, text, c.cfg.Parse(), c.cfg.Infer()))
+		c.ix.Add(project.ExtractSymbols(c.path, v.text, c.cfg.Parse(), c.cfg.Infer()))
 	}
 	return c, true
 }
@@ -78,8 +71,8 @@ func (s *Server) at(p positionParams) (c cursor, ok bool) {
 // hover shows the type inferred for the narrowest expression under the
 // cursor, reading PHPDoc, and the native type when it differs; nil when it
 // is unknown.
-func (s *Server) hover(p positionParams) *hoverResult {
-	c, ok := s.at(p)
+func (s *Server) hover(v view, p position) *hoverResult {
+	c, ok := v.at(p)
 	if !ok {
 		return nil
 	}
@@ -92,15 +85,12 @@ func (s *Server) hover(p positionParams) *hoverResult {
 	if doc.IsUnknown() {
 		return nil
 	}
-	s.mu.Lock()
-	markdown := s.hoverMarkdown
-	s.mu.Unlock()
 	differs := !native.IsUnknown() && native.String() != doc.String()
 	content := markupContent{Kind: "plaintext", Value: doc.String()}
 	if differs {
 		content.Value += "\nnative: " + native.String()
 	}
-	if markdown {
+	if v.hoverMarkdown {
 		content = markupContent{Kind: "markdown", Value: "```php\n" + doc.String() + "\n```"}
 		if differs {
 			content.Value += "\nnative: `" + native.String() + "`"
@@ -112,8 +102,8 @@ func (s *Server) hover(p positionParams) *hoverResult {
 // definition locates the declaration of the class, function, constant,
 // method or class constant named under the cursor; nil when the index
 // holds none from a file (builtins have none).
-func (s *Server) definition(p positionParams) *location {
-	c, ok := s.at(p)
+func (s *Server) definition(v view, p position) *location {
+	c, ok := v.at(p)
 	if !ok {
 		return nil
 	}

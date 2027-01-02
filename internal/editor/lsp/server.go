@@ -288,6 +288,8 @@ type Server struct {
 	shutdown bool
 	// sem bounds concurrent analyses.
 	sem chan struct{}
+	// requests are the requests being answered (see prepare).
+	requests *requests
 }
 
 // ServeWith runs the server on r/w until exit, serving rules (the
@@ -296,8 +298,11 @@ type Server struct {
 func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, rules []analysis.Rule) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	s := &Server{ctx: ctx, c: newConn(r, w), docs: map[string]*document{}, sem: make(chan struct{}, runtime.GOMAXPROCS(0)), rules: rules, version: version}
+	s := &Server{ctx: ctx, c: newConn(r, w), docs: map[string]*document{}, sem: make(chan struct{}, runtime.GOMAXPROCS(0)), rules: rules, version: version, requests: newRequests()}
 	(*served.Load())(s, r)
+	// Requests in flight at the end of the stream are still answered;
+	// `exit` cancels them first.
+	defer s.requests.running.Wait()
 	for {
 		m, err := s.c.read()
 		if err != nil {
@@ -315,7 +320,12 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, ru
 			continue // response to one of our requests
 		}
 		if m.Method == "exit" {
+			stop()
 			return nil
+		}
+		if slot, run := s.prepare(m); run != nil {
+			s.start(ctx, m, slot, run)
+			continue
 		}
 		result, rerr := s.handle(m)
 		if m.ID != nil {

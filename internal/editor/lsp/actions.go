@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -47,15 +48,17 @@ func (s *Server) allowRisky() bool {
 	return json.Unmarshal(opts, &editor) == nil && editor.AllowRisky
 }
 
-func (s *Server) codeActions(p codeActionParams) []codeAction {
-	s.mu.Lock()
-	d, ok := s.docs[p.TextDocument.URI]
-	if !ok || d.analyzed != d.version || d.analysisEngine != s.engine {
-		s.mu.Unlock()
+// maxSuppressions bounds the suppressions one request is offered: each is
+// checked by analyzing the document again. A cursor's line has far fewer;
+// a selection of the whole file could have hundreds.
+const maxSuppressions = 50
+
+// codeActions lists the actions on the findings in the range of p.
+func (s *Server) codeActions(ctx context.Context, v view, p codeActionParams) []codeAction {
+	if !v.fresh() {
 		return []codeAction{}
 	}
-	lines, findings, version, snapshot := d.lines, d.findings, d.version, d.snapshot
-	s.mu.Unlock()
+	d, lines, findings, version, snapshot := v.doc, v.lines, v.findings, v.version, v.snapshot
 
 	want := func(kind string) bool {
 		if len(p.Context.Only) == 0 {
@@ -81,6 +84,9 @@ func (s *Server) codeActions(p codeActionParams) []codeAction {
 	}
 	var suppress []codeAction
 	for _, f := range findings {
+		if ctx.Err() != nil {
+			return nil
+		}
 		if len(f.Fixes) > 0 {
 			fixable++
 		}
@@ -96,17 +102,20 @@ func (s *Server) codeActions(p codeActionParams) []codeAction {
 			if !s.resolve {
 				// A fix that cannot apply (its edits fail, or it needs a
 				// newer PHP version than the target) is not offered.
-				if a.Edit = s.buildEdit(data); a.Edit == nil {
+				if a.Edit = s.buildEdit(ctx, data); a.Edit == nil {
 					continue
 				}
 			}
 			actions = append(actions, a)
 		}
+		if len(suppress) == maxSuppressions {
+			continue
+		}
 		data := actionData{URI: p.TextDocument.URI, Version: version, Snapshot: snapshot, Rule: f.Rule, Start: f.Span.Start, End: f.Span.End, Suppress: true}
 		a := codeAction{Title: "Suppress " + f.Rule + " for this statement", Kind: "quickfix", Diagnostics: []protocolDiagnostic{diag}, Data: mustJSON(data)}
 		// Only offered when it works (a line to annotate, and re-analysis
 		// confirms just this finding goes away), even with lazy resolve.
-		edit := s.buildEdit(data)
+		edit := s.buildEdit(ctx, data)
 		if edit == nil {
 			continue
 		}
@@ -121,7 +130,7 @@ func (s *Server) codeActions(p codeActionParams) []codeAction {
 		data := actionData{URI: p.TextDocument.URI, Version: version, Snapshot: snapshot, All: true}
 		a := codeAction{Title: "custos: fix all problems in file", Kind: kindFixAll, Data: mustJSON(data)}
 		if !s.resolve {
-			a.Edit = s.buildEdit(data)
+			a.Edit = s.buildEdit(ctx, data)
 		}
 		actions = append(actions, a)
 	}
@@ -133,12 +142,12 @@ func (s *Server) codeActions(p codeActionParams) []codeAction {
 	return actions
 }
 
-func (s *Server) resolveAction(a codeAction) (any, *rpcError) {
+func (s *Server) resolveAction(ctx context.Context, a codeAction) (any, *rpcError) {
 	var data actionData
 	if err := json.Unmarshal(a.Data, &data); err != nil {
 		return nil, &rpcError{Code: codeInvalidParams, Message: "bad code action data"}
 	}
-	a.Edit = s.buildEdit(data)
+	a.Edit = s.buildEdit(ctx, data)
 	if a.Edit == nil {
 		return nil, &rpcError{Code: codeRequestFailed, Message: "fix no longer applies: the document changed, or the result would not parse, need a newer PHP version than the project targets or change the text the file prints"}
 	}
@@ -146,7 +155,7 @@ func (s *Server) resolveAction(a codeAction) (any, *rpcError) {
 }
 
 // buildEdit computes the workspace edit for a fix (or fix-all).
-func (s *Server) buildEdit(data actionData) *workspaceEdit {
+func (s *Server) buildEdit(ctx context.Context, data actionData) *workspaceEdit {
 	s.mu.Lock()
 	d, ok := s.docs[data.URI]
 	// No engine (no configuration loaded): never analyzed by one.
@@ -165,7 +174,7 @@ func (s *Server) buildEdit(data actionData) *workspaceEdit {
 		}
 		edits = []diagnostic.TextEdit{edit}
 	} else if data.All {
-		res := fixing.FixSource(withBaseline(e, bl), path, text, fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)})
+		res := fixing.FixSourceContext(ctx, withBaseline(e, bl), path, text, fixing.Options{Parse: cfg.Parse(), AllowRisky: s.allowRisky(), Hidden: bl.Hidden(path)})
 		if res.Applied == 0 {
 			return nil
 		}
@@ -203,7 +212,7 @@ func docEdit(uri string, version int, lines *syntax.LineIndex, edits []diagnosti
 	return &workspaceEdit{DocumentChanges: []textDocumentEdit{{TextDocument: versionedTextDocumentIdentifier{URI: uri, Version: &v}, Edits: tes}}}
 }
 
-func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
+func (s *Server) executeCommand(ctx context.Context, p executeCommandParams) (any, *rpcError) {
 	if len(p.Arguments) == 0 {
 		return nil, &rpcError{Code: codeInvalidParams, Message: "missing document URI argument"}
 	}
@@ -238,8 +247,8 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 		}
 		opt.Filter = func(f diagnostic.Finding) bool { return f.Rule == m.ID }
 	}
-	res := fixing.FixSource(withBaseline(e, bl), path, text, opt)
-	if res.Applied == 0 {
+	res := fixing.FixSourceContext(ctx, withBaseline(e, bl), path, text, opt)
+	if res.Applied == 0 || ctx.Err() != nil {
 		return nil, nil
 	}
 	edit := docEdit(uri, version, lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(text))}, NewText: string(res.Source)}})
@@ -258,7 +267,8 @@ func (s *Server) executeCommand(p executeCommandParams) (any, *rpcError) {
 // it by re-analyzing the edited source: exactly that finding must go away
 // (a comment before a file's first statement would silence the rule in the
 // whole file, so such an edit is refused). e analyzes with baseline bl,
-// which hides the findings it covers from both counts.
+// which hides the findings it covers from both counts. Only the finding's
+// rule runs: no other counts.
 func suppressEdit(e *analysis.Engine, bl *baseline.Baseline, path string, text []byte, findings []diagnostic.Finding, data actionData, opt syntax.Options) (diagnostic.TextEdit, bool) {
 	before := 0
 	found := false
@@ -277,7 +287,7 @@ func suppressEdit(e *analysis.Engine, bl *baseline.Baseline, path string, text [
 	}
 	edited := make([]byte, 0, len(text)+len(edit.NewText))
 	edited = append(append(append(edited, text[:edit.Span.Start]...), edit.NewText...), text[edit.Span.Start:]...)
-	remaining := e.Analyze(syntax.ParseBest(path, edited, opt))
+	remaining := e.Running(data.Rule).Analyze(syntax.ParseBest(path, edited, opt))
 	if bl != nil {
 		remaining = bl.FilterFindings(path, edited, remaining)
 	}

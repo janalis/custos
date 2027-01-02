@@ -39,6 +39,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   other `pg_*` functions called without a connection.
 - IsCountableCanBeUsed stays silent when the operand changes between two
   evaluations, as in `is_array(next($a)) || next($a) instanceof Countable`.
+- The language server answers hovers, definitions and edits while it computes
+  code actions, fixes or formatting, and honors `$/cancelRequest`. Listing
+  the actions of a file with hundreds of findings takes a fraction of a
+  second instead of many; one request offers at most 50 suppressions.
 
 ## [0.3.8] - 2027-01-01
 

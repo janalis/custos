@@ -5,12 +5,10 @@ import (
 	"encoding/json"
 )
 
+// handle applies a message that changes the server's state, in the order
+// received; prepare takes the requests that only read it.
 func (s *Server) handle(m *message) (result any, rerr *rpcError) {
-	// A crashing rule must never take the server down; a request that
-	// crashed gets an error, not a null success.
-	defer s.guard("handling "+m.Method, func() {
-		result, rerr = nil, &rpcError{Code: codeInternalError, Message: "custos crashed handling " + m.Method}
-	})
+	defer s.guard("handling "+m.Method, func() { result, rerr = nil, crashed(m.Method) })
 	switch m.Method {
 	case "initialize":
 		return s.initialize(m.Params)
@@ -46,7 +44,14 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			s.reflow(p.TextDocument.URI)
 		}()
 		return nil, nil
-	case "$/cancelRequest", "$/setTrace":
+	case "$/cancelRequest":
+		var p struct {
+			ID json.RawMessage `json:"id"`
+		}
+		_ = json.Unmarshal(m.Params, &p)
+		s.requests.cancel(p.ID)
+		return nil, nil
+	case "$/setTrace":
 		return nil, nil
 	case "shutdown":
 		s.shutdown = true
@@ -101,57 +106,6 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 			s.reanalyzeAll()
 		}
 		return nil, nil
-	case "textDocument/codeAction":
-		var p codeActionParams
-		if err := json.Unmarshal(m.Params, &p); err != nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
-		}
-		return s.codeActions(p), nil
-	case "codeAction/resolve":
-		var a codeAction
-		if err := json.Unmarshal(m.Params, &a); err != nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
-		}
-		return s.resolveAction(a)
-	case "textDocument/formatting", "textDocument/rangeFormatting":
-		var p formattingParams
-		if err := json.Unmarshal(m.Params, &p); err != nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
-		}
-		if m.Method == "textDocument/rangeFormatting" && p.Range == nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: "rangeFormatting needs a range"}
-		}
-		return s.formatting(p), nil
-	case "textDocument/hover", "textDocument/definition":
-		var p positionParams
-		if err := json.Unmarshal(m.Params, &p); err != nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
-		}
-		// A typed nil would encode as a result, not as null.
-		if m.Method == "textDocument/hover" {
-			if h := s.hover(p); h != nil {
-				return h, nil
-			}
-			return nil, nil
-		}
-		if l := s.definition(p); l != nil {
-			return l, nil
-		}
-		return nil, nil
-	case "workspace/symbol":
-		var p struct {
-			Query string `json:"query"`
-		}
-		if err := json.Unmarshal(m.Params, &p); err != nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
-		}
-		return s.workspaceSymbols(p.Query), nil
-	case "workspace/executeCommand":
-		var p executeCommandParams
-		if err := json.Unmarshal(m.Params, &p); err != nil {
-			return nil, &rpcError{Code: codeInvalidParams, Message: err.Error()}
-		}
-		return s.executeCommand(p)
 	}
 	if m.ID != nil {
 		return nil, &rpcError{Code: codeMethodNotFound, Message: "method not found: " + m.Method}

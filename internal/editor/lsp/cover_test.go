@@ -617,7 +617,7 @@ func TestApplyEditRequestFails(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), pw, testRule{})
 	uri := "file:///tmp/x.php"
 	s.open(didOpenParams{TextDocument: textDocumentItem{URI: uri, LanguageID: "php", Version: 1, Text: "<?php\n;\n"}})
-	if _, rerr := s.executeCommand(executeCommandParams{Command: cmdFixFile, Arguments: []json.RawMessage{mustJSON(uri)}}); rerr == nil || rerr.Code != codeInternalError {
+	if _, rerr := s.executeCommand(t.Context(), executeCommandParams{Command: cmdFixFile, Arguments: []json.RawMessage{mustJSON(uri)}}); rerr == nil || rerr.Code != codeInternalError {
 		t.Fatalf("got %+v", rerr)
 	}
 }

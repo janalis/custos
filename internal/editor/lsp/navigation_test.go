@@ -141,7 +141,7 @@ func TestDefinitionAndHover(t *testing.T) {
 		{"find(1)", 1, ""},
 		{"\n\n", 0, ""},
 	} {
-		got := s.definition(positionOf(t, uri, navigationMain, tc.marker, tc.n, 0))
+		got := s.definitionNow(positionOf(t, uri, navigationMain, tc.marker, tc.n, 0))
 		switch {
 		case tc.want == "" && got != nil:
 			t.Errorf("%s #%d: %+v, want none", tc.marker, tc.n, got)
@@ -155,36 +155,36 @@ func TestDefinitionAndHover(t *testing.T) {
 	// In the library itself: parent and self name the classes around.
 	libURI := openText(s, lib, navigationLib)
 	for marker, want := range map[string]string{"find(1)": "public function find", "LIMIT;": "const LIMIT"} {
-		if got := s.definition(positionOf(t, libURI, navigationLib, marker, 0, 0)); got == nil || got.Range.Start.Line != libLine(want) {
+		if got := s.definitionNow(positionOf(t, libURI, navigationLib, marker, 0, 0)); got == nil || got.Range.Start.Line != libLine(want) {
 			t.Errorf("%s: %+v", marker, got)
 		}
 	}
 
 	// Hover: the PHPDoc type, and the native one when it differs.
-	h := s.hover(positionOf(t, uri, navigationMain, "$l;", 0, 0))
+	h := s.hoverNow(positionOf(t, uri, navigationMain, "$l;", 0, 0))
 	if h == nil || h.Contents.Kind != "plaintext" || h.Contents.Value != "int[]\nnative: array" {
 		t.Fatalf("hover: %+v", h)
 	}
 	s.hoverMarkdown = true
-	h = s.hover(positionOf(t, uri, navigationMain, "$l;", 0, 0))
+	h = s.hoverNow(positionOf(t, uri, navigationMain, "$l;", 0, 0))
 	if h == nil || h.Contents.Kind != "markdown" || h.Contents.Value != "```php\nint[]\n```\nnative: `array`" {
 		t.Fatalf("markdown hover: %+v", h)
 	}
-	if h := s.hover(positionOf(t, uri, navigationMain, "1);", 0, 0)); h == nil || h.Contents.Value != "```php\nint\n```" {
+	if h := s.hoverNow(positionOf(t, uri, navigationMain, "1);", 0, 0)); h == nil || h.Contents.Value != "```php\nint\n```" {
 		t.Fatalf("literal hover: %+v", h)
 	}
 	// The variable an assignment writes has the assigned value's type.
-	if h := s.hover(positionOf(t, uri, navigationMain, "$found", 0, 0)); h == nil || h.Contents.Value != "```php\nnull|object\n```" {
+	if h := s.hoverNow(positionOf(t, uri, navigationMain, "$found", 0, 0)); h == nil || h.Contents.Value != "```php\nnull|object\n```" {
 		t.Fatalf("assigned variable: %+v", h)
 	}
 	for _, marker := range []string{"$unknown", "\n\n"} {
-		if h := s.hover(positionOf(t, uri, navigationMain, marker, 0, 1)); h != nil {
+		if h := s.hoverNow(positionOf(t, uri, navigationMain, marker, 0, 1)); h != nil {
 			t.Errorf("%q: %+v", marker, h)
 		}
 	}
 	var closed positionParams
 	closed.TextDocument.URI = "file:///nowhere.php"
-	if s.hover(closed) != nil || s.definition(closed) != nil {
+	if s.hoverNow(closed) != nil || s.definitionNow(closed) != nil {
 		t.Fatal("a document not open has a hover or a definition")
 	}
 
@@ -194,13 +194,13 @@ func TestDefinitionAndHover(t *testing.T) {
 	delete(s.docs, libURI)
 	s.mu.Unlock()
 	writeTestFile(t, lib, "<?php\n")
-	if got := s.definition(positionOf(t, uri, navigationMain, "Repo()", 0, 0)); got != nil {
+	if got := s.definitionNow(positionOf(t, uri, navigationMain, "Repo()", 0, 0)); got != nil {
 		t.Fatalf("shortened file: %+v", got)
 	}
 	if err := os.Remove(lib); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.definition(positionOf(t, uri, navigationMain, "Repo()", 0, 0)); got != nil {
+	if got := s.definitionNow(positionOf(t, uri, navigationMain, "Repo()", 0, 0)); got != nil {
 		t.Fatalf("removed file: %+v", got)
 	}
 }
@@ -250,7 +250,7 @@ func TestNavigationProtocol(t *testing.T) {
 func TestNavigationWithoutConfiguration(t *testing.T) {
 	s := &Server{docs: map[string]*document{}}
 	uri := openText(s, "/x.php", "<?php $a = 1;")
-	if s.hover(positionOf(t, uri, "<?php $a = 1;", "$a", 0, 0)) != nil {
+	if s.hoverNow(positionOf(t, uri, "<?php $a = 1;", "$a", 0, 0)) != nil {
 		t.Fatal("hover without a configuration")
 	}
 }

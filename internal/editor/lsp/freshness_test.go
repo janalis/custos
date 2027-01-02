@@ -48,7 +48,7 @@ func openFresh(s *Server, uri, text string) {
 
 func firstFreshAction(t *testing.T, s *Server, uri string) actionData {
 	t.Helper()
-	actions := s.codeActions(freshActionParams(uri))
+	actions := s.actionsNow(freshActionParams(uri))
 	if len(actions) == 0 {
 		t.Fatal("missing action")
 	}
@@ -90,24 +90,24 @@ func TestActionsRequireCurrentAnalysisSnapshot(t *testing.T) {
 	s.close(uri)
 	waitFileChanges(t, s)
 	openFresh(s, uri, "<?php ;")
-	if s.buildEdit(old) != nil {
+	if s.buildEdit(t.Context(), old) != nil {
 		t.Fatal("reopened document accepted old action")
 	}
 	current := firstFreshAction(t, s, uri)
-	if s.buildEdit(current) == nil {
+	if s.buildEdit(t.Context(), current) == nil {
 		t.Fatal("fresh action rejected")
 	}
 	s.mu.Lock()
 	s.engine = s.engine.WithIndex(index.New(nil))
 	s.mu.Unlock()
-	if len(s.codeActions(freshActionParams(uri))) != 0 || s.buildEdit(current) != nil {
+	if len(s.actionsNow(freshActionParams(uri))) != 0 || s.buildEdit(t.Context(), current) != nil {
 		t.Fatal("outdated engine actions accepted")
 	}
 	s.analyzeNow(uri)
-	if s.buildEdit(current) != nil {
+	if s.buildEdit(t.Context(), current) != nil {
 		t.Fatal("old action revived after reanalysis")
 	}
-	if s.buildEdit(firstFreshAction(t, s, uri)) == nil {
+	if s.buildEdit(t.Context(), firstFreshAction(t, s, uri)) == nil {
 		t.Fatal("new analysis has no edit")
 	}
 }
@@ -125,7 +125,7 @@ func TestLazyFixRevalidatesAfterComputation(t *testing.T) {
 			s.docs[uri].findings[0].Fixes[0].Edits = func() []diagnostic.TextEdit { close(started); <-release; return original() }
 			s.mu.Unlock()
 			var edit *workspaceEdit
-			go func() { defer close(done); edit = s.buildEdit(data) }()
+			go func() { defer close(done); edit = s.buildEdit(t.Context(), data) }()
 			waitFreshness(t, started)
 			switch replacement {
 			case "document":
@@ -160,7 +160,7 @@ func TestFixCommandRevalidatesAfterComputation(t *testing.T) {
 	var failure *rpcError
 	go func() {
 		defer close(done)
-		_, failure = s.executeCommand(executeCommandParams{Command: cmdFixFile, Arguments: []json.RawMessage{mustJSON(uri)}})
+		_, failure = s.executeCommand(t.Context(), executeCommandParams{Command: cmdFixFile, Arguments: []json.RawMessage{mustJSON(uri)}})
 	}()
 	waitFreshness(t, rule.started)
 	s.close(uri)
@@ -187,17 +187,17 @@ func TestCurrentSnapshotRejectsUnmatchedFix(t *testing.T) {
 	for _, fix := range []int{-1, 99} {
 		bad := current
 		bad.Fix = fix
-		if s.buildEdit(bad) != nil {
+		if s.buildEdit(t.Context(), bad) != nil {
 			t.Fatal("invalid fix accepted")
 		}
 	}
 	bad := current
 	bad.Rule = "Other"
-	if s.buildEdit(bad) != nil {
+	if s.buildEdit(t.Context(), bad) != nil {
 		t.Fatal("unmatched finding accepted")
 	}
 	bad.Suppress = true
-	if s.buildEdit(bad) != nil {
+	if s.buildEdit(t.Context(), bad) != nil {
 		t.Fatal("unmatched suppression accepted")
 	}
 	s.close(uri)
@@ -206,7 +206,7 @@ func TestCurrentSnapshotRejectsUnmatchedFix(t *testing.T) {
 	s.mu.Lock()
 	snapshot := s.docs[uri].snapshot
 	s.mu.Unlock()
-	if s.buildEdit(actionData{URI: uri, Version: 1, Snapshot: snapshot, All: true}) != nil {
+	if s.buildEdit(t.Context(), actionData{URI: uri, Version: 1, Snapshot: snapshot, All: true}) != nil {
 		t.Fatal("empty fix-all offered")
 	}
 }
@@ -256,7 +256,7 @@ func TestActionListRevalidatesAfterComputation(t *testing.T) {
 	s.docs[uri].findings[0].Fixes[0].Edits = func() []diagnostic.TextEdit { close(started); <-release; return original() }
 	s.mu.Unlock()
 	var actions []codeAction
-	go func() { defer close(done); actions = s.codeActions(freshActionParams(uri)) }()
+	go func() { defer close(done); actions = s.actionsNow(freshActionParams(uri)) }()
 	waitFreshness(t, started)
 	freshChange(s, uri, 1, "<?php ;;")
 	close(release)
@@ -276,7 +276,7 @@ func TestFixCommandRejectsReusedClientVersion(t *testing.T) {
 	var failure *rpcError
 	go func() {
 		defer close(done)
-		_, failure = s.executeCommand(executeCommandParams{Command: cmdFixFile, Arguments: []json.RawMessage{mustJSON(uri)}})
+		_, failure = s.executeCommand(t.Context(), executeCommandParams{Command: cmdFixFile, Arguments: []json.RawMessage{mustJSON(uri)}})
 	}()
 	waitFreshness(t, rule.started)
 	freshChange(s, uri, 1, "<?php ;;")
@@ -303,13 +303,13 @@ func TestActionNeedingNewerPHPIsRefused(t *testing.T) {
 	s := whiteBox(t, t.TempDir(), io.Discard, coalesceRule{})
 	uri := "file:///tmp/version.php"
 	openFresh(s, uri, "<?php ;")
-	if s.buildEdit(firstFreshAction(t, s, uri)) == nil {
+	if s.buildEdit(t.Context(), firstFreshAction(t, s, uri)) == nil {
 		t.Fatal("fix refused at the default version")
 	}
 	s.mu.Lock()
 	s.cfg.PHP = phpversion.PHP56
 	s.mu.Unlock()
-	for _, a := range s.codeActions(freshActionParams(uri)) {
+	for _, a := range s.actionsNow(freshActionParams(uri)) {
 		if a.Title == "Coalesce" {
 			t.Fatal("fix needing PHP 7.0 offered at 5.6")
 		}
@@ -317,7 +317,7 @@ func TestActionNeedingNewerPHPIsRefused(t *testing.T) {
 	// Resolved lazily, the fix is listed and refused when picked.
 	s.resolve = true
 	data := firstFreshAction(t, s, uri)
-	if data.Suppress || s.buildEdit(data) != nil {
+	if data.Suppress || s.buildEdit(t.Context(), data) != nil {
 		t.Fatal("lazy fix needing PHP 7.0 applies at 5.6")
 	}
 }
@@ -339,7 +339,7 @@ func TestActionChangingOutputIsRefused(t *testing.T) {
 	uri := "file:///tmp/output.php"
 	openFresh(s, uri, "<?php ;")
 	s.resolve = true
-	if data := firstFreshAction(t, s, uri); data.Suppress || s.buildEdit(data) != nil {
+	if data := firstFreshAction(t, s, uri); data.Suppress || s.buildEdit(t.Context(), data) != nil {
 		t.Fatal("fix changing the printed text applies")
 	}
 }
