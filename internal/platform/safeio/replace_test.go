@@ -193,6 +193,13 @@ func TestReplaceFaults(t *testing.T) {
 	if err := Replace(t.Context(), root, closed); !errors.Is(err, os.ErrClosed) {
 		t.Fatal(err)
 	}
+	// Without KeepOwner, a file of another owner is replaced too.
+	sameOwner = func(os.FileInfo, os.FileInfo) bool { return false }
+	kept := r
+	kept.KeepOwner = true
+	if err := Replace(t.Context(), root, kept); !errors.Is(err, errInPlace) {
+		t.Fatal(err)
+	}
 	if content() != "old" {
 		t.Fatal(content())
 	}
@@ -206,6 +213,20 @@ func TestReplaceFaults(t *testing.T) {
 	_ = f.Close()
 	if _, err := linkCount(f); err == nil {
 		t.Fatal("links of a closed file")
+	}
+}
+
+// A file that cannot be read has not changed: the error says what it is.
+func TestReplaceReportsReadErrors(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs Unix permissions")
+	}
+	path, _ := replaceFixture(t)
+	if err := os.Chmod(path, 0o200); err != nil {
+		t.Fatal(err)
+	}
+	if err := replaceOld(t, path, "x"); !errors.Is(err, os.ErrPermission) || errors.Is(err, ErrChanged) {
+		t.Fatal(err)
 	}
 }
 

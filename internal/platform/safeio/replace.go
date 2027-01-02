@@ -28,6 +28,9 @@ type Replacement struct {
 	Perm     os.FileMode
 	// Temp names the temporary file the new content is written to first.
 	Temp string
+	// KeepOwner refuses (errInPlace) to replace a file by one of another
+	// owner or group.
+	KeepOwner bool
 	// Sync flushes the new content to the disk before it takes the name.
 	Sync bool
 	// Open creates the temporary file (see CreateTemporary).
@@ -57,8 +60,8 @@ func Replace(ctx context.Context, parent *os.Root, r Replacement) error {
 	if !st.Mode().IsRegular() || st.Mode().Perm() != r.Perm {
 		return errors.New("target type or permissions changed")
 	}
-	if !holds(parent, r.Name, r.Old) {
-		return ErrChanged
+	if err := unchanged(parent, r.Name, r.Old); err != nil {
+		return err
 	}
 	f, err := r.Open(parent, r.Temp, r.Perm)
 	if err != nil {
@@ -76,14 +79,14 @@ func Replace(ctx context.Context, parent *os.Root, r Replacement) error {
 	if err := cmp.Or(err, statErr, f.Close()); err != nil {
 		return err
 	}
-	if !sameOwner(st, created) {
+	if r.KeepOwner && !sameOwner(st, created) {
 		return errInPlace
 	}
 	if r.BeforeCommit != nil {
 		r.BeforeCommit(parent, r.Name)
 	}
-	if !holds(parent, r.Name, r.Old) {
-		return ErrChanged
+	if err := unchanged(parent, r.Name, r.Old); err != nil {
+		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -94,10 +97,25 @@ func Replace(ctx context.Context, parent *os.Root, r Replacement) error {
 	return nil
 }
 
-// holds reports whether the file name of parent holds exactly content.
-func holds(parent *os.Root, name string, content []byte) bool {
-	b, err := ReadRootFile(parent, name, int64(len(content)))
-	return err == nil && string(b) == string(content)
+// unchanged returns ErrChanged when the file name of parent does not hold
+// exactly content, or the error that kept it from being read. The name may
+// be any the system accepts, such as one that is not UTF-8.
+func unchanged(parent *os.Root, name string, content []byte) error {
+	f, err := parent.OpenFile(name, os.O_RDONLY|rootReadFlags, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return compare(f, content)
+}
+
+// compare returns ErrChanged when f does not hold exactly content.
+func compare(f io.Reader, content []byte) error {
+	b, err := io.ReadAll(io.LimitReader(f, int64(len(content))+1))
+	if err == nil && string(b) != string(content) {
+		err = ErrChanged
+	}
+	return err
 }
 
 // ReplaceFile gives the file at path the content replacement, computed from
@@ -116,7 +134,7 @@ func ReplaceFile(path string, old, replacement []byte, perm os.FileMode) error {
 	links, err := writable(parent, name)
 	if err == nil && links == 1 {
 		err = Replace(context.Background(), parent, Replacement{
-			Name: name, Old: old, New: replacement, Perm: perm,
+			Name: name, Old: old, New: replacement, Perm: perm, KeepOwner: true,
 			Temp: ".custos-" + rand.Text() + ".tmp", Open: CreateTemporary, BeforeCommit: beforeReplace,
 		})
 	}
@@ -154,9 +172,8 @@ func rewrite(parent *os.Root, name string, old, replacement []byte) error {
 	if opened == nil || named == nil || !named.Mode().IsRegular() || !os.SameFile(opened, named) {
 		return ErrChanged // a link, or another file took the name
 	}
-	current, err := io.ReadAll(io.LimitReader(f, int64(len(old))+1))
-	if err != nil || string(current) != string(old) {
-		return ErrChanged
+	if err := compare(f, old); err != nil {
+		return err
 	}
 	_, err = f.WriteAt(replacement, 0)
 	return cmp.Or(err, f.Truncate(int64(len(replacement))), f.Close())
