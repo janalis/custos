@@ -22,12 +22,13 @@ const Group = "Custom"
 
 var (
 	idRE       = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
-	variableRE = regexp.MustCompile(`\$[A-Za-z_\x{80}-\x{10ffff}][A-Za-z0-9_\x{80}-\x{10ffff}]*`)
+	variableRE = regexp.MustCompile(`\$[\pL_][\pL\pM\pN_]*`)
 )
 
 // replaceMetaVars replaces each metavariable written in text by what value
 // returns for its name. Other variables stay: `$Repository`, and the
-// superglobal `$GLOBALS`.
+// superglobal `$GLOBALS`. PHP takes any character past ASCII in a name; prose
+// ends one at punctuation such as `”`.
 func replaceMetaVars(text string, value func(name string) string) string {
 	return variableRE.ReplaceAllStringFunc(text, func(v string) string {
 		if name := v[1:]; metaName(name) && !syntax.Superglobal(name) {

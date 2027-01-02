@@ -216,4 +216,9 @@ func TestMessageKeepsOtherVariables(t *testing.T) {
 	if _, err := Compile(Definition{ID: "R", Match: Patterns{`\f($X)`}, Message: "$Y and $Z"}); err == nil || !strings.Contains(err.Error(), "uses Y") {
 		t.Errorf("unbound: %v", err)
 	}
+	// Typographic punctuation ends a name; letters of any script extend it.
+	msgs, _ = run(t, Definition{ID: "R", Match: Patterns{`\f($X)`}, Message: "Use “$X”, $X’s value or $X… but not $Xé"}, "f($a);")
+	if len(msgs) != 1 || msgs[0] != "Use “$a”, $a’s value or $a… but not $Xé" {
+		t.Errorf("punctuation: %q", msgs)
+	}
 }
