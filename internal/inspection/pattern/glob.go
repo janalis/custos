@@ -7,12 +7,13 @@ import (
 )
 
 // normalizeGlob spells a glob as project paths are: `./src/**` is
-// `src/**`, and a trailing slash names a directory and all below it.
+// `src/**`, and one whose last segment is a plain name covers the file or
+// the directory of that name and all below it: `src/Debug`, `src/Debug/`.
 func normalizeGlob(g string) string {
 	dir := strings.HasSuffix(g, "/")
 	g = path.Clean(g)
-	if dir && g != "." {
-		g += "/**"
+	if g != "." && (dir || !strings.ContainsAny(path.Base(g), `*?[\`)) {
+		g += "/**" // no segment too: the file itself
 	}
 	return g
 }

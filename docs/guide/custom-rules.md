@@ -52,7 +52,8 @@ Backslashes are doubled because the patterns are JSON strings:
 | `fixTitle` | Title of the quick-fix in editors. |
 
 In globs, `*` matches within one path segment and `**` matches any number of
-segments; `src/` stands for `src/**`, and a leading `./` is ignored.
+segments. A glob ending in a plain name, such as `src/Debug`, covers that
+file, or that folder and everything below it. A leading `./` is ignored.
 
 A custom rule is configured and suppressed like any other rule, by its ID:
 `rules` entries in `custos.json` override its severity or turn it off, and
@@ -68,7 +69,8 @@ objects. `customRuleFiles` names them, relative to the project root:
 { "customRuleFiles": ["custos-rules/debug.json", "custos-rules/time.json"] }
 ```
 
-custos stops with a configuration error (exit code `2`) when a rule is
+custos warns about a key it does not know in a rule or in its `where`
+constraints, and stops with a configuration error (exit code `2`) when a rule is
 invalid: a pattern that is not PHP, a duplicate or built-in ID, a metavariable
 the message, fix or constraints use but a pattern does not bind, an invalid
 glob, type or regular expression.
@@ -97,7 +99,7 @@ the same code both times.
 
 | Pattern | Matches |
 |---|---|
-| `$X == null` | any loose comparison with `null` |
+| `$X == null` | a loose comparison with `null` on the right (write `null == $X` as a second pattern for the other order) |
 | `$X === $X` | an expression compared with itself |
 | `$this->repository->find($ID)` | that call with one argument |
 | `\in_array($NEEDLE, $HAYSTACK)` | `in_array()` with exactly two arguments |

@@ -243,7 +243,7 @@ func resolve(source, root string, f File, read func(string) ([]byte, error), ext
 	if c.Format, err = resolveFormat(f.Format, read); err != nil {
 		return nil, err
 	}
-	if err := c.compileCustom(f, read); err != nil {
+	if err := c.compileCustom(source, f, read); err != nil {
 		return nil, err
 	}
 	for id, rs := range f.Rules {
@@ -291,8 +291,9 @@ func resolve(source, root string, f File, read func(string) ([]byte, error), ext
 
 // compileCustom compiles the custom rules f declares, inline and in its
 // rule files.
-func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error {
+func (c *Config) compileCustom(source string, f File, read func(string) ([]byte, error)) error {
 	defs := append([]pattern.Definition{}, f.CustomRules...)
+	c.unknownKeys(source, defs)
 	var files []string
 	for _, name := range f.CustomRuleFiles {
 		if !insideRoot(name) {
@@ -309,6 +310,7 @@ func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error 
 		if err := json.Unmarshal(b, &more); err != nil {
 			return DecodeError("config: "+name, err)
 		}
+		c.unknownKeys(name, more)
 		defs = append(defs, more...)
 	}
 	seen := map[string]bool{}
@@ -329,6 +331,16 @@ func (c *Config) compileCustom(f File, read func(string) ([]byte, error)) error 
 	}
 	c.CustomRuleFiles = files
 	return nil
+}
+
+// unknownKeys warns of the keys of the custom rules defs, read from source,
+// that declare nothing: a misspelled one would be ignored.
+func (c *Config) unknownKeys(source string, defs []pattern.Definition) {
+	for i := range defs {
+		for _, key := range defs[i].TakeUnknownKeys() {
+			c.Warnings = append(c.Warnings, fmt.Sprintf("%s: custom rule %s has no key %q", source, defs[i].ID, key))
+		}
+	}
 }
 
 // Registry returns the rules to run: base, then the project's custom rules.

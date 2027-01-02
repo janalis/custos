@@ -9,6 +9,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - `custos mcp --http` serves clients in a browser: pages of the configured
   `origins` get answers to their preflight requests and the CORS headers.
+- custos warns about unknown keys in custom rules, such as `"excludes"`.
 
 ### Changed
 
@@ -64,6 +65,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   startup about expired credentials.
 - The MCP tool `custos_workspace` lists the other workspaces when one has an
   invalid `custos.json`, whose error it reports, and honors `workspaceId`.
+- `"exclude": ["src/Debug"]` in a custom rule covers the folder, like
+  `"src/Debug/"`; so does `paths`. A custom rule's message may mention
+  `$GLOBALS` or a variable such as `$Repository`.
 
 ## [0.3.8] - 2027-01-01
 

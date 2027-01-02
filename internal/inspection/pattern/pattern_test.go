@@ -140,6 +140,9 @@ func TestMatch(t *testing.T) {
 		{"fix new class", Definition{Match: Patterns{`\make($X)`}, Fix: fix(`new $X`)}, `make(factory()); make($cls); make(Foo::class);`, 3, `new (factory()); new $cls; new (Foo::class);`},
 		{"glob dot", Definition{Match: Patterns{`\dump()`}, Paths: []string{"./src/**"}}, `dump();`, 1, ""},
 		{"glob dir", Definition{Match: Patterns{`\dump()`}, Exclude: []string{"src/"}}, `dump();`, 0, ""},
+		{"glob dir without slash", Definition{Match: Patterns{`\dump()`}, Exclude: []string{"src"}}, `dump();`, 0, ""},
+		{"glob paths dir", Definition{Match: Patterns{`\dump()`}, Paths: []string{"./src"}}, `dump();`, 1, ""},
+		{"glob wildcard names no folder", Definition{Match: Patterns{`\dump()`}, Exclude: []string{"*"}}, `dump();`, 1, ""},
 		{"glob root", Definition{Match: Patterns{`\dump()`}, Exclude: []string{"./"}}, `dump();`, 1, ""},
 		{"array spelling", Definition{Match: Patterns{`\in_array($N, [$A])`}}, `in_array($n, array($a)); in_array($n, [$a]);`, 2, ""},
 		{"exit spelling", Definition{Match: Patterns{`exit($X)`}}, `die(1); exit(2);`, 2, ""},
@@ -200,5 +203,17 @@ func TestMessage(t *testing.T) {
 	want := "Compare $a ->b\nwith '" + strings.Repeat("x", 56) + "..."
 	if len(msgs) != 1 || msgs[0] != want {
 		t.Fatalf("got %q, want %q", msgs, want)
+	}
+}
+
+// Only whole metavariables are replaced: other variables and the
+// superglobal written like one are text.
+func TestMessageKeepsOtherVariables(t *testing.T) {
+	msgs, _ := run(t, Definition{ID: "R", Match: Patterns{`\f($X)`}, Message: "Pass $Repository or $GLOBALS, not $X"}, "f($a);")
+	if len(msgs) != 1 || msgs[0] != "Pass $Repository or $GLOBALS, not $a" {
+		t.Fatalf("got %q", msgs)
+	}
+	if _, err := Compile(Definition{ID: "R", Match: Patterns{`\f($X)`}, Message: "$Y and $Z"}); err == nil || !strings.Contains(err.Error(), "uses Y") {
+		t.Errorf("unbound: %v", err)
 	}
 }

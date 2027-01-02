@@ -54,3 +54,38 @@ func TestAddedRuleOptionsNoWarning(t *testing.T) {
 		t.Fatalf("%q, %v", c.Warnings, err)
 	}
 }
+
+// A key a custom rule does not have is reported, in the rule or one of its
+// constraints, from custos.json and from a rule file, once.
+func TestUnknownCustomRuleKeyWarnings(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		FileName: `{"customRules": [{"id": "NoDump", "match": "\\dump($X)", "message": "m", "serverity": "error", "where": {"$X": {"typ": "int", "REGEX": "x"}}}],
+			"customRuleFiles": ["rules/time.json"]}`,
+		"rules/time.json": `[{"id": "UseClock", "match": "\\time()", "message": "m", "excludes": ["src"]}, {"id": "Fine", "match": "\\date()", "message": "m"}]`,
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`config: custom rule NoDump has no key "serverity"`,
+		`config: custom rule NoDump has no key "where.$X.typ"`,
+		`rules/time.json: custom rule UseClock has no key "excludes"`,
+	}
+	if !slices.Equal(c.Warnings, want) {
+		t.Errorf("warnings: %q", c.Warnings)
+	}
+	merged, err := Overlay(c, File{})
+	if err != nil || !slices.Equal(merged.Warnings, want) {
+		t.Errorf("merged: %q, %v", merged.Warnings, err)
+	}
+}

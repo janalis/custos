@@ -291,9 +291,9 @@ func (r *rule) interpolate(m *matcher) string {
 	if !strings.Contains(r.message, "$") {
 		return r.message
 	}
-	return metaVarRE.ReplaceAllStringFunc(r.message, func(v string) string {
+	return replaceMetaVars(r.message, func(name string) string {
 		// Compile checked every pattern binds the message's metavariables.
-		text := strings.Join(strings.Fields(m.ctx.SpanText(m.lookup(v[1:]).span)), " ")
+		text := strings.Join(strings.Fields(m.ctx.SpanText(m.lookup(name).span)), " ")
 		if len(text) > maxQuoted {
 			cut := maxQuoted - 3
 			for !utf8.RuneStart(text[cut]) {

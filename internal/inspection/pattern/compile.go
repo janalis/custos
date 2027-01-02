@@ -1,6 +1,7 @@
 package pattern
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,9 +21,21 @@ import (
 const Group = "Custom"
 
 var (
-	idRE      = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
-	metaVarRE = regexp.MustCompile(`\$[A-Z][A-Z0-9_]*`)
+	idRE       = regexp.MustCompile(`^[A-Z][A-Za-z0-9]*$`)
+	variableRE = regexp.MustCompile(`\$[A-Za-z_\x{80}-\x{10ffff}][A-Za-z0-9_\x{80}-\x{10ffff}]*`)
 )
+
+// replaceMetaVars replaces each metavariable written in text by what value
+// returns for its name. Other variables stay: `$Repository`, and the
+// superglobal `$GLOBALS`.
+func replaceMetaVars(text string, value func(name string) string) string {
+	return variableRE.ReplaceAllStringFunc(text, func(v string) string {
+		if name := v[1:]; metaName(name) && !syntax.Superglobal(name) {
+			return value(name)
+		}
+		return v
+	})
+}
 
 // snippetPrefix opens the PHP source a pattern is parsed from.
 const snippetPrefix = "<?php "
@@ -170,10 +183,13 @@ func compile(d Definition) (*rule, error) {
 		}
 		return nil
 	}
-	for _, name := range metaVarRE.FindAllString(d.Message, -1) {
-		if err := bound("message", name[1:]); err != nil {
-			return nil, err
-		}
+	var unbound error
+	replaceMetaVars(d.Message, func(name string) string {
+		unbound = cmp.Or(unbound, bound("message", name))
+		return ""
+	})
+	if unbound != nil {
+		return nil, unbound
 	}
 	if len(d.Where) > 0 {
 		r.where = map[string]*constraint{}
