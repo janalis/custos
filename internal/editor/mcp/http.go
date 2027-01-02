@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -68,6 +69,21 @@ func (s *Server) validateAuth() error {
 	return nil
 }
 
+// ExpiredCredentials warns of each bearer credential no longer accepted at
+// now.
+func (s *Server) ExpiredCredentials(now time.Time) []string {
+	var out []string
+	for _, c := range s.options.Credentials {
+		if !now.Before(c.Expires) {
+			out = append(out, fmt.Sprintf("the bearer credential of %s expired on %s: its requests are refused", c.Identity, c.Expires.Format(time.DateOnly)))
+		}
+	}
+	return out
+}
+
+// errBusy: too many requests are being authenticated.
+var errBusy = errors.New("server busy")
+
 func (s *Server) authenticate(ctx context.Context, token string) (string, bool, error) {
 	sum := sha256.Sum256([]byte(token))
 	for _, c := range s.options.Credentials {
@@ -79,6 +95,12 @@ func (s *Server) authenticate(ctx context.Context, token string) (string, bool, 
 	o := s.options.OAuth
 	if o == nil {
 		return "", false, errors.New("invalid token")
+	}
+	select {
+	case s.introspections <- struct{}{}:
+		defer func() { <-s.introspections }()
+	default:
+		return "", false, errBusy
 	}
 	form := url.Values{"token": {token}, "resource": {o.Audience}}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -140,16 +162,24 @@ func (s *Server) HTTPHandler(version string) (http.Handler, error) {
 		// accepts the configured public Host forwarded by a TLS reverse proxy.
 		DisableLocalhostProtection: true,
 	})
-	slots := make(chan struct{}, 4)
+	slots := make(chan struct{}, maxQueued)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if !contains(s.options.Hosts, r.Host) {
 			http.Error(w, "host denied", http.StatusForbidden)
 			return
 		}
-		if origin := r.Header.Get("Origin"); origin != "" && !contains(s.options.Origins, origin) {
-			http.Error(w, "origin denied", http.StatusForbidden)
-			return
+		w.Header().Add("Vary", "Origin")
+		if origin := r.Header.Get("Origin"); origin != "" {
+			if !contains(s.options.Origins, origin) {
+				http.Error(w, "origin denied", http.StatusForbidden)
+				return
+			}
+			allowOrigin(w.Header(), origin)
+			if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
+				preflight(w, r)
+				return
+			}
 		}
 		if r.URL.Path == "/.well-known/oauth-protected-resource" || r.URL.Path == "/.well-known/oauth-protected-resource/mcp" {
 			if s.options.OAuth == nil {
@@ -170,6 +200,15 @@ func (s *Server) HTTPHandler(version string) (http.Handler, error) {
 			unauthorized(w, s.options.PublicURL)
 			return
 		}
+		id, write, err := s.authenticate(r.Context(), token)
+		if errors.Is(err, errBusy) {
+			http.Error(w, err.Error(), http.StatusTooManyRequests)
+			return
+		}
+		if err != nil {
+			unauthorized(w, s.options.PublicURL)
+			return
+		}
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
@@ -177,20 +216,33 @@ func (s *Server) HTTPHandler(version string) (http.Handler, error) {
 			http.Error(w, "server busy", http.StatusTooManyRequests)
 			return
 		}
-		id, write, err := s.authenticate(r.Context(), token)
-		if err != nil {
-			unauthorized(w, s.options.PublicURL)
-			return
-		}
 		ctx := context.WithValue(r.Context(), identityKey{}, id)
 		ctx = context.WithValue(ctx, writeScopeKey{}, write)
-		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		ctx, cancel := context.WithTimeout(ctx, CallTimeout)
 		defer cancel()
 		transport.ServeHTTP(w, r.WithContext(ctx))
 	}), nil
 }
 
 type writeScopeKey struct{}
+
+// allowOrigin lets a page of an allowed origin read the response.
+func allowOrigin(h http.Header, origin string) {
+	h.Set("Access-Control-Allow-Origin", origin)
+	h.Set("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version, WWW-Authenticate")
+}
+
+// preflight tells the browser of an allowed origin what its requests may
+// hold. It asks before sending any credential, so this is answered without.
+func preflight(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Add("Vary", "Access-Control-Request-Headers")
+	h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE")
+	// The protocol names headers after tool parameters: no list holds all.
+	h.Set("Access-Control-Allow-Headers", r.Header.Get("Access-Control-Request-Headers"))
+	h.Set("Access-Control-Max-Age", "600")
+	w.WriteHeader(http.StatusNoContent)
+}
 
 func unauthorized(w http.ResponseWriter, resource string) {
 	challenge := "Bearer"

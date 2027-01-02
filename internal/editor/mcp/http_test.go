@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/janalis/custos/internal/project"
+	"github.com/janalis/custos/internal/testing/testbudget"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -139,5 +141,108 @@ func TestConfiguredProxyHost(t *testing.T) {
 	result, err := session.CallTool(context.Background(), &sdk.CallToolParams{Name: "custos_workspace", Arguments: map[string]any{}})
 	if err != nil || result.IsError {
 		t.Fatal(result, err)
+	}
+}
+
+// browserServer serves one workspace to pages of https://page.test.
+func browserServer(t *testing.T) (*Server, http.Handler, string) {
+	t.Helper()
+	s, _, _ := fixture(t)
+	token := strings.Repeat("b", 48)
+	s.options.Hosts = []string{"localhost:8765"}
+	s.options.Origins = []string{"https://page.test"}
+	s.options.Credentials = []Credential{{SHA256: project.Fingerprint([]byte(token)), Identity: "alice", Expires: time.Now().Add(time.Hour), Scopes: []string{"custos:read"}}}
+	handler, err := s.HTTPHandler("test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, handler, token
+}
+
+// TestBrowserClient: the preflight of an allowed origin is answered without
+// credentials, and the page can read answers, refusals included.
+func TestBrowserClient(t *testing.T) {
+	_, handler, token := browserServer(t)
+	send := func(method, origin, body string, headers map[string]string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "http://localhost:8765/mcp", strings.NewReader(body))
+		r.Header.Set("Origin", origin)
+		for k, v := range headers {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	ask := map[string]string{"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization, content-type, mcp-param-region"}
+	w := send(http.MethodOptions, "https://page.test", "", ask)
+	h := w.Header()
+	if w.Code != http.StatusNoContent || h.Get("Access-Control-Allow-Origin") != "https://page.test" || h.Get("Access-Control-Allow-Headers") != ask["Access-Control-Request-Headers"] || !strings.Contains(h.Get("Access-Control-Allow-Methods"), "POST") || !slices.Contains(h.Values("Vary"), "Origin") {
+		t.Errorf("preflight: %d %v", w.Code, h)
+	}
+	if w = send(http.MethodOptions, "https://other.test", "", ask); w.Code != http.StatusForbidden || w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("preflight of another origin: %d %v", w.Code, w.Header())
+	}
+	if w = send(http.MethodOptions, "https://page.test", "", nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("OPTIONS that is no preflight: %d", w.Code)
+	}
+	if w = send(http.MethodPost, "https://page.test", "", nil); w.Code != http.StatusUnauthorized || w.Header().Get("Access-Control-Allow-Origin") == "" {
+		t.Errorf("no credential: %d %v", w.Code, w.Header())
+	}
+	w = send(http.MethodPost, "https://page.test", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, map[string]string{"Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Sec-Fetch-Site": "cross-site"})
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "custos_analyze") || w.Header().Get("Access-Control-Allow-Origin") == "" {
+		t.Errorf("call: %d %.200s", w.Code, w.Body)
+	}
+}
+
+// TestHTTPAdmitsTheDocumentedCalls: 16 calls at once are admitted, running
+// or waiting for the one that runs; the next is told the server is busy.
+func TestHTTPAdmitsTheDocumentedCalls(t *testing.T) {
+	s, handler, token := browserServer(t)
+	s.active <- struct{}{} // an operation runs
+	call := func() int {
+		r := httptest.NewRequest(http.MethodPost, "http://localhost:8765/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"custos_workspace","arguments":{}}}`))
+		for k, v := range map[string]string{"Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json, text/event-stream"} {
+			r.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code == http.StatusOK && strings.Contains(w.Body.String(), `"isError":true`) {
+			return 0
+		}
+		return w.Code
+	}
+	codes := make(chan int, maxQueued)
+	for range maxQueued {
+		go func() { codes <- call() }()
+	}
+	deadline := testbudget.After(5 * time.Second)
+	for s.queued.Load() < maxQueued {
+		select {
+		case code := <-codes:
+			t.Fatalf("a call was not admitted: %d", code)
+		case <-deadline:
+			t.Fatalf("%d calls admitted", s.queued.Load())
+		case <-time.After(time.Millisecond):
+		}
+	}
+	if code := call(); code != http.StatusTooManyRequests {
+		t.Errorf("one more call: %d", code)
+	}
+	<-s.active
+	for range maxQueued {
+		if code := <-codes; code != http.StatusOK {
+			t.Errorf("admitted call: %d", code)
+		}
+	}
+}
+
+func TestExpiredCredentials(t *testing.T) {
+	s, _, _ := browserServer(t)
+	now := time.Now()
+	if got := s.ExpiredCredentials(now); len(got) != 0 {
+		t.Errorf("valid: %v", got)
+	}
+	if got := s.ExpiredCredentials(now.Add(2 * time.Hour)); len(got) != 1 || !strings.Contains(got[0], "alice") {
+		t.Errorf("expired: %v", got)
 	}
 }

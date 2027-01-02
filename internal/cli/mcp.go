@@ -3,12 +3,14 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/janalis/custos/internal/inspection/analysis"
@@ -90,8 +92,10 @@ func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Wr
 		return err
 	}
 	defer server.Close()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// A second signal ends the process without waiting for running calls.
+	defer context.AfterFunc(ctx, stop)()
 	if *listen == "" {
 		return server.ServeStdio(ctx, version, stdin, stdout)
 	}
@@ -99,18 +103,31 @@ func cmdMCP(version string, args []string, stdin io.Reader, stdout, stderr io.Wr
 	if err != nil {
 		return err
 	}
-	httpServer := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 2 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	for _, warning := range server.ExpiredCredentials(time.Now()) {
+		fmt.Fprintln(stderr, "custos:", warning)
+	}
+	// Writing the answer has its time after the longest call.
+	httpServer := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: mcp.CallTimeout + 30*time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	return serveMCPHTTP(ctx, httpServer, *cert, *key)
 }
 
+// shutdownGrace is how long running calls may go on once asked to stop.
+var shutdownGrace = 10 * time.Second
+
+// serveMCPHTTP serves until ctx is done, then lets running calls finish
+// within shutdownGrace; it returns once they have ended or were cut.
 func serveMCPHTTP(ctx context.Context, httpServer *http.Server, cert, key string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		grace, cancel := context.WithTimeout(context.Background(), shutdownGrace)
 		defer cancel()
-		_ = httpServer.Shutdown(shutdown)
+		if httpServer.Shutdown(grace) != nil {
+			_ = httpServer.Close()
+		}
 	}()
 	var err error
 	if cert != "" || key != "" {
@@ -118,6 +135,8 @@ func serveMCPHTTP(ctx context.Context, httpServer *http.Server, cert, key string
 	} else {
 		err = httpServer.ListenAndServe()
 	}
+	cancel()
+	<-stopped
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

@@ -28,6 +28,11 @@ const (
 	requestLimit = 1 << 20
 	// maxQueued bounds calls running or waiting for the single operation slot.
 	maxQueued = 16
+	// maxIntrospections bounds the tokens an OAuth provider is asked about
+	// at once: they come from callers not authenticated yet.
+	maxIntrospections = 4
+	// CallTimeout bounds one call, waiting included.
+	CallTimeout = 2 * time.Minute
 )
 
 type Workspace struct {
@@ -59,21 +64,23 @@ type identityKey struct{}
 func identity(ctx context.Context) string { id, _ := ctx.Value(identityKey{}).(string); return id }
 
 type Server struct {
-	active      chan struct{}
-	queued      atomic.Int32
-	mu          sync.Mutex
-	options     Options
-	workspaces  map[string]*workspace
-	checkpoints map[string]*checkpoint
-	snapshots   map[string]*project.Snapshot
-	plans       map[string]*plan
-	rules       []analysis.Rule
-	storage     *os.Root
+	active chan struct{}
+	// introspections holds a slot per token being validated by OAuth.
+	introspections chan struct{}
+	queued         atomic.Int32
+	mu             sync.Mutex
+	options        Options
+	workspaces     map[string]*workspace
+	checkpoints    map[string]*checkpoint
+	snapshots      map[string]*project.Snapshot
+	plans          map[string]*plan
+	rules          []analysis.Rule
+	storage        *os.Root
 }
 
 // New opens the allowlisted workspace and private persistence roots.
 func New(options Options, rules []analysis.Rule) (*Server, error) {
-	s := &Server{active: make(chan struct{}, 1), options: options, workspaces: map[string]*workspace{}, checkpoints: map[string]*checkpoint{}, snapshots: map[string]*project.Snapshot{}, plans: map[string]*plan{}, rules: rules}
+	s := &Server{active: make(chan struct{}, 1), introspections: make(chan struct{}, maxIntrospections), options: options, workspaces: map[string]*workspace{}, checkpoints: map[string]*checkpoint{}, snapshots: map[string]*project.Snapshot{}, plans: map[string]*plan{}, rules: rules}
 	if len(options.Workspaces) > 64 {
 		return nil, errors.New("workspace capacity exceeded")
 	}
@@ -279,7 +286,7 @@ func (s *Server) call(ctx context.Context, name string, in Input) (out Output, e
 		return nil, errors.New("server busy; retry")
 	}
 	defer s.queued.Add(-1)
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, CallTimeout)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return nil, err

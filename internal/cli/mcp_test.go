@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -80,6 +81,13 @@ func TestMCPCommand(t *testing.T) {
 	if err := cmdMCP("test", []string{"--workspaces", configPath, "--http", listener.Addr().String()}, strings.NewReader(""), io.Discard, io.Discard, nil); err == nil {
 		t.Fatal("occupied listen unexpectedly succeeded")
 	}
+	options.Credentials[0].Expires = time.Now().Add(-time.Hour)
+	write(options)
+	var warned strings.Builder
+	_ = cmdMCP("test", []string{"--workspaces", configPath, "--http", listener.Addr().String()}, strings.NewReader(""), io.Discard, &warned, nil)
+	if !strings.Contains(warned.String(), "credential of local expired on ") {
+		t.Errorf("expired credential: %q", warned.String())
+	}
 	if err := cmdMCP("test", []string{"--workspaces", configPath, "--http", listener.Addr().String(), "--tls-cert", "missing", "--tls-key", "missing"}, strings.NewReader(""), io.Discard, io.Discard, nil); err == nil {
 		t.Fatal("invalid TLS unexpectedly succeeded")
 	}
@@ -91,5 +99,79 @@ func TestMCPHTTPShutdown(t *testing.T) {
 	err := serveMCPHTTP(ctx, &http.Server{Addr: "127.0.0.1:0", Handler: http.NotFoundHandler()}, "", "")
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// serveSlow serves a handler that blocks until release, requests it once,
+// and stops the server while the request runs; it returns the response code,
+// 0 when the connection was cut, and the order in which the two ended.
+func serveSlow(t *testing.T, release chan struct{}, whileStopping func()) (code int, serverFirst bool) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := listener.Addr().String()
+	listener.Close()
+	entered := make(chan struct{})
+	var handled atomic.Bool
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		handled.Store(true)
+		w.WriteHeader(http.StatusAccepted)
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	served := make(chan error, 1)
+	go func() { served <- serveMCPHTTP(ctx, &http.Server{Addr: addr, Handler: handler}, "", "") }()
+	answer := make(chan int, 1)
+	go func() {
+		for {
+			res, err := http.Get("http://" + addr)
+			if err == nil {
+				res.Body.Close()
+				answer <- res.StatusCode
+				return
+			}
+			select {
+			case <-entered:
+				answer <- 0
+				return
+			case <-time.After(5 * time.Millisecond): // not listening yet
+			}
+		}
+	}()
+	<-entered
+	cancel()
+	whileStopping()
+	if err := <-served; err != nil {
+		t.Fatal(err)
+	}
+	return <-answer, !handled.Load()
+}
+
+// TestMCPHTTPFinishesRunningCalls: the server returns after the call in
+// progress, whose answer is sent.
+func TestMCPHTTPFinishesRunningCalls(t *testing.T) {
+	release := make(chan struct{})
+	code, early := serveSlow(t, release, func() {
+		time.Sleep(20 * time.Millisecond) // the server must not return in this window
+		close(release)
+	})
+	if code != http.StatusAccepted || early {
+		t.Errorf("answer %d, server returned first: %v", code, early)
+	}
+}
+
+// TestMCPHTTPCutsLongCalls: a call outlasting the grace is cut.
+func TestMCPHTTPCutsLongCalls(t *testing.T) {
+	old := shutdownGrace
+	shutdownGrace = time.Millisecond
+	defer func() { shutdownGrace = old }()
+	if code, _ := serveSlow(t, make(chan struct{}), func() {}); code != 0 {
+		t.Errorf("answer %d", code)
 	}
 }

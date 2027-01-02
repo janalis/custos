@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `custos mcp --http` serves clients in a browser: pages of the configured
+  `origins` get answers to their preflight requests and the CORS headers.
+
 ### Changed
 
 - SodiumNonceLengthMismatch, FiberResumeBeforeStart and
@@ -54,6 +59,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   ends with exit code 1, the answer to an unreadable message carries
   `"id": null`, and clients that do not take versioned edits
   (`documentChanges`) get plain ones.
+- `custos mcp --http` lets running calls finish when it is stopped, by SIGTERM
+  too, admits 16 calls at once as documented instead of 4, and warns at
+  startup about expired credentials.
 
 ## [0.3.8] - 2027-01-01
 

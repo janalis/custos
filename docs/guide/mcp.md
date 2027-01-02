@@ -339,7 +339,7 @@ token to your client through its secret storage, never in a URL.
   "credentials": [{
     "sha256": "replace-with-64-hex-character-token-digest",
     "identity": "agent-a",
-    "expires": "2027-01-01T00:00:00Z",
+    "expires": "YYYY-MM-DDT00:00:00Z",
     "scopes": ["custos:read", "custos:write"]
   }]
 }
@@ -351,10 +351,15 @@ custos mcp --workspaces /private/mcp.json --http 127.0.0.1:8765
 
 Send `Authorization: Bearer YOUR_TOKEN` to `/mcp`. There is no
 unauthenticated HTTP mode. Host headers are checked against `hosts`, and a
-nonempty Origin header must match `origins`. HTTP sessions are stateless, so
+nonempty Origin header must match `origins`. A page of one of these origins
+can call the server from a browser: custos answers its preflight requests and
+sends the CORS headers. HTTP sessions are stateless, so
 a session ID cannot grant access. Checkpoints and plans are only available to
 the identity and workspace that created them. Writes also require the
 workspace's write permission and the `custos:write` scope.
+
+The server warns at startup about credentials that have expired. On an
+interrupt or SIGTERM it lets running calls finish for up to ten seconds.
 
 ### Workspaces file
 
@@ -366,9 +371,9 @@ Unknown keys are rejected.
 | `default` | ID of the workspace used when a call gives no `workspaceId`. |
 | `storage` | Checkpoint directory, as `--storage`. |
 | `hosts` | Allowed Host headers. |
-| `origins` | Allowed Origin headers. |
+| `origins` | Allowed Origin headers, for clients in a browser. |
 | `publicUrl` | HTTPS URL of the server, ending in `/mcp`; required for public binding and OAuth. |
-| `credentials` | Bearer credentials: `sha256` (64 hex characters), `identity`, `expires` (required), `scopes` (must include `custos:read`). |
+| `credentials` | Bearer credentials: `sha256` (64 hex characters), `identity`, `expires` (required, such as `2030-06-30T00:00:00Z`), `scopes` (must include `custos:read`). |
 | `oauth` | External-provider OAuth; see below. |
 
 For public binding, supply `--tls-cert` and `--tls-key`, a `publicUrl`, and
