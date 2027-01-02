@@ -66,8 +66,8 @@ checked changes (a dependency, or a project file outside the checked
 paths), when the command runs from another directory, or when such a file
 was modified in the last two seconds. Runs over different paths keep their
 own summaries, so checking one file before a commit leaves those of the whole
-project in place: custos keeps the four sets used last, and the largest one,
-for each project and its settings. Findings are the same with or without them.
+project in place: custos keeps the four sets used last, and that of the last
+run over most of the project, for each project and its settings. Findings are the same with or without them.
 
 `analyse` also keeps each checked file's findings. A later run reports them
 again, without checking the file, when the file's source is the same and

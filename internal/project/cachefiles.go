@@ -1,7 +1,6 @@
 package project
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -29,8 +28,8 @@ const (
 	// cacheExpiry is how long a cache file is kept without being used.
 	cacheExpiry = 7 * 24 * time.Hour
 	// maxCacheSlots is how many flow step files, and how many findings
-	// files, a project keeps besides its largest: that one is the run over
-	// most files, the longest to make again.
+	// files, a project keeps besides the one of its last large run (see
+	// largeSlot), the longest to make again.
 	maxCacheSlots = 4
 )
 
@@ -85,15 +84,15 @@ func writeCacheBytes(path string, b []byte) error {
 
 // tidyCache deletes from dir the cache files unused for cacheExpiry and the
 // slots in excess of the project written belongs to, never written itself.
-// The other files of that project stay, whatever their age: the run that
-// wrote this one may be about to read them.
+// The files of that project that are not slots of the kind written stay,
+// whatever their age: the run that wrote this one may be about to read them.
 func tidyCache(dir, written string) {
 	own := cacheFileRE.FindStringSubmatch(written)
 	if own == nil {
 		return
 	}
 	entries, _ := os.ReadDir(dir)
-	slots := map[string][]os.FileInfo{}
+	var slots []os.FileInfo
 	for _, entry := range entries {
 		m := cacheFileRE.FindStringSubmatch(entry.Name())
 		if m == nil || !entry.Type().IsRegular() || entry.Name() == written {
@@ -104,22 +103,33 @@ func tidyCache(dir, written string) {
 			continue // deleted meanwhile
 		}
 		project, kind, partial := m[1], m[2], m[3] != ""
-		switch {
-		case partial || project != own[1]:
-			if time.Since(info.ModTime()) > cacheExpiry {
-				_ = os.Remove(filepath.Join(dir, entry.Name()))
-			}
-		case kind == own[2] && (kind == "-flow" || kind == "-findings"):
-			slots[kind] = append(slots[kind], info)
+		mine := !partial && project == own[1]
+		slot := mine && kind == own[2] && (kind == "-flow" || kind == "-findings")
+		switch expired := time.Since(info.ModTime()) > cacheExpiry; {
+		case expired && (slot || !mine):
+			_ = os.Remove(filepath.Join(dir, entry.Name()))
+		case slot:
+			slots = append(slots, info)
 		}
 	}
-	for _, files := range slots {
-		largest := slices.MaxFunc(files, func(a, b os.FileInfo) int { return cmp.Compare(a.Size(), b.Size()) })
-		slices.SortFunc(files, func(a, b os.FileInfo) int { return b.ModTime().Compare(a.ModTime()) })
-		files = slices.DeleteFunc(files, func(f os.FileInfo) bool { return f == largest })
-		// The file written and the largest stand beside these.
-		for _, f := range files[min(len(files), maxCacheSlots-1):] {
-			_ = os.Remove(filepath.Join(dir, f.Name()))
-		}
+	slices.SortFunc(slots, func(a, b os.FileInfo) int { return b.ModTime().Compare(a.ModTime()) })
+	if i := largeSlot(slots); i >= 0 {
+		slots = slices.Delete(slots, i, i+1)
 	}
+	// The file written and the large one stand beside these.
+	for _, f := range slots[min(len(slots), maxCacheSlots-1):] {
+		_ = os.Remove(filepath.Join(dir, f.Name()))
+	}
+}
+
+// largeSlot returns the index in slots, last used first, of the one of the
+// last large run: the first at least half the size of the largest. The
+// largest itself may be of a list of files the project no longer has, which
+// no run reads again.
+func largeSlot(slots []os.FileInfo) int {
+	largest := int64(0)
+	for _, f := range slots {
+		largest = max(largest, f.Size())
+	}
+	return slices.IndexFunc(slots, func(f os.FileInfo) bool { return f.Size() >= largest-largest/2 })
 }

@@ -168,6 +168,39 @@ func TestCacheSlotsAreBounded(t *testing.T) {
 	}
 }
 
+// Files deleted from a project leave behind a larger slot no run reads any
+// more: it must neither push out the slot of the whole project as it is now
+// nor outlive its expiry.
+func TestObsoleteSlotsLeave(t *testing.T) {
+	dir := t.TempDir()
+	c := &SymbolCache{path: filepath.Join(dir, "symbols-00000000000000aa.gob")}
+	write := func(size int, age time.Duration, parts ...string) string {
+		t.Helper()
+		path := c.slotPath("-flow", parts...)
+		if err := writeCacheBytes(path, make([]byte, size)); err != nil {
+			t.Fatal(err)
+		}
+		used := time.Now().Add(-age)
+		if err := os.Chtimes(path, used, used); err != nil {
+			t.Fatal(err)
+		}
+		return filepath.Base(path)
+	}
+	obsolete := write(1000, 50*time.Hour, "a", "b", "c")
+	full := write(900, 40*time.Hour, "a", "b")
+	for i := range 6 {
+		write(1, time.Duration(20-i)*time.Hour, fmt.Sprint(i))
+	}
+	if got := cacheNames(t, dir); !slices.Contains(got, full) || slices.Contains(got, obsolete) {
+		t.Errorf("left: %q, want %s and not %s", got, full, obsolete)
+	}
+	old := write(1000, cacheExpiry+time.Hour, "d", "e", "f")
+	write(1, 0, "last")
+	if got := cacheNames(t, dir); slices.Contains(got, old) {
+		t.Errorf("kept %s, unused for more than its expiry", old)
+	}
+}
+
 // Declarations a run did not read are kept while their file is as it was;
 // those of changed and deleted files drop out.
 func TestUnreadDeclarationsCarriedOver(t *testing.T) {
