@@ -26,7 +26,7 @@ Secretbox requires its defined nonce byte length. Construct the nonce using the 
 ## Report
 
 - Range: the violating expression or call, unless D1 specifies a narrower range.
-- Severity: warning.
+- Severity: error.
 - Enabled by default: true.
 - Message: Use the required secretbox nonce length.
 
@@ -46,7 +46,7 @@ Requires PHP 7.2 or later.
 
 ```php
 <?php
-$c=sodium_crypto_secretbox($message,<warning descr="Use the required secretbox nonce length.">random_bytes(12)</warning>,$key);
+$c=sodium_crypto_secretbox($message,<error descr="Use the required secretbox nonce length.">random_bytes(12)</error>,$key);
 ```
 
 ```php

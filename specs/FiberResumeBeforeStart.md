@@ -26,7 +26,7 @@ A newly created fiber must be started before it can be resumed. Resume only a su
 ## Report
 
 - Range: the violating expression or call, unless D1 specifies a narrower range.
-- Severity: warning.
+- Severity: error.
 - Enabled by default: true.
 - Message: Start the fiber before resuming it.
 
@@ -46,7 +46,7 @@ Requires PHP 8.1 or later.
 
 ```php
 <?php
-$f=new Fiber(fn()=>1); <warning descr="Start the fiber before resuming it.">$f->resume()</warning>;
+$f=new Fiber(fn()=>1); <error descr="Start the fiber before resuming it.">$f->resume()</error>;
 ```
 
 Valid case:

@@ -317,7 +317,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [ArrayFlipInvalidValueType](./probable-bugs/ArrayFlipInvalidValueType) | native | warning | on |  | any |
 | [ArrayMapMissingCallbackReturn](./probable-bugs/ArrayMapMissingCallbackReturn) | native | warning | on | ✓ | any |
 | [ArrayMergeNumericKeyLoss](./probable-bugs/ArrayMergeNumericKeyLoss) | native | warning | off |  | any |
-| [ArrayMultisortLengthMismatch](./probable-bugs/ArrayMultisortLengthMismatch) | native | warning | on |  | any |
+| [ArrayMultisortLengthMismatch](./probable-bugs/ArrayMultisortLengthMismatch) | native | error | on |  | any |
 | [ArrayRandInvalidCount](./probable-bugs/ArrayRandInvalidCount) | native | error | on |  | any |
 | [ArrayRandKeyUsedAsValue](./probable-bugs/ArrayRandKeyUsedAsValue) | native | warning | off |  | any |
 | [ArrayReduceMissingInitialValue](./probable-bugs/ArrayReduceMissingInitialValue) | native | warning | off | ✓ | any |
@@ -421,7 +421,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [ExitStatusReadWithoutNormalExitCheck](./probable-bugs/ExitStatusReadWithoutNormalExitCheck) | native | warning | on |  | any |
 | [ExplodeEmptySeparator](./probable-bugs/ExplodeEmptySeparator) | native | error | on |  | any |
 | [FailedClosureBindingInvoked](./probable-bugs/FailedClosureBindingInvoked) | native | error | on |  | PHP ≥ 5.4 |
-| [FiberResumeBeforeStart](./probable-bugs/FiberResumeBeforeStart) | native | warning | on |  | PHP ≥ 8.1 |
+| [FiberResumeBeforeStart](./probable-bugs/FiberResumeBeforeStart) | native | error | on |  | PHP ≥ 8.1 |
 | [FiberResumedAfterTermination](./probable-bugs/FiberResumedAfterTermination) | native | error | on |  | PHP ≥ 8.1 |
 | [FiberReturnBeforeTermination](./probable-bugs/FiberReturnBeforeTermination) | native | error | on |  | PHP ≥ 8.1 |
 | [FiberStartedTwice](./probable-bugs/FiberStartedTwice) | native | error | on |  | PHP ≥ 8.1 |
@@ -633,7 +633,7 @@ inspection name (`<ID>Inspection`), in `@noinspection` comments, `--rule` and `c
 | [SoapLastRequestWithoutTracing](./probable-bugs/SoapLastRequestWithoutTracing) | native | warning | on |  | any |
 | [SoapNonWsdlRequiredOptionsMissing](./probable-bugs/SoapNonWsdlRequiredOptionsMissing) | native | warning | on |  | any |
 | [SocketReadZeroRejected](./probable-bugs/SocketReadZeroRejected) | native | warning | on |  | any |
-| [SodiumNonceLengthMismatch](./probable-bugs/SodiumNonceLengthMismatch) | native | warning | on | ✓ | PHP ≥ 7.2 |
+| [SodiumNonceLengthMismatch](./probable-bugs/SodiumNonceLengthMismatch) | native | error | on | ✓ | PHP ≥ 7.2 |
 | [SortComparatorReturnsBoolean](./probable-bugs/SortComparatorReturnsBoolean) | native | warning | on | ✓ | any |
 | [SortComparatorReturnsFloat](./probable-bugs/SortComparatorReturnsFloat) | native | warning | on | ✓ | any |
 | [SortResultUsedAsArray](./probable-bugs/SortResultUsedAsArray) | native | warning | on |  | any |

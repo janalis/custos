@@ -314,7 +314,7 @@ Default: `✓` enabled by default, `exp.` experimental (disabled upstream and of
 | `ArrayFlipInvalidValueType` | warning | ✓ |  | ✓ | N/A |
 | `ArrayMapMissingCallbackReturn` | warning | ✓ | ✓ | ✓ | N/A |
 | `ArrayMergeNumericKeyLoss` | warning |  |  | ✓ | N/A |
-| `ArrayMultisortLengthMismatch` | warning | ✓ |  | ✓ | N/A |
+| `ArrayMultisortLengthMismatch` | error | ✓ |  | ✓ | N/A |
 | `ArrayRandInvalidCount` | error | ✓ |  | ✓ | N/A |
 | `ArrayRandKeyUsedAsValue` | warning |  |  | ✓ | N/A |
 | `ArrayReduceMissingInitialValue` | warning |  | ✓ | ✓ | N/A |
@@ -418,7 +418,7 @@ Default: `✓` enabled by default, `exp.` experimental (disabled upstream and of
 | `ExitStatusReadWithoutNormalExitCheck` | warning | ✓ |  | ✓ | N/A |
 | `ExplodeEmptySeparator` | error | ✓ |  | ✓ | N/A |
 | `FailedClosureBindingInvoked` | error | ✓ |  | ✓ | N/A |
-| `FiberResumeBeforeStart` | warning | ✓ |  | ✓ | N/A |
+| `FiberResumeBeforeStart` | error | ✓ |  | ✓ | N/A |
 | `FiberResumedAfterTermination` | error | ✓ |  | ✓ | N/A |
 | `FiberReturnBeforeTermination` | error | ✓ |  | ✓ | N/A |
 | `FiberStartedTwice` | error | ✓ |  | ✓ | N/A |
@@ -630,7 +630,7 @@ Default: `✓` enabled by default, `exp.` experimental (disabled upstream and of
 | `SoapLastRequestWithoutTracing` | warning | ✓ |  | ✓ | N/A |
 | `SoapNonWsdlRequiredOptionsMissing` | warning | ✓ |  | ✓ | N/A |
 | `SocketReadZeroRejected` | warning | ✓ |  | ✓ | N/A |
-| `SodiumNonceLengthMismatch` | warning | ✓ | ✓ | ✓ | N/A |
+| `SodiumNonceLengthMismatch` | error | ✓ | ✓ | ✓ | N/A |
 | `SortComparatorReturnsBoolean` | warning | ✓ | ✓ | ✓ | N/A |
 | `SortComparatorReturnsFloat` | warning | ✓ | ✓ | ✓ | N/A |
 | `SortResultUsedAsArray` | warning | ✓ |  | ✓ | N/A |

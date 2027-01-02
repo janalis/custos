@@ -6,7 +6,7 @@ title: SodiumNonceLengthMismatch
 
 # SodiumNonceLengthMismatch
 
-<Badge type="warning" text="warning" /> <Badge type="tip" text="native" /> <Badge type="tip" text="on by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 7.2" />
+<Badge type="danger" text="error" /> <Badge type="tip" text="native" /> <Badge type="tip" text="on by default" /> <Badge type="tip" text="quick-fix" /> <Badge type="info" text="PHP ≥ 7.2" />
 
 Group: [Probable bugs](/rules/#probable-bugs)
 

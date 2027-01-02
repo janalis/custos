@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- SodiumNonceLengthMismatch, FiberResumeBeforeStart and
+  ArrayMultisortLengthMismatch report errors instead of warnings: PHP 8
+  throws each time. A build running with `--fail-on error` may now fail on them.
+
 ### Fixed
 
 - `custos fix` and `custos format` no longer overwrite a file that changed

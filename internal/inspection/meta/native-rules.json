@@ -150,7 +150,7 @@
   {
     "id": "ArrayMultisortLengthMismatch",
     "group": "Probable bugs",
-    "severity": "warning",
+    "severity": "error",
     "enabledByDefault": true,
     "hasFix": false
   },
@@ -900,7 +900,7 @@
   {
     "id": "FiberResumeBeforeStart",
     "group": "Probable bugs",
-    "severity": "warning",
+    "severity": "error",
     "enabledByDefault": true,
     "hasFix": false
   },
@@ -3213,7 +3213,7 @@
   {
     "id": "SodiumNonceLengthMismatch",
     "group": "Probable bugs",
-    "severity": "warning",
+    "severity": "error",
     "enabledByDefault": true,
     "hasFix": true
   },

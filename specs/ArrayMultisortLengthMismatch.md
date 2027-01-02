@@ -26,7 +26,7 @@ Parallel arrays passed to array_multisort must have equal lengths. Align the rec
 ## Report
 
 - Range: the violating expression or call, unless D1 specifies a narrower range.
-- Severity: warning.
+- Severity: error.
 - Enabled by default: true.
 - Message: Provide parallel arrays of equal length.
 
@@ -46,7 +46,7 @@ Available on every supported PHP version where the referenced builtin/extension 
 
 ```php
 <?php
-$a=[1,2]; $b=[3]; <warning descr="Provide parallel arrays of equal length.">array_multisort($a,$b)</warning>;
+$a=[1,2]; $b=[3]; <error descr="Provide parallel arrays of equal length.">array_multisort($a,$b)</error>;
 ```
 
 Valid case:
