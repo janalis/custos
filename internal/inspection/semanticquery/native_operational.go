@@ -14,12 +14,23 @@ func NativeMethod(ctx *analysis.Context, c *syntax.MethodCall, class, name strin
 	if !ok || !strings.EqualFold(id.Value, name) {
 		return false
 	}
+	receiver, builtin := builtinMethod(ctx, c)
+	return builtin && ctx.Index().IsSubtype(receiver, class, ctx.PHP)
+}
+
+// builtinMethod reports that an extension implements the method c calls, and
+// the single class its receiver is typed as.
+func builtinMethod(ctx *analysis.Context, c *syntax.MethodCall) (receiver string, builtin bool) {
+	id, ok := c.Name.(*syntax.Identifier)
+	if !ok {
+		return "", false
+	}
 	classes := ctx.Types().Native().TypeOf(c.Var).Classes()
-	if len(classes) != 1 || !ctx.Index().IsSubtype(classes[0], class, ctx.PHP) {
-		return false
+	if len(classes) != 1 {
+		return "", false
 	}
 	m := ctx.Index().FindMethod(classes[0], id.Value, ctx.PHP)
-	return m != nil && m.Builtin && m.Avail.In(ctx.PHP)
+	return classes[0], m != nil && m.Builtin && m.Avail.In(ctx.PHP)
 }
 
 // NativeDominates proves that an earlier expression statement executes on every

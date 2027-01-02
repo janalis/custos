@@ -13,7 +13,8 @@ func TestAuditRegressions(t *testing.T) {
 		src         string
 		want, fixes int
 	}{
-		{"$d=new DOMDocument(rewriteRequest());$d->loadXML($_POST[\"xml\"],6);", 0, -1},
+		{"rewriteRequest();$d=new DOMDocument();$d->loadXML($_POST[\"xml\"],6);", 0, -1},
+		{"$d=new DOMDocument(version());$d->loadXML($_POST[\"xml\"],6);", 1, -1},
 	} {
 		t.Run(tc.src, func(t *testing.T) {
 			e := ruletest.Engine(t, New(), 0)

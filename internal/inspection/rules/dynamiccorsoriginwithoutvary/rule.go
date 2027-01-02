@@ -50,6 +50,9 @@ backward:
 	for i := index - 1; i >= 0; i-- {
 		c := headerCall(ctx, list[i])
 		if c == nil {
+			if varySentBefore(ctx, list[i]) {
+				return
+			}
 			break
 		}
 		key, v, known := headerLine(ctx, c)
@@ -93,6 +96,27 @@ backward:
 	if cached && !covered {
 		ctx.ReportNode(call, message)
 	}
+}
+
+// varySentBefore reports a header() call in the scope of s, up to its end,
+// that sends a Vary header or an unknown one and that no header_remove()
+// call follows.
+func varySentBefore(ctx *analysis.Context, s syntax.Stmt) bool {
+	sent := false
+	for _, call := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, s)) {
+		c, ok := call.Node.(*syntax.FuncCall)
+		if !ok || c.Span().End > s.Span().End {
+			continue
+		}
+		switch semanticquery.NativeBuiltinName(ctx, c) {
+		case "header":
+			key, _, known := headerLine(ctx, c)
+			sent = sent || !known || key == "vary"
+		case "header_remove":
+			sent = false
+		}
+	}
+	return sent
 }
 
 // headerCall returns the resolved header() call a statement consists of.

@@ -20,6 +20,7 @@ var serverGenerated = map[string]bool{
 	"REQUEST_TIME_FLOAT": true,
 	"SERVER_ADDR":        true,
 	"SERVER_PORT":        true,
+	"REMOTE_ADDR":        true,
 	"REMOTE_PORT":        true,
 	"SERVER_SOFTWARE":    true,
 	"GATEWAY_INTERFACE":  true,

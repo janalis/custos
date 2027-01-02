@@ -88,6 +88,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   BasicAuthenticationOverPlainHttp, read options set with
   `curl_setopt_array()` and a literal array, which silenced them.
   UntrustedNetworkDestination follows a URL through a function that sets it so.
+- UntrustedLdapFilter, UntrustedXmlWriterRawContent,
+  UntrustedXmlExternalEntityExpansion, DynamicCorsOriginWithoutVary,
+  AeadDecryptionTagLengthUnchecked, PasswordUsedDirectlyAsEncryptionKey and
+  RequestControlledSessionId still report request data after an unrelated
+  call, such as `ldap_connect()`. UntrustedLdapFilter accepts
+  `$_SERVER['REMOTE_ADDR']`, which holds no filter syntax.
 
 ## [0.3.8] - 2027-01-01
 

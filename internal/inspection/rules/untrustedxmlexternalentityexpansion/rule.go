@@ -3,7 +3,6 @@ package untrustedxmlexternalentityexpansion
 
 import (
 	"github.com/janalis/custos/internal/inspection/analysis"
-	"github.com/janalis/custos/internal/inspection/flowquery"
 	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
@@ -38,29 +37,8 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 	default:
 		return
 	}
-	// Keep the request source proof within an untouched straight-line prefix.
-	// Unknown preceding operations may replace or sanitize superglobal fields.
-	prior := flowquery.NativePriorStatements(ctx.File, c)
-	if len(prior) > 64 {
+	if !semanticquery.NativeRequestUnwritten(ctx, fetch) || loaderConfigured(ctx, c) {
 		return
-	}
-	for _, statement := range prior {
-		expression, ok := statement.(*syntax.ExprStmt)
-		if !ok {
-			return
-		}
-		assignment, ok := expression.Expr.(*syntax.Assign)
-		if !ok || assignment.ByRef || assignment.Op.Kind != syntax.TEqual {
-			return
-		}
-		target, ok := assignment.Var.(*syntax.Variable)
-		if !ok || target.Name == variable.Name {
-			return
-		}
-		creation, ok := assignment.Value.(*syntax.New)
-		if !ok || !semanticquery.NamesGlobalClass(ctx, creation.Class, "DOMDocument") || creation.Args != nil && len(creation.Args.Args) != 0 {
-			return
-		}
 	}
 	options := semanticquery.CallArgument(c.Args, 1, "options")
 	entity, known := semanticquery.NativeFlag(ctx, options, 2)
@@ -76,4 +54,20 @@ func (rule) Check(ctx *analysis.Context, n syntax.Node) {
 		return
 	}
 	ctx.ReportNode(c, message)
+}
+
+// loaderConfigured reports an earlier call, in the scope of load, that may
+// restrict which external entities libxml loads.
+func loaderConfigured(ctx *analysis.Context, load *syntax.MethodCall) bool {
+	for _, call := range ctx.Flow().Calls(syntax.EnclosingVariableScopeIn(ctx.File, load)) {
+		c, ok := call.Node.(*syntax.FuncCall)
+		if !ok || c.Span().Start > load.Span().Start {
+			continue
+		}
+		switch semanticquery.NativeBuiltinName(ctx, c) {
+		case "libxml_disable_entity_loader", "libxml_set_external_entity_loader":
+			return true
+		}
+	}
+	return false
 }
