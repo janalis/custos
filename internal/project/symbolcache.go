@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/janalis/custos/internal/php/syntax"
-	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/infer"
@@ -107,7 +106,7 @@ func OpenSymbolCache(dir, root string, opt syntax.Options, options infer.Options
 	if c == nil {
 		return nil
 	}
-	if b, err := safeio.ReadFile(c.path, maxSymbolCacheBytes); err == nil {
+	if b, err := readCacheFile(c.path, maxSymbolCacheBytes); err == nil {
 		var f symbolCacheFile
 		if gob.NewDecoder(bytes.NewReader(b)).Decode(&f) == nil && f.Key == c.key {
 			c.old, c.oldSources = f.Files, f.Sources
@@ -178,21 +177,33 @@ func (c *SymbolCache) store(path string, info os.FileInfo, fs *index.FileSymbols
 	}
 }
 
-// Save writes the entries this run used, unless they are the ones it read.
-// Files no longer indexed drop out.
-// The declarations of analyzed files this run did not read are carried
-// over: a run over a few files, or the language server's, which analyzes
-// none, must not drop the entries of a run over the whole project.
+// Save writes the declarations this run used, unless it extracted none
+// anew. Those of files it did not read are carried over while they hold: a
+// run over a few files, or the language server's, which analyzes none, must
+// not drop the entries of a run over the whole project. Those of deleted
+// files drop out.
 func (c *SymbolCache) Save() error {
-	if c == nil || !c.missed && !c.sourcesMissed && len(c.fresh) == len(c.old) {
+	if c == nil || !c.missed && !c.sourcesMissed {
 		return nil
 	}
-	sources := maps.Clone(c.oldSources)
-	if sources == nil {
-		sources = map[string]cachedSource{}
+	files, sources := maps.Clone(c.fresh), maps.Clone(c.sources)
+	for path, e := range c.old {
+		if _, used := files[path]; used {
+			continue
+		}
+		if info, err := os.Stat(path); err == nil && info.Size() == e.Size && info.ModTime().UnixNano() == e.ModTime {
+			files[path] = e
+		}
 	}
-	maps.Copy(sources, c.sources)
-	return writeCache(c.path, symbolCacheFile{Key: c.key, Files: c.fresh, Sources: sources})
+	for path, e := range c.oldSources {
+		if _, used := sources[path]; used {
+			continue
+		}
+		if _, err := os.Stat(path); err == nil {
+			sources[path] = e
+		}
+	}
+	return writeCache(c.path, symbolCacheFile{Key: c.key, Files: files, Sources: sources})
 }
 
 // source returns the declarations of the analyzed file i at path, whose
@@ -238,23 +249,6 @@ func writeCache(path string, v any) error {
 	return writeCacheBytes(path, buf.Bytes())
 }
 
-// writeCacheBytes writes b to path, creating its directory.
-func writeCacheBytes(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	// Write aside and rename, so a concurrent run reads a whole file.
-	tmp := fmt.Sprintf("%s.%d", path, os.Getpid())
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
-}
-
 // flowOrderFile is the order the last flow build of the project saved,
 // by absolute path (see FlowBuild.Order).
 type flowOrderFile struct {
@@ -273,7 +267,7 @@ func (c *SymbolCache) FlowOrder(files []string, options flow.Options) map[string
 	if c == nil {
 		return nil
 	}
-	b, err := safeio.ReadFile(c.orderPath(), maxSymbolCacheBytes)
+	b, err := readCacheFile(c.orderPath(), maxSymbolCacheBytes)
 	if err != nil {
 		return nil
 	}

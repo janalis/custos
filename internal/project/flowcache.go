@@ -10,9 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
-	"github.com/janalis/custos/internal/platform/safeio"
 	"github.com/janalis/custos/internal/semantic/flow"
 	"github.com/janalis/custos/internal/semantic/index"
 	"github.com/janalis/custos/internal/semantic/wire"
@@ -63,11 +61,6 @@ type flowSteps struct {
 	current bool
 }
 
-// flowStepsPath is where the cache keeps the flow steps.
-func (c *SymbolCache) flowStepsPath() string {
-	return strings.TrimSuffix(c.path, ".gob") + "-flow.bin"
-}
-
 // flowKey is the key of the flow steps for options; ok is false when a
 // file indexed but not analyzed was modified within racyWindow: its stat
 // does not tell whether it changes again.
@@ -112,13 +105,13 @@ func (c *SymbolCache) flowSteps(root string, files []string, srcs [][]byte, opti
 	if !ok {
 		return nil
 	}
-	s := &flowSteps{path: c.flowStepsPath(), key: key, files: files, sums: make([][sha256.Size]byte, len(files)), prints: c.prints}
+	s := &flowSteps{path: c.slotPath("-flow", files...), key: key, files: files, sums: make([][sha256.Size]byte, len(files)), prints: c.prints}
 	_ = parallel(context.Background(), len(files), 0, func(i int) {
 		if srcs[i] != nil {
 			s.sums[i] = sha256.Sum256(srcs[i])
 		}
 	}, nil)
-	b, err := safeio.ReadFile(s.path, maxFlowCacheBytes)
+	b, err := readCacheFile(s.path, maxFlowCacheBytes)
 	if err != nil {
 		return s
 	}

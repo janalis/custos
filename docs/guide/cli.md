@@ -52,7 +52,8 @@ between runs, under `custos` in the user cache directory (for example
 modification time changes, and the whole cache is set aside when the custos
 binary, the target PHP version or the parse and inference options change, so
 results are the same with or without it. `--no-cache` neither reads nor
-writes it.
+writes it. When custos writes to the cache, it deletes its own files there
+that no run used for 7 days.
 
 The same cache keeps the cross-file summaries of the checked files. A run
 after an edit summarizes again only what the edit reaches: a file whose
@@ -63,9 +64,10 @@ default; moving code or editing bodies does not count), when the set of
 checked files changes, when a file read for its declarations but not
 checked changes (a dependency, or a project file outside the checked
 paths), when the command runs from another directory, or when such a file
-was modified in the last two seconds. One set of summaries is kept per
-project and settings: runs over different paths replace each other's.
-Findings are the same with or without them.
+was modified in the last two seconds. Runs over different paths keep their
+own summaries, so checking one file before a commit leaves those of the whole
+project in place: custos keeps the four sets used last, and the largest one,
+for each project and its settings. Findings are the same with or without them.
 
 `analyse` also keeps each checked file's findings. A later run reports them
 again, without checking the file, when the file's source is the same and
@@ -75,7 +77,8 @@ metadata, the enabled rules and their settings, the baseline, `--parse-once`
 and the directory the command runs from. An edit inside a function body that
 leaves what the function does for its callers as it was is checked alone;
 one that changes it, or changes a declaration, has every file checked again.
-`fix` never takes findings from the cache.
+Findings are kept in as many sets as summaries, one for each list of checked
+files and rule configuration. `fix` never takes findings from the cache.
 
 Cross-file flow follows dependencies even on a first run. Recursive groups
 are analyzed under bounded work limits; summaries that do not settle are

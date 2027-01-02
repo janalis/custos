@@ -92,7 +92,8 @@ func TestFindingsCacheOracle(t *testing.T) {
 		// Restating a default changes the configuration, not the findings.
 		p.Engine, _ = analysis.NewEngine(catalogue.All(), analysis.Config{PHP: phpversion.PHP84, EnableAll: true, Rules: map[string]analysis.RuleConfig{"Formatting": {Severity: diagnostic.SeverityInfo}}})
 	}), 0)
-	check("back", runFindings(t, root, dir, nil), 0)
+	// The findings of each configuration are kept apart.
+	check("back", runFindings(t, root, dir, nil), 6)
 	// Composer's installed packages are part of the world rules see.
 	writeFile(t, filepath.Join(root, "vendor", "composer", "installed.json"), `{"packages": []}`)
 	check("installed", runFindings(t, root, dir, nil), 0)

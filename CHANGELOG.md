@@ -70,6 +70,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `"exclude": ["src/Debug"]` in a custom rule covers the folder, like
   `"src/Debug/"`; so does `paths`. A custom rule's message may mention
   `$GLOBALS` or a variable such as `$Repository`.
+- A run over a few files, such as a pre-commit hook, no longer discards the
+  summaries and findings kept for the whole project: on Laravel, the next
+  full run executes 4.7 billion instructions instead of 51.
+- The cache directory no longer grows without end: custos deletes its files
+  there that no run used for 7 days, and the declarations of deleted files.
 
 ## [0.3.8] - 2027-01-01
 

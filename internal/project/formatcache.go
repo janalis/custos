@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
-
-	"github.com/janalis/custos/internal/platform/safeio"
 )
 
 // The format cache keeps, between runs of custos format, the files known to
@@ -66,7 +64,7 @@ func OpenFormatCache(dir, root string) *FormatCache {
 		old:  map[FormatKey]bool{},
 		seen: map[FormatKey]bool{},
 	}
-	if b, err := safeio.ReadFile(c.path, int64(len(formatCacheMagic)+binary.MaxVarintLen64+len(c.id)+maxFormatEntries*sha256.Size)); err == nil {
+	if b, err := readCacheFile(c.path, int64(len(formatCacheMagic)+binary.MaxVarintLen64+len(c.id)+maxFormatEntries*sha256.Size)); err == nil {
 		c.decode(b)
 	}
 	return c

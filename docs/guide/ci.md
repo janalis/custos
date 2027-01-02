@@ -36,6 +36,9 @@ still failing on configuration errors, which `|| true` would hide. The
 second run reuses the vendor declarations and cross-file summaries the first
 one [cached](./cli#paths). To keep that cache between pipeline runs, point
 `CUSTOS_CACHE_DIR` at a directory your CI caches (keyed on `composer.lock`).
+custos deletes files unused for 7 days from that directory, going by their
+modification time: a restored cache older than that still serves the project
+it is restored for, but may lose the files of other projects.
 
 These snippets assume `composer require --dev janalis/custos`. Without
 Composer, download the bare binary of a release (replace `latest/download`

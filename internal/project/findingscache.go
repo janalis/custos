@@ -102,11 +102,6 @@ type findingsInputs struct {
 	php []string
 }
 
-// findingsPath is where the cache keeps the findings.
-func (c *SymbolCache) findingsPath() string {
-	return strings.TrimSuffix(c.path, ".gob") + "-findings.bin"
-}
-
 // engineKey tells engines apart that may report different findings. What
 // their configuration decides per path (ProjectPath, Format) is keyed for
 // each analyzed file instead (see findings).
@@ -135,8 +130,9 @@ func (c *SymbolCache) findings(files []string, in findingsInputs, snapshot *flow
 	}
 	cfg := in.engine.Config()
 	cwd, _ := os.Getwd()
+	engine := engineKey(in.engine)
 	h := sha256.New()
-	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%s\x00%t\x00%s\x00%s\n", c.key, cwd, absolute(in.root), engineKey(in.engine), in.parseOnce, in.recorded, in.world())
+	fmt.Fprintf(h, "%s\x00%s\x00%s\x00%s\x00%t\x00%s\x00%s\n", c.key, cwd, absolute(in.root), engine, in.parseOnce, in.recorded, in.world())
 	for _, path := range slices.Sorted(maps.Keys(c.fresh)) {
 		e := c.fresh[path]
 		fmt.Fprintf(h, "%s\x00%d\x00%d\n", path, e.Size, e.ModTime)
@@ -166,8 +162,9 @@ func (c *SymbolCache) findings(files []string, in findingsInputs, snapshot *flow
 			fmt.Fprintf(h, "%s\x00%t\x00%s\n", path, ok, p)
 		}
 	}
-	fc := &findingsCache{path: c.findingsPath(), key: fmt.Sprintf("%x", h.Sum(nil)), snapshot: snapshot, options: options, fresh: make([]*cachedResult, len(files)), files: files}
-	if b, err := safeio.ReadFile(fc.path, maxFindingsCacheBytes); err == nil {
+	path := c.slotPath("-findings", append([]string{string(engine)}, files...)...)
+	fc := &findingsCache{path: path, key: fmt.Sprintf("%x", h.Sum(nil)), snapshot: snapshot, options: options, fresh: make([]*cachedResult, len(files)), files: files}
+	if b, err := readCacheFile(fc.path, maxFindingsCacheBytes); err == nil {
 		fc.old = fc.decode(b)
 	}
 	return fc
