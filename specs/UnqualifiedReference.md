@@ -87,6 +87,7 @@ namespace does not count), at the given callback position (0-based):
 | `array_map` | 0 |
 | `array_filter` | 1 |
 | `array_walk` | 1 |
+| `array_walk_recursive` | 1 |
 | `array_reduce` | 1 |
 
 - **D7** The call has **at least 2** arguments.
@@ -95,8 +96,8 @@ namespace does not count), at the given callback position (0-based):
   positional one at the callback position, or the one named `callback`
   wherever it stands; other named arguments are data
   (`array_reduce($a, initial: 'strlen', callback: $f)` reports nothing).
-  When an unpacked argument (`...$args`) precedes it, the binding is unknown
-  and nothing is reported.
+  When an unpacked argument (`...$args`) precedes a positional one, the
+  binding is unknown and nothing is reported.
 - **D9** Its raw contents do not start with `\` and do not contain `::`.
 - **D10** `REPORT_ALL_FUNCTIONS` is on, or the contents are a name from the
   opcode list (compared case-insensitively).
@@ -269,6 +270,9 @@ namespace {
   to the callback parameter (D8) instead of the one written at the callback
   position, so a string passed to another named parameter is never
   rewritten.
+- **`array_walk_recursive` (custos diverges).** Upstream checks the callback
+  of `array_walk` but not that of its recursive twin, which takes the same
+  one. custos checks both.
 - **Runtime-declared constants (custos diverges).** A namespaced constant
   declared in the same file by `define()` with a computed or
   escaped name (D5) is not reported: qualifying the reference would rebind

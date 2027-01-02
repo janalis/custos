@@ -94,6 +94,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   RequestControlledSessionId still report request data after an unrelated
   call, such as `ldap_connect()`. UntrustedLdapFilter accepts
   `$_SERVER['REMOTE_ADDR']`, which holds no filter syntax.
+- DynamicCallsToScopeIntrospection reads a callback passed by name, such as
+  `array_filter(callback: 'compact', array: $rows)`, and UnqualifiedReference
+  checks the callback of `array_walk_recursive()`.
 
 ## [0.3.8] - 2027-01-01
 

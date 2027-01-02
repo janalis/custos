@@ -5,6 +5,7 @@ import (
 
 	"github.com/janalis/custos/internal/inspection/analysis"
 	"github.com/janalis/custos/internal/inspection/astquery"
+	"github.com/janalis/custos/internal/inspection/semanticquery"
 	"github.com/janalis/custos/internal/php/syntax"
 	phpversion "github.com/janalis/custos/internal/php/version"
 )
@@ -41,11 +42,6 @@ var uqSkippedConstants = setOf(
 // uqSkippedConstant implements D2: true/false/null and the magic constants,
 // which PHP matches case-insensitively.
 func uqSkippedConstant(name string) bool { return uqSkippedConstants[strings.ToLower(name)] }
-
-var uqCallbackPositions = map[string]int{
-	"call_user_func": 0, "call_user_func_array": 0, "array_map": 0,
-	"array_filter": 1, "array_walk": 1, "array_reduce": 1,
-}
 
 func setOf(items ...string) map[string]bool {
 	m := make(map[string]bool, len(items))
@@ -153,14 +149,13 @@ func uqGoverningNamespace(n syntax.Node) *syntax.Namespace {
 
 // callback implements Part B (D7–D11).
 func (unqualifiedReference) callback(ctx *analysis.Context, call *syntax.FuncCall, all bool) {
-	pos, ok := uqCallbackPositions[ctx.GlobalFunctionName(call)] // D7: the global function, any case
-	if !ok || astquery.ArgCount(call) < 2 {                      // D7
+	value := semanticquery.CallbackArgument(ctx, call) // D8: of the global function, any case
+	if value == nil || astquery.ArgCount(call) < 2 {   // D7
 		return
 	}
 	if ctx.Names().Namespace(call.Span().Start) == "" { // D4 (custos: Part B too)
 		return
 	}
-	value := uqArgument(call, pos, "callback")                                                      // D8: the argument bound to the callback
 	content, quote, ok := astquery.QuotedStringRaw(value)                                           // D8
 	if !ok || content == "" || strings.HasPrefix(content, `\`) || strings.Contains(content, "::") { // D9
 		return
@@ -182,30 +177,6 @@ func (unqualifiedReference) callback(ctx *analysis.Context, call *syntax.FuncCal
 	ctx.Report(span, "Write '\\"+content+"' to show that the callback names a global function.", astquery.EditFix("Qualify with '\\'", syntax.Span{Start: open, End: open}, ins))
 }
 
-// uqArgument returns the value bound to the parameter at pos, named param:
-// a named argument binds by its name whatever its position. Nil when the
-// parameter is not passed or an unpacked argument hides the positions.
-func uqArgument(call *syntax.FuncCall, pos int, param string) syntax.Expr {
-	i := 0
-	for _, n := range call.Args.Args {
-		arg, ok := n.(*syntax.Arg)
-		if !ok || arg.Unpack {
-			return nil
-		}
-		if arg.Name != nil {
-			if arg.Name.Value == param {
-				return arg.Value
-			}
-			continue
-		}
-		if i == pos {
-			return arg.Value
-		}
-		i++
-	}
-	return nil
-}
-
 // uqRuntimeDefined reports whether the file holds a define() call that
 // declares name in its governing namespace under a spelling the index does
 // not record (D5): a name built by concatenation (`__NAMESPACE__ . '\X'`)
@@ -222,7 +193,7 @@ func uqRuntimeDefined(ctx *analysis.Context, name *syntax.Name) bool {
 			if !ok || !strings.EqualFold(astquery.LastNamePart(fn.Value), "define") {
 				return true
 			}
-			full, exact := uqFoldName(ctx, uqArgument(call, 0, "constant_name"))
+			full, exact := uqFoldName(ctx, semanticquery.CallArgument(call.Args, 0, "constant_name"))
 			if exact {
 				full = strings.TrimPrefix(full, `\`)
 			}

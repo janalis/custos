@@ -44,8 +44,10 @@ For every function call expression determine a target expression `T`:
 
 - **D1** Dynamic call: the call has no static name (callee is an expression,
   e.g. `$fn(...)`, `($fn)(...)`). `T` is the callee expression.
-- **D2** Named call to a function in table C with at least `index + 1`
-  arguments: `T` is the argument at the callback index.
+- **D2** Named call to a function in table C: `T` is the positional argument
+  at the callback index, or the argument named `callback:` wherever it stands
+  (`array_filter(callback: 'compact', array: $rows)`). A positional argument
+  written after an unpacked one has no known index.
 - Any other call: nothing to do.
 
 Then resolve `T` to a single string literal `L`:
@@ -204,6 +206,9 @@ function importColumns($fallback, $columns) {
   case-sensitively, so `Array_Map('Extract', $rows)` or `$f = 'COMPACT'; $f()`
   is missed although PHP resolves function names case-insensitively. custos
   matches both ignoring case.
+- **Named arguments (custos diverges):** upstream reads the argument written
+  at the callback index, whatever its name. custos follows the one bound to
+  the callback parameter (D2).
 - **Callback-taking function resolved (custos diverges):** upstream takes
   table C from the written last segment, so a user `App\array_map()` (which
   may never invoke its argument) is treated as the built-in. custos only

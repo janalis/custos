@@ -26,31 +26,16 @@ var scopeSensitive = map[string]bool{
 	"func_num_args": true, "get_defined_vars": true, "mb_parse_str": true, "parse_str": true,
 }
 
-// callbackIndex is table C of the spec.
-var callbackIndex = map[string]int{
-	"call_user_func": 0, "call_user_func_array": 0, "array_map": 0,
-	"array_filter": 1, "array_reduce": 1, "array_walk": 1, "array_walk_recursive": 1,
-}
-
 func (dynamicCallsToScopeIntrospection) Check(ctx *analysis.Context, n syntax.Node) {
 	if ctx.PHP.Below(phpversion.PHP71) { // E1
 		return
 	}
 	call := n.(*syntax.FuncCall)
 	var target syntax.Expr
-	if _, part, ok := astquery.FuncNamePart(call); !ok { // D1
+	if _, _, ok := astquery.FuncNamePart(call); !ok { // D1
 		target = call.Name
-	} else if idx, ok := callbackIndex[strings.ToLower(part)]; ok && ctx.GlobalFunctionName(call) != "" { // D2
-		if call.Args == nil || len(call.Args.Args) < idx+1 {
-			return
-		}
-		arg, ok := call.Args.Args[idx].(*syntax.Arg)
-		if !ok || arg.Unpack {
-			return
-		}
-		target = arg.Value
-	} else {
-		return
+	} else { // D2
+		target = semanticquery.CallbackArgument(ctx, call)
 	}
 	if target == nil || target.Span().Start == target.Span().End {
 		return

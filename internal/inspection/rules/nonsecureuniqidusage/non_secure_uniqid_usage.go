@@ -19,16 +19,6 @@ const (
 	uniqidClosure = "function ($value = '') { return uniqid((string) $value, true); }"
 )
 
-var uniqidCallbackIndex = map[string]int{
-	"call_user_func":       0,
-	"call_user_func_array": 0,
-	"array_map":            0,
-	"array_filter":         1,
-	"array_reduce":         1,
-	"array_walk":           1,
-	"array_walk_recursive": 1,
-}
-
 func (nonSecureUniqidUsage) ID() string               { return "NonSecureUniqidUsage" }
 func (nonSecureUniqidUsage) Kinds() []syntax.NodeKind { return []syntax.NodeKind{syntax.KFuncCall} }
 func (nonSecureUniqidUsage) Semantic()                {}
@@ -39,14 +29,13 @@ func (r nonSecureUniqidUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		r.direct(ctx, call)
 		return
 	}
-	idx, ok := uniqidCallbackIndex[name]
-	if !ok || astquery.ArgCount(call) < 2 { // D3, E3
+	cb := semanticquery.CallbackArgument(ctx, call)
+	if cb == nil || astquery.ArgCount(call) < 2 { // D3, E3
 		return
 	}
 	// plain: every argument is positional and none is unpacked, so the
 	// argument list alone tells what uniqid() receives.
 	plain, positional := true, 0
-	var cb *syntax.Arg
 	var list syntax.Expr // call_user_func_array's argument array
 	for i, a := range call.Args.Args {
 		arg := a.(*syntax.Arg) // placeholders never reach a rule: partial applications are not dispatched
@@ -56,8 +45,6 @@ func (r nonSecureUniqidUsage) Check(ctx *analysis.Context, n syntax.Node) {
 		case arg.Name != nil:
 			plain = false
 			switch arg.Name.Value {
-			case "callback":
-				cb = arg
 			case "args":
 				list = arg.Value
 			case "more_entropy":
@@ -67,18 +54,12 @@ func (r nonSecureUniqidUsage) Check(ctx *analysis.Context, n syntax.Node) {
 			}
 		default:
 			positional++
-			switch i {
-			case idx:
-				cb = arg
-			case 1:
+			if i == 1 {
 				list = arg.Value
 			}
 		}
 	}
-	if cb == nil || cb.Value == nil {
-		return
-	}
-	lit, literal := uniqidLiteral(ctx, cb.Value) // D4
+	lit, literal := uniqidLiteral(ctx, cb) // D4
 	if lit == nil {
 		return
 	}
@@ -89,7 +70,7 @@ func (r nonSecureUniqidUsage) Check(ctx *analysis.Context, n syntax.Node) {
 	// F2 needs the callback written as a literal (a variable may hold another
 	// callable on a path value discovery does not see) and exactly one
 	// positional value forwarded as the prefix.
-	fixable := idx == 0 && literal && plain && positional == 2
+	fixable := literal && plain && positional == 2
 	switch name {
 	case "call_user_func", "array_map":
 		if positional >= 3 {
@@ -101,12 +82,14 @@ func (r nonSecureUniqidUsage) Check(ctx *analysis.Context, n syntax.Node) {
 			return // E4
 		}
 		fixable = fixable && single
+	default:
+		// F2: array_filter, array_reduce and array_walk* pass another
+		// argument list than a single prefix.
+		fixable = false
 	}
-	span := cb.Value.Span()
+	span := cb.Span()
 	if !fixable {
-		// F2: array_filter/array_reduce/array_walk* pass a different argument
-		// list than a single prefix, and the other shapes above cannot be
-		// proven to forward exactly one positional value; report without a fix.
+		// F2: the call is not proven to forward exactly one positional value.
 		ctx.Report(span, uniqidMsg)
 		return
 	}

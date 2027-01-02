@@ -8,3 +8,4 @@ function money($v) { return $v; }
 \array_filter([], 'runtime_defined_later');
 \array_map('\trim', []);
 \call_user_func('\Strtoupper', 'x');
+\array_walk_recursive($rows, '\trim');
