@@ -110,7 +110,7 @@ func run(version string, args []string, stdin io.Reader, stdout, stderr io.Write
 	case "mcp":
 		err = cmdMCP(version, args[1:], stdin, stdout, stderr, rules)
 	case "lsp":
-		err = cmdLSP(version, args[1:], stdin, stdout, stderr, rules)
+		code, err = cmdLSP(version, args[1:], stdin, stdout, stderr, rules)
 	case "version", "--version":
 		if err = noArgs("version", args[1:]); err == nil {
 			fmt.Fprintln(stdout, "custos", version)

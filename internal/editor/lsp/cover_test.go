@@ -155,8 +155,11 @@ func TestServeEndings(t *testing.T) {
 	initReq := frame(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}`)
 	var out strings.Builder
 	in := frame(`{"jsonrpc":"2.0","id":5,"result":null}`) + frame(`{"jsonrpc":"2.0","method":"exit"}`) + initReq
-	if err := Serve(context.Background(), strings.NewReader(in), &out); err != nil || out.Len() != 0 {
+	if err := Serve(context.Background(), strings.NewReader(in), &out); !errors.Is(err, ErrNoShutdown) || out.Len() != 0 {
 		t.Fatalf("exit: %v, output %q", err, out.String())
+	}
+	if err := Serve(context.Background(), strings.NewReader(frame(`{"jsonrpc":"2.0","id":1,"method":"shutdown"}`)+in), &out); err != nil {
+		t.Fatalf("exit after shutdown: %v", err)
 	}
 	// the client stopped reading: replying fails and ends the server
 	pr, pw := io.Pipe()

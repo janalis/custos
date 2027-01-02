@@ -176,6 +176,8 @@ type Server struct {
 	initOpts json.RawMessage
 	root     string
 	resolve  bool // client supports codeAction/resolve
+	// plainEdits: the client does not take edits of a document version.
+	plainEdits bool
 	// hoverMarkdown is set when the client renders Markdown hovers.
 	hoverMarkdown bool
 	// watchDynamic: client supports dynamic registration of file watchers.
@@ -284,13 +286,19 @@ type Server struct {
 	flowTimer   *pendingTimer
 	// timers counts the timers armed (see afterFunc), until each one's
 	// function returns or it is stopped.
-	timers   atomic.Int64
-	shutdown bool
+	timers atomic.Int64
+	// configured: initialize was answered; shutdown: that was too. Both are
+	// read and set on the goroutine reading messages.
+	configured, shutdown bool
 	// sem bounds concurrent analyses.
 	sem chan struct{}
 	// requests are the requests being answered (see prepare).
 	requests *requests
 }
+
+// ErrNoShutdown is returned when the client sends exit without shutdown
+// before: the protocol asks the process to report a failure.
+var ErrNoShutdown = errors.New("lsp: exit without shutdown")
 
 // ServeWith runs the server on r/w until exit, serving rules (the
 // catalogue and those a program adds, see cli.RunWith) and reporting
@@ -311,7 +319,8 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, ru
 			}
 			var rerr *rpcError
 			if errors.As(err, &rerr) {
-				_ = s.c.reply(nil, nil, rerr)
+				unknown := json.RawMessage("null")
+				_ = s.c.reply(&unknown, nil, rerr)
 				continue
 			}
 			return err
@@ -321,7 +330,19 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, ru
 		}
 		if m.Method == "exit" {
 			stop()
+			if !s.shutdown {
+				return ErrNoShutdown
+			}
 			return nil
+		}
+		if rerr := s.admit(m); rerr != nil {
+			if m.ID == nil {
+				continue
+			}
+			if err := s.c.reply(m.ID, nil, rerr); err != nil {
+				return err
+			}
+			continue
 		}
 		if slot, run := s.prepare(m); run != nil {
 			s.start(ctx, m, slot, run)
@@ -337,6 +358,22 @@ func ServeWith(ctx context.Context, r io.Reader, w io.Writer, version string, ru
 			return ctx.Err()
 		}
 	}
+}
+
+// admit refuses the messages that come outside the session's life: requests
+// before initialize, a second initialize, and anything after shutdown.
+// Notifications sent early are applied: a document opened then is analyzed
+// once the configuration is known.
+func (s *Server) admit(m *message) *rpcError {
+	switch {
+	case s.shutdown:
+		return &rpcError{Code: codeInvalidRequest, Message: "the server is shut down"}
+	case m.Method == "initialize" && s.configured:
+		return &rpcError{Code: codeInvalidRequest, Message: "already initialized"}
+	case !s.configured && m.ID != nil && m.Method != "initialize" && m.Method != "shutdown":
+		return &rpcError{Code: codeNotInitialized, Message: "initialize the server first"}
+	}
+	return nil
 }
 
 // served receives each server Serve runs, with the reader it serves (a

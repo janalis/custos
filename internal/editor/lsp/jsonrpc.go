@@ -37,6 +37,7 @@ const (
 	codeMethodNotFound  = -32601
 	codeInvalidParams   = -32602
 	codeInternalError   = -32603
+	codeNotInitialized  = -32002
 	codeRequestFailed   = -32803
 	codeRequestCanceled = -32800
 )

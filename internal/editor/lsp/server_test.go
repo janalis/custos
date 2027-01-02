@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,6 +106,9 @@ func startServerWith(t *testing.T, extra []analysis.Rule) *client {
 
 func (cl *client) call(id int, method string, params any) *message {
 	cl.t.Helper()
+	if p, ok := params.(map[string]any); ok && method == "initialize" {
+		params = withVersionedEdits(p)
+	}
 	raw := json.RawMessage(strings.TrimSpace(mustString(id)))
 	b, _ := json.Marshal(params)
 	if err := cl.c.write(&message{ID: &raw, Method: method, Params: b}); err != nil {
@@ -379,4 +383,25 @@ func drain(t testing.TB, out <-chan *message) {
 			return
 		}
 	}
+}
+
+// withVersionedEdits adds to the initialize parameters the capability
+// most clients have, unless they say what they take.
+func withVersionedEdits(p map[string]any) map[string]any {
+	p = maps.Clone(p)
+	caps, _ := p["capabilities"].(map[string]any)
+	caps = maps.Clone(caps)
+	if caps == nil {
+		caps = map[string]any{}
+	}
+	workspace, _ := caps["workspace"].(map[string]any)
+	workspace = maps.Clone(workspace)
+	if workspace == nil {
+		workspace = map[string]any{}
+	}
+	if _, set := workspace["workspaceEdit"]; !set {
+		workspace["workspaceEdit"] = map[string]any{"documentChanges": true}
+	}
+	caps["workspace"], p["capabilities"] = workspace, caps
+	return p
 }

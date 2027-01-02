@@ -49,6 +49,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   file is written.
 - The editor action to fix all problems in a file is not offered when only
   risky quick-fixes are left and `allowRisky` is off.
+- The language server follows the protocol where it was lax: requests before
+  `initialize` or after `shutdown` are refused, `exit` without `shutdown`
+  ends with exit code 1, the answer to an unreadable message carries
+  `"id": null`, and clients that do not take versioned edits
+  (`documentChanges`) get plain ones.
 
 ## [0.3.8] - 2027-01-01
 

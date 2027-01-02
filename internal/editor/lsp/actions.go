@@ -170,7 +170,7 @@ func (s *Server) fixAll(ctx context.Context, v view) *workspaceEdit {
 	if res.Applied == 0 {
 		return nil
 	}
-	edit := docEdit(v.uri, v.version, v.lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(v.text))}, NewText: string(res.Source)}})
+	edit := s.docEdit(v.uri, v.version, v.lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(v.text))}, NewText: string(res.Source)}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.current(v) {
@@ -234,7 +234,7 @@ func (s *Server) buildEdit(ctx context.Context, data actionData) *workspaceEdit 
 			return nil
 		}
 	}
-	edit := docEdit(data.URI, data.Version, lines, edits)
+	edit := s.docEdit(data.URI, data.Version, lines, edits)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.docs[data.URI] != d || d.version != data.Version || d.analyzed != d.version || d.snapshot != data.Snapshot || s.engine != e || s.baseline != bl {
@@ -243,10 +243,14 @@ func (s *Server) buildEdit(ctx context.Context, data actionData) *workspaceEdit 
 	return edit
 }
 
-func docEdit(uri string, version int, lines *syntax.LineIndex, edits []diagnostic.TextEdit) *workspaceEdit {
+// docEdit is an edit of one document, in the form the client takes.
+func (s *Server) docEdit(uri string, version int, lines *syntax.LineIndex, edits []diagnostic.TextEdit) *workspaceEdit {
 	tes := make([]textEdit, 0, len(edits))
 	for _, e := range edits {
 		tes = append(tes, textEdit{Range: toRange(lines, e.Span), NewText: e.NewText})
+	}
+	if s.plainEdits {
+		return &workspaceEdit{Changes: map[string][]textEdit{uri: tes}}
 	}
 	v := version
 	return &workspaceEdit{DocumentChanges: []textDocumentEdit{{TextDocument: versionedTextDocumentIdentifier{URI: uri, Version: &v}, Edits: tes}}}
@@ -291,7 +295,7 @@ func (s *Server) executeCommand(ctx context.Context, p executeCommandParams) (an
 	if res.Applied == 0 || ctx.Err() != nil {
 		return nil, nil
 	}
-	edit := docEdit(uri, version, lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(text))}, NewText: string(res.Source)}})
+	edit := s.docEdit(uri, version, lines, []diagnostic.TextEdit{{Span: syntax.Span{Start: 0, End: uint32(len(text))}, NewText: string(res.Source)}})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.docs[uri] != d || d.version != version || d.revision != revision || s.engine != e || s.baseline != bl {

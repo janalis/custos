@@ -31,6 +31,7 @@ func (s *Server) initialize(raw json.RawMessage) (any, *rpcError) {
 		s.root = p.RootPath
 	}
 	s.initOpts = p.InitializationOptions
+	s.plainEdits = !p.Capabilities.Workspace.WorkspaceEdit.DocumentChanges
 	s.resolve = p.Capabilities.TextDocument.CodeAction.ResolveSupport != nil
 	s.watchDynamic = p.Capabilities.Workspace.DidChangeWatchedFiles.DynamicRegistration
 	s.hoverMarkdown = slices.Contains(p.Capabilities.TextDocument.Hover.ContentFormat, "markdown")

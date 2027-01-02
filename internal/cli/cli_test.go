@@ -60,7 +60,10 @@ func TestTopLevel(t *testing.T) {
 func TestLSPCommand(t *testing.T) {
 	in := lspFrame(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`) + lspFrame(`{"jsonrpc":"2.0","method":"exit"}`)
 	var out, errb bytes.Buffer
-	if code := Run("dev", []string{"lsp", "--stdio"}, strings.NewReader(in), &out, &errb); code != 0 {
+	if code := Run("dev", []string{"lsp", "--stdio"}, strings.NewReader(in), &out, &errb); code != 1 || errb.Len() != 0 {
+		t.Fatalf("lsp, exit without shutdown: exit %d %s", code, errb.String())
+	}
+	if code := Run("dev", []string{"lsp", "--stdio"}, strings.NewReader(lspFrame(`{"jsonrpc":"2.0","id":2,"method":"shutdown"}`)+in), io.Discard, &errb); code != 0 {
 		t.Fatalf("lsp: exit %d %s", code, errb.String())
 	}
 	if !strings.Contains(out.String(), `"name":"custos"`) {

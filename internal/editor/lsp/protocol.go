@@ -38,6 +38,9 @@ type initializeParams struct {
 			DidChangeWatchedFiles struct {
 				DynamicRegistration bool `json:"dynamicRegistration"`
 			} `json:"didChangeWatchedFiles"`
+			WorkspaceEdit struct {
+				DocumentChanges bool `json:"documentChanges"`
+			} `json:"workspaceEdit"`
 		} `json:"workspace"`
 		TextDocument struct {
 			CodeAction struct {
@@ -114,8 +117,12 @@ type textDocumentEdit struct {
 	Edits        []textEdit                      `json:"edits"`
 }
 
+// workspaceEdit holds the edits in one of two forms: DocumentChanges, which
+// name the version they apply to, or Changes for clients that only take
+// those.
 type workspaceEdit struct {
-	DocumentChanges []textDocumentEdit `json:"documentChanges"`
+	DocumentChanges []textDocumentEdit    `json:"documentChanges,omitempty"`
+	Changes         map[string][]textEdit `json:"changes,omitempty"`
 }
 
 type codeAction struct {

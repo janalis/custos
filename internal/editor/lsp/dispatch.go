@@ -11,7 +11,9 @@ func (s *Server) handle(m *message) (result any, rerr *rpcError) {
 	defer s.guard("handling "+m.Method, func() { result, rerr = nil, crashed(m.Method) })
 	switch m.Method {
 	case "initialize":
-		return s.initialize(m.Params)
+		result, rerr = s.initialize(m.Params)
+		s.configured = rerr == nil
+		return result, rerr
 	case "initialized":
 		s.mu.Lock()
 		s.initialized = true
